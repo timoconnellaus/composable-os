@@ -346,7 +346,7 @@ function partSections(m, ctx) {
     const operations = list(part.permissions?.operations);
     return [
       `## ${inline(part.label)}`,
-      `${inline(part.description ?? "")}${needs.length ? ` On only while ${needs.join(" and ")} ${needs.length === 1 ? "is" : "are"} installed and on.` : ""}`,
+      `${inline(part.description ?? "")}${needs.length ? ` On only while ${needs.join(" and ")} ${needs.length === 1 ? "is" : "are"} installed and on.` : ""}${part.switchable ? " Off unless the product turns it on." : ""}`,
       ...toolSections(Object.entries(part.tools ?? {}), "###"),
       ...automationSections(Object.entries(part.automations ?? {}), "###"),
       ...(operations.length

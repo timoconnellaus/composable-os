@@ -378,17 +378,32 @@ export function unpublishWrites(object: string, id: string): CompiledQuery[] {
   ];
 }
 
-/** The record's rows of core_published_media, replaced by `media`. */
-function publishedMediaWrites(object: string, id: string, uses: MediaUse[]): CompiledQuery[] {
+/**
+ * The record's rows of core_published_media, replaced by `uses`. With `version`, only while that
+ * version is still the current one: what was read is not written over a publish that landed since.
+ */
+function publishedMediaWrites(
+  object: string,
+  id: string,
+  uses: MediaUse[],
+  version?: number,
+): CompiledQuery[] {
+  const still =
+    version === undefined
+      ? { sql: "", parameters: [] }
+      : {
+          sql: " AND EXISTS (SELECT 1 FROM core_publish_version v WHERE v.object_type = ? AND v.record_id = ? AND v.version = ? AND v.current)",
+          parameters: [object, id, version],
+        };
   return [
-    CompiledQuery.raw("DELETE FROM core_published_media WHERE object_type = ? AND record_id = ?", [
-      object,
-      id,
-    ]),
+    CompiledQuery.raw(
+      `DELETE FROM core_published_media WHERE object_type = ? AND record_id = ?${still.sql}`,
+      [object, id, ...still.parameters],
+    ),
     ...uses.map((use) =>
       CompiledQuery.raw(
-        "INSERT INTO core_published_media (media_id, object_type, record_id, field, reach) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
-        [use.media, object, id, use.field, use.reach],
+        `INSERT INTO core_published_media (media_id, object_type, record_id, field, reach) SELECT CAST(? AS text), CAST(? AS text), CAST(? AS text), CAST(? AS text), CAST(? AS text) WHERE true${still.sql} ON CONFLICT DO NOTHING`,
+        [use.media, object, id, use.field, use.reach, ...still.parameters],
       ),
     ),
   ];
@@ -398,7 +413,8 @@ function publishedMediaWrites(object: string, id: string, uses: MediaUse[]): Com
  * The current versions of `objects` read again for the media they show. What a version shows is
  * found with the object's document schema, so a version published while one of its lesson or block
  * kinds was off (a declared part, ADR 1130) lists none of that kind's media: when the part turns
- * on, its objects are read again as they are now.
+ * on, its objects are read again as they are now. A record published or unpublished between this
+ * read and the batch keeps what that wrote.
  */
 export async function republishedMediaWrites(
   db: Kysely<CoreDatabase>,
@@ -409,16 +425,14 @@ export async function republishedMediaWrites(
     if (!object.publishable) continue;
     const versions = await db
       .selectFrom("core_publish_version")
-      .select(["record_id", "content"])
+      .select(["record_id", "version", "content"])
       .where("object_type", "=", object.name)
       .where(sql<boolean>`current`)
       .orderBy("record_id")
       .execute();
-    for (const version of versions) {
-      const content = jsonColumn(version.content) as Record<string, unknown>;
-      writes.push(
-        ...publishedMediaWrites(object.name, version.record_id, mediaUsesOf(object, content)),
-      );
+    for (const { record_id, version, content } of versions) {
+      const uses = mediaUsesOf(object, jsonColumn(content) as Record<string, unknown>);
+      writes.push(...publishedMediaWrites(object.name, record_id, uses, Number(version)));
     }
   }
   return writes;

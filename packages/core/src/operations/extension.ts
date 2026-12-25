@@ -523,7 +523,7 @@ function statusOperation(name: "extension.disable" | "extension.enable") {
           .where("id", "=", input.id),
       );
       // The parts of other extensions that need it go off, or on again (stage 78 step 5): hidden
-      // with their data kept, then shown with it.
+      // with their data kept, then shown with it. Enabled, its own are resolved as things are now.
       if ((row.status === "active") === disable) {
         const active = new Set(
           (
@@ -536,7 +536,7 @@ function statusOperation(name: "extension.disable" | "extension.enable") {
         );
         if (disable) active.delete(input.id);
         else active.add(input.id);
-        await reconcileWaiting(ctx, { pack: input.id, active });
+        await reconcileWaiting(ctx, { pack: input.id, active, itself: !disable });
       }
       return ctx.afterCommit(async () => summary(await loadRow(ctx, input.id)));
     },

@@ -19,6 +19,7 @@ import {
 import type { Kysely } from "kysely";
 import { allowanceHostIssues } from "../allowance/check.ts";
 import { automationSyncStatements } from "../automations/registry.ts";
+import { generationWrite } from "../content/cache.ts";
 import { calendarEntryHostIssues } from "../customers/calendar-entry-check.ts";
 import { dashboardSpecSchema } from "../dashboards/spec.ts";
 import { ConfigError, ConflictError, ValidationError } from "../errors.ts";
@@ -1242,8 +1243,8 @@ export async function installExtension(
     }),
   );
   if (existing && declared) {
-    const turned = turnedOn(on, existing.parts_on);
-    ctx.write(...(await partMediaWrites(ctx.db, input.id, declared, turned, plan.next)));
+    const parts = { before: jsonList(existing.parts_on), on };
+    ctx.write(...(await documentKindWrites(ctx, input.id, declared, parts, plan.next)));
   }
   // A pack that was not installed and on: the parts of others that wait for it turn on now.
   if (existing?.status !== "active") {
@@ -1284,13 +1285,21 @@ export async function reconcileWaiting(
     current?: SchemaState;
     /** Objects the change installs, not yet in the registry. */
     knownObjects?: readonly string[];
+    /**
+     * `pack` is being enabled: its own parts are resolved again too, since the packs they need may
+     * have come or gone while it was off and was passed over here.
+     */
+    itself?: boolean;
   },
 ): Promise<void> {
   const rows = await ctx.db
     .selectFrom("core_extensions")
     .select(["id", "source", "commit_oid", "declared", "features", "parts_on"])
-    .where("status", "=", "active")
-    .where("id", "<>", input.pack)
+    .where((eb) =>
+      input.itself
+        ? eb.or([eb("status", "=", "active"), eb("id", "=", input.pack)])
+        : eb.and([eb("status", "=", "active"), eb("id", "<>", input.pack)]),
+    )
     .where("declared", "is not", null)
     .orderBy("id")
     .execute();
@@ -1302,7 +1311,7 @@ export async function reconcileWaiting(
     } catch {
       continue;
     }
-    if (!waitingPacks(declared).includes(input.pack)) continue;
+    if (row.id !== input.pack && !waitingPacks(declared).includes(input.pack)) continue;
     const features = jsonList(row.features);
     const { issues, manifest, on, plan } = await checkManifest(ctx.db, row.id, declared, ctx.now, {
       source: row.source,
@@ -1311,11 +1320,12 @@ export async function reconcileWaiting(
       ...(input.knownObjects ? { knownObjects: input.knownObjects } : {}),
       ...(current ? { current } : { current: await loadSchemaState(ctx.db) }),
     });
-    if (JSON.stringify(on) === JSON.stringify(jsonList(row.parts_on))) continue;
-    const turned = turnedOn(on, row.parts_on);
+    const before = jsonList(row.parts_on);
+    if (JSON.stringify(on) === JSON.stringify(before)) continue;
+    const turned = on.filter((p) => !before.includes(p));
     if (issues.length || !manifest || !plan) {
       throw new ValidationError(
-        `${row.id}'s ${turned.length === 1 ? "part" : "parts"} ${turned.join(", ") || "(none)"} ${turned.length === 1 ? "turns" : "turn"} on with ${input.pack} and ${turned.length === 1 ? "does" : "do"} not pass the check${firstIssue(issues)}`,
+        `${row.id}'s ${turned.length === 1 ? "part" : "parts"} ${turned.join(", ") || "(none)"} ${turned.length === 1 ? "turns" : "turn"} on ${row.id === input.pack ? "with it" : `with ${input.pack}`} and ${turned.length === 1 ? "does" : "do"} not pass the check${firstIssue(issues)}`,
         { issues, extension: row.id },
       );
     }
@@ -1336,39 +1346,41 @@ export async function reconcileWaiting(
         now: ctx.now,
       }),
     );
-    ctx.write(...(await partMediaWrites(ctx.db, row.id, declared, turned, plan.next)));
+    ctx.write(...(await documentKindWrites(ctx, row.id, declared, { before, on }, plan.next)));
     current = plan.next;
   }
 }
 
-/** The parts on now that were not: `before` is the row's `parts_on`. */
-const turnedOn = (on: readonly string[], before: Parameters<typeof jsonList>[0]) => {
-  const were = new Set(jsonList(before));
-  return on.filter((part) => !were.has(part));
-};
-
 /**
- * The media of what is published already, for the objects whose documents the `turned` parts add
- * a kind to (`documentVariants`): `id`'s, as `next` has them.
+ * What follows a part that adds a kind to `id`'s documents (`documentVariants`) as it turns on or
+ * off, `next` being the schema after it. Either way the answers cached for the public are of the
+ * documents as they were, so they are not read again; and once on, what is published already is
+ * read again for the media of that kind.
  */
-async function partMediaWrites(
-  db: Kysely<CoreDatabase>,
+async function documentKindWrites(
+  ctx: HandlerContext,
   id: string,
   declared: ExtensionManifest,
-  turned: readonly string[],
+  parts: { before: readonly string[]; on: readonly string[] },
   next: SchemaState,
 ) {
-  const extended = new Set(
-    turned
-      .flatMap((part) => Object.keys(declared.parts?.[part]?.documentVariants ?? {}))
-      .map((ref) => `${id}.${ref.split(".")[0]}`),
-  );
-  if (!extended.size) return [];
+  const extendedBy = (names: readonly string[]) => [
+    ...new Set(
+      names
+        .flatMap((part) => Object.keys(declared.parts?.[part]?.documentVariants ?? {}))
+        .map((ref) => `${id}.${ref.split(".")[0]}`),
+    ),
+  ];
+  const turnedOn = parts.on.filter((part) => !parts.before.includes(part));
+  const turnedOff = parts.before.filter((part) => !parts.on.includes(part));
+  const changed = extendedBy([...turnedOn, ...turnedOff]);
+  if (!changed.length) return [];
   const registry = buildRegistry(next);
-  return republishedMediaWrites(
-    db,
-    [...extended].flatMap((name) => registry.get(name) ?? []),
-  );
+  const shown = extendedBy(turnedOn).flatMap((name) => registry.get(name) ?? []);
+  return [
+    ...changed.map((name) => generationWrite(name, ctx.now)),
+    ...(await republishedMediaWrites(ctx.db, shown)),
+  ];
 }
 
 export { CORE_TARGETS };

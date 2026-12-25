@@ -52,7 +52,9 @@ export function CourseBuilder({
   const [newSection, setNewSection] = useState("");
   // Only what the host takes now: a training session is a lesson only while Programs is on.
   const taken = schema.data ? lessonKindsOf(schema.data) : null;
-  const kinds = KINDS.filter((kind) => !taken || taken.includes(kind.value));
+  const kinds = KINDS.filter((kind) =>
+    taken ? taken.includes(kind.value) : kind.value !== "session",
+  );
 
   useEffect(() => {
     if (working.data && !outline) setOutline(asOutline(working.data.values.outline));

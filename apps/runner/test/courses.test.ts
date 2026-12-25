@@ -21,6 +21,7 @@ import {
   extensionDashboardId,
   getObject,
   type InvocationContext,
+  type ObjectDefinition,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
   setVideoHost,
@@ -28,6 +29,7 @@ import {
 import { jsonColumn } from "@composable-os/db";
 import { env } from "@composable-os/db/testing/env";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { republishedMediaWrites } from "../../../packages/core/src/records/publish.ts";
 import {
   COURSES_HOOKS_CALL,
   createCoursesHooks,
@@ -1294,8 +1296,18 @@ describe("Programs switched off (stage 78 step 6, ADR 1130)", () => {
         me,
       );
     expect((await watch()).hls).toBeTruthy();
+    // Every answer cached for the public is of the outline as it was: the generation moves on.
+    const generation = async () =>
+      (
+        await rawSql.first<{ generation: number }>(
+          "SELECT generation FROM core_content_generation WHERE object_type = ?",
+          COURSE,
+        )
+      )?.generation ?? 0;
+    const before = await generation();
 
     await run("extension.disable", { id: "programs" }, staff(admin));
+    expect(await generation()).toBeGreaterThan(before);
     await refreshSchemaRegistry(db.query);
     await run(
       "record.update",
@@ -1305,8 +1317,56 @@ describe("Programs switched off (stage 78 step 6, ADR 1130)", () => {
     await publish(COURSE, id);
     expect((await refusal(watch())).code).toBe("not_found");
 
+    const off = await generation();
     await run("extension.enable", { id: "programs" }, staff(admin));
+    expect(await generation()).toBeGreaterThan(off);
     await refreshSchemaRegistry(db.query);
     expect((await watch()).hls).toBeTruthy();
+  });
+
+  it("Courses switched off meanwhile takes its parts as they are when it is back", async () => {
+    const turn = async (id: string, on: boolean) => {
+      await run(on ? "extension.enable" : "extension.disable", { id }, staff(admin));
+      await refreshSchemaRegistry(db.query);
+    };
+    // Programs goes while Courses is off: no session lesson once Courses is back.
+    await turn("courses", false);
+    await turn("programs", false);
+    await turn("courses", true);
+    expect(await kinds()).not.toContain("session");
+    // And comes back while it is off.
+    await turn("courses", false);
+    await turn("programs", true);
+    await turn("courses", true);
+    expect(await kinds()).toContain("session");
+  });
+
+  it("a publish that lands while the part turns on keeps its own media", async () => {
+    const [first, second] = [await readyVideo("first.mp4"), await readyVideo("second.mp4")];
+    const shown = (media: string) => ({
+      sections: [
+        {
+          key: "s",
+          title: "S",
+          lessons: [{ kind: "video", key: "v", title: "V", preview: true, video: { media } }],
+        },
+      ],
+    });
+    const id = await create(COURSE, { title: "Raced", price: 5, outline: shown(first) });
+    await publish(COURSE, id);
+    const definition = getObject(COURSE) as ObjectDefinition;
+    const late = await republishedMediaWrites(db.query, [definition]);
+    await run(
+      "record.update",
+      { object: COURSE, id, values: { outline: shown(second) } },
+      staff(admin),
+    );
+    await publish(COURSE, id);
+    await db.batch(late);
+    const rows = await rawSql.all<{ media_id: string }>(
+      "SELECT media_id FROM core_published_media WHERE record_id = ?",
+      id,
+    );
+    expect(rows.map((r) => r.media_id)).toEqual([second]);
   });
 });
