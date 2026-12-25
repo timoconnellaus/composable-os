@@ -4,6 +4,7 @@
 // checks every value and saves it all, or says what is wrong.
 import type { ScreenLinks } from "@composable-os/client";
 import type { BookingsHooks, OneToOneSetup } from "@composable-os/pack-bookings/client";
+import { shortPrice } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { PlusIcon, XIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
@@ -527,9 +528,5 @@ function Warning({ words }: { words: string }) {
 /** "$", or nothing until the business has a currency. */
 function currencySign(currency: string | null): string {
   if (!currency) return "";
-  return (
-    new Intl.NumberFormat("en-AU", { style: "currency", currency, currencyDisplay: "narrowSymbol" })
-      .formatToParts(0)
-      .find((p) => p.type === "currency")?.value ?? ""
-  );
+  return shortPrice(0, currency).replace(/[\d\s.,]/g, "");
 }
