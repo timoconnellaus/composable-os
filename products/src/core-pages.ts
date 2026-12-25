@@ -61,6 +61,7 @@ export const CORE_RECORD_SECTIONS = {
   person: [
     { id: "summary", tab: "overview", label: "Summary", order: 0 },
     { id: "attention", tab: "overview", label: "Needs attention", order: 80 },
+    { id: "booking-rules", tab: "bookings", label: "What they can book", order: 5 },
     { id: "timeline", tab: "messages", label: "Notes and calls", order: 10 },
     { id: "conversations", tab: "messages", label: "Conversations", order: 20 },
     { id: "subscriptions", tab: "payments", label: "Recurring payments", order: 90 },

@@ -41,10 +41,13 @@ import { ExtensionFieldsCards } from "#/components/fields/fields-card";
 import { useInboxAccess } from "#/components/inbox/access";
 import { PersonConversations } from "#/components/inbox/person-conversations";
 import { useMergeAction } from "#/components/merge/merge-action";
+import { BookingRules } from "#/components/people/booking-rules";
 import { CoachPersonBasics } from "#/components/people/coach-members";
 import { CustomerAccountCard } from "#/components/people/customer-account-card";
+import { useHoldAccess } from "#/components/people/hold-access";
 import { PersonAttention } from "#/components/people/person-attention";
 import { PersonDetailsCard } from "#/components/people/person-details-card";
+import { PersonHoldBanner } from "#/components/people/person-hold";
 import {
   type ActivityType,
   type AffiliationItem,
@@ -158,6 +161,14 @@ function PersonRecord({
   // customer.list is admins only: other users never see the customer account card.
   const { isAdmin } = Route.useRouteContext();
   const inbox = useInboxAccess();
+  const { holds } = useHoldAccess();
+  const firstName = person.givenName || person.displayName;
+  // What there is to book here: nothing where no pack takes bookings, and the section is not shown.
+  const canBook = useOp(
+    "person.limit.get",
+    { personId: person.id },
+    { enabled: holds && !deleted },
+  );
   const [types, setTypes] = useState<ActivityType[]>([]);
   const timeline = useTimeline("person", person.id, { types });
   const composer = useLogActivity("person", person.id);
@@ -278,6 +289,10 @@ function PersonRecord({
         />
       ),
     },
+    "booking-rules":
+      holds && !deleted && canBook.data?.choices.length
+        ? { content: <BookingRules personId={person.id} name={firstName} /> }
+        : null,
     timeline: { content: timelinePanel() },
     // The inbox's section, for an account that reads the inbox.
     conversations: inbox.reads ? { content: <PersonConversations personId={person.id} /> } : null,
@@ -330,7 +345,7 @@ function PersonRecord({
           </>
         }
         banner={
-          deleted && (
+          deleted ? (
             <div
               className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm"
               role="status"
@@ -345,6 +360,8 @@ function PersonRecord({
                 Restore
               </Button>
             </div>
+          ) : (
+            <PersonHoldBanner personId={person.id} name={firstName} />
           )
         }
         tab={page.resolve(tab)}

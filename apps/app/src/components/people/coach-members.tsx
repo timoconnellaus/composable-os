@@ -30,6 +30,7 @@ import { useDeferredValue, useState } from "react";
 import { useOp } from "#/lib/query";
 import { EmptyState, ErrorState } from "../empty-state.tsx";
 import { useMyScreens } from "../screens/screens.tsx";
+import { PersonOnHoldLine } from "./person-hold.tsx";
 
 /** Members, as a coach finds them: by name or email. */
 export function CoachMemberFinder() {
@@ -151,6 +152,8 @@ export function CoachPersonBasics({ id }: { id: string }) {
           ) : null}
         </div>
       </header>
+
+      <PersonOnHoldLine personId={id} />
 
       <section className="grid gap-2" aria-labelledby="basics-holds">
         <h2 id="basics-holds" className="text-sm font-medium text-muted-foreground">

@@ -6,6 +6,7 @@
 import type { BookForResult, BookingsHooks } from "@composable-os/pack-bookings/client";
 import { classTime, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
 import { useState } from "react";
+import { BookAnyway } from "../bookings-parts/book-anyway.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
@@ -69,12 +70,17 @@ export function Desk({
   const [matches, setMatches] = useState<
     NonNullable<Extract<BookForResult, { result: "refused" }>["people"]>
   >([]);
+  // What the host said they may be booked past (on hold, or limited in what they can book), and
+  // why staff do it: kept on the booking (stage 146, ADR 2060).
+  const [warning, setWarning] = useState<string | null>(null);
   const found = bookings.useFindPeople({ query });
   if (day.isPending) return <p aria-busy="true">Loading the day…</p>;
   if (day.error || !day.data) return <FieldError>We could not load the day.</FieldError>;
   // Only a scheduled class can be booked; the host refuses the others anyway.
   const open = day.data.classes.filter((klass) => klass.state === "scheduled");
-  const submit = async (confirmNew = false, chosen = personId) => {
+  // A warning is about one person and one class: choosing another takes it away.
+  const clearWarning = () => setWarning(null);
+  const submit = async (confirmNew = false, chosen = personId, anyway?: { reason: string }) => {
     setMessage(null);
     try {
       const done = await bookFor.mutateAsync({
@@ -83,7 +89,15 @@ export function Desk({
           ? { personId: chosen }
           : { newPerson: { givenName, ...(familyName ? { familyName } : {}) }, confirmNew }),
         paidAtDesk,
+        ...(anyway ? { anyway } : {}),
       });
+      if (done.result === "refused" && done.anyway) {
+        setMatches([]);
+        setPersonId(chosen);
+        setWarning(done.message);
+        return;
+      }
+      clearWarning();
       if (done.result === "booked") {
         setMessage("Booked in.");
         setMatches([]);
@@ -129,7 +143,13 @@ export function Desk({
       >
         <Field need="required" missing="Choose a class" className="gap-3">
           <FieldLabel htmlFor="desk-class">Class</FieldLabel>
-          <Select value={classId} onValueChange={setClassId}>
+          <Select
+            value={classId}
+            onValueChange={(next) => {
+              setClassId(next);
+              clearWarning();
+            }}
+          >
             <SelectTrigger id="desk-class">
               <SelectValue placeholder="Choose a class" />
             </SelectTrigger>
@@ -150,6 +170,7 @@ export function Desk({
             onChange={(event) => {
               setQuery(event.target.value);
               setPersonId(null);
+              clearWarning();
             }}
           />
         </Field>
@@ -158,7 +179,10 @@ export function Desk({
             className="gap-1"
             aria-label="People on file"
             value={personId ?? ""}
-            onValueChange={setPersonId}
+            onValueChange={(next) => {
+              setPersonId(next);
+              clearWarning();
+            }}
           >
             {found.data.people.map((person) => (
               <Field key={person.id} orientation="horizontal" className="min-h-11">
@@ -205,10 +229,20 @@ export function Desk({
             Paid at the desk (spends no membership or pass)
           </FieldLabel>
         </Field>
-        {/* 44 high on a phone (U10): the desk books people in standing up. */}
-        <Button type="submit" className="max-md:h-11" disabled={bookFor.isPending}>
-          {personId ? "Book them in" : "Book walk-in"}
-        </Button>
+        {/* By the button it is about, so the form above does not move. */}
+        {warning ? (
+          <BookAnyway
+            key={warning}
+            warning={warning}
+            busy={bookFor.isPending}
+            onBook={(reason) => void submit(false, personId, { reason })}
+          />
+        ) : (
+          // 44 high on a phone (U10): the desk books people in standing up.
+          <Button type="submit" className="max-md:h-11" disabled={bookFor.isPending}>
+            {personId ? "Book them in" : "Book walk-in"}
+          </Button>
+        )}
         {message ? <p role="status">{message}</p> : null}
         {matches.length ? (
           <section className="grid gap-2" aria-label="Already on file">

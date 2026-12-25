@@ -26,7 +26,9 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useEffect, useState } from "react";
+import { BookAnyway } from "../bookings-parts/book-anyway.tsx";
 import { Button } from "../ui-button/button.tsx";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui-dialog/dialog.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -293,6 +295,7 @@ export function sheetProps(
     fact1,
     // When they booked is not on the host's list yet (stage 96 step 7's Status).
     fact2: "",
+    onHold: b.onHold === true,
     divider: i > 0,
     ...(BOOKED.has(b.state ?? "") && press(b) ? { workRowPress: press(b) } : {}),
   });
@@ -446,6 +449,10 @@ const NO_SHEET: Pick<StaffTimetableViewProps, SheetKey> = {
   moveToSearchSelect: { label: "", options: [], value: null, onValueChange: () => {} },
 };
 
+/** Why staff book someone the host warned about. */
+type Anyway = { reason: string };
+type Answer = { result: string; message?: string; anyway?: boolean };
+
 type SheetHooks = Pick<
   BookingsHooks,
   "useClassList" | "useCancelFor" | "useMove" | "useBookFor" | "useFindPeople" | "useCancelClass"
@@ -493,6 +500,10 @@ function WeekWithSheet({
   const [member, setMember] = useState<string | null>(null);
   const [moveTo, setMoveTo] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [warned, setWarned] = useState<{
+    warning: string;
+    again: (reason: string) => Promise<void>;
+  } | null>(null);
   const found = bookings.useFindPeople({ query });
   const refused = Boolean(list.error) && Boolean(onRefused);
   useEffect(() => {
@@ -512,9 +523,16 @@ function WeekWithSheet({
     setSheet(next);
   };
   // What the host said, then the list as it is now.
-  const done = async (answer: Promise<{ result: string; message?: string }>, said: string) => {
+  const done = async (ask: (anyway?: Anyway) => Promise<Answer>, said: string, anyway?: Anyway) => {
+    setWarned(null);
     try {
-      const out = await answer;
+      const out = await ask(anyway);
+      // On hold, or outside what they can book: said, and booked anyway with a reason.
+      if (out.result === "refused" && out.anyway && out.message) {
+        setSheet({ dialog: null });
+        setWarned({ warning: out.message, again: (reason) => done(ask, said, { reason }) });
+        return;
+      }
       setMessage("message" in out && out.message ? out.message : said);
       setSheet({ dialog: null });
     } catch {
@@ -536,22 +554,32 @@ function WeekWithSheet({
       rowMenu: (booking, at) => setMenu({ booking, ...at }),
       ...(onDesk ? { bookSomeoneIn: onDesk } : {}),
       cancelPlace: (b) =>
-        void done(cancelFor.mutateAsync({ bookingId: b.id }), `${nameOf(b)}'s place is cancelled.`),
+        void done(
+          () => cancelFor.mutateAsync({ bookingId: b.id }),
+          `${nameOf(b)}'s place is cancelled.`,
+        ),
       move: (b) =>
         moveTo &&
         void done(
-          move.mutateAsync({ bookingId: b.id, toClassId: moveTo }),
+          (anyway) =>
+            move.mutateAsync({ bookingId: b.id, toClassId: moveTo, ...(anyway ? { anyway } : {}) }),
           `${nameOf(b)} is moved.`,
         ),
       book: () =>
         member &&
         void done(
-          bookFor.mutateAsync({ classId, personId: member, waitlist: true }),
+          (anyway) =>
+            bookFor.mutateAsync({
+              classId,
+              personId: member,
+              waitlist: true,
+              ...(anyway ? { anyway } : {}),
+            }),
           "On the waitlist.",
         ),
       cancelClass: () =>
         void done(
-          cancelClass.mutateAsync({ classId, reason: reason.trim() }),
+          () => cancelClass.mutateAsync({ classId, reason: reason.trim() }),
           "The class is cancelled.",
         ),
       reason: { value: reason, change: setReason },
@@ -594,6 +622,20 @@ function WeekWithSheet({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
+      <Dialog open={warned !== null} onOpenChange={(open) => (open ? null : setWarned(null))}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Book them anyway?</DialogTitle>
+          </DialogHeader>
+          {warned ? (
+            <BookAnyway
+              warning={warned.warning}
+              busy={busy}
+              onBook={(why) => void warned.again(why)}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
       {/* Not designed yet: the host's answer (the design's undo toast waits for an undo). */}
       {message ? (
         <p role="status" className="sr-only">
