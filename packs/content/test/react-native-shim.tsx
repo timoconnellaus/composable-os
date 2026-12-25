@@ -4,6 +4,15 @@
 // a document, and what they say. Styles and handlers are dropped.
 import { createElement, type ReactNode } from "react";
 
+// What the base layer's parts import beside these (a button, a field, Android's back).
+export {
+  ActivityIndicator,
+  BackHandler,
+  Platform,
+  SafeAreaView,
+  TextInput,
+} from "../../../blocks/test/react-native-shim.tsx";
+
 type Props = {
   testID?: string;
   nativeID?: string;
