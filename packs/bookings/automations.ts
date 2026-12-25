@@ -556,7 +556,11 @@ export const classCancelled = defineAutomation({
       return bookings.map((booking) => {
         const order = text(booking.values.dropInOrder);
         const money = order ? (paid.get(order) ? "refund" : "unpaid") : "membership";
-        return { record: booking.id, message: "cancelled", values: { money, ...(next ? { next } : {}) } };
+        return {
+          record: booking.id,
+          message: "cancelled",
+          values: { money, ...(next ? { next } : {}) },
+        };
       });
     });
     if (!sends.length) return { sent: 0 };

@@ -22,6 +22,7 @@ import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect } from "react";
 import { useBookingCancel } from "../bookings-native-timetable/cancel-booking.ts";
 import { useClassLink, useClock, withLink } from "../bookings-native-timetable/class-link.tsx";
+import { LateCancelSheet } from "../bookings-native-timetable/late-cancel-sheet.tsx";
 import { type OpenedEntry, useAddToPhone } from "../native-calendar/calendar-screen.tsx";
 import { type EntryFact, EntryPage } from "../native-calendar/entry-page.tsx";
 
@@ -133,18 +134,25 @@ export function BookingPage({
   if (!entry && !booking) return null;
 
   return (
-    <EntryPage
-      back={back}
-      onBack={onBack}
-      title={booking?.title ?? entry?.title ?? "Class"}
-      when={entry ? entryWhen(entry) : booking ? classTime(booking) : ""}
-      facts={factsOf(entry, booking, now)}
-      rows={phone.rows}
-      toast={phone.said}
-      problem={
-        booking ? (cancelledClass ? cancelledWords(booking) : cancelling.problemOf(booking)) : null
-      }
-      {...(booking && !cancelledClass ? withLink(cancelling.footOf(booking), link) : {})}
-    />
+    <>
+      <EntryPage
+        back={back}
+        onBack={onBack}
+        title={booking?.title ?? entry?.title ?? "Class"}
+        when={entry ? entryWhen(entry) : booking ? classTime(booking) : ""}
+        facts={factsOf(entry, booking, now)}
+        rows={phone.rows}
+        toast={phone.said}
+        problem={
+          booking
+            ? cancelledClass
+              ? cancelledWords(booking)
+              : cancelling.problemOf(booking)
+            : null
+        }
+        {...(booking && !cancelledClass ? withLink(cancelling.footOf(booking), link) : {})}
+      />
+      <LateCancelSheet late={booking ? cancelling.lateOf(booking) : null} />
+    </>
   );
 }

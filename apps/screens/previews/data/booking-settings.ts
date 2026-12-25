@@ -1,5 +1,5 @@
 // Dummy data of the Class settings preview: a gym whose Unlimited members book further ahead, with
-// two limits on.
+// two limits on and fees for late cancels and no-shows (which start off).
 import type { BookingsOperations } from "@composable-os/pack-bookings/client";
 
 type Out<K extends keyof BookingsOperations> = BookingsOperations[K]["output"];
@@ -16,6 +16,14 @@ export const bookingSettings: Out<"extensionSettings.list"> = {
         mostAtOnce: 8,
         overlapAllowed: false,
         lateMinutes: 240,
+        nightBeforeMinute: 600,
+        nightCutoffMinute: 1260,
+        afterFree: "uses",
+        lateFee: 10,
+        noShowFee: 20,
+        missedMost: 3,
+        missedDays: 30,
+        missedHoldDays: 7,
         promotionMinutes: 120,
         reminderMinutes: 180,
         dropInPrice: 28,

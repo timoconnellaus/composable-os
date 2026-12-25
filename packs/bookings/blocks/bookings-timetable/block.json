@@ -5,6 +5,7 @@
   "operations": [
     "x.bookings.timetable",
     "x.bookings.mine",
+    "x.bookings.myMisses",
     "me.family",
     "x.bookings.book",
     "x.bookings.joinLink",

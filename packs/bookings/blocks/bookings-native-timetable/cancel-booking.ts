@@ -6,6 +6,7 @@ import { refusalMessage } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
 import type { ClassViewAction } from "./class-view.tsx";
+import type { LateCancel } from "./late-cancel-sheet.tsx";
 
 const CANCEL_FAILED = "We could not cancel that just now. Check the connection and try again.";
 
@@ -14,7 +15,13 @@ const CANCEL_FAILED = "We could not cancel that just now. Check the connection a
  * time or late, and what it costs), or leaving the waitlist.
  */
 type Asked = { bookingId: string } & (
-  | { kind: "cancel"; state: "cancelled" | "late_cancelled"; message: string }
+  | {
+      kind: "cancel";
+      state: "cancelled" | "late_cancelled";
+      message: string;
+      /** The fee it said, which the host holds the yes to. */
+      fee: number | null;
+    }
   | { kind: "leave" }
 );
 
@@ -61,6 +68,7 @@ export function useBookingCancel({
           bookingId: booking.id,
           state: answer.state,
           message: answer.message,
+          fee: answer.fee ?? null,
         });
       }
     } catch {
@@ -87,6 +95,7 @@ export function useBookingCancel({
           bookingId: booking.id,
           confirm: true,
           expect: sure.state,
+          expectFee: sure.fee ?? 0,
         });
         if (result.result === "refused") {
           setAsked(null);
@@ -102,9 +111,22 @@ export function useBookingCancel({
     }
   }
 
+  /** A late cancel waiting for the member's yes: what it costs, and the two ways on. */
+  function lateOf(booking: MyBooking): LateCancel | null {
+    if (asked?.kind !== "cancel" || asked.state !== "late_cancelled") return null;
+    if (asked.bookingId !== booking.id) return null;
+    return {
+      message: asked.message,
+      busy: answering,
+      onYes: () => void confirm(booking, asked),
+      onKeep: () => setAsked(null),
+    };
+  }
+
   /** What the foot of an opened booking offers, and the line that goes with it. */
   function footOf(booking: MyBooking): { line?: string; actions: ClassViewAction[] } {
-    if (asked && asked.bookingId === booking.id) {
+    // A late one is asked in its sheet (LateCancelSheet), over the page.
+    if (asked && asked.bookingId === booking.id && !lateOf(booking)) {
       const leaving = asked.kind === "leave";
       return {
         line: leaving
@@ -112,11 +134,7 @@ export function useBookingCancel({
           : asked.message,
         actions: [
           {
-            label: leaving
-              ? t("gym.app.class.leaveWaitlist")
-              : asked.state === "late_cancelled"
-                ? t("gym.app.booking.cancelLate")
-                : t("gym.app.booking.cancel"),
+            label: leaving ? t("gym.app.class.leaveWaitlist") : t("gym.app.booking.cancel"),
             destructive: true,
             busy: answering,
             onPress: () => void confirm(booking, asked),
@@ -147,6 +165,7 @@ export function useBookingCancel({
     }
     // A drop-in not paid yet is not cancelled here: its hold on the place runs out by itself.
     if (booking.state !== "booked") return { actions: [] };
+    if (booking.cannotCancel) return { line: t("gym.app.booking.tooLate"), actions: [] };
     return {
       actions: [
         {
@@ -161,6 +180,7 @@ export function useBookingCancel({
 
   return {
     footOf,
+    lateOf,
     /** What was refused, whichever booking it was for: over a list. */
     problem: problem?.text ?? null,
     problemOf: (booking: MyBooking) => (problem?.bookingId === booking.id ? problem.text : null),

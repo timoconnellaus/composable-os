@@ -64,6 +64,9 @@ export const OPENS_DAYS = [0.5, 1, 2, 3, 5, 7, 14, 21, 28, 56] as const;
 export const BEFORE_MINUTES = [15, 30, 60, 120, 240, 720, 1440] as const;
 export const LATE_MINUTES = [60, 120, 240, 480, 720, 1440] as const;
 export const REMINDER_MINUTES = [60, 120, 180, 720, 1440, 2880] as const;
+/** When an early class is one, and the time the night before it is free to cancel until. */
+export const NIGHT_BEFORE = [480, 540, 600, 660, 720] as const;
+export const NIGHT_AT = [1080, 1140, 1200, 1260, 1320] as const;
 /** Each hour of the day, in minutes after midnight. */
 export const OPENS_AT = Array.from({ length: 24 }, (_, hour) => hour * 60);
 
@@ -76,11 +79,22 @@ export const CLASS_TYPE_RULES = [
   "opensMinute",
   "closesMinutes",
   "lateMinutes",
+  "nightBeforeMinute",
+  "nightCutoffMinute",
+  "afterFree",
+  "lateFee",
+  "noShowFee",
   "promotionMinutes",
   "reminderMinutes",
   "dropInPrice",
 ] as const;
 export type ClassTypeRule = (typeof CLASS_TYPE_RULES)[number];
+
+/** The free ones a year as the host reads them: as set, else one once there is a fee. */
+export function freeOnesOf(values: BookingSettings): number {
+  const fee = (numberOf(values.lateFee) ?? 0) + (numberOf(values.noShowFee) ?? 0);
+  return numberOf(values.freeMisses) ?? (fee > 0 ? 1 : 0);
+}
 
 /** A plan or a pass type, and when it books, if it differs from everyone's. */
 export interface PlanWindow {
@@ -133,10 +147,14 @@ export function previewOf(
       : opensMinute - Math.trunc(opensDays) * 1440;
   const closes = numberOf(values.closesMinutes) ?? 0;
   const late = numberOf(values.lateMinutes) ?? 60;
+  const early = numberOf(values.nightBeforeMinute);
+  const night = numberOf(values.nightCutoffMinute);
+  const cancel =
+    early !== null && night !== null && startMinute < early ? night - 1440 : startMinute - late;
   return {
     when: on(date, startMinute),
     opens: on(date, opens),
     closes: closes === 0 ? null : on(date, startMinute - closes),
-    cancel: on(date, startMinute - late),
+    cancel: on(date, cancel),
   };
 }

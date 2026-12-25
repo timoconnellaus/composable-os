@@ -26,6 +26,7 @@ import {
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import { t } from "../messages/en.ts";
+import type { letOff, missed, myMisses } from "../misses.ts";
 import type {
   bookOneToOne,
   cancelOneToOne,
@@ -129,6 +130,10 @@ export type BookingsOperations = {
   "x.bookings.bookFor": { kind: "mutation" } & Io<typeof bookFor>;
   "x.bookings.cancelFor": { kind: "mutation" } & Io<typeof cancelFor>;
   "x.bookings.returnUse": { kind: "mutation" } & Io<typeof returnUse>;
+  // Late cancels and no-shows (stage 164): the desk's list, letting someone off, a member's count.
+  "x.bookings.missed": { kind: "query" } & Io<typeof missed>;
+  "x.bookings.letOff": { kind: "mutation" } & Io<typeof letOff>;
+  "x.bookings.myMisses": { kind: "query" } & Io<typeof myMisses>;
   "x.bookings.findPeople": { kind: "query" } & Io<typeof findPeople>;
   // A drop-in (ADR 0560): the booking held with its order, then the provider's page (web only).
   "x.bookings.buy": { kind: "mutation" } & Io<typeof buy>;
@@ -342,6 +347,7 @@ export {
   streamInk,
 } from "../streams.ts";
 export * from "./finder.ts";
+export * from "./misses.ts";
 export * from "./one-to-ones.ts";
 export * from "./rooms.ts";
 export * from "./timetable.ts";
@@ -571,15 +577,27 @@ export function bookedAtLabel(
 /**
  * Until when cancelling a booking gives the class back, as the host said (`cancelBy`): "Until
  * 2:30 pm today", "Until 2:00 am tomorrow", "Until Thu 10 Dec, 2:00 am"; "Late cancellation now"
- * once a cancel keeps the class. Empty for a booking that is not booked.
+ * once a cancel keeps the class. Once a cancel is late and the
+ * host says since when (`freeEnded`): "Ended 1:30 pm". Empty for a booking that is not booked.
  */
 export function cancelByLabel(
-  booking: { state: string | null; cancelBy: string | null; timeZone: string | null },
+  booking: {
+    state: string | null;
+    cancelBy: string | null;
+    freeEnded?: string | null;
+    timeZone: string | null;
+  },
   locale?: string,
 ): string {
   if (booking.state !== "booked") return "";
-  if (!booking.cancelBy) return "Late cancellation now";
   const zone = booking.timeZone;
+  if (!booking.cancelBy) {
+    if (!booking.freeEnded) return "Late cancellation now";
+    const at = formatClock(booking.freeEnded, zone);
+    const on = nearDay(booking.freeEnded, zone, locale);
+    const time = on === "Today" ? at : `${on}, ${at}`;
+    return t("gym.bookings.freeEnded", { time });
+  }
   const clock = formatClock(booking.cancelBy, zone);
   const day = nearDay(booking.cancelBy, zone, locale);
   if (day === "Today" || day === "Tomorrow") return `Until ${clock} ${day.toLowerCase()}`;
@@ -591,13 +609,18 @@ export function cancelByLabel(
  * said: "Until 2:00 pm that day", "No longer"; another day as `cancelByLabel` says it.
  */
 export function freeToChangeLabel(
-  booking: Pick<MyBooking, "state" | "cancelBy" | "timeZone" | "startsAt">,
+  booking: Pick<MyBooking, "state" | "cancelBy" | "timeZone" | "startsAt"> &
+    Partial<Pick<MyBooking, "freeEnded">>,
   locale?: string,
 ): string {
   const zone = booking.timeZone;
   const by = booking.cancelBy;
   if (booking.state !== "booked") return "";
-  if (!by) return t("gym.app.booking.freeToChangeNoLonger");
+  if (!by) {
+    return booking.freeEnded
+      ? cancelByLabel(booking, locale)
+      : t("gym.app.booking.freeToChangeNoLonger");
+  }
   if (!booking.startsAt) return cancelByLabel(booking, locale);
   const day = dateIn(by, zone);
   return day === dateIn(booking.startsAt, zone) && day !== todayIn(zone)
@@ -684,6 +707,9 @@ export const BOOKINGS_HOOKS_CALL = {
   useBookFor: ["x.bookings.bookFor"],
   useCancelFor: ["x.bookings.cancelFor"],
   useReturnUse: ["x.bookings.returnUse"],
+  useMissed: ["x.bookings.missed"],
+  useLetOff: ["x.bookings.letOff"],
+  useMyMisses: ["x.bookings.myMisses"],
   useFindPeople: ["x.bookings.findPeople"],
   // Paying for one class (a drop-in): a purchase, so web only (native blocks are noPurchase).
   useBuy: ["x.bookings.buy", "order.checkout"],
@@ -848,6 +874,18 @@ function allBookingsHooks(
     /** A person on the staff: give a booking's use back after the late point (destructive). */
     useReturnUse() {
       return useMutation(api.mutation("x.bookings.returnUse"));
+    },
+    /** Staff: the late cancels and no-shows of the last days, or one person's (stage 164). */
+    useMissed(input: In<"x.bookings.missed"> = {}) {
+      return useQuery(api.query("x.bookings.missed", input));
+    },
+    /** A person on the staff lets someone off one, with a reason: `{ bookingId, reason }`. */
+    useLetOff() {
+      return useMutation(api.mutation("x.bookings.letOff"));
+    },
+    /** How many of the year's free late cancels the member, or a child of theirs, has used. */
+    useMyMisses(input: In<"x.bookings.myMisses"> = {}) {
+      return useQuery(api.query("x.bookings.myMisses", input));
     },
     /**
      * Pay for one class (a drop-in, web only): `start` has the host hold the place and start the

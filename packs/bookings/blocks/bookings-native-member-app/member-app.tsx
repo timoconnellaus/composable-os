@@ -16,6 +16,7 @@
 //
 // What must be agreed to before a booking is agreed to on the way to it, from "Book class"
 // (agreed mock-ups: .kim/mockups/gym/agree-before-booking/).
+import { type BookingsHooks, myMissLines } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { CalendarDays, CirclePlus, House, UserRound, Zap } from "lucide-react-native";
 import { type ComponentProps, type ReactNode, useState } from "react";
@@ -26,7 +27,10 @@ import { BookingsScreen } from "../bookings-native-timetable/bookings-screen.tsx
 import { TimetableScreen } from "../bookings-native-timetable/timetable-screen.tsx";
 import { type AccountRow, AccountScreen } from "../native-account/account-screen.tsx";
 import type { AppTab, AppTabContext } from "../native-app/app-shell.tsx";
+import { BackHeader } from "../native-base/back-header.tsx";
+import { Screen } from "../native-base/screen.tsx";
 import type { TabPart } from "../native-base/tab-parts.tsx";
+import { Text } from "../native-base/text.tsx";
 import { GetInButton } from "../native-get-in/get-in-button.tsx";
 import { OpeningHoursScreen } from "../native-opening-hours/opening-hours-screen.tsx";
 import { type BookPart, BookTab } from "./book-tab.tsx";
@@ -37,6 +41,7 @@ export type { BookPart } from "./book-tab.tsx";
 type AccountProps = ComponentProps<typeof AccountScreen>;
 type CheckInHooks = ComponentProps<typeof MyCodeScreen>["bookings"] &
   ComponentProps<typeof CheckInPinScreen>["bookings"];
+type MissHooks = Pick<BookingsHooks, "useMyMisses">;
 
 export type MemberTab = "home" | "book" | "calendar" | "training" | "account";
 
@@ -81,7 +86,8 @@ export function memberTabs({
   trainingParts?: readonly TabPart[];
   bookings: ComponentProps<typeof TimetableScreen>["bookings"] &
     ComponentProps<typeof BookingsScreen>["bookings"] &
-    CheckInHooks;
+    CheckInHooks &
+    MissHooks;
   /** Draws a QR code. With it, Account has the member's check-in code. */
   Qr?: QrCode;
   /** Keeps what they filter classes by on this phone. Without it the filter lasts while the app is open. */
@@ -197,11 +203,13 @@ export function memberTabs({
       icon: UserRound,
       ownScreen: true,
       render: ({ signOut }) => (
-        <AccountScreen
+        <MemberAccount
           {...account}
+          bookings={bookings}
           title={t("gym.app.titleAccount")}
           sections={sections.filter((s) => !ARE_TABS.has(s.key))}
-          rows={[...checkIn, ...opening, ...rows]}
+          before={[...checkIn, ...opening]}
+          rows={rows}
           childAgreed={(name) => t("gym.app.agree.childDone", { name })}
           onSignOut={signOut}
           // The account is gone and its tokens with it: the shell goes back to signing in.
@@ -238,6 +246,43 @@ export function memberTabs({
   });
   const [first, ...rest] = tabs;
   return [withGetIn(first), ...rest.map(withGetIn)];
+}
+
+/** The account, with how many free late cancels are used where the business has them (stage 164). */
+function MemberAccount({
+  bookings,
+  before,
+  rows,
+  ...account
+}: Omit<AccountProps, "rows"> & {
+  bookings: MissHooks;
+  before: readonly AccountRow[];
+  rows: readonly AccountRow[];
+}) {
+  const lines = myMissLines(bookings.useMyMisses({}).data);
+  const misses: AccountRow[] = lines.length
+    ? [
+        {
+          key: "late-cancels",
+          label: t("gym.app.lateCancels"),
+          detail: lines[0],
+          render: ({ onBack }) => <LateCancels lines={lines} onBack={onBack} />,
+        },
+      ]
+    : [];
+  return <AccountScreen {...account} rows={[...before, ...misses, ...rows]} />;
+}
+
+/** The same in full: the free ones of each kind, and how many missed lately. */
+function LateCancels({ lines, onBack }: { lines: readonly string[]; onBack: () => void }) {
+  return (
+    <Screen>
+      <BackHeader back={t("gym.door.account")} onBack={onBack} title={t("gym.app.lateCancels")} />
+      {lines.map((line) => (
+        <Text key={line}>{line}</Text>
+      ))}
+    </Screen>
+  );
 }
 
 /** The member's code to check in, and their PIN, opened from it. */

@@ -32,9 +32,10 @@ export const missed = defineTool({
   description:
     "The late cancels and no-shows of the last days, the newest first: who, which class, and what " +
     "it came to (charged, a free one, the class used, or nothing and why). With personId, one " +
-    "person's. Staff let someone off with letOff. Read-only.",
+    "person's; with classId, one class's, however long ago. Staff let someone off with letOff. Read-only.",
   input: z.object({
     personId: z.string().min(1).max(64).optional(),
+    classId: z.string().min(1).max(64).optional(),
     days: z.number().int().min(1).max(365).default(7),
   }),
   output: z.object({
@@ -65,7 +66,10 @@ export const missed = defineTool({
         object: BOOKING,
         filter: {
           and: [
-            { field: "missedAt", op: "gte", value: since },
+            input.classId
+              ? { field: "class", op: "eq", value: input.classId }
+              : { field: "missedAt", op: "gte", value: since },
+            { field: "missedAt", op: "is_not_null" },
             ...(input.personId ? [{ field: "person", op: "eq", value: input.personId }] : []),
           ],
         },

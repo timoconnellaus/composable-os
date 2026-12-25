@@ -2,7 +2,7 @@
   "name": "bookings-native-member-app",
   "pack": "bookings",
   "skin": "native",
-  "operations": [],
+  "operations": ["x.bookings.myMisses"],
   "files": ["member-app.tsx", "home-screen.tsx", "book-tab.tsx", "LICENSE"],
   "dependsOn": [
     "bookings-native-check-in",

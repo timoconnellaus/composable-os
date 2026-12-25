@@ -2989,6 +2989,24 @@ export default defineExtension({
       opens: ["roster", "markAttended"],
       record: { object: "bookings.class", as: "classId", tab: "bookings" },
     },
+    // The late cancels and no-shows of the last days, to let someone off (stage 164).
+    toSort: {
+      label: "Bookings to sort",
+      block: "bookings-misses",
+      export: "BookingsToSort",
+      width: "wide",
+      place: { key: "bookings", order: 22 },
+      opens: ["missed", "letOff"],
+    },
+    // The same of one person, on their page.
+    personMisses: {
+      label: "Missed and late",
+      block: "bookings-misses",
+      export: "PersonMisses",
+      width: "standard",
+      opens: ["missed", "letOff"],
+      record: { object: "person", as: "personId", tab: "bookings", order: 30 },
+    },
     // Today's classes on Today (stage 96 step 7): still to run and done, from the day view. Placed
     // in no menu: it leads Today's page (ADR 1410) for whoever reads the day.
     today: {
@@ -3044,6 +3062,11 @@ export default defineExtension({
           "opensMinute",
           "closesMinutes",
           "lateMinutes",
+          "nightBeforeMinute",
+          "nightCutoffMinute",
+          "afterFree",
+          "lateFee",
+          "noShowFee",
           "promotionMinutes",
           "reminderMinutes",
           "dropInPrice",

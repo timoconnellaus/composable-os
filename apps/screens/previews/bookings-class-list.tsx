@@ -9,7 +9,10 @@ import { hiitRoster } from "./data/bookings.ts";
 
 const bookings = createBookingsHooks(
   react,
-  fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, { "x.bookings.roster": hiitRoster }),
+  fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, {
+    "x.bookings.roster": hiitRoster,
+    "x.bookings.missed": { currency: "AUD", items: [], more: false },
+  }),
 );
 
 export const width = 390;
