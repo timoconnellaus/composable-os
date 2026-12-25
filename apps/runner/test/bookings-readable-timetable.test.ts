@@ -199,6 +199,44 @@ describe("joining online", () => {
     expect(await bookIn(leo, small, true)).toMatchObject({ result: "refused", reason: "full" });
   });
 
+  it("counts towards how many one person books, and staff who go on keep it online", async () => {
+    const who = (await newCustomer(staff(), "Ana")).principal;
+    const yoga = await type({ online: "also", onlineLink: LINK });
+    const only = await type({ online: "only", onlineLink: LINK });
+    await settings({ mostAtOnce: 1 });
+    try {
+      expect((await bookIn(who, await klass(yoga, 5 * HOUR), true)).result).toBe("booked");
+      for (const [kind, online] of [
+        [yoga, true],
+        [only, false],
+      ] as const) {
+        const input = {
+          classId: await klass(kind, 8 * HOUR),
+          personId: who.personId,
+          paidAtDesk: true,
+          online: true,
+        };
+        const asked = await run("x.bookings.bookFor", input, staff());
+        expect(asked).toMatchObject({ result: "confirm", rules: [{ code: "most_at_once" }] });
+        const made = await run<{ result: string; bookingId: string }>(
+          "x.bookings.bookFor",
+          { ...input, anyway: { rules: ["most_at_once"], reason: "Asked nicely" } },
+          staff(),
+        );
+        expect(made.result).toBe("booked");
+        const { values } = await run<{ values: Record<string, unknown> }>(
+          "record.get",
+          { object: "bookings.booking", id: made.bookingId },
+          staff(),
+        );
+        expect(values).toMatchObject({ anywayReason: "Asked nicely" });
+        expect(Boolean(values.online)).toBe(online);
+      }
+    } finally {
+      await settings({ mostAtOnce: null });
+    }
+  });
+
   it("marked as come, they keep the link until the class ends", async () => {
     const yoga = await type({ online: "also", onlineLink: LINK });
     const soon = await klass(yoga, 5 * MINUTE);
