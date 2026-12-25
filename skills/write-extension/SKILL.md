@@ -33,9 +33,9 @@ Read these before writing. They are the source of truth; this skill only gives t
 - `packs/deals/index.ts`: the worked example. `packs/lifecycle/index.ts` is the smallest
   one (fields on person, a view). `packs/leads/index.ts` builds on another extension.
 
-1. **Look at what exists.** Read the other extensions' `index.ts` and README. If one already
-   models the request (Deals seeds a Renewals pipeline), extend it with fields or say why it does
-   not fit, before adding a new object.
+1. **Look at what exists.** Read the other extensions' `index.ts`, and `docs/overview.md` where
+   there is one. If one already models the request (Deals seeds a Renewals pipeline), extend it
+   with fields or say why it does not fit, before adding a new object.
 2. **Choose the id.** 2 to 30 lowercase letters or digits, starting with a letter; usually the
    plural of the main record (`deals`, `leads`, `renewals`). The directory is `packs/<id>/`
    and its name must equal the id. An object may not take a core name (`person`, `task`, ...).
@@ -248,7 +248,7 @@ Read these before writing. They are the source of truth; this skill only gives t
    move through (a status, a stage; never a category), an `image` field for a gallery. A state or
    stage already makes a board.
 9. **Add behaviours** the request needs (below).
-10. **Write a README and a first test**: `test/<id>.test.ts` with `createTestHost(extension)` and
+10. **Write a first test**: `test/<id>.test.ts` with `createTestHost(extension)` and
    `expect(host.issues).toEqual([])` (Deals: `test/deals.test.ts`, first test).
 11. **Check, fix, repeat** (last section), then run `pnpm lint`, `pnpm typecheck` and `pnpm test`
     at the repository root: a shipped extension is part of the runner's bundle and its tests.
