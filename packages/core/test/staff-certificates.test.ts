@@ -395,7 +395,9 @@ describe("what counts", () => {
 
   it("a business starts with some that nobody needs, and starting again adds nothing", async () => {
     const names = [`First aid ${ext}`, `CPR ${ext}`];
-    expect((await invoke("staffing.certificates.start", { names }, as(admin))).added).toEqual(names);
+    expect((await invoke("staffing.certificates.start", { names }, as(admin))).added).toEqual(
+      names,
+    );
     expect((await invoke("staffing.certificates.start", { names }, as(admin))).added).toEqual([]);
     const { certificates, maySet } = await invoke("staffing.certificates.asked", {}, tool(admin));
     expect(maySet).toBe(true);
@@ -763,12 +765,13 @@ describe("where staff work", () => {
       ["user.setManager", { id: manager.id, manager: false }],
       ["user.setLocations", { id: manager.id, locations: [] }],
       ["user.setPermissions", { id: user.id, permissions: [] }],
-      ["user.places", {}],
     ] as const) {
       await expect(invoke(name, input as never, as(user))).rejects.toMatchObject({
         code: "forbidden",
       });
     }
+    // Who is a manager is no secret from the staff, as each one's role isn't.
+    expect((await invoke("user.places", {}, as(user))).managers).toContain(user.id);
     const left = await invoke("user.updateRole", { id: user.id, role: "viewer" }, as(admin));
     expect(left.permissions).toEqual(["stock:adjust"]);
     expect((await invoke("user.places", {}, as(admin))).managers).not.toContain(user.id);

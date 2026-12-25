@@ -33,12 +33,14 @@ export interface OneToOnesProps {
   agreements?: OneToOneAgreements;
   /** A picture of the business's media library, at a width. Without it there is none. */
   mediaUrl?: (id: string, width: number) => string;
+  /** The address of a coach's own page (the Coaches block); undefined for one who has none. */
+  coachHref?: (id: string) => string | undefined;
 }
 
 /** What is open over the list: booking one, or one already booked. */
 type Opened = { book: string } | { mine: string };
 
-export function OneToOnes({ bookings, agreements, mediaUrl }: OneToOnesProps) {
+export function OneToOnes({ bookings, agreements, mediaUrl, coachHref }: OneToOnesProps) {
   const offered = bookings.useOneToOnes();
   const family = bookings.useFamily();
   const people = family.data?.people ?? [];
@@ -86,6 +88,7 @@ export function OneToOnes({ bookings, agreements, mediaUrl }: OneToOnesProps) {
         service={service}
         currency={currency}
         mediaUrl={mediaUrl}
+        coachHref={coachHref}
         onBack={() => setOpened(null)}
         onBooked={(made, forName) => say(bookedWith(made, forName), made.appointmentId)}
       />

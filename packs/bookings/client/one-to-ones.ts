@@ -203,13 +203,15 @@ export function useOneToOneBooking(
   bookings: BookHooks,
   service: OneToOneService,
   onBooked: (made: OneToOneBooked, forName: string | null) => void,
+  /** Who it is with to begin with: whose page it was opened from. They can pick someone else. */
+  withStaffMember?: string,
 ) {
   const family = bookings.useFamily();
   const people = family.data?.people ?? [];
   const [step, setStep] = useState<OneToOneStep>("pick");
   const [personId, setPersonId] = useState<string | null>(null);
   const [lengthId, setLengthId] = useState<string | null>(service.lengths[0]?.id ?? null);
-  const [staffMemberId, setStaffMemberId] = useState<string | null>(null);
+  const [staffMemberId, setStaffMemberId] = useState<string | null>(withStaffMember ?? null);
   const [date, setDate] = useState<string | null>(null);
   const [startsAt, setStartsAt] = useState<string | null>(null);
   const [payWith, setPayWith] = useState<OneToOnePay | null>(null);

@@ -969,6 +969,11 @@ export type SettingSpec = {
   required?: boolean;
   /** A person's to change (ADR 0507): changed by anyone else, it waits for a person. */
   personApproves?: boolean;
+  /**
+   * What customers and visitors see follows it, so a tool of this pack open to them reads it, with
+   * `extensionSettings.shown` (ADR 2462). Its value is no secret: never set it on one that is.
+   */
+  shown?: boolean;
 } & (
   | { type: "text"; default?: string }
   | { type: "number"; default?: number; min?: number; max?: number }

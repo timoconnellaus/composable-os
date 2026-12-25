@@ -414,6 +414,12 @@ export const gym = defineProduct({
     "pipelines.termsCount": "Accepting the terms for a free trial or a membership counts as a yes.",
     "pipelines.endingHint": "Joined, Not now",
   },
+  // What a gym calls its staff (ADR 2461). Coach is Bookings' own role.
+  staffRoles: {
+    admin: { label: "Owner", description: "Everything, including billing and roles" },
+    manager: { label: "Manager", description: "Everything but billing and roles" },
+    member: { label: "Front desk", description: "Bookings, check-in, selling" },
+  },
   // The set-up records every gym starts with (stage 91): its demo files under them.
   setup,
   // The gym's time zone is chosen before setup closes (the owner, 2026-12-22): classes, programs

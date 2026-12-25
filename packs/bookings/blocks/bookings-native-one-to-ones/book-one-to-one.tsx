@@ -9,6 +9,7 @@
 import { type AgreementsHooks, formatClock } from "@composable-os/client";
 import type {
   BookingsHooks,
+  CoachPageAt,
   OneToOneBooked,
   OneToOneBooking,
   OneToOneService,
@@ -17,6 +18,7 @@ import {
   cancelTerms,
   dayStrip,
   extraLabel,
+  firstNameOf,
   leftAfter,
   minutesWith,
   oneToOneTime,
@@ -26,7 +28,7 @@ import {
   usesLine,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import { AgreementStep } from "../native-agree/agreement-step.tsx";
 import type { AskHooks } from "../native-agree/ask-guardian.tsx";
@@ -49,6 +51,11 @@ export type BookOneToOneHooks = Pick<
   BookingsHooks,
   "useFamily" | "useOneToOneTimes" | "useOneToOneCheck" | "useBookOneToOne" | "useGiveBirthDate"
 >;
+/** Which coaches have a page, and how one is drawn. */
+export interface OneToOneCoaches {
+  has: (id: string) => boolean;
+  render: (at: CoachPageAt) => ReactNode;
+}
 export type OneToOneAgreements = Pick<AgreementsHooks, "useDue" | "useAccept"> & Partial<AskHooks>;
 
 export function BookOneToOne({
@@ -57,6 +64,8 @@ export function BookOneToOne({
   service,
   currency,
   mediaUrl,
+  withStaffMember,
+  coaches,
   back,
   onBack,
   onBooked,
@@ -68,12 +77,20 @@ export function BookOneToOne({
   currency: string | null;
   /** A picture of the business's media library, at a width. Without it there is none. */
   mediaUrl?: ((id: string, width: number) => string) | undefined;
+  /** Whom it is with to begin with: whose page it was opened from. */
+  withStaffMember?: string | undefined;
+  /** The coaches' own pages (`useCoachPages`): whoever it is with can be read about. */
+  coaches?: OneToOneCoaches | null | undefined;
   /** Where the way back goes: "Book". */
   back: string;
   onBack: () => void;
   onBooked: (made: OneToOneBooked, forName: string | null) => void;
 }) {
-  const run = useOneToOneBooking({ useState }, bookings, service, onBooked);
+  const run = useOneToOneBooking({ useState }, bookings, service, onBooked, withStaffMember);
+  const [about, setAbout] = useState<string | null>(null);
+  if (about && coaches) {
+    return coaches.render({ id: about, back: service.title, onBack: () => setAbout(null) });
+  }
   if (run.due) {
     return agreements ? (
       <AgreementStep
@@ -118,6 +135,7 @@ export function BookOneToOne({
       mediaUrl={mediaUrl}
       back={back}
       onBack={onBack}
+      onCoach={coaches ? (id) => (coaches.has(id) ? () => setAbout(id) : null) : undefined}
     />
   );
 }
@@ -130,6 +148,7 @@ function Pick({
   mediaUrl,
   back,
   onBack,
+  onCoach,
 }: {
   run: OneToOneBooking;
   service: OneToOneService;
@@ -137,7 +156,11 @@ function Pick({
   mediaUrl: ((id: string, width: number) => string) | undefined;
   back: string;
   onBack: () => void;
+  /** What opens a coach's page; null when they have none. */
+  onCoach?: ((id: string) => (() => void) | null) | undefined;
 }) {
+  const who = run.chosen ?? (run.staff.length === 1 ? run.staff[0] : undefined);
+  const openCoach = who && onCoach?.(who.id);
   const [one, ...more] = service.lengths;
   const extras = run.staff.some((s) => s.extra > 0);
   return (
@@ -232,6 +255,13 @@ function Pick({
             ))}
           </List>
         </>
+      ) : null}
+      {who && openCoach ? (
+        <Button
+          quiet
+          label={t("gym.coachPage.see", { name: firstNameOf(who.name ?? "") })}
+          onPress={openCoach}
+        />
       ) : null}
     </Page>
   );

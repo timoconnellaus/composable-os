@@ -70,6 +70,7 @@ import {
   defineExtension,
 } from "@composable-os/sdk";
 import { bookingsAutomations } from "./automations.ts";
+import { coachPageTools } from "./coach-pages.ts";
 import { bookingsDashboards } from "./dashboards.ts";
 import { memberOneToOneTools } from "./one-to-ones.ts";
 import { coachOneToOneTools } from "./one-to-ones-coach.ts";
@@ -408,6 +409,10 @@ export default defineExtension({
       "outside.classes",
       // A special day (stage 145): whether that date has hours of its own.
       "openingHours.day.get",
+      // A coach's page (stage 186): the names of the certificates they chose to show, and whether
+      // the business has these pages at all.
+      "staffing.certificates.shown",
+      "extensionSettings.shown",
     ],
     modules: ["ops", "routine-mail", "email-send", "storage"],
   },
@@ -680,7 +685,18 @@ export default defineExtension({
       fields: {
         name: { type: "text", label: "Name", required: true },
         photo: { type: "url", label: "Photo" },
-        bio: { type: "longText", label: "Short bio" },
+        bio: {
+          type: "longText",
+          label: "Short bio",
+          description: "What their page says about them, in their own words.",
+        },
+        // Theirs, written on their own screen and not read by anybody outside yet (stage 186).
+        bioWaiting: {
+          type: "longText",
+          label: "Words waiting to be checked",
+          description:
+            "What they wrote for their page. {Term:customers} read it once it is checked.",
+        },
         user: {
           type: "user",
           label: "Staff account",
@@ -699,7 +715,8 @@ export default defineExtension({
       // One coach profile per staff account (stage 45, ADR 0621): the host writes the right
       // profile when a shift changes hands, and an account's classes are its profile's.
       unique: [{ fields: ["user"] }],
-      public: { read: ["name", "photo", "bio"] },
+      // Whether they still work here is read too, so that nobody who has left has a page.
+      public: { read: ["name", "photo", "bio", "active"] },
       // Whoever has a one to one with them reads where to meet by video (stage 152).
       customerVia: {
         from: "bookings.appointment",
@@ -2725,6 +2742,34 @@ export default defineExtension({
       default: false,
       personApproves: true,
     },
+    // A page about each coach (stage 186, ADR 2462).
+    coachPages: {
+      type: "select",
+      label: "{Term:staffmember} pages",
+      description:
+        "Each {term:staffmember} has a page {term:customers} open: their photo and words, the " +
+        "certificates they chose to show, what they teach and a one to one with them.",
+      options: [
+        { value: "on", label: "On" },
+        { value: "off", label: "Off" },
+      ],
+      default: "on",
+      personApproves: true,
+      shown: true,
+    },
+    coachWords: {
+      type: "select",
+      label: "What a {term:staffmember} writes about themselves",
+      description:
+        "Shown on their page once somebody at the {term:business} has checked it, or straight away.",
+      options: [
+        { value: "checked", label: "Is checked first" },
+        { value: "straight", label: "Shows straight away" },
+      ],
+      default: "checked",
+      personApproves: true,
+      shown: true,
+    },
     // Appointments' booking rules (stage 49), which a service's own values override.
     appointmentOpensDays: {
       type: "number",
@@ -2898,6 +2943,8 @@ export default defineExtension({
     ...memberOneToOneTools,
     ...coachOneToOneTools,
     ...oneToOneSetupTools,
+    // A page about each coach (stage 186).
+    ...coachPageTools,
     screenClasses,
   },
   automations: bookingsAutomations,
@@ -2954,6 +3001,29 @@ export default defineExtension({
       width: "narrow",
       place: { key: "bookings", order: 25 },
       opens: ["coachOneToOnes", "coachMark"],
+    },
+    // What a coach says about themselves on their own page (stage 186, ADR 2462).
+    myPage: {
+      label: "My page",
+      block: "bookings-coach-words",
+      export: "MyCoachPage",
+      width: "narrow",
+      place: { key: "bookings", order: 26 },
+      opens: ["myCoachPage", "myCoachPageSave"],
+    },
+    // The same page on the coach's profile: what shows, and words waiting for somebody's yes.
+    coachWords: {
+      label: "Their page",
+      block: "bookings-coach-words",
+      export: "CoachWords",
+      width: "narrow",
+      opens: ["coachWords", "coachWordsCheck"],
+      record: {
+        object: "bookings.staffmember",
+        as: "staffMemberId",
+        tab: "overview",
+        covers: ["bioWaiting"],
+      },
     },
     // Setting up what customers book one to one (stage 152, ADR 2123).
     oneToOneSetup: {
@@ -3034,6 +3104,13 @@ export default defineExtension({
       web: { block: "bookings-one-to-ones", export: "OneToOnes" },
       order: 11,
       has: ["bookings.appointment", "bookings.booking"],
+    },
+    // A page about each coach (stage 186). The phone app opens them from a class and from Home.
+    coaches: {
+      label: "{Term:staffmembers}",
+      web: { block: "bookings-coaches", export: "Coaches" },
+      order: 12,
+      has: ["bookings.booking", "bookings.appointment"],
     },
   },
 });

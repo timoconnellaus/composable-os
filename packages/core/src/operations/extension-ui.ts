@@ -19,7 +19,7 @@ import {
   tabLabel,
 } from "@composable-os/sdk";
 import { z } from "zod";
-import { ValidationError } from "../errors.ts";
+import { UnknownOperationError, ValidationError } from "../errors.ts";
 import { extensionLabel } from "../extensions/label.ts";
 import { getObject } from "../fields/index.ts";
 import type { Filter } from "../filter.ts";
@@ -30,6 +30,7 @@ import { recordedFromDeclaration } from "../staffing/rosterers.ts";
 import { rowUserId } from "../users.ts";
 import { objectViewSpecSchema, validateViewSpec, viewObjectName } from "../views/spec.ts";
 import { type MyScreen, screensMine } from "./screens.ts";
+import { assertShippedToolRun } from "./staffing.ts";
 
 interface ActiveManifest {
   id: string;
@@ -591,8 +592,40 @@ export const extensionSettingsUpdate = defineOperation({
   },
 });
 
+export const extensionSettingsShown = defineOperation({
+  name: "extensionSettings.shown",
+  description:
+    "Tool-only: the calling pack's own settings that decide what customers and visitors see (those " +
+    "it declares `shown`), with their values, or their defaults where unset. Never another pack's, " +
+    "and never one it did not declare so. Read-only.",
+  input: z.object({}),
+  output: z.object({
+    values: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["staff", "customer", "public"],
+  toolOnly: true,
+  hostInternal: true,
+  mcp: { expose: false },
+  async handler(_input, ctx) {
+    if (ctx.principal.kind === "staff") await assertShippedToolRun(ctx, "extensionSettings.shown");
+    const calling = ctx.extension?.id ?? ctx.callingTool?.extension;
+    const ext = (await activeManifests(ctx)).find((e) => e.id === calling);
+    if (!ext) throw new UnknownOperationError("extensionSettings.shown");
+    const { values } = describeSettings(ext, (await storedSettings(ctx, [ext.id])).get(ext.id));
+    const declared = ext.manifest.settings ?? {};
+    return {
+      values: Object.fromEntries(
+        Object.entries(values).filter(([name]) => declared[name]?.shown === true),
+      ),
+    };
+  },
+});
+
 export const extensionUiOperations = [
   viewRecordViews,
   extensionSettingsList,
+  extensionSettingsShown,
   extensionSettingsUpdate,
 ] as const;

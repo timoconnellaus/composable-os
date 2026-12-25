@@ -333,7 +333,12 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(answer.slices[0]?.settingsRoute).toBeNull();
     // The week's timetable (a screen over the day view, stage 96 step 7), a class's list and
     // booking someone in; a small shell has no record lists (ADR 0660).
-    expect(tabsOf(answer, "bookings")).toEqual(["Timetable", "Class list", "Book someone in"]);
+    expect(tabsOf(answer, "bookings")).toEqual([
+      "Timetable",
+      "Class list",
+      "Book someone in",
+      "My page",
+    ]);
     // People: anyone by name with the basics (`person.find`).
     expect(tabsOf(answer, "people")).toEqual(["People"]);
     expect(answer.settings).toEqual([]);

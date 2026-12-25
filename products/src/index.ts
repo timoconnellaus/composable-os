@@ -78,6 +78,8 @@ export {
   SETUP_REQUIREMENTS,
   type SetupRequirement,
   type SetupScreen,
+  type StaffRole,
+  type StaffRoleWords,
   sliceOfPlace,
   tabItems,
 } from "./product.ts";

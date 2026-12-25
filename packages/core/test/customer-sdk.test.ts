@@ -205,6 +205,8 @@ describe("the generic writes are for tools only", () => {
       "access.check",
       // Stage 152 (ADR 2122): what the caller holds that could pay, for a pack's booking tool.
       "allowance.options",
+      // Stage 186 (ADR 2462): a pack's own settings its tool for members goes by.
+      "extensionSettings.shown",
       // Stage 29 step 2 (ADR 0720): the public-write door, a pack's form opened and answered.
       "intake.open",
       "intake.submit",

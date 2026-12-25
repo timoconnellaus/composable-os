@@ -708,7 +708,7 @@ function dayPartOf(startsAt: string | null, zone: string | null): DayPart | null
 }
 
 /** The date a moment falls on by a zone's clock: "2026-02-03". */
-const localDateOf = (at: string, zone: string | null): string =>
+export const localDateOf = (at: string, zone: string | null): string =>
   new Intl.DateTimeFormat("en-CA", {
     timeZone: zone ?? "UTC",
     year: "numeric",
@@ -721,7 +721,11 @@ const daysOn = (date: string, days: number): string =>
   new Date(Date.parse(`${date}T00:00:00.000Z`) + days * DAY).toISOString().slice(0, 10);
 
 /** Everything a read answers, page by page: a filter is of the whole window, never of one page. */
-async function everyPage(ctx: Ctx, operation: "public.list", input: Record<string, unknown>) {
+export async function everyPage(
+  ctx: Ctx,
+  operation: "public.list",
+  input: Record<string, unknown>,
+) {
   const items: RecordShape[] = [];
   let cursor: string | null = null;
   // At most 2,000 classes: a window that wide is weeks of the busiest timetable.

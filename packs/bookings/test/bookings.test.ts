@@ -332,6 +332,9 @@ describe("bookings pack (test host)", () => {
       "outside.classes",
       // A special day (stage 145).
       "openingHours.day.get",
+      // A coach's page (stage 186): certificates by name, and whether there are pages at all.
+      "staffing.certificates.shown",
+      "extensionSettings.shown",
     ]);
     const rules = m.objects.classtype?.fields ?? {};
     for (const name of [
@@ -391,6 +394,9 @@ describe("bookings pack (test host)", () => {
       ["myOneToOnes", ["customer"], "read"],
       ["cancelOneToOne", ["customer"], "write"],
       ["moveOneToOne", ["customer"], "write"],
+      // Coaches and a coach's page (stage 186).
+      ["coaches", ["customer", "public"], "read"],
+      ["coachPage", ["customer", "public"], "read"],
       // A paired screen reads today's classes from the timetable file: times, names, coaches.
       ["screenClasses", ["device"], "read"],
     ]);

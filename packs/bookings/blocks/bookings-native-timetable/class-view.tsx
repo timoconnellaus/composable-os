@@ -17,6 +17,8 @@ import { theme } from "../native-base/theme.ts";
 export interface ClassViewFact {
   label: string;
   value: string;
+  /** Opens what the value names: the coach's own page. */
+  onPress?: () => void;
 }
 
 export interface ClassViewAction {
@@ -69,7 +71,13 @@ export function ClassView({
           {problem ? <Banner tone="attention" message={problem} /> : null}
           <List>
             {facts.map((fact, i) => (
-              <Fact key={fact.label} label={fact.label} value={fact.value} divider={i > 0} />
+              <Fact
+                key={fact.label}
+                label={fact.label}
+                value={fact.value}
+                divider={i > 0}
+                {...(fact.onPress ? { pressable: true, onPress: fact.onPress } : {})}
+              />
             ))}
           </List>
         </Screen>

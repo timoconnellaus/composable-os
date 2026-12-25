@@ -593,6 +593,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 34 step 4 (ADR 0693): it prices a basket as the host prices an order (discount
       // records and their uses read org-wide).
       "discount.check",
+      // Stage 186 (ADR 2462): the calling pack's own settings, those it declares `shown` and no more.
+      "extensionSettings.shown",
       "fixture.bookkeeping",
       "giftCard.add",
       "giftCard.buy",

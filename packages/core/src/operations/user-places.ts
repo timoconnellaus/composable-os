@@ -12,6 +12,7 @@ import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { parseGrants } from "../pack-roles.ts";
 import type { Permission } from "../principals.ts";
+import { currentStaffRoles } from "../product.ts";
 import { jsonList } from "../records/common.ts";
 import { feedRevocations } from "../staffing/feed.ts";
 import { rosterPermissions } from "../staffing/rosterers.ts";
@@ -91,18 +92,27 @@ async function requireStaff(ctx: HandlerContext, id: string) {
   return row;
 }
 
+const roleWords = z.object({ label: z.string(), description: z.string() });
+
 export const userPlaces = defineOperation({
   name: "user.places",
   description:
-    "Which staff accounts are managers, and which locations each account works at. An account " +
-    "that isn't listed under places works everywhere. Admins only. Read-only.",
+    "Which staff accounts are managers, which locations each account works at, and what the " +
+    "business calls each staff role. An account that isn't listed under places works " +
+    "everywhere. Read-only.",
   input: z.object({}),
   output: z.object({
     managers: z.array(z.string()).describe("User ids"),
     places: z.array(z.object({ user: z.string(), locations: z.array(z.string()) })),
     managerGrants: z.array(z.string()).describe("The permissions a new manager starts with"),
+    roles: z.object({
+      admin: roleWords,
+      manager: roleWords,
+      member: roleWords,
+      viewer: roleWords,
+    }),
   }),
-  permission: "users:manage",
+  permission: "records:read",
   risk: "read",
   mcp: { expose: false },
   async handler(_input, ctx) {
@@ -125,6 +135,7 @@ export const userPlaces = defineOperation({
       managers: managers.map((m) => m.account_id),
       places: [...places].map(([user, locations]) => ({ user, locations })),
       managerGrants: await managerGrants(ctx.db),
+      roles: currentStaffRoles(),
     };
   },
 });

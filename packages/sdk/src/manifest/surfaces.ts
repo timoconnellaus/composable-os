@@ -255,6 +255,8 @@ export const settingManifestSchema = z.object({
   max: z.number().optional(),
   options: z.array(optionSchema).max(200).optional(),
   personApproves: z.boolean().optional(),
+  /** The pack's own tools read its value for anyone who calls them (ADR 2462). */
+  shown: z.boolean().optional(),
 });
 export type SettingManifest = z.infer<typeof settingManifestSchema>;
 

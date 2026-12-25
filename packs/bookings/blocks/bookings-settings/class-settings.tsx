@@ -464,6 +464,41 @@ function TimetableShows({ values, save }: SectionProps) {
   );
 }
 
+/** A page about each coach: whether there is one, and who says yes to their words (stage 186). */
+function CoachPages({ values, save }: SectionProps) {
+  const pages = textOf(values.coachPages) || "on";
+  return (
+    <Section label={t("gym.classSettings.section.coaches")}>
+      <SettingLine>
+        <span>{t("gym.classSettings.coaches.pages")}</span>
+        <WordPick
+          label={t("gym.classSettings.coaches.pages")}
+          value={pages}
+          choices={[
+            { value: "on", label: t("gym.classSettings.coaches.on") },
+            { value: "off", label: t("gym.classSettings.coaches.off") },
+          ]}
+          onPick={(value) => save({ coachPages: value })}
+        />
+      </SettingLine>
+      {pages === "on" && (
+        <SettingLine>
+          <span>{t("gym.classSettings.coaches.words")}</span>
+          <WordPick
+            label={t("gym.classSettings.coaches.words")}
+            value={textOf(values.coachWords) || "checked"}
+            choices={[
+              { value: "checked", label: t("gym.classSettings.coaches.checked") },
+              { value: "straight", label: t("gym.classSettings.coaches.straight") },
+            ]}
+            onPick={(value) => save({ coachWords: value })}
+          />
+        </SettingLine>
+      )}
+    </Section>
+  );
+}
+
 function OneClass({ values, save, currency }: SectionProps) {
   const held = numberOf(values.dropInHoldPercent) ?? 0;
   return (
@@ -636,6 +671,7 @@ export const SECTIONS: readonly { key: string; Section: ComponentType<SectionPro
   { key: "waitlist", Section: Waitlist },
   { key: "onTheDay", Section: OnTheDay },
   { key: "timetable", Section: TimetableShows },
+  { key: "coaches", Section: CoachPages },
   { key: "oneClass", Section: OneClass },
   { key: "oneToOnes", Section: OneToOnes },
   { key: "emails", Section: Emails },

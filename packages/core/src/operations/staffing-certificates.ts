@@ -23,6 +23,7 @@ import { getObject, listObjects } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { availablePackRoles, packRoleKey } from "../pack-roles.ts";
+import { currentStaffRoles } from "../product.ts";
 import { jsonList } from "../records/common.ts";
 import { STAGED_FILE_HOURS } from "../records/files.ts";
 import {
@@ -93,11 +94,10 @@ const askedOut = (c: AskedCertificate): z.infer<typeof askedSchema> => ({
 /** The staff roles a certificate can be asked of, as the business calls them. */
 async function staffRoles(ctx: HandlerContext): Promise<{ id: string; label: string }[]> {
   const packs = await availablePackRoles(ctx.db);
+  const names = currentStaffRoles();
   return [
     ...packs.map((r) => ({ id: `pack:${packRoleKey(r.name) ?? r.name}`, label: r.label })),
-    { id: "member", label: "Member" },
-    { id: "manager", label: "Manager" },
-    { id: "admin", label: "Admin" },
+    ...(["member", "manager", "admin"] as const).map((id) => ({ id, label: names[id].label })),
   ];
 }
 

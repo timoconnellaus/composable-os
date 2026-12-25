@@ -1,0 +1,25 @@
+{
+  "name": "bookings-native-coaches",
+  "pack": "bookings",
+  "skin": "native",
+  "operations": [
+    "x.bookings.coaches",
+    "x.bookings.coachPage",
+    "x.bookings.oneToOnes",
+    "x.bookings.oneToOneTimes",
+    "x.bookings.oneToOneCheck",
+    "x.bookings.bookOneToOne",
+    "me.family",
+    "me.birthDate.set",
+    "me.agreements.due",
+    "me.agreements.accept",
+    "me.agreements.asked",
+    "me.agreements.ask",
+    "me.agreements.askBusiness"
+  ],
+  "files": ["coaches-part.tsx", "coach-page.tsx", "LICENSE"],
+  "dependsOn": ["bookings-native-one-to-ones", "native-base"],
+  "packages": {
+    "@composable-os/pack-bookings": "*"
+  }
+}

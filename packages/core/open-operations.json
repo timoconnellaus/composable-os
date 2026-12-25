@@ -213,6 +213,16 @@
       }
     },
     {
+      "name": "extensionSettings.shown",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "giftCard.add",
       "audiences": ["staff", "customer"],
       "risk": "write",
@@ -1026,6 +1036,24 @@
     },
     {
       "name": "x.bookings.classGet",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.coaches",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.coachPage",
       "audiences": ["customer", "public"],
       "risk": "read",
       "perAddress": {
