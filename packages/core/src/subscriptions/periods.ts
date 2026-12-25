@@ -22,6 +22,7 @@ import type { PaymentsEvent, ProviderInvoice } from "../orders/gateway.ts";
 import { hashOrderToken, newOrderToken } from "../orders/guests.ts";
 import { changeOrder, formatMoney, type OrderRow, orderSnapshot } from "../orders/orders.ts";
 import { applyTransition } from "../records/lifecycle.ts";
+import { offOf } from "./deals.ts";
 import type { SubscriptionRow } from "./events.ts";
 import { readableInstant } from "./trial.ts";
 
@@ -102,6 +103,8 @@ export async function recordPaidPeriod(
   const flag = part ? null : periodFlag(sub, invoice, termsChanged);
   // Only a taxed subscription's figure is kept, as the provider said it, and only while it fits.
   const tax = sub.tax_code && invoice.tax && invoice.tax.amount <= amount ? invoice.tax : null;
+  // The usual price and the one offer that came off it, by name (stage 170).
+  const off = part || flag ? null : await offOf(ctx.db, sub, amount);
   const id = newId("order");
   const lineId = newId("orderLine");
   const pending: OrderRow = {
@@ -141,7 +144,7 @@ export async function recordPaidPeriod(
     created_at: ctx.now,
     updated_at: ctx.now,
     version: 0,
-    discount: 0,
+    discount: off?.amount ?? 0,
     channel: null,
     invoice_id: null,
     credited: 0,
@@ -159,12 +162,28 @@ export async function recordPaidPeriod(
       record_id: part?.planId ?? sub.plan_id,
       title: part?.title ?? sub.plan_title,
       quantity: 1,
-      unit_price: amount,
-      line_total: amount,
+      unit_price: amount + (off?.amount ?? 0),
+      line_total: amount + (off?.amount ?? 0),
+      line_discount: off?.amount ?? 0,
       created_at: ctx.now,
       ...(tax ? { tax_amount: tax.amount, tax_code: sub.tax_code } : {}),
     }),
     ...started.history,
+    ...(off
+      ? [
+          ctx.db.insertInto("core_order_adjustment").values({
+            id: newId("orderAdjustment"),
+            order_id: id,
+            line_id: lineId,
+            kind: off.kind,
+            source_object: off.object,
+            source_id: off.id,
+            percent: off.percent,
+            amount: off.amount,
+            created_at: ctx.now,
+          }),
+        ]
+      : []),
     ctx.db.insertInto("core_order_payment").values({
       provider: event.provider,
       event_id: event.eventId,

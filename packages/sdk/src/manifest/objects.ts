@@ -29,6 +29,7 @@ import { statesManifestSchema } from "../states.ts";
 import { stockManifestSchema, stockMovesManifestSchema } from "../stock.ts";
 import { teamManifestSchema } from "../team.ts";
 import { uniqueManifestSchema } from "../unique.ts";
+import { joinedManifestSchema, whoCanManifestSchema } from "../who-can.ts";
 import { workedOnManifestSchema } from "../worked-on.ts";
 import { fieldManifestSchema } from "./fields.ts";
 
@@ -184,6 +185,8 @@ export const objectManifestSchema = z.object({
   agreements: agreementsManifestSchema.optional(),
   ages: agesManifestSchema.optional(),
   agesOf: agesOfManifestSchema.optional(),
+  whoCan: whoCanManifestSchema.optional(),
+  joined: joinedManifestSchema.optional(),
   healthNotes: healthNotesManifestSchema.optional(),
   personRules: personRulesManifestSchema.optional(),
   states: statesManifestSchema.optional(),

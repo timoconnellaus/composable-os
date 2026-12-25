@@ -22,6 +22,8 @@ export interface HostMailWaiting {
   asks: boolean;
   /** An email about a hold is due. */
   holds: boolean;
+  /** An email about a proof or a price is due. */
+  prices: boolean;
 }
 
 /**
@@ -38,8 +40,15 @@ export async function hostMailWaiting(
         WHERE state IN ('queued', 'sending', 'waiting'))) AS asks,
     EXISTS (SELECT 1 FROM core_person_stop_mail
       WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
-      AS holds`.execute(db);
-  return { asks: Boolean(rows[0]?.asks), holds: Boolean(rows[0]?.holds) };
+      AS holds,
+    EXISTS (SELECT 1 FROM core_offer_mail
+      WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
+      AS prices`.execute(db);
+  return {
+    asks: Boolean(rows[0]?.asks),
+    holds: Boolean(rows[0]?.holds),
+    prices: Boolean(rows[0]?.prices),
+  };
 }
 
 /** What a claimed row is set to. */

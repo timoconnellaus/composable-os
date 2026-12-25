@@ -52,7 +52,7 @@ async function peopleOf(ctx: HandlerContext, ids: readonly string[]) {
   return new Map(rows.map((row) => [row.id, row.given_name?.trim() || row.display_name || ""]));
 }
 
-async function requireSeen(ctx: HandlerContext, id: string): Promise<void> {
+export async function requireSeen(ctx: HandlerContext, id: string): Promise<void> {
   if (!(await peopleOf(ctx, [id])).has(id)) throw new NotFoundError("person", id);
 }
 
@@ -159,7 +159,7 @@ export const personAges = defineOperation({
  * Whom a customer's call is about: themselves, or a live dependant of theirs. Anyone else is not
  * found, as if they were not there (ADR 0540).
  */
-async function ownOrDependant(
+export async function ownOrDependant(
   ctx: HandlerContext,
   id: string | undefined,
 ): Promise<{ personId: string; self: boolean }> {

@@ -16,8 +16,9 @@ import { samePeople } from "../customers/accounts.ts";
 import { ConflictError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
+import { grantItem } from "../orders/grants.ts";
 import { type MoveHook, onRecordMove } from "../records/lifecycle.ts";
-import type { Deal, DealBuyer } from "./deal.ts";
+import { type Deal, type DealBuyer, TAKEN } from "./deal.ts";
 
 /** Queues the deal's use, held, in the calling batch, after the order it names. */
 export function holdDealUse(
@@ -38,6 +39,9 @@ export function holdDealUse(
       order_id: orderId,
       state: "held",
       amount: deal.amount,
+      gift: deal.gift?.words ?? null,
+      gift_object: deal.gift?.item?.object ?? null,
+      gift_id: deal.gift?.item?.id ?? null,
       max_uses: deal.limits.maxUses,
       max_per_person: deal.limits.maxPerPerson,
       code_max_uses: deal.limits.codeMaxUses,
@@ -80,7 +84,7 @@ async function pastLimit(ctx: HandlerContext, use: UseRow): Promise<boolean> {
     let query = ctx.db
       .selectFrom("core_discount_use")
       .select((eb) => eb.fn.countAll<number>().as("n"))
-      .where("state", "in", ["held", "used"]);
+      .where(TAKEN);
     if (filter === "code") {
       query = query.where("code_id", "=", use.code_id as string);
     } else {
@@ -104,6 +108,23 @@ async function pastLimit(ctx: HandlerContext, use: UseRow): Promise<boolean> {
   );
 }
 
+/** What something free is given to: whoever the use is for, by the order or the plan it came with. */
+export async function giveGift(ctx: HandlerContext, use: UseRow): Promise<void> {
+  if (!use.gift || !use.gift_object || !use.gift_id || use.gift_given_at) return;
+  const given = await grantItem(
+    ctx,
+    { object: use.gift_object, id: use.gift_id, title: use.gift },
+    { personId: use.person_id, email: null, orderId: use.order_id },
+  );
+  if (!given) return;
+  ctx.write(
+    ctx.db
+      .updateTable("core_discount_use")
+      .set({ gift_given_at: ctx.now })
+      .where("id", "=", use.id),
+  );
+}
+
 const orderUses: MoveHook = async (ctx, move) => {
   const from = move.from?.id ?? null;
   const to = move.to.id;
@@ -115,6 +136,14 @@ const orderUses: MoveHook = async (ctx, move) => {
         .where("order_id", "=", move.id)
         .where("state", "=", "held"),
     );
+    const gifts = await ctx.db
+      .selectFrom("core_discount_use")
+      .selectAll()
+      .where("order_id", "=", move.id)
+      .where("state", "=", "held")
+      .where("gift", "is not", null)
+      .execute();
+    for (const use of gifts) await giveGift(ctx, use);
     return;
   }
   if ((to === "paid" || to === "part_paid") && from === "expired") {
@@ -149,15 +178,15 @@ const orderUses: MoveHook = async (ctx, move) => {
         { rule: "discount_used_up", reason: "had_since", order: move.id },
       );
     }
-    ctx.write(
-      ctx.db.insertInto("core_discount_use").values({
-        ...released,
-        id: newId("discountUse"),
-        state: "used",
-        created_at: ctx.now,
-        updated_at: ctx.now,
-      }),
-    );
+    const again = {
+      ...released,
+      id: newId("discountUse"),
+      state: "used" as const,
+      created_at: ctx.now,
+      updated_at: ctx.now,
+    };
+    ctx.write(ctx.db.insertInto("core_discount_use").values(again));
+    await giveGift(ctx, again);
     return;
   }
   if ((to === "expired" || to === "cancelled") && from === "pending") {

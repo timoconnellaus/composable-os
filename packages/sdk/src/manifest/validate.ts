@@ -51,6 +51,7 @@ import { checkObjectStates, resolveFieldPath } from "../states.ts";
 import { checkObjectStock, checkObjectStockMoves } from "../stock.ts";
 import { checkObjectTeam } from "../team.ts";
 import { checkObjectUnique } from "../unique.ts";
+import { checkObjectWhoCan } from "../who-can.ts";
 import { checkObjectWorkedOn } from "../worked-on.ts";
 import { type FieldManifest, FORMAT_TYPES, onStep, PUBLISHED_FIELD_NAMES } from "./fields.ts";
 import { CORE_FORMULA_FIELDS, formulaFields, objectFormulaEnvironment } from "./formula-fields.ts";
@@ -420,7 +421,7 @@ function validateWhole(
         ) {
           contract(
             `${path}.to`,
-            `Unknown relation target "${field.to}". Use person, organisation, task, location or <extension>.<object>`,
+            `Unknown relation target "${field.to}". Use person, organisation, task, location, proof or <extension>.<object>`,
           );
         }
       } else if (field.to !== undefined || field.many !== undefined) {
@@ -615,6 +616,7 @@ function validateWhole(
     checkObjectDiscount(m, name, object, contract);
     checkObjectAgreements(m, name, object, contract);
     checkObjectAges(m, name, object, contract);
+    checkObjectWhoCan(m, name, object, contract);
     checkObjectHealthNotes(m, name, object, contract);
     checkObjectPersonRules(m, name, object, contract);
     checkObjectStates(m, name, object, contract);

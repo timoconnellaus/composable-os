@@ -1042,6 +1042,12 @@ core_discount_use	max_per_person	INTEGER	bigint	kysely-number
 core_discount_use	code_max_uses	INTEGER	bigint	kysely-number	
 core_discount_use	created_at	TEXT	timestamptz	kysely-instant	
 core_discount_use	updated_at	TEXT	timestamptz	kysely-instant	
+core_discount_use	subscription_id	-	text	judgment	migration 2500 (ADR 2302): no SQLite column
+core_discount_use	expires_at	-	timestamptz	judgment	migration 2500 (ADR 2302): no SQLite column
+core_discount_use	gift	-	text	judgment	migration 2500 (ADR 2302): no SQLite column
+core_discount_use	gift_object	-	text	judgment	migration 2500 (ADR 2302): no SQLite column
+core_discount_use	gift_id	-	text	judgment	migration 2500 (ADR 2302): no SQLite column
+core_discount_use	gift_given_at	-	timestamptz	judgment	migration 2500 (ADR 2302): no SQLite column
 core_document_counter	series	TEXT	text	kysely-text	
 core_document_counter	prefix	TEXT	text	kysely-text	
 core_document_counter	next_number	INTEGER	bigint	kysely-number	
@@ -1618,6 +1624,21 @@ core_oauth_kv	key	-	text	judgment	migration 1756 (stage 68 step 4): no SQLite co
 core_oauth_kv	value	-	text	judgment	migration 1756 (stage 68 step 4): no SQLite column
 core_oauth_kv	metadata	-	jsonb	judgment	migration 1756 (stage 68 step 4): no SQLite column
 core_oauth_kv	expires_at	-	timestamptz	judgment	migration 1756 (stage 68 step 4): no SQLite column
+core_offer_mail	id	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_offer_mail	person_id	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_offer_mail	what	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_offer_mail	about_id	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_offer_mail	detail	-	jsonb	judgment	migration 2500 (ADR 2300): no SQLite column
+core_offer_mail	to_address	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_offer_mail	state	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_offer_mail	send_key	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_offer_mail	attempts	-	bigint	judgment	migration 2500 (ADR 2300): no SQLite column
+core_offer_mail	next_at	-	timestamptz	judgment	migration 2500 (ADR 2300): no SQLite column
+core_offer_mail	claimed_at	-	timestamptz	judgment	migration 2500 (ADR 2300): no SQLite column
+core_offer_mail	sent_at	-	timestamptz	judgment	migration 2500 (ADR 2300): no SQLite column
+core_offer_mail	pending_action_id	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_offer_mail	error	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_offer_mail	created_at	-	timestamptz	judgment	migration 2500 (ADR 2300): no SQLite column
 core_order	id	TEXT	text	kysely-text	
 core_order	person_id	TEXT	text	kysely-text	
 core_order	email	TEXT	text	kysely-text	
@@ -2160,6 +2181,24 @@ core_person_pin	set_at	TEXT	timestamptz	name-instant
 core_person_pin	failed_count	INTEGER	bigint	kysely-number	
 core_person_pin	failed_since	TEXT	timestamptz	name-instant	
 core_person_pin	disabled_at	TEXT	timestamptz	name-instant	
+core_person_postcode	person_id	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_person_postcode	postcode	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_person_postcode	given_by	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_person_postcode	set_by	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_person_postcode	set_at	-	timestamptz	judgment	migration 2500 (ADR 2300): no SQLite column
+core_person_proof	id	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_person_proof	person_id	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_person_proof	kind_id	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_person_proof	state	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_person_proof	file_id	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_person_proof	sent_by	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_person_proof	sent_at	-	timestamptz	judgment	migration 2500 (ADR 2300): no SQLite column
+core_person_proof	good_until	-	date	judgment	migration 2500 (ADR 2300): no SQLite column
+core_person_proof	decided_by	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_person_proof	decided_at	-	timestamptz	judgment	migration 2500 (ADR 2300): no SQLite column
+core_person_proof	words	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_person_proof	told_at	-	timestamptz	judgment	migration 2500 (ADR 2300): no SQLite column
+core_person_proof	rev	-	bigint	judgment	migration 2500 (ADR 2300): no SQLite column
 core_person_signal	person_id	TEXT	text	kysely-text	
 core_person_signal	signal	TEXT	text	kysely-text	
 core_person_signal	last_at	TEXT	timestamptz	name-instant	
@@ -2260,6 +2299,18 @@ core_product_setup	state	TEXT	text	kysely-text
 core_product_setup	reason	TEXT	text	kysely-text	
 core_product_setup	created_at	TEXT	timestamptz	kysely-instant	
 core_product_setup	updated_at	TEXT	timestamptz	kysely-instant	
+core_proof_kind	id	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_proof_kind	name	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_proof_kind	ask	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_proof_kind	lasts	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_proof_kind	months	-	bigint	judgment	migration 2500 (ADR 2300): no SQLite column
+core_proof_kind	until_month	-	bigint	judgment	migration 2500 (ADR 2300): no SQLite column
+core_proof_kind	until_day	-	bigint	judgment	migration 2500 (ADR 2300): no SQLite column
+core_proof_kind	state	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_proof_kind	created_at	-	timestamptz	judgment	migration 2500 (ADR 2300): no SQLite column
+core_proof_kind	created_by	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_proof_kind	updated_at	-	timestamptz	judgment	migration 2500 (ADR 2300): no SQLite column
+core_proof_kind	updated_by	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
 core_publish_ack	object_type	TEXT	text	kysely-text	
 core_publish_ack	record_id	TEXT	text	kysely-text	
 core_publish_ack	version	INTEGER	bigint	kysely-number	
@@ -2888,6 +2939,33 @@ core_subscription_cool_off_action	subscription_id	TEXT	text	kysely-text
 core_subscription_cool_off_action	action_id	TEXT	text	kysely-text	
 core_subscription_cool_off_action	ask	INTEGER	bigint	kysely-number	
 core_subscription_cool_off_action	created_at	TEXT	timestamptz	kysely-instant	
+core_subscription_deal	subscription_id	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	source	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	kind	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	discount_object	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	discount_id	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	title	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	off_kind	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	off_value	-	double precision	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	plan_id	-	text	judgment	migration 2500 (ADR 2302): no SQLite column
+core_subscription_deal	price_id	-	text	judgment	migration 2500 (ADR 2302): no SQLite column
+core_subscription_deal	amount	-	bigint	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	interval	-	text	judgment	migration 2500 (ADR 2302): no SQLite column
+core_subscription_deal	interval_count	-	bigint	judgment	migration 2500 (ADR 2302): no SQLite column
+core_subscription_deal	usual_amount	-	bigint	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	usual_price_id	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	usual_interval	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	usual_interval_count	-	bigint	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	payments	-	bigint	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	holds	-	jsonb	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	steps	-	jsonb	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	child	-	bigint	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	next	-	jsonb	judgment	migration 2500 (ADR 2302): no SQLite column
+core_subscription_deal	state	-	text	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	check_at	-	timestamptz	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	told_amount	-	bigint	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	created_at	-	timestamptz	judgment	migration 2500 (ADR 2300): no SQLite column
+core_subscription_deal	updated_at	-	timestamptz	judgment	migration 2500 (ADR 2300): no SQLite column
 core_subscription_grant	subscription_id	TEXT	text	kysely-text	
 core_subscription_grant	object_type	TEXT	text	kysely-text	
 core_subscription_grant	record_id	TEXT	text	kysely-text	

@@ -10,12 +10,14 @@
 // postage is decided again on the goods' net (the spec's rule 8), from the delivery's price and
 // free-over as the order was started with. A code that does not apply is refused with one answer
 // whatever the reason, and nothing changes.
+
 import { CODE_NOT_VALID, type Deal, type DealBuyer, workOutDeal } from "../discounts/deal.ts";
 import { releaseDealUses } from "../discounts/uses.ts";
 import { ConflictError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { orderLineObject } from "../fields/order.ts";
 import type { HandlerContext } from "../operation.ts";
+import { planLine } from "../subscriptions/prices.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 import { type AdjustmentShare, applyAdjustments } from "./adjustments.ts";
 import {
@@ -39,7 +41,7 @@ interface StoredLine {
   quantity: number;
   total: number;
   delivery: boolean;
-  plan: boolean;
+  plan: boolean | "set";
 }
 
 export interface CodeChanged {
@@ -52,7 +54,12 @@ export interface CodeChanged {
 }
 
 /** The order's lines as started: the host's own read, org-wide, through the seam. */
-async function storedLines(ctx: HandlerContext, orderId: string, deliveryLine: string | null) {
+async function storedLines(
+  ctx: HandlerContext,
+  orderId: string,
+  deliveryLine: string | null,
+  currency: string,
+) {
   const lineObject = getObject("orderLine") ?? orderLineObject;
   // biome-ignore lint/suspicious/noExplicitAny: the source is a registry-driven view, not a key of the typed schema.
   const rows = (await (ctx.db as any)
@@ -69,7 +76,17 @@ async function storedLines(ctx: HandlerContext, orderId: string, deliveryLine: s
     quantity: number;
     line_total: number;
   }[];
-  const plans = new Set((await upfrontLines(ctx.db, orderId)).map((line) => line.id));
+  const kinds = new Map(
+    await Promise.all(
+      (await upfrontLines(ctx.db, orderId)).map(
+        async (line) =>
+          [
+            line.id,
+            await planLine(ctx.db, line.object_type, line.record_id, line.price_id, currency),
+          ] as const,
+      ),
+    ),
+  );
   return rows.map(
     (row): StoredLine => ({
       id: row.id,
@@ -80,7 +97,7 @@ async function storedLines(ctx: HandlerContext, orderId: string, deliveryLine: s
       quantity: row.quantity,
       total: row.line_total,
       delivery: row.id === deliveryLine,
-      plan: plans.has(row.id),
+      plan: kinds.get(row.id) ?? false,
     }),
   );
 }
@@ -101,6 +118,18 @@ function sameDeal(live: readonly AdjustmentRow[], deal: Deal | null): boolean {
         a.source_id === deal.discountId,
     ),
   );
+}
+
+/** What the order holds free is what this deal gives: the same offer's, or nothing in both. */
+async function sameGift(ctx: HandlerContext, orderId: string, deal: Deal | null) {
+  const held = await ctx.db
+    .selectFrom("core_discount_use")
+    .select("discount_id")
+    .where("order_id", "=", orderId)
+    .where("state", "=", "held")
+    .where("gift", "is not", null)
+    .executeTakeFirst();
+  return (held?.discount_id ?? null) === (deal?.gift ? deal.discountId : null);
 }
 
 /**
@@ -127,7 +156,7 @@ export async function changeOrderCode(
   if (code === null && !live.some((a) => a.kind === "code")) {
     throw new ConflictError("There is no code on this order", { rule: "no_code", order: row.id });
   }
-  const lines = await storedLines(ctx, row.id, delivery?.line_id ?? null);
+  const lines = await storedLines(ctx, row.id, delivery?.line_id ?? null, row.currency);
   const buyer: DealBuyer = { personId: row.person_id, placedAs: row.placed_as };
   const worked = await workOutDeal(ctx.db, lines, buyer, code ?? undefined, ctx.now, row.currency, {
     excludeOrderId: row.id,
@@ -162,7 +191,7 @@ export async function changeOrderCode(
     }
   }
 
-  if (sameDeal(live, deal) && postage === null) {
+  if (sameDeal(live, deal) && (await sameGift(ctx, row.id, deal)) && postage === null) {
     const adjusted = applyAdjustments(priced, live.map(toShare));
     return {
       order: row,

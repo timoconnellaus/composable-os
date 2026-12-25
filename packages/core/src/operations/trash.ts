@@ -15,6 +15,7 @@ import { decodeCursor, encodeCursor } from "../list.ts";
 import { defineOperation } from "../operation.ts";
 import { queuePurgeOutside } from "../outside/erase.ts";
 import { queueErasePersonStops } from "../person-stops/people.ts";
+import { queueEraseProof } from "../proof/store.ts";
 import {
   chunk,
   jsonList,
@@ -290,6 +291,11 @@ export const trashPurge = defineOperation({
     );
     // And what was set about their bookings (stage 146, ADR 2060).
     queueErasePersonStops(
+      ctx,
+      purged.filter((r) => r.object === "person").map((r) => r.id),
+    );
+    // Their proof and where they live (stage 170, ADR 2301).
+    queueEraseProof(
       ctx,
       purged.filter((r) => r.object === "person").map((r) => r.id),
     );

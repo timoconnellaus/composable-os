@@ -11,6 +11,7 @@
 import { creditNoteObject, invoiceObject, quoteObject } from "./invoice.ts";
 import { locationObject } from "./location.ts";
 import { mediaObject } from "./media.ts";
+import { proofObject } from "./proof.ts";
 import { subscriptionObject } from "./subscription.ts";
 import { defineObject, type ObjectDefinition, type StatesDefinition } from "./types.ts";
 
@@ -283,6 +284,8 @@ export const BASE_OBJECTS = {
   creditNote: creditNoteObject,
   // Stage 64 (ADR 0910): a place the business works from.
   location: locationObject,
+  // Stage 170 (ADR 2301): a kind of proof the business takes.
+  proof: proofObject,
 } as const satisfies Record<string, ObjectDefinition>;
 
 export type BaseObjectName = keyof typeof BASE_OBJECTS;
@@ -297,4 +300,5 @@ export const BASE_TABLES = {
   invoice: "core_invoice",
   creditNote: "core_credit_note",
   location: "core_location",
+  proof: "core_proof_kind",
 } as const satisfies Record<BaseObjectName, string>;

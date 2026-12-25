@@ -212,6 +212,118 @@ export async function handGrantValues(
   return out;
 }
 
+/**
+ * Makes what `line` gives, one record a unit, as the host: for a paid line, and for something given
+ * free with an offer (stage 170), which has no line and may have no order.
+ */
+async function makeGranted(
+  ctx: HandlerContext,
+  item: ObjectDefinition,
+  grants: GrantDefinition,
+  granted: ObjectDefinition,
+  line: Omit<LineRow, "id"> & { id: string | null },
+  order: { id: string | null; personId: unknown; email: unknown; currency: string },
+): Promise<{ id: string; code: string | null }[]> {
+  const sources = Object.values(grants.set);
+  const itemRow =
+    sources.some((s) => s.startsWith("item.")) || grants.valid?.days
+      ? await readGrantItem(ctx, item, line.record_id)
+      : undefined;
+  // When it is valid (ADR 0511): from now, for the item's days, in the organisation's zone.
+  const valid = grants.valid
+    ? await validFrom(ctx, granted, grants.valid, (field) => grantFieldValue(item, itemRow, field))
+    : {};
+  const from = (source: string): unknown => {
+    if (source === "item") return line.record_id;
+    if (source.startsWith("item.")) return grantFieldValue(item, itemRow, source.slice(5));
+    if (source === "order") return order.id;
+    if (source === "order.person") return order.personId;
+    if (source === "order.email") return order.email;
+    if (source === "line") return line.id;
+    if (source === "line.title") return line.title;
+    if (source === "line.unitPrice")
+      return line.unit_price / 10 ** currencyDecimals(order.currency);
+    return null;
+  };
+  const made: { id: string; code: string | null }[] = [];
+  for (let unit = 0; unit < line.quantity; unit += 1) {
+    let code: string | null = null;
+    const values: Record<string, unknown> = { ...valid };
+    for (const [target, source] of Object.entries(grants.set)) {
+      if (source === "code") {
+        code = newGrantCode();
+        values[target] = code;
+      } else {
+        values[target] = from(source);
+      }
+    }
+    // Who stands behind the granted record's values (ADR 0590): what it copies from the item
+    // carries the item's marks; the code is the host's own unguessable value, not anyone's words.
+    const copied: Record<string, MarkSource[]> = {};
+    const generated: string[] = [];
+    for (const [target, source] of Object.entries(grants.set)) {
+      if (source === "code") generated.push(target);
+      else if (source.startsWith("item.")) {
+        const field = source.slice(5);
+        copied[target] = [
+          { object: line.object_type, id: line.record_id, field, value: values[target] },
+        ];
+      } else if (source === "line.title" && item.titleField) {
+        copied[target] = [
+          {
+            object: line.object_type,
+            id: line.record_id,
+            field: item.titleField,
+            value: line.title,
+          },
+        ];
+      }
+    }
+    // As the host: it may set the read-only code, and the values are the host's own, so
+    // their references were checked when the item and the order were written.
+    const id = await createRecord(ctx, granted, values, {
+      by: "host",
+      checkReferences: false,
+      copied,
+      generated,
+    });
+    made.push({ id, code });
+  }
+  return made;
+}
+
+/**
+ * Gives one of `item` free (an offer's gift: a pass, a one to one), as buying it would have. False
+ * when the item gives nothing the host can make: staff hand it over.
+ */
+export async function grantItem(
+  ctx: HandlerContext,
+  gift: { object: string; id: string; title: string },
+  to: { personId: string | null; email: string | null; orderId?: string | null | undefined },
+): Promise<boolean> {
+  const item = getObject(gift.object);
+  const grants = item?.sellable?.grants;
+  const granted = grants ? getObject(grants.object) : undefined;
+  if (!item || !grants || !granted?.states || item.sellable?.delivery) return false;
+  if (!(await readGrantItem(ctx, item, gift.id))) return false;
+  await makeGranted(
+    ctx,
+    item,
+    grants,
+    granted,
+    {
+      id: null,
+      object_type: item.name,
+      record_id: gift.id,
+      title: gift.title,
+      quantity: 1,
+      unit_price: 0,
+    },
+    { id: to.orderId ?? null, personId: to.personId, email: to.email, currency: "" },
+  );
+  return true;
+}
+
 async function grant(
   ctx: HandlerContext,
   orderId: string,
@@ -253,7 +365,6 @@ async function grant(
       console.error(`sellable ${item.name}: granted object ${grants.object} has no states`);
       continue;
     }
-    const sources = Object.values(grants.set);
     // A delivery taken now, in person, has nothing to pack (ADR 0682): only post and collect
     // grant what staff send or hand over (a shipment). The kind is the order's, as it started.
     if (item.sellable?.delivery) {
@@ -264,68 +375,13 @@ async function grant(
         .executeTakeFirst();
       if (!delivery || delivery.kind === "here") continue;
     }
-    const itemRow =
-      sources.some((s) => s.startsWith("item.")) || grants.valid?.days
-        ? await readGrantItem(ctx, item, line.record_id)
-        : undefined;
-    // When it is valid (ADR 0511): from now, for the item's days, in the organisation's zone.
-    const valid = grants.valid
-      ? await validFrom(ctx, granted, grants.valid, (field) =>
-          grantFieldValue(item, itemRow, field),
-        )
-      : {};
-    const from = (source: string): unknown => {
-      if (source === "item") return line.record_id;
-      if (source.startsWith("item.")) return grantFieldValue(item, itemRow, source.slice(5));
-      if (source === "order") return orderId;
-      if (source === "order.person") return order.personId ?? null;
-      if (source === "order.email") return order.email ?? null;
-      if (source === "line") return line.id;
-      if (source === "line.title") return line.title;
-      if (source === "line.unitPrice") return line.unit_price / 10 ** currencyDecimals(currency);
-      return null;
-    };
-    for (let unit = 0; unit < line.quantity; unit += 1) {
-      let code: string | null = null;
-      const values: Record<string, unknown> = { ...valid };
-      for (const [target, source] of Object.entries(grants.set)) {
-        if (source === "code") {
-          code = newGrantCode();
-          values[target] = code;
-        } else {
-          values[target] = from(source);
-        }
-      }
-      // Who stands behind the granted record's values (ADR 0590): what it copies from the item
-      // carries the item's marks; the code is the host's own unguessable value, not anyone's words.
-      const copied: Record<string, MarkSource[]> = {};
-      const generated: string[] = [];
-      for (const [target, source] of Object.entries(grants.set)) {
-        if (source === "code") generated.push(target);
-        else if (source.startsWith("item.")) {
-          const field = source.slice(5);
-          copied[target] = [
-            { object: line.object_type, id: line.record_id, field, value: values[target] },
-          ];
-        } else if (source === "line.title" && item.titleField) {
-          copied[target] = [
-            {
-              object: line.object_type,
-              id: line.record_id,
-              field: item.titleField,
-              value: line.title,
-            },
-          ];
-        }
-      }
-      // As the host: it may set the read-only code, and the values are the host's own, so
-      // their references were checked when the item and the order were written.
-      const id = await createRecord(ctx, granted, values, {
-        by: "host",
-        checkReferences: false,
-        copied,
-        generated,
-      });
+    const made = await makeGranted(ctx, item, grants, granted, line, {
+      id: orderId,
+      personId: order.personId ?? null,
+      email: order.email ?? null,
+      currency,
+    });
+    for (const { id, code } of made) {
       ctx.write(
         ctx.db.insertInto("core_order_grant").values({
           object_type: granted.name,

@@ -79,6 +79,7 @@ describe("core registry", () => {
         } else if (op.risk === "read") {
           expect([
             "people:hold",
+            "proof:check",
             "practitioners:manage",
             "screens:upload",
             "screens:control",

@@ -158,6 +158,7 @@ import { drawn, heldFor, take } from "../stored-value/ledger.ts";
 import { creditFor, creditOn, creditRefused, planCredit } from "../stored-value/pay.ts";
 import type { VisibleRecord } from "../visibility/records.ts";
 import { outsideStockView, stockStatus } from "../visibility/stock.ts";
+import { WHO_RULES } from "../who-can/enforce.ts";
 
 /** A post delivery's address, as its buyer and staff read it. */
 const deliveryAddressOutput = z.object({
@@ -577,6 +578,7 @@ export const orderStart = defineOperation({
       accessHash: token ? await hashOrderToken(token) : null,
       agreements: input.agreements,
       agesPast: letPast(ctx, input.anyway, AGE_RULES),
+      whoPast: letPast(ctx, input.anyway, WHO_RULES),
       delivery: input.delivery,
       code: input.code,
     });

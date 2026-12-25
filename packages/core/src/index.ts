@@ -423,6 +423,7 @@ export {
   productIdOf,
   setDeployedProduct,
 } from "./product.ts";
+export * from "./proof/index.ts";
 export * from "./public-limits.ts";
 export { runTrashPurge, type TrashPurgeOptions } from "./purge.ts";
 export * from "./rate-limit.ts";
@@ -564,3 +565,4 @@ export * from "./visibility/index.ts";
 export { getVisible, listVisible, type VisibleRecord } from "./visibility/records.ts";
 export * from "./visibility/stock.ts";
 export { assertVisibleWrites } from "./visibility/writes.ts";
+export * from "./who-can/index.ts";

@@ -10,9 +10,11 @@ import { flag } from "@composable-os/db";
 import { AGE_RULES, type Anyway } from "@composable-os/sdk";
 import { enforceAgesPurchase } from "../ages/enforce.ts";
 import { enforcePurchase, type GuestAcceptance, pointsOfObjects } from "../agreements/enforce.ts";
+import type { DealBuyer } from "../discounts/deal.ts";
 import { ConfigError, ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { SubscriptionState } from "../fields/subscription.ts";
+import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
 import {
@@ -35,11 +37,22 @@ import { holdsPermission, placedAs } from "../principals.ts";
 import { letPast } from "../records/anyway.ts";
 import { callerOf } from "../records/transitions.ts";
 import { loadGeneralSettings } from "../settings.ts";
+import { enforceWhoPurchase, WHO_RULES } from "../who-can/enforce.ts";
 import { coolingOffDaysNow, coolOffOpen } from "./cooling-off.ts";
+import {
+  dealTerms,
+  freeByOffer,
+  type JoiningDeal,
+  joiningDeal,
+  openHolds,
+  refuseCode,
+  releaseOwnHolds,
+  writeJoiningDeal,
+} from "./deals.ts";
 import { refuseWithoutBoth } from "./erase.ts";
 import { loadSubscriptionRow, type SubscriptionRow } from "./events.ts";
 import { holdOfferStatements, prepareOfferTake } from "./offers.ts";
-import { joiningTerms } from "./terms.ts";
+import { type PlanPrice, priceItem } from "./prices.ts";
 import {
   decideTrial,
   holdTrialStatement,
@@ -97,7 +110,9 @@ export async function startSubscription(
     holderPersonId?: string | undefined;
     /** A visitor's acceptances, carried in the buying call (stage 44 step 3). */
     agreements?: readonly GuestAcceptance[] | undefined;
-    /** A person on the staff starts it although of the holder's age (ADR 2041). */
+    /** A code the payer typed (ADR 0693); one that does not apply is refused. */
+    code?: string | undefined;
+    /** A person on the staff starts it although it is not for the holder (ADRs 2041, 2300). */
     anyway?: Anyway | undefined;
   },
 ): Promise<StartedSubscription> {
@@ -182,6 +197,22 @@ export async function startSubscription(
     caller.kind === "public" ? null : holderPersonId,
     letPast(ctx, input.anyway, AGE_RULES),
   );
+  // Nor one, or one of its prices, that is for other people (stage 170, ADR 2300).
+  await enforceWhoPurchase(
+    ctx,
+    [{ object: plan.object, id: plan.recordId }, ...priceItem(plan.object, price?.id)],
+    caller.kind === "public" ? null : holderPersonId,
+    letPast(ctx, input.anyway, WHO_RULES),
+  );
+  const usual: PlanPrice = price ?? {
+    id: null,
+    amount: plan.unitPrice,
+    every: { interval, count },
+    length: null,
+    next: null,
+    shown: true,
+    position: 0,
+  };
   // Nobody starts a membership without the agreements they need (stage 44 step 3, ADR 0644): a
   // continuation offer is a start too (ADR 0491), so a moved member agrees before their first
   // charge here. Asked before the provider's page is opened or handed out again (an open page
@@ -255,6 +286,30 @@ export async function startSubscription(
       expiresAt: offer.open.expiresAt,
     };
   }
+  // The one deal on it (ADR 2302): the best offer, or the code's; never on a move from another
+  // platform, whose price was agreed there. Offers their own unfinished pages hold are theirs to
+  // have again: each page is closed below, before this one holds the offer.
+  const buyer: DealBuyer = {
+    personId: holderPersonId,
+    holderId: holderPersonId,
+    placedAs: placedAs(caller),
+  };
+  const definition = getObject(plan.object) as ObjectDefinition;
+  const dealOn = async (ownSubscriptions: readonly string[]): Promise<JoiningDeal> =>
+    offer
+      ? { price: usual, usual, deal: null, forSome: null, code: { given: false } }
+      : joiningDeal(ctx, {
+          plan: definition,
+          planId: plan.recordId,
+          price: usual,
+          buyer,
+          code: input.code,
+          currency,
+          guesses: ctx.guesses,
+          ownSubscriptions,
+        });
+  let joined = await dealOn((await openHolds(ctx.db, holderPersonId)).map((hold) => hold.id));
+  refuseCode(ctx, joined);
   const decision: TrialDecision = offer
     ? { give: false, reason: null }
     : await decideTrial(
@@ -264,6 +319,7 @@ export async function startSubscription(
           planObject: plan.object,
           planId: plan.recordId,
           priceId: price?.id ?? null,
+          discountId: joined.deal?.discountId ?? null,
           caller: openedBy,
           allowed,
           target,
@@ -288,22 +344,19 @@ export async function startSubscription(
       expiresAt: decision.open.expiresAt,
     };
   }
+  if (joined.deal) {
+    const released = await releaseOwnHolds(ctx, target, holderPersonId);
+    joined = await dealOn(released);
+    refuseCode(ctx, joined);
+  }
+  const charged = joined.price;
   const trialDays = decision.give ? plan.recurring.trialDays : null;
   // The cooling-off days in force now (stage 44 step 7, ADR 0647), kept with the checkout: a
   // setting shortened later never shortens this member's window. Null: the plan has none.
   const coolingOffDays = await coolingOffDaysNow(ctx, plan.object);
   const offered = offer && "offerId" in offer ? offer.trialEnd : null;
   // Everything agreed now, worked out once and kept with the checkout (ADRs 2111 and 2112).
-  const terms = joiningTerms({
-    price: price ?? {
-      id: null,
-      amount: plan.unitPrice,
-      every: { interval, count },
-      length: null,
-      next: null,
-      shown: true,
-      position: 0,
-    },
+  const terms = dealTerms(joined, {
     now: ctx.now,
     trialDays,
     freeUntil: offered,
@@ -311,11 +364,11 @@ export async function startSubscription(
     timeZone: (await loadGeneralSettings(ctx.db)).timezone || "UTC",
   });
   // A trial that runs on to the shared payment day is given its date; any other, its days.
-  const trialEnd = plan.payDay ? terms.freeUntil : offered;
-  const { next, length } = price ?? { next: null, length: null };
+  const trialEnd = plan.payDay || freeByOffer(joined) ? terms.freeUntil : offered;
+  const { next, length } = charged;
   const request: SubscriptionCheckoutRequest = {
     subscriptionId: id,
-    amount: plan.unitPrice,
+    amount: charged.amount,
     currency,
     interval,
     intervalCount: count,
@@ -366,7 +419,7 @@ export async function startSubscription(
       plan_object: plan.object,
       plan_id: plan.recordId,
       plan_title: plan.title,
-      amount: plan.unitPrice,
+      amount: charged.amount,
       currency,
       interval,
       interval_count: count,
@@ -398,6 +451,13 @@ export async function startSubscription(
   // Read defensively: a moment that is not one is reported as none, never thrown on after the
   // page was opened (the gatekeeper validates it too).
   const expiresAt = readableInstant(opened.expiresAt);
+  writeJoiningDeal(ctx, {
+    subscriptionId: id,
+    planId: plan.recordId,
+    holderId: holderPersonId,
+    joined,
+    expiresAt,
+  });
   if (offer && "offerId" in offer) {
     // The offer holds this page; refused by the database if another take held one first, or the
     // offer was taken or withdrawn meanwhile (the whole batch fails: nothing of this start is
@@ -426,7 +486,7 @@ export async function startSubscription(
         planId: plan.recordId,
         url: opened.url,
         openedBy,
-        amount: plan.unitPrice,
+        amount: charged.amount,
         trialDays,
         expiresAt,
       }),
@@ -435,7 +495,7 @@ export async function startSubscription(
   return {
     subscriptionId: id,
     url: opened.url,
-    amount: plan.unitPrice,
+    amount: charged.amount,
     currency,
     interval,
     intervalCount: count,

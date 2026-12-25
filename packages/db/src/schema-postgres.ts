@@ -1809,7 +1809,7 @@ export interface CoreDiscountUseTable {
   code_id: ColumnType<string | null, string | null | undefined, string | null>;
   kind: "code" | "automatic";
   person_id: ColumnType<string | null, string | null | undefined, string | null>;
-  order_id: string;
+  order_id: ColumnType<string | null, string | null | undefined, string | null>;
   state: "held" | "used" | "released";
   amount: number;
   max_uses: ColumnType<number | null, number | null | undefined, number | null>;
@@ -1817,6 +1817,16 @@ export interface CoreDiscountUseTable {
   code_max_uses: ColumnType<number | null, number | null | undefined, number | null>;
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  subscription_id: ColumnType<string | null, string | null | undefined, string | null>;
+  expires_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  gift: ColumnType<string | null, string | null | undefined, string | null>;
+  gift_object: ColumnType<string | null, string | null | undefined, string | null>;
+  gift_id: ColumnType<string | null, string | null | undefined, string | null>;
+  gift_given_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
 }
 
 export interface CoreDocumentCounterTable {
@@ -3540,6 +3550,106 @@ export interface CorePersonEmailsTable {
   position: ColumnType<number, number | undefined, number>;
   live: ColumnType<boolean, boolean | undefined, boolean>;
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+/** A kind of proof a business takes (migration 2500, ADR 2300): Student, Senior, a company. */
+export interface CoreProofKindTable {
+  id: string;
+  name: string;
+  ask: ColumnType<string | null, string | null | undefined, string | null>;
+  lasts: ColumnType<"months" | "until", "months" | "until" | undefined, "months" | "until">;
+  months: ColumnType<number | null, number | null | undefined, number | null>;
+  until_month: ColumnType<number | null, number | null | undefined, number | null>;
+  until_day: ColumnType<number | null, number | null | undefined, number | null>;
+  state: ColumnType<"open" | "closed", "open" | "closed" | undefined, "open" | "closed">;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  created_by: ColumnType<string | null, string | null | undefined, string | null>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+/** One person's proof (ADR 2301): it counts while approved and its day has not passed. */
+export interface CorePersonProofTable {
+  id: string;
+  person_id: string;
+  kind_id: string;
+  state: "waiting" | "approved" | "refused" | "ended";
+  file_id: ColumnType<string | null, string | null | undefined, string | null>;
+  sent_by: "person" | "guardian" | "staff";
+  sent_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  good_until: ColumnType<string | null, string | null | undefined, string | null>;
+  decided_by: ColumnType<string | null, string | null | undefined, string | null>;
+  decided_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  words: ColumnType<string | null, string | null | undefined, string | null>;
+  told_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  rev: ColumnType<number, number | undefined, number>;
+}
+
+/** A person's postcode, for what is for locals (ADR 2300). Never on core_person. */
+export interface CorePersonPostcodeTable {
+  person_id: string;
+  postcode: string;
+  given_by: "person" | "guardian" | "staff";
+  set_by: ColumnType<string | null, string | null | undefined, string | null>;
+  set_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+/** The emails about proof and a price that will change (ADRs 2301 and 2302), sent once each. */
+export interface CoreOfferMailTable {
+  id: string;
+  person_id: string;
+  what: "proof_approved" | "proof_refused" | "proof_ending" | "price_changing";
+  about_id: string;
+  detail: ColumnType<unknown, string | null | undefined, string | null>;
+  to_address: string;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: ColumnType<number, number | undefined, number>;
+  next_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  claimed_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  sent_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  pending_action_id: ColumnType<string | null, string | null | undefined, string | null>;
+  error: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+/** What a membership is paid instead of its usual price, and why (ADR 2302). */
+export interface CoreSubscriptionDealTable {
+  subscription_id: string;
+  source: "offer" | "price";
+  kind: ColumnType<
+    "code" | "automatic" | null,
+    "code" | "automatic" | null | undefined,
+    "code" | "automatic" | null
+  >;
+  discount_object: ColumnType<string | null, string | null | undefined, string | null>;
+  discount_id: ColumnType<string | null, string | null | undefined, string | null>;
+  title: string;
+  off_kind: ColumnType<
+    "percent" | "amount" | "price" | null,
+    "percent" | "amount" | "price" | null | undefined,
+    "percent" | "amount" | "price" | null
+  >;
+  off_value: ColumnType<number | null, number | null | undefined, number | null>;
+  plan_id: string;
+  price_id: ColumnType<string | null, string | null | undefined, string | null>;
+  amount: number;
+  interval: "week" | "month" | "year";
+  interval_count: number;
+  usual_amount: number;
+  usual_price_id: ColumnType<string | null, string | null | undefined, string | null>;
+  usual_interval: "week" | "month" | "year";
+  usual_interval_count: number;
+  payments: ColumnType<number | null, number | null | undefined, number | null>;
+  holds: ColumnType<unknown, string | null | undefined, string | null>;
+  steps: ColumnType<unknown, string | null | undefined, string | null>;
+  child: ColumnType<number | null, number | null | undefined, number | null>;
+  next: ColumnType<unknown, string | null | undefined, string | null>;
+  state: "opened" | "running" | "over";
+  check_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  told_amount: ColumnType<number | null, number | null | undefined, number | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }
 
 export interface CorePersonStopTable {
@@ -5375,6 +5485,11 @@ export interface PostgresCoreDatabase {
   core_person_emails: CorePersonEmailsTable;
   core_person_link: CorePersonLinkTable;
   core_person_link_guard: CorePersonLinkGuardTable;
+  core_proof_kind: CoreProofKindTable;
+  core_person_proof: CorePersonProofTable;
+  core_person_postcode: CorePersonPostcodeTable;
+  core_offer_mail: CoreOfferMailTable;
+  core_subscription_deal: CoreSubscriptionDealTable;
   core_person_stop: CorePersonStopTable;
   core_person_limit: CorePersonLimitTable;
   core_person_stop_mail: CorePersonStopMailTable;

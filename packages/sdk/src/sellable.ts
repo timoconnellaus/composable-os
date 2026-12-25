@@ -355,6 +355,8 @@ export const PLAN_PRICE_MAX_COUNT: Readonly<Record<"week" | "month" | "year", nu
  * - `lengthUnit`: a select of exactly PLAN_PRICE_LENGTHS (empty: none), and `length`, a number: how
  *   long the price lasts. A price paid `once` needs one, in weeks or months.
  * - `next`: optional, a relation to the price it moves to when its length is over.
+ * - `after`: optional, a relation to the price somebody moves to when they stop being who this one is
+ *   for (`whoCan`, stage 170): empty, the plan's usual one.
  * - `shown`: optional, a select with the value `shown`: any other is a price only staff see and sell.
  *   The object's own `public` must leave the others out: a customer buys only what they may read.
  * - `order`: optional, a number: the order prices are listed in.
@@ -369,6 +371,7 @@ export interface PlanPricesSpec {
   lengthUnit: string;
   length: string;
   next?: string;
+  after?: string;
   shown?: string;
   order?: string;
   saleWindow?: { from?: string; until?: string };
@@ -566,6 +569,7 @@ export const sellableManifestSchema = z
             lengthUnit: fieldName,
             length: fieldName,
             next: fieldName.optional(),
+            after: fieldName.optional(),
             shown: fieldName.optional(),
             order: fieldName.optional(),
             saleWindow: z
@@ -1482,6 +1486,15 @@ function checkPlanPrices(
       contract(
         `${path}.next`,
         `"${prices.next}" must be a relation (one record) to ${m.id}.${local}`,
+      );
+    }
+  }
+  if (prices.after !== undefined) {
+    const f = field(prices.after);
+    if (f?.type !== "relation" || f.many || f.to !== `${m.id}.${local}`) {
+      contract(
+        `${path}.after`,
+        `"${prices.after}" must be a relation (one record) to ${m.id}.${local}`,
       );
     }
   }

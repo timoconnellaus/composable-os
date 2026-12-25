@@ -49,6 +49,7 @@ import {
   type StartRunInput,
   sendAgreementAskMail,
   sendAgreementCopies,
+  sendOfferMail,
   sendPersonStopMail,
   sendReadyTexts,
   sendScheduledTexts,
@@ -587,6 +588,7 @@ export async function minuteTick(env: Env, at: Date) {
       agreementCopies: null,
       agreementAsks: null,
       personStopMail: null,
+      offerMail: null,
       quotes: null,
       customerSignup: null,
       deferredRuns: null,
@@ -722,6 +724,13 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.holds },
     ),
   );
+  // The emails about proof and prices (stage 170, ADRs 2301 and 2302).
+  const offerMail = await minuteStep("price emails", () =>
+    sendOfferMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.prices },
+    ),
+  );
   // Quotes (stage 35 step 6, ADR 0736): sent quotes past their valid-until expire. A quiet minute
   // is one indexed read.
   const quotes = await minuteStep("quotes", () =>
@@ -799,6 +808,7 @@ export async function minuteTick(env: Env, at: Date) {
     agreementCopies,
     agreementAsks,
     personStopMail,
+    offerMail,
     quotes,
     customerSignup,
 

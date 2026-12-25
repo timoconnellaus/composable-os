@@ -1490,6 +1490,98 @@ export interface CorePersonLinkTable {
   end_reason: Defaulted<string | null>;
 }
 
+/** A kind of proof a business takes (migration 2500, ADR 2300): Student, Senior, a company. */
+export interface CoreProofKindTable {
+  id: string;
+  name: string;
+  ask: Defaulted<string | null>;
+  lasts: Defaulted<"months" | "until">;
+  months: Defaulted<number | null>;
+  until_month: Defaulted<number | null>;
+  until_day: Defaulted<number | null>;
+  state: Defaulted<"open" | "closed">;
+  created_at: string;
+  created_by: Defaulted<string | null>;
+  updated_at: string;
+  updated_by: Defaulted<string | null>;
+}
+
+/** One person's proof (ADR 2301): it counts while approved and its day has not passed. */
+export interface CorePersonProofTable {
+  id: string;
+  person_id: string;
+  kind_id: string;
+  state: "waiting" | "approved" | "refused" | "ended";
+  file_id: Defaulted<string | null>;
+  sent_by: "person" | "guardian" | "staff";
+  sent_at: string;
+  good_until: Defaulted<string | null>;
+  decided_by: Defaulted<string | null>;
+  decided_at: Defaulted<string | null>;
+  words: Defaulted<string | null>;
+  told_at: Defaulted<string | null>;
+  rev: Defaulted<number>;
+}
+
+/** A person's postcode, for what is for locals (ADR 2300). Never on core_person. */
+export interface CorePersonPostcodeTable {
+  person_id: string;
+  postcode: string;
+  given_by: "person" | "guardian" | "staff";
+  set_by: Defaulted<string | null>;
+  set_at: string;
+}
+
+/** The emails about proof and a price that will change (ADRs 2301 and 2302), sent once each. */
+export interface CoreOfferMailTable {
+  id: string;
+  person_id: string;
+  what: "proof_approved" | "proof_refused" | "proof_ending" | "price_changing";
+  about_id: string;
+  detail: Defaulted<string | null>;
+  to_address: string;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: Defaulted<string | null>;
+  claimed_at: Defaulted<string | null>;
+  sent_at: Defaulted<string | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: string;
+}
+
+/** What a membership is paid instead of its usual price, and why (ADR 2302). */
+export interface CoreSubscriptionDealTable {
+  subscription_id: string;
+  source: "offer" | "price";
+  kind: Defaulted<"code" | "automatic" | null>;
+  discount_object: Defaulted<string | null>;
+  discount_id: Defaulted<string | null>;
+  title: string;
+  off_kind: Defaulted<"percent" | "amount" | "price" | null>;
+  off_value: Defaulted<number | null>;
+  plan_id: string;
+  price_id: Defaulted<string | null>;
+  amount: number;
+  interval: "week" | "month" | "year";
+  interval_count: number;
+  usual_amount: number;
+  usual_price_id: Defaulted<string | null>;
+  usual_interval: "week" | "month" | "year";
+  usual_interval_count: number;
+  payments: Defaulted<number | null>;
+  holds: Defaulted<string | null>;
+  steps: Defaulted<string | null>;
+  child: Defaulted<number | null>;
+  next: Defaulted<string | null>;
+  state: "opened" | "running" | "over";
+  check_at: Defaulted<string | null>;
+  told_amount: Defaulted<number | null>;
+  created_at: string;
+  updated_at: string;
+}
+
 /** Migration 2260 (ADR 2060): a hold on one Person, live from `starts_at` until it ends, by the clock. */
 export interface CorePersonStopTable {
   id: string;
@@ -4319,7 +4411,7 @@ export interface CoreDiscountUseTable {
   code_id: string | null;
   kind: "code" | "automatic";
   person_id: string | null;
-  order_id: string;
+  order_id: string | null;
   state: "held" | "used" | "released";
   amount: number;
   max_uses: number | null;
@@ -4327,6 +4419,15 @@ export interface CoreDiscountUseTable {
   code_max_uses: number | null;
   created_at: Timestamp;
   updated_at: Timestamp;
+  /** A membership's (ADR 2302): its subscription, instead of an order. */
+  subscription_id: Defaulted<string | null>;
+  /** A membership's held use counts until its page can no longer be paid. */
+  expires_at: Defaulted<string | null>;
+  /** Something given instead of money off, in words; and the record the host made for it. */
+  gift: Defaulted<string | null>;
+  gift_object: Defaulted<string | null>;
+  gift_id: Defaulted<string | null>;
+  gift_given_at: Defaulted<string | null>;
 }
 
 /** A record a paid order line granted (stage 27, ADR 0435, migration 0450). */
@@ -4855,6 +4956,22 @@ export interface CrmOrderAdjustmentView {
   currency: string;
 }
 
+/** Migration 2500: the kinds of proof a business takes (stage 170, ADR 2301). */
+export interface RecProofKindView {
+  id: string;
+  name: string;
+  ask: string | null;
+  lasts: "months" | "until";
+  months: number | null;
+  until_month: number | null;
+  until_day: number | null;
+  state: "open" | "closed";
+  created_at: Timestamp;
+  created_by: string | null;
+  updated_at: Timestamp;
+  updated_by: string | null;
+}
+
 /** Migration 0953: discount uses, for reports. */
 export interface CrmDiscountUseView {
   id: string;
@@ -4864,14 +4981,18 @@ export interface CrmDiscountUseView {
   code_id: string | null;
   kind: "code" | "automatic";
   person_id: string | null;
-  order_id: string;
+  order_id: string | null;
   state: "held" | "used" | "released";
   amount: number;
   created_at: Timestamp;
   updated_at: Timestamp;
-  order_state: OrderState;
+  order_state: OrderState | null;
   currency: string;
-  order_total: number;
+  order_total: number | null;
+  /** Stage 170: a membership's use has its subscription instead of an order. */
+  subscription_id: string | null;
+  gift: string | null;
+  gift_given_at: Timestamp | null;
 }
 
 /** Migration 0952: an order's payments by method, for reports. */
@@ -6000,6 +6121,11 @@ export interface CoreDatabase {
   core_agreement_copy: CoreAgreementCopyTable;
   core_agreement_hold: CoreAgreementHoldTable;
   core_person_link_guard: CorePersonLinkGuardTable;
+  core_proof_kind: CoreProofKindTable;
+  core_person_proof: CorePersonProofTable;
+  core_person_postcode: CorePersonPostcodeTable;
+  core_offer_mail: CoreOfferMailTable;
+  core_subscription_deal: CoreSubscriptionDealTable;
   core_person_stop: CorePersonStopTable;
   core_person_limit: CorePersonLimitTable;
   core_person_stop_mail: CorePersonStopMailTable;
@@ -6126,6 +6252,7 @@ export interface CoreDatabase {
   core_outside_unlinked: CoreOutsideUnlinkedTable;
   rec_media: RecMediaView;
   rec_location: RecLocationView;
+  rec_proof_kind: RecProofKindView;
   rec_publish_version: RecPublishVersionView;
   rec_stage_history: CrmStageHistoryView;
   rec_state_history: RecStateHistoryView;

@@ -36,6 +36,7 @@ import type { StockMovesSpec, StockSpec } from "./stock.ts";
 import type { TeamSpec } from "./team.ts";
 import type { PackTier } from "./tier.ts";
 import type { UniqueSpec } from "./unique.ts";
+import type { JoinedSpec, WhoCanSpec } from "./who-can.ts";
 import type { WorkedOnSpec } from "./worked-on.ts";
 
 /** The contract version this SDK writes. The host accepts this and the previous version. */
@@ -430,6 +431,16 @@ export interface ObjectSpec {
    * against its class's type, on the day of the class. The host refuses it for every caller.
    */
   agesOf?: AgesOfSpec;
+  /**
+   * Who can have it (see WhoCanSpec, ADR 2300): new people, people coming back, locals, people with
+   * proof, families, people on a plan. Asked by the host when someone buys it.
+   */
+  whoCan?: WhoCanSpec;
+  /**
+   * A record of it means its person has been here (see JoinedSpec, ADR 2300): a membership, a pass,
+   * a class attended. New and coming back are read from it.
+   */
+  joined?: JoinedSpec;
   /**
    * A health-note list (see HealthNotesSpec, ADR 0643): this object's records make a list staff
    * read (a class's bookings), on which the host may mark a yes on someone's health form.

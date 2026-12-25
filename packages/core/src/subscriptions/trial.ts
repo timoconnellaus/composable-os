@@ -147,9 +147,20 @@ export async function hasContinuation(
 /** The terms a page was opened with: its price, how often, and its contract. */
 export async function pageTerms(ctx: Pick<HandlerContext, "db">, checkoutId: string) {
   const row = await ctx.db
-    .selectFrom("core_subscription_checkout")
-    .select(["amount", "interval", "interval_count", "price_id", "committed_until", "trial_end"])
-    .where("id", "=", checkoutId)
+    .selectFrom("core_subscription_checkout as c")
+    .leftJoin("core_discount_use as u", (join) =>
+      join.onRef("u.subscription_id", "=", "c.id").on("u.state", "=", "held"),
+    )
+    .select([
+      "c.amount",
+      "c.interval",
+      "c.interval_count",
+      "c.price_id",
+      "c.committed_until",
+      "c.trial_end",
+      "u.discount_id",
+    ])
+    .where("c.id", "=", checkoutId)
     .executeTakeFirst();
   return row ?? null;
 }
@@ -212,6 +223,8 @@ export async function decideTrial(
     planId: string;
     /** The plan's price chosen (ADR 2110); null for a plan with one of its own. */
     priceId: string | null;
+    /** The offer on it, when there is one. */
+    discountId: string | null;
     caller: string;
     allowed: "yes" | "guest" | "no_permission";
     target: PaymentsTarget;
@@ -245,8 +258,13 @@ export async function decideTrial(
       row.plan_id === start.planId &&
       row.holder_person_id === start.holderPersonId;
     const terms = status === "open" && mine ? await pageTerms(ctx, row.checkout_id) : null;
-    // Their own page, for another price of this plan: closed, and the trial is this start's.
-    if (terms && terms.price_id !== start.priceId) {
+    // Their own page, for another price of this plan or another offer: closed, and the trial is
+    // this start's.
+    const same =
+      terms !== null &&
+      terms.price_id === start.priceId &&
+      terms.discount_id === start.discountId;
+    if (terms && !same) {
       status = await closePage(ctx, start.target, row.checkout_ref);
     }
     if (status === "complete") {
@@ -283,7 +301,7 @@ export async function decideTrial(
     const expiresAt = new Date(
       Date.parse(row.held_until) - TRIAL_HOLD_AFTER_EXPIRY_MS,
     ).toISOString();
-    if (!held && mine && terms && terms.price_id === start.priceId) {
+    if (!held && mine && terms && same) {
       held = {
         checkoutId: row.checkout_id,
         url: row.url,

@@ -45,10 +45,13 @@ import { formatMoney, priceLines } from "../orders/orders.ts";
 import { letPast } from "../records/anyway.ts";
 import { callerOf } from "../records/transitions.ts";
 import { loadGeneralSettings } from "../settings.ts";
+import { enforceWhoPurchase, WHO_RULES } from "../who-can/enforce.ts";
+import { changedDeal, writeNextDeal } from "./deals.ts";
 import { refuseWithoutBoth } from "./erase.ts";
 import type { SubscriptionRow } from "./events.ts";
 import type { ExpectedPart } from "./periods.ts";
 import type { PriceInterval } from "./prices.ts";
+import { priceItem } from "./prices.ts";
 import { addLocalLength } from "./terms.ts";
 
 export type ChangeRow = Selectable<CoreSubscriptionChangeTable>;
@@ -388,10 +391,19 @@ export async function requestPlanChange(
     row.holder_person_id,
     letPast(ctx, input.anyway, AGE_RULES),
   );
+  await enforceWhoPurchase(
+    ctx,
+    [{ object: plan.object, id: plan.recordId }, ...priceItem(plan.object, plan.price?.id)],
+    row.holder_person_id,
+    letPast(ctx, input.anyway, WHO_RULES),
+  );
+  // An offer on every payment goes with them when it is for the plan they change to; one on the
+  // first payments ends (stage 170, ADR 2302).
+  const deal = await changedDeal(ctx, row, plan);
   await claimChangeSlot(ctx, row);
   const from = termsOf(row);
   const to: PriceTerms = {
-    amount: plan.unitPrice,
+    amount: deal.joined.price.amount,
     interval: plan.recurring.interval,
     count: plan.recurring.count,
   };
@@ -455,6 +467,7 @@ export async function requestPlanChange(
       updated_at: ctx.now,
     }),
   );
+  writeNextDeal(ctx, row, plan.recordId, deal, effectiveAt ?? ctx.now);
   const out = (asked: RequestedChange["asked"]): RequestedChange => ({
     id: row.id,
     changeId: id,
