@@ -85,6 +85,7 @@ import {
   loadSchemaState,
   type ObjectState,
   type SchemaState,
+  teamDefinition,
 } from "./schema.ts";
 import { seedStatements } from "./seed.ts";
 
@@ -235,6 +236,7 @@ export function planFromState(
       ...(object.checklists ? { checklists: object.checklists } : {}),
       ...(object.owner ? { owner: object.owner } : {}),
       ...(object.customer ? { customer: object.customer } : {}),
+      ...teamDefinition(object),
       ...(object.public ? { public: object.public } : {}),
       ...(object.signedIn ? { signedIn: object.signedIn } : {}),
       ...(object.customerVia ? { customerVia: object.customerVia } : {}),

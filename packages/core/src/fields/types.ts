@@ -370,6 +370,8 @@ export interface ObjectDefinition {
    * customers. Enforced only at the visibility seam.
    */
   customer?: CustomerDeclaration;
+  /** Who on the staff looks after the Person each record is about (ADR 0831), when it says so. */
+  team?: TeamDeclaration;
   /**
    * What the public may read (ADR 0438): fields, of the records meeting a condition on a state.
    * Left out, the object does not exist for the public. Enforced only at the visibility seam.
@@ -501,6 +503,22 @@ export interface CustomerDeclaration {
    * or a live dependant's. Left out, a guardian reads nothing of a dependant's here.
    */
   readonly guardians?: GuardiansDeclaration | undefined;
+  /**
+   * Records only their customer and the staff who look after them now read (ADR 2030): every one
+   * (`true`), every one and for no staff at all (`"alone"`), or those whose select field holds one of the values. visibility/private.ts.
+   */
+  readonly private?:
+    | true
+    | "alone"
+    | { readonly field: string; readonly in: readonly string[] }
+    | undefined;
+}
+
+/** Who on the staff looks after the Person a record is about (`team`, ADR 0831). */
+export interface TeamDeclaration {
+  readonly person: string;
+  readonly staff: readonly string[];
+  readonly live?: { readonly field: string; readonly states: readonly string[] } | undefined;
 }
 
 /** What a guardian may do with a dependant's records of an object (ADR 0540). */

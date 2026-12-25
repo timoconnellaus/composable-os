@@ -392,6 +392,8 @@ export type ProgramsClient = PackClient<ProgramsOperations>;
 
 export const PROGRAM = "programs.program";
 export const EXERCISE = "programs.exercise";
+/** The gym's bank alone: a member's own exercise has a source. */
+const BANK_ONLY = { field: "source", op: "is_null" };
 export const SESSION = "programs.session";
 export const LOG = "programs.log";
 export const PHASE = "programs.phase";
@@ -1977,9 +1979,10 @@ function allProgramsHooks(
       return useQuery(
         api.query("record.list", {
           object: EXERCISE,
-          ...(search?.trim()
-            ? { filter: { field: "name", op: "contains", value: search.trim() } }
-            : {}),
+          // Never a member's own (stage 143), which their coach may read.
+          filter: search?.trim()
+            ? { and: [BANK_ONLY, { field: "name", op: "contains", value: search.trim() }] }
+            : BANK_ONLY,
           sort: { field: "name", direction: "asc" },
           limit: 200,
         }),

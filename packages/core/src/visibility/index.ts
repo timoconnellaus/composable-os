@@ -18,13 +18,14 @@
 import type { CoreDatabase } from "@composable-os/db";
 import { type AliasedRawBuilder, type Kysely, type RawBuilder, sql } from "kysely";
 import { ident } from "../extensions/naming.ts";
-import { objectTableOf } from "../extensions/schema.ts";
+import { objectTableOf, privateViewOf } from "../extensions/schema.ts";
 import { BASE_TABLES, type CoreObjectName, getObject, isCoreObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
-import { type Principal, staffPrincipal } from "../principals.ts";
+import { type Principal, type StaffPrincipal, staffPrincipal } from "../principals.ts";
 import { type CustomerScope, customerObject, customerScope, unknownObject } from "./customer.ts";
 import { ownersWhere } from "./guardians.ts";
 import { type NoteViewer, noteScopeWhere } from "./notes.ts";
+import { keepsPrivate, privateStaffRows, privateTableWhere } from "./private.ts";
 import {
   type Condition,
   type PublicScope,
@@ -55,6 +56,12 @@ export {
   noteScopeWhere,
   readsEveryNote,
 } from "./notes.ts";
+export {
+  assertPrivateWriter,
+  everyLiveRow,
+  isPrivateRecord,
+  keepsPrivate,
+} from "./private.ts";
 export { type PublicScope, publicProblems, signedInProblems } from "./public.ts";
 export { customerViaProblems, type ViaScope } from "./via.ts";
 
@@ -211,7 +218,12 @@ export function visibleSource(
   alias?: string,
 ): VisibleSource<AnyRow, string> {
   const definition = resolve(object);
-  return sourceOf(scopeOf(ctx.principal, definition), definition, alias ?? definition.source);
+  return sourceOf(
+    ctx.principal,
+    scopeOf(ctx.principal, definition),
+    definition,
+    alias ?? definition.source,
+  );
 }
 
 /**
@@ -225,7 +237,12 @@ export function buyableSource(
   object: ObjectDefinition,
 ): VisibleSource<AnyRow, string> {
   const definition = resolve(object);
-  return sourceOf(scopeOf(ctx.principal, definition, false), definition, definition.source);
+  return sourceOf(
+    ctx.principal,
+    scopeOf(ctx.principal, definition, false),
+    definition,
+    definition.source,
+  );
 }
 
 /**
@@ -241,14 +258,33 @@ function reachedWhere(scope: ViaScope): RawBuilder<unknown> {
   return sql`id IN (SELECT ${sql.ref(link.pointer)} FROM ${sql.table(link.source)} WHERE ${owners} AND ${sql.ref(link.pointer)} IS NOT NULL)`;
 }
 
+/**
+ * A customer's own private records (ADR 2030), added to their rows of the view, which has none:
+ * what is shared with every member is read from the view alone, so never another member's.
+ */
+function ownPrivate(
+  definition: ObjectDefinition,
+  columns: RawBuilder<unknown>,
+  own: RawBuilder<unknown>,
+): RawBuilder<unknown> {
+  if (!keepsPrivate(getObject(definition.name) ?? definition)) return sql``;
+  return sql` UNION ALL SELECT ${columns} FROM ${sql.table(privateViewOf(definition.name))} WHERE ${own}`;
+}
+
 function sourceOf(
+  principal: Principal,
   scope: Scope,
   definition: ObjectDefinition,
   name: string,
 ): VisibleSource<AnyRow, string> {
   switch (scope.kind) {
-    case "all":
+    case "all": {
+      // An object that keeps some records private (ADR 2030): those of the People this account
+      // looks after are read beside the view, which has none of them.
+      const rows = privateStaffRows(principal, definition);
+      if (rows) return sql<AnyRow>`(${rows})`.as(name);
       return sql<AnyRow>`${sql.table(definition.source)}`.as(name);
+    }
     case "customer": {
       // Only the caller's rows, and only the listed columns: a column that is not listed is not
       // in the source at all, so no filter, sort or select can reach it. Registry columns are
@@ -257,7 +293,7 @@ function sourceOf(
       const own = ownersWhere(scope.column, scope.personId, scope.dependants);
       if (!scope.shared) {
         const columns = sql.join(scope.columns.map((column) => sql.ref(column)));
-        return sql<AnyRow>`(SELECT ${columns} FROM ${sql.table(definition.source)} WHERE ${own})`.as(
+        return sql<AnyRow>`(SELECT ${columns} FROM ${sql.table(definition.source)} WHERE ${own}${ownPrivate(definition, columns, own)})`.as(
           name,
         );
       }
@@ -271,7 +307,7 @@ function sourceOf(
             : sql`CASE WHEN ${own} THEN ${sql.ref(column)} END AS ${sql.ref(column)}`,
         ),
       );
-      return sql<AnyRow>`(SELECT ${columns} FROM ${sql.table(definition.source)} WHERE ${own} OR ${conditionSql(shared.condition)})`.as(
+      return sql<AnyRow>`(SELECT ${columns} FROM ${sql.table(definition.source)} WHERE ${own} OR ${conditionSql(shared.condition)}${ownPrivate(definition, sql.join(scope.columns.map((column) => sql.ref(column))), own)})`.as(
         name,
       );
     }
@@ -366,11 +402,9 @@ export function ownedSource(
   const name = alias ?? object.source;
   switch (scope.kind) {
     case "all":
-      return sql<AnyRow>`${sql.table(object.source)}`.as(name);
+      return visibleSource(ctx, object, name);
     case "customer":
-      return sql<AnyRow>`(SELECT id, ${sql.ref(scope.column)} AS owner FROM ${sql.table(object.source)} WHERE ${ownersWhere(scope.column, scope.personId, scope.dependantsWrite)})`.as(
-        name,
-      );
+      return ownRows(object, scope, scope.dependantsWrite, name);
     default:
       throw unknownObject(object.name);
   }
@@ -390,8 +424,20 @@ export function ownReadSource(
 ): VisibleSource<AnyRow, string> {
   const scope = scopeOf(ctx.principal, object);
   if (scope.kind !== "customer") throw unknownObject(object.name);
-  return sql<AnyRow>`(SELECT id, ${sql.ref(scope.column)} AS owner FROM ${sql.table(object.source)} WHERE ${ownersWhere(scope.column, scope.personId, scope.dependants)})`.as(
-    alias,
+  return ownRows(object, scope, scope.dependants, alias);
+}
+
+/** A customer's own rows, private ones included: `id` and `owner`, whose record it is. */
+function ownRows(
+  object: ObjectDefinition,
+  scope: CustomerScope,
+  dependants: boolean,
+  name: string,
+): VisibleSource<AnyRow, string> {
+  const columns = sql`id, ${sql.ref(scope.column)} AS owner`;
+  const own = ownersWhere(scope.column, scope.personId, dependants);
+  return sql<AnyRow>`(SELECT ${columns} FROM ${sql.table(object.source)} WHERE ${own}${ownPrivate(object, columns, own)})`.as(
+    name,
   );
 }
 
@@ -437,6 +483,13 @@ export function visibleTable(
           alias ?? table,
         );
       }
+      // Private records (ADR 2030), in the Trash too: only for who may read them.
+      const kept = privateTableWhere(ctx.principal, definition, "p");
+      if (kept) {
+        return sql<AnyRow>`(SELECT * FROM ${sql.table(ident(table))} p WHERE ${kept})`.as(
+          alias ?? table,
+        );
+      }
       return sql<AnyRow>`${sql.table(ident(table))}`.as(alias ?? table);
     }
     default:
@@ -454,4 +507,12 @@ export function orgReader(db: Kysely<CoreDatabase>): Reader {
   return { db, principal: ORG_PRINCIPAL };
 }
 
-const ORG_PRINCIPAL: Principal = staffPrincipal({ id: "system", role: "admin" });
+/**
+ * The same reader while the host writes for one customer (pipeline/outside.ts): the org's, and
+ * that Person's own private records (ADR 2030), so it finds the record it is changing.
+ */
+export function orgReaderFor(db: Kysely<CoreDatabase>, personId: string): Reader {
+  return { db, principal: Object.freeze({ ...ORG_PRINCIPAL, privateOf: personId }) };
+}
+
+const ORG_PRINCIPAL: StaffPrincipal = staffPrincipal({ id: "system", role: "admin" });

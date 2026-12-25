@@ -31,6 +31,7 @@ import {
   warningsOf,
 } from "../staffing/index.ts";
 import { stockCounterInsert } from "../stock/index.ts";
+import { assertPrivateWriter, isPrivateRecord } from "../visibility/index.ts";
 import { applyDefaults, settingDefaults, titleOf } from "./record-defaults.ts";
 import type { ReferenceCache } from "./record-references.ts";
 import { loadRecord } from "./record-shape.ts";
@@ -177,6 +178,8 @@ export async function createRecord(
   await assertRosterWrite(ctx, object, null, valuesOf(prepared), by);
   // A shift: never one person on two at once, refused naming the other; its warnings (ADR 0621).
   await staffedWritten(ctx, object, id, null, valuesOf(prepared), { by });
+  // A private record is its customer's to make (ADR 2030).
+  assertPrivateWriter(ctx, object, valuesOf(prepared));
   const own = prepared.filter((p) => p.own);
   const columns = ["id", "created_at", "updated_at", "created_by", ...own.map((p) => p.column)];
   ctx.write(
@@ -198,7 +201,10 @@ export async function createRecord(
   ctx.write(...(await holderWrite(ctx, object, id, null, valuesOf(prepared))));
   ctx.write(...spent.statements);
   const title = prepared.find((p) => p.field.name === object.titleField)?.value;
-  ctx.write(...searchDoc(object.name, id, title == null ? null : String(title)));
+  // The search finds no private record.
+  if (!isPrivateRecord(object, valuesOf(prepared))) {
+    ctx.write(...searchDoc(object.name, id, title == null ? null : String(title)));
+  }
   ctx.write(...(await redirectWrites(ctx, object, id, null, valuesOf(prepared))));
   // A new series is due now; a new closure cancels what it covers (ADR 0500).
   seriesCreated(ctx, object, id, valuesOf(prepared));

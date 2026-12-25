@@ -424,6 +424,17 @@ export interface StaffPrincipal {
   readonly kind: "staff";
   readonly userId: string;
   readonly role: Role;
+  /**
+   * Set by the visibility seam only (visibility/private.ts): the host writing for this Person
+   * reads their private records too (ADR 2030). Never a person's own principal.
+   */
+  readonly privateOf?: string;
+  /**
+   * On a call a pack's tool makes: the staff account the tool was called for, from the pipeline's
+   * verified caller (`ExtensionCaller.tool.calledBy`), and the pack. The run acts as the pack, and
+   * reads the pack's own private records as that account reads them (ADR 2030).
+   */
+  readonly toolFor?: { readonly account: string; readonly extension: string };
 }
 
 export interface CustomerPrincipal {
@@ -491,8 +502,17 @@ export function placedAs(principal: Principal): "staff" | "customer" | "public" 
   return principal.kind;
 }
 
-export function staffPrincipal(user: Pick<ActingUser, "id" | "role">): StaffPrincipal {
-  return Object.freeze({ kind: "staff", userId: user.id, role: user.role });
+export function staffPrincipal(
+  user: Pick<ActingUser, "id" | "role">,
+  extension?: { id: string; tool?: { calledBy?: { account: string } } },
+): StaffPrincipal {
+  const account = extension?.tool?.calledBy?.account;
+  return Object.freeze({
+    kind: "staff",
+    userId: user.id,
+    role: user.role,
+    ...(extension && account ? { toolFor: { account, extension: extension.id } } : {}),
+  });
 }
 
 /**

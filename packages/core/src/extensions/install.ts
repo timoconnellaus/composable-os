@@ -872,6 +872,15 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
         message: `A runtime extension cannot declare who on the staff looks after the People ${name} is about. ${why}`,
       });
     }
+    // Which staff read a customer's records is access (ADR 2030).
+    if (object.customer?.private !== undefined) {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `objects.${name}.customer.private`,
+        message: `A runtime extension cannot declare who on the staff reads ${name}. ${why}`,
+      });
+    }
     // The public-write door (ADR 0720): what the public may create is a reviewed change.
     if (object.intake) {
       issues.push({

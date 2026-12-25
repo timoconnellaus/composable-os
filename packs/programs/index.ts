@@ -33,6 +33,16 @@ import {
 } from "./layout.ts";
 import { START_RULE_SCHEMA } from "./online.ts";
 import { keyDateSet, onlineList, onlineStartWaiting, startsMine } from "./online-tools.ts";
+import { GOAL_NUMBERS_SCHEMA } from "./own.ts";
+import {
+  goalSet,
+  ownBank,
+  ownDelete,
+  ownSave,
+  ownTraining,
+  workoutDelete,
+  workoutSave,
+} from "./own-tools.ts";
 import { PHASE_COLOUR_OPTIONS, PHASE_SEEDS } from "./timetable.ts";
 import {
   assign,
@@ -83,12 +93,42 @@ export {
 // `x.programs.programSave` takes and `x.programs.programGet` returns).
 export { PROGRAM_DATA, type ProgramData, type ProgramProblem } from "./program-data.ts";
 
-/** Where a session or a set came from: left empty for the platform's own, `import` for before. */
+/**
+ * Where a session or a set came from: left empty for a program's, `import` for before the
+ * platform, `own` for a workout the member made themselves (stage 143). Only the member and the
+ * coach they are with now read an `own` one (`customer.private`, ADR 2030).
+ */
 const source = {
   type: "select",
   label: "Where it came from",
-  description: "Imported: brought in from before the platform; it started nothing when it was.",
-  options: [{ value: "import", label: "Imported" }],
+  description:
+    "Imported: brought in from before the platform; it started nothing when it was. Their own: a " +
+    "workout the member made themselves, read by them and the coach they are with now.",
+  options: [
+    { value: "import", label: "Imported" },
+    { value: "own", label: "Their own" },
+  ],
+} as const;
+
+/** The records only their member and the coach they are with now read (ADR 2030). */
+const OWN = { field: "source", in: ["own"] } as const;
+
+/** The key a member's phone gives what it makes, so a save sent twice makes it once. */
+const phoneKey = {
+  type: "text",
+  label: "Key",
+  readOnly: true,
+  internal: true,
+  description: "Made on the member's phone: one record per key and member.",
+} as const;
+/** When the phone last changed it, in milliseconds: an older save never undoes a newer one. */
+const changedAt = {
+  type: "number",
+  label: "Changed at",
+  internal: true,
+  min: 0,
+  step: 1,
+  description: "The phone's clock when the member last changed it, in milliseconds.",
 } as const;
 
 const kind = {
@@ -127,7 +167,9 @@ export default defineExtension({
     // today from, for every caller (stage 100; ADR 0402 amended 2026-12-22).
     // record.usedBy: the programs whose published versions in use name a phase, asked by
     // phaseDelete before it writes anything (ADR 1340, the review of the class builder).
-    operations: ["settings.timezone", "record.usedBy"],
+    // extensionSettings.mine: this pack's own settings, for a member's call (ADR 2031): whether
+    // members make their own workouts and the weekly goal they begin with.
+    operations: ["settings.timezone", "record.usedBy", "extensionSettings.mine"],
     modules: ["ops", "ai"],
   },
   // The session number each weekly class runs of its class type's current program (stage 93 step
@@ -231,7 +273,50 @@ export default defineExtension({
           to: "programs.exercise",
           many: true,
         },
+        // A member's own (stage 143): the bank's have neither, and every signed-in member reads
+        // those. Set by the member's own tools alone, once.
+        owner: {
+          type: "relation",
+          label: "Whose own",
+          to: "person",
+          readOnly: true,
+          description: "The member who added it for themselves; empty for one of the bank's.",
+        },
+        source: {
+          type: "select",
+          label: "Where it came from",
+          readOnly: true,
+          description:
+            "Their own: a member added it for their own workouts. It is never in the bank, and " +
+            "only they and the coach they are with now read it.",
+          options: [{ value: "own", label: "Their own" }],
+        },
+        ownKey: phoneKey,
       },
+      // A member's own exercise: theirs, and their coach's to read (ADR 2030).
+      customer: {
+        field: "owner",
+        read: [
+          "name",
+          "video",
+          "cues",
+          "theme",
+          "level",
+          "equipment",
+          "type",
+          "secondType",
+          "area",
+          "joints",
+          "measure",
+          "easier",
+          "harder",
+          "source",
+          "ownKey",
+        ],
+        write: [],
+        private: OWN,
+      },
+      unique: [{ fields: ["owner", "ownKey"] }],
       // Every signed-in member reads the bank a program of theirs is built from.
       signedIn: {
         read: [
@@ -251,7 +336,7 @@ export default defineExtension({
         ],
       },
       differ: [["type", "secondType"]],
-      indexes: [["theme"], ["measure"], ["type"]],
+      indexes: [["theme"], ["measure"], ["type"], ["owner"]],
     },
     program: {
       label: "Program",
@@ -750,7 +835,8 @@ export default defineExtension({
       calendar: { date: "date" },
       description:
         "One dated session of an assignment: its plan as the assigned version had it, and " +
-        "whether it was done. Or one done before the platform, brought in by an import.",
+        "whether it was done. Or one done before the platform, brought in by an import, or a " +
+        "workout the member made themselves.",
       navigation: "none",
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -758,7 +844,7 @@ export default defineExtension({
           type: "relation",
           label: "Assignment",
           to: "programs.assignment",
-          description: "Every session but an imported one is an assignment's.",
+          description: "Every session but an imported one and a member's own is an assignment's.",
         },
         program: { type: "relation", label: "Program", to: "programs.program" },
         programVersion: { type: "number", label: "Version", readOnly: true },
@@ -837,6 +923,18 @@ export default defineExtension({
         completedBy: { type: "user", label: "Marked by" },
         completedByName: { type: "text", label: "Marked by", snapshotOf: "completedBy" },
         source,
+        // A workout of the member's own (stage 143): what their phone called it, when they began,
+        // how long it took, and the saved workout it was made from.
+        ownKey: phoneKey,
+        changedAt,
+        startedAt: { type: "datetime", label: "Started at" },
+        minutes: { type: "number", label: "Minutes", min: 0, max: 1440, step: 1 },
+        workoutKey: {
+          type: "text",
+          label: "Saved workout",
+          internal: true,
+          description: "The key of the member's saved workout it was made from.",
+        },
         // Done before the platform: only staff move it back (a member reopening it is not theirs).
         imported: {
           type: "formula",
@@ -844,7 +942,7 @@ export default defineExtension({
           expression: 'coalesce(source, "") = "import"',
         },
       },
-      // An assignment's, or brought in from before (`source: import`).
+      // An assignment's, brought in from before (`source: import`) or the member's own (`own`).
       requireOneOf: [["assignment", "source"]],
       states: {
         field: "state",
@@ -883,9 +981,19 @@ export default defineExtension({
           "state",
           "completedAt",
           "source",
+          "ownKey",
+          "changedAt",
+          "startedAt",
+          "minutes",
+          "workoutKey",
         ],
         write: [],
+        // A member takes back a workout of their own (`x.programs.ownDelete`, which refuses a
+        // session of a program): to the Trash, where no staff account reads it.
+        delete: true,
+        private: OWN,
       },
+      unique: [{ fields: ["person", "ownKey"] }],
       // A class type's sessions are read by every signed-in member; marking one done is not theirs.
       signedIn: {
         read: [
@@ -1174,6 +1282,13 @@ export default defineExtension({
         actualReps: { type: "number", label: "Reps", min: 0, max: 999, step: 1 },
         actualSeconds: { type: "number", label: "Seconds", min: 0, max: 7200, step: 1 },
         actualLoad: { type: "number", label: "Load (kg)", min: 0, max: 1000, step: 0.25 },
+        actualDistance: {
+          type: "number",
+          label: "Distance (m)",
+          min: 0,
+          max: 1_000_000,
+          step: 1,
+        },
         rpe: {
           type: "number",
           label: "Effort (RPE)",
@@ -1231,15 +1346,18 @@ export default defineExtension({
           "actualReps",
           "actualSeconds",
           "actualLoad",
+          "actualDistance",
           "rpe",
           "note",
           "recordedAs",
           "recordedByName",
           "source",
         ],
-        write: ["actualReps", "actualSeconds", "actualLoad", "rpe", "note"],
+        write: ["actualReps", "actualSeconds", "actualLoad", "actualDistance", "rpe", "note"],
         // A set ticked by mistake is taken back (`x.programs.logRemove`): to the Trash.
         delete: true,
+        // A set of a workout of their own is as private as the workout.
+        private: OWN,
       },
       timelineLinks: ["person"],
       indexes: [
@@ -1249,13 +1367,111 @@ export default defineExtension({
         ["person", "date"],
       ],
     },
+    // A workout a member keeps to do again (stage 143): its name and its exercises with their
+    // sets. Theirs alone: their coach reads what they did, never what they keep to do.
+    workout: {
+      label: "Saved workout",
+      plural: "Saved workouts",
+      icon: "dumbbell",
+      titleField: "name",
+      description:
+        "A workout a member keeps to do again: its name, its exercises and their sets. Read by " +
+        "them alone.",
+      navigation: "none",
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        plan: {
+          type: "document",
+          label: "Exercises",
+          description: "Its exercises and sets, as a session's plan holds them.",
+          schema: SESSION_PLAN_SCHEMA,
+          maxBytes: 65_536,
+        },
+        ownKey: phoneKey,
+        changedAt,
+      },
+      unique: [{ fields: ["person", "ownKey"] }],
+      customer: {
+        field: "person",
+        read: ["name", "plan", "ownKey", "changedAt"],
+        write: ["name", "plan", "changedAt"],
+        delete: true,
+        private: "alone",
+      },
+      indexes: [["person"]],
+    },
+    // How many workouts a week a member goes for (stage 143), with every number they have had and
+    // the week each began: a new number never undoes the weeks already met.
+    goal: {
+      label: "Weekly goal",
+      plural: "Weekly goals",
+      icon: "target",
+      titleField: "label",
+      description: "How many workouts a week a member goes for, by the week each number began.",
+      navigation: "none",
+      fields: {
+        label: { type: "text", label: "Name", required: true },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        perWeek: {
+          type: "number",
+          label: "Workouts a week",
+          required: true,
+          min: 1,
+          max: 7,
+          step: 1,
+        },
+        numbers: {
+          type: "document",
+          label: "Numbers so far",
+          internal: true,
+          description: "Each number and the Monday it began.",
+          schema: GOAL_NUMBERS_SCHEMA,
+          maxBytes: 16_384,
+        },
+      },
+      unique: [{ fields: ["person"] }],
+      customer: {
+        field: "person",
+        read: ["label", "perWeek", "numbers"],
+        write: ["perWeek", "numbers"],
+        private: "alone",
+      },
+      indexes: [["person"]],
+    },
   },
+  settings: {
+    ownWorkouts: {
+      type: "boolean",
+      label: "{Term:customers} can make their own workouts",
+      description:
+        "They pick exercises, tick off sets and save it, with no program. What they have made " +
+        "stays theirs when this is turned off.",
+      default: true,
+    },
+    ownExercises: {
+      type: "boolean",
+      label: "They can add an exercise you don't have",
+      description: "It is seen by them and their coach, and never goes in your exercise bank.",
+      default: true,
+    },
+    weeklyGoal: {
+      type: "number",
+      label: "Weekly goal to begin with",
+      description: "Workouts a week. Each {term:customer} can pick their own number.",
+      default: 3,
+      min: 1,
+      max: 7,
+    },
+  },
+  settingsPlace: "programs",
   views: {
     // A theme is a category, not something an exercise moves through: a table sorted by it, not
     // a board (ADR 1051).
     bankByTheme: {
       label: "Bank by theme",
       object: "programs.exercise",
+      filter: { field: "source", op: "is_null" },
       sort: { field: "theme", direction: "asc" },
       columns: ["name", "theme", "measure", "level", "equipment"],
     },
@@ -1465,6 +1681,14 @@ export default defineExtension({
     onlineStartWaiting,
     keyDateSet,
     startsMine,
+    // A member's own workouts (stage 143).
+    ownTraining,
+    ownBank,
+    ownSave,
+    ownDelete,
+    workoutSave,
+    workoutDelete,
+    goalSet,
   },
   // Staff screens in the product's admin (stage 47, ADR 0660), each gated by what it writes or
   // calls: the bank its exercises and the builder its programs (core record writes: any member,

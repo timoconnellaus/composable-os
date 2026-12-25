@@ -210,6 +210,18 @@ export const objectManifestSchema = z.object({
         .object({ write: z.boolean().optional(), madeBy: z.string().max(40).optional() })
         .strict()
         .optional(),
+      private: z
+        .union([
+          z.literal(true),
+          z.literal("alone"),
+          z
+            .object({
+              field: z.string().max(40),
+              in: z.array(z.string().min(1).max(100)).min(1).max(20),
+            })
+            .strict(),
+        ])
+        .optional(),
     })
     .strict()
     .optional(),

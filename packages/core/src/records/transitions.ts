@@ -20,6 +20,7 @@ import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
 import type { Principal } from "../principals.ts";
+import { everyLiveRow } from "../visibility/private.ts";
 
 export type { Mover };
 
@@ -285,7 +286,7 @@ export async function runTransition<P extends Placement>(
       }
       ctx.write(
         CompiledQuery.raw(
-          `UPDATE core_transition_history SET left_at = ? WHERE object_type = ? AND record_id = ? AND left_at IS NULL AND EXISTS (SELECT 1 FROM ${object.source} WHERE id = ? AND ${column} IS NOT DISTINCT FROM ?)`,
+          `UPDATE core_transition_history SET left_at = ? WHERE object_type = ? AND record_id = ? AND left_at IS NULL AND EXISTS (SELECT 1 FROM ${everyLiveRow(object)} WHERE id = ? AND ${column} IS NOT DISTINCT FROM ?)`,
           [ctx.now, object.name, id, id, storedPosition(before[lifecycle.field])],
         ),
       );

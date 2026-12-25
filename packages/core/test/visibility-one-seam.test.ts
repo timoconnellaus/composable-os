@@ -357,9 +357,6 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // ADR 0560: an owed refund's order, read by the minute cron to settle the row.
   "orders/refund-due.ts": [1, WHY.host],
   "outside/match.ts": [1, WHY.outside],
-  // Programs' coach role (ADR 0889): the People an account looks after (its team's live records)
-  // and whether a record is one of theirs; it only narrows what a staff read reaches.
-  "pack-role-looks-after.ts": [4, WHY.role],
   "pack-role-mine.ts": [8, WHY.role],
   // ADR 1001: which records a pack role making or changing them itself may change (its own and
   // those of the People it looks after), and `access.mine` asking it for a screen.

@@ -545,6 +545,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 34 step 4 (ADR 0693): it prices a basket as the host prices an order (discount
       // records and their uses read org-wide).
       "discount.check",
+      // Stage 143 (ADR 2031): one row of core_extension_settings, the calling pack's own.
+      "extensionSettings.mine",
       "fixture.bookkeeping",
       // Stage 39 step 4 (ADR 0753): the hand-over page's calls keep the database: a hand-over and
       // a record's acceptance are core tables, read for the request's own cookie only, and the

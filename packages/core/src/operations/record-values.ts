@@ -32,6 +32,8 @@ export async function prepareValues(
     by?: Mover;
     seamSet?: ReadonlySet<string>;
     toolSet?: ReadonlySet<string>;
+    /** An update of a record that is its customer's alone to write (`customer.private`). */
+    ownPrivate?: boolean;
   } = {},
 ): Promise<PreparedValue[]> {
   const prepared: PreparedValue[] = [];
@@ -117,9 +119,12 @@ export async function prepareValues(
     // 0862 for stage 59 step 5), set when the tool makes the customer's record through the seam:
     // the declaring extension's own code writing its own field (customerFields names only that
     // extension's objects), as its staff tools do. Never a holder's term or a fact a stage waits
-    // on, and never after the record is made.
+    // on, and never after the record is made, but for a private record (ADR 2030): nobody else
+    // writes one, so its own tool changes it too, all but the field that says it is private.
+    const kept = object.customer?.private;
     const toolCode =
-      mode === "create" &&
+      (mode === "create" ||
+        (options.ownPrivate === true && !(typeof kept === "object" && kept.field === name))) &&
       options.toolSet?.has(name) === true &&
       field.fieldType !== "formula" &&
       field.extension !== undefined &&

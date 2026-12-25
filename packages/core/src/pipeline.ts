@@ -547,8 +547,11 @@ async function invokeOnce<O extends AnyOperation>(
     operation: op.name,
     actor: ctx.actor,
     user: ctx.user,
-    principal: staffPrincipal(ctx.user),
-    records: recordAccess({ db: ctx.db.query, principal: staffPrincipal(ctx.user) }),
+    principal: staffPrincipal(ctx.user, ctx.extension),
+    records: recordAccess({
+      db: ctx.db.query,
+      principal: staffPrincipal(ctx.user, ctx.extension),
+    }),
     origin: ctx.origin,
     now,
     ...(ctx.carriedAt ? { carriedAt: ctx.carriedAt } : {}),
