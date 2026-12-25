@@ -36,6 +36,8 @@ const type = (values: Partial<EventOnSale["ticketTypes"][number]>) => ({
   deposit: null,
   balanceDue: null,
   availability: { status: "available" as const },
+  who: { words: null, fits: true, needs: null, proofs: [] },
+  offer: null,
   ...values,
 });
 

@@ -7,16 +7,20 @@ import {
   defineTool,
   type ExtensionContext,
   OpsCallError,
+  offerOut,
+  offersOn,
   type PaidEvery,
   priceWords,
+  promoCode,
   WHO_AWAY_MAX,
   WHO_CAN,
+  whoFor,
+  whoOut,
   z,
 } from "@composable-os/sdk";
 import {
   agesFor,
   agesOut,
-  code,
   currency,
   forPersonInput,
   forWhom,
@@ -26,14 +30,10 @@ import {
   limitsOut,
   list,
   num,
-  offerOut,
-  offersOn,
   onSale,
   PLAN,
   type RecordShape,
   text,
-  whoFor,
-  whoOut,
 } from "./tools.ts";
 
 const PRICE = "memberships.price";
@@ -237,7 +237,7 @@ export const buyPlan = defineTool({
   input: z.object({
     planId: id,
     priceId: id,
-    code,
+    code: promoCode,
     email: z.string().trim().max(320).optional().describe("A guest's email address"),
     agreements: z
       .array(z.record(z.string(), z.unknown()))

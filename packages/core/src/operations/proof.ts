@@ -26,6 +26,7 @@ import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { queueProofMail } from "../proof/mail.ts";
 import { goodUntil, type ProofKindRow, type ProofRow, queueProofYes } from "../proof/store.ts";
+import { packPermissionHolders, queueNotice } from "../staffing/rosterers.ts";
 import { lookAgain } from "../subscriptions/deals.ts";
 import { rowUserId } from "../users.ts";
 import { visibleSource } from "../visibility/index.ts";
@@ -544,6 +545,15 @@ export const meProofSend = defineOperation({
         sent_at: ctx.now,
       }),
     );
+    // Whoever checks them is told once a day at most for each kind: the queue holds the rest.
+    await queueNotice(ctx, {
+      to: await packPermissionHolders(ctx.db, [CHECK], ctx.user.id),
+      title: `${kind.name}: a card to check`,
+      body: "Someone has asked for this price. It's theirs once you say yes.",
+      link: { kind: "record", object: "person", id },
+      humanOnly: true,
+      dedupeKey: `proof:${kind.id}:${await businessDayAt(ctx.db, ctx.now)}`,
+    });
     return { id: proof };
   },
 });

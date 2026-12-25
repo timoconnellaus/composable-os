@@ -54,6 +54,9 @@ export default defineExtension({
       "query.sql",
       "public.list",
       "capacity.get",
+      // Who each ticket type is for, and the offer on it (stage 170).
+      "person.whoFits",
+      "discount.onSale",
       "extensionSettings.list",
       "order.settings.get",
     ],

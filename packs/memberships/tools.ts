@@ -10,8 +10,12 @@ import {
   defineTool,
   type ExtensionContext,
   OpsCallError,
+  offerOut,
+  offersOn,
+  promoCode,
   throughAnyway,
-  WHO_NEEDS,
+  whoFor,
+  whoOut,
   z,
 } from "@composable-os/sdk";
 
@@ -139,87 +143,6 @@ export async function agesFor(
   };
 }
 
-/** Who can have something, on every plan, price and pass type a list answers (stage 170, ADR 2300). */
-export const whoOut = z.object({
-  words: z
-    .string()
-    .nullable()
-    .describe('Who it is for: "new people", "people with proof (Student)"; null: anyone'),
-  fits: z.boolean().describe("Whether it is for the person asked about; a visitor signs in first"),
-  needs: z
-    .enum(WHO_NEEDS)
-    .nullable()
-    .describe(
-      "When it does not fit, what would open it: sign_in, proof (send it), proof_waiting (being " +
-        "checked), postcode; null: it is for other people",
-    ),
-  proofs: z
-    .array(z.object({ id: z.string(), name: z.string() }))
-    .describe("The kinds of proof it takes"),
-});
-type Who = z.infer<typeof whoOut>;
-const ANYONE: Who = { words: null, fits: true, needs: null, proofs: [] };
-
-/** What an offer makes of a price, on every price and pass type a list answers (ADR 2302). */
-export const offerOut = z
-  .object({
-    title: z.string(),
-    usual: z.number().describe("Without it, in the minor unit"),
-    amount: z.number().describe("With it, in the minor unit"),
-    payments: z
-      .number()
-      .nullable()
-      .describe("Of a plan's first payments, then `usual`; null: every one, while it is theirs"),
-    gift: z.string().nullable().describe("What is given free with it"),
-  })
-  .nullable()
-  .describe("The offer that applies by itself, if there is one. What is charged is the quote's");
-type Offer = z.infer<typeof offerOut>;
-
-/** Whose, as the host takes it: only a customer names someone. */
-const whose = (ctx: ExtensionContext, who?: string) =>
-  ctx.caller?.kind === "customer" && who ? { personId: who } : {};
-
-/** Who each record is for, as the host says. */
-export async function whoFor(ctx: ExtensionContext, object: string, ids: string[], who?: string) {
-  const by = new Map<string, Who>();
-  for (let at = 0; at < ids.length; at += 200) {
-    const { items } = await ctx.ops.call<{ items: (Who & { id: string })[] }>("person.whoFits", {
-      object,
-      ids: ids.slice(at, at + 200),
-      ...whose(ctx, who),
-    });
-    for (const { id: of, words, fits, needs, proofs } of items) {
-      by.set(of, { words, fits, needs, proofs });
-    }
-  }
-  return (of: string): Who => by.get(of) ?? ANYONE;
-}
-
-/** The offer on each thing on sale, as the host says; for a plan, on each of its prices. */
-export async function offersOn(ctx: ExtensionContext, object: string, ids: string[], who?: string) {
-  const { items } = ids.length
-    ? await ctx.ops.call<{
-        items: (NonNullable<Offer> & { id: string; priceId: string | null })[];
-      }>("discount.onSale", { object, ids, ...whose(ctx, who) })
-    : { items: [] };
-  const by = new Map(
-    items.map(({ id: of, priceId, title, usual, amount, payments, gift }) => [
-      priceId ?? of,
-      { title, usual, amount, payments, gift },
-    ]),
-  );
-  return (of: string): Offer => by.get(of) ?? null;
-}
-
-export const code = z
-  .string()
-  .trim()
-  .min(1)
-  .max(64)
-  .optional()
-  .describe("A promo code, as the buyer typed it");
-
 export const passTypes = defineTool({
   description:
     "The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, " +
@@ -290,7 +213,7 @@ export const buy = defineTool({
     "confirms the payment. Amounts in the minor unit.",
   input: z.object({
     passTypeId: id,
-    code,
+    code: promoCode,
     email: z.string().trim().max(320).optional().describe("A guest's email address"),
     agreements: z
       .array(z.record(z.string(), z.unknown()))

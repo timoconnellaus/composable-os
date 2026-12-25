@@ -41,6 +41,7 @@ export * from "./message-blanks.ts";
 export * from "./messages.ts";
 export * from "./mine.ts";
 export * from "./occupies.ts";
+export * from "./on-sale.ts";
 export * from "./parties.ts";
 export * from "./parts.ts";
 export * from "./permissions.ts";
