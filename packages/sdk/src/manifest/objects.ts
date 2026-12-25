@@ -11,6 +11,7 @@ import { agreementsManifestSchema, healthNotesManifestSchema } from "../agreemen
 import { allowanceManifestSchema } from "../allowance.ts";
 import { billableManifestSchema } from "../billable.ts";
 import { calendarEntryManifestSchema } from "../calendar-entry.ts";
+import { cancelRuleManifestSchema } from "../cancel-rule.ts";
 import { capacityManifestSchema, claimsManifestSchema } from "../capacity.ts";
 import { checklistsManifestSchema } from "../checklists.ts";
 import { STAGE_TYPES } from "../contract.ts";
@@ -196,6 +197,7 @@ export const objectManifestSchema = z.object({
   claims: claimsManifestSchema.optional(),
   unique: uniqueManifestSchema.optional(),
   limits: limitsManifestSchema.optional(),
+  cancelRule: cancelRuleManifestSchema.optional(),
   recurring: recurringManifestSchema.optional(),
   staffed: staffedManifestSchema.optional(),
   workedOn: workedOnManifestSchema.optional(),

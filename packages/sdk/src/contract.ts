@@ -9,6 +9,7 @@ import type { AllowanceSpec } from "./allowance.ts";
 import type { AutomationSpec } from "./automation.ts";
 import type { BillableSpec } from "./billable.ts";
 import type { CalendarEntrySpec } from "./calendar-entry.ts";
+import type { CancelRuleSpec } from "./cancel-rule.ts";
 import type { CapacitySpec, ClaimsSpec } from "./capacity.ts";
 import type { ChecklistsSpec } from "./checklists.ts";
 import type { DiscountSpec } from "./discount.ts";
@@ -477,6 +478,12 @@ export interface ObjectSpec {
    * (see LimitsSpec, ADR 2131). Bind customers, in the database; staff and the host are not bound.
    */
   limits?: LimitsSpec;
+  /**
+   * What a late cancel and a no-show cost (see CancelRuleSpec, ADR 2240): from which moment, a fee,
+   * free ones a year and too many. The host works it out, settles it once and undoes it when staff
+   * let someone off. Shipped extensions only.
+   */
+  cancelRule?: CancelRuleSpec;
   /**
    * A weekly schedule that generates dated records of another object (see RecurringScheduleSpec,
    * ADR 0500): a timetable's series and its classes.

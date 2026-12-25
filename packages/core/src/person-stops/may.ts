@@ -234,6 +234,11 @@ export function heldWords(
       ? "You can't come in for now."
       : `${start}.`;
   if (!options.why) return first;
+  // Too many missed (stage 164): why first, then when it is over by itself. Nothing to do about it.
+  const missed = reasons.every((r) => r.kind === "missed") ? reasons[0]?.words?.trim() : undefined;
+  if (missed && until && !door) {
+    return `${sentence(missed)} You can book ahead again on ${untilDay(until, options.now, options.zone)}.`;
+  }
   const said = [
     ...new Set(reasons.flatMap((r) => (r.words?.trim() ? [sentence(r.words.trim())] : []))),
   ];

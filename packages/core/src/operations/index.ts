@@ -89,6 +89,7 @@ import { mePortalOperations } from "./me-portal.ts";
 import { mediaOperations } from "./media.ts";
 import { mediaVideoOperations } from "./media-video.ts";
 import { memoryOperations } from "./memory.ts";
+import { missesOperations } from "./misses.ts";
 import { myOperations } from "./my.ts";
 import { myWriteOperations } from "./my-write.ts";
 import { noteOperations } from "./note.ts";
@@ -238,6 +239,7 @@ export const coreOperations = [
   ...intakeOperations,
   ...stateResolveOperations,
   ...timedMoveOperations,
+  ...missesOperations,
   ...notificationOperations,
   ...notificationDeliveryOperations,
   ...assistantOperations,

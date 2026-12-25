@@ -8,6 +8,7 @@ import { assertClaimRelationKept, claimantMove } from "../capacity/claimants.ts"
 import { waitlistMove } from "../capacity/waitlist.ts";
 import { ForbiddenError, ValidationError } from "../errors.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { enforceCancelRule } from "../misses/enforce.ts";
 import { assertThingBookable } from "../occupies/open.ts";
 import type { HandlerContext } from "../operation.ts";
 import { enforceHold, enforceLimit } from "../person-stops/enforce.ts";
@@ -209,6 +210,20 @@ export async function applyTransition(
         written,
       ),
     );
+    // What cancelling late, or not turning up, costs (stage 164, ADR 2240): kept as it happens.
+    if (!(options.imported && before === null)) {
+      Object.assign(
+        outcome.values,
+        await enforceCancelRule(
+          ctx,
+          object,
+          id,
+          before,
+          { ...(before ?? {}), ...written, ...outcome.values },
+          options.by,
+        ),
+      );
+    }
     // A room fits so many, and customers book its free times (ADRs 2180 and 2181).
     await assertThingBookable(
       ctx,

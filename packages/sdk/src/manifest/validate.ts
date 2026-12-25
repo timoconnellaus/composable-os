@@ -12,6 +12,7 @@ import { checkObjectBillable } from "../billable.ts";
 import { checkObjectBrief } from "../brief.ts";
 import { checkObjectByHand } from "../by-hand.ts";
 import { checkObjectCalendarEntry } from "../calendar-entry.ts";
+import { checkObjectCancelRule } from "../cancel-rule.ts";
 import { checkObjectCapacity, checkObjectClaims } from "../capacity.ts";
 import { checkObjectChecklists } from "../checklists.ts";
 import { type HostModuleName, SUPPORTED_CONTRACT_VERSIONS } from "../contract.ts";
@@ -623,6 +624,7 @@ function validateWhole(
     checkObjectClaims(m, name, object, contract);
     checkObjectUnique(m, name, object, contract);
     checkObjectLimits(m, name, object, contract);
+    checkObjectCancelRule(m, name, object, contract);
     checkObjectRecurring(m, name, object, contract);
     checkObjectStaffed(m, name, object, contract);
     checkObjectWorkedOn(m, name, object, contract);
