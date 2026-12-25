@@ -82,6 +82,14 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
         expect(input).toEqual({ records: "bookings.booking", value: "cls_1" });
         return { notes: [{ personId: "per_ann", healthNote: true }] };
       },
+      // Whether each may book, as the host says (stage 146); nobody is on hold.
+      "person.may": (input) => ({
+        items: (input as { personIds: string[] }).personIds.map((personId) => ({
+          personId,
+          book: true,
+          comeIn: true,
+        })),
+      }),
       // The member and the child staff linked to them (ADR 0540), as the host says.
       "me.family": () => ({
         self: { personId: "per_me", name: "Mo" },
@@ -269,6 +277,8 @@ describe("bookings pack (test host)", () => {
       "notification.send",
       // A class list's "health note" mark (stage 44, decision 18).
       "agreement.listHealthNotes",
+      // Its "On hold" mark (stage 146).
+      "person.may",
       "staffing.free",
       "staffing.week",
       // A wall screen's classes, from the booking system's timetable file (stage 83 step 5).
@@ -1055,6 +1065,7 @@ describe("bookings pack (test host)", () => {
         promotedAt: null,
         cancelBy: "2098-12-31T23:00:00.000Z",
         healthNote: true,
+        onHold: false,
         passedOver: null,
       },
     ]);
@@ -1293,6 +1304,7 @@ describe("bookings pack (test host)", () => {
         markedBy: null,
         promotedAt: null,
         healthNote: true,
+        onHold: false,
       },
     ]);
     // A list the host gives no mark for (the assistant reading it): no mark, the list as before.
@@ -1306,6 +1318,28 @@ describe("bookings pack (test host)", () => {
       { caller: STAFF },
     );
     expect(unmarked.bookings[0]?.healthNote).toBeNull();
+  });
+
+  it("both lists say who is on hold and nothing of why, and make no mark for a caller not told", async () => {
+    const lists = (may: () => unknown) => {
+      const h = host({ "person.may": may });
+      const read = (tool: string) =>
+        h.runTool<{ bookings: { onHold: boolean | null }[] }>(
+          tool,
+          { classId: "cls_1" },
+          { caller: STAFF },
+        );
+      return Promise.all(["roster", "classList"].map(read));
+    };
+    const held = await lists(() => ({
+      items: [{ personId: "per_ann", book: false, comeIn: true, words: "Never shown here" }],
+    }));
+    expect(held.map((l) => l.bookings[0]?.onHold)).toEqual([true, true]);
+    expect(JSON.stringify(held)).not.toContain("Never shown here");
+    const untold = await lists(() => {
+      throw new ExtensionToolError("forbidden", "Only staff");
+    });
+    expect(untold.map((l) => l.bookings[0]?.onHold)).toEqual([null, null]);
   });
 
   it("move makes the new booking naming the old one, so the host moves both in one batch", async () => {

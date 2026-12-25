@@ -19,7 +19,7 @@ describe("a hold's title", () => {
   const until = "2027-02-15T13:00:00.000Z";
 
   it("says until when, in the business's own time zone, and that it ends by itself", () => {
-    expect(holdTitle({ covers: "all", until }, SYDNEY)).toMatch(
+    expect(holdTitle({ covers: "both", until }, SYDNEY)).toMatch(
       /^On hold until Tue,? 16 Feb.*, then it ends by itself$/,
     );
   });
