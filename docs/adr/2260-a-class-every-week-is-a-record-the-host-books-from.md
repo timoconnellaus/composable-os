@@ -30,12 +30,17 @@ everyone else, on a clock.
    the limits, what they hold, the places. The host is not a way past a rule. A paused membership
    books nothing, and goes on when it is live again.
 5. **A class is dealt with once.** One refused is written on the repeat with the reason, which a pack
-   turns into a message, and the next week is tried afresh. Any booking the person has had on a class,
+   turns into a message, and the next week is tried afresh. Nothing left to pay with, or nothing
+   that covers it, is told once and then not again until the reason changes or a week is booked;
+   staff see the reason all the while. Any booking the person has had on a class,
    a cancelled one included, leaves that class alone.
 6. **`kept` is the most places repeats may take of one class** (a setting; empty is all). Past it they
    are told, and may still book by hand when it opens to all.
 7. **When the weekly class moves, people are asked.** A repeat whose series has no class at its time
    any more waits for an answer with the new time as a suggestion. It books nothing until they say so.
+   Following is the same weekly booking going on, so it is let through whatever the setting in 8 says
+   by then. A class moved for one week only is told, and never counts as further than the time it
+   was made for: the regular weeks up to it are still booked.
 8. **Who may set one is a setting**: everyone, those whose plan gives it, nobody. Staff may always
    set one for someone. The host checks it when the record is made, not the screen.
 

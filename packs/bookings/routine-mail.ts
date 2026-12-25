@@ -570,7 +570,7 @@ export const bookingsRoutineMail = {
         subject: "Not booked: {class}",
         text: [
           "We could not book {class} on {when} for you: {why}.",
-          "We will try again next week.",
+          "We will try again each week.",
           "",
           SIGN_IN,
         ].join("\n"),
@@ -580,7 +580,7 @@ export const bookingsRoutineMail = {
           subject: "Not booked: {class} ({member})",
           text: [
             "We could not book {class} on {when} for {member}: {why}.",
-            "We will try again next week.",
+            "We will try again each week.",
             "",
             SIGN_IN,
           ].join("\n"),

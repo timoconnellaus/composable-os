@@ -237,7 +237,13 @@ describe("a class every week (stage 166)", () => {
     lastAt: "2026-11-23T00:00:00Z",
     ...values,
   });
-  const told = async (values: Record<string, unknown>, left: number | null = null) => {
+  /** `before` is the reason of the week before; the same one is not in the change at all. */
+  const told = async (
+    values: Record<string, unknown>,
+    left: number | null = null,
+    before: string | null = null,
+  ) => {
+    const reason = (values.lastReason as string | undefined) ?? null;
     const h = host(
       { "bookings.class": [CLASS], "bookings.repeat": [repeat(values)] },
       { "repeat.left": () => ({ left }) },
@@ -251,7 +257,10 @@ describe("a class every week (stage 166)", () => {
           diff:
             values.state === "asking"
               ? { state: { before: "active", after: "asking" } }
-              : { lastAt: { before: null, after: "2026-11-23T00:00:00Z" } },
+              : {
+                  lastAt: { before: null, after: "2026-11-23T00:00:00Z" },
+                  ...(reason === before ? {} : { lastReason: { before, after: reason } }),
+                },
         },
       },
     );
@@ -267,6 +276,20 @@ describe("a class every week (stage 166)", () => {
     expect(await told({ lastReason: "limit_at_once" })).toEqual(weekly("notBooked", "limit"));
     expect(await told({ lastReason: "waiting" })).toEqual(weekly("waiting"));
     expect(await told({ lastReason: "class_moved" })).toEqual(weekly("movedOnce"));
+  });
+
+  it("nothing left, or nothing that covers it, is told once and not every week", async () => {
+    const toldAfter = (before: string | null, lastReason: string) =>
+      told({ lastReason }, null, before);
+    expect(await toldAfter("no_uses_left", "no_uses_left")).toEqual([]);
+    expect(await toldAfter("ended", "ended")).toEqual([]);
+    // Another word for the same thing is not news either; another reason is.
+    expect(await toldAfter("ended", "no_holder")).toEqual([]);
+    expect(await toldAfter("no_uses_left", "ended")).toEqual(weekly("notBooked", "notCovered"));
+    // A week that was booked clears the reason, so the next time is told.
+    expect(await toldAfter(null, "no_uses_left")).toEqual(weekly("notBooked", "noUsesLeft"));
+    // A full class is this week's news, every week.
+    expect(await toldAfter("capacity", "capacity")).toEqual(weekly("notBooked", "full"));
   });
 
   it("a paused membership is not told every week, nor a week that was booked", async () => {

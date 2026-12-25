@@ -1631,7 +1631,7 @@ What the signed-in customer (or a child, forPersonId) can do with a class beyond
 
 ### repeatSet
 
-Book a class every week for the signed-in customer (or a child, forPersonId): the class named, the same class on the coming weeks whose booking is open to them now, and from then on each week as booking opens for them, before anyone else, in the order people set theirs. Each is booked by the same rules as pressing Book and paid from what they hold; one that cannot be is told with the reason and the next week is tried again. Refused, with nothing set, when this class cannot be booked for a reason that will not pass by next week.
+Book a class every week for the signed-in customer (or a child, forPersonId): the class named, the same class on the coming weeks whose booking is open to them now, and from then on each week as booking opens for them, before anyone else, in the order people set theirs. Each is booked by the same rules as pressing Book and paid from what they hold; one that cannot be is told with the reason and the next week is tried again. Asked for one they have already, it books the dates open now that a first try did not get to. Refused, with nothing set, when this class cannot be booked for a reason that will not pass by next week.
 
 |  |  |
 | --- | --- |
@@ -1926,7 +1926,7 @@ No fields.
 
 ### weeklyBooking
 
-**Weekly booking not booked, or nearly out of classes.** When a class someone has every week could not be booked, went on its waiting list or was at another time this week, emails them why; and when it was booked with a pass that has two classes left, says so. Routine email: Weekly bookings.
+**Weekly booking not booked, or nearly out of classes.** When a class someone has every week could not be booked, went on its waiting list or was at another time this week, emails them why (once, not every week, while nothing they hold covers it); and when it was booked with a pass that has two classes left, says so. Routine email: Weekly bookings.
 
 |  |  |
 | --- | --- |

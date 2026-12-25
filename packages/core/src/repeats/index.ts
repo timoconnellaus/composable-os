@@ -20,7 +20,7 @@ import {
   readCache,
   staffOnlySet,
 } from "../records/windows.ts";
-import { isoWeekday, localParts } from "../time/local.ts";
+import { isoWeekday, localParts, wallClockOf, wallClockToIso } from "../time/local.ts";
 import { orgReader } from "../visibility/index.ts";
 
 type Values = Record<string, unknown>;
@@ -161,6 +161,7 @@ export interface Coming {
   date: string;
   weekday: number;
   minute: number;
+  zone: string;
   series: string | null;
   /** Its time or state was changed by hand: its series no longer writes it. */
   changed: boolean;
@@ -198,6 +199,7 @@ export async function comingOf(
       date: local.date,
       weekday: isoWeekday(local.date),
       minute: local.hour * 60 + local.minute,
+      zone,
       series: textOf(values[def.on.series]),
       changed: changed !== undefined && isOn(values[changed]),
     });
@@ -306,10 +308,12 @@ export async function bookingTimes(
 
 /** What is to be done about one repeat now. */
 export interface RepeatPlan {
-  /** Classes to book, first first, with when booking opens for this Person. */
-  take: { on: Coming; opensAt: string | null }[];
-  /** A class this week that staff moved to another time: told, never followed. */
-  moved: Coming[];
+  /**
+   * Classes to deal with, in order: one to book, or (`movedFrom`) one staff moved to another time
+   * this week, which is told and never followed. `movedFrom` is how far telling it deals with: never
+   * past the time it was made for, so the next regular one is still booked.
+   */
+  steps: { on: Coming; movedFrom?: string }[];
   /** Its weekly class has no class at this time any more; the time it may have moved to. */
   gone: { suggests: { weekday: number; minute: number } | null } | null;
   /** When to look again. */
@@ -384,7 +388,7 @@ export async function planRepeat(
   const at = Date.parse(now);
   const lead = REPEAT_LEAD_MINUTES * 60_000;
   let next = at + REPEAT_LOOK_MINUTES * 60_000;
-  const plan: RepeatPlan = { take: [], moved: [], gone: null, nextAt: "" };
+  const plan: RepeatPlan = { steps: [], gone: null, nextAt: "" };
   const bookingOf = (c: Coming) => ({ ...madeValues(t, repeat, c.id), [t.def.link]: null });
   const isClosed = (c: Coming) =>
     staffOnlySet(
@@ -396,29 +400,35 @@ export async function planRepeat(
   const wanted = matches.filter((c) => later(c) && wantsDay(repeat, c.date));
   // This week's class moved by hand, whose own day and time a repeat wanted: told of, once.
   const strayed = coming.filter(
-    (c) =>
-      c.changed &&
-      later(c) &&
-      c.series !== null &&
-      c.series === repeat.series &&
-      !sameSlot(repeat, c),
+    (c) => c.changed && c.series !== null && c.series === repeat.series && !sameSlot(repeat, c),
   );
   const days = await madeFor(
     db,
     t,
     strayed.map((c) => c.id),
   );
-  const moved = strayed.filter((c) => {
+  // Its place in the order: the time it was made for, or its own when that is sooner.
+  const moved = new Map<string, { on: Coming; movedFrom: string }>();
+  for (const c of strayed) {
     const day = days.get(c.id);
-    return day !== undefined && isoWeekday(day) === repeat.weekday && wantsDay(repeat, day);
-  });
-  const theirs = await alreadyOn(
-    db,
-    t,
-    repeat.person,
-    [...wanted, ...moved].map((c) => c.id),
-  );
-  for (const c of [...wanted, ...moved].sort((a, b) => a.startsAt.localeCompare(b.startsAt))) {
+    if (!day || isoWeekday(day) !== repeat.weekday || !wantsDay(repeat, day)) continue;
+    const was = wallClockToIso(wallClockOf(day, repeat.minute), c.zone);
+    const movedFrom = was < c.startsAt ? was : c.startsAt;
+    if (repeat.through === null || movedFrom > repeat.through) {
+      moved.set(c.id, { on: c, movedFrom });
+    }
+  }
+  const theirs = await alreadyOn(db, t, repeat.person, [
+    ...wanted.map((c) => c.id),
+    ...moved.keys(),
+  ]);
+  const inOrder = [
+    ...wanted.map((on) => ({ on, at: on.startsAt })),
+    ...[...moved.values()].map(({ on, movedFrom }) => ({ on, at: movedFrom })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+  // Moved later and not open yet: told when it opens, or before a regular one after it is booked.
+  let toTell: RepeatPlan["steps"] = [];
+  for (const { on: c } of inOrder) {
     if (theirs.has(c.id)) continue;
     const values = bookingOf(c);
     // A class called off, or a holiday: a week skipped, with nothing to say.
@@ -426,13 +436,15 @@ export async function planRepeat(
     const { opens, closes } = await bookingTimes(db, t, values, now, cache);
     // When it opens cannot be told (a class type in the Trash): looked at again within the hour.
     if (opens === null || closes === null || closes <= at) continue;
+    const stray = moved.get(c.id);
     if (opens - lead > at) {
+      if (stray) toTell.push(stray);
       next = Math.min(next, opens - lead);
       // Times are in order, but a clock-time opening can put a later class first: read them all.
       continue;
     }
-    if (moved.includes(c)) plan.moved.push(c);
-    else plan.take.push({ on: c, opensAt: opens > at ? new Date(opens).toISOString() : null });
+    plan.steps.push(...toTell, stray ?? { on: c });
+    toTell = [];
   }
   const ended = repeat.until !== null && repeat.until < now.slice(0, 10);
   let running = false;
@@ -448,6 +460,27 @@ export async function planRepeat(
   }
   plan.nextAt = new Date(next).toISOString();
   return plan;
+}
+
+/**
+ * Whether a repeat being made follows one that asks: the host stopped booking theirs because its
+ * class moved, and this is the time it suggested.
+ */
+export async function followsAsked(
+  db: Kysely<CoreDatabase>,
+  t: RepeatTarget,
+  repeat: Repeat,
+): Promise<boolean> {
+  const { object, def } = t;
+  const { rows } = await db.executeQuery(
+    CompiledQuery.raw(
+      `SELECT 1 FROM ${ident(object.source)} r WHERE r.${columnOf(object, object.states?.field as string)} = ? ` +
+        `AND r.${columnOf(object, def.person)} = ? AND r.${columnOf(object, def.of)} = ? ` +
+        `AND r.${columnOf(object, def.suggests.weekday)} = ? AND r.${columnOf(object, def.suggests.minute)} = ? LIMIT 1`,
+      [def.asks, repeat.person, repeat.of, repeat.weekday, repeat.minute],
+    ),
+  );
+  return rows.length > 0;
 }
 
 /** Notes when the host looks at a repeat again: its own bookkeeping, not a change anyone made. */

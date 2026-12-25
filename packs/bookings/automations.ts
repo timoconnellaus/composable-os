@@ -276,11 +276,27 @@ export function weeklyWord(reason: string): { message: string; why?: string } | 
   return { message: "notBooked", why };
 }
 
+/** What someone holds is used up or over: the same every week, until they do something about it. */
+const TOLD_ONCE = new Set(["noUsesLeft", "notCovered"]);
+
+/**
+ * Whether the week before was refused for the same reason, told then: `lastReason` is in the change
+ * only when it became another one, and a week that was booked clears it.
+ */
+function toldAlready(event: AutomationEvent, why: string | undefined): boolean {
+  if (!why || !TOLD_ONCE.has(why)) return false;
+  const diff = event.change?.diff ?? {};
+  if (!("lastReason" in diff)) return true;
+  const before = text(diff.lastReason?.before);
+  return before !== null && weeklyWord(before)?.why === why;
+}
+
 export const weeklyBooking = defineAutomation({
   label: "Weekly booking not booked, or nearly out of classes",
   description:
     "When a class someone has every week could not be booked, went on its waiting list or was at " +
-    "another time this week, emails them why; and when it was booked with a pass that has two " +
+    "another time this week, emails them why (once, not every week, while nothing they hold " +
+    "covers it); and when it was booked with a pass that has two " +
     "classes left, says so. Routine email: Weekly bookings.",
   trigger: { type: "fieldChanged", object: REPEAT, field: "lastAt" },
   connections: [MAIL],
@@ -299,7 +315,7 @@ export const weeklyBooking = defineAutomation({
       if (!weekday) return [];
       if (reason) {
         const said = weeklyWord(reason);
-        if (!said) return [];
+        if (!said || toldAlready(event, said.why)) return [];
         return [
           { record: id, message: said.message, values: { weekday, why: said.why ?? "other" } },
         ];

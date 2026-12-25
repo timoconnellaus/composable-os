@@ -641,6 +641,80 @@ describe("a weekly class that changes", () => {
     });
     expect(await tick(TUE_10)).toMatchObject({ looked: 0 });
   });
+
+  it("goes on at the new time whatever the setting says by then", async () => {
+    const k = await kind();
+    const series = await weekly(k);
+    await klass(k, TUE_10, { weekly: series });
+    const [who, other] = [await member(), await member()];
+    await repeat(who.id, k);
+    await rawSql.run(
+      `UPDATE x_${ext}_klass SET starts_at = ? WHERE weekly = ?`,
+      "2026-03-10T07:00:00.000Z",
+      series,
+    );
+    await tick(OPENS_10);
+    const at6 = { kind: k, weekday: 2, minute: 18 * 60 };
+    for (const allowed of ["nobody", "plans"]) {
+      await setting({ allowed });
+      // Only the one who was asked, and only to the time suggested.
+      expect((await refused(asCustomer("repeat", { ...at6, person: other.id }))).details).toEqual({
+        rule: "repeat",
+        reason: allowed,
+      });
+    }
+    await asCustomer("repeat", { ...at6, person: who.id });
+  });
+
+  /** The weekly class's own class of a day, moved by hand to another start. */
+  const movedClass = async (kindId: string, series: string, day: string, startsAt: string) => {
+    const id = await klass(kindId, startsAt, { weekly: series, changed: true });
+    await rawSql.run(
+      "INSERT INTO core_recurrence_occurrence (series_object, series_id, local_date, object_type, record_id, edited_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      name("weekly"),
+      series,
+      day,
+      name("klass"),
+      id,
+      NOW,
+      NOW,
+    );
+    return id;
+  };
+
+  it("books the regular week between when one was moved past it, and tells of the one moved", async () => {
+    const k = await kind();
+    const series = await weekly(k);
+    // Made for the 10th, now on Thursday the 19th; the 17th is as usual.
+    const moved = await movedClass(k, series, "2026-03-10", "2026-03-19T06:30:00.000Z");
+    const regular = await klass(k, TUE_17, { weekly: series });
+    const next = await klass(k, "2026-03-24T06:30:00.000Z", { weekly: series });
+    const who = await member();
+    const id = await repeat(who.id, k);
+    // The 17th opens first: the one moved is told then, before it is booked.
+    expect(await tick(TUE_10)).toMatchObject({ booked: 1, refused: 1 });
+    expect(await bookingsOn(regular)).toHaveLength(1);
+    expect(await bookingsOn(moved)).toEqual([]);
+    expect(await row(id)).toMatchObject({ lastOn: regular, through: TUE_17 });
+    // Told once: not again as it opens itself.
+    expect(await tick("2026-03-12T06:30:00.000Z")).toMatchObject({ booked: 0, refused: 0 });
+    await tick(TUE_17);
+    expect(await bookingsOn(next)).toHaveLength(1);
+  });
+
+  it("does not pass the regular week when the one moved opens first", async () => {
+    const k = await kind();
+    const series = await weekly(k);
+    // Made for the 17th, now on Monday the 9th, before the regular 10th.
+    const moved = await movedClass(k, series, "2026-03-17", "2026-03-09T06:30:00.000Z");
+    const regular = await klass(k, TUE_10, { weekly: series });
+    const who = await member();
+    const id = await repeat(who.id, k);
+    expect(await tick("2026-03-02T06:30:00.000Z")).toMatchObject({ booked: 0, refused: 1 });
+    expect(await row(id)).toMatchObject({ lastOn: moved, lastReason: "class_moved" });
+    expect(await tick(OPENS_10)).toMatchObject({ booked: 1, refused: 0 });
+    expect(await bookingsOn(regular)).toHaveLength(1);
+  });
 });
 
 describe("who may set one", () => {

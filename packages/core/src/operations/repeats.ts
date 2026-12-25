@@ -29,6 +29,7 @@ import {
   bookingTimes,
   type Coming,
   comingOf,
+  followsAsked,
   lookAgainStatement,
   madeOn,
   madeValues,
@@ -81,16 +82,16 @@ async function liveRepeat(ctx: HandlerContext, t: RepeatTarget, id: string): Pro
   return repeat;
 }
 
-/** What came of one class, on the repeat. `through` never goes back. */
+/** What came of one class, on the repeat. `through` never goes back, nor past what was dealt with. */
 const outcome = (
   t: RepeatTarget,
   repeat: Repeat,
-  on: { id: string; startsAt: string },
+  on: { id: string; through: string },
   reason: string | null,
   now: string,
 ): Record<string, unknown> => ({
-  ...(repeat.through === null || on.startsAt > repeat.through
-    ? { [t.def.through]: on.startsAt }
+  ...(repeat.through === null || on.through > repeat.through
+    ? { [t.def.through]: on.through }
     : {}),
   [t.def.last.on]: on.id,
   [t.def.last.reason]: reason,
@@ -168,7 +169,13 @@ export const repeatTake = defineOperation({
       ctx,
       t.object,
       input.id,
-      outcome(t, repeat, { id: input.on, startsAt }, input.wait ? "waiting" : null, ctx.now),
+      outcome(
+        t,
+        repeat,
+        { id: input.on, through: startsAt },
+        input.wait ? "waiting" : null,
+        ctx.now,
+      ),
       { by: "host", while: t.def.state },
     );
     return { id, state };
@@ -185,6 +192,10 @@ export const repeatSettle = defineOperation({
     id: recordId,
     on: recordId,
     reason: z.string().min(1).max(100),
+    through: z.iso
+      .datetime()
+      .optional()
+      .describe("How far this deals with, when sooner than the class starts (one moved later)"),
   }),
   output: z.object({ id: z.string() }),
   permission: "records:write",
@@ -201,7 +212,16 @@ export const repeatSettle = defineOperation({
       ctx,
       t.object,
       input.id,
-      outcome(t, repeat, { id: input.on, startsAt }, input.reason, ctx.now),
+      outcome(
+        t,
+        repeat,
+        {
+          id: input.on,
+          through: input.through && input.through < startsAt ? input.through : startsAt,
+        },
+        input.reason,
+        ctx.now,
+      ),
       { by: "host", while: t.def.state },
     );
     return { id: input.id };
@@ -367,7 +387,9 @@ onRepeatMade(async (ctx, object: ObjectDefinition, values, by) => {
   }
   if (by === "customer") {
     const why = await refusedTo(ctx, t, repeat.person, first.id);
-    if (why) {
+    // Following a class that moved is the weekly booking they had, which goes on whatever the
+    // setting says now.
+    if (why && !(await followsAsked(ctx.db, t, repeat))) {
       throw new ForbiddenError(
         why === "nobody"
           ? "Repeating a class is turned off here"
@@ -477,7 +499,10 @@ export async function runRepeatsDue(
     await settle(step, reasonOf(refusal));
     return true;
   };
-  const settle = async (step: { object: string; id: string; on: string }, reason: string) => {
+  const settle = async (
+    step: { object: string; id: string; on: string; through?: string },
+    reason: string,
+  ) => {
     result.refused += 1;
     try {
       await invoke("repeat.settle", { ...step, reason }, ctx);
@@ -516,11 +541,11 @@ export async function runRepeatsDue(
           continue;
         }
         let done = true;
-        for (const c of plan.moved) {
-          await settle({ object: t.object.name, id: repeat.id, on: c.id }, "class_moved");
-        }
-        for (const { on } of plan.take) {
-          if (!(await take(t, repeat, on))) {
+        for (const { on, movedFrom } of plan.steps) {
+          if (movedFrom) {
+            const step = { object: t.object.name, id: repeat.id, on: on.id, through: movedFrom };
+            await settle(step, "class_moved");
+          } else if (!(await take(t, repeat, on))) {
             done = false;
             break;
           }

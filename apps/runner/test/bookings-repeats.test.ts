@@ -215,6 +215,53 @@ describe("a class every week", () => {
     ]);
   });
 
+  it("pressed again after agreeing to something, books the dates the first press did not get to", async () => {
+    const type = await classType();
+    const [first, second, third] = await weeks(type);
+    const who = await member("agrees");
+    await givePass(who);
+    await run("x.bookings.book", { classId: first }, as(who));
+    const { id } = await run<{ id: string }>(
+      "agreement.create",
+      { title: unique("Fixture waiver"), kind: "waiver" },
+      staff(),
+    );
+    const block = { type: "paragraph", content: [{ type: "text", text: "Fixture text." }] };
+    const saved = await run<{ hash: string; rev: number }>(
+      "agreement.draft.save",
+      { id, body: { blocks: [block] }, tickLabel: "I have read this fixture" },
+      staff(),
+    );
+    const { version } = await run<{ version: { id: string } }>(
+      "agreement.publish",
+      { documentId: id, draftHash: saved.hash, draftRev: saved.rev, number: 1, change: "small" },
+      staff(),
+    );
+    await run("agreement.attach", { documentId: id, points: ["booking"] }, staff());
+    try {
+      // Theirs already, so the first class asks nothing; the next one does, once it is set.
+      await expect(set(who, first as string)).rejects.toThrow();
+      expect(await onClass(who, second as string)).toEqual([]);
+      await run(
+        "me.agreements.accept",
+        { versionId: version.id, typedName: "Fixture Name" },
+        as(who),
+      );
+      expect((await set(who, first as string)).dates).toMatchObject([
+        { classId: second, result: "booked" },
+      ]);
+      // One they cancel is not booked again by pressing once more.
+      const held = (await bookingsOf(who.personId)).find((one) => one.class === second);
+      await run("x.bookings.cancel", { bookingId: held?.id, confirm: true }, as(who));
+      expect((await set(who, first as string)).dates).toEqual([]);
+      expect(await onClass(who, second as string)).toEqual(["cancelled"]);
+      await tick(2.01);
+      expect(await onClass(who, third as string)).toEqual(["booked"]);
+    } finally {
+      await run("agreement.retire", { documentId: id }, staff());
+    }
+  });
+
   it("is refused, with nothing set, when there is nothing to pay with", async () => {
     const [first] = await weeks(await classType());
     const who = await member("nothing");

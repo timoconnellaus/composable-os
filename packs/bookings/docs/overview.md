@@ -97,7 +97,8 @@ the host's operations and add no rules of their own.
 - A weekly booking declares [`repeats`](/reference/behaviours/#repeats): the host makes each week's
   booking a little before booking opens for that person, in the order the weekly bookings were set,
   by the same rules as their own press. A week it cannot book is written on the record with the
-  reason, and tried again the next week.
+  reason, and tried again the next week. When nothing they hold covers it they are emailed once,
+  not every week.
 - The booking windows and staff-only class types are time windows on the booking's
   [`states`](/reference/behaviours/#states), read from the class type or, when it is empty, the
   business's setting.

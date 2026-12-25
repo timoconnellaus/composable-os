@@ -527,6 +527,39 @@ async function bookEach(
   return out;
 }
 
+/**
+ * The dates of a weekly booking open now that nothing came of: inside its own dates, not skipped,
+ * and with no booking of theirs in any state. One they cancelled stays cancelled.
+ */
+async function notDealtWith(
+  ctx: Ctx,
+  repeat: RecordShape,
+  of: SlotOf,
+  person: string,
+): Promise<RecordShape[]> {
+  if (text(repeat.values.state) !== "active") return [];
+  const from = text(repeat.values.from)?.slice(0, 10) ?? "";
+  const until = text(repeat.values.until)?.slice(0, 10) ?? null;
+  const skipped = new Set(skipsOf(repeat.values.skips));
+  const open = (await openDates(ctx, of, person)).filter((klass) => {
+    const date = slotOf(klass.values)?.date ?? "";
+    return date >= from && (!until || date <= until) && !skipped.has(date);
+  });
+  if (!open.length) return [];
+  const { items } = await ctx.ops.call<ListShape>("my.list", {
+    object: BOOKING,
+    filter: {
+      and: [
+        { field: "person", op: "eq", value: person },
+        { field: "class", op: "in", value: open.map((klass) => klass.id) },
+      ],
+    },
+    limit: 200,
+  });
+  const had = new Set(items.map((one) => text(one.values.class)));
+  return open.filter((klass) => !had.has(klass.id));
+}
+
 /** The refusals after which a weekly booking is still worth having: only this week is not theirs. */
 const THIS_WEEK_ONLY = new Set<Refused["reason"]>([
   "full",
@@ -541,7 +574,8 @@ export const repeatSet = defineTool({
     "named, the same class on the coming weeks whose booking is open to them now, and from then " +
     "on each week as booking opens for them, before anyone else, in the order people set theirs. " +
     "Each is booked by the same rules as pressing Book and paid from what they hold; one that " +
-    "cannot be is told with the reason and the next week is tried again. Refused, with nothing " +
+    "cannot be is told with the reason and the next week is tried again. Asked for one they have " +
+    "already, it books the dates open now that a first try did not get to. Refused, with nothing " +
     "set, when this class cannot be booked for a reason that will not pass by next week.",
   input: z.object({
     classId: id,
@@ -575,7 +609,17 @@ export const repeatSet = defineTool({
     const person = input.forPersonId ?? (await familyOf(ctx)).self.personId;
     const already = await repeatOn(ctx, MEMBER, person, of);
     const slotNow = { weekday: of.weekday, minute: of.minute };
-    if (already) return { result: "set" as const, repeatId: already.id, ...slotNow, dates: [] };
+    if (already) {
+      // Pressed again: the dates a first press set out to book and could not get to (something had
+      // to be agreed to first, or the connection went) are booked now.
+      const left = await notDealtWith(ctx, already, of, person);
+      const booked = await bookEach(ctx, left, {
+        wait: flag(already.values.waits),
+        repeatId: already.id,
+        ...(input.forPersonId ? { forPersonId: input.forPersonId } : {}),
+      });
+      return { result: "set" as const, repeatId: already.id, ...slotNow, dates: booked };
+    }
     const may = await mayRepeat(ctx, input.classId, person);
     if (!may.may) return refusedRepeat(may.why);
 

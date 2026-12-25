@@ -104,6 +104,7 @@ Platform use only (the minute cron, as the host): note on a repeat that a class 
 | `id` | string | yes | min length 1, max length 64 |   |
 | `on` | string | yes | min length 1, max length 64 |   |
 | `reason` | string | yes | min length 1, max length 100 |   |
+| `through` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | How far this deals with, when sooner than the class starts (one moved later) |
 
 ### Output
 
