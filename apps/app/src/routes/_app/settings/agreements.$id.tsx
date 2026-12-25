@@ -142,7 +142,7 @@ function AgreementPage() {
 function NumbersChanged({ changed }: { changed: Doc["numbersChanged"] }) {
   if (!changed.length) return null;
   return (
-    <Alert variant="warning" data-testid="numbers-changed">
+    <Alert variant="warning">
       <AlertDescription>
         {`This needs a new version. A setting it states has changed: ${changed
           .map((n) => `${n.name} is now ${n.words}`)

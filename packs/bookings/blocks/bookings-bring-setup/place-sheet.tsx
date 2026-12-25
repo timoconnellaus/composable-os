@@ -32,9 +32,8 @@ interface DraftLine {
   unit: Unit;
 }
 
-let made = 0;
 const lineOf = (line?: KnowLine): DraftLine => ({
-  key: `line-${++made}`,
+  key: crypto.randomUUID(),
   text: line?.text ?? "",
   when: line?.when ?? "none",
   amount: line?.amount ? String(line.amount) : "",

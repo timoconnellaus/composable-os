@@ -87,13 +87,13 @@ members agreeing to house rules when they join, and what happens when somebody b
 
 ## Status
 
-- **Step 1** — built — PR #PRNUM — The host: `gear`, `bring` and `bringOf`, the reminder's `bring` slots, and the
+- **Step 1** — built — PR #1338 — The host: `gear`, `bring` and `bringOf`, the reminder's `bring` slots, and the
   numbers settings let words state (ADRs 2390 to 2392; no migration)
 
-- **Step 2** — built — PR #PRNUM — Bookings: gear, house rules, the fields, tools and settings; "Good to know" on
+- **Step 2** — built — PR #1338 — Bookings: gear, house rules, the fields, tools and settings; "Good to know" on
   Ticketing's events; the cooling off time Memberships lets words state
 
-- **Step 3** — built — PR #PRNUM — The screens in the app, on the website and for staff, and "Needs a new version" on
+- **Step 3** — built — PR #1338 — The screens in the app, on the website and for staff, and "Needs a new version" on
   agreements
 
-- **Step 4** — built — PR #PRNUM — The demo gym, the docs, and Bookings' journey in a trades business
+- **Step 4** — built — PR #1338 — The demo gym, the docs, and Bookings' journey in a trades business

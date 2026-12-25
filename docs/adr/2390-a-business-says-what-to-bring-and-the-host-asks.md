@@ -54,6 +54,9 @@ no gear (piece 43).
 
 ## Considered
 
+- The phone's part that asks (`bookings-native-parts`) is not marked `noPurchase` any more: that mark
+  also forbids showing a price, and "Borrow $3.00" is one. As with a one to one (ADR 2122), nothing in
+  the app takes a payment or links to one: the gear is a thing used at the gym, and owed at its desk.
 - **Selling socks as a shop order beside the booking.** Two payments, two refunds, and nothing on
   the class list for the coach.
 - **Refusing staff as well.** The person on the phone may not know, and the desk can ask on the day.
