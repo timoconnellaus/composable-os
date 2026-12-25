@@ -247,6 +247,7 @@ test("a class for 16 and over asks a member their date of birth once, and the de
     const memberPage = await member.newPage();
     await memberPage.goto(block("bookings-timetable", "Timetable"));
     const timetable = memberPage.getByRole("region", { name: "Timetable" });
+    await onItsDay(timetable, klass.startsAt);
     const row = timetable.getByRole("button", { name: `Book ${klass.name}` });
     await row.click();
     // Asked in place, once; then the booking goes on.
