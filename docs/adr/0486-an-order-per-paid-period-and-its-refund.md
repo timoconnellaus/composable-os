@@ -91,3 +91,11 @@ refund asked for.
   credit note's `total_taxes` matches the tax Stripe reports as given back; and that an amount-only
   credit note on an automatic-tax invoice comes back with `total_taxes` filled at all (if empty,
   the host keeps the tax unknown, as above).
+
+## Amended 2026-12-25 (stage 151)
+A period is as long as its price says (2 weeks, 3 months, a year). Two more invoices are paid as
+agreed: the part until a shared payment day, billed with the first period
+([ADR 2112](2112-one-payment-day.md)), and the last payment before a price moves, for the days left
+([ADR 2111](2111-what-a-member-agreed-is-kept-on-their-subscription.md)). Each is an order and is not
+flagged. An invoice of 0 still makes no order. A plan paid once, upfront, is an order with a period and
+no subscription ([ADR 2113](2113-a-plan-paid-once-upfront-is-an-order.md)).

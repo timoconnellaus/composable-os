@@ -63,3 +63,8 @@ A pack may not hook a write (ADR 0404), so this has to be a declaration the host
 - The reconciler's refusal of a claims change under live records now compares only `on`, `held`
   and `confirmed`: a waitlist added to, or changed on, a claimant with live records holds no
   record's place, so it is allowed. Dropping a waitlist that holds places is refused.
+
+## Amendment, 2026-12-25 (stage 154, ADR 2142)
+A record in a state that holds a place holds none when the tick box `claims.unless` names is ticked.
+It is settled when the record is made and allowed only where the claimed record says so (someone who
+joins a class online). See [ADR 2142](2142-a-booking-that-holds-no-place.md).

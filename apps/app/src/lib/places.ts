@@ -31,6 +31,7 @@ import {
   UsersRoundIcon,
   WrenchIcon,
 } from "lucide-react";
+import { screenPath, useRecordScreens } from "./my-screens.ts";
 import { callOp } from "./operations.ts";
 import { readCached } from "./query.ts";
 
@@ -105,15 +106,27 @@ export function placeIcon(name: string | null): LucideIcon {
   return (name && PLACE_ICONS[name]) || LayoutGridIcon;
 }
 
-/** The place and tab the current page is in (`whereIs`), from the caller's `places.mine`. */
+/**
+ * The place and tab the current page is in (`whereIs`), from the caller's `places.mine`. A screen
+ * on a record is in the place of the screens beside it (a class's levels, where its list is), and
+ * is a page under their tab: the strip then holds the record's own screens (ADR 2071).
+ */
 export function useWhere(): Where | null {
   const mine = useMyPlaces();
+  const beside = useRecordScreens();
   const { pathname, search } = useRouterState({ select: (s) => s.location });
   const view =
     typeof (search as { view?: unknown }).view === "string"
       ? (search as { view: string }).view
       : null;
-  return whereIs(mine.data?.places ?? [], pathname, view);
+  const places = mine.data?.places ?? [];
+  const here = whereIs(places, pathname, view);
+  if (!beside) return here;
+  for (const screen of [beside.open, ...beside.screens]) {
+    const found = whereIs(places, screenPath(screen));
+    if (found) return { ...found, exact: false };
+  }
+  return here;
 }
 
 /**

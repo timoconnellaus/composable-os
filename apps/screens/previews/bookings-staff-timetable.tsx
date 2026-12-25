@@ -29,6 +29,7 @@ const bookings = createBookingsHooks(
       return {
         date: input.date,
         closed,
+        special: null,
         classes: monday.classes.map((klass) => ({
           ...klass,
           id: days ? `${klass.id}_${days}` : klass.id,
@@ -39,6 +40,14 @@ const bookings = createBookingsHooks(
       };
     },
     "x.bookings.streams": streams,
+    // Who takes classes, and a label or a class added.
+    "record.list": {
+      items: ["Jonah Reyes", "Mia Laurent", "Sam Okafor"].map((name, i) => ({
+        id: `stf_${i + 1}`,
+        values: { name, active: true },
+      })),
+    } as unknown as BookingsOperations["record.list"]["output"],
+    "record.create": { id: "new" } as BookingsOperations["record.create"]["output"],
     // People are booked on the days: it asks first, then the days are closed.
     "x.bookings.closeGym": (input) => {
       const cancelled = { classes: 2, bookings: 11 };
@@ -62,12 +71,14 @@ const bookings = createBookingsHooks(
             added: [],
             moved: { classes: 1, bookings: 6 },
             cancelled: { classes: 0, bookings: 0 },
+            clashes: [],
           }
         : {
             result: "confirm",
             classes: 1,
             moved: { classes: 1, bookings: 6 },
             cancelled: { classes: 0, bookings: 0 },
+            clashes: [],
           },
     // People are booked: it asks first, and is done once told the count.
     "x.bookings.classTimes": (input) =>
@@ -79,12 +90,14 @@ const bookings = createBookingsHooks(
             added: [],
             moved: { classes: 3, bookings: 9 },
             cancelled: { classes: 1, bookings: 2 },
+            clashes: [],
           }
         : {
             result: "confirm",
             classes: 4,
             moved: { classes: 3, bookings: 9 },
             cancelled: { classes: 1, bookings: 2 },
+            clashes: [],
           },
   }),
 );

@@ -12,6 +12,10 @@
 // declares nothing does not exist for them, and a record that does not meet `when` is not found,
 // as one that does not exist.
 //
+// A condition may also test a setting the business chose (`{ setting: "timetableFor", in:
+// ["everyone"] }`) and bind visitors only (`visitorsOnly`, ADR 2140): a signed-in customer reads
+// the record whatever that condition says.
+//
 // On a publishable object (stage 28, ADR 0442) the public reads only the published version: the
 // source is the object's live view (`pub_x_<ext>_<object>`, extensions/schema.ts), whose rows are
 // the live records with a current version and whose content columns are that version's values.
@@ -31,6 +35,9 @@ import { viewColumnOf } from "../records/columns.ts";
 
 /** The two read declarations of this shape. */
 export type ReadDeclarationKey = "public" | "signedIn";
+
+/** Where a `when` was declared: a read declaration, or a customer's `guardians` (ADR 2072). */
+export type ConditionKey = ReadDeclarationKey | "customer.guardians";
 
 /** What is wrong with an object's `public` declaration (empty when nothing is). */
 export function publicProblems(object: ObjectDefinition): string[] {
@@ -138,6 +145,8 @@ export interface Condition {
    * conditions.
    */
   readonly public?: { readonly source: string; readonly conditions: readonly Condition[] };
+  /** A select setting of `extension`: its stored value, else its declared default (ADR 2140). */
+  readonly setting?: { readonly extension: string; readonly name: string };
 }
 
 /**
@@ -146,9 +155,10 @@ export interface Condition {
  */
 export function resolveCondition(
   object: ObjectDefinition,
-  declared: PublicDeclaration,
-  key: ReadDeclarationKey = "public",
+  declared: Pick<PublicDeclaration, "when">,
+  key: ConditionKey = "public",
   depth = 0,
+  signedIn = false,
 ): readonly Condition[] | null | string {
   const { when } = declared;
   if (!when) return null;
@@ -157,8 +167,12 @@ export function resolveCondition(
     : [when as PublicCondition];
   const resolved: Condition[] = [];
   for (const condition of list) {
-    const one = resolveOne(object, condition, key, depth);
+    const one = resolveOne(object, condition, key, depth, signedIn);
     if (typeof one === "string") return one;
+    // Judged either way, so a condition that does not hold together is said to whoever built it.
+    if (condition.visitorsOnly && key !== "public")
+      return `${key}.when.visitorsOnly is the public's`;
+    if (condition.visitorsOnly && signedIn) continue;
     resolved.push(one);
   }
   return resolved;
@@ -167,17 +181,40 @@ export function resolveCondition(
 function resolveOne(
   object: ObjectDefinition,
   when: PublicCondition,
-  key: ReadDeclarationKey,
+  key: ConditionKey,
   depth: number,
+  signedIn: boolean,
 ): Condition | string {
   const fieldOf = (o: ObjectDefinition, name: string) => o.fields.find((f) => f.name === name);
-  if (when.is !== undefined) {
-    // A tick box of the record itself (staff-only class types are not the public's).
-    const own = when.field === undefined ? undefined : fieldOf(object, when.field);
-    if (when.via !== undefined || when.in || own?.fieldType !== "boolean" || !own.column) {
-      return `${key}.when.is: "${when.field}" must be a boolean field of ${object.name}, alone`;
+  if (when.setting !== undefined) {
+    if (when.via !== undefined || when.field !== undefined || !when.in || !object.extension) {
+      return `${key}.when.setting "${when.setting}" stands with its values (in) alone`;
     }
-    return { column: own.column, values: [], is: when.is };
+    return {
+      column: "id",
+      values: [...when.in],
+      setting: { extension: object.extension, name: when.setting },
+    };
+  }
+  if (when.is !== undefined) {
+    // A tick box of the record itself (staff-only class types are not the public's), or of the
+    // record `via` points to (a class of a type kept off the website, ADR 2140).
+    const via = when.via === undefined ? undefined : fieldOf(object, when.via);
+    const target = when.via === undefined ? object : getObject(via?.options?.to ?? "");
+    const box = when.field === undefined || !target ? undefined : fieldOf(target, when.field);
+    if (when.in || !target || box?.fieldType !== "boolean" || !box.column) {
+      return `${key}.when.is: "${when.field}" must be a boolean field of ${object.name}, or of what via points to`;
+    }
+    if (when.via === undefined) return { column: box.column, values: [], is: when.is };
+    if (via?.fieldType !== "relation" || via.options?.many || !via.column) {
+      return `${key}.when.via "${when.via}" must be a relation to one record`;
+    }
+    return {
+      column: via.column,
+      values: [],
+      is: when.is,
+      via: { source: target.source, column: box.column },
+    };
   }
   if (when.via === undefined) {
     const own = when.field === undefined ? undefined : fieldOf(object, when.field);
@@ -198,7 +235,7 @@ function resolveOne(
     const declared = target.public;
     if (!declared) return `public.when.via "${when.via}" alone: ${target.name} declares no public`;
     if (depth > 0) return `public.when.via "${when.via}" alone: one step only, no chains`;
-    const conditions = resolveCondition(target, declared, "public", depth + 1);
+    const conditions = resolveCondition(target, declared, "public", depth + 1, signedIn);
     if (typeof conditions === "string") return conditions;
     return {
       column: via.column,
@@ -239,9 +276,12 @@ export interface PublicScope {
   readonly source: string;
 }
 
-/** The public scope of `object`, or null when it declares none. */
-export function publicScope(object: ObjectDefinition): PublicScope | null {
-  return readScope(object, "public");
+/**
+ * The public scope of `object`, or null when it declares none. `signedIn`: as a signed-in customer
+ * reads it, whom the conditions that bind visitors only (ADR 2140) do not.
+ */
+export function publicScope(object: ObjectDefinition, signedIn = false): PublicScope | null {
+  return readScope(object, "public", signedIn);
 }
 
 /** What every signed-in customer reads of `object` as a read-only scope, or null. */
@@ -249,7 +289,11 @@ export function signedInScope(object: ObjectDefinition): PublicScope | null {
   return readScope(object, "signedIn");
 }
 
-function readScope(object: ObjectDefinition, key: ReadDeclarationKey): PublicScope | null {
+function readScope(
+  object: ObjectDefinition,
+  key: ReadDeclarationKey,
+  signedIn = false,
+): PublicScope | null {
   const declared = object[key];
   if (!declared) return null;
   const problems = key === "public" ? publicProblems(object) : signedInProblems(object);
@@ -265,7 +309,7 @@ function readScope(object: ObjectDefinition, key: ReadDeclarationKey): PublicSco
     from: key,
     fields,
     columns,
-    condition: resolveCondition(object, declared, key) as readonly Condition[] | null,
+    condition: resolveCondition(object, declared, key, 0, signedIn) as readonly Condition[] | null,
     declaration: declared,
     source: key === "public" && object.publishable ? liveViewOf(object.name) : object.source,
   };

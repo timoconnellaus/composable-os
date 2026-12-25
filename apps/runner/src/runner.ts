@@ -15,6 +15,7 @@ import {
   type ExtensionHost,
   type ExtensionVersion,
   errorForLog,
+  hostMailWaiting,
   type IntegrationRuntime,
   installShippedExtensions,
   jobsEventSink,
@@ -48,6 +49,7 @@ import {
   type StartRunInput,
   sendAgreementAskMail,
   sendAgreementCopies,
+  sendPersonStopMail,
   sendReadyTexts,
   sendScheduledTexts,
   setDeployedProduct,
@@ -590,6 +592,7 @@ export async function minuteTick(env: Env, at: Date) {
       agreements: null,
       agreementCopies: null,
       agreementAsks: null,
+      personStopMail: null,
       quotes: null,
       customerSignup: null,
       deferredRuns: null,
@@ -704,14 +707,26 @@ export async function minuteTick(env: Env, at: Date) {
       clock: () => at,
     }),
   );
+  // The host's own mail about people (asks of a parent, holds): one read says which has something to
+  // do. If it fails, each step reads for itself.
+  const hostMail = await minuteStep("host mail", () =>
+    hostMailWaiting(env.DB.query, at.toISOString()),
+  );
   // Children asking a parent or guardian to agree (stage 44, ADR 1900): asks that are done, and the
   // emails not sent when they were made.
   const agreementAsks = await minuteStep("agreement asks", () =>
-    sendAgreementAskMail({
-      db: env.DB.query,
-      integrations: integrationRuntime(env),
-      clock: () => at,
-    }),
+    sendAgreementAskMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.asks },
+    ),
+  );
+  // The emails of a hold (stage 146, ADR 2062): when one starts, and when it is over. A hold ends
+  // by the clock whether or not this runs.
+  const personStopMail = await minuteStep("hold emails", () =>
+    sendPersonStopMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.holds },
+    ),
   );
   // Quotes (stage 35 step 6, ADR 0736): sent quotes past their valid-until expire. A quiet minute
   // is one indexed read.
@@ -789,6 +804,7 @@ export async function minuteTick(env: Env, at: Date) {
     agreements,
     agreementCopies,
     agreementAsks,
+    personStopMail,
     quotes,
     customerSignup,
 

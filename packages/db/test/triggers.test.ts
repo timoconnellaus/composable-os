@@ -38,13 +38,42 @@ const REPLACED: Record<string, string> = {
 };
 
 /**
- * What migrations added after the switch, which SQLite never had: each trigger function and each
+ * What migrations added after the switch, which SQLite never had: each trigger function, view and
  * rule code, listed here so that nothing else slips in. Migration 1960 (stage 105): a stock
- * level kept by the ledger, and refused to anything else.
+ * level kept by the ledger, and refused to anything else. Migration 2240 (stage 144): a date of
+ * birth or the signing age moves the agreements revision, and nobody agrees for an adult. Migration
+ * 2350 (stage 155): credit and gift cards, whose balance only their ledger moves. Migration 2330
+ * (stage 153): how many records one person may hold.
  */
 const ADDED = {
-  functions: ["core_stock_level_guard", "core_stock_level_move"],
-  codes: ["core_stock_level_derived", "core_stock_place_short"],
+  functions: [
+    "core_agreement_rev_birth_date",
+    "core_agreement_rev_signing_age",
+    "core_limit_guard_check",
+    "core_stock_level_guard",
+    "core_stock_level_move",
+    "core_stored_value_balance",
+    "core_stored_value_entry_apply",
+    "core_stored_value_entry_fixed",
+    "core_stored_value_kept",
+  ],
+  /** Triggers that share a function above: credit and its entries are both kept by one. */
+  sharing: ["core_stored_value_entry_kept"],
+  views: ["rec_stored_value", "rec_stored_value_entry"],
+  codes: [
+    "core_agreement_not_a_minor",
+    "core_limit_at_once",
+    "core_limit_in_day",
+    "core_limit_in_row",
+    "core_limit_overlap",
+    "core_stock_level_derived",
+    "core_stock_place_short",
+    "core_stored_value_fixed",
+    "core_stored_value_given",
+    "core_stored_value_kept",
+    "core_stored_value_ledger",
+    "core_stored_value_short",
+  ],
 };
 
 const pool = testPool(2);
@@ -123,9 +152,14 @@ describe("the port is whole", () => {
     }
     expect(wrong).toEqual([]);
     expect([...byFunction.keys()].sort()).toEqual(ADDED.functions);
+    const names = new Set(found.map((row) => row.trigger));
+    expect(ADDED.sharing.filter((name) => !names.has(name))).toEqual([]);
     expect(Object.keys(REPLACED).every((name) => sqlite.triggers.has(name))).toBe(true);
     expect(found.length).toBe(
-      sqlite.triggers.size - Object.keys(REPLACED).length + ADDED.functions.length,
+      sqlite.triggers.size -
+        Object.keys(REPLACED).length +
+        ADDED.functions.length +
+        ADDED.sharing.length,
     );
   });
 
@@ -133,7 +167,7 @@ describe("the port is whole", () => {
     const found = await rows<{ name: string }>(
       "SELECT viewname AS name FROM pg_views WHERE schemaname = current_schema()",
     );
-    expect(found.map((row) => row.name).sort()).toEqual([...sqlite.views].sort());
+    expect(found.map((row) => row.name).sort()).toEqual([...sqlite.views, ...ADDED.views].sort());
   });
 
   it("raises every rule code a SQLite trigger raises, and no other", async () => {
@@ -175,6 +209,16 @@ describe("the write guards", () => {
       "core_client_busy",
       "INSERT INTO core_client_guard (object_type, record_id, clashes) VALUES ('c', 'r', 1)",
     );
+  });
+
+  it("core_limit_guard refuses at the most, naming the limit, and keeps no row", async () => {
+    const insert = (rule: string, others: number) =>
+      `INSERT INTO core_limit_guard (object_type, record_id, rule, most, others) VALUES ('b', 'r', '${rule}', 2, ${others})`;
+    for (const rule of ["overlap", "in_row", "in_day", "at_once"]) {
+      await run(insert(rule, 1));
+      await raises(`core_limit_${rule}`, insert(rule, 2));
+    }
+    expect(await count("core_limit_guard")).toBe(0);
   });
 
   it("core_record_file_guard raises each rule's code", async () => {

@@ -3,6 +3,7 @@
 // can turn it into a JSON manifest, validate it, diff it and reconcile it to tables.
 import type { z } from "zod";
 import type { AcknowledgeSpec } from "./acknowledge.ts";
+import type { AgesOfSpec, AgesSpec } from "./ages.ts";
 import type { AgreementsSpec, HealthNotesSpec } from "./agreements.ts";
 import type { AllowanceSpec } from "./allowance.ts";
 import type { AutomationSpec } from "./automation.ts";
@@ -14,8 +15,11 @@ import type { DiscountSpec } from "./discount.ts";
 import type { DocumentObjectNode, DocumentPathSpec, DocumentSchema } from "./document.ts";
 import type { DocumentRuleSpec } from "./document-rules.ts";
 import type { FieldTypeName } from "./field-types.ts";
+import type { GivesSpec } from "./gives.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
+import type { KeepsHoursSpec } from "./keeps-hours.ts";
+import type { LimitsSpec } from "./limits.ts";
 import type { AgreeSpec, LocatedSpec } from "./located.ts";
 import type { FieldFormat } from "./manifest.ts";
 import type { MeasureSpec } from "./measures.ts";
@@ -23,6 +27,7 @@ import type { MessageBlanksObjectSpec } from "./message-blanks.ts";
 import type { MineSpec } from "./mine.ts";
 import type { OccupiesSpec } from "./occupies.ts";
 import type { PartiesSpec } from "./parties.ts";
+import type { PersonRulesSpec } from "./person-rules.ts";
 import type { QuotedSpec } from "./quoted.ts";
 import type { RecurringScheduleSpec } from "./recurring.ts";
 import type { RoutineMailModule, RoutineMailSpec } from "./routine-mail.ts";
@@ -141,7 +146,8 @@ interface FieldBase {
    * How a value reads to a person (ADR 0023, amended 2026-11-30): `timeOfDay` or `weekday` on a
    * number (`timeOfDay` also on a text holding `HH:MM`, which the host checks), `order` or
    * `record` (with `refersTo`) on a text holding an id, `region` or `postcode` (with
-   * `countryField`), `address` (with `addressFields`). Storage, validation and filters are the
+   * `countryField`), `address` (with `addressFields`), `web` on a url people are sent to, which
+   * the host then takes only as http or https. Storage, validation and filters are the
    * type's.
    */
   format?: FieldFormat;
@@ -175,7 +181,9 @@ interface FieldBase {
    * own declaration named here, `signedIn` or `customerVia`, of exactly the records it lets them
    * read (ADR 0402, amended 2026-12-22). The object's owner says which records; this field joins
    * the fields. Nothing when the object declares no such declaration. Never the public's. Only
-   * shipped extensions and an org's own may declare it.
+   * shipped extensions and an org's own may declare it. A part's field on the pack's own object
+   * takes it too, since the object's declaration cannot list a field that is there only while the
+   * part is on: the object must then have the declaration (amended 2026-12-25).
    */
   readWith?: readonly ("signedIn" | "customerVia")[];
 }
@@ -418,10 +426,25 @@ export interface ObjectSpec {
    */
   agreements?: AgreementsSpec;
   /**
+   * Who it is for by age (see AgesSpec, ADR 2041): the fields that hold its youngest and oldest
+   * age. Checked when someone buys it, and on the records that name it with `agesOf`.
+   */
+  ages?: AgesSpec;
+  /**
+   * A record checked against the ages of what it is for (see AgesOfSpec, ADR 2041): a booking
+   * against its class's type, on the day of the class. The host refuses it for every caller.
+   */
+  agesOf?: AgesOfSpec;
+  /**
    * A health-note list (see HealthNotesSpec, ADR 0643): this object's records make a list staff
    * read (a class's bookings), on which the host may mark a yes on someone's health form.
    */
   healthNotes?: HealthNotesSpec;
+  /**
+   * Records that book a Person (see PersonRulesSpec, ADR 2060): the host asks whether they may
+   * book now (on hold, or limited) before one is made, whoever makes it. Shipped extensions only.
+   */
+  personRules?: PersonRulesSpec;
   /** A fixed state machine (see StatesSpec, ADR 0425). An object has stages or states, not both. */
   states?: StatesSpec;
   /**
@@ -434,6 +457,11 @@ export interface ObjectSpec {
    * per Person per class. Refused by the database for every actor.
    */
   unique?: readonly UniqueSpec[];
+  /**
+   * Limits on how many of these one Person holds at once, in a day, at the same time and in a row
+   * (see LimitsSpec, ADR 2131). Bind customers, in the database; staff and the host are not bound.
+   */
+  limits?: LimitsSpec;
   /**
    * A weekly schedule that generates dated records of another object (see RecurringScheduleSpec,
    * ADR 0500): a timetable's series and its classes.
@@ -475,6 +503,12 @@ export interface ObjectSpec {
    */
   occupies?: OccupiesSpec;
   /**
+   * When a record is open (see KeepsHoursSpec, ADR 2051): a select field saying whether a room
+   * keeps the business's hours, only its staffed hours, or its own. The host answers whether it
+   * is open now (`openingHours.now`).
+   */
+  keepsHours?: KeepsHoursSpec;
+  /**
    * Which location each record is at (see LocatedSpec, ADR 0911): a required relation to one
    * location, or `relation.field` reaching one. The host fills it while there is one open
    * location, gives an empty zone the location's, and refuses a new record at a closed one.
@@ -492,6 +526,12 @@ export interface ObjectSpec {
    * dependant's to their guardian. Only shipped extensions may declare it.
    */
   calendarEntry?: CalendarEntrySpec;
+  /**
+   * Values its customer is given only while the record is live and only between two moments (see
+   * GivesSpec, ADR 2141), by a key: a booked class's online link. Answered by `my.given` alone.
+   * Only shipped extensions and an org's own may declare it.
+   */
+  gives?: GivesSpec;
   /**
    * The public-write door (see IntakeSpec, ADR 0720): a form the public answers, the submission
    * the host makes from the answers, or another pack's record a form may also make. Only the
@@ -1360,10 +1400,14 @@ export type ToolAudience = (typeof TOOL_AUDIENCES)[number];
  * select field) of the record itself, or, with `via`, of the record one of its relations points
  * to; or, `via` alone (in `public` only), that the record it points to is one the public reads
  * (published, if its object is publishable, and meeting its own `when`): a variant while its item
- * is published; or, with `is`, a tick box of the record itself (stage 102): a class type while it
- * is not booked by staff only.
+ * is published; or, with `is`, a tick box of the record itself (stage 102) or of the one `via`
+ * points to (ADR 2140): a class type while it is not booked by staff only; or, with `setting`, a
+ * choice the business made in this extension's settings (ADR 2140): a timetable for everyone.
+ *
+ * `visitorsOnly` (in `public` only, ADR 2140) binds people who are not signed in: a signed-in
+ * customer reads the record whatever it says. A class type kept off the public website.
  */
-export type PublicCondition =
+export type PublicCondition = { visitorsOnly?: true } & (
   | {
       /** A relation of this object, to another object of this extension: test that record. */
       via?: string;
@@ -1379,13 +1423,21 @@ export type PublicCondition =
       in?: undefined;
     }
   | {
-      /** A boolean field of this record (a tick box). */
+      /** A boolean field (a tick box) of this record, or of the one `via` points to. */
       field: string;
       /** True: while it is ticked. False: while it is not, an empty one included. */
       is: boolean;
-      via?: undefined;
+      via?: string;
       in?: undefined;
-    };
+    }
+  | {
+      /** A select setting of this extension: its value, else its default. */
+      setting: string;
+      in: readonly string[];
+      via?: undefined;
+      field?: undefined;
+    }
+);
 
 /**
  * What the public may read of an object (ADR 0438). `when` is a condition, or a list of up to
@@ -1563,9 +1615,12 @@ export interface CustomerSpec {
    * make records for a dependant (`my.create`'s `forPersonId`) and change the dependant's, with
    * the same `write` fields. `madeBy` names a relation to one person the host sets, on every
    * record a customer makes, to the Person who made it. Staff link guardians to dependants; the
-   * seam checks the link in every read and write. A reviewed change, as `customer` is.
+   * seam checks the link in every read and write. A reviewed change, as `customer` is. `when`
+   * (ADR 2072) limits which of a dependant's records their guardian reads, in the shape
+   * `signedIn.when` has (parents see a child's level only where the business says so); the
+   * person's own records are never limited by it, and it is not declared beside `write`.
    */
-  guardians?: { write?: boolean; madeBy?: string };
+  guardians?: { write?: boolean; madeBy?: string; when?: PublicSpec["when"] };
 }
 
 /** A tool shown as a button on a record page. */
@@ -1874,8 +1929,8 @@ export interface PortalSectionSpec {
   /** The app's block: a native block of this pack (`<id>-native-<name>`), and its component. */
   native?: { block: string; export: string };
   /**
-   * Where it sits among the sections, lower first: 1 to 59, so a pack's come before the base
-   * sections (Orders at 60 onward).
+   * Where it sits among the sections, lower first: 1 to 59, so a pack's come after Calendar
+   * and before the other base sections (Orders at 60 onward).
    */
   order: number;
   /**
@@ -2000,6 +2055,12 @@ export interface ScreenSpec {
    */
   onToday?: TodayPartSuggestion;
   /**
+   * The screen is the pack's own settings page (ADR 2132): the pack's part of Settings shows it to
+   * whoever may change the pack's settings, in place of the list of every setting the host draws.
+   * It covers all of them. One of a pack's screens at most.
+   */
+  onSettings?: boolean;
+  /**
    * The tools that decide who may open the screen: this pack's own, every one of which the viewer
    * must be able to call. Name those that decide (the screen's main read and the write its main
    * action makes), not every tool it calls: the host refuses the rest, and the block shows its own
@@ -2023,8 +2084,8 @@ export interface ScreenSpec {
    */
   uses?: readonly string[];
   /**
-   * A record screen: a tab on this object's record page (one of this pack's objects, `person` or
-   * `organisation`), given the record's id as the prop `as`. With `place` too, it is also listed
+   * A record screen: a tab on this object's record page (one of this pack's objects, one of a pack
+   * named in `uses` (ADR 2071), `person` or `organisation`), given the record's id as the prop `as`. With `place` too, it is also listed
    * in the menu, opened without a record: its block then chooses one itself.
    */
   record?: {
@@ -2046,6 +2107,11 @@ export interface ScreenSpec {
      * the record for.
      */
     order?: number;
+    /**
+     * Fields of the object (one of this pack's) the screen shows and changes itself (ADR 2132):
+     * the page's Details leaves them out for whoever is given the screen, so each is in one place.
+     */
+    covers?: readonly string[];
   };
   /**
    * The screen is the page of this object's records (ADR 1260): a link to one of them, from

@@ -77,3 +77,8 @@ again (`followSubscriptionGrant`'s `planChanged`, [ADR 0530](0530-plan-changes-u
 and a pause is the subscription's `paused` state mapped as before ([ADR
 0531](0531-staff-pause-a-membership-for-a-set-time.md)). "The plan's terms are copied at the
 start" now reads: at the start, and again when a plan change takes effect.
+
+## Amended 2026-12-25 (stage 151, ADR 2113)
+A plan paid once, upfront, gives the same record through its order: made when the order is paid, its
+`until` the end of the price's length, moved to the plan's ended state when that day comes, or at once
+when the order is refunded in full. `core_order_grant.ends_at` holds the day.

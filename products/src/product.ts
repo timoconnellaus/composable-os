@@ -53,6 +53,8 @@ export interface MenuPlaceSettings {
   packs?: string[];
   /** Lists set up here, `<pack>.<object>`: set-up objects, and lists that are set-up to this business. */
   lists?: string[];
+  /** Screens things are set up on, `<pack>/<screen>`: a page of these settings, in no place's menu. */
+  screens?: string[];
 }
 
 /** One tab of a record page: a question about the record (U26). */
@@ -173,10 +175,10 @@ export interface GetStartedItem {
   /** Where that is done, as the menu says it: "Classes". */
   in: string;
   /**
-   * What it opens: the list of one kind of record of a listed pack (`<pack>.<object>`), or the
-   * import of people or organisations from a file.
+   * What it opens: the list of one kind of record of a listed pack (`<pack>.<object>`), one of its
+   * screens (`<pack>/<key>`), or the import of people or organisations from a file.
    */
-  opens: { list: string } | { import: "person" | "organisation" };
+  opens: { list: string } | { screen: string } | { import: "person" | "organisation" };
 }
 
 /**

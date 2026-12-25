@@ -229,6 +229,16 @@ describe("the desk origin", () => {
     });
     // A tool no installed pack has is no operation at all.
     expect((await call("x.nopack.now", {}, { cookie: tablet.cookie })).status).toBe(404);
+    // Nor may a signing tablet let anyone in (stage 169): that is a check-in tablet's.
+    const arrive = await call(
+      "visit.arrive",
+      { by: "code", code: "12345678" },
+      { cookie: tablet.cookie },
+    );
+    expect(arrive.status).toBe(403);
+    expect((await arrive.json()) as unknown).toMatchObject({
+      error: { details: { rule: "device_role" } },
+    });
     // The device's checks hold too: its Origin, and no staff session.
     expect(
       (await call("device.heartbeat", {}, { cookie: tablet.cookie, origin: ORIGIN })).status,

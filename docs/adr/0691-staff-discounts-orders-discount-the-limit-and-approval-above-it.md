@@ -79,3 +79,8 @@ are refused; only a human admin sets the limit. From the review of PR #380: a di
 desk gives between the limit check and the write refuses this one, which asked again waits; an
 AI's `order.unadjust` waits under every preset and only an admin approves it; an AI's waiting
 request does not stop the buyer paying.
+
+## Amended 2026-12-25 (stage 155, ADRs [2150](2150-credit-is-a-ledger-that-only-grows.md) to [2153](2153-a-refund-goes-back-where-it-came-from.md))
+`orders:discount` also covers giving a person credit and taking it back. Credit has its own limit
+(`creditLimit`), counted over all a member of staff gave in 30 days; over it the credit waits for an
+admin, as a discount does.

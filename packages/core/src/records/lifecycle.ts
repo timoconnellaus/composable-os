@@ -2,14 +2,17 @@
 // through the one transition engine. record.create, record.update and the record CSV import call
 // `applyTransition` for every write; so does platform code that makes a `host` move.
 
+import { enforceAgesEntry } from "../ages/enforce.ts";
 import { enforceEntry } from "../agreements/enforce.ts";
 import { assertClaimRelationKept, claimantMove } from "../capacity/claimants.ts";
 import { waitlistMove } from "../capacity/waitlist.ts";
 import { ForbiddenError, ValidationError } from "../errors.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import { enforceHold, enforceLimit } from "../person-stops/enforce.ts";
 import { watchLow } from "../stock/low.ts";
 import { assertStockMovesKept, stockMovesOnMove } from "../stock/moves.ts";
+import { assertLimits } from "./limits.ts";
 import { type StageCache, stagesLifecycle } from "./stages.ts";
 import { statesLifecycle } from "./states.ts";
 import {
@@ -150,7 +153,17 @@ export async function applyTransition(
 ): Promise<TransitionOutcome> {
   const run = async <P extends Placement>(lifecycle: Lifecycle<P>) => {
     assertClaimRelationKept(object, before, written);
-    const outcome = await runTransition(
+    // Nobody is booked who may not book now (stage 146, ADR 2060), whoever makes the booking, the
+    // host included: first a hold, before the record's own windows; what this one person can book
+    // after the agreements.
+    const check = await enforceHold(
+      ctx,
+      object,
+      before,
+      { ...(before ?? {}), ...written },
+      { written, imported: options.imported === true },
+    );
+    const placed = await runTransition(
       lifecycle,
       ctx,
       object,
@@ -160,7 +173,19 @@ export async function applyTransition(
       options.by,
       options.withdraws,
     );
-    assertGuestHeld(object, { ...(before ?? {}), ...written, ...outcome.values });
+    assertGuestHeld(object, { ...(before ?? {}), ...written, ...placed.values });
+    // Nobody is booked into what is not for their age (ADR 2041): for every actor, a place held
+    // while it is paid for and the next on a waitlist included. Before the agreements: someone
+    // too young is told so, not asked to sign.
+    const aged = await enforceAgesEntry(
+      ctx,
+      object,
+      before,
+      { ...(before ?? {}), ...written, ...placed.values },
+      options.by,
+      { written, imported: options.imported === true },
+    );
+    const outcome = { ...placed, values: { ...placed.values, ...aged } };
     // Nobody books without the agreements they need (stage 44 step 3, ADR 0644): a caller's
     // record entering a state its agreement point lists, for every actor on every path; never
     // the host's own moves. The guard rides in this batch.
@@ -172,6 +197,25 @@ export async function applyTransition(
       options.by,
       options.imported === true,
     );
+    Object.assign(
+      outcome.values,
+      await enforceLimit(
+        ctx,
+        object,
+        before,
+        { ...(before ?? {}), ...written, ...outcome.values },
+        check,
+        written,
+      ),
+    );
+    // How much one Person may hold (ADR 2131): a customer's own write, never staff's or the host's.
+    if (options.by === "customer") {
+      await assertLimits(ctx, object, id, before, {
+        ...(before ?? {}),
+        ...written,
+        ...outcome.values,
+      });
+    }
     // A capacity claimant's states hold and give back its place (ADR 0501), in this batch.
     // Its waitlist (ADR 0520): a promotion's hold given back before its place is claimed; a
     // join checked, a place given back handed on to whoever waits, after.

@@ -17,6 +17,7 @@ import {
   agreementRefusal,
   forgetAfter,
   joinName,
+  type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
   withAgreements,
@@ -58,6 +59,7 @@ import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
+import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
 export type CheckoutAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "useGuestVersions">;
@@ -106,6 +108,7 @@ function wholeAddress(form: AddressForm): PostalAddress | null {
 export function Checkout({
   shop,
   agreements,
+  credit,
   signedIn,
   returnUrl,
   onStarted,
@@ -122,6 +125,11 @@ export function Checkout({
   rules?: AddressRules | undefined;
   shop: CheckoutHooks;
   agreements?: CheckoutAgreements;
+  /**
+   * For credit and gift cards, used before the card (`createCreditHooks`). Left out, the payment
+   * page opens straight away.
+   */
+  credit?: PayHooks | undefined;
   signedIn: boolean;
   returnUrl: string;
   onStarted?: (order: StartedOrder) => void;
@@ -136,6 +144,8 @@ export function Checkout({
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The order started, when credit or a gift card may pay some of it first.
+  const [paying, setPaying] = useState<PayingOrder | null>(null);
   // What the host said must be agreed to first.
   const [due, setDue] = useState<RefusedDocument[] | null>(null);
   // A visitor's agreements: this component's state only, forgotten once the order starts and
@@ -160,6 +170,17 @@ export function Checkout({
     ? { object: DELIVERY, id: option.id, ...(address ? { address } : {}) }
     : null;
   const quote = shop.useQuote(basket.lines, delivery);
+
+  if (paying && credit) {
+    return (
+      <PayOrder
+        credit={credit}
+        order={paying}
+        returnUrl={returnUrl}
+        onBack={() => setPaying(null)}
+      />
+    );
+  }
 
   if (!basket.ready || options.isPending) return <p aria-busy="true">Loading checkout…</p>;
   if (!basket.lines.length) {
@@ -224,6 +245,10 @@ export function Checkout({
       const order = outcome.value;
       setAgreed(null);
       onStarted?.(order);
+      if (credit) {
+        setPaying({ id: order.id, token: order.token });
+        return;
+      }
       const page = await checkout.mutateAsync({
         id: order.id,
         ...(order.token ? { token: order.token } : {}),

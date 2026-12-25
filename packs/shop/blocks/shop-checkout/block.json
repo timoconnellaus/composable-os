@@ -13,7 +13,10 @@
     "me.agreements.accept",
     "agreement.guestVersions",
     "address.suggest",
-    "address.pick"
+    "address.pick",
+    "order.toPay",
+    "order.applyGiftCard",
+    "order.removeGiftCard"
   ],
   "files": ["checkout.tsx", "LICENSE"],
   "dependsOn": [
@@ -24,7 +27,8 @@
     "ui-hooks",
     "ui-input",
     "ui-radio-group",
-    "web-agree"
+    "web-agree",
+    "web-pay"
   ],
   "packages": {
     "@composable-os/client": "*",

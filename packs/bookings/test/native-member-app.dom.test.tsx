@@ -8,6 +8,12 @@ import {
   type AgreementsOperations,
   type AskedState,
   createAgreementsHooks,
+  createDoorHooks,
+  createOpeningHoursHooks,
+  DOOR_HOOKS_CALL,
+  type DoorOperations,
+  OPENING_HOURS_HOOKS_CALL,
+  type OpeningHoursOperations,
 } from "@composable-os/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ComponentProps } from "react";
@@ -22,6 +28,8 @@ import {
   signIn,
 } from "../../../apps/screens/previews/data/account.ts";
 import { justMe, myWeek, week } from "../../../apps/screens/previews/data/bookings.ts";
+import { doorCode, getInNow } from "../../../apps/screens/previews/data/getting-in.ts";
+import { hoursNow } from "../../../apps/screens/previews/data/opening-hours.ts";
 import { type Answers, fakeClient, NOW, react } from "../../../apps/screens/src/fake.ts";
 import { wearWords } from "../../../apps/screens/src/words.ts";
 import { AppShell } from "../../../blocks/native-app/app-shell.tsx";
@@ -104,7 +112,9 @@ async function open(
   answers: Answers<BookingsOperations> = {},
   signOut = async () => {},
   agreements = agreementsHooks(),
-  parts: Partial<Pick<TabProps, "home" | "book" | "calendar" | "training" | "trainingParts">> = {},
+  parts: Partial<
+    Pick<TabProps, "home" | "book" | "calendar" | "training" | "trainingParts" | "door">
+  > = {},
   shell: Partial<Pick<ShellProps, "link" | "headerRight">> = {},
 ) {
   const bookings = createBookingsHooks(
@@ -118,6 +128,12 @@ async function open(
   );
   let signedIn = true;
   const tabs = memberTabs({
+    hours: createOpeningHoursHooks(
+      react,
+      fakeClient<OpeningHoursOperations>(OPENING_HOURS_HOOKS_CALL, {
+        "openingHours.now": hoursNow,
+      }),
+    ),
     training: <Text>Lower body</Text>,
     bookings: {
       ...bookings,
@@ -318,6 +334,17 @@ describe("the gym's phone app", () => {
     saysNo("Called off");
   });
 
+  it("marked as come to a class on now, it is still the next booking: its link is there", async () => {
+    const [first] = myWeek.bookings;
+    if (!first) throw new Error("no booking");
+    await open({
+      "x.bookings.mine": { bookings: [{ ...first, title: "On now", state: "attended" }] },
+    });
+    says("On now");
+    await press("On now");
+    saysNo("Cancel booking");
+  });
+
   it("the bookings did not load: Home says so and tries again", async () => {
     let fails = true;
     await open({
@@ -431,6 +458,25 @@ describe("the gym's phone app", () => {
       says("Green belt");
     });
 
+    it("Get in is on every tab while the host says so, and opens the door code", async () => {
+      const door = createDoorHooks(
+        react,
+        fakeClient<DoorOperations>(DOOR_HOOKS_CALL, {
+          "me.getIn": getInNow,
+          "me.getIn.code": doorCode,
+        }),
+      );
+      await open({}, undefined, undefined, { door });
+      for (const tab of ["Book", "Calendar", "Account", "Home"]) {
+        await press(tab);
+        says("Get in");
+      }
+      await press("Get in");
+      says("4417#");
+      expect(await back()).toBe(true);
+      saysNo("4417#");
+    });
+
     it("Get in is across from a tab's title, and on no screen opened from it", async () => {
       await open(
         {},
@@ -487,6 +533,17 @@ describe("the gym's phone app", () => {
     await press("Calendar");
     await press("Book a class");
     says("Evening Spin");
+  });
+
+  it("Account opens the gym's hours, and goes back to the list", async () => {
+    await open();
+    await press("Account");
+    await press("Opening hours");
+    says("Staffed until 12:00 pm");
+    says("Boxing area");
+    act(() => void phoneBack());
+    await settle();
+    says("Check-in code");
   });
 
   it("Account has the member's sections and their check-in code, and a refused PIN says why", async () => {
@@ -819,6 +876,66 @@ describe("the gym's phone app", () => {
       says("This class is now full");
       says("Your agreements are saved.");
       says("Join the waitlist");
+    });
+  });
+
+  describe("a class for some ages (stage 144)", () => {
+    const spin = "Evening Spin";
+    /** The host: no date of birth held until one is given; then it goes by the age. */
+    function gym(refusedAt?: string) {
+      const given: unknown[] = [];
+      const ages = { personId: "p_10", name: "Rachel", self: true, signIn: false };
+      const answers: Answers<BookingsOperations> = {
+        "x.bookings.mine": { bookings: [] },
+        "me.birthDate.set": ((input: unknown) => {
+          given.push(input);
+          return {};
+        }) as never,
+        "x.bookings.book": (() => {
+          const about = { ...ages, title: spin, words: "16 and over" };
+          if (!given.length)
+            return {
+              result: "refused",
+              reason: "birth_date_needed",
+              message: `${spin} is for 16 and over. Add your date of birth to book.`,
+              ages: about,
+            };
+          if (refusedAt)
+            return { result: "refused", reason: "ages", message: refusedAt, ages: about };
+          return { result: "booked", bookingId: "bk_new" };
+        }) as never,
+      };
+      return { given, answers };
+    }
+    async function giveDate() {
+      await press("Book");
+      await press(spin);
+      await press("Book class");
+      says("Your date of birth");
+      says(`${spin} is for 16 and over. We only ask once.`);
+      // Nothing is sent without a date.
+      await press("Continue");
+      says("Choose the day, month and year");
+      await press("Not set");
+      await press("Save");
+      await press("Continue");
+    }
+
+    it("asks for the member's date of birth once, then books the class", async () => {
+      const host = gym();
+      await open(host.answers);
+      await giveDate();
+      expect(host.given).toEqual([{ birthDate: "1996-01-01" }]);
+      says(`Booked: ${spin}`);
+    });
+
+    it("someone too young is told the ages, and is not booked", async () => {
+      const refused = `You are 15. ${spin} is for 16 and over.`;
+      const host = gym(refused);
+      await open(host.answers);
+      await giveDate();
+      says(refused);
+      saysNo(`Booked: ${spin}`);
     });
   });
 });

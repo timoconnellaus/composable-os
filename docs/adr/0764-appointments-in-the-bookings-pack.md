@@ -162,3 +162,14 @@ overlap check on a merge of People.
 - `packages/sdk/test/allowance-conditions.test.ts`: the condition forms and the id copy.
 - `packages/core/test/staffing-free.test.ts`: a customer's create with no room gets the host's.
 - `packages/extension-check/test/check.test.ts`: Bookings and Memberships each pass `cos ext check`.
+
+## Amended 2026-12-25: members book them (stage 152, [ADR 2123](2123-one-to-ones-in-bookings.md))
+
+Step 6 of stage 49 is built. A member picks a service, a length ([ADR 2120](2120-lengths-uses-and-paying-at-the-business.md)), a coach and a free time
+themselves, moves or cancels it ([ADR 2121](2121-a-customer-picks-the-time-and-moves-their-own.md)), and is told what pays first ([ADR 2122](2122-what-pays-is-told-before-booking.md)). A service stays the
+desk's until a person opens it. Appointments made before are unchanged.
+
+## Amended 2026-12-25 (stage 142, ADR 2021)
+An appointment has a `customer`: its client, and a child's parent or guardian, read what, when, where,
+with whom and how it stands, and change nothing. The staff's note, what paid for it and who booked it stay
+with the business.

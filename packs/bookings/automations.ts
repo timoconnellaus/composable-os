@@ -62,7 +62,7 @@ async function settings(ctx: ExtensionContext): Promise<Record<string, unknown>>
 /** Which declared words say why the host passed a waiter over (ADR 0520's reasons). */
 export function passedOverChoice(
   reason: string | null,
-): "noUsesLeft" | "notLive" | "notCovered" | "other" {
+): "noUsesLeft" | "notLive" | "notCovered" | "onHold" | "limited" | "other" {
   switch (reason) {
     case "no_uses_left":
       return "noUsesLeft";
@@ -71,6 +71,10 @@ export function passedOverChoice(
       return "notLive";
     case "not_covered":
       return "notCovered";
+    case "on_hold":
+      return "onHold";
+    case "limited":
+      return "limited";
     default:
       return "other";
   }
@@ -83,6 +87,7 @@ interface ClassFacts {
   startsAt: string | null;
   state: string | null;
   classType: string | null;
+  staffMember: string | null;
 }
 
 async function classFacts(ctx: ExtensionContext, id: string): Promise<ClassFacts | null> {
@@ -96,6 +101,7 @@ async function classFacts(ctx: ExtensionContext, id: string): Promise<ClassFacts
     startsAt: text(v.startsAt),
     state: text(v.state),
     classType: text(v.classType),
+    staffMember: text(v.staffMember),
   };
 }
 
@@ -365,7 +371,8 @@ export const classChanged = defineAutomation({
   description:
     "When staff change a scheduled class's time, day, end or room (one class, or a series from a " +
     "date), emails everyone booked or waiting what it is now, with an updated add-to-calendar " +
-    "file; several changes within two minutes make one email. A change of {term:staffmember} sends nothing. " +
+    "file; several changes within two minutes make one email. A change of {term:staffmember} is told by " +
+    "its own automation, when the {term:business} chose to. " +
     "Routine email: Class changes.",
   trigger: { type: "record", object: CLASS, on: ["updated"], includeBulk: true },
   conditions: { field: "state", op: "eq", value: "scheduled" },
@@ -384,7 +391,7 @@ export const classChanged = defineAutomation({
     const classId = event.record?.id;
     const diff = event.change?.diff ?? {};
     const changed = { time: "startsAt" in diff, end: "endsAt" in diff, room: "room" in diff };
-    // A coach swap (decision 16), the places or the notes: nothing to tell.
+    // A coach swap (coachChanged's), the places or the notes: nothing to tell here.
     if (!classId || (!changed.time && !changed.end && !changed.room)) {
       return { skipped: "no time or room change" };
     }
@@ -428,6 +435,67 @@ export const classChanged = defineAutomation({
     });
     const sent = sends.length
       ? await step.do("send", () => sendAll(ctx, "change", sends))
+      : { sent: 0 };
+    await step.do("release", () => releaseTurn(ctx, key, chainOf(event)));
+    return sent;
+  },
+});
+
+/** Who took a class before the changes to it since it was last told. */
+interface CoachChange extends Record<string, unknown> {
+  coachBefore: string | null;
+}
+
+export const coachChanged = defineAutomation({
+  label: "{Term:staffmember} of a class changed",
+  description:
+    "When somebody else takes a scheduled class, emails everyone booked who takes it now, only " +
+    "when the {term:business} chose to tell them (Tell people booked when the {term:staffmember} changes: off to " +
+    "begin with). Several changes within two minutes make one email, and one changed back makes " +
+    "none. Routine email: {Term:staffmember} changes.",
+  trigger: { type: "record", object: CLASS, on: ["updated"], includeBulk: true },
+  conditions: { field: "state", op: "eq", value: "scheduled" },
+  // Each change its own run, as a time or room change's: the runs agree which tells (claimTurn).
+  rails: { debounceSeconds: 0 },
+  connections: [MAIL],
+  steps: [
+    {
+      name: "note",
+      label: "Note who took it before, if people are told",
+      calls: ["extensionSettings.list"],
+    },
+    { name: "settle", kind: "sleep", duration: SETTLE },
+    { name: "compose", label: "Read who is booked", reads: [BOOKING, CLASS] },
+    { name: "send", label: "Email each {term:customer} (and their guardians)" },
+    { name: "release", label: "Give up the class's turn" },
+  ],
+  async run(event, step, ctx) {
+    const classId = event.record?.id;
+    const swap = event.change?.diff?.staffMember;
+    if (!classId || !swap) return { skipped: "no change of who takes it" };
+    const key = `coach:${classId}`;
+    const telling = await step.do("note", async () => {
+      if ((await settings(ctx)).tellCoachChange !== true) return false;
+      await claimTurn<CoachChange>(ctx, key, chainOf(event), (before) => ({
+        coachBefore: before ? before.coachBefore : text(swap.before),
+      }));
+      return true;
+    });
+    if (!telling) return { skipped: "people booked are not told" };
+    await step.sleep("settle", SETTLE);
+    const sends = await step.do("compose", async (): Promise<Send[]> => {
+      const told = await heldTurn<CoachChange>(ctx, key, chainOf(event));
+      if (!told) return [];
+      const cls = await classFacts(ctx, classId);
+      // Started, called off, changed back, or nobody takes it now: nothing to tell.
+      if (cls?.state !== "scheduled" || !cls.staffMember) return [];
+      if (!cls.startsAt || Date.parse(cls.startsAt) <= Date.now()) return [];
+      if (cls.staffMember === told.coachBefore) return [];
+      const bookings = await bookingsOf(ctx, classId, ["booked"]);
+      return bookings.map((booking) => ({ record: booking.id, message: "changed", values: {} }));
+    });
+    const sent = sends.length
+      ? await step.do("send", () => sendAll(ctx, "coachChange", sends))
       : { sent: 0 };
     await step.do("release", () => releaseTurn(ctx, key, chainOf(event)));
     return sent;
@@ -672,11 +740,159 @@ export const feedbackAfterClass = defineAutomation({
   },
 });
 
+// --- One to ones (stage 152) --------------------------------------------------------------------
+
+const APPOINTMENT = "bookings.appointment";
+const SERVICE = "bookings.service";
+
+/** A one to one still to come in one of `states`, and whether it is by video; null otherwise. */
+async function oneToOne(
+  ctx: ExtensionContext,
+  id: string,
+  states: string[],
+): Promise<{ values: Record<string, unknown>; video: boolean } | null> {
+  const found = await ctx.ops
+    .call<RecordShape>("record.get", { object: APPOINTMENT, id })
+    .catch(() => null);
+  const values = found?.values;
+  if (!values || !states.includes(text(values.state) ?? "")) return null;
+  // One put in after the fact, or a run that came late: nobody is told of what has been.
+  if (Date.parse(text(values.startsAt) ?? "") <= Date.now()) return null;
+  const service = await ctx.ops
+    .call<RecordShape>("record.get", { object: SERVICE, id: text(values.service) })
+    .catch(() => null);
+  return { values, video: service?.values.video === true };
+}
+
+export const oneToOneBooked = defineAutomation({
+  label: "One to one booked or moved",
+  description:
+    "When a one to one is booked or moved (by the {term:customer}, a parent or staff), emails the " +
+    "{term:customer} and their parents or guardians what, when, where and who with, with an " +
+    "add-to-calendar file. Routine email: One to one confirmations.",
+  trigger: { type: "record", object: APPOINTMENT, on: ["created"] },
+  conditions: { field: "state", op: "eq", value: "booked" },
+  connections: [MAIL],
+  steps: [
+    {
+      name: "compose",
+      label: "Check it is still booked",
+      reads: [APPOINTMENT, SERVICE],
+    },
+    { name: "send", label: "Email the {term:customer} (and their guardians)" },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { skipped: "no one to one" };
+    const sends = await step.do("compose", async (): Promise<Send[]> => {
+      const found = await oneToOne(ctx, id, ["booked"]);
+      if (!found) return [];
+      const message = text(found.values.movedFrom) ? "moved" : "booked";
+      return [{ record: id, message, values: { video: found.video } }];
+    });
+    if (!sends.length) return { sent: 0 };
+    return step.do("send", () => sendAll(ctx, "oneToOneConfirmation", sends));
+  },
+});
+
+export const oneToOneChanged = defineAutomation({
+  label: "One to one changed by the {term:business}",
+  description:
+    "When staff change who gives a booked one to one, emails the {term:customer} and their parents " +
+    "or guardians what it is now. Routine email: One to one changes.",
+  trigger: { type: "fieldChanged", object: APPOINTMENT, field: "staffMember", includeBulk: true },
+  conditions: { field: "state", op: "eq", value: "booked" },
+  connections: [MAIL],
+  steps: [
+    { name: "compose", label: "Check it is still booked", reads: [APPOINTMENT, SERVICE] },
+    { name: "send", label: "Email the {term:customer} (and their guardians)" },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { skipped: "no one to one" };
+    const sends = await step.do("compose", async (): Promise<Send[]> => {
+      const found = await oneToOne(ctx, id, ["booked"]);
+      return found ? [{ record: id, message: "changed", values: { video: found.video } }] : [];
+    });
+    if (!sends.length) return { sent: 0 };
+    return step.do("send", () => sendAll(ctx, "oneToOneChange", sends));
+  },
+});
+
+export const oneToOneCancelled = defineAutomation({
+  label: "One to one cancelled by the {term:business}",
+  description:
+    "When the {term:business} cancels a one to one, emails the {term:customer} and their parents or " +
+    "guardians, and says what they get back. One the {term:customer} cancelled themselves sends " +
+    "nothing. Routine email: One to one cancellations.",
+  trigger: {
+    type: "fieldChanged",
+    object: APPOINTMENT,
+    field: "state",
+    from: "booked",
+    to: "cancelled_by_us",
+    includeBulk: true,
+  },
+  connections: [MAIL],
+  steps: [
+    { name: "compose", label: "Read what was cancelled", reads: [APPOINTMENT, SERVICE] },
+    { name: "send", label: "Email the {term:customer} (and their guardians)" },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { skipped: "no one to one" };
+    const sends = await step.do("compose", async (): Promise<Send[]> => {
+      const found = await oneToOne(ctx, id, ["cancelled_by_us"]);
+      if (!found) return [];
+      const v = found.values;
+      const paid = v.paidOtherwise === true || Boolean(text(v.paidAt));
+      const money = paid ? "paid" : v.owes === true ? "unpaid" : "returned";
+      return [{ record: id, message: "cancelled", values: { video: false, money } }];
+    });
+    if (!sends.length) return { sent: 0 };
+    return step.do("send", () => sendAll(ctx, "oneToOneCancellation", sends));
+  },
+});
+
+export const oneToOneReminder = defineAutomation({
+  label: "One to one reminder",
+  description:
+    "Before each booked one to one (24 hours by default), emails the {term:customer} and their " +
+    "parents or guardians a reminder. Routine email: One to one reminders.",
+  trigger: {
+    type: "dateRelative",
+    object: APPOINTMENT,
+    field: "startsAt",
+    minutesBefore: { setting: "appointmentReminderMinutes" },
+  },
+  conditions: { field: "state", op: "eq", value: "booked" },
+  connections: [MAIL],
+  steps: [
+    { name: "compose", label: "Check it is still booked", reads: [APPOINTMENT, SERVICE] },
+    { name: "send", label: "Email the {term:customer} (and their guardians)" },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { skipped: "no one to one" };
+    const sends = await step.do("compose", async (): Promise<Send[]> => {
+      const found = await oneToOne(ctx, id, ["booked"]);
+      return found ? [{ record: id, message: "reminder", values: { video: found.video } }] : [];
+    });
+    if (!sends.length) return { sent: 0 };
+    return step.do("send", () => sendAll(ctx, "oneToOneReminder", sends));
+  },
+});
+
 export const bookingsAutomations = {
+  oneToOneBooked,
+  oneToOneChanged,
+  oneToOneCancelled,
+  oneToOneReminder,
   bookingConfirmed,
   waitlistPassedOver,
   placeFree,
   classChanged,
+  coachChanged,
   classCancelled,
   classReminder,
   dropInOrder,

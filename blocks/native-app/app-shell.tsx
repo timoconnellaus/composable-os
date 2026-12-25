@@ -67,6 +67,11 @@ export interface AppTab<K extends string> {
   ownScreen?: boolean;
   /** What other packs put on the tab, drawn where its screen has `TabParts` (native-base). */
   parts?: readonly TabPart[];
+  /**
+   * What the tab's own block puts across from its title (a gym's "Get in"), before the app's
+   * `headerRight`. A screen opened from the tab never has it.
+   */
+  headerRight?: (context: AppTabContext<K>) => ReactNode;
 }
 
 export function AppShell<K extends string>({
@@ -270,7 +275,17 @@ export function AppShell<K extends string>({
   };
   const drawn = tab.render(context);
   // Only a tab's own first screen has it: not one opened from the tab, over it or in its place.
-  const right = shown || whole > 0 ? null : headerRight?.(tab.key, context);
+  const [mine, theApps] =
+    shown || whole > 0 ? [] : [tab.headerRight?.(context), headerRight?.(tab.key, context)];
+  const right =
+    mine && theApps ? (
+      <>
+        {mine}
+        {theApps}
+      </>
+    ) : (
+      mine || theApps
+    );
   const tabKey = `${tab.key}:${place.visit}`;
   const tabBar = tabs.length > 1 && whole === 0;
   // The space the phone keeps at the foot, which the tab bar leaves clear when it is there.

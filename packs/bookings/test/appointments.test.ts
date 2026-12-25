@@ -124,7 +124,7 @@ describe("the appointment (manifest)", () => {
     expect(spends).toMatchObject({
       spends: {
         movedFrom: {
-          fixed: ["startsAt", "endsAt", "service"],
+          fixed: ["startsAt", "endsAt", "service", "lengthOption"],
           anchor: { field: "lateAnchor", from: "startsAt" },
         },
       },
@@ -138,11 +138,26 @@ describe("the appointment (manifest)", () => {
     });
   });
 
-  it("opens nothing of appointments to customers or the public in this step", () => {
-    const { service, appointment } = host().manifest.objects;
-    expect(service?.public).toBeUndefined();
+  it("opens a service only once a person turns it on, and an appointment to its client alone", () => {
+    const { service, servicelength, appointment } = host().manifest.objects;
+    // Stage 152 (ADR 2123): one set up for the desk stays the desk's.
+    expect(service?.fields.bookable).toMatchObject({ default: "desk", personApproves: true });
+    expect(service?.public?.when).toEqual([
+      { field: "bookable", in: ["online"] },
+      { field: "active", is: true },
+      { field: "whoBooks", in: ["members_visitors", "members"] },
+    ]);
+    expect(servicelength?.public?.when).toMatchObject({ via: "service", in: ["online"] });
     expect(appointment?.public).toBeUndefined();
-    expect(appointment?.customer).toBeUndefined();
+    expect(appointment?.customer?.field).toBe("person");
+    // A client never writes a price, what is owed, the room or a staff note, nor reads the note.
+    const { read = [], write = [], createOnly = [] } = appointment?.customer ?? {};
+    for (const field of ["amount", "owes", "paidAt", "paidOtherwise", "room", "uses", "note"]) {
+      expect(write, field).not.toContain(field);
+    }
+    expect(read).not.toContain("note");
+    expect(write.filter((f) => !createOnly.includes(f))).toEqual(["state"]);
+    // The desk's own tools stay staff's.
     const tools = host().manifest.tools;
     for (const name of [
       "bookAppointment",

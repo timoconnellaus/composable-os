@@ -17,13 +17,17 @@
 import { flag, jsonList } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { sortedJson } from "../ai/sorted-json.ts";
+import { keptByMove } from "../allowance/moved.ts";
+import { spenderOf } from "../allowance/records.ts";
 import { addDaysToDate } from "../automations/cron.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition, StaffedOpenDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import type { Mover } from "../records/transitions.ts";
 import { pathReader, staffOnlySet, windowJudge } from "../records/windows.ts";
+import type { MarkSource } from "../routine-mail/marks.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { instantSeconds, localParts, wallClockOf, wallClockToInstant } from "../time/local.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
@@ -60,6 +64,10 @@ export interface FreeTime {
 export interface FreeQuery {
   object: ObjectDefinition;
   kind: string;
+  /** One of the kind's own lengths (`open.length.choice`, ADR 2120); left out, the kind's length. */
+  length?: string | null | undefined;
+  /** How long it lasts, in seconds, whatever the kind says: a booking being moved keeps its own. */
+  seconds?: number | null | undefined;
   /** Start times from `from` (inclusive) to `to` (exclusive), unix seconds. */
   from: number;
   to: number;
@@ -155,12 +163,69 @@ interface KindFacts {
   roomAfter: number;
 }
 
+/**
+ * The minutes of one of a kind's own lengths (ADR 2120), read org-wide; refused as not found when
+ * there is none of that id, or it is another kind's.
+ */
+async function chosenMinutes(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  open: StaffedOpenDefinition,
+  kind: string,
+  choice: string,
+): Promise<number> {
+  const spec = open.length.choice;
+  const to = spec ? object.fields.find((f) => f.name === spec.by)?.options?.to : undefined;
+  const lengths = to ? getObject(to) : undefined;
+  const minutes = columnOf(lengths, spec?.field);
+  const of = columnOf(lengths, spec?.of);
+  const row =
+    lengths && minutes && of
+      ? ((await (ctx.db as AnyDb)
+          .selectFrom(visibleSource(orgReader(ctx.db), lengths))
+          .select([`${minutes} as minutes`])
+          .where("id", "=", choice)
+          .where(of, "=", kind)
+          .executeTakeFirst()) as { minutes: unknown } | undefined)
+      : undefined;
+  if (!row) throw new NotFoundError(to ?? object.name, choice);
+  return Number(row.minutes);
+}
+
+/** How long a shift lasts, in seconds, from its own times; null when it has none. */
+export function lastsOf(
+  object: ObjectDefinition,
+  values: Record<string, unknown> | null,
+): number | null {
+  const def = object.staffed;
+  const starts = def && values ? instantSeconds(values[def.starts]) : null;
+  const ends = def && values ? instantSeconds(values[def.ends]) : null;
+  return starts !== null && ends !== null && ends > starts ? ends - starts : null;
+}
+
+/**
+ * Refuses a new shift naming a length that is not its kind's (`open.length.choice`, ADR 2120), for
+ * every writer: how long it lasts, what it costs and how many uses it spends are read from it.
+ */
+export async function assertLengthOfKind(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  values: Record<string, unknown>,
+): Promise<void> {
+  const def = object.staffed;
+  const by = def?.open?.length.choice?.by;
+  const choice = by ? text(values[by]) : null;
+  if (!def?.open || !choice) return;
+  await chosenMinutes(ctx, object, def.open, text(values[def.kind]) ?? "", choice);
+}
+
 /** The kind record's facts, read once, org-wide (the caller's reach to it is the operation's). */
 async function kindFacts(
   ctx: HandlerContext,
   object: ObjectDefinition,
   open: StaffedOpenDefinition,
   kind: string,
+  choice?: string | null,
 ): Promise<KindFacts | null> {
   const def = object.staffed;
   const kindName = kindObjectOf(object);
@@ -188,7 +253,9 @@ async function kindFacts(
     .where("id", "=", kind)
     .executeTakeFirst()) as Record<string, unknown> | undefined;
   if (!row) return null;
-  const minutes = Number(row.length);
+  const minutes = choice
+    ? await chosenMinutes(ctx, object, open, kind, choice)
+    : Number(row.length);
   const step = Math.trunc(Number(row.step));
   return {
     length: Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes * 60) : 0,
@@ -243,6 +310,49 @@ async function providersOf(
   return rows.filter((r) => !seen.has(r.account) && seen.add(r.account));
 }
 
+/**
+ * Whose word a booked shift's times are when no person of the business wrote them (ADR 0590, as
+ * amended for stage 152): its end is its start and the kind's length, and a customer's start is one
+ * the host offered for that length (`assertOnFreeTime` refuses any other). Both stand as the length
+ * does, so a confirmation that names them is routine. One moved from another lasts as long as that
+ * one, and stands as its end does. An end that is neither is whoever wrote it's.
+ */
+export async function openShiftSources(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  values: Record<string, unknown>,
+  by: Mover,
+): Promise<Record<string, MarkSource[]>> {
+  const def = object.staffed;
+  const open = def?.open;
+  const kindObject = kindObjectOf(object);
+  const kind = def ? text(values[def.kind]) : null;
+  if (!def || !open || !kindObject || !kind) return {};
+  const spec = open.length.choice;
+  const choice = spec ? text(values[spec.by]) : null;
+  const facts = await kindFacts(ctx, object, open, kind, choice);
+  const starts = instantSeconds(values[def.starts]);
+  const ends = instantSeconds(values[def.ends]);
+  if (!facts || starts === null || ends === null) return {};
+  const of = (source: MarkSource) => ({
+    [def.ends]: [source],
+    ...(by === "customer" && open.customer ? { [def.starts]: [source] } : {}),
+  });
+  if (ends - starts !== facts.length) {
+    const kept = await keptByMove(ctx, object, values);
+    const from = text(values[spenderOf(object)?.movedFrom?.field ?? ""]);
+    if (!kept || !from || lastsOf(object, kept) !== ends - starts) return {};
+    return of({ object: object.name, id: from, field: def.ends, value: kept[def.ends] });
+  }
+  const lengths = spec ? object.fields.find((f) => f.name === spec.by)?.options?.to : undefined;
+  const value = facts.length / 60;
+  const source: MarkSource =
+    spec && choice && lengths
+      ? { object: lengths, id: choice, field: spec.field, value }
+      : { object: kindObject, id: kind, field: kindLocal(open.length) ?? "", value };
+  return of(source);
+}
+
 /** The org's local midnight starting `date`, unix seconds. */
 const midnight = (date: string, zone: string) =>
   wallClockToInstant(wallClockOf(date, 0), zone) / 1000;
@@ -270,9 +380,10 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
   const kindObject = kindObjectOf(object);
   const table = objectTableOf(object.name);
   if (!def || !open || !kindObject || !table) return [];
-  const facts = await kindFacts(ctx, object, open, query.kind);
+  const facts = await kindFacts(ctx, object, open, query.kind, query.seconds ? null : query.length);
   if (!facts) throw new NotFoundError(kindObject, query.kind);
-  const { length, step } = facts;
+  const length = query.seconds || facts.length;
+  const { step } = facts;
   if (!length) return [];
   const now = Math.floor(Date.parse(ctx.now) / 1000);
   // Never a time that has started.
@@ -535,6 +646,7 @@ function asksCheck(
     def.starts,
     def.ends,
     def.kind,
+    def.open.length.choice?.by,
     def.open.client,
     object.occupies?.thing,
   ].every(same);
@@ -573,6 +685,9 @@ export async function assertOnFreeTime(
   const [time] = await freeTimes(ctx, {
     object,
     kind,
+    length: open.length.choice ? text(after[open.length.choice.by]) : null,
+    // Moved from another: as long as that one was booked for (ADR 2120, as amended).
+    seconds: before === null ? lastsOf(object, await keptByMove(ctx, object, after)) : null,
     from: starts,
     to: starts + 1,
     providers: [who],

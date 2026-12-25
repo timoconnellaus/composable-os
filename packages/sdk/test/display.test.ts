@@ -7,6 +7,8 @@ import {
   currencyDigits,
   dateIn,
   END_OF_DAY,
+  eachWords,
+  everyWords,
   formatClock,
   formatClockValue,
   formatDay,
@@ -16,12 +18,43 @@ import {
   formatMinuteOfDay,
   formatMinutes,
   formatMonth,
+  formatRate,
   missingWords,
   momentAt,
   plural,
+  priceWords,
   sameWallClock,
   weekOf,
+  weeksWorth,
 } from "../src/display.ts";
+
+describe("a price paid again and again", () => {
+  const every = (interval: "week" | "month" | "year", count = 1) => ({ interval, count });
+
+  it("says how often in the words a person uses", () => {
+    expect(everyWords(every("week"))).toBe("a week");
+    expect(everyWords(every("week", 2))).toBe("every 2 weeks");
+    expect(everyWords(every("month", 3))).toBe("every 3 months");
+    expect(everyWords(null)).toBe("once");
+    expect(eachWords(every("month"))).toBe("each month");
+    expect(eachWords(every("week", 2))).toBe("every 2 weeks");
+  });
+
+  it("drops the cents of a whole price and keeps them where there are some", () => {
+    expect(formatRate(64, "AUD")).toBe("$64");
+    expect(formatRate(64.5, "AUD")).toBe("$64.50");
+    expect(formatRate(1200, "JPY")).toBe("¥1,200");
+    expect(priceWords(64, "AUD", every("week", 2))).toBe("$64 every 2 weeks");
+    expect(priceWords(420, "AUD", null)).toBe("$420 once");
+  });
+
+  it("works out a week's worth, to the cent", () => {
+    expect(weeksWorth(64, every("week", 2), "AUD")).toBe(32);
+    expect(weeksWorth(89, every("month"), "AUD")).toBe(20.47);
+    expect(weeksWorth(1040, every("year"), "AUD")).toBe(19.93);
+    expect(weeksWorth(0, every("month"), "AUD")).toBe(0);
+  });
+});
 
 describe("money", () => {
   it("is $99.00: the symbol, the currency's own decimals, and no code", () => {

@@ -130,12 +130,16 @@ const INTERNAL_KIND = { tag: "email.internal", label: "Send email to colleagues"
 
 /**
  * Sends that may wait for approval at once, per sender: callers' (and the host's routine and orders
- * mail) together, and the host's own independent mail (an agreement's copy, a sign-in code) apart,
- * so callers' sends can never crowd those out.
+ * mail) together, and the host's own independent mail (an agreement's copy, a sign-in code, a gift
+ * card) apart, so callers' sends can never crowd those out.
  */
 const MAX_PENDING_SENDS = 500;
 const MAX_PENDING_HOST_SENDS = 100;
-const INDEPENDENT_CLASSES: ReadonlySet<QueueClass> = new Set(["agreements", "sign-in"]);
+const INDEPENDENT_CLASSES: ReadonlySet<QueueClass> = new Set([
+  "agreements",
+  "sign-in",
+  "gift-cards",
+]);
 
 /** How many sent and rejected emails `listSent()` remembers, and returns at most. */
 const HISTORY_LIMIT = 200;

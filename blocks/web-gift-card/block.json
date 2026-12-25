@@ -1,0 +1,26 @@
+{
+  "name": "web-gift-card",
+  "pack": null,
+  "skin": "web",
+  "operations": [
+    "giftCard.forSale",
+    "giftCard.buy",
+    "order.toPay",
+    "order.applyGiftCard",
+    "order.removeGiftCard",
+    "order.checkout"
+  ],
+  "files": ["gift-card.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-radio-group",
+    "ui-textarea",
+    "web-pay"
+  ],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

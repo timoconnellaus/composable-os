@@ -89,7 +89,8 @@ describe("a tick box as a condition (stage 102)", () => {
     const said = (m: ReturnType<typeof kinds>) =>
       validateManifest(m).issues.map((issue) => `${issue.path}: ${issue.message}`);
     expect(said(kinds())).toEqual([]);
-    const wrong = "public.when.is names a boolean field of kind, with no via and no in";
+    const wrong =
+      "public.when.is names a boolean field of kind, or of the record via points to, with no in";
     expect(
       said(kinds({ public: { read: ["name"], when: { field: "range", is: false } } })),
     ).toEqual([`objects.kind.public.when: ${wrong}`]);

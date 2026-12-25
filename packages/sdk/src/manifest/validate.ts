@@ -2,6 +2,7 @@
 // model can act on. Part of the extension manifest (`../manifest.ts`).
 
 import { MUST_READ_SCHEMA } from "../acknowledge.ts";
+import { checkObjectAges } from "../ages.ts";
 import { checkObjectAgreements, checkObjectHealthNotes } from "../agreements.ts";
 import { checkObjectAllowance } from "../allowance.ts";
 import { checkArchetypeMark } from "../archetypes/mark.ts";
@@ -26,9 +27,12 @@ import { checkDocumentRules } from "../document-rules.ts";
 import type { FieldTypeName } from "../field-types.ts";
 import { checkFileFields } from "../file-fields.ts";
 import { checkFormula, type FormulaFieldRef } from "../formula/compile.ts";
+import { checkObjectGives } from "../gives.ts";
 import { checkObjectIntake } from "../intake.ts";
 import { journeySignalIssues } from "../journey-signals.ts";
+import { checkObjectKeepsHours } from "../keeps-hours.ts";
 import { checkLayouts } from "../layouts.ts";
+import { checkObjectLimits } from "../limits.ts";
 import { checkObjectLocated } from "../located.ts";
 import { measureIssues } from "../measures.ts";
 import { messageBlankIssues } from "../message-blanks.ts";
@@ -37,6 +41,7 @@ import { checkRoleMine } from "../mine.ts";
 import { checkObjectOccupies } from "../occupies.ts";
 import { checkObjectParties } from "../parties.ts";
 import { declaredPath, mergeParts, partIssues } from "../parts.ts";
+import { checkObjectPersonRules } from "../person-rules.ts";
 import { checkObjectQuoted } from "../quoted.ts";
 import { checkRecordPage } from "../record-page.ts";
 import { checkObjectRecurring } from "../recurring.ts";
@@ -611,10 +616,13 @@ function validateWhole(
     checkObjectAllowance(m, name, object, contract);
     checkObjectDiscount(m, name, object, contract);
     checkObjectAgreements(m, name, object, contract);
+    checkObjectAges(m, name, object, contract);
     checkObjectHealthNotes(m, name, object, contract);
+    checkObjectPersonRules(m, name, object, contract);
     checkObjectStates(m, name, object, contract);
     checkObjectClaims(m, name, object, contract);
     checkObjectUnique(m, name, object, contract);
+    checkObjectLimits(m, name, object, contract);
     checkObjectRecurring(m, name, object, contract);
     checkObjectStaffed(m, name, object, contract);
     checkObjectWorkedOn(m, name, object, contract);
@@ -622,8 +630,10 @@ function validateWhole(
     checkObjectQuoted(m, name, object, contract);
     checkObjectTeam(m, name, object, contract);
     checkObjectOccupies(m, name, object, contract);
+    checkObjectKeepsHours(m, name, object, contract);
     checkObjectLocated(m, name, object, contract);
     checkObjectCalendarEntry(m, name, object, contract);
+    checkObjectGives(m, name, object, contract);
     checkObjectIntake(m, name, object, contract);
     checkObjectChecklists(m, name, object, contract);
     object.requireOneOf?.forEach((group, i) => {
@@ -730,65 +740,60 @@ function validateWhole(
     }
   }
 
-  // What the public may read (ADR 0438): fields of the object's own, and a condition on a
-  // state of the record or of one record of this extension it points to.
-  // What every signed-in customer may read (ADR 0447) has the same shape and the same checks.
-  const readDeclarations = Object.entries(m.objects).flatMap(([name, object]) =>
-    (["public", "signedIn"] as const).flatMap((key) => {
-      const declared = object[key];
-      return declared ? [{ name, object, key, p: declared }] : [];
-    }),
-  );
-  for (const { name, object, key, p } of readDeclarations) {
-    const path = `objects.${name}.${key}`;
-    // A publishable object with an author (ADR 0810) declares both: the author reads the working
-    // copy, the public the published version.
-    if (key === "public" && object.customer && !object.publishable) {
-      contract(path, "An object declares customer or public, not both");
-    }
-    if (key === "signedIn" && object.public) {
-      contract(
-        path,
-        "An object declares public or signedIn, not both: the public's is read by customers too",
-      );
-    }
-    if (new Set(p.read).size !== p.read.length)
-      contract(`${path}.read`, `${key}.read lists a field twice`);
-    for (const fieldName of p.read) {
-      const hostField =
-        key === "public" &&
-        object.publishable !== undefined &&
-        (fieldName === "publishedAt" || fieldName === "publishedVersion");
-      if (!object.fields[fieldName] && !hostField) {
-        contract(
-          `${path}.read`,
-          `${key}.read lists "${fieldName}", which is not a field of ${name}`,
-        );
-      }
-    }
-    if (key === "signedIn" && object.customer) {
-      // Shared records are read with the fields a customer reads of their own, and no other.
-      for (const fieldName of p.read) {
-        if (!object.customer.read.includes(fieldName)) {
-          contract(
-            `${path}.read`,
-            `signedIn.read lists "${fieldName}", which customer.read does not: a shared record shows no more than one's own`,
-          );
-        }
-      }
-    }
-    if (!p.when) continue;
+  // The conditions of a `when` (ADRs 0438, 0689 and 2072), declared at `path` under `key`.
+  function checkWhen(
+    name: string,
+    object: ExtensionManifest["objects"][string],
+    key: "public" | "signedIn" | "customer.guardians",
+    path: string,
+    declared: NonNullable<NonNullable<typeof object.signedIn>["when"]>,
+  ) {
     // One condition, or a list of them that must all hold (ADR 0689).
-    const list = Array.isArray(p.when);
-    whenConditions(p.when).forEach((when, i) => {
+    const list = Array.isArray(declared);
+    whenConditions(declared).forEach((when, i) => {
       const at = list ? `${path}.when.${i}` : `${path}.when`;
+      if (when.visitorsOnly !== undefined && key !== "public") {
+        contract(`${at}.visitorsOnly`, "visitorsOnly is the public's: signedIn has no visitors");
+      }
+      if (when.setting !== undefined) {
+        // A setting of this extension, picked from its options (ADR 2140).
+        const setting = Object.hasOwn(m.settings ?? {}, when.setting)
+          ? m.settings?.[when.setting]
+          : undefined;
+        if (when.via !== undefined || when.field !== undefined || when.is !== undefined) {
+          contract(at, `${key}.when.setting stands with its values (in) alone`);
+        }
+        if (setting?.type !== "select" || !when.in) {
+          contract(`${at}.setting`, `${key}.when.setting must name a select setting, with in`);
+          return;
+        }
+        const values = new Set(
+          (setting.options ?? []).map((o) => (typeof o === "string" ? o : o.value)),
+        );
+        for (const value of when.in) {
+          if (!values.has(value)) {
+            contract(`${at}.in`, `"${value}" is not an option of the setting ${when.setting}`);
+          }
+        }
+        return;
+      }
       let target = object;
       let targetName = name;
       if (when.is !== undefined) {
-        // A tick box of the record itself: ticked, or not (empty included).
-        const box = when.field === undefined ? undefined : object.fields[when.field];
-        if (when.via !== undefined || when.in !== undefined || box?.type !== "boolean") {
-          contract(at, `${key}.when.is names a boolean field of ${name}, with no via and no in`);
+        // A tick box of the record itself, or (ADR 2140) of the one a relation points to:
+        // ticked, or not (empty included).
+        const via = when.via === undefined ? undefined : object.fields[when.via];
+        const local =
+          via?.type === "relation" && !via.many && via.to?.startsWith(`${m.id}.`)
+            ? via.to.slice(m.id.length + 1)
+            : null;
+        const on = when.via === undefined ? object : local ? m.objects[local] : undefined;
+        const box = when.field === undefined ? undefined : on?.fields[when.field];
+        if (when.in !== undefined || box?.type !== "boolean") {
+          contract(
+            at,
+            `${key}.when.is names a boolean field of ${name}, or of the record via points to, with no in`,
+          );
         }
         return;
       }
@@ -849,6 +854,68 @@ function validateWhole(
         }
       }
     });
+  }
+
+  // What the public may read (ADR 0438): fields of the object's own, and a condition on a
+  // state of the record or of one record of this extension it points to.
+  // What every signed-in customer may read (ADR 0447) has the same shape and the same checks.
+  const readDeclarations = Object.entries(m.objects).flatMap(([name, object]) =>
+    (["public", "signedIn"] as const).flatMap((key) => {
+      const declared = object[key];
+      return declared ? [{ name, object, key, p: declared }] : [];
+    }),
+  );
+  for (const { name, object, key, p } of readDeclarations) {
+    const path = `objects.${name}.${key}`;
+    // A publishable object with an author (ADR 0810) declares both: the author reads the working
+    // copy, the public the published version.
+    if (key === "public" && object.customer && !object.publishable) {
+      contract(path, "An object declares customer or public, not both");
+    }
+    if (key === "signedIn" && object.public) {
+      contract(
+        path,
+        "An object declares public or signedIn, not both: the public's is read by customers too",
+      );
+    }
+    if (new Set(p.read).size !== p.read.length)
+      contract(`${path}.read`, `${key}.read lists a field twice`);
+    for (const fieldName of p.read) {
+      const hostField =
+        key === "public" &&
+        object.publishable !== undefined &&
+        (fieldName === "publishedAt" || fieldName === "publishedVersion");
+      if (!object.fields[fieldName] && !hostField) {
+        contract(
+          `${path}.read`,
+          `${key}.read lists "${fieldName}", which is not a field of ${name}`,
+        );
+      }
+    }
+    if (key === "signedIn" && object.customer) {
+      // Shared records are read with the fields a customer reads of their own, and no other.
+      for (const fieldName of p.read) {
+        if (!object.customer.read.includes(fieldName)) {
+          contract(
+            `${path}.read`,
+            `signedIn.read lists "${fieldName}", which customer.read does not: a shared record shows no more than one's own`,
+          );
+        }
+      }
+    }
+    if (p.when) checkWhen(name, object, key, path, p.when);
+  }
+  for (const [name, object] of Object.entries(m.objects)) {
+    const guardians = object.customer?.guardians;
+    if (!guardians?.when) continue;
+    const path = `objects.${name}.customer.guardians`;
+    checkWhen(name, object, "customer.guardians", path, guardians.when);
+    if (guardians.write) {
+      contract(
+        `${path}.when`,
+        "guardians.when limits what a guardian reads: it is not declared with write",
+      );
+    }
   }
 
   // Versions (ADR 0446): the content a version keeps is fields of the object's own that a person
