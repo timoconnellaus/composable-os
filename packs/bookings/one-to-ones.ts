@@ -1,0 +1,1047 @@
+// One to ones a member books (stage 49 step 6, stage 152; ADRs 2120 to 2123): the tools behind the
+// phone's and the website's screens, a coach's own day and the gym's set-up screen. They become
+// operations x.bookings.<tool>, as those in tools.ts do, and hold no rule: who gives a service, when
+// a coach is free, how far ahead it is booked, what pays, how many sessions it uses, until when a
+// cancel or a move is free and who may owe are all the host's (index.ts). A tool asks, and reports
+// what the host answered.
+//
+// A refusal the host makes that these do not know (an age, a membership on hold, a rule a later
+// stage adds) goes back with the host's own code and sentence.
+import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
+import { byIds, detailsOf, familyOf, flag, num, text } from "./tools.ts";
+
+export const APPOINTMENT = "bookings.appointment";
+export const SERVICE = "bookings.service";
+export const LENGTH = "bookings.servicelength";
+export const EXTRA = "bookings.serviceextra";
+export const STAFF_MEMBER = "bookings.staffmember";
+export const ROOM = "bookings.room";
+export const MINUTE = 60_000;
+export const DAY = 86_400_000;
+/** The furthest one read of free times looks (the host's own limit is 31). */
+export const LOOK_DAYS = 28;
+/** How many people free at one time are tried when anyone will do. */
+const TRY_MOST = 5;
+
+export type Ctx = ExtensionContext;
+
+export interface RecordShape {
+  id: string;
+  title?: string | null;
+  values: Record<string, unknown>;
+}
+export interface ListShape {
+  items: RecordShape[];
+  nextCursor?: string | null;
+  currency?: string | null;
+}
+export interface FreeShape {
+  zone: string;
+  times: {
+    startsAt: string;
+    endsAt: string;
+    providers: string[];
+    room: string | null;
+    until?: string | null;
+  }[];
+}
+export interface OptionsShape {
+  uses: number;
+  items: {
+    object: string;
+    id: string;
+    title: string | null;
+    reason: string | null;
+    left: number | null;
+    until: string | null;
+  }[];
+}
+
+export const id = z.string().min(1).max(64);
+export const instant = z.string().datetime();
+const personIn = id.optional().describe("A child of theirs (see family); left out, themselves");
+const lengthIn = id
+  .optional()
+  .describe("Which of its other lengths (lengths[].id); left out, its first length");
+
+export const money = z.number().nullable();
+const currency = z
+  .string()
+  .nullable()
+  .describe("The currency prices are in (ISO 4217); null until the business has set it");
+
+const lengthOut = z.object({
+  id: z.string().nullable().describe("Pass it as lengthId; null is the first length"),
+  minutes: z.number(),
+  price: money.describe("Paid on its own, in the major unit of `currency`; null: not sold alone"),
+  uses: z.number().describe("How many sessions of a pass or membership it uses"),
+});
+type LengthOut = z.infer<typeof lengthOut>;
+
+const picture = z
+  .object({ media: z.string() })
+  .passthrough()
+  .nullable()
+  .describe("Its photo, as the host gives it");
+
+export const lengthsOf = (service: Record<string, unknown>, others: RecordShape[]): LengthOut[] =>
+  [
+    {
+      id: null,
+      minutes: num(service.length) ?? 0,
+      price: num(service.price),
+      uses: num(service.uses) ?? 1,
+    },
+    ...others.map((l) => ({
+      id: l.id,
+      minutes: num(l.values.minutes) ?? 0,
+      price: num(l.values.price),
+      uses: num(l.values.uses) ?? 1,
+    })),
+  ].sort((a, b) => a.minutes - b.minutes);
+
+/** Whether it may be booked now and paid for when they come, as the service says (`owable`). */
+export const paysThere = (service: Record<string, unknown>) =>
+  flag(service.payThere) && text(service.whoBooks) !== "members";
+
+/** Every record of `object` with `field` among `ids`, through a read the caller may use. */
+export async function allWith(
+  ctx: Ctx,
+  operation: "public.list" | "record.list",
+  object: string,
+  field: string,
+  ids: readonly string[],
+): Promise<RecordShape[]> {
+  if (!ids.length) return [];
+  const found = await ctx.ops.call<ListShape>(operation, {
+    object,
+    filter: { field, op: "in", value: [...ids] },
+    limit: 200,
+  });
+  return found.items;
+}
+
+// --- What is offered -------------------------------------------------------------------------------
+
+const serviceOut = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string().nullable(),
+  photo: picture,
+  video: z.boolean().describe("Held over a video call"),
+  membersOnly: z.boolean().describe("Only a pass or membership that covers it pays"),
+  payThere: z.boolean().describe("Can be booked now and paid for at the business"),
+  lengths: z.array(lengthOut).describe("Shortest first"),
+});
+
+export const oneToOnes = defineTool({
+  description:
+    "The one to ones a customer can book themselves (personal training, an assessment, a massage): " +
+    "each with its words, photo, lengths and prices, whether it is by video and whether it can be " +
+    "paid for at the business. Only those a person has opened to customers. Who gives one, and " +
+    "when, is oneToOneTimes. Read-only.",
+  input: z.object({}),
+  output: z.object({ currency, services: z.array(serviceOut) }),
+  risk: "read",
+  audiences: ["customer", "public"],
+  async handler(_input, ctx) {
+    const services = await ctx.ops.call<ListShape>("public.list", {
+      object: SERVICE,
+      sort: { field: "title", direction: "asc" },
+      limit: 100,
+    });
+    const others = await allWith(
+      ctx,
+      "public.list",
+      LENGTH,
+      "service",
+      services.items.map((s) => s.id),
+    );
+    return {
+      currency: services.currency ?? null,
+      services: services.items.map((s) => ({
+        id: s.id,
+        title: text(s.values.title) ?? "",
+        description: text(s.values.description),
+        photo: (s.values.photo as z.infer<typeof picture> | undefined) ?? null,
+        video: flag(s.values.video),
+        membersOnly: text(s.values.whoBooks) === "members",
+        payThere: paysThere(s.values),
+        lengths: lengthsOf(
+          s.values,
+          others.filter((l) => text(l.values.service) === s.id),
+        ),
+      })),
+    };
+  },
+});
+
+// --- Free times ------------------------------------------------------------------------------------
+
+/** The local date of an instant in a zone, YYYY-MM-DD. */
+export const dateOf = (at: string, zone: string) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(at));
+
+const staffOut = z.object({
+  id: z.string(),
+  name: z.string().nullable(),
+  photo: z.string().nullable(),
+  extra: z.number().describe("On top of the price with them, in the major unit; 0 for none"),
+});
+
+export const timeOut = z.object({
+  startsAt: z.string(),
+  endsAt: z.string(),
+  staffMemberIds: z.array(z.string()).describe("Who is free then"),
+});
+
+/** What each member of staff costs on top of a service's price. */
+export async function extrasOf(
+  ctx: Ctx,
+  operation: "public.list" | "record.list",
+  serviceId: string,
+): Promise<Map<string, number>> {
+  const found = await allWith(ctx, operation, EXTRA, "service", [serviceId]);
+  return new Map(
+    found.map((e) => [text(e.values.staffMember) ?? "", num(e.values.extra) ?? 0] as const),
+  );
+}
+
+export const oneToOneTimes = defineTool({
+  description:
+    "When a one to one can be booked: its free start times for the next 28 days (or from a time), " +
+    "by day in the business's time zone, each with who is free, and who gives it with what they " +
+    "cost on top. The host works them out from open hours, time off, everything else each " +
+    "person is on, rooms and closures, for the length chosen; nothing outside the booking window " +
+    "and nothing over the customer's own. Days without a time are left out, so the first day " +
+    "after one asked for is the next that has one. Read-only.",
+  input: z.object({
+    serviceId: id,
+    lengthId: lengthIn,
+    staffMemberId: id.optional().describe("Only this person's; left out, anyone's"),
+    from: instant.optional().describe("From this time (ISO 8601). Default: now"),
+    personId: personIn,
+  }),
+  output: z.object({
+    timeZone: z.string(),
+    staffMembers: z.array(staffOut).describe("Who has a time, by name"),
+    days: z.array(z.object({ date: z.string(), times: z.array(timeOut) })),
+  }),
+  risk: "read",
+  audiences: ["customer", "public"],
+  async handler(input, ctx) {
+    const from = input.from ? Date.parse(input.from) : Date.now();
+    const free = await ctx.ops.call<FreeShape>("staffing.free", {
+      object: APPOINTMENT,
+      kind: input.serviceId,
+      ...(input.lengthId ? { length: input.lengthId } : {}),
+      ...(input.staffMemberId ? { providers: [input.staffMemberId] } : {}),
+      ...(input.personId ? { client: input.personId } : {}),
+      from: new Date(from).toISOString(),
+      to: new Date(from + LOOK_DAYS * DAY).toISOString(),
+    });
+    const ids = [...new Set(free.times.flatMap((t) => t.providers))];
+    const [staff, extras] = await Promise.all([
+      byIds(ctx, "public.list", STAFF_MEMBER, ids),
+      extrasOf(ctx, "public.list", input.serviceId),
+    ]);
+    const days = new Map<string, z.infer<typeof timeOut>[]>();
+    for (const t of free.times) {
+      const date = dateOf(t.startsAt, free.zone);
+      const times = days.get(date) ?? [];
+      times.push({ startsAt: t.startsAt, endsAt: t.endsAt, staffMemberIds: t.providers });
+      days.set(date, times);
+    }
+    return {
+      timeZone: free.zone,
+      staffMembers: ids
+        .map((staffId) => ({
+          id: staffId,
+          name: text(staff.get(staffId)?.name),
+          photo: text(staff.get(staffId)?.photo),
+          extra: extras.get(staffId) ?? 0,
+        }))
+        .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "")),
+      days: [...days].map(([date, times]) => ({ date, times })),
+    };
+  },
+});
+
+// --- Refusals --------------------------------------------------------------------------------------
+
+export const refused = z.object({
+  result: z.literal("refused"),
+  reason: z
+    .enum([
+      "taken",
+      "nobody_free",
+      "not_open",
+      "closed",
+      "not_offered",
+      "nothing_pays",
+      "price_changed",
+      "too_late",
+      "late_now",
+      "not_booked",
+      "same_time",
+      "not_found",
+      "not_started",
+      "not_today",
+      "changed",
+      "other",
+    ])
+    .describe(
+      "taken: someone else has that time now; `times` are what is left that day. nobody_free: " +
+        "nobody who gives it is free then. not_open, closed: outside when it may be booked. " +
+        "nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs " +
+        "something else now. too_late: past when it is free to cancel or move, or started. " +
+        "late_now: a cancel they were told was free is late now. other: another of the " +
+        "business's rules, in `code` and `message` as the host gave them.",
+    ),
+  message: z.string().describe("What to do next, in words the person can be shown"),
+  code: z.string().nullable().describe("The host's own code for the rule"),
+  detail: z.string().nullable(),
+  times: z.array(timeOut).describe("With taken: the times left that day"),
+});
+export type Refused = z.infer<typeof refused>;
+
+export const no = (
+  reason: Refused["reason"],
+  message: string,
+  extra: { code?: string | null; detail?: string | null; times?: Refused["times"] } = {},
+): Refused => ({
+  result: "refused",
+  reason,
+  message,
+  code: extra.code ?? null,
+  detail: extra.detail ?? null,
+  times: extra.times ?? [],
+});
+
+/** Whether the host refused because the time is gone: taken, or never free. */
+const TAKEN = new Set(["not_free_time", "double_booked", "room_taken", "client_busy"]);
+
+/** A host refusal as the person can be told it; anything that is not one is thrown. */
+export function refusalOf(error: unknown, what: "book" | "move" | "cancel" | "mark"): Refused {
+  if (!(error instanceof OpsCallError)) throw error;
+  const details = detailsOf(error);
+  const code = typeof details.rule === "string" ? details.rule : null;
+  // What must be agreed first goes back as it is, for the app to show (stage 44, ADR 0644).
+  if (code === "agreements_due" || code === "agreements_changed") throw error;
+  if (error.code === "not_found") {
+    return details.object === "person"
+      ? no("not_found", "You cannot book for that person.", { code })
+      : no("not_found", "That is not there any more. Go back and look again.", { code });
+  }
+  if (code && TAKEN.has(code)) {
+    return no("taken", "That time has just been taken. Pick another.", { code });
+  }
+  if (code === "role_today") {
+    return no("not_today", "You can mark a session on its own day. Ask at the desk.", { code });
+  }
+  if (code === "state_window_not_open") {
+    return what === "mark"
+      ? no("not_started", "It can be marked once it has started.", { code })
+      : no("not_open", "That day is not open for booking yet. Pick a closer one.", { code });
+  }
+  if (code === "state_window_closed" || code === "state_window_unknown") {
+    if (what === "book") {
+      return no("closed", "It is too late to book that time. Pick a later one.", { code });
+    }
+    return no(
+      "too_late",
+      what === "move"
+        ? "It is too late to move it. Call the {term:business} if you cannot come."
+        : what === "mark"
+          ? "It is too late to change it here. Ask at the desk."
+          : "It is too late to cancel it. Call the {term:business} if you cannot come.",
+      { code },
+    );
+  }
+  if (code === "state_request_refused") {
+    return no("too_late", "It can no longer be cancelled. Call the {term:business}.", { code });
+  }
+  if (code === "state_closed" || code === "state_staff_only") {
+    return no("not_offered", "This is not open for booking now. Ask at the desk.", { code });
+  }
+  if (code === "allowance") {
+    const reason = text(details.reason);
+    if (reason === "not_owed") {
+      return no("nothing_pays", "This one cannot be paid for when you come. Pick a pass.", {
+        code,
+        detail: reason,
+      });
+    }
+    return no(
+      "nothing_pays",
+      reason === "no_uses_left"
+        ? "There are not enough sessions left on it for this one. Pick another way to pay."
+        : "Nothing you have covers this one. Ask at the desk for a pass that does.",
+      { code, detail: reason },
+    );
+  }
+  if (
+    code === "state_final" ||
+    code === "state_move_not_declared" ||
+    (!code && error.code === "conflict")
+  ) {
+    return no("changed", "It has changed since you opened it. Go back and look again.", { code });
+  }
+  // A rule these screens do not know: the host's own words, which say what to do next.
+  if (error.code === "conflict" || error.code === "invalid_input" || error.code === "forbidden") {
+    return no("other", error.message, { code, detail: text(details.reason) });
+  }
+  throw error;
+}
+
+/** The times left on the local day of `startsAt`, for someone who has just missed one. */
+async function leftThatDay(
+  ctx: Ctx,
+  ask: { serviceId: string; lengthId: string | null; staffMemberId: string | null },
+  startsAt: string,
+  client: string | null,
+): Promise<Refused["times"]> {
+  const at = Date.parse(startsAt);
+  const free = await ctx.ops
+    .call<FreeShape>("staffing.free", {
+      object: APPOINTMENT,
+      kind: ask.serviceId,
+      ...(ask.lengthId ? { length: ask.lengthId } : {}),
+      ...(ask.staffMemberId ? { providers: [ask.staffMemberId] } : {}),
+      ...(client ? { client } : {}),
+      from: new Date(Math.max(at - DAY, Date.now())).toISOString(),
+      to: new Date(at + DAY).toISOString(),
+    })
+    .catch(() => null);
+  if (!free) return [];
+  const day = dateOf(startsAt, free.zone);
+  return free.times
+    .filter((t) => dateOf(t.startsAt, free.zone) === day)
+    .map((t) => ({ startsAt: t.startsAt, endsAt: t.endsAt, staffMemberIds: t.providers }));
+}
+
+// --- Check and book --------------------------------------------------------------------------------
+
+/** A service a caller outside the business may book, and the length they chose. */
+async function chosen(ctx: Ctx, serviceId: string, lengthId: string | undefined) {
+  const [service, length] = await Promise.all([
+    ctx.ops.call<RecordShape & { currency?: string | null }>("public.get", {
+      object: SERVICE,
+      id: serviceId,
+    }),
+    lengthId
+      ? ctx.ops.call<RecordShape>("public.get", { object: LENGTH, id: lengthId })
+      : Promise.resolve(null),
+  ]);
+  const lengths = lengthsOf(service.values, length ? [length] : []);
+  const one = lengths.find((l) => l.id === (lengthId ?? null)) as LengthOut;
+  return { service, length: one };
+}
+
+/** What one costs paid for on its own, with who gives it; null when it is not sold alone. */
+export const costOf = (length: LengthOut, extra: number) =>
+  length.price === null ? null : length.price + extra;
+
+export const oneToOneCheck = defineTool({
+  description:
+    "What a customer is shown before they book a one to one: what they hold that pays for it (each " +
+    "pass or membership with how many sessions are left now and after), whether it can be paid " +
+    "for at the business and how much, how many sessions it uses, and until when it can be " +
+    "cancelled or moved for free. The first way to pay is the one the host would use. Nothing " +
+    "is held: another person may still take the time. Read-only.",
+  input: z.object({
+    serviceId: id,
+    lengthId: lengthIn,
+    startsAt: instant,
+    staffMemberId: id.optional().describe("Left out: anyone free then"),
+    personId: personIn,
+  }),
+  output: z.union([
+    z.object({
+      result: z.literal("check"),
+      startsAt: z.string(),
+      endsAt: z.string(),
+      timeZone: z.string(),
+      staffMember: staffOut.nullable(),
+      uses: z.number().describe("How many sessions of a pass or membership it uses"),
+      holders: z.array(
+        z.object({
+          id: z.string().describe("Pass it as holderId"),
+          title: z.string().nullable(),
+          left: z.number().nullable().describe("Sessions left now; null is unlimited"),
+          after: z.number().nullable().describe("Sessions left once this is booked"),
+        }),
+      ),
+      cannot: z
+        .array(z.object({ title: z.string().nullable(), reason: z.string() }))
+        .describe("What they hold that does not pay for it, and why"),
+      there: z
+        .object({ amount: z.number() })
+        .nullable()
+        .describe("Paid for at the business, and how much; null when it cannot be"),
+      currency,
+      freeUntil: z
+        .string()
+        .nullable()
+        .describe("Until when cancelling or moving it is free; null: never free"),
+    }),
+    refused,
+  ]),
+  risk: "read",
+  audiences: ["customer"],
+  async handler(input, ctx) {
+    try {
+      const { service, length } = await chosen(ctx, input.serviceId, input.lengthId);
+      const at = Date.parse(input.startsAt);
+      const free = await ctx.ops.call<FreeShape>("staffing.free", {
+        object: APPOINTMENT,
+        kind: input.serviceId,
+        ...(input.lengthId ? { length: input.lengthId } : {}),
+        ...(input.staffMemberId ? { providers: [input.staffMemberId] } : {}),
+        ...(input.personId ? { client: input.personId } : {}),
+        from: new Date(at).toISOString(),
+        to: new Date(at + MINUTE).toISOString(),
+        until: "cancel",
+      });
+      const slot = free.times.find((t) => Date.parse(t.startsAt) === at);
+      const staffMemberId = slot?.providers[0] ?? null;
+      if (!slot || !staffMemberId) {
+        return no("taken", "That time has just been taken. Pick another.", {
+          times: await leftThatDay(
+            ctx,
+            {
+              serviceId: input.serviceId,
+              lengthId: input.lengthId ?? null,
+              staffMemberId: input.staffMemberId ?? null,
+            },
+            input.startsAt,
+            input.personId ?? null,
+          ),
+        });
+      }
+      const [options, staff, extras] = await Promise.all([
+        ctx.ops.call<OptionsShape>("allowance.options", {
+          object: APPOINTMENT,
+          values: {
+            service: input.serviceId,
+            ...(input.lengthId ? { lengthOption: input.lengthId } : {}),
+            staffMember: staffMemberId,
+            startsAt: slot.startsAt,
+            endsAt: slot.endsAt,
+            timezone: free.zone,
+          },
+          ...(input.personId ? { personId: input.personId } : {}),
+        }),
+        byIds(ctx, "public.list", STAFF_MEMBER, [staffMemberId]),
+        extrasOf(ctx, "public.list", input.serviceId),
+      ]);
+      const extra = extras.get(staffMemberId) ?? 0;
+      const amount = costOf(length, extra);
+      const until = slot.until ?? null;
+      return {
+        result: "check" as const,
+        startsAt: slot.startsAt,
+        endsAt: slot.endsAt,
+        timeZone: free.zone,
+        staffMember: {
+          id: staffMemberId,
+          name: text(staff.get(staffMemberId)?.name),
+          photo: text(staff.get(staffMemberId)?.photo),
+          extra,
+        },
+        uses: options.uses,
+        holders: options.items
+          .filter((o) => o.reason === null)
+          .map((o) => ({
+            id: o.id,
+            title: o.title,
+            left: o.left,
+            after: o.left === null ? null : Math.max(o.left - options.uses, 0),
+          })),
+        cannot: options.items
+          .filter((o) => o.reason !== null)
+          .map((o) => ({ title: o.title, reason: o.reason as string })),
+        there: paysThere(service.values) && amount !== null ? { amount } : null,
+        currency: service.currency ?? null,
+        freeUntil: until !== null && Date.parse(until) > Date.now() ? until : null,
+      };
+    } catch (error) {
+      return refusalOf(error, "book");
+    }
+  },
+});
+
+export const booked = z.object({
+  result: z.literal("booked"),
+  appointmentId: z.string(),
+  staffMember: z.object({ id: z.string(), name: z.string().nullable() }).nullable(),
+  startsAt: z.string(),
+  endsAt: z.string(),
+  timeZone: z.string().nullable(),
+  uses: z.number(),
+  owes: z.number().nullable().describe("What to pay at the business; null when a pass paid"),
+  message: z.string(),
+});
+
+/** A booking just made, as its client is told it. */
+export async function bookedAnswer(
+  ctx: Ctx,
+  made: RecordShape,
+  say: (name: string | null) => string,
+  reads: "public.list" | "record.list" = "public.list",
+): Promise<z.infer<typeof booked>> {
+  const v = made.values;
+  const staffMemberId = text(v.staffMember);
+  const staff = await byIds(ctx, reads, STAFF_MEMBER, [staffMemberId]);
+  const name = text(staff.get(staffMemberId ?? "")?.name);
+  return {
+    result: "booked",
+    appointmentId: made.id,
+    staffMember: staffMemberId ? { id: staffMemberId, name } : null,
+    startsAt: text(v.startsAt) ?? "",
+    endsAt: text(v.endsAt) ?? "",
+    timeZone: text(v.timezone),
+    uses: num(v.uses) ?? 1,
+    owes: flag(v.owes) && !text(v.paidAt) ? num(v.amount) : null,
+    message: say(name),
+  };
+}
+
+export const bookOneToOne = defineTool({
+  description:
+    "Book a one to one for the signed-in customer, or a child the business linked to them " +
+    "(personId): what it is, how long, when, and who with (left out: someone free then). It is " +
+    "paid for by a pass or membership they hold that covers it (holderId, or the one whose " +
+    "session would end first), or, with payThere, at the business when they come, where the " +
+    "business allows that. The host refuses a time that is taken, off shift, away or outside the " +
+    "booking window, and says what is left that day. Of two people booking the same time at " +
+    "once one gets it. No money moves here.",
+  input: z.object({
+    serviceId: id,
+    lengthId: lengthIn,
+    startsAt: instant,
+    staffMemberId: id.optional().describe("Left out: anyone free then"),
+    personId: personIn,
+    holderId: id.optional().describe("A pass or membership of theirs (oneToOneCheck's holders)"),
+    payThere: z.boolean().default(false).describe("Pay at the business when they come"),
+    amount: z
+      .number()
+      .min(0)
+      .optional()
+      .describe("With payThere: what they were told it costs; refused when it has changed"),
+  }),
+  output: z.union([booked, refused]),
+  risk: "write",
+  audiences: ["customer"],
+  customerFields: { [APPOINTMENT]: ["lengthOption", "owes", "amount"] },
+  async handler(input, ctx) {
+    const ask = {
+      serviceId: input.serviceId,
+      lengthId: input.lengthId ?? null,
+      staffMemberId: input.staffMemberId ?? null,
+    };
+    try {
+      const { length } = await chosen(ctx, input.serviceId, input.lengthId);
+      const starts = new Date(input.startsAt).toISOString();
+      const ends = new Date(Date.parse(starts) + length.minutes * MINUTE).toISOString();
+      let staff = input.staffMemberId ? [input.staffMemberId] : [];
+      if (!staff.length) {
+        const free = await ctx.ops.call<FreeShape>("staffing.free", {
+          object: APPOINTMENT,
+          kind: input.serviceId,
+          ...(input.lengthId ? { length: input.lengthId } : {}),
+          ...(input.personId ? { client: input.personId } : {}),
+          from: starts,
+          to: new Date(Date.parse(starts) + MINUTE).toISOString(),
+        });
+        staff = (free.times.find((t) => t.startsAt === starts)?.providers ?? []).slice(0, TRY_MOST);
+      }
+      const extras = input.payThere
+        ? await extrasOf(ctx, "public.list", input.serviceId)
+        : new Map<string, number>();
+      // The first is asked once more at the end: of two people booking at once, the one who missed
+      // the first free room may still have the next.
+      const tries = [...staff, ...staff.slice(0, 1)];
+      for (const [i, staffMemberId] of tries.entries()) {
+        const amount = costOf(length, extras.get(staffMemberId) ?? 0);
+        if (input.payThere && amount === null) {
+          return no("nothing_pays", "This one cannot be paid for when you come. Pick a pass.");
+        }
+        if (input.payThere && input.amount !== undefined && amount !== input.amount) {
+          return no("price_changed", "The price has changed. Check it and book again.");
+        }
+        try {
+          const made = await ctx.ops.call<RecordShape>("my.create", {
+            object: APPOINTMENT,
+            values: {
+              service: input.serviceId,
+              ...(input.lengthId ? { lengthOption: input.lengthId } : {}),
+              staffMember: staffMemberId,
+              startsAt: starts,
+              endsAt: ends,
+              ...(input.payThere
+                ? { owes: true, amount }
+                : input.holderId
+                  ? { holder: input.holderId }
+                  : {}),
+            },
+            ...(input.personId ? { forPersonId: input.personId } : {}),
+          });
+          return await bookedAnswer(ctx, made, (name) =>
+            name ? `Booked with ${name}.` : "Booked.",
+          );
+        } catch (error) {
+          // Just taken: the next who was free then.
+          const rule = detailsOf(error).rule;
+          if (i < tries.length - 1 && typeof rule === "string" && TAKEN.has(rule)) continue;
+          throw error;
+        }
+      }
+      return no("nobody_free", "Nobody is free then any more. Pick another time.", {
+        times: await leftThatDay(ctx, ask, starts, input.personId ?? null),
+      });
+    } catch (error) {
+      const refusal = refusalOf(error, "book");
+      return refusal.reason === "taken"
+        ? {
+            ...refusal,
+            times: await leftThatDay(ctx, ask, input.startsAt, input.personId ?? null),
+          }
+        : refusal;
+    }
+  },
+});
+
+// --- Their own -------------------------------------------------------------------------------------
+
+export const STATES = [
+  "booked",
+  "pending",
+  "unpaid",
+  "cancelled",
+  "late_cancelled",
+  "excused",
+  "attended",
+  "no_show",
+  "cancelled_by_us",
+  "moved",
+  "expired",
+] as const;
+
+const mineOut = z.object({
+  id: z.string(),
+  personId: z.string().nullable(),
+  state: z.enum(STATES).nullable(),
+  serviceId: z.string().nullable(),
+  lengthId: z.string().nullable(),
+  title: z.string().nullable(),
+  minutes: z.number(),
+  startsAt: z.string(),
+  endsAt: z.string(),
+  timeZone: z.string().nullable(),
+  staffMember: z
+    .object({ id: z.string(), name: z.string().nullable(), photo: z.string().nullable() })
+    .nullable(),
+  room: z.string().nullable(),
+  uses: z.number().nullable().describe("Sessions of a pass or membership it used; null: none"),
+  owes: z.number().nullable().describe("Still to pay at the business; null for nothing"),
+  freeUntil: z
+    .string()
+    .nullable()
+    .describe("While booked: until when cancelling or moving it is free; null once it is not"),
+  video: z.boolean(),
+  videoLink: z.string().nullable().describe("Where to meet, for one by video that is booked"),
+});
+
+/** The host's answer to "cancel" now: the state it would enter, and until when. */
+async function cancelNow(ctx: Ctx, appointmentId: string) {
+  const resolved = await ctx.ops.call<{ state: string; until: string | null }>("state.resolve", {
+    object: APPOINTMENT,
+    id: appointmentId,
+    request: "cancel",
+  });
+  return { late: resolved.state === "late_cancelled", until: resolved.until };
+}
+
+export const minutesOf = (v: Record<string, unknown>) =>
+  Math.round((Date.parse(text(v.endsAt) ?? "") - Date.parse(text(v.startsAt) ?? "")) / MINUTE);
+
+export const myOneToOnes = defineTool({
+  description:
+    "The signed-in customer's own one to ones, soonest first (or, with upcoming false, the latest " +
+    "first): what, when, who with, the room, what it used or what is still to pay, until when " +
+    "it can be cancelled or moved for free, and where to meet when it is by video. With " +
+    "personId, a child's the business linked to them. Nobody else's exist here. Read-only.",
+  input: z.object({
+    personId: personIn,
+    appointmentId: id.optional().describe("Only this one"),
+    upcoming: z.boolean().default(true).describe("Only those booked and not over yet"),
+    limit: z.number().int().min(1).max(50).default(30),
+  }),
+  output: z.object({ currency, oneToOnes: z.array(mineOut) }),
+  risk: "read",
+  audiences: ["customer"],
+  async handler(input, ctx) {
+    const whose =
+      input.appointmentId && !input.personId
+        ? null
+        : (input.personId ?? (await familyOf(ctx)).self.personId);
+    const page = await ctx.ops.call<ListShape>("my.list", {
+      object: APPOINTMENT,
+      filter: {
+        and: [
+          ...(whose ? [{ field: "person", op: "eq", value: whose }] : []),
+          ...(input.appointmentId
+            ? [{ field: "id", op: "eq", value: input.appointmentId }]
+            : input.upcoming
+              ? [
+                  { field: "state", op: "eq", value: "booked" },
+                  { field: "endsAt", op: "gte", value: new Date().toISOString() },
+                ]
+              : []),
+        ],
+      },
+      sort: { field: "startsAt", direction: input.upcoming ? "asc" : "desc" },
+      limit: input.limit,
+    });
+    const items = page.items;
+    const [services, staff, rooms, cancels] = await Promise.all([
+      // Their own booking's service, still offered or not (`customerVia`), and its link.
+      byIds(
+        ctx,
+        "my.list",
+        SERVICE,
+        items.map((a) => text(a.values.service)),
+      ),
+      byIds(
+        ctx,
+        "my.list",
+        STAFF_MEMBER,
+        items.map((a) => text(a.values.staffMember)),
+      ),
+      byIds(
+        ctx,
+        "public.list",
+        ROOM,
+        items.map((a) => text(a.values.room)),
+      ),
+      Promise.all(
+        items.map((a) =>
+          a.values.state === "booked" && Date.parse(text(a.values.startsAt) ?? "") > Date.now()
+            ? cancelNow(ctx, a.id).catch(() => null)
+            : null,
+        ),
+      ),
+    ]);
+    return {
+      currency: page.currency ?? null,
+      oneToOnes: items.map((a, i) => {
+        const v = a.values;
+        const service = services.get(text(v.service) ?? "") ?? {};
+        const staffMemberId = text(v.staffMember);
+        const coach = staff.get(staffMemberId ?? "") ?? {};
+        const cancel = cancels[i] ?? null;
+        const spends = !flag(v.owes) && !flag(v.paidOtherwise);
+        const video = flag(service.video);
+        return {
+          id: a.id,
+          personId: text(v.person),
+          state: (text(v.state) as (typeof STATES)[number] | null) ?? null,
+          serviceId: text(v.service),
+          lengthId: text(v.lengthOption),
+          title: text(service.title),
+          minutes: minutesOf(v),
+          startsAt: text(v.startsAt) ?? "",
+          endsAt: text(v.endsAt) ?? "",
+          timeZone: text(v.timezone),
+          staffMember: staffMemberId
+            ? { id: staffMemberId, name: text(coach.name), photo: text(coach.photo) }
+            : null,
+          room: text(rooms.get(text(v.room) ?? "")?.name),
+          uses: spends ? (num(v.uses) ?? 1) : null,
+          owes: flag(v.owes) && !text(v.paidAt) ? num(v.amount) : null,
+          freeUntil: cancel && !cancel.late ? cancel.until : null,
+          video,
+          videoLink:
+            video && v.state === "booked"
+              ? (text(coach.videoLink) ?? text(service.videoLink))
+              : null,
+        };
+      }),
+    };
+  },
+});
+
+const sessions = (n: number) => (n === 1 ? "the session" : `the ${n} sessions`);
+
+export const cancelOneToOne = defineTool({
+  description:
+    "Cancel one of the signed-in customer's own one to ones, or a child's of theirs. First without " +
+    "`confirm`: the host says whether a cancel now is free (the sessions go back, nothing to " +
+    "pay) or late (they stay used, or the price is still to pay). Then with `confirm: true` and " +
+    "`expect` set to that answer: cancelled as said, or refused when it has become late " +
+    "meanwhile, so nobody loses a session they were told they would keep. Once it has started " +
+    "it cannot be cancelled.",
+  input: z.object({
+    appointmentId: id,
+    confirm: z.boolean().default(false),
+    expect: z.enum(["free", "late"]).optional().describe("What the preview said"),
+  }),
+  output: z.union([
+    z.object({
+      result: z.enum(["preview", "cancelled"]),
+      late: z.boolean(),
+      uses: z.number().nullable().describe("Sessions given back, or kept when late; null: none"),
+      owes: z.number().nullable().describe("Late: what is still to pay at the business"),
+      freeUntil: z.string().nullable().describe("When it stopped, or stops, being free"),
+      message: z.string(),
+    }),
+    refused,
+  ]),
+  risk: "write",
+  audiences: ["customer"],
+  async handler(input, ctx) {
+    try {
+      const own = await ctx.ops.call<RecordShape>("my.get", {
+        object: APPOINTMENT,
+        id: input.appointmentId,
+      });
+      const v = own.values;
+      const owed = flag(v.owes) && !text(v.paidAt) ? num(v.amount) : null;
+      const uses = flag(v.owes) || flag(v.paidOtherwise) ? null : (num(v.uses) ?? 1);
+      const say = (late: boolean, until: string | null, done: boolean) => ({
+        result: done ? ("cancelled" as const) : ("preview" as const),
+        late,
+        uses,
+        owes: late ? owed : null,
+        freeUntil: until,
+        message: `${done ? "Cancelled. " : ""}${
+          uses !== null
+            ? late
+              ? `It uses ${sessions(uses)}.`
+              : `You get ${sessions(uses)} back.`
+            : late
+              ? "It is still to pay for."
+              : "There is nothing to pay."
+        }`,
+      });
+      if (text(v.state) !== "booked") {
+        return no("not_booked", "This one is not booked any more.");
+      }
+      if (!input.confirm) {
+        const now = await cancelNow(ctx, own.id);
+        return say(now.late, now.until, false);
+      }
+      const after = await ctx.ops.call<RecordShape>("my.update", {
+        object: APPOINTMENT,
+        id: own.id,
+        from: "booked",
+        values: {
+          state:
+            input.expect === "free"
+              ? "cancelled"
+              : input.expect === "late"
+                ? "late_cancelled"
+                : "cancel",
+        },
+      });
+      return say(after.values.state === "late_cancelled", null, true);
+    } catch (error) {
+      const refusal = refusalOf(error, "cancel");
+      if (refusal.reason === "too_late" && input.expect === "free") {
+        return {
+          ...refusal,
+          reason: "late_now" as const,
+          message: "It is not free to cancel any more.",
+        };
+      }
+      if (refusal.reason === "not_open" && input.expect === "late") {
+        return {
+          ...refusal,
+          reason: "changed" as const,
+          message: "It is still free to cancel. Look again.",
+        };
+      }
+      return refusal;
+    }
+  },
+});
+
+export const moveOneToOne = defineTool({
+  description:
+    "Move one of the signed-in customer's own one to ones, or a child's of theirs, to another " +
+    "free time of the same length, with the same person or another who is free (staffMemberId). " +
+    "Free until the moment a cancel stops being free, and refused after it. What paid moves " +
+    "with it, and when it stops being free to cancel stays counted from the first time it was " +
+    "booked for. All in one step: refused whole, the booking as it was, when the time is taken.",
+  input: z.object({
+    appointmentId: id,
+    startsAt: instant,
+    staffMemberId: id.optional().describe("Left out: the same person"),
+  }),
+  output: z.union([booked.extend({ fromAppointmentId: z.string() }), refused]),
+  risk: "write",
+  audiences: ["customer"],
+  customerFields: { [APPOINTMENT]: ["lengthOption", "amount", "paidAt", "movedFrom"] },
+  async handler(input, ctx) {
+    let ask: Parameters<typeof leftThatDay>[1] | null = null;
+    let whose: string | null = null;
+    try {
+      const old = await ctx.ops.call<RecordShape>("my.get", {
+        object: APPOINTMENT,
+        id: input.appointmentId,
+      });
+      const v = old.values;
+      if (text(v.state) !== "booked") return no("not_booked", "This one is not booked any more.");
+      const before = text(v.staffMember);
+      const staffMember = input.staffMemberId ?? before;
+      const starts = new Date(input.startsAt).toISOString();
+      if (Date.parse(starts) === Date.parse(text(v.startsAt) ?? "") && staffMember === before) {
+        return no("same_time", "It is already at that time. Pick another.");
+      }
+      const serviceId = text(v.service) as string;
+      whose = text(v.person);
+      ask = { serviceId, lengthId: text(v.lengthOption), staffMemberId: staffMember };
+      // Someone else may cost more or less: what is still to pay follows who gives it.
+      let amount = num(v.amount);
+      if (amount !== null && staffMember !== before && !text(v.paidAt)) {
+        const extras = await extrasOf(ctx, "public.list", serviceId);
+        amount += (extras.get(staffMember ?? "") ?? 0) - (extras.get(before ?? "") ?? 0);
+      }
+      const made = await ctx.ops.call<RecordShape>("my.create", {
+        object: APPOINTMENT,
+        values: {
+          service: serviceId,
+          ...(ask.lengthId ? { lengthOption: ask.lengthId } : {}),
+          staffMember,
+          startsAt: starts,
+          endsAt: new Date(Date.parse(starts) + minutesOf(v) * MINUTE).toISOString(),
+          movedFrom: old.id,
+          ...(amount !== null ? { amount } : {}),
+          ...(text(v.paidAt) ? { paidAt: text(v.paidAt) } : {}),
+        },
+        ...(whose ? { forPersonId: whose } : {}),
+      });
+      return {
+        ...(await bookedAnswer(ctx, made, () => "Moved.")),
+        fromAppointmentId: old.id,
+      };
+    } catch (error) {
+      const refusal = refusalOf(error, "move");
+      return refusal.reason === "taken" && ask
+        ? { ...refusal, times: await leftThatDay(ctx, ask, input.startsAt, whose) }
+        : refusal;
+    }
+  },
+});
+
+/** The member's tools, as the pack registers them. */
+export const memberOneToOneTools = {
+  oneToOnes,
+  oneToOneTimes,
+  oneToOneCheck,
+  bookOneToOne,
+  myOneToOnes,
+  cancelOneToOne,
+  moveOneToOne,
+};

@@ -53,6 +53,9 @@ const AUTOMATIONS = [
   "classCancelled",
   "classReminder",
   "dropInOrder",
+  "oneToOneBooked",
+  "oneToOneCancelled",
+  "oneToOneReminder",
 ];
 
 /** Workflows started in this file skip their waits (a class change settles for two minutes). */

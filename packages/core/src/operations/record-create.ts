@@ -23,7 +23,7 @@ import type { Mover } from "../records/transitions.ts";
 import { assertUnique, foldUniqueValues } from "../records/unique.ts";
 import { assertRuleValues, closureWritten, seriesCreated } from "../recurring/index.ts";
 import { type ChangeMarks, CREATED, type MarkSource } from "../routine-mail/marks.ts";
-import { hostRoomFor } from "../staffing/free.ts";
+import { assertLengthOfKind, hostRoomFor } from "../staffing/free.ts";
 import {
   assertFollowerRoom,
   assertRosterWrite,
@@ -146,6 +146,7 @@ export async function createRecord(
   }
   assertChoiceRequirements(object, prepared, valuesOf(prepared));
   // A booked shift with no room named takes the first of its kind's rooms free then (ADR 0764).
+  await assertLengthOfKind(ctx, object, valuesOf(prepared));
   const room = await hostRoomFor(ctx, object, valuesOf(prepared));
   if (room && object.occupies) {
     const thing = object.occupies.thing;

@@ -294,6 +294,19 @@ function outsideError(error: unknown): OperationError {
   ) {
     return typed;
   }
+  // The time a customer booked, taken a moment before (migrations 0811, 1092 and 1095, ADR 0763):
+  // the one answer a time that is not free gets, never whether it was the person or the room.
+  if (
+    typed.code === "conflict" &&
+    ["double_booked", "room_taken", "not_free_time"].includes(
+      String((typed.details as { rule?: unknown })?.rule),
+    )
+  ) {
+    return new ConflictError(
+      "That time is not free. Nothing was changed: choose another free time.",
+      { rule: "not_free_time" },
+    );
+  }
   // A desk claim that lost a race (ADR 0649): the tablet is told so, and nothing more.
   if (
     typed.code === "conflict" &&

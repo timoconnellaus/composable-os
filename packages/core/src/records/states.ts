@@ -304,7 +304,7 @@ export function statesLifecycle(object: ObjectDefinition, states: StatesDefiniti
         await customerRules(
           write,
           reader,
-          move,
+          asCustomer(move),
           `Moving ${o.label.toLowerCase()} to ${to.title}`,
           to,
           originPosition,
@@ -423,6 +423,11 @@ function ruleSources(rules: RuleSet): string[] {
   return [...new Set(paths.map((p) => p.split(".")[0] as string))];
 }
 
+/** A move's rules as they bind a customer: their own window in place of the shared one (ADR 2121). */
+export function asCustomer(move: StatesDefinition["moves"][number]) {
+  return { window: move.customerWindow ?? move.window, staffOnly: move.staffOnly };
+}
+
 /** Why a customer may not make this write now, or null when they may. */
 async function customerRefusal(
   ctx: HandlerContext,
@@ -500,7 +505,7 @@ export async function resolveStateRequest(
       const refusal = await customerRefusal(
         ctx,
         pathReader(ctx, object, { ...after, [field]: to }),
-        move,
+        by === "customer" ? asCustomer(move) : move,
         `Moving ${object.label.toLowerCase()} to ${title(to)}`,
       );
       if (refusal) {

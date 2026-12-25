@@ -32,6 +32,12 @@ export interface StateMove {
    */
   window?: MoveWindow;
   /**
+   * A customer's own window for the move, in place of `window` (stage 152, ADR 2121): a booking
+   * its client may move until the late-cancel point and staff until it starts (`window` with
+   * `bindsStaff`). The move lists `customer`.
+   */
+  customerWindow?: MoveWindow;
+  /**
    * A boolean field (named as a window's `at` is), or several: while any is true, only staff and
    * the host may make the move ("this class type is booked by the gym"). A boolean formula counts
    * too (a class that is not scheduled).
@@ -232,6 +238,7 @@ export const statesManifestSchema = z.object({
         requires: z.array(fieldName).max(50).optional(),
         final: z.boolean().optional(),
         window: moveWindow.optional(),
+        customerWindow: moveWindow.optional(),
         staffOnly: staffOnlyPaths.optional(),
         tools: z.array(z.string().min(1).max(40)).min(1).max(10).optional(),
         bindsStaff: z.boolean().optional(),
@@ -450,6 +457,10 @@ export function checkObjectStates(
       );
     }
     checkWindow(move.window, `${mp}.window`);
+    if (move.customerWindow && !move.by.includes("customer")) {
+      contract(`${mp}.customerWindow`, "customerWindow needs customer in by");
+    }
+    checkWindow(move.customerWindow, `${mp}.customerWindow`);
     for (const p of staffOnlyPathsOf(move.staffOnly)) checkPath(p, `${mp}.staffOnly`, "boolean");
     // A move only named tools may make (ADR 0513): each a person's, with a permission.
     for (const tool of move.tools ?? []) {
