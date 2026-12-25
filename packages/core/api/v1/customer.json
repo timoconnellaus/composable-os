@@ -4447,13 +4447,13 @@
                         },
                         "why": {
                           "type": "string",
-                          "enum": ["end_date_later", "state", "more"]
+                          "enum": ["end_date_later", "state", "more", "terms"]
                         }
                       },
                       "required": ["id", "title", "state", "why"],
                       "additionalProperties": false
                     },
-                    "description": "Subscriptions you pay that deleting does not end, which may still charge until staff end them: an end date set after the period paid for (end_date_later), waiting for a first payment, unpaid or paused (state), or more than one deletion ends (more)"
+                    "description": "Subscriptions you pay that deleting does not end, which may still charge until staff end them: an end date set after the period paid for (end_date_later), waiting for a first payment, unpaid or paused (state), more than one deletion ends (more), or with notice or a contract, so you cancel it first (terms)"
                   },
                   "dependantsWithoutGuardian": {
                     "type": "number"
@@ -11136,7 +11136,7 @@
     },
     {
       "name": "subscription.cancel",
-      "description": "End a subscription when its current paid period (or trial) ends: nothing more is charged, and what it gives lasts until then. A signed-in customer cancels their own; staff any, with the subscriptions:manage permission. Nothing is refunded (a period's refund is order.refund). It can be undone until the period ends (subscription.resume). Asked of the payment provider: the subscription shows it once the provider confirms. Staff can instead end it at once (`now: true`): nothing more is charged, nothing is refunded and what it gives stops when the provider confirms; a customer cannot. A person decides, not an AI assistant.",
+      "description": "Leave a subscription. The host works out the last day: when what is paid (or the trial) runs out, or after the notice agreed to at joining; until then it carries on and is charged as usual, the last payment only for the days used. Leaving inside a contract may cost what was agreed (`subscription.leaving` says the last day, every payment to come and the fee first). A signed-in customer cancels their own, whatever the business has set: when only staff can end the contract, or for a reason that makes it free (`freeReason`, with a photo as `proof`), it is sent to staff as a request and nothing is charged for leaving meanwhile. Staff cancel any, with subscriptions:manage: on a day they choose (`endsOn`), without the fee (`leaveOutFee`), or at once (`now`), when nothing more is charged and nothing refunded. Ending one that is paused ends the pause. Bookings it pays for after the last day are cancelled. It can be undone until the last day (subscription.resume). Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
@@ -11150,11 +11150,44 @@
             "description": "Subscription id (sbs_…)"
           },
           "reason": {
-            "default": "Cancelled by the payer",
-            "description": "Why",
+            "description": "Why, in the person's words",
             "type": "string",
             "minLength": 1,
             "maxLength": 500
+          },
+          "how": {
+            "description": "notice (the default): after the notice; contract: when the contract ends, no fee",
+            "type": "string",
+            "enum": ["notice", "contract"]
+          },
+          "freeReason": {
+            "description": "One of the plan's reasons that make leaving free",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "proof": {
+            "description": "The private file that proves it, from photo.upload",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "seen": {
+            "description": "What the person was shown: refused when it is no longer what it comes to",
+            "type": "object",
+            "properties": {
+              "lastDay": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "description": "The last day, in the business's calendar"
+              },
+              "total": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["lastDay", "total"]
           }
         },
         "required": ["id"]
@@ -11169,6 +11202,27 @@
             "type": "boolean",
             "const": true,
             "description": "Asked of the provider; the subscription shows it once the provider confirms"
+          },
+          "state": {
+            "description": "asked: staff answer first; leaving: it ends on lastDay; ended: at once",
+            "type": "string",
+            "enum": ["asked", "leaving", "ended"]
+          },
+          "lastDay": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "description": "The last day, in the business's calendar"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fee": {
+            "description": "The leaving fee, in minor units",
+            "type": "number"
           }
         },
         "required": ["id", "requested"],
@@ -11177,6 +11231,7 @@
       "invalidates": [
         "subscription.coolingOff",
         "subscription.get",
+        "subscription.leaving",
         "subscription.list",
         "subscription.offer.mine",
         "subscription.payments",
@@ -11279,6 +11334,7 @@
       "invalidates": [
         "subscription.coolingOff",
         "subscription.get",
+        "subscription.leaving",
         "subscription.list",
         "subscription.offer.mine",
         "subscription.payments",
@@ -11341,6 +11397,7 @@
       "invalidates": [
         "subscription.coolingOff",
         "subscription.get",
+        "subscription.leaving",
         "subscription.list",
         "subscription.offer.mine",
         "subscription.payments",
@@ -11422,6 +11479,10 @@
                 "refund": {
                   "type": "number",
                   "description": "What a cooling off asked now owes back, not yet refunded, in minor units"
+                },
+                "kept": {
+                  "type": "number",
+                  "description": "Joining fees the business keeps, in minor units: not given back"
                 },
                 "currency": {
                   "type": "string"
@@ -11561,6 +11622,7 @@
                 "until",
                 "endsAt",
                 "refund",
+                "kept",
                 "currency",
                 "coolOff"
               ],
@@ -11856,6 +11918,379 @@
           "createdAt",
           "holderPersonId"
         ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "subscription.leaving",
+      "description": "What leaving a subscription takes, before anybody asks: the notice and fee agreed to at joining, the last day if they left today, every payment until then by date, the leaving fee, the reasons that make it free and the bookings that would be cancelled; and for somebody already leaving, their last day and what is still to pay. A signed-in customer reads their own. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Subscription id (sbs_…)"
+            }
+          }
+        },
+        "required": ["ids"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "terms": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "notice": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "unit": {
+                                  "type": "string",
+                                  "enum": ["days", "weeks", "months", "payments"]
+                                },
+                                "count": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": ["unit", "count"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "early": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "how": {
+                                  "type": "string",
+                                  "enum": ["staff", "free", "amount", "share"]
+                                },
+                                "amount": {
+                                  "description": "Minor units, or what is left if that is less",
+                                  "type": "number"
+                                },
+                                "percent": {
+                                  "description": "Of what is left to pay",
+                                  "type": "number"
+                                }
+                              },
+                              "required": ["how"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Leaving inside the contract; null: nothing is asked"
+                        },
+                        "reasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "What makes it free, with proof"
+                        }
+                      },
+                      "required": ["notice", "early", "reasons"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What they agreed to when they joined, whatever the plan says now"
+                },
+                "committedUntil": {
+                  "description": "The contract's last moment; null when it is over or there is none",
+                  "type": ["string", "null"]
+                },
+                "stopsAt": {
+                  "description": "It stops by itself then",
+                  "type": ["string", "null"]
+                },
+                "startsAt": {
+                  "description": "It starts then: nothing is given or taken before",
+                  "type": ["string", "null"]
+                },
+                "left": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "payments": {
+                          "type": "number"
+                        },
+                        "of": {
+                          "type": ["number", "null"]
+                        }
+                      },
+                      "required": ["payments", "of"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Payments left on the contract, and how many it had"
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "how": {
+                        "type": "string",
+                        "enum": ["notice", "contract"]
+                      },
+                      "lastDay": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                        "description": "The last day, in the business's calendar"
+                      },
+                      "endsAt": {
+                        "type": "string"
+                      },
+                      "payments": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "description": "When it is taken"
+                            },
+                            "amount": {
+                              "type": "number"
+                            },
+                            "part": {
+                              "type": "boolean",
+                              "description": "Only a part of a period: the days up to the last one"
+                            }
+                          },
+                          "required": ["at", "amount", "part"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "fee": {
+                        "type": "number"
+                      },
+                      "total": {
+                        "type": "number",
+                        "description": "Everything still to pay, `charges` with it"
+                      },
+                      "needsStaff": {
+                        "type": "boolean",
+                        "description": "Sent to staff as a request"
+                      },
+                      "bookings": {
+                        "description": "Bookings after the last day, which are cancelled. Only when one id is asked",
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "title": {
+                              "type": "string"
+                            },
+                            "startsAt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["title", "startsAt"],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "how",
+                      "lastDay",
+                      "endsAt",
+                      "payments",
+                      "fee",
+                      "total",
+                      "needsStaff"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "The ways to leave now; none when it is over or leaving already"
+                },
+                "charges": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number"
+                      }
+                    },
+                    "required": ["title", "amount"],
+                    "additionalProperties": false
+                  },
+                  "description": "Amounts already waiting for the next payment"
+                },
+                "endsPause": {
+                  "type": "boolean",
+                  "description": "It is paused: leaving ends the pause, and payments start again"
+                },
+                "leaving": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": ["asked", "leaving"]
+                        },
+                        "how": {
+                          "type": "string",
+                          "enum": ["notice", "contract", "date", "stops"]
+                        },
+                        "askedAt": {
+                          "type": "string"
+                        },
+                        "lastDay": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                              "description": "The last day, in the business's calendar"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "fee": {
+                          "type": "number"
+                        },
+                        "freeReason": {
+                          "type": ["string", "null"]
+                        },
+                        "payments": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "description": "When it is taken"
+                              },
+                              "amount": {
+                                "type": "number"
+                              },
+                              "part": {
+                                "type": "boolean",
+                                "description": "Only a part of a period: the days up to the last one"
+                              }
+                            },
+                            "required": ["at", "amount", "part"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "stayingCosts": {
+                          "type": "number",
+                          "description": "Taken at once on staying: the rest of a last period already cut short"
+                        },
+                        "why": {
+                          "type": ["string", "null"]
+                        },
+                        "proof": {
+                          "description": "The private file; open it with photo.open",
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "state",
+                        "how",
+                        "askedAt",
+                        "lastDay",
+                        "fee",
+                        "freeReason",
+                        "payments",
+                        "stayingCosts",
+                        "why",
+                        "proof"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Leaving, or waiting for staff's answer"
+                },
+                "answered": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "string"
+                        },
+                        "answer": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["at", "answer"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The last request staff said no to, while nothing has been asked since"
+                }
+              },
+              "required": [
+                "id",
+                "terms",
+                "committedUntil",
+                "stopsAt",
+                "startsAt",
+                "left",
+                "options",
+                "charges",
+                "endsPause",
+                "leaving",
+                "answered"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["items"],
         "additionalProperties": false
       },
       "invalidates": []
@@ -12469,6 +12904,11 @@
             "default": false,
             "description": "The price is one paid once, upfront",
             "type": "boolean"
+          },
+          "startsOn": {
+            "description": "Start on a later day than today, within the days the business allows (`startChoice` of the quote): joining fees are taken now, and the first payment on that day",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           }
         },
         "required": ["plan"]
@@ -12599,6 +13039,107 @@
             "description": "When the price moves to the next one",
             "type": ["string", "null"]
           },
+          "stopsAt": {
+            "description": "It stops by itself with its contract, then",
+            "type": ["string", "null"]
+          },
+          "leaving": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "notice": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "unit": {
+                            "type": "string",
+                            "enum": ["days", "weeks", "months", "payments"]
+                          },
+                          "count": {
+                            "type": "number"
+                          }
+                        },
+                        "required": ["unit", "count"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "early": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "how": {
+                            "type": "string",
+                            "enum": ["staff", "free", "amount", "share"]
+                          },
+                          "amount": {
+                            "type": "number"
+                          },
+                          "percent": {
+                            "type": "number"
+                          }
+                        },
+                        "required": ["how"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "What leaving before the contract ends takes"
+                  },
+                  "reasons": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "What makes leaving free, with proof"
+                  },
+                  "payments": {
+                    "description": "Payments the contract comes to",
+                    "type": ["number", "null"]
+                  }
+                },
+                "required": ["notice", "early", "reasons", "payments"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What leaving takes for somebody who joins now, kept as it is when they join"
+          },
+          "startChoice": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  }
+                },
+                "required": ["from", "to"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first and last later day they may start on; null: it starts today"
+          },
+          "startsOn": {
+            "description": "The day it starts, when one was chosen",
+            "type": ["string", "null"]
+          },
           "endsAt": {
             "description": "When a plan paid once ends by itself",
             "type": ["string", "null"]
@@ -12618,6 +13159,10 @@
           "payments",
           "committedUntil",
           "movesAt",
+          "stopsAt",
+          "leaving",
+          "startChoice",
+          "startsOn",
           "endsAt"
         ],
         "additionalProperties": false
@@ -12626,7 +13171,7 @@
     },
     {
       "name": "subscription.resume",
-      "description": "Keep a subscription going that was set to end when its period does, before that happens: the provider charges the next period as usual. A signed-in customer resumes their own; staff any, with the subscriptions:manage permission. An end date set at the provider another way is refused: staff change it there. Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.",
+      "description": "Keep a subscription going that somebody is leaving, before its last day, or take back a request to leave: payments carry on as they were. Staying in a last period that was cut short takes the rest of that period at once; a leaving fee not taken yet is not charged. A signed-in customer resumes their own; staff any, with the subscriptions:manage permission. An end date set at the provider another way is refused: staff change it there. Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
@@ -12660,6 +13205,7 @@
       "invalidates": [
         "subscription.coolingOff",
         "subscription.get",
+        "subscription.leaving",
         "subscription.list",
         "subscription.offer.mine",
         "subscription.payments",
@@ -12809,6 +13355,11 @@
               "additionalProperties": false
             },
             "description": "A visitor without an account only: what they agreed to on the way to paying, one entry per document the host says is due (each document's current version, the name they typed, a signature for a document agreed to by drawing, every answer for a health form). A signed-in customer agrees first (me.agreements.accept); staff never agree for anyone."
+          },
+          "startsOn": {
+            "description": "Start on a later day than today, within the days the business allows (`startChoice` of the quote): joining fees are taken now, and the first payment on that day",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           }
         },
         "required": ["plan", "returnUrl"]
@@ -12875,6 +13426,10 @@
             "description": "Free until this moment (a continuation offer taken), then charged; else null",
             "type": ["string", "null"]
           },
+          "startsOn": {
+            "description": "The day it starts, when one was chosen",
+            "type": ["string", "null"]
+          },
           "noTrial": {
             "anyOf": [
               {
@@ -12903,6 +13458,7 @@
           "committedUntil",
           "trialDays",
           "freeUntil",
+          "startsOn",
           "noTrial",
           "expiresAt"
         ],
@@ -12911,6 +13467,7 @@
       "invalidates": [
         "subscription.coolingOff",
         "subscription.get",
+        "subscription.leaving",
         "subscription.list",
         "subscription.offer.mine",
         "subscription.payments",
@@ -20775,6 +21332,14 @@
                       "id": {
                         "type": "string"
                       },
+                      "contract": {
+                        "type": "boolean",
+                        "description": "With a price it moves to: its length is a contract, not a short price to begin with"
+                      },
+                      "stops": {
+                        "type": "boolean",
+                        "description": "It stops by itself when its length is over"
+                      },
                       "next": {
                         "anyOf": [
                           {
@@ -20813,7 +21378,17 @@
                         "description": "The price it moves to by itself after its length; null: it keeps going at this one"
                       }
                     },
-                    "required": ["amount", "unit", "count", "lengthUnit", "length", "id", "next"],
+                    "required": [
+                      "amount",
+                      "unit",
+                      "count",
+                      "lengthUnit",
+                      "length",
+                      "id",
+                      "contract",
+                      "stops",
+                      "next"
+                    ],
                     "additionalProperties": false
                   },
                   "description": "Empty: contact the business for the price"

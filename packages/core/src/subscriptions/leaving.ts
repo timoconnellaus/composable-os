@@ -588,7 +588,12 @@ async function prepareAsk(
   const end = row.state === "trialing" ? row.trial_end : row.current_period_end;
   const { open } = await openChange(ctx.db, row.id, ctx.now);
   const paused = row.state === "paused";
-  const atOnce = row.state === "unpaid" || at(endsAt) <= at(ctx.now);
+  const past = at(endsAt) <= at(ctx.now);
+  // Its end is the paid period's. One that has just passed is still asked for as that: the next
+  // period may be on its way, and the provider, not the clock here, says whether it began.
+  const withPeriod =
+    end !== null && at(endsAt) <= at(end) + HOUR && (!past || at(end) - at(endsAt) <= HOUR);
+  const atOnce = row.state === "unpaid" || (past && (paused || !withPeriod));
   // The pause ends first; the last day is asked for once it is running again (the sweep).
   if (paused && !atOnce) {
     const resume = await pauseToEnd(ctx, row).catch(() => null);
@@ -606,7 +611,7 @@ async function prepareAsk(
   const when =
     atOnce || paused
       ? { when: "now" as const }
-      : end && at(endsAt) <= at(end) + HOUR
+      : withPeriod
         ? { when: "period_end" as const }
         : { when: "at" as const, at: endsAt };
   return async () => {
