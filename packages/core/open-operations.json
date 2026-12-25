@@ -51,6 +51,13 @@
       "hostInternal": true
     },
     {
+      "name": "allowance.options",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
       "name": "capacity.entry",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",
@@ -958,6 +965,12 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.bookOneToOne",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.buy",
       "audiences": ["customer", "public"],
       "risk": "write",
@@ -968,6 +981,12 @@
     },
     {
       "name": "x.bookings.cancel",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.cancelOneToOne",
       "audiences": ["customer"],
       "risk": "write",
       "pack": "bookings"
@@ -997,6 +1016,42 @@
       "name": "x.bookings.mine",
       "audiences": ["customer"],
       "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.moveOneToOne",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.myOneToOnes",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.oneToOneCheck",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.oneToOnes",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.oneToOneTimes",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
       "pack": "bookings"
     },
     {

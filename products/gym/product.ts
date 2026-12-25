@@ -93,6 +93,7 @@ export const gym = defineProduct({
         holds: [
           { screen: "bookings/timetable" },
           { screen: "bookings/classList" },
+          { screen: "bookings/oneToOnes" },
           { screen: "bookings/desk", label: "Book someone in" },
         ],
       },
@@ -101,7 +102,10 @@ export const gym = defineProduct({
         key: "appointments",
         label: "Appointments",
         icon: "calendar-clock",
-        holds: [{ list: "bookings.appointment" }],
+        holds: [
+          { list: "bookings.appointment" },
+          { list: "bookings.appointment", view: "appointmentsToPay" },
+        ],
       },
       {
         key: "weeklyClasses",
@@ -316,8 +320,8 @@ export const gym = defineProduct({
           "bookings.room",
           "bookings.staffmember",
           "bookings.closure",
-          "bookings.service",
         ],
+        screens: ["bookings/oneToOneSetup"],
       },
       members: { packs: ["memberships"], lists: ["memberships.passtype"] },
       online: { lists: ["courses.plan", "courses.theme", "courses.progress"] },
@@ -351,6 +355,8 @@ export const gym = defineProduct({
       "rostering.shift",
       "rostering.dutyseries",
       "bookings.class",
+      // One to ones are set up on their own screen (stage 152); it opens this list's records.
+      "bookings.service",
       // Pipelines, their steps and the sources people arrive from are set up on the pipeline
       // pages (stage 103), never as bare lists.
       "pipelines.pipeline",

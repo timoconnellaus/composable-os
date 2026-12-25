@@ -1,0 +1,35 @@
+{
+  "name": "bookings-native-one-to-ones",
+  "pack": "bookings",
+  "skin": "native",
+  "operations": [
+    "me.birthDate.set",
+    "me.family",
+    "x.bookings.oneToOnes",
+    "x.bookings.oneToOneTimes",
+    "x.bookings.oneToOneCheck",
+    "x.bookings.bookOneToOne",
+    "x.bookings.myOneToOnes",
+    "x.bookings.cancelOneToOne",
+    "x.bookings.moveOneToOne",
+    "me.agreements.due",
+    "me.agreements.accept",
+    "me.agreements.asked",
+    "me.agreements.ask",
+    "me.agreements.askBusiness"
+  ],
+  "files": [
+    "one-to-ones-part.tsx",
+    "book-one-to-one.tsx",
+    "my-one-to-one.tsx",
+    "choices.tsx",
+    "calendar-opener.tsx",
+    "page.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": ["native-agree", "native-base", "native-birth-date", "native-calendar"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-bookings": "*"
+  }
+}

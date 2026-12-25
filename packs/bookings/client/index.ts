@@ -26,6 +26,23 @@ import {
 import type { z } from "@composable-os/sdk";
 import { t } from "../messages/en.ts";
 import type {
+  bookOneToOne,
+  cancelOneToOne,
+  moveOneToOne,
+  myOneToOnes,
+  oneToOneCheck,
+  oneToOnes,
+  oneToOneTimes,
+} from "../one-to-ones.ts";
+import type {
+  coachBookNext,
+  coachMark,
+  coachOneToOne,
+  coachOneToOnes,
+  coachTimes,
+} from "../one-to-ones-coach.ts";
+import type { oneToOnePaid, oneToOneSave, oneToOneSetup } from "../one-to-ones-setup.ts";
+import type {
   book,
   bookFor,
   buy,
@@ -179,6 +196,22 @@ export type BookingsOperations = {
     output: { ages: { personId: string; age: number | null }[] };
   };
   "me.pin.set": { kind: "mutation"; input: { pin: string }; output: { set: true } };
+  // One to ones (stage 152): a member's own, a coach's own day, the gym's set-up.
+  "x.bookings.oneToOnes": { kind: "query" } & Io<typeof oneToOnes>;
+  "x.bookings.oneToOneTimes": { kind: "query" } & Io<typeof oneToOneTimes>;
+  "x.bookings.oneToOneCheck": { kind: "query" } & Io<typeof oneToOneCheck>;
+  "x.bookings.bookOneToOne": { kind: "mutation" } & Io<typeof bookOneToOne>;
+  "x.bookings.myOneToOnes": { kind: "query" } & Io<typeof myOneToOnes>;
+  "x.bookings.cancelOneToOne": { kind: "mutation" } & Io<typeof cancelOneToOne>;
+  "x.bookings.moveOneToOne": { kind: "mutation" } & Io<typeof moveOneToOne>;
+  "x.bookings.coachOneToOnes": { kind: "query" } & Io<typeof coachOneToOnes>;
+  "x.bookings.coachOneToOne": { kind: "query" } & Io<typeof coachOneToOne>;
+  "x.bookings.coachMark": { kind: "mutation" } & Io<typeof coachMark>;
+  "x.bookings.coachTimes": { kind: "query" } & Io<typeof coachTimes>;
+  "x.bookings.coachBookNext": { kind: "mutation" } & Io<typeof coachBookNext>;
+  "x.bookings.oneToOneSetup": { kind: "query" } & Io<typeof oneToOneSetup>;
+  "x.bookings.oneToOneSave": { kind: "mutation" } & Io<typeof oneToOneSave>;
+  "x.bookings.oneToOnePaid": { kind: "mutation" } & Io<typeof oneToOnePaid>;
 };
 
 type Name = keyof BookingsOperations & string;
@@ -249,6 +282,7 @@ export {
   streamHex,
   streamInk,
 } from "../streams.ts";
+export * from "./one-to-ones.ts";
 
 /** A class's start and end in its own zone ("Tue 3 Mar, 6:00 am–7:00 am"), for display. */
 export function classTime(
@@ -613,6 +647,20 @@ export const BOOKINGS_HOOKS_CALL = {
   useAges: ["person.ages"],
   useMyCode: ["me.code"],
   useSetPin: ["me.pin.set"],
+  useOneToOnes: ["x.bookings.oneToOnes"],
+  useOneToOneTimes: ["x.bookings.oneToOneTimes"],
+  useOneToOneCheck: ["x.bookings.oneToOneCheck"],
+  useBookOneToOne: ["x.bookings.bookOneToOne"],
+  useMyOneToOnes: ["x.bookings.myOneToOnes"],
+  useCancelOneToOne: ["x.bookings.cancelOneToOne"],
+  useMoveOneToOne: ["x.bookings.moveOneToOne"],
+  useCoachOneToOnes: ["x.bookings.coachOneToOnes"],
+  useCoachOneToOne: ["x.bookings.coachOneToOne"],
+  useCoachMark: ["x.bookings.coachMark"],
+  useCoachTimes: ["x.bookings.coachTimes"],
+  useCoachBookNext: ["x.bookings.coachBookNext"],
+  useOneToOneSetup: ["x.bookings.oneToOneSetup"],
+  useOneToOneSave: ["x.bookings.oneToOneSave"],
 } as const;
 
 /**
@@ -868,6 +916,73 @@ function allBookingsHooks(
     /** Chooses the member's 4-digit PIN for the tablet at the door; the host refuses a common one. */
     useSetPin() {
       return useMutation({ ...api.mutation("me.pin.set"), gcTime: 0 });
+    },
+    /** The one to ones a customer can book themselves, with their lengths and prices. */
+    useOneToOnes() {
+      return useQuery(api.query("x.bookings.oneToOnes", {}));
+    },
+    /** One's free times for the next 28 days, by day; not read until it is given (null). */
+    useOneToOneTimes(input: In<"x.bookings.oneToOneTimes"> | null) {
+      return useQuery({
+        ...api.query("x.bookings.oneToOneTimes", input ?? { serviceId: "none" }),
+        enabled: input !== null,
+      });
+    },
+    /** What pays for one at a time, and until when it is free to cancel (null: not yet asked). */
+    useOneToOneCheck(input: In<"x.bookings.oneToOneCheck"> | null) {
+      return useQuery({
+        ...api.query("x.bookings.oneToOneCheck", input ?? { serviceId: "none", startsAt: "" }),
+        enabled: input !== null,
+        // Read afresh each time: a session spent since would be shown as still there.
+        gcTime: 0,
+      });
+    },
+    /** Books one; the host answers booked, or why not with the times left that day. */
+    useBookOneToOne() {
+      return useMutation(api.mutation("x.bookings.bookOneToOne"));
+    },
+    /** The member's own one to ones, or (with personId) a child's linked to them. */
+    useMyOneToOnes(input: In<"x.bookings.myOneToOnes"> = {}) {
+      return useQuery(api.query("x.bookings.myOneToOnes", input));
+    },
+    /** Cancels one of their own: first a preview of what it costs, then with `confirm`. */
+    useCancelOneToOne() {
+      return useMutation(api.mutation("x.bookings.cancelOneToOne"));
+    },
+    /** Moves one of their own to another free time. */
+    useMoveOneToOne() {
+      return useMutation(api.mutation("x.bookings.moveOneToOne"));
+    },
+    /** A coach: their own one to ones on one day (today). */
+    useCoachOneToOnes(input: In<"x.bookings.coachOneToOnes"> = {}) {
+      return useQuery(api.query("x.bookings.coachOneToOnes", input));
+    },
+    /** A coach: one of their own, with what pays for it. */
+    useCoachOneToOne(input: In<"x.bookings.coachOneToOne">) {
+      return useQuery(api.query("x.bookings.coachOneToOne", input));
+    },
+    /** A coach: marks one of their own done or not come. */
+    useCoachMark() {
+      return useMutation(api.mutation("x.bookings.coachMark"));
+    },
+    /** A coach: when they are free for the same client's next one (null: not yet asked). */
+    useCoachTimes(input: In<"x.bookings.coachTimes"> | null) {
+      return useQuery({
+        ...api.query("x.bookings.coachTimes", input ?? { appointmentId: "none" }),
+        enabled: input !== null,
+      });
+    },
+    /** A coach: books the same client's next one. */
+    useCoachBookNext() {
+      return useMutation(api.mutation("x.bookings.coachBookNext"));
+    },
+    /** Staff: everything the One to ones set-up screen shows. */
+    useOneToOneSetup() {
+      return useQuery(api.query("x.bookings.oneToOneSetup", {}));
+    },
+    /** A person on the staff: saves a one to one, or makes a new one. */
+    useOneToOneSave() {
+      return useMutation(api.mutation("x.bookings.oneToOneSave"));
     },
   };
 }
