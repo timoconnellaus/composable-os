@@ -15528,6 +15528,7 @@
         "me.documents.list",
         "me.family",
         "me.get",
+        "me.getIn",
         "me.may",
         "me.portal",
         "me.sessions.list",

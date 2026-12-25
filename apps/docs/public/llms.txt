@@ -238,6 +238,12 @@
 - [Finance: operations](https://docs.composableos.dev/capabilities/finance/operations/)
 - [Finance: permissions](https://docs.composableos.dev/capabilities/finance/permissions/)
 - [Finance: screens](https://docs.composableos.dev/capabilities/finance/screens/)
+- [Getting in: behaviours](https://docs.composableos.dev/capabilities/getting-in/behaviours/)
+- [Getting in: decisions](https://docs.composableos.dev/capabilities/getting-in/decisions/)
+- [Getting in](https://docs.composableos.dev/capabilities/getting-in/): Whether a person may come in now, the door code on their phone, the check-in tablet, and one record of every visit.
+- [Getting in: operations](https://docs.composableos.dev/capabilities/getting-in/operations/)
+- [Getting in: permissions](https://docs.composableos.dev/capabilities/getting-in/permissions/)
+- [Getting in: screens](https://docs.composableos.dev/capabilities/getting-in/screens/)
 - [Capabilities](https://docs.composableos.dev/capabilities/)
 - [Invoices: behaviours](https://docs.composableos.dev/capabilities/invoices/behaviours/)
 - [Invoices: decisions](https://docs.composableos.dev/capabilities/invoices/decisions/)
@@ -373,6 +379,7 @@
 - [native-base](https://docs.composableos.dev/reference/blocks/native-base/): The native base layer's look, in one place.
 - [native-birth-date](https://docs.composableos.dev/reference/blocks/native-birth-date/): A date of birth asked for in place, for the mobile app (stage 144, ADR 2041; agreed mock-up: .kim/mockups/gym/ages/member.html): the whole phone, when the host refused a booking for want of one (`birth_date_needed`).
 - [native-calendar](https://docs.composableos.dev/reference/blocks/native-calendar/): The Calendar tab (stage 142, ADR 2020): everything booked for the member and the children they act for, whichever pack it is: a month to press a day of, and the list under it by day.
+- [native-get-in](https://docs.composableos.dev/reference/blocks/native-get-in/): Get in, for a customer's phone app (stage 169, ADR 2291): the small button across from a tab's title (the shell's `headerRight`), which opens the door code or says why the door won't open yet.
 - [native-my-agreements](https://docs.composableos.dev/reference/blocks/native-my-agreements/): My agreements (stage 44 step 5), for the mobile app: what the signed-in member and each child linked to them has agreed to (the document, the version, when, how and by whom), what is due (with a notice when a document changed), the signed PDF, and a health form's answers to update.
 - [native-note-composer](https://docs.composableos.dev/reference/blocks/native-note-composer/): The note composer (stage 56 step 2), for the staff app: a coach writes a note about a Person (and, beside them, the class it was in): picks a kind, fills the kind's template (or writes the note, for a kind with none) and picks who reads it from the levels the host lists for that kind.
 - [native-opening-hours](https://docs.composableos.dev/reference/blocks/native-opening-hours/): Opening hours for a customer's phone app (stage 145, ADR 2050): whether the business is open now and whether someone is on, the usual week, each room that keeps hours of its own, and the special days coming up.
@@ -593,6 +600,7 @@
 - [deviceSession.* operations](https://docs.composableos.dev/reference/operations/devicesession/): The core operations named deviceSession.*
 - [dictation.* operations](https://docs.composableos.dev/reference/operations/dictation/): The core operations named dictation.*
 - [discount.* operations](https://docs.composableos.dev/reference/operations/discount/): The core operations named discount.*
+- [door.* operations](https://docs.composableos.dev/reference/operations/door/): The core operations named door.*
 - [duplicate.* operations](https://docs.composableos.dev/reference/operations/duplicate/): The core operations named duplicate.*
 - [eraseRequest.* operations](https://docs.composableos.dev/reference/operations/eraserequest/): The core operations named eraseRequest.*
 - [erasure.* operations](https://docs.composableos.dev/reference/operations/erasure/): The core operations named erasure.*
@@ -671,6 +679,7 @@
 - [update.* operations](https://docs.composableos.dev/reference/operations/update/): The core operations named update.*
 - [user.* operations](https://docs.composableos.dev/reference/operations/user/): The core operations named user.*
 - [view.* operations](https://docs.composableos.dev/reference/operations/view/): The core operations named view.*
+- [visit.* operations](https://docs.composableos.dev/reference/operations/visit/): The core operations named visit.*
 - [voice.* operations](https://docs.composableos.dev/reference/operations/voice/): The core operations named voice.*
 - [waitlist.* operations](https://docs.composableos.dev/reference/operations/waitlist/): The core operations named waitlist.*
 - [widget.* operations](https://docs.composableos.dev/reference/operations/widget/): The core operations named widget.*
