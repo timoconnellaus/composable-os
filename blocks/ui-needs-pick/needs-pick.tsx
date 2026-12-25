@@ -72,7 +72,7 @@ export function NeedsPick({ lists, value, onChange, disabled, className }: Needs
     <Button
       type="button"
       variant="ghost"
-      className="w-fit max-md:h-11"
+      className="-ml-3 w-fit max-md:h-11"
       disabled={disabled}
       onClick={() => setAdding(true)}
     >

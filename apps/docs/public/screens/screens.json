@@ -81,7 +81,7 @@
     "skin": "web",
     "width": 1280,
     "height": 290,
-    "fingerprint": "b2a030b79d2dd0ad"
+    "fingerprint": "370bdc8eff3c0dce"
   },
   "bookings-one-to-ones": {
     "skin": "web",
@@ -105,7 +105,7 @@
     "skin": "web",
     "width": 1100,
     "height": 1761,
-    "fingerprint": "98b67d6ba6181749"
+    "fingerprint": "d06d6e00ea20d3b9"
   },
   "bookings-staff-timetable": {
     "skin": "web",
@@ -117,7 +117,7 @@
     "skin": "web",
     "width": 1280,
     "height": 928,
-    "fingerprint": "a361a3b47f97402e"
+    "fingerprint": "7a7428bfbb6a3491"
   },
   "bookings-today": {
     "skin": "web",
@@ -435,7 +435,7 @@
     "skin": "web",
     "width": 1280,
     "height": 1154,
-    "fingerprint": "a6b3c2eb58a2507e"
+    "fingerprint": "0a540a5df1b423fe"
   },
   "memberships-plans": {
     "skin": "web",
@@ -1167,7 +1167,7 @@
     "skin": "web",
     "width": 560,
     "height": 572,
-    "fingerprint": "a8e6367aa82eb1f9"
+    "fingerprint": "d6d86e3e8f59a877"
   },
   "ui-option-card": {
     "skin": "web",
