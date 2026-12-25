@@ -1,15 +1,16 @@
 ---
 title: Memberships
-summary: What a gym sells its members, membership plans paid every month and passes bought once, and the classes and one-to-one sessions each pays for.
+summary: What a gym sells its members, membership plans at one or more prices and passes bought once, and the classes and one-to-one sessions each pays for.
 stage: 32
 spec: docs/stages/32-memberships.md
-adrs: [0485, 0487, 0489, 0493, 0494, 0510, 0511, 0512, 0513, 0530, 0531, 0532, 0647, 0764, 0980, 2040, 2041]
+adrs: [0485, 0487, 0489, 0493, 0494, 0510, 0511, 0512, 0513, 0530, 0531, 0532, 0647, 0764, 0980, 2040, 2041, 2110, 2111, 2112, 2113]
 ---
 
 ## What it is for
 
-Memberships is what a gym or studio sells its members. A **membership plan** is paid every month
-(unlimited classes, or a number a week or a month); a **pass type** is bought once (a pack of ten
+Memberships is what a gym or studio sells its members. A **membership plan** gives unlimited
+classes, or a number a week or a month, and has one or more prices, each paid weekly to yearly or once
+upfront; a **pass type** is bought once (a pack of ten
 classes that expires, a drop-in as a pass of one, an intro offer once per person, ten personal
 training sessions). What a member holds, a membership or a pass, pays for their bookings in the
 [Bookings](/packs/bookings/) pack: its classes, and its one-to-one sessions when it says it pays
@@ -21,8 +22,16 @@ Bookings'. It needs no Programs.
 
 ## Concepts
 
-- **Plan** (`memberships.plan`): a membership paid every month, with its uses per week or month
-  (empty: unlimited), what it pays for, a free trial and how long staff may pause it.
+- **Plan** (`memberships.plan`): a membership someone can join, with its uses per week or month
+  (empty: unlimited), what it pays for, a free trial and how long staff may pause it. It may be listed
+  under a group and has a place in the order.
+- **Price** (`memberships.price`): one way to pay for a plan: an amount (zero is allowed), how often (every
+  so many weeks, months or years, or once, upfront), how long it lasts (no contract, or a number of
+  weeks, months or payments), and the price it moves to afterwards. A hidden price is read and sold by
+  staff only. Changing one changes nothing for people who have joined.
+- **Payment day**: the day each member joined, or one day for everybody, set for the business and
+  replaced on a plan that differs. The days until the first shared day are charged by the day or as
+  a full payment.
 - **Membership** (`memberships.membership`): a member's membership, granted by the host when their
   subscription to a plan starts and moved with it (on trial, active, past due, paused, ended).
 - **Pass type** (`memberships.passtype`): a pass bought once, with its uses, how long it lasts and
@@ -41,6 +50,9 @@ Bookings'. It needs no Programs.
   recurring billing whose subscription grants a membership (`recurring.grants`), with pauses,
   plan changes and cooling off; a pass type whose paid line grants a pass with its expiry, one per
   person for an intro offer.
+- A plan names its prices with `recurring.prices` and the payment day with `recurring.payDay`. The
+  host works out what joining costs (`subscription.quote`) and refuses a price the buyer may not read.
+  A price paid once is an ordinary order that grants the same membership for its length.
 - Memberships and passes declare [`allowance`](/reference/behaviours/#allowance) as holders: a
   Bookings booking spends a use when it is booked, and an appointment does when the holder pays
   for sessions and covers its service. The database refuses a spend past the limit, for every
@@ -62,24 +74,30 @@ too. Where they sit is the client's preset's (the gym's Members), each place a f
 
 ## Main flows
 
-1. **Sell a plan or a pass.** A member buys on the web (`plans`, `passTypes`, `buy`); a verified
+1. **Make a plan.** The plan editor (Plans and passes) holds the name, what it includes, the prices,
+   the payment day and the ages it is for, with a phone beside them showing what members will see. Save
+   it as a draft or put it on sale. It needs `memberships:plans`; an assistant's save waits for a
+   person to approve it.
+2. **Sell a plan or a pass.** The plan page shows each price, how often it is paid, the contract, what
+   is paid today and what follows. A member buys on the web (`plans`, `passTypes`, `buy`); a verified
    payment grants the membership or the pass. Where one has ages, a parent sees the plans that fit
    each child, and someone told a plan is not for them sees the ones that are.
-2. **Spend it.** Booking a class, or staff booking a one-to-one session for a client, spends a
+3. **Spend it.** Booking a class, or staff booking a one-to-one session for a client, spends a
    use from the holder whose use would lapse first; a cancel in time gives it back.
-3. **See what is left.** A member reads their own and a linked child's (`mine`); staff read a
+4. **See what is left.** A member reads their own and a linked child's (`mine`); staff read a
    person's (`holdings`). On a person's page the holdings screen ("What they hold") is a section
    of the `overview` tab, and the lists of their memberships and passes are sections of the
    `payments` tab (ADR 1000).
-4. **Give or void a pass by hand.** A person on the staff with `memberships:passes` gives a pass
+5. **Give or void a pass by hand.** A person on the staff with `memberships:passes` gives a pass
    (`givePass`, with what its type pays for) or voids one (`voidPass`).
-5. **Change, pause or cool off a membership.** A member upgrades or downgrades; staff pause it for
+6. **Change, pause or cool off a membership.** A member upgrades or downgrades, or moves to another
+   price (one paid at another time starts when what is paid runs out); staff pause it for
    a set time; a new member ends it within the cooling-off days for a refund a person approves.
-6. **Look after the ones that need someone.** The memberships screen (`queue`, placed with the
+7. **Look after the ones that need someone.** The memberships screen (`queue`, placed with the
    people) lists the memberships whose payment is failing, whose first payment is not made, that
    are set to end (when the period ends, or on a date set at the payment provider) or are paused,
    grouped, each with its holder, plan and price.
-7. **Read the dashboard.** Its months are the business's months and its weeks the weeks of the
+8. **Read the dashboard.** Its months are the business's months and its weeks the weeks of the
    classes' own local dates, whatever the time zone (ADR 0871).
 
 ## What is built
@@ -91,5 +109,8 @@ memberships and passes and each linked child's under the child's name, and their
 subscriptions through My account's one subscriptions part (cancel, keep it going, change plan,
 cool off); the card is My account's Payment method section, not this one. Since stage 49's step 5, plans and pass types say
 whether they pay for classes, one-to-one sessions or both, and which services, and Bookings'
-appointments spend them. Not in the code: showing members what a pass pays for in sessions
-(stage 49's step 6), and the memberships import.
+appointments spend them. Stage 151 adds plan prices, the plan editor and
+the phone app's plans screen, which sends the member to the website to join. Not in the code: showing members
+what a pass pays for in sessions (stage 49's step 6), the memberships import, joining fees, notice to
+leave, and prices for some people or locations. The prices have run on the pretend payment provider
+only, never on a real Stripe account.

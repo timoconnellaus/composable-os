@@ -46,6 +46,7 @@ import {
   allowanceBackfill,
   capacityBackfill,
   exceptionCleanup,
+  planPriceBackfill,
   signalCleanup,
   titleBackfill,
 } from "./reconcile/backfills.ts";
@@ -827,6 +828,7 @@ export function planFromState(
       ...seedWrites,
       ...capacityBackfill(next, ext, now, pg),
       ...allowanceBackfill(next, ext, orgZone, now),
+      ...planPriceBackfill(current, next, ext, now),
       ...titleBackfill(next, ext),
       ...exceptionCleanup(next, ext),
       ...signalCleanup(current, next, ext),

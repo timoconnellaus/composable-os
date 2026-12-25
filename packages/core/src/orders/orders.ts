@@ -44,7 +44,15 @@ import type { Principal } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { applyTransition } from "../records/lifecycle.ts";
 import { callerOf, type Mover } from "../records/transitions.ts";
+import { extensionSettingValues } from "../records/windows.ts";
 import { loadGeneralSettings } from "../settings.ts";
+import {
+  choosePrice,
+  type PlanPrice,
+  type PriceInterval,
+  type PriceLength,
+} from "../subscriptions/prices.ts";
+import { type PayDay, payDayOf } from "../subscriptions/terms.ts";
 import { addLocalDays, localDateStart, parseLocalDate } from "../time/local.ts";
 import {
   type AnyRow,
@@ -79,6 +87,7 @@ import {
   noOrderCurrency,
   toMinorUnits,
 } from "./settings.ts";
+import { upfrontPeriod } from "./upfront.ts";
 
 export type OrderRow = Selectable<CoreOrderTable>;
 
@@ -144,6 +153,11 @@ export interface LineRequest {
   object: string;
   id: string;
   quantity: number;
+  /**
+   * A plan's price (stage 151, ADR 2110): on an order, one paid once, upfront; when a subscription
+   * is priced, the one it is on. Left out, the plan's only one that fits.
+   */
+  priceId?: string | undefined;
 }
 
 export interface PricedLine {
@@ -161,7 +175,12 @@ export interface PricedLine {
   /** Deposit for one unit and when the balance is due, when the record offers a deposit. */
   deposit: { amount: number; balanceDueAt: string } | null;
   /** A plan's period and trial (ADR 0485): only when priced as a plan. */
-  recurring?: { interval: "week" | "month" | "year"; trialDays: number | null };
+  recurring?: { interval: PriceInterval; count: number; trialDays: number | null };
+  /** The plan's price chosen (ADR 2110), and the day everybody pays, when there is one. */
+  price?: PlanPrice;
+  payDay?: PayDay | null;
+  /** A plan paid once, upfront (ADR 2113): how long the line gives it for. */
+  upfront?: { priceId: string; lasts: PriceLength };
   /** Sold once per Person (ADR 0512): the record's `onePerPerson` field is on. */
   once?: boolean;
   /** Goods (ADR 0682): where the record is sold. */
@@ -216,6 +235,15 @@ export function windowMoment(
   return Number.isNaN(at.getTime()) ? null : at.toISOString();
 }
 
+/** Whether a sale window's two ends let something be sold at `now`, in the business's time zone. */
+export const onSaleAt =
+  (now: string, timeZone: string) =>
+  (from: unknown, until: unknown): boolean => {
+    const opens = windowMoment(from, "start", timeZone);
+    const closes = windowMoment(until, "end", timeZone);
+    return !((opens && now < opens) || (closes && now > closes));
+  };
+
 /**
  * Reads what `lines` cost, from the records, as the host. Refuses a record that is not for sale
  * (its object is not sellable, or it does not exist or is in the Trash: one answer for all
@@ -249,8 +277,11 @@ export async function priceLines(
   currency: string,
   now: string = new Date().toISOString(),
   buyer?: Principal,
-  /** `plans`: price recurring plans (subscription.start, ADR 0485) instead of things to buy. */
-  options: { plans?: boolean } = {},
+  /**
+   * `plans`: price recurring plans (subscription.start, ADR 0485) instead of things to buy;
+   * `change`: for a running subscription, which never changes to a price that moves by itself.
+   */
+  options: { plans?: boolean | "change" } = {},
 ): Promise<PricedLine[]> {
   // The host's own read, org-wide: a guest cannot see a ticket type through the seam, and the
   // price is the host's to read whoever is buying.
@@ -282,8 +313,15 @@ export async function priceLines(
       refuseLine("not_for_sale", index, "This is bought when it is made, not added to an order");
     }
     // A plan is subscribed to (subscription.start), never put on an order (ADR 0485); and only a
-    // plan is subscribed to.
-    if (Boolean(sellable.recurring) !== Boolean(options.plans)) {
+    // plan is subscribed to. The one plan an order does hold is one paid once, upfront, by its
+    // price (ADR 2113).
+    const upfront = Boolean(
+      !options.plans && sellable.recurring?.prices && line.priceId !== undefined,
+    );
+    if (line.priceId !== undefined && !sellable.recurring?.prices) {
+      refuseLine("not_for_sale", index, "This has no prices to choose from");
+    }
+    if (!upfront && Boolean(sellable.recurring) !== Boolean(options.plans)) {
       refuseLine(
         "not_for_sale",
         index,
@@ -311,7 +349,25 @@ export async function priceLines(
         },
       );
     }
-    const unitPrice = toMinorUnits(read(sellable.price), currency);
+    // A plan with prices of its own records is priced by the one chosen, never by its own field.
+    let price: PlanPrice | undefined;
+    if (sellable.recurring?.prices) {
+      const tz = await businessZone();
+      price = await choosePrice(db, object, line.id, {
+        priceId: line.priceId,
+        currency,
+        buyer,
+        purpose: upfront ? "once" : options.plans === "change" ? "change" : "join",
+        onSale: onSaleAt(now, tz),
+      });
+      if (upfront && line.quantity !== 1) {
+        refuseLine("max_per_order", index, "One of a plan on an order", {
+          max: 1,
+          asked: line.quantity,
+        });
+      }
+    }
+    const unitPrice = price ? price.amount : toMinorUnits(read(sellable.price), currency);
     if (unitPrice === null) refuseLine("no_price", index, "This has no price yet");
     // The sale window and the most one order may hold (ADR 0435): the record's own fields.
     if (sellable.saleWindow) {
@@ -372,14 +428,26 @@ export async function priceLines(
     priced.push({
       ...facts,
       ...(onceFlag === 1 || onceFlag === true ? { once: true } : {}),
-      ...(sellable.recurring
+      ...(sellable.recurring && !upfront
         ? {
             recurring: {
-              interval: sellable.recurring.interval,
+              interval: price?.every?.interval ?? sellable.recurring.interval,
+              count: price?.every?.count ?? 1,
               trialDays:
                 typeof trial === "number" && Number.isInteger(trial) && trial > 0 ? trial : null,
             },
+            payDay: sellable.recurring.payDay
+              ? payDayOf(
+                  object,
+                  read,
+                  object.extension ? await extensionSettingValues(db, object.extension) : {},
+                )
+              : null,
           }
+        : {}),
+      ...(price ? { price } : {}),
+      ...(upfront && price?.id && price.length
+        ? { upfront: { priceId: price.id, lasts: price.length } }
         : {}),
       id: newId("orderLine"),
       position: index,
@@ -462,7 +530,11 @@ export async function priceOrder(
     ? { deal: null, code: { given: false } }
     : await workOutDeal(
         db,
-        priced.map((line) => ({ ...line, delivery: Boolean(line.delivery) })),
+        priced.map((line) => ({
+          ...line,
+          delivery: Boolean(line.delivery),
+          plan: Boolean(line.upfront),
+        })),
         options.dealBuyer ?? { personId: null, placedAs: "public" },
         options.code,
         now,
@@ -678,6 +750,16 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     }
   }
 
+  // A plan paid upfront gives a membership to a person (ADR 2113), as a subscription does: an
+  // address that belongs to several people names none, so nothing is taken for it.
+  if (!input.personId && lines.some((line) => line.upfront)) {
+    throw new ConflictError(
+      "That address belongs to more than one person here, so a plan cannot be sold to it until " +
+        "staff merge them",
+      { rule: "payer" },
+    );
+  }
+
   const id = input.id ?? newId("order");
   const participant = input.participantId === undefined ? input.personId : input.participantId;
   // Nobody buys what is not for their age (stage 144, ADR 2041), before anything they must agree
@@ -778,6 +860,14 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
         line_discount: line.discount,
         created_at: ctx.now,
         ...(line.taxAmount ? { tax_amount: line.taxAmount } : {}),
+        // A plan paid upfront names its price: how the host tells such an order from any other.
+        ...(line.upfront
+          ? {
+              price_id: line.upfront.priceId,
+              lasts_unit: line.upfront.lasts.unit === "months" ? "months" : "weeks",
+              lasts: line.upfront.lasts.count,
+            }
+          : {}),
       }),
     ),
     ...outcome.history,
@@ -906,6 +996,9 @@ export type OrderChange = Partial<
     | "tax_refunded"
     | "tax_country"
     | "credited"
+    // What a plan paid upfront covers (ADR 2113), known once it is paid.
+    | "period_start"
+    | "period_end"
   >
 >;
 
@@ -1014,9 +1107,15 @@ async function writeOrderChange(
   options: { invoiceState?: "credited" | "void" } = {},
 ): Promise<OrderRow> {
   const before = orderSnapshot(row);
+  // A plan paid once, upfront, covers from the moment it is paid (ADR 2113).
+  const covers =
+    to === "paid" && row.state !== "paid" && !row.subscription_id && !row.period_start
+      ? await upfrontPeriod(ctx, row.id)
+      : null;
+  const columns = { ...change, ...covers };
   const next: OrderRow = {
     ...row,
-    ...change,
+    ...columns,
     state: to,
     updated_at: ctx.now,
     version: row.version + 1,
@@ -1035,7 +1134,7 @@ async function writeOrderChange(
     ctx.db
       .updateTable("core_order")
       .set({
-        ...change,
+        ...columns,
         state: to,
         updated_at: next.updated_at,
         version: next.version,

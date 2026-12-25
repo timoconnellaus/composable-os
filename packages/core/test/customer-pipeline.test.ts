@@ -218,6 +218,8 @@ describe("default closed (criterion 1)", () => {
       // ADR 1750: a payer reads their own paid periods and a failing payment.
       "subscription.payments",
       "subscription.portal",
+      // Stage 151 (ADR 2111): what a plan costs at a price the caller may buy, before they do.
+      "subscription.quote",
       "subscription.resume",
       "subscription.start",
       // Stage 31a step 5 (ADR 0520): a waiter's own place in the queue.
@@ -272,6 +274,7 @@ describe("default closed (criterion 1)", () => {
       "quote.view",
       "stock.get",
       // Stage 32a (ADR 0485): a guest subscribes on the provider's page.
+      "subscription.quote",
       "subscription.start",
     ]);
     for (const principal of [a.principal, PUBLIC]) {
@@ -709,6 +712,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // ADR 1750: a payer reads their own paid periods and a failing payment.
       "subscription.payments",
       "subscription.portal",
+      // Stage 151 (ADR 2111): what a plan costs at a price the caller may buy, before they do.
+      "subscription.quote",
       "subscription.resume",
       "subscription.start",
       // Stage 31a step 5 (ADR 0520): counts the class's waiters after the seam shows the booking.

@@ -71,11 +71,23 @@ const GET_STARTED = "getStarted";
 
 /** The page a Get started item opens. */
 const getStartedRoute = (opens: GetStartedItem["opens"]) =>
-  "list" in opens ? `/x/${opens.list}` : `/import?object=${opens.import}`;
+  "list" in opens
+    ? `/x/${opens.list}`
+    : "screen" in opens
+      ? `/s/${opens.screen}`
+      : `/import?object=${opens.import}`;
+
+/** The pack a Get started item needs, by its id; null for one that needs none. */
+const getStartedPack = (opens: GetStartedItem["opens"]) =>
+  "list" in opens
+    ? (opens.list.split(".")[0] ?? null)
+    : "screen" in opens
+      ? (opens.screen.split("/")[0] ?? null)
+      : null;
 
 /**
  * The product's Get started list for the caller: an admin's, while it is open, and of it only what
- * is installed (a list of a pack the business does not run is left out).
+ * is installed (a list or a screen of a pack the business does not run is left out).
  */
 async function getStartedFor(
   ctx: Pick<HandlerContext, "db" | "user">,
@@ -90,7 +102,10 @@ async function getStartedFor(
     .execute();
   const installed = new Set(rows.map((r) => r.id));
   return items
-    .filter((i) => !("list" in i.opens) || installed.has(i.opens.list.split(".")[0] ?? ""))
+    .filter((i) => {
+      const pack = getStartedPack(i.opens);
+      return pack === null || installed.has(pack);
+    })
     .map((i) => ({ key: i.key, label: i.label, in: i.in, route: getStartedRoute(i.opens) }));
 }
 

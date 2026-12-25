@@ -70,7 +70,11 @@ export const discountCheck = defineOperation({
     const caller = ctx.principal;
     const worked = await workOutDeal(
       ctx.db,
-      priced.map((line) => ({ ...line, delivery: Boolean(line.delivery) })),
+      priced.map((line) => ({
+        ...line,
+        delivery: Boolean(line.delivery),
+        plan: Boolean(line.upfront),
+      })),
       caller.kind === "customer"
         ? { personId: caller.personId, placedAs: "customer" }
         : { personId: null, placedAs: caller.kind === "staff" ? "staff" : "public" },

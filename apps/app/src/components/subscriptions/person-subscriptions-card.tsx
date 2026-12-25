@@ -5,7 +5,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { Link } from "@tanstack/react-router";
 import { EmptyState } from "#/components/empty-state";
-import { formatMoney } from "#/lib/money";
+import { formatMoney, paidEvery } from "#/lib/money";
 import { useOp } from "#/lib/query";
 import { SubscriptionStateBadge } from "./subscription-state-badge";
 
@@ -51,7 +51,7 @@ export function PersonSubscriptionsCard({
             </Link>
             <SubscriptionStateBadge state={s.state} />
             <span className="text-muted-foreground">
-              {`${formatMoney(s.amount, s.currency)} / ${s.interval}`}
+              {`${formatMoney(s.amount, s.currency)} ${paidEvery(s.interval, s.intervalCount)}`}
             </span>
           </div>
         ))}

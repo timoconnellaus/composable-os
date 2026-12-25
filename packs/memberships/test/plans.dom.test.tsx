@@ -23,11 +23,19 @@ async function mount(node: ReactNode) {
   await act(async () => root?.render(node));
 }
 async function press(words: string, nth = 0) {
-  const found = [...document.body.querySelectorAll("button")].filter(
+  const found = [...document.body.querySelectorAll("button, a")].filter(
     (b) => b.textContent?.trim() === words,
-  )[nth];
+  )[nth] as HTMLElement | undefined;
   if (!found) throw new Error(`no button says "${words}": ${document.body.textContent}`);
   await act(async () => found.click());
+}
+/** Opens a plan from the list. */
+async function openPlan(title: string) {
+  const row = [...document.body.querySelectorAll("button")].find((b) =>
+    b.textContent?.startsWith(title),
+  );
+  if (!row) throw new Error(`no plan "${title}": ${document.body.textContent}`);
+  await act(async () => row.click());
 }
 const says = (words: string) => expect(document.body.textContent).toContain(words);
 const saysNo = (words: string) => expect(document.body.textContent).not.toContain(words);
@@ -37,7 +45,20 @@ const plan = (id: string, title: string, ages: string | null, fits: boolean | nu
   title,
   summary: `${title}, every week`,
   description: null,
-  price: 50,
+  group: null,
+  covers: ["classes"],
+  showAs: "never",
+  prices: [
+    {
+      id: `${id}_price`,
+      amount: 50,
+      unit: "month",
+      count: 1,
+      lengthUnit: "none",
+      length: null,
+      next: null,
+    },
+  ],
   uses: null,
   per: null,
   trialDays: null,
@@ -98,6 +119,8 @@ function gym({
           : [plan("p_full", "Full Gym", null, true)],
       });
     },
+    useQuote: () => ({ data: undefined, error: null, isPending: true }),
+    useBuyPlan: () => ({ start: { isPending: false }, checkout: {} }),
     useSubscribe: () => ({ mutateAsync: subscribe, isPending: false }),
     useFamily: () => answered({ self: { personId: "per_me", name: "Sam" }, dependants: family }),
     useGiveBirthDate: () => ({ mutateAsync: async () => ({}) }),
@@ -113,6 +136,8 @@ it("a plan says its ages, and one that is not for them says why and leaves those
   const { hooks } = gym({ subscribe: () => Promise.reject(refusal("ages", no)) });
   await mount(page(hooks));
   says("Full Gym, every week · 18 and over");
+  await openPlan("Full Gym");
+  says("Full Gym, every week · 18 and over");
   await press("Join");
   says(no);
   says("Plans for you");
@@ -124,6 +149,7 @@ it("a plan says its ages, and one that is not for them says why and leaves those
 it("no date of birth: it is asked for in place, once, with nothing started", async () => {
   const subscribe = vi.fn(() => Promise.reject(refusal("birth_date_needed", "Add yours")));
   await mount(page(gym({ subscribe }).hooks));
+  await openPlan("Full Gym");
   await press("Join");
   says("Your date of birth");
   says("Full Gym is for 18 and over. We only ask once.");
@@ -143,4 +169,19 @@ it("a parent is asked who it is for only where a plan has ages", async () => {
   await mount(page(gym({ family, withAges: false }).hooks));
   saysNo("Who is it for?");
   says("Full Gym, every week");
+});
+
+it("a parent reads a child's plan, and staff start it", async () => {
+  const family = [{ personId: "per_leo", name: "Leo" }];
+  const { hooks } = gym({ family });
+  const childs = {
+    ...hooks,
+    usePlans: () => hooks.usePlans({ personId: "per_leo" }),
+  } as unknown as MembershipsHooks;
+  await mount(page(childs));
+  says("Plans for Leo");
+  saysNo("Full Gym, every week");
+  await openPlan("Junior");
+  says("to start this one for Leo.");
+  await expect(press("Join")).rejects.toThrow("no button");
 });

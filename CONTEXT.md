@@ -3398,6 +3398,25 @@ an optional trial): subscribed to, never put on an order (stage 32a, ADR 0485). 
 _Avoid_: plan alone (a hosted plan), product; "recurring" for it alone (the `recurring` behaviour
 is a timetable's rule, ADRs 0500 and 0860)
 
+**Plan price**
+One way to pay for a subscription plan (stage 151, ADR 2110): a record with an amount (0 allowed),
+how often it is paid (every so many weeks, months or years, or **once, upfront**), how long it
+lasts (no contract, or a number of weeks, months or payments), and sometimes the price it moves to
+afterwards. A plan has one or several. What someone agreed at the start is kept on their
+subscription, so a changed price changes nothing for them (ADR 2111). A hidden price is staff's to
+sell; members read "Contact us".
+_Avoid_: tier, rate, option (a product's size or colour)
+
+**Contract** (of a plan price)
+The length someone agrees to when they join, kept as the subscription's last committed moment.
+_Avoid_: term, lock-in, agreement (a document someone signs, stage 44)
+
+**Payment day**
+The day a plan is charged: the day each person joined, or one day shared by everybody (a weekday,
+or a date from 1 to 28), the days until the first one charged by the day or as a full payment
+(ADR 2112).
+_Avoid_: billing anchor, billing cycle (the provider's words)
+
 **Free trial** (of a subscription plan)
 The free first days of a subscription, the card taken at the start and charged when it ends
 unless cancelled. One per Person (the holder) per plan object, and only for a holder who proved
@@ -3444,7 +3463,8 @@ Moving a subscription to another plan of the same object (stage 32b, ADR 0530): 
 **upgrade**, which takes effect at once, the rest of the period charged prorated and the new plan
 applied only once that is paid; the same or cheaper is a **downgrade**, from the next period, with
 nothing refunded. The host asks the provider and follows its verified reads; what the subscription
-grants follows the plan when the change takes effect. One open change at a time.
+grants follows the plan when the change takes effect. One open change at a time. A change to a price
+paid at another time waits until what is paid runs out (stage 151).
 _Avoid_: switch, swap, migration
 
 **Pause**

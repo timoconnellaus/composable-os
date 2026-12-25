@@ -105,3 +105,9 @@ A plan's, a pass type's, a membership's and a pass's `classTypes` relate to Book
 requires Programs: `requires: ["bookings"]`, which it needed already for `services`. The test
 fixture spender (`packs/memberships/test/fixtures/bookings`) declares its own `classtype` the same
 way. Whether Memberships should stand without Bookings is open (stage 78, questions for the owner).
+
+## Amended 2026-12-25 (stage 151, ADRs 2110 to 2113)
+A membership plan's price is no longer a field of the plan paid every month: `memberships.price`
+records hold it, and the upgrade gave each plan one with what it had, every month and no contract. The
+pack gains the payment day and "show prices by the week" settings, the plan editor in place of the
+general form, and the plans list and plan page that show each price.

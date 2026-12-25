@@ -10,6 +10,7 @@ import {
   type PaymentEventDeps,
   parseFloor,
   runCoolOffSweep,
+  runPlanPriceSweep,
   runRefundsDue,
   runUnsettledGuests,
   SYSTEM_USER,
@@ -34,6 +35,13 @@ export function paymentEventDeps(env: Env, clock?: () => Date): PaymentEventDeps
 
 /** The minute of each hour the subscription sweep's unindexed reads run in (an hour's first tick). */
 export const SUBSCRIPTION_SWEEP_MINUTE = 0;
+
+/**
+ * Plan prices are looked at every 5 minutes, in the minutes ending in 2 and 7: a move is asked for
+ * days ahead, and what a plan paid upfront gave stops by its own `until`, so neither waits on this.
+ */
+const PLAN_PRICE_SWEEP_EVERY = 5;
+const PLAN_PRICE_SWEEP_MINUTE = 2;
 
 /** The minute cron's orders step. With nothing due it is indexed reads that return nothing, and no write. */
 export async function runOrdersTick(env: Env, at: Date) {
@@ -104,6 +112,16 @@ export async function runOrdersTick(env: Env, at: Date) {
     events: deps.events,
     clock: () => at,
   });
+  // Prices that move by themselves, and plans paid upfront whose time is over (ADRs 2111, 2113).
+  const planPrices =
+    at.getUTCMinutes() % PLAN_PRICE_SWEEP_EVERY === PLAN_PRICE_SWEEP_MINUTE
+      ? await runPlanPriceSweep(deps.crm, {
+          integrations: deps.integrations,
+          floor: deps.floor,
+          events: deps.events,
+          clock: () => at,
+        })
+      : { asked: 0, ended: 0 };
   // Paid guest drop-ins nobody said whose by the time booking closed: one call each (ADR 0560).
   const unsettled = await runUnsettledGuests(deps.crm, {
     floor: deps.floor,
@@ -117,6 +135,7 @@ export async function runOrdersTick(env: Env, at: Date) {
     subscriptions,
     refunds,
     coolingOff,
+    planPrices,
     unsettled,
   };
 }

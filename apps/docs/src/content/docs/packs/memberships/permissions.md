@@ -13,6 +13,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 | Permission | Tools | Restricted | Grantable | Roles holding it | What a grant gives |
 | --- | --- | --- | --- | --- | --- |
 | `memberships:passes` | [givePass](/packs/memberships/tools/#givepass), [voidPass](/packs/memberships/tools/#voidpass) |   | yes |   |   |
+| `memberships:plans` | [savePlan](/packs/memberships/tools/#saveplan) |   | yes |   |   |
 
 ## Roles
 
@@ -24,3 +25,4 @@ This pack declares no roles.
 | --- | --- | --- | --- | --- |
 | [givePass](/packs/memberships/tools/#givepass) | yes |   |   |   |
 | [voidPass](/packs/memberships/tools/#voidpass) | yes |   |   |   |
+| [savePlan](/packs/memberships/tools/#saveplan) |   | yes |   |   |

@@ -42,7 +42,7 @@ import { loadGeneralSettings } from "../settings.ts";
 import { realWallClock, zoneOffset } from "../time/local.ts";
 import { type RecordAccess, recordAccess } from "../visibility/records.ts";
 import { GIVING_STATES } from "./access.ts";
-import { pageStatus, TRIAL_HOLD_AFTER_EXPIRY_MS } from "./trial.ts";
+import { closePage, pageStatus, pageTerms, TRIAL_HOLD_AFTER_EXPIRY_MS } from "./trial.ts";
 
 /**
  * The least free time an offer is taken with: Stripe's floor for `trial_end` (48 hours ahead),
@@ -553,6 +553,9 @@ export type OfferTake =
         checkoutId: string;
         url: string;
         amount: number;
+        interval: "week" | "month" | "year";
+        intervalCount: number;
+        committedUntil: string | null;
         freeUntil: string | null;
         expiresAt: string | null;
       };
@@ -570,6 +573,8 @@ export async function prepareOfferTake(
     personId: string;
     email: string;
     plan: { object: string; id: string };
+    /** The plan's price chosen (ADR 2110); null for a plan with one of its own. */
+    priceId: string | null;
     target: PaymentsTarget;
   },
 ): Promise<OfferTake> {
@@ -609,7 +614,12 @@ export async function prepareOfferTake(
   }
   let release: string | null = null;
   if (offer.checkout_id && offer.checkout_ref) {
-    const status = await pageStatus(ctx, take.target, offer.checkout_ref);
+    let status = await pageStatus(ctx, take.target, offer.checkout_ref);
+    const terms = status === "open" ? await pageTerms(ctx, offer.checkout_id) : null;
+    // Their own page from this offer, for another price of the plan: closed, and opened again.
+    if (terms && terms.price_id !== take.priceId) {
+      status = await closePage(ctx, take.target, offer.checkout_ref);
+    }
     if (status === "complete") {
       throw new ConflictError(
         "You have taken this offer: the payment provider is confirming your subscription",
@@ -625,17 +635,16 @@ export async function prepareOfferTake(
     if (status === "open" && offer.checkout_url) {
       // Only its own person ever opens a page from an offer, so the page goes back to them, with
       // the terms it was opened with.
-      const checkout = await ctx.db
-        .selectFrom("core_subscription_checkout")
-        .select(["amount", "trial_end"])
-        .where("id", "=", offer.checkout_id)
-        .executeTakeFirst();
+      const checkout = terms;
       if (checkout) {
         return {
           open: {
             checkoutId: offer.checkout_id,
             url: offer.checkout_url,
             amount: checkout.amount,
+            interval: checkout.interval,
+            intervalCount: checkout.interval_count,
+            committedUntil: checkout.committed_until,
             freeUntil: checkout.trial_end ?? null,
             expiresAt: offer.held_until
               ? new Date(Date.parse(offer.held_until) - TRIAL_HOLD_AFTER_EXPIRY_MS).toISOString()
