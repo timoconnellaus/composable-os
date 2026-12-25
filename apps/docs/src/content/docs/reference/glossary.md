@@ -501,6 +501,17 @@ environment reads a picture whose field allows it (`file.read`).
 _Avoid_: attachment (an email's), media (the library's), document (a customer's Documents section
 lists shared notes and their files)
 
+### Member's file
+
+A photo or a private file somebody adds from the member's app (stage 150, ADR 2100): `mfl_…`, in a
+store of its own beside the **record files**. It is *shared* (whoever may read its record), *private*
+(the person, their guardian and the staff its field names, every opening recorded) or a *profile*
+picture (the person, their guardian and staff), chosen when it is sent and never changed. A picture is
+made again from its pixels in two sizes, and nothing that arrived is kept (ADR 2101). Its **address**
+is one person's, for five minutes, and works only with their session (ADR 2102). A shared one that
+somebody asks to have **taken down** is hidden from everyone until staff check it.
+_Avoid_: attachment, media (the library's), upload (the act, not the thing), record file (staff's)
+
 ### Looks after
 
 A staff account that looks after a Person (stage 56, ADR 0831): it reads their `carers` notes

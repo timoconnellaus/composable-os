@@ -97,7 +97,10 @@ export function checkFileFields(
           contract(`${at}.${key}`, message),
         );
       } else if (field.readers !== undefined) {
-        contract(`${at}.readers`, "Only a private file a member adds (members) names its readers");
+        contract(
+          `${at}.readers`,
+          "Only a private file a customer adds names its readers",
+        );
       }
       if (object.customer?.write.includes(name) && field.members === undefined) {
         contract(
@@ -136,10 +139,10 @@ function checkMembersField(
   problem: (key: string, message: string) => void,
 ): void {
   if (field.agentReads !== undefined) {
-    problem("agentReads", "No AI reads a member's file: it takes no agentReads");
+    problem("agentReads", "No AI reads a customer's file: it takes no agentReads");
   }
   if (object.public?.read.includes(name)) {
-    problem("members", "A member's file has no public address: public.read may not name it");
+    problem("members", "A customer's file has no public address: public.read may not name it");
   }
   if (field.members === "shared") {
     const readers = [object.customer, object.signedIn, object.customerVia];

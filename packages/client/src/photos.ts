@@ -251,7 +251,7 @@ const SAID = new Set([
 /** What to tell the person whose photo did not go. */
 export function photoErrorWords(error: unknown): string {
   if (error instanceof NetworkError) {
-    return say("Your photo hasn't been sent. Check your signal and try again.");
+    return say("It hasn't been sent. Check your signal and try again.");
   }
   if (error instanceof ApiError) {
     const details = error.details as { reason?: unknown; rule?: unknown } | undefined;
@@ -259,7 +259,7 @@ export function photoErrorWords(error: unknown): string {
       return error.message;
     }
   }
-  return say("Your photo wasn't added. Try again in a moment.");
+  return say("It wasn't added. Try again in a moment.");
 }
 
 // --- Seeing --------------------------------------------------------------------------------------

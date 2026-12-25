@@ -368,6 +368,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // An invoice's state, kind and customer as its order is paid, for the `invoice.paid` signal.
   "orders/orders.ts": [3, WHY.host],
   "people-codes/identify.ts": [3, WHY.codes],
+  // Members' photos (stage 150, ADR 2100): the daily purge's check that the record a file is on
+  // has been in the Trash for a day, or is gone. No caller.
+  "photos/store.ts": [1, WHY.host],
   // What holds a record out of the Trash (ADR 1340): the documents and published versions that
   // name it, whoever the caller is (what they cannot see still holds it); ids and where, and a
   // title only through the seam. And a replacement followed from a deleted record.

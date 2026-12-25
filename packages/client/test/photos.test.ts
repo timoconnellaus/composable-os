@@ -103,9 +103,7 @@ describe("createPhotoUpload", () => {
     )({ body: "x" }, { use: "shared" }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(NetworkError);
     expect(photoMayRetry(error)).toBe(true);
-    expect(photoErrorWords(error)).toBe(
-      "Your photo hasn't been sent. Check your signal and try again.",
-    );
+    expect(photoErrorWords(error)).toBe("It hasn't been sent. Check your signal and try again.");
   });
 });
 
@@ -121,11 +119,9 @@ describe("what a refusal says", () => {
   });
   it("never shows a message that was not written for them", () => {
     expect(photoErrorWords(refusal("something_else"))).toBe(
-      "Your photo wasn't added. Try again in a moment.",
+      "It wasn't added. Try again in a moment.",
     );
-    expect(photoErrorWords(new Error("stack"))).toBe(
-      "Your photo wasn't added. Try again in a moment.",
-    );
+    expect(photoErrorWords(new Error("stack"))).toBe("It wasn't added. Try again in a moment.");
   });
 });
 

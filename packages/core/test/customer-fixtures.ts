@@ -829,11 +829,39 @@ export async function createSupplier(
 }
 
 /** The rows of a customer's records and their Person, exactly as stored. */
+/**
+ * A customer's own files (stage 150, ADR 2100): a private one on no record yet and their profile
+ * picture. Rows only: the host is asked for them, never for their bytes.
+ */
+export async function givePhotos(customer: Customer): Promise<void> {
+  const tag = customer.principal.customerId.slice("cus_".length);
+  customer.records.memberFile = [];
+  for (const use of ["private", "profile"]) {
+    const id = `mfl_${use}${tag}`;
+    await rawSql.run(
+      "INSERT INTO core_member_file (id, use, person_id, customer_id, type, width, height, key, bytes, small_key, small_bytes, attached_at, created_at) VALUES (?, ?, ?, ?, 'image/jpeg', 4, 4, ?, 10, ?, 5, ?, ?)",
+      id,
+      use,
+      customer.principal.personId,
+      customer.principal.customerId,
+      `members/${id}`,
+      `members/${id}-small`,
+      use === "profile" ? new Date().toISOString() : null,
+      new Date().toISOString(),
+    );
+    customer.records.memberFile.push(id);
+    customer.secrets.push(id);
+  }
+}
+
 export async function snapshot(customer: Customer): Promise<string> {
   const rows: unknown[] = [];
   for (const [object, ids] of Object.entries(customer.records)) {
-    const table = (objectTableOf(object) ??
-      BASE_TABLES[object as keyof typeof BASE_TABLES]) as string;
+    const table = (
+      object === "memberFile"
+        ? "core_member_file"
+        : (objectTableOf(object) ?? BASE_TABLES[object as keyof typeof BASE_TABLES])
+    ) as string;
     for (const id of ids) {
       rows.push(await rawSql.first(`SELECT * FROM ${table} WHERE id = ?`, id));
     }

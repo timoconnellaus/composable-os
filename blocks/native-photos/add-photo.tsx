@@ -59,6 +59,7 @@ const isPdf = (file: PickedFile) => file.type === "application/pdf" || /\.pdf$/i
 export function AddPhoto({
   use,
   person,
+  label = "Add a photo",
   device,
   upload,
   onAdded,
@@ -68,6 +69,8 @@ export function AddPhoto({
   use: PhotoUse;
   /** Whose it is, when it is not the person's own: a child linked to them. */
   person?: string | undefined;
+  /** What the button that adds a photo says: "Change photo" for a face already there. */
+  label?: string | undefined;
   device: PhotoDevice;
   upload: PhotoUpload;
   /** The host has it: its id is what the record's field is set to. */
@@ -171,7 +174,11 @@ export function AddPhoto({
     return (
       <View style={styles.stack}>
         <View
-          style={[styles.shot, square ? styles.square : null, isPdf(file) ? styles.file : null]}
+          style={[
+            styles.shot,
+            isPdf(file) ? styles.file : styles.framed,
+            square ? styles.square : null,
+          ]}
         >
           {isPdf(file) ? (
             <View style={styles.named}>
@@ -201,7 +208,9 @@ export function AddPhoto({
             </View>
           </Pressable>
         </View>
-        {state.at === "sending" ? <Going part={state.part} /> : null}
+        {state.at === "sending" ? (
+          <Going part={state.part} what={isPdf(file) ? "file" : "photo"} />
+        ) : null}
         {state.at === "waiting" ? (
           <View accessibilityRole="alert">
             <Notice
@@ -241,8 +250,8 @@ export function AddPhoto({
         </>
       ) : (
         <>
-          <Button label="Add a photo" quiet busy={opening} onPress={() => setAsking(true)} />
-          <Sheet open={asking} title="Add a photo" onClose={() => setAsking(false)}>
+          <Button label={label} quiet busy={opening} onPress={() => setAsking(true)} />
+          <Sheet open={asking} title={label} onClose={() => setAsking(false)}>
             {fromCamera ? <Button label="Take a photo" onPress={fromCamera} /> : null}
             {fromPhotos ? (
               <Button label="Choose from your photos" quiet onPress={fromPhotos} />
@@ -255,15 +264,15 @@ export function AddPhoto({
 }
 
 /** How much of it has gone, as a bar and in words. */
-function Going({ part }: { part: number }) {
+function Going({ part, what }: { part: number; what: "photo" | "file" }) {
   const percent = Math.round(part * 100);
   // All of it has gone and the host is making its sizes: no number says how long that takes.
-  const words = percent >= 100 ? "Nearly done…" : `Adding your photo, ${percent}%`;
+  const words = percent >= 100 ? "Nearly done…" : `Adding your ${what}, ${percent}%`;
   return (
     <View
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel="Adding your photo"
+      accessibilityLabel={`Adding your ${what}`}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
@@ -283,13 +292,13 @@ const styles = StyleSheet.create({
   stack: { gap: theme.space.sm, alignSelf: "stretch" },
   shot: {
     alignSelf: "stretch",
-    aspectRatio: 4 / 3,
     overflow: "hidden",
     borderRadius: theme.radius * 1.5,
     backgroundColor: theme.color.surface,
   },
   square: { alignSelf: "center", width: 200, aspectRatio: 1, borderRadius: 100 },
-  file: { aspectRatio: undefined, borderWidth: 1, borderColor: theme.color.border },
+  framed: { aspectRatio: 4 / 3 },
+  file: { borderWidth: 1, borderColor: theme.color.border },
   picture: { width: "100%", height: "100%" },
   faint: { opacity: 0.6 },
   named: {

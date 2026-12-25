@@ -451,7 +451,7 @@ export const FIELD_TYPE_REGISTRY: Record<FieldTypeName, FieldTypeSpec> = {
               .string()
               .regex(
                 /^mfl_[A-Za-z0-9]{1,60}$/,
-                "A member's file's id (mfl_…), from POST /api/v1/photos",
+                "A customer's file's id (mfl_…), from POST /api/v1/photos",
               )
           : z
               .string()

@@ -75,7 +75,7 @@ Not here: videos, checking pictures by AI, progress photos (stage 93).
 ## Suggested build order
 
 1. The host: the store, the picture maker, the operations and the route.
-2. The phone: the client's upload, the parts, the template app's camera and picker.
+2. The phone: the client's upload, the parts, and Expo's camera and picker behind them.
 
 ## Status
 

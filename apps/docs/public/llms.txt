@@ -257,6 +257,12 @@
 - [Parties: operations](https://docs.composableos.dev/capabilities/parties/operations/)
 - [Parties: permissions](https://docs.composableos.dev/capabilities/parties/permissions/)
 - [Parties: screens](https://docs.composableos.dev/capabilities/parties/screens/)
+- [Members' photos: behaviours](https://docs.composableos.dev/capabilities/photos/behaviours/)
+- [Members' photos: decisions](https://docs.composableos.dev/capabilities/photos/decisions/)
+- [Members' photos](https://docs.composableos.dev/capabilities/photos/): Pictures and private files a member adds from their phone, who may see each one, and taking one down.
+- [Members' photos: operations](https://docs.composableos.dev/capabilities/photos/operations/)
+- [Members' photos: permissions](https://docs.composableos.dev/capabilities/photos/permissions/)
+- [Members' photos: screens](https://docs.composableos.dev/capabilities/photos/screens/)
 - [Screen versions: behaviours](https://docs.composableos.dev/capabilities/screen-versions/behaviours/)
 - [Screen versions: decisions](https://docs.composableos.dev/capabilities/screen-versions/decisions/)
 - [Screen versions](https://docs.composableos.dev/capabilities/screen-versions/): A client's built screens stored in the host as versions that never change once sealed, checked file by file, kept apart per client.
@@ -356,6 +362,7 @@
 - [native-base](https://docs.composableos.dev/reference/blocks/native-base/): The native base layer's look, in one place.
 - [native-my-agreements](https://docs.composableos.dev/reference/blocks/native-my-agreements/): My agreements (stage 44 step 5), for the mobile app: what the signed-in member and each child linked to them has agreed to (the document, the version, when, how and by whom), what is due (with a notice when a document changed), the signed PDF, and a health form's answers to update.
 - [native-note-composer](https://docs.composableos.dev/reference/blocks/native-note-composer/): The note composer (stage 56 step 2), for the staff app: a coach writes a note about a Person (and, beside them, the class it was in): picks a kind, fills the kind's template (or writes the note, for a kind with none) and picks who reads it from the levels the host lists for that kind.
+- [native-photos](https://docs.composableos.dev/reference/blocks/native-photos/): Adding one photo or private file (stage 150; the mock-ups .kim/mockups/gym/members-photos/community/member-app.html#newpost and running/index.html#health-3): \"Add a photo\" for a post or a profile picture, \"Take a photo of it\" and \"Choose a file\" for a private one.
 - [native-sign-in](https://docs.composableos.dev/reference/blocks/native-sign-in/): Sign-in with a code by email, for the mobile app.
 - [pipelines-board](https://docs.composableos.dev/reference/blocks/pipelines-board/): A pipeline's board (stage 103 step 4, ADR 1370): a column for each step with its cards, the endings in a column of their own, a card opened to its person, and a new enquiry added.
 - [pipelines-campaigns](https://docs.composableos.dev/reference/blocks/pipelines-campaigns/): Campaigns (stage 103 step 7, ADR 1370 decision 13): one text written once for the people on a pipeline.
@@ -600,6 +607,7 @@
 - [party.* operations](https://docs.composableos.dev/reference/operations/party/): The core operations named party.*
 - [person.* operations](https://docs.composableos.dev/reference/operations/person/): The core operations named person.*
 - [personCode.* operations](https://docs.composableos.dev/reference/operations/personcode/): The core operations named personCode.*
+- [photo.* operations](https://docs.composableos.dev/reference/operations/photo/): The core operations named photo.*
 - [places.* operations](https://docs.composableos.dev/reference/operations/places/): The core operations named places.*
 - [plan.* operations](https://docs.composableos.dev/reference/operations/plan/): The core operations named plan.*
 - [policy.* operations](https://docs.composableos.dev/reference/operations/policy/): The core operations named policy.*

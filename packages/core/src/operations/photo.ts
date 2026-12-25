@@ -241,7 +241,7 @@ export const photoCheckUpload = defineOperation({
   name: "photo.checkUpload",
   description:
     "Whether a photo or private file of this size may be added now: whose it is, whether you may " +
-    "share pictures, 30 a day and 500 MB for each member, and the business's storage. The upload " +
+    "share pictures, 30 a day and 500 MB for each customer, and the business's storage. The upload " +
     "route asks it before reading the file. Read-only.",
   input: z.object({
     use,

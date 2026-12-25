@@ -7,6 +7,7 @@ import { useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { Icon } from "../native-base/icon.tsx";
+import { Sheet } from "../native-base/sheet.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import { AddPhoto, type PhotoDevice } from "./add-photo.tsx";
@@ -28,7 +29,12 @@ export function ProfilePhoto({
   const remove = hooks.useRemoveProfilePhoto();
   /** Made again after each one added, so it is ready for the next. */
   const [turn, setTurn] = useState(0);
+  const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState(false);
+  const close = () => {
+    setAsking(false);
+    setFailed(false);
+  };
   const face = [...(faces.data?.values() ?? [])][0];
   const whose = person ? `${person.name}'s photo` : "Your photo";
   if (faces.isPending) return <ActivityIndicator color={theme.color.muted} />;
@@ -43,7 +49,7 @@ export function ProfilePhoto({
           </View>
         )}
       </View>
-      <Text size="small" tone="muted">
+      <Text size="small" tone="muted" style={styles.who}>
         {person
           ? `Only you, ${person.name} and staff can see it.`
           : "Only you and staff can see it."}
@@ -51,6 +57,7 @@ export function ProfilePhoto({
       <AddPhoto
         key={turn}
         use="profile"
+        label={face ? "Change photo" : undefined}
         person={person?.id}
         device={device}
         upload={upload}
@@ -59,25 +66,34 @@ export function ProfilePhoto({
           faces.refetch?.();
         }}
       />
-      {face ? (
+      {face ? <Button label="Remove" quiet onPress={() => setAsking(true)} /> : null}
+      <Sheet
+        open={asking}
+        title={person ? `Remove ${person.name}'s photo?` : "Remove your photo?"}
+        onClose={close}
+      >
+        <Text>It's deleted for good.</Text>
+        {failed ? (
+          <Text tone="danger" accessibilityRole="alert">
+            That didn't work. Check your signal and try again.
+          </Text>
+        ) : null}
         <Button
-          label="Remove"
-          quiet
+          label="Remove photo"
           busy={remove.isPending}
           onPress={() => {
             setFailed(false);
             remove.mutateAsync(person ? { person: person.id } : {}).then(
-              () => faces.refetch?.(),
+              () => {
+                setAsking(false);
+                faces.refetch?.();
+              },
               () => setFailed(true),
             );
           }}
         />
-      ) : null}
-      {failed ? (
-        <Text tone="danger" accessibilityRole="alert">
-          That didn't work. Check your signal and try again.
-        </Text>
-      ) : null}
+        <Button label="Cancel" quiet onPress={close} />
+      </Sheet>
     </View>
   );
 }
@@ -85,6 +101,7 @@ export function ProfilePhoto({
 const styles = StyleSheet.create({
   stack: { gap: theme.space.sm, alignSelf: "stretch" },
   face: { width: 96, height: 96, alignSelf: "center" },
+  who: { textAlign: "center" },
   blank: {
     flex: 1,
     borderRadius: 48,

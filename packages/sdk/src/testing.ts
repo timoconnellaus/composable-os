@@ -224,9 +224,12 @@ export interface TestHost {
    * file field's value names. `by` is the uploader (default `usr_admin`). Written into a file field
    * by a tool that person called, the host attaches it to the record; anyone else's, one attached
    * already, or an unknown id is refused, as the host refuses them. Returns its id.
+   * With `members`, a member's file instead (`POST /api/v1/photos`, ADR 2100), for a field that
+   * declares the same `members`; `by: "customer"` is the customer a tool runs for.
    */
   upload(options?: {
     by?: string;
+    members?: "shared" | "private";
     type?: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
   }): string;
   /** Every record file uploaded here, by id: whose, and the record and field it is attached to. */
@@ -238,6 +241,8 @@ export interface TestRecordFile {
   id: string;
   uploadedBy: string;
   type: string;
+  /** What a member's file is for; none on a record file. */
+  members?: "shared" | "private";
   attached: { object: string; id: string; field: string } | null;
 }
 
@@ -508,7 +513,9 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
         );
       }
       const file = typeof value === "string" ? files.get(value) : undefined;
-      if (!file || file.attached || file.uploadedBy !== runningUser) {
+      const local = object.slice(manifest.id.length + 1);
+      const members = manifest.objects[local]?.fields[name]?.members;
+      if (!file || file.attached || file.uploadedBy !== runningUser || file.members !== members) {
         throw new ExtensionToolError(
           "invalid_input",
           `${object}.${name}: no file of yours waiting to be attached: upload it again`,
@@ -1244,11 +1251,12 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
     files,
     upload(options = {}) {
       sequence += 1;
-      const id = `fil_test${sequence}`;
+      const id = `${options.members ? "mfl" : "fil"}_test${sequence}`;
       files.set(id, {
         id,
         uploadedBy: options.by ?? "usr_admin",
         type: options.type ?? "image/jpeg",
+        ...(options.members ? { members: options.members } : {}),
         attached: null,
       });
       return id;
@@ -1292,8 +1300,14 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
         runningTool = tool;
         // A tool's record writes are its caller's account's (the host's `user`): whose upload a
         // file field may attach.
-        runningUser = caller.kind === "staff" ? caller.userId : null;
-        runningActor = caller.kind === "staff" ? (caller.actor ?? "human") : null;
+        runningUser =
+          caller.kind === "staff" ? caller.userId : caller.kind === "customer" ? "customer" : null;
+        runningActor =
+          caller.kind === "staff"
+            ? (caller.actor ?? "human")
+            : caller.kind === "customer"
+              ? "human"
+              : null;
         const response = await runExtension(
           extension,
           { kind: "tool", tool, input, caller },

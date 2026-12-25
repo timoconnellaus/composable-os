@@ -485,6 +485,70 @@ export type Operations = {
     output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff") };
   };
   /**
+   * Whether a photo or private file of this size may be added now: whose it is, whether you may share pictures, 30 a day and 500 MB for each customer, and the business's storage. The upload route asks it before reading the file. Read-only.
+   */
+  "photo.checkUpload": {
+    kind: "query";
+    input: { use: ("shared") | ("private") | ("profile"); person?: string; bytes: number };
+    output: { ok: true };
+  };
+  /**
+   * Delete one of your own photos or private files for good, both its sizes, wherever you added it. What it was on stays, without it. Returns its id.
+   */
+  "photo.delete": {
+    kind: "mutation";
+    input: { id: string };
+    output: { id: string };
+  };
+  /**
+   * The addresses of photos and private files you may see now (at most 50): for you alone, and only for a few minutes. One you may not see, one taken down and one that does not exist are left out, all the same. Read-only.
+   */
+  "photo.open": {
+    kind: "query";
+    input: { ids: string[] };
+    output: { items: ({ id: string; type: ("image/jpeg") | ("application/pdf"); width: (number) | (null); height: (number) | (null); url: string; smallUrl: (string) | (null); until: string })[] };
+  };
+  /**
+   * The profile pictures of these people (at most 50), as addresses for you alone: your own and a linked child's, or, for staff, anyone's they may read. Someone with none, or whose picture you may not see, is left out. Without people, your own. Read-only.
+   */
+  "photo.profile.get": {
+    kind: "query";
+    input: { people?: string[] };
+    output: { items: ({ id: string; type: ("image/jpeg") | ("application/pdf"); width: (number) | (null); height: (number) | (null); url: string; smallUrl: (string) | (null); until: string; person: string })[] };
+  };
+  /**
+   * Delete a profile picture for good, both its sizes: your own or a linked child's, or, for staff, one of a person they may read. Returns whose it was.
+   */
+  "photo.profile.remove": {
+    kind: "mutation";
+    input: { person?: string };
+    output: { person: string };
+  };
+  /**
+   * Whether you may be sent one photo or private file now, from an address photo.open gave you: the address is yours and has not lapsed, and you may still see the record it is on. Anything else is not found. Every opening of a private file is recorded. The photo route (`/api/v1/photos/<id>`) streams it. Read-only.
+   */
+  "photo.serve": {
+    kind: "query";
+    input: { id: string; size: ("large") | ("small"); until: number; signature: string };
+    output: { key: string; type: ("image/jpeg") | ("application/pdf") };
+  };
+  /**
+   * Say you are in a shared photo you can see and want it taken down. It is hidden from everyone at once, addresses already given out included, and staff are asked to check it. If staff have already checked it and put it back, it is listed to be checked again and stays up until they have. Nobody is told who asked, but the staff who check it.
+   */
+  "photo.takeDown": {
+    kind: "mutation";
+    input: { id: string };
+    output: { id: string; hidden: boolean };
+  };
+  /**
+   * Add a photo from a phone (JPEG, PNG, WebP or HEIC, at most 15 MB) or, for a private file, a PDF (at most 10 MB). A photo is made again in two sizes from its pixels, so the place, the camera and everything else in it are gone before it is kept. A shared or private one waits for the record whose file field is then set to its id, and is deleted if nothing takes it within a day; a profile picture takes the place of the last one at once. The file comes from the upload route (POST /api/v1/photos), not from this input. A person only.
+   */
+  "photo.upload": {
+    kind: "mutation";
+    input: { use: ("shared") | ("private") | ("profile"); person?: string };
+    output: { id: string; use: ("shared") | ("private") | ("profile"); type: ("image/jpeg") | ("application/pdf"); width: (number) | (null); height: (number) | (null) };
+  };
+  /**
    * Accept a quote from its link, as its customer: give the quote's id and the link's token, the version of the business's quote terms you read, the name you type, and a signature when the terms are agreed to by drawing. Recorded for good as the customer's acceptance of the terms, with the quote as it was shown; a copy is emailed. A quote that asks for a deposit has its deposit invoice issued at once and emailed with its PDF. A quote past its valid-until cannot be accepted.
    */
   "quote.accept": {
@@ -684,6 +748,14 @@ export const operations = {
   "order.removeCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.view"] },
   "order.start": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.view"] },
   "order.view": { kind: "query", invalidates: [] },
+  "photo.checkUpload": { kind: "query", invalidates: [] },
+  "photo.delete": { kind: "mutation", invalidates: ["photo.checkUpload","photo.open","photo.profile.get","photo.serve"] },
+  "photo.open": { kind: "query", invalidates: [] },
+  "photo.profile.get": { kind: "query", invalidates: [] },
+  "photo.profile.remove": { kind: "mutation", invalidates: ["photo.checkUpload","photo.open","photo.profile.get","photo.serve"] },
+  "photo.serve": { kind: "query", invalidates: [] },
+  "photo.takeDown": { kind: "mutation", invalidates: ["photo.checkUpload","photo.open","photo.profile.get","photo.serve"] },
+  "photo.upload": { kind: "mutation", invalidates: ["photo.checkUpload","photo.open","photo.profile.get","photo.serve"] },
   "quote.accept": { kind: "mutation", invalidates: ["quote.view"] },
   "quote.decline": { kind: "mutation", invalidates: ["quote.view"] },
   "quote.view": { kind: "query", invalidates: [] },

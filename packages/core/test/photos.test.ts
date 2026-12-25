@@ -660,17 +660,23 @@ describe("taking one down", () => {
 
     expect((await errorOf("photo.toCheck", {}, coach)).code).toBe("forbidden");
     expect((await errorOf("photo.toCheck", {}, writer)).code).toBe("unknown_operation");
-    const item = (await ok("photo.toCheck", {}, admin)).items.find((i: { id: string }) => i.id === photo);
+    const item = (await ok("photo.toCheck", {}, admin)).items.find(
+      (i: { id: string }) => i.id === photo,
+    );
     expect(item).toMatchObject({ object: NOTICE, askedBy: mate.personId, hidden: true });
     expect((await fetchAs(admin, item.url)).status).toBe(200);
 
     await ok("photo.putBack", { id: photo }, admin);
     expect(await opens(mate, photo)).toBe(true);
-    expect((await ok("photo.toCheck", {}, admin)).items.map((i: { id: string }) => i.id)).not.toContain(photo);
+    expect(
+      (await ok("photo.toCheck", {}, admin)).items.map((i: { id: string }) => i.id),
+    ).not.toContain(photo);
     // Asked again: listed again, and up until staff have looked.
     expect(await ok("photo.takeDown", { id: photo }, mate)).toEqual({ id: photo, hidden: false });
     expect(await opens(writer, photo)).toBe(true);
-    expect((await ok("photo.toCheck", {}, admin)).items.map((i: { id: string }) => i.id)).toContain(photo);
+    expect((await ok("photo.toCheck", {}, admin)).items.map((i: { id: string }) => i.id)).toContain(
+      photo,
+    );
 
     const [row] = await rows("id = ?", photo);
     await ok("photo.remove", { id: photo }, admin);

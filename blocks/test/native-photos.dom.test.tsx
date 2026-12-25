@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AddPhoto, type PickedFile } from "../native-photos/add-photo.tsx";
 import { MemberPhoto } from "../native-photos/member-photo.tsx";
 import { PhotoViewer } from "../native-photos/photo-viewer.tsx";
+import { ProfilePhoto } from "../native-photos/profile-photo.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -128,7 +129,7 @@ describe("AddPhoto", () => {
       />,
     );
     await press("Take a photo of it");
-    draw(<></>);
+    draw(null);
     expect(signal?.aborted).toBe(true);
     expect(forget).toHaveBeenCalledWith(file);
     expect(added).not.toHaveBeenCalled();
@@ -241,5 +242,36 @@ describe("MemberPhoto", () => {
     draw(<MemberPhoto photo={undefined} label="Photo by Priya Nair" onPress={() => {}} />);
     expect(host.querySelector("rn-image")).toBeNull();
     expect(host.querySelector("rn-pressable")).toBeNull();
+  });
+});
+
+describe("ProfilePhoto", () => {
+  it("asks before a face is deleted, and deletes the child's when it is the child's", async () => {
+    const remove = vi.fn(async () => ({ person: "per_leo" }));
+    const face = { ...shown("a"), person: "per_leo", url: "", smallUrl: null, until: "" };
+    const refetch = vi.fn();
+    const asked: unknown[] = [];
+    draw(
+      <ProfilePhoto
+        person={{ id: "per_leo", name: "Leo" }}
+        hooks={{
+          useProfilePhotos: (people) => {
+            asked.push(people);
+            return { data: new Map([["per_leo", face]]), isPending: false, error: null, refetch };
+          },
+          useRemoveProfilePhoto: (() => ({ isPending: false, mutateAsync: remove })) as never,
+        }}
+        device={{}}
+        upload={vi.fn()}
+      />,
+    );
+    expect(asked[0]).toEqual(["per_leo"]);
+    expect(host.textContent).toContain("Only you, Leo and staff can see it.");
+    expect(host.textContent).toContain("Change photo");
+    await press("Remove");
+    expect(remove).not.toHaveBeenCalled();
+    await press("Remove photo");
+    expect(remove).toHaveBeenCalledWith({ person: "per_leo" });
+    expect(refetch).toHaveBeenCalled();
   });
 });
