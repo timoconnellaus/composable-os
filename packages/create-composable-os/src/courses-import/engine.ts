@@ -97,6 +97,24 @@ export async function personFor(
   return { id: (found.items[0] as { id: string }).id };
 }
 
+/** Whether a course on this host may hold a training session now, by the host's own schema. */
+async function takesSessions(host: ImportHost): Promise<boolean> {
+  const { objects } = await host.call<{
+    objects: { fields: { name: string; options: { document?: { schema?: unknown } } | null }[] }[];
+  }>("schema.objects", { object: COURSE });
+  const outline = objects[0]?.fields.find((f) => f.name === "outline")?.options?.document?.schema;
+  const lessons = (
+    outline as {
+      root?: {
+        fields?: {
+          sections?: { of?: { fields?: { lessons?: { of?: { variants?: object } } } } };
+        };
+      };
+    }
+  )?.root?.fields?.sections?.of?.fields?.lessons?.of?.variants;
+  return lessons !== undefined && Object.hasOwn(lessons, "session");
+}
+
 /** Runs the import. Throws only for what the host refused outright (a session that ended). */
 export async function runCoursesImport(
   plan: CoursesPlan,
@@ -124,28 +142,27 @@ export async function runCoursesImport(
   const people = new Map<string, { id: string } | { problem: string }>();
   for (const email of emails) people.set(email, await personFor(host, email));
   const programs = new Map<string, string | null>();
-  for (const name of new Set(plan.courses.flatMap((c) => c.programs.map((p) => p.name)))) {
-    const page = await host
-      .call<{ items: { id: string; values: Record<string, unknown> }[] }>("record.list", {
+  // A session is a lesson only while the Programs pack is on (ADR 1130): said by file, not thrown.
+  const withSessions = plan.courses.filter((c) => c.programs.length);
+  if (withSessions.length && !(await takesSessions(host))) {
+    for (const c of withSessions) {
+      report.problems.push({
+        file: c.file,
+        message:
+          "It has training sessions as lessons: they need the Programs pack, which this host does not have on",
+      });
+    }
+    return report;
+  }
+  for (const name of new Set(withSessions.flatMap((c) => c.programs.map((p) => p.name)))) {
+    const page = await host.call<{ items: { id: string; values: Record<string, unknown> }[] }>(
+      "record.list",
+      {
         object: PROGRAM,
         filter: { field: "publishState", op: "eq", value: "published" },
         limit: 200,
-      })
-      .catch((error: { details?: { object?: string } }) => {
-        if (error.details?.object === PROGRAM) return null;
-        throw error;
-      });
-    // A session lesson needs the Programs pack (ADR 1130): said by file, not thrown.
-    if (!page) {
-      for (const c of plan.courses.filter((c) => c.programs.length)) {
-        report.problems.push({
-          file: c.file,
-          message:
-            "It has training sessions as lessons: they need the Programs pack, which this host does not have on",
-        });
-      }
-      return report;
-    }
+      },
+    );
     const hit =
       page.items.find((p) => p.id === name) ?? page.items.filter((p) => p.values.title === name);
     const one = Array.isArray(hit) ? (hit.length === 1 ? hit[0] : undefined) : hit;

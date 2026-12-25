@@ -112,7 +112,7 @@ describe("cos ext check on the shipped extensions", () => {
     ]);
   });
 
-  it("passes Courses, the one known breach, by its dated exception, and Programs, the domain pack", async () => {
+  it("passes Courses, which names Programs only in a part that needs it, and Programs, the domain pack", async () => {
     for (const name of ["courses", "programs"]) {
       const result = await checkExtensionDir(shipped(name));
       expect(result.manifest?.tier, name).toBe(name === "programs" ? "domain" : "general");
