@@ -97,7 +97,8 @@ function ProofSettingsPage() {
         <Skeleton className="h-24" />
       ) : items.length === 0 && editing !== "new" ? (
         <p className="text-sm text-muted-foreground">
-          None yet. Add one, such as Senior or a company you have a deal with, then pick it on a price or an offer.
+          None yet. Add one, such as Senior or a company you have a deal with, then pick it on a
+          price or an offer.
         </p>
       ) : (
         <ul className="grid gap-3">
