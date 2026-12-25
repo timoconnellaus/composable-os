@@ -31,7 +31,7 @@ export function FrontDesk({ bookings }: { bookings: Hooks }) {
   const timeZone = viewerTimeZone();
   const [date, setDate] = useState(() => todayIn(timeZone));
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <Field className="max-w-xs gap-1">
         <FieldLabel htmlFor="desk-date">Day</FieldLabel>
         <Input
@@ -119,8 +119,8 @@ export function Desk({
     }
   };
   return (
-    <section className="grid gap-4" aria-label="Front desk">
-      <ul className="grid gap-2">
+    <section className="grid grid-cols-1 gap-4" aria-label="Front desk">
+      <ul className="grid grid-cols-1 gap-2">
         {day.data.classes.map((klass) => (
           <li key={klass.id} className="flex justify-between gap-4 rounded-md border p-2">
             <span className="min-w-0">
@@ -135,7 +135,7 @@ export function Desk({
         ))}
       </ul>
       <Form
-        className="grid gap-3"
+        className="grid grid-cols-1 gap-3"
         aria-label="Book someone in"
         onSubmit={async (event) => {
           event.preventDefault();
@@ -245,7 +245,7 @@ export function Desk({
         )}
         {message ? <p role="status">{message}</p> : null}
         {matches.length ? (
-          <section className="grid gap-2" aria-label="Already on file">
+          <section className="grid grid-cols-1 gap-2" aria-label="Already on file">
             {matches.map((person) => (
               <Button
                 key={person.id}
