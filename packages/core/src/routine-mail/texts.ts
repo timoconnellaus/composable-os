@@ -29,6 +29,7 @@ import { recordReceivedText, recordSentText, settleSentText } from "../texts/his
 import { loadRoutineMailSettings, routineKinds } from "./index.ts";
 import { PRIMARY_PHONE, phoneDigits, phoneField, valueHash } from "./marks.ts";
 import { mobileInCountries } from "./numbers.ts";
+import { releaseTextsAfterPush } from "./pushes.ts";
 import type { Reached } from "./reach.ts";
 
 type Db = Kysely<CoreDatabase>;
@@ -848,6 +849,8 @@ export async function sendReadyTexts(
   if (!send) return out;
   const now = options.now ?? new Date().toISOString();
   if (options.ids && !options.ids.length) return out;
+  // Texts whose push is decided now (ADR 2081) are ready, or needless.
+  await releaseTextsAfterPush(deps.db, { ...(options.ids ? { ids: options.ids } : {}), now });
   let query = deps.db
     .selectFrom("core_routine_mail")
     .select("id")

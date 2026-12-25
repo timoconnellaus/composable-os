@@ -119,6 +119,8 @@ export const ID_PREFIXES = {
   intakeLink: "ilk",
   /** A code sent to a Person's number to check it (stage 30, ADR 0673). */
   phoneCheck: "phk",
+  /** Stage 148 (ADR 2080): a phone the app is signed in on. */
+  pushDevice: "pud",
   /** One text to or from a person (stage 98, ADR 1320). */
   textMessage: "txm",
   /** One follow-up lined up for a card (stage 103, ADR 1370). */

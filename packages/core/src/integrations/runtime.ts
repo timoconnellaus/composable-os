@@ -196,6 +196,9 @@ export interface IntegrationRuntime {
      * queue only. `invoices`: a quote's or an invoice's email (stage 35 step 7,
      * ADR 1630), one send; the queue tells the gatekeeper it may carry the document's PDF, which
      * no other caller can say, and the send is the system's (no AI writes or reads it).
+     * `push`: one routine alert to a customer's phones (ADR 2080), which core claimed and decided
+     * first, and which the policy gate must still let go on its own. `staff-push`: one notice to a
+     * member of staff's phones. The push gatekeeper takes `send` from these two queues only.
      */
     purpose:
       | "orders"
@@ -204,7 +207,9 @@ export interface IntegrationRuntime {
       | "accounting"
       | "phone-check"
       | "person-text"
-      | "invoices";
+      | "invoices"
+      | "push"
+      | "staff-push";
     origin?: "system.customer-mail" | "system.staff-mail";
   }): Promise<IntegrationCallResult>;
   /**

@@ -63,7 +63,10 @@ export interface ContactQuestion {
   essential?: boolean | undefined;
   /** When it stops being worth sending (an instant): past it, `expired`. */
   moment?: number | string | null | undefined;
-  /** May go during quiet hours when waiting would make it late (ADR 0676). */
+  /**
+   * Does not wait for quiet hours: a push at once (ADR 2082), a text when waiting would make it
+   * late (ADR 0676).
+   */
   urgent?: boolean | undefined;
   /** Now (an instant). */
   at: string;
@@ -207,6 +210,9 @@ export async function contactDecision(
     return refuse("expired", "its moment passed");
   }
   if (q.channel === "email") return { send: true, to, key };
+  // An urgent push goes whatever the hour (ADR 2082); a text costs money and rings, so it keeps
+  // ADR 0676's rule below.
+  if (q.channel === "push" && q.urgent === true) return { send: true, to, key };
   // Quiet hours hold a text or a push (never an email) until they end, in the zone a human admin
   // set; with none set nothing is held here (the sender refuses to text or push without one).
   const settings = options.settings ?? (await loadRoutineMailSettings(db));

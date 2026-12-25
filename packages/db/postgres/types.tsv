@@ -3216,3 +3216,12 @@ core_record_link	token_hash	-	text	judgment	migration 1970 (ADR 1640): no SQLite
 core_record_link	created_at	-	timestamptz	judgment	migration 1970 (ADR 1640): no SQLite column
 core_record_link	created_by	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
 core_record_link	revoked_at	-	timestamptz	judgment	migration 1970 (ADR 1640): no SQLite column
+core_push_device	id	-	text	judgment	migration 2280 (ADR 2080): no SQLite column
+core_push_device	session_id	-	text	judgment	migration 2280 (ADR 2080): no SQLite column
+core_push_device	platform	-	text	judgment	migration 2280 (ADR 2080): no SQLite column
+core_push_device	token	-	text	judgment	migration 2280 (ADR 2080): no SQLite column
+core_push_device	token_hash	-	text	judgment	migration 2280 (ADR 2080): no SQLite column
+core_push_device	app_version	-	text	judgment	migration 2280 (ADR 2080): no SQLite column
+core_push_device	created_at	-	timestamptz	judgment	migration 2280 (ADR 2080): no SQLite column
+core_push_device	seen_at	-	timestamptz	judgment	migration 2280 (ADR 2080): no SQLite column
+core_routine_mail	after_push_id	-	text	judgment	migration 2280 (ADR 2081): no SQLite column

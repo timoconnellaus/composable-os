@@ -67,7 +67,9 @@ export type QueueCaller =
       // (only `callAsHost` opens it); `text-events`, the text gatekeeper's verified receipts and
       // replies (the hook the host binds when the sender number is bound).
       // `person-text` (ADR 1320): a staff member's text to one person, decided by `text.send`.
-      purpose: "phone-check" | "text-events" | "person-text";
+      // `push` and `staff-push` (ADR 2080): the host's alerts to a customer's and a member of
+      // staff's phones, decided by core first; only `callAsHost` opens them.
+      purpose: "phone-check" | "text-events" | "person-text" | "push" | "staff-push";
       user: ActingUser;
     }
   | {

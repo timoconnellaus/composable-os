@@ -2679,12 +2679,23 @@ export interface CoreNoteKindTable {
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }
 
+export interface CorePushDeviceTable {
+  id: string;
+  session_id: string;
+  platform: "ios" | "android";
+  token: string;
+  token_hash: string;
+  app_version: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  seen_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CoreNotificationDeliveryTable {
   key: string;
   kind: "notification" | "escalation" | "digest" | "route";
-  channel: "email" | "slack" | "inApp";
+  channel: "email" | "slack" | "push" | "inApp";
   user_id: ColumnType<string | null, string | null | undefined, string | null>;
-  status: "sending" | "sent" | "pending" | "failed" | "skipped";
+  status: "waiting" | "sending" | "sent" | "pending" | "failed" | "skipped";
   detail: ColumnType<string | null, string | null | undefined, string | null>;
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }
@@ -3960,6 +3971,7 @@ export interface CoreRoutineMailTable {
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   form_link: ColumnType<string | null, string | null | undefined, string | null>;
+  after_push_id: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface CoreSampleRecordsTable {
@@ -5027,6 +5039,7 @@ export interface PostgresCoreDatabase {
   core_device: CoreDeviceTable;
   core_device_guard: CoreDeviceGuardTable;
   core_device_session: CoreDeviceSessionTable;
+  core_push_device: CorePushDeviceTable;
   core_discount_use: CoreDiscountUseTable;
   core_document_counter: CoreDocumentCounterTable;
   core_duplicate_pair: CoreDuplicatePairTable;

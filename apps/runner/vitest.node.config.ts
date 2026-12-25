@@ -34,6 +34,9 @@ export default defineNodeTestConfig({
     TEXT_PROVIDER: "fake",
     TEXT_SENDER_NUMBER: "+61400000999",
     TEXT_FAKE_WEBHOOK_SECRET: "fake-text-test-secret",
+    // The push module's fake provider (stage 148).
+    PUSH_PROVIDER: "fake",
+    PUSH_FAKE_SECRET: "fake-push-test-secret",
     // The email-send module (stage 73 step 6): the domains a sender may use and the colleagues'.
     // No AWS keys: SES is signed with the box's role, which the fake SES answers for
     // (test/fake-ses.ts), so nothing else in the suite reaches AWS.

@@ -184,6 +184,11 @@ export interface RoutineMessageSpec {
   /** A push's words: a title of at most 60 characters and a body of at most 140, slots filled. */
   push?: RoutinePushWords;
   /**
+   * This message is urgent whatever its kind says (ADR 2082): "a place came free" among booking
+   * confirmations. As `urgent` on the kind.
+   */
+  urgent?: boolean;
+  /**
    * What a guardian of the member is sent instead (ADR 0540); `{member}` is the member's name. A
    * guardian is texted or pushed only when their own words for that channel are declared.
    */
@@ -209,8 +214,8 @@ export interface RoutineMailSpec {
   /** What it is for (default `account`). */
   purpose?: RoutinePurpose;
   /**
-   * May go during quiet hours, but only when waiting for them to end would make it late (its
-   * `until` moment is before they end): a class cancelled at short notice (ADR 0676).
+   * Does not wait for quiet hours to end: a push goes at once (ADR 2082), a text only when waiting
+   * would make it late (its `until` moment is before they end, ADR 0676). A cancelled class.
    */
   urgent?: boolean;
   /** A datetime path of the record (`class.startsAt`): a text or push not sent by then is dropped. */
@@ -366,6 +371,7 @@ const messageSchema = z
     text: z.string().min(1).max(4000),
     textMessage: textMessageSchema.optional(),
     push: pushSchema.optional(),
+    urgent: z.boolean().optional(),
     guardian: z
       .object({
         subject: z.string().min(1).max(200),
@@ -406,6 +412,7 @@ export interface RoutineMessageManifest {
   text: string;
   textMessage?: string | undefined;
   push?: RoutinePushWords | undefined;
+  urgent?: boolean | undefined;
   guardian?:
     | {
         subject: string;
@@ -1132,6 +1139,14 @@ function channelIssues(
       `${base}.urgent`,
       "An urgent kind names its moment (until): it goes in quiet hours only when waiting would be too late",
     );
+  }
+  for (const [name, message] of Object.entries(kind.messages)) {
+    if (message.urgent && !kind.until) {
+      contract(
+        `${base}.messages.${name}.urgent`,
+        "An urgent message's kind names its moment (until)",
+      );
+    }
   }
   if (channels.has("push") && !kind.open) {
     contract(`${base}.open`, "A push opens a screen of the app: name it (open.screen)");

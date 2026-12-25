@@ -692,12 +692,21 @@ export interface GatekeeperSettings {
     /** The business's own sender number, in international form (`+61…`). */
     TEXT_SENDER_NUMBER?: string;
   };
+  /**
+   * Alerts to phones (packages/gatekeeper-push, ADR 2080), with the business's own Apple and
+   * Google keys. The keys are secrets of the connections process, set by a person, never here.
+   */
+  push?: {
+    /** `direct` for Apple and Google; `fake` only in an environment marked `live: false`. */
+    PUSH_PROVIDER?: string;
+  };
 }
 
-/** Whether `settings` turn on a fake provider (payments' or texts'), which a live host may not. */
+/** Whether `settings` turn on a fake provider (payments', texts' or alerts'), which a live host may not. */
 export function turnsOnFakeProvider(settings: GatekeeperSettings): string | null {
   if (settings.payments?.PAYMENTS_FAKE_PROVIDER === true) return "the fake payment provider";
   if (settings.text?.TEXT_PROVIDER === "fake") return "the fake text provider";
+  if (settings.push?.PUSH_PROVIDER === "fake") return "the fake alerts provider";
   return null;
 }
 
