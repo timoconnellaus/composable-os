@@ -363,7 +363,7 @@ function PayForm({
         </div>
       )}
       {left?.takesGiftCard && left.card > 0 && (
-        <GiftCardCode order={order} token={token} onUsed={again} />
+        <GiftCardCode order={order} token={token} another={left.giftCard > 0} onUsed={again} />
       )}
       <Form onSubmit={onSubmit} className="grid gap-3">
         {part && (
@@ -404,10 +404,13 @@ function PayForm({
 function GiftCardCode({
   order,
   token,
+  another,
   onUsed,
 }: {
   order: GuestOrder;
   token: string;
+  /** There is one on the order already. */
+  another: boolean;
   onUsed: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
@@ -440,7 +443,7 @@ function GiftCardCode({
         className="min-h-11 justify-self-start p-0"
         onClick={() => setOpen(true)}
       >
-        + Use a gift card
+        {another ? "+ Use another gift card" : "+ Use a gift card"}
       </Button>
     );
   }

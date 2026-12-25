@@ -161,6 +161,7 @@ export function PayOrder({
       {now.takesGiftCard && now.card > 0 ? (
         <GiftCardCode
           busy={gift.busy}
+          another={now.giftCard > 0}
           onUse={async (code) => {
             await gift.use(order, code);
             toPay.refetch?.();
@@ -231,7 +232,16 @@ function Line({
 }
 
 /** "+ Use a gift card", which opens the box for its code. */
-function GiftCardCode({ busy, onUse }: { busy: boolean; onUse: (code: string) => Promise<void> }) {
+function GiftCardCode({
+  busy,
+  another,
+  onUse,
+}: {
+  busy: boolean;
+  /** There is one on the order already. */
+  another: boolean;
+  onUse: (code: string) => Promise<void>;
+}) {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -239,7 +249,7 @@ function GiftCardCode({ busy, onUse }: { busy: boolean; onUse: (code: string) =>
     return (
       <div>
         <LinkButton disabled={busy} onClick={() => setOpen(true)}>
-          + Use a gift card
+          {another ? "+ Use another gift card" : "+ Use a gift card"}
         </LinkButton>
       </div>
     );
