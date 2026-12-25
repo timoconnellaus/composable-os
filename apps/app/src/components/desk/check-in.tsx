@@ -197,7 +197,7 @@ function Ready({
           ? "Checking…"
           : camera
             ? "Hold your code to the camera"
-            : "Hold your code to the scanner"}
+            : "Hold your code to the scanner, or use your name and PIN"}
       </p>
       <Notice>{notice}</Notice>
       <Button size="lg" variant="outline" className="h-16 px-8 text-xl" onClick={onName}>
@@ -321,7 +321,7 @@ function NameAndPin({
           autoCapitalize="words"
           spellCheck={false}
           maxLength={200}
-          className="h-16 text-2xl"
+          className="h-16 text-2xl md:text-2xl"
         />
       </Field>
       <Field className="grid gap-2">
@@ -333,8 +333,8 @@ function NameAndPin({
           value={pin}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
           autoComplete="off"
-          maxLength={16}
-          className="h-16 text-2xl tracking-widest"
+          maxLength={4}
+          className="h-16 text-2xl tracking-widest md:text-2xl"
         />
         <FieldError>{problem}</FieldError>
       </Field>

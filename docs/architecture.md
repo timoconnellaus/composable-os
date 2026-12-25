@@ -2338,6 +2338,17 @@ stale or orphaned records. A tick makes at most 100 records, 25 per series run, 
 booking window; a series in Trash is handled as ended. The wall-clock helper is shared with
 subscriptions' `paidUpMoment` and stage 32b's allowances.
 
+**Getting in** ([ADRs 2290](adr/2290-a-visit-is-one-record.md) to 2293, `packages/core/src/door/`;
+stage 169). `mayComeIn` answers whether a Person may come in at a location now, for `me.getIn` (their
+phone), `visit.arrive` (the check-in tablet) and `visit.checkIn` (staff): `personMay`'s holds, the
+plans and passes they hold and when each gets in there (`core_door_plan`), what they have booked
+around now, the opening and staffed hours, their age, the documents at the points `door` and
+`door_alone`, and money owed. The first reason is said, with its step. A visit is a `core_visit` row,
+one for a Person in three hours, written by the host's own check-ins and by a move into the state an
+object names in `personRules.came`. The door code (`core_door.code_enc`) is encrypted with the
+person-code keys and opened by `door.code.get` and `me.getIn.code` only. The app's nightly step
+deletes `core_door_event` rows older than 90 days and reminds admins to change the code.
+
 **`keepsHours` and opening hours** ([ADR 2050](adr/2050-opening-hours-and-special-days.md),
 [ADR 2051](adr/2051-a-thing-that-keeps-hours.md), `packages/core/src/opening/`; stage 145). A
 location has weekly opening hours, weekly staffed hours and special days in core tables, and an

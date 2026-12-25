@@ -647,7 +647,7 @@ export const visitCheckIn = defineOperation({
       toTick(ctx, input.personId),
     ]);
     const next = bookings.find((b) => !b.came);
-    if (visit && !next) {
+    if (visit && !next && !passed.length) {
       return { result: "already" as const, reason: null, ticked: null, at: visit.at };
     }
     queueVisit(ctx, {

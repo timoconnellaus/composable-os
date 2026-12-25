@@ -798,6 +798,18 @@ describe("visits", () => {
     });
   });
 
+  it("a reason given for someone already in is kept on that visit", async () => {
+    const who = await onPlan();
+    const personId = who.principal.personId;
+    await staff("visit.checkIn", { personId });
+    await staff("person.hold.start", { personId, covers: "door" });
+    const anyway = { rules: ["on_hold"], reason: "Came back for a bag" };
+    await staff("visit.checkIn", { personId, anyway }, minutes(AT_10, 20));
+    const { items } = await staff("visit.list", { personId });
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ passed: "On hold", reason: "Came back for a bag" });
+  });
+
   it("a class ticked is a visit, and unticked is not, unless they came in another way", async () => {
     const who = await onPlan();
     const id = await book(who, minutes(AT_10, 5));

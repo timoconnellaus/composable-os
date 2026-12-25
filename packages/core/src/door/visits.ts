@@ -46,13 +46,20 @@ export function queueVisit(ctx: HandlerContext, visit: NewVisit): void {
     AND v.at > ${from} AND v.at < ${until}
     ORDER BY v.at DESC LIMIT 1`;
   const record = visit.record ?? null;
+  const passed = visit.passed?.length ? JSON.stringify(visit.passed) : null;
   ctx.write(
     sql`SELECT 1 FROM core_person WHERE id = ${visit.personId} FOR UPDATE`.compile(ctx.db),
     sql`UPDATE core_visit SET
         object_type = coalesce(object_type, CAST(${record?.object ?? null} AS text)),
         record_id = coalesce(record_id, CAST(${record?.id ?? null} AS text)),
         how = CASE WHEN how = 'class' THEN ${visit.how} ELSE how END,
-        device_id = coalesce(device_id, CAST(${visit.deviceId ?? null} AS text))
+        device_id = coalesce(device_id, CAST(${visit.deviceId ?? null} AS text)),
+        -- Let past something on a visit there is already: who, what and why are kept with it.
+        by_user = CASE WHEN CAST(${passed} AS jsonb) IS NULL THEN by_user
+          ELSE CAST(${visit.byUser ?? null} AS text) END,
+        reason = CASE WHEN CAST(${passed} AS jsonb) IS NULL THEN reason
+          ELSE CAST(${visit.reason ?? null} AS text) END,
+        passed = coalesce(CAST(${passed} AS jsonb), passed)
       WHERE id = (${same})`.compile(ctx.db),
     sql`INSERT INTO core_visit (id, person_id, location_id, at, how, by_user, device_id,
         object_type, record_id, passed, reason, created_at)
@@ -60,7 +67,7 @@ export function queueVisit(ctx: HandlerContext, visit: NewVisit): void {
         CAST(${visit.location} AS text), CAST(${visit.at} AS timestamptz),
         CAST(${visit.how} AS text), CAST(${visit.byUser ?? null} AS text),
         CAST(${visit.deviceId ?? null} AS text), CAST(${record?.object ?? null} AS text),
-        CAST(${record?.id ?? null} AS text), CAST(${JSON.stringify(visit.passed ?? [])} AS jsonb),
+        CAST(${record?.id ?? null} AS text), CAST(${passed ?? "[]"} AS jsonb),
         CAST(${visit.reason ?? null} AS text), CAST(${ctx.now} AS timestamptz)
       WHERE NOT EXISTS (${same})`.compile(ctx.db),
   );

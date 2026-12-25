@@ -74,7 +74,7 @@ export const CORE_RECORD_SECTIONS = {
       needs: "bookings",
     },
     // Whether they could come in now, and when they came (ADR 2290).
-    { id: "getting-in", tab: "bookings", label: "Getting in", order: 95, needs: "bookings" },
+    { id: "getting-in", tab: "bookings", label: "Getting in", order: 6, needs: "bookings" },
     { id: "timeline", tab: "messages", label: "Notes and calls", order: 10 },
     { id: "conversations", tab: "messages", label: "Conversations", order: 20 },
     { id: "subscriptions", tab: "payments", label: "Recurring payments", order: 90 },

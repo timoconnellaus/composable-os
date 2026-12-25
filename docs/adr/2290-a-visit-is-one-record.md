@@ -1,0 +1,36 @@
+# ADR 2290: A visit is one record, whatever let the person in
+
+Status: accepted, 2026-12-25 (stage 169). Builds on
+[ADR 0553](0553-attendance-the-coach-role-moves-and-cancelling-a-class.md) (attendance).
+
+## Context
+
+A business wants to know who came: for a goal, a challenge, a milestone, or a person nobody has seen
+for a month. A tick on a class list says it for classes only. Someone who comes with nothing booked
+leaves no trace, and counting ticks, tablet check-ins and door openings together counts one evening
+three times.
+
+## Decision
+
+1. **A visit is a row of `core_visit`:** the Person, the location, when, how (the tablet, the code
+   shown, staff, a door, a class) and the booking they came for, if any. Whatever counts visits reads
+   this table and nothing else.
+2. **One visit for one Person in three hours.** The write holds the rule: it locks the Person's row,
+   then adds to the visit there is or makes one. Two check-ins at the same moment make one visit.
+3. **A booking ticked as here is a visit.** An object says which state means they came
+   (`personRules.came`), so a pack adds nothing. Unticked, the visit goes, unless they also came in
+   another way. Ticked after it was over, the visit is when it was on.
+4. **The code shown on someone's phone counts as a visit.** Nothing at a keypad says who pressed it.
+5. **Checking in ticks what they have booked** in the next hour, or are in now.
+6. **Staff who let someone past a reason say why.** The reasons passed, who passed them and why are
+   kept on the visit (`visit.checkIn`, `anyway: { rules, reason }`). Any other reason still stops them.
+7. **Customers are never told how busy it is.** Only staff read `visit.list`.
+8. A merge keeps both people's visits, those within three hours of each other as one. An erase
+   removes them.
+
+## Consequences
+
+- Classes attended before this have no visit. A count that starts earlier must say so.
+- A phone that shows the code to someone who then stays home is a visit that did not happen. A linked
+  door (piece 50 of the gym app plan) writes a visit when it opens instead.
+- Migration 2490 only adds tables.

@@ -59,7 +59,7 @@ test("the desk lets in someone the door would stop, with a reason", { tag: "@pho
   const name = `Priya ${unique("Nair")}`;
   const person = await op<{ id: string }>(page.request, "person.create", { displayName: name });
   await open(page, "/s/core/door");
-  await page.getByLabel("Find someone to check in").fill(name);
+  await page.getByRole("combobox", { name: "Find someone to check in" }).fill(name);
   await page.getByRole("option", { name }).click();
   await expect(page.getByText(`${name}: no plan or pass`)).toBeVisible();
   await page.getByRole("button", { name: "Let them in" }).click();
