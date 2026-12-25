@@ -144568,12 +144568,33 @@
                     "null"
                   ]
                 },
-                "available": {
-                  "description": "Places left; null when it has no number of them",
-                  "type": [
-                    "number",
-                    "null"
-                  ]
+                "places": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "available",
+                            "sold_out"
+                          ]
+                        },
+                        "available": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "available"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its places left; null when it has no number of them"
                 },
                 "askedAt": {
                   "type": [
@@ -144589,7 +144610,7 @@
                 "title",
                 "startsAt",
                 "timeZone",
-                "available",
+                "places",
                 "askedAt"
               ],
               "additionalProperties": false
