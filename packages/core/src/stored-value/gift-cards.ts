@@ -189,7 +189,11 @@ export async function cardOfOrder(db: Db, orderId: string): Promise<GiftCardRow 
 /** Paid: the card holds its money, and its email is lined up for its day. */
 async function goLive(ctx: HandlerContext, card: GiftCardRow): Promise<void> {
   const { timezone } = await loadGeneralSettings(ctx.db);
-  const morning = wallClockToIso(wallClockOf(card.send_on, GIFT_CARD_HOUR * 60), timezone);
+  // One for today goes now, however early it is; one for a later day goes that morning.
+  const later = card.send_on > localDay(ctx.now, timezone).date;
+  const sendAt = later
+    ? wallClockToIso(wallClockOf(card.send_on, GIFT_CARD_HOUR * 60), timezone)
+    : ctx.now;
   issue(ctx, {
     storedValueId: card.id,
     amount: card.amount,
@@ -204,7 +208,7 @@ async function goLive(ctx: HandlerContext, card: GiftCardRow): Promise<void> {
         state: "live",
         mail: "queued",
         mail_key: `gift-card:${card.id}:1`,
-        mail_next_at: morning > ctx.now ? morning : ctx.now,
+        mail_next_at: sendAt,
         updated_at: ctx.now,
       })
       .where("id", "=", card.id),

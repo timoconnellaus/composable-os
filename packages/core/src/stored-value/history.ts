@@ -120,7 +120,7 @@ export async function creditState(
     .at(0);
   return {
     balance: lots.reduce((sum, l) => sum + l.remaining, 0),
-    held: -Number(held?.sum ?? 0),
+    held: 0 - Number(held?.sum ?? 0),
     nextExpiry: first
       ? {
           at: first,

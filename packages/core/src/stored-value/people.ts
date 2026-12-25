@@ -80,7 +80,7 @@ export async function queueEraseCredit(
         to_name: null,
         to_email: null,
         message: null,
-        mail: sql<"cancelled">`CASE WHEN mail IN ('queued', 'waiting') THEN 'cancelled' ELSE mail END`,
+        mail: sql<"cancelled">`CASE WHEN mail IN ('queued', 'sending', 'waiting') THEN 'cancelled' ELSE mail END`,
         updated_at: ctx.now,
       })
       .where(sql<SqlBool>`lower(to_email) IN ${lower}`),

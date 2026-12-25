@@ -415,8 +415,8 @@ export async function payWithCredit(
 ): Promise<OrderRow> {
   await refuseUnpayable(ctx, row);
   const owed = owedOn(row);
+  const { hostView, movedRecords } = await import("./moves.ts");
   if (input.amount < owed) {
-    const { movedRecords } = await import("./moves.ts");
     if ((await movedRecords(ctx, row.id)).length) {
       throw new ValidationError(
         `This order books a place when it is paid, so it is paid in full: their credit covers ${formatMoney(input.amount, row.currency)} of ${formatMoney(owed, row.currency)}. Take the rest another way at the same time`,
@@ -424,8 +424,9 @@ export async function payWithCredit(
       );
     }
   }
+  // What a paid order grants is the host's to make, also when a member's own call pays it.
   return settle(
-    ctx,
+    hostView(ctx),
     row,
     input.amount,
     {},

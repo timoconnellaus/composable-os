@@ -913,7 +913,11 @@ export function operationProblems(op: AnyOperation): string[] {
   }
   if (op.publicLimit !== undefined) {
     const limit = op.publicLimit;
-    if (!audiencesOf(op).includes("public")) {
+    // One that checks a code someone could guess is counted for signed-in customers too.
+    if (
+      !audiencesOf(op).includes("public") &&
+      !(limit.guesses !== undefined && audiencesOf(op).includes("customer"))
+    ) {
       problems.push("publicLimit is for an operation open to the public");
     }
     if (!PUBLIC_LIMIT_TIERS.includes(limit.tier)) problems.push("publicLimit.tier is unknown");

@@ -1857,7 +1857,7 @@ export const orderApplyGiftCard = defineOperation({
   permission: "records:write",
   risk: "write",
   audiences: ["staff", "customer", "public"],
-  publicLimit: { tier: "write", perCaller: { by: "id" }, group: "gift-code", guesses: "code" },
+  publicLimit: { tier: "write", perCaller: { by: "id" }, group: "giftcode", guesses: "code" },
   hostInternal: true,
   actors: ["human"],
   mcp: { expose: false },

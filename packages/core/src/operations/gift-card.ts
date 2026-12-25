@@ -184,7 +184,7 @@ export const giftCardAdd = defineOperation({
   permission: "records:write",
   risk: "write",
   audiences: ["staff", "customer"],
-  publicLimit: { tier: "write", perCaller: {}, group: "gift-code", guesses: "code" },
+  publicLimit: { tier: "write", perCaller: {}, group: "giftcode", guesses: "code" },
   hostInternal: true,
   actors: ["human"],
   mcp: { expose: false },
