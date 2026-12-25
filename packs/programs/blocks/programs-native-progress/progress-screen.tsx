@@ -53,12 +53,23 @@ export function progressProps(
 ): ProgressViewProps {
   const sum = (pick: (a: ProgressOut["assignments"][number]) => number) =>
     progress.assignments.reduce((n, a) => n + pick(a), 0);
+  const own = progress.own ?? 0;
+  const ofAll = (done: number, set: number, all: number) => (set ? `${done} of ${all}` : `${done}`);
   const monday = weekOf(today);
   const thisWeek = (week ?? []).filter((s) => s.date !== null && s.date >= monday);
   return {
-    // Their own workouts count with the program's: each was planned and done by them.
-    value: `${sum((a) => a.done) + (progress.own ?? 0)} of ${sum((a) => a.sessions) + (progress.own ?? 0)}`,
-    value2: `${thisWeek.filter((s) => s.state === "done").length} of ${thisWeek.length}`,
+    // Their own workouts count with the program's. With no program nothing is set them, so it is
+    // how many they did and not how many of how many.
+    value: ofAll(
+      sum((a) => a.done) + own,
+      sum((a) => a.sessions),
+      sum((a) => a.sessions) + own,
+    ),
+    value2: ofAll(
+      thisWeek.filter((s) => s.state === "done").length,
+      thisWeek.filter((s) => !s.own).length,
+      thisWeek.length,
+    ),
     // The first session the member has: progress counts from there.
     since: since(
       (week ?? []).reduce<string | null>(

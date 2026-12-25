@@ -310,9 +310,7 @@ export function trainingOwn(
             title: w.name,
             detail: [
               count(w),
-              w.date
-                ? t("gym.own.lastDone", { day: inLine(ownDay(w.date, today)) })
-                : null,
+              w.date ? t("gym.own.lastDone", { day: inLine(ownDay(w.date, today)) }) : null,
             ]
               .filter(Boolean)
               .join(" · "),

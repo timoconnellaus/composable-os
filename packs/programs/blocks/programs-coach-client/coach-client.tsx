@@ -7,7 +7,6 @@ import {
   describeDoneSets,
   formatDay,
   type ProgramsHooks,
-  sessionFrom,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
 import { useState } from "react";
@@ -35,12 +34,8 @@ export function CoachClient({
         {sessions.isPending ? <p aria-busy="true">Loading sessions…</p> : null}
         {(sessions.data?.items ?? []).map((s) => {
           const own = s.values.source === "own";
-          const name = [
-            String(s.values.name ?? ""),
-            own ? sessionFrom({ programTitle: null, own }) : null,
-          ]
-            .filter(Boolean)
-            .join(", ");
+          const called = String(s.values.name ?? "");
+          const name = own ? t("gym.own.ownWorkoutOf", { name: called }) : called;
           return (
             <div key={s.id} className="grid gap-2">
               <div className="flex items-center gap-2 text-sm">

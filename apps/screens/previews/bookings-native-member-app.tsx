@@ -14,6 +14,7 @@ import { TrainingTab } from "../../../packs/programs/blocks/programs-native-trai
 import { fakeClient, react } from "../src/fake.ts";
 import { accountHooks, agreementsHooks, signIn } from "./data/account.ts";
 import { justMe, myWeek, week } from "./data/bookings.ts";
+import { ownBank, ownTraining } from "./data/own-workouts.ts";
 import { listRead, progress, today } from "./data/programs.ts";
 
 // The gym's app as it opens for a member signed in: Training, with made-up sessions.
@@ -22,6 +23,8 @@ const programs = createProgramsHooks(
   fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
     "settings.timezone": { timezone: "Australia/Sydney", chosen: true },
     "x.programs.today": today,
+    "x.programs.ownTraining": ownTraining,
+    "x.programs.ownBank": ownBank,
     "x.programs.startsMine": { today: "2027-01-13", waiting: [], later: [] },
     "x.programs.progress": progress,
     "my.list": listRead,

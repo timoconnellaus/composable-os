@@ -610,6 +610,8 @@ export function createOwnStore(options: {
 
   let sendTimer: ReturnType<typeof setTimeout> | undefined;
   let undoTimer: ReturnType<typeof setTimeout> | undefined;
+  /** What a delete took the place of on its way to the host, put back by Undo. */
+  let before: Waiting | null = null;
   /** Sends what waits, unless the last thing done can still be taken back. */
   async function flush(): Promise<void> {
     await loaded;
@@ -810,14 +812,21 @@ export function createOwnStore(options: {
     async remove(what: "session" | "workout", from: { key: string; name: string; date: string }) {
       settle();
       const id = `${what === "session" ? "save" : "keep"}.${from.key}`;
+      await loaded;
+      const replaced = outbox.entries().find((w) => w.id === id && w.refusal === null)?.input;
       await queue(id, { do: what === "session" ? "delete" : "forget", key: from.key });
+      before = replaced ?? null;
       undoable({ id, what: "deleted", name: from.name, date: from.date });
     },
     async undo() {
       const undo = state.undo;
       if (!undo) return;
+      const put = undo.what === "deleted" ? before : null;
+      before = null;
       settle();
       await outbox.dismiss(undo.id);
+      if (put) await queue(undo.id, put);
+      void flush().catch(quiet);
     },
     /** Lets go of a write the host refused. */
     dismiss: (id: string) => outbox.dismiss(id),

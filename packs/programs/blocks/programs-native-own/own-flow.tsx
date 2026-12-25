@@ -60,7 +60,7 @@ function useSeconds(on: boolean): number {
 function lastText(set: Parameters<typeof ownSetWords>[0] | undefined, measure: OwnMeasure): string {
   if (!set) return t("gym.own.new");
   if (measure === "weight_reps" && set.load)
-    return set.reps ? `${set.load} kg × ${set.reps}` : `${set.load} kg`;
+    return set.reps ? `${set.load} kg ×\u00a0${set.reps}` : `${set.load} kg`;
   return ownSetWords(set, measure) ?? "";
 }
 

@@ -55,6 +55,7 @@ import {
   TICKET,
   TIER,
   VISIT,
+  WORKOUT,
 } from "./customer-fixtures.ts";
 import { rawSql } from "./database.ts";
 import { extId } from "./extension-helpers.ts";
@@ -131,6 +132,8 @@ export function isolationSuite(how: string, call: CallFn): void {
     ASSIGNMENT,
     SESSION,
     LOG,
+    // A customer's own workout, private to them (stage 143, ADR 2030).
+    WORKOUT,
     // The family link (ADR 0540): a visit a guardian writes for a child, a holding they only
     // read, and a day read through a visit.
     VISIT,
@@ -375,7 +378,16 @@ export function isolationSuite(how: string, call: CallFn): void {
     it("is not vacuous: the same operations show A their own records, and B theirs", async () => {
       for (const customer of [a, b]) {
         // A visit and a holding: their own and their child's (ADR 0540).
-        for (const object of [ORDER, TICKET, REQUEST, "order", "orderLine", VISIT, HOLDING]) {
+        for (const object of [
+          ORDER,
+          TICKET,
+          REQUEST,
+          "order",
+          "orderLine",
+          VISIT,
+          HOLDING,
+          WORKOUT,
+        ]) {
           const page = await call("fixture.myList", { object }, outside(customer.principal));
           expect(page.ok, JSON.stringify(page)).toBe(true);
           const items = (page as { value: { items: { id: string }[] } }).value.items;
