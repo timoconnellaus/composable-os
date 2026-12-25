@@ -16,7 +16,6 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { Field, Form } from "../native-base/field.tsx";
 import { List } from "../native-base/list.tsx";
-import { Banner } from "../native-base/notice.tsx";
 import { NoticeCard } from "../native-base/notice-card.tsx";
 import { OptionRow } from "../native-base/option-row.tsx";
 import { Text } from "../native-base/text.tsx";

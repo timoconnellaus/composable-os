@@ -151,13 +151,15 @@ export const SIGNING_HOOKS_CALL = {
   useAskToSign: ["me.family.askToSign"],
 } as const;
 
-/** The operations each hook calls (ADR 0453). */
+/** The operations each hook calls (ADR 0453), written out: a spread stays in every app's bundle. */
 export const FAMILY_HOOKS_CALL = {
   useFamilyView: ["me.family.view"],
   useAddChild: ["me.family.add"],
   useRemoveChild: ["me.family.remove"],
   useGiveSignIn: ["me.family.signIn"],
-  ...SIGNING_HOOKS_CALL,
+  useSignStatement: SIGNING_HOOKS_CALL.useSignStatement,
+  useSignForChild: SIGNING_HOOKS_CALL.useSignForChild,
+  useAskToSign: SIGNING_HOOKS_CALL.useAskToSign,
   useKeepParent: ["me.family.keepParent"],
   useTooOldOptions: ["me.family.tooOldOptions"],
   useTooOldAnswer: ["me.family.tooOldAnswer"],

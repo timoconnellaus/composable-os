@@ -70,7 +70,6 @@ import { useEffect, useRef, useState } from "react";
 import { AppState, View } from "react-native";
 import { AgreementStep } from "../native-agree/agreement-step.tsx";
 import type { AskHooks, AskWords } from "../native-agree/ask-guardian.tsx";
-import { Button } from "../native-base/button.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";

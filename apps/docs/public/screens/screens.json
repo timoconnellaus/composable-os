@@ -27,7 +27,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "814eb91fb5cab360"
+    "fingerprint": "cf0265c7828237a2"
   },
   "bookings-native-check-in": {
     "skin": "native",
@@ -45,7 +45,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "110715f2da6395db"
+    "fingerprint": "65eab6017ad1ef47"
   },
   "bookings-native-parts": {
     "skin": "native",
@@ -57,7 +57,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "db80588b9c3de92c"
+    "fingerprint": "966259853557f2c7"
   },
   "bookings-parts": {
     "skin": "web",
@@ -345,7 +345,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "447d338c98e1b6e1"
+    "fingerprint": "a11c566e443127ad"
   },
   "memberships-passes": {
     "skin": "web",
@@ -381,7 +381,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "a6122cf41e9d4374"
+    "fingerprint": "6a6c48598504eb82"
   },
   "native-account-attention": {
     "skin": "native",
@@ -429,7 +429,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "5b03a75ce2c96671"
+    "fingerprint": "8541473d0c4ae21d"
   },
   "native-account-orders": {
     "skin": "native",
@@ -489,7 +489,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "2e65a7e54527ec77"
+    "fingerprint": "379edc6e0e0195c4"
   },
   "native-my-agreements": {
     "skin": "native",

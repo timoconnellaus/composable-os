@@ -1422,30 +1422,34 @@ export function attentionTarget(
 export type AccountUseQuery = UseQuery;
 export type AccountUseMutation = UseMutation;
 
-/** The operations each hook calls (ADR 0453). */
-export const ACCOUNT_HOOKS_CALL = {
-  usePortal: ["me.portal"],
-  useAttention: ["me.attention"],
-  useChangeEmail: ["me.email.change"],
-  useConfirmEmail: ["me.email.confirm"],
-  useDeleteAccount: ["me.deleteAccount"],
-  useMe: ["me.get"],
-  useUpdateMe: ["me.update"],
-  useBirthday: ["me.birthday.get"],
-  useSetBirthday: ["me.birthday.set"],
-  useSessions: ["me.sessions.list"],
-  useRevokeSession: ["me.sessions.revoke"],
-  useFamily: ["me.family"],
-  ...FAMILY_HOOKS_CALL,
-  useOrders: ["my.list"],
-  useSubscriptions: ["subscription.list"],
-  useCancelSubscription: ["subscription.cancel"],
-  useResumeSubscription: ["subscription.resume"],
-  useBillingPortal: ["subscription.portal"],
-  useCheckoutOrder: ["order.checkout"],
-  useContactChoices: ["me.contact.choices"],
-  useSetContactChoices: ["me.contact.setChoices"],
-} as const;
+/**
+ * The operations each hook calls (ADR 0453). Made by a call marked pure: a spread alone would keep
+ * these names in the bundle of an app that never opens the account.
+ */
+export const ACCOUNT_HOOKS_CALL = /* @__PURE__ */ (() =>
+  ({
+    usePortal: ["me.portal"],
+    useAttention: ["me.attention"],
+    useChangeEmail: ["me.email.change"],
+    useConfirmEmail: ["me.email.confirm"],
+    useDeleteAccount: ["me.deleteAccount"],
+    useMe: ["me.get"],
+    useUpdateMe: ["me.update"],
+    useBirthday: ["me.birthday.get"],
+    useSetBirthday: ["me.birthday.set"],
+    useSessions: ["me.sessions.list"],
+    useRevokeSession: ["me.sessions.revoke"],
+    useFamily: ["me.family"],
+    ...FAMILY_HOOKS_CALL,
+    useOrders: ["my.list"],
+    useSubscriptions: ["subscription.list"],
+    useCancelSubscription: ["subscription.cancel"],
+    useResumeSubscription: ["subscription.resume"],
+    useBillingPortal: ["subscription.portal"],
+    useCheckoutOrder: ["order.checkout"],
+    useContactChoices: ["me.contact.choices"],
+    useSetContactChoices: ["me.contact.setChoices"],
+  }) as const)();
 
 /**
  * The app's React functions, as far as these hooks use them. `useQueryClient` (TanStack Query's)

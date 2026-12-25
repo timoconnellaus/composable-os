@@ -17,6 +17,7 @@ import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import type { HandlerContext } from "../operation.ts";
+import { rowUserId } from "../users.ts";
 
 export const JOIN_FROM_SETTING = "age_join_from";
 export const SIGNING_AGE_SETTING = "age_signing";
@@ -125,13 +126,13 @@ export function queueAgeSettings(
             key,
             value: JSON.stringify(value),
             updated_at: ctx.now,
-            updated_by: ctx.user.id,
+            updated_by: rowUserId(ctx.user),
           })
           .onConflict((oc) =>
             oc.column("key").doUpdateSet({
               value: JSON.stringify(value),
               updated_at: ctx.now,
-              updated_by: ctx.user.id,
+              updated_by: rowUserId(ctx.user),
             }),
           );
   for (const [name, key] of Object.entries(KEYS) as [keyof AgeSettings, string][]) {

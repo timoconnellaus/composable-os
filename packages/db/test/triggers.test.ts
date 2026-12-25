@@ -60,6 +60,7 @@ const ADDED = {
   views: ["rec_stored_value", "rec_stored_value_entry"],
   codes: [
     "core_agreement_not_a_minor",
+    "core_guardian_signing_not_open",
     "core_stock_level_derived",
     "core_stock_place_short",
     "core_stored_value_fixed",
