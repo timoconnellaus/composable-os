@@ -23,7 +23,7 @@ export * from "./contract.ts";
 export * from "./discount.ts";
 // Calendar dates in a zone, for extension code that stamps "today" on a record: a business's day
 // is its own zone's, never UTC's; a moment in words, for a sentence a tool answers with; and a price
-// paid again and again in words, for code that titles or tells one (stage 151). (Screens take every
+// in words, once or again and again, for code that titles or tells one (stages 151 and 157). (Screens take every
 // display helper from `/display`.)
 export {
   addDays,
@@ -31,6 +31,8 @@ export {
   everyWords,
   formatClock,
   formatDay,
+  formatMinuteOfDay,
+  formatRate,
   type PaidEvery,
   priceWords,
   todayIn,

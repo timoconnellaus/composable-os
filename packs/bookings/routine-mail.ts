@@ -588,6 +588,43 @@ export const bookingsRoutineMail = {
     },
   },
 
+  // A place asked for and not given (stage 157, ADR 2172). A yes is a booking, and told as one.
+  placeAnswer: {
+    label: "Answers to asking for a place",
+    description:
+      "When staff say no to a {term:customer} who asked for a place in a class that is asked for " +
+      "first. To the {term:customer} and their parents or guardians. A yes is told by Booking " +
+      "confirmations.",
+    about: "ask",
+    ...PHONE,
+    slots: CLASS_SLOTS,
+    messages: {
+      no: {
+        subject: "No place in {class} this time",
+        text: [
+          "You asked for a place in {class} on {when}. The {term:business} can't give you one this time.",
+          "Nothing was used or charged. You can pick another class when you sign in.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage:
+          "No place in {class}, {day} at {time}, this time. Nothing was used or charged.",
+        push: { title: "No place this time", body: "{short}, {day} at {time}." },
+        guardian: {
+          subject: "No place in {class} this time ({member})",
+          text: [
+            "You asked for a place for {member} in {class} on {when}. The {term:business} can't give them one this time.",
+            "Nothing was used or charged. You can pick another class when you sign in.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "No place for {member} in {short}, {day} at {time}, this time.",
+          push: { title: "No place this time", body: "{member}: {short} at {time}." },
+        },
+      },
+    },
+  },
+
   cancellation: {
     label: "Class cancellations",
     description:

@@ -21,6 +21,8 @@ import {
   type RoutineSendInput,
 } from "@composable-os/sdk";
 
+import { ASK } from "./asks.ts";
+
 const CLASS = "bookings.class";
 const BOOKING = "bookings.booking";
 const CLASS_TYPE = "bookings.classtype";
@@ -214,6 +216,32 @@ export const bookingConfirmed = defineAutomation({
     });
     if (!sends.length) return { sent: 0, kind };
     return { ...(await step.do("send", () => sendAll(ctx, "confirmation", sends))), kind };
+  },
+});
+
+// --- Asked for a place --------------------------------------------------------------------------
+
+export const placeRefused = defineAutomation({
+  label: "A place asked for and not given",
+  description:
+    "When staff say no to someone who asked for a place in a class, emails the {term:customer} and " +
+    "their parents or guardians. A yes books them, and Booking confirmed tells them. Routine " +
+    "email: Answers to asking for a place.",
+  trigger: { type: "fieldChanged", object: ASK, field: "state", to: "no" },
+  connections: [MAIL],
+  steps: [
+    { name: "compose", label: "Check the answer is still no", reads: [ASK] },
+    { name: "send", label: "Email the {term:customer} (and their guardians)" },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { skipped: "nothing asked" };
+    const sends = await step.do("compose", async (): Promise<Send[]> => {
+      const ask = await ctx.ops.call<RecordShape>("record.get", { object: ASK, id });
+      return text(ask.values.state) === "no" ? [{ record: id, message: "no" }] : [];
+    });
+    if (!sends.length) return { sent: 0 };
+    return step.do("send", () => sendAll(ctx, "placeAnswer", sends));
   },
 });
 
@@ -889,6 +917,7 @@ export const bookingsAutomations = {
   oneToOneCancelled,
   oneToOneReminder,
   bookingConfirmed,
+  placeRefused,
   waitlistPassedOver,
   placeFree,
   classChanged,

@@ -89,6 +89,8 @@ describe("the manifest", () => {
       "oneToOneChanged",
       "oneToOneReminder",
       "placeFree",
+      // Stage 157: a place asked for, and staff said no.
+      "placeRefused",
       "waitlistPassedOver",
     ]);
     expect(Object.keys(bookings.routineMail ?? {}).sort()).toEqual([

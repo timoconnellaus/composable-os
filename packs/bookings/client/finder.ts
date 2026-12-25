@@ -147,6 +147,11 @@ export function useClassFinder(
       onPress: () => setFilter(next),
     })),
     clear: () => setFilter(ANY_CLASS),
+    /** Only this class type, from today: where somebody gets what another class needs. */
+    seeOnly: (classTypeId: string) => {
+      setFilter({ ...ANY_CLASS, classTypes: [classTypeId] });
+      setPickedDay(null);
+    },
     openFilter: () => setDraft(filter),
     sheet: {
       open: draft !== null,

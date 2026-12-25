@@ -1,0 +1,60 @@
+// What stands between somebody and a class before they press Book (stage 157): a level or a skill
+// they do not have, or a class whose places are asked for. The web's and the phone's timetable say
+// it the same way; the answers are the host's (x.bookings.timetable, and book's refusal).
+import { t } from "../messages/en.ts";
+import type { TimetableClass } from "./index.ts";
+
+/** Somewhere to go for what is missing: a class type to see, or a one to one to book. */
+export interface NeedsPlace {
+  key: string;
+  /** "Book Reformer Intro". */
+  label: string;
+  kind: "class" | "oneToOne";
+  id: string;
+}
+
+/** "Reformer Intro", of "Needs Reformer Intro" and "Under 17 needs Reformer Intro". */
+export const neededNames = (words: string): string =>
+  words.replace(/^(Needs|Under \d+ needs) /, "");
+
+/** What a class needs, for its page: "Reformer Intro ✓" for somebody who has it. */
+export function needsValue(klass: Pick<TimetableClass, "needs">): string | null {
+  const { needs } = klass;
+  if (!needs) return null;
+  const said = needs.words.replace(/^Needs /, "");
+  return needs.met ? t("gym.needs.have", { needs: said }) : said;
+}
+
+/** Where they get what they are missing, each with its button. */
+export const needsPlaces = (
+  from: readonly { object: string; id: string; title: string }[],
+): NeedsPlace[] =>
+  from.map(({ object, id, title }) => ({
+    key: `${object}:${id}`,
+    label: t("gym.needs.book", { name: title }),
+    kind: object === "bookings.service" ? "oneToOne" : "class",
+    id,
+  }));
+
+/** Why a class cannot be booked with one press: something is missing, or its places are asked for. */
+export type InTheWay =
+  | { kind: "needs"; status: string; line: string; places: NeedsPlace[] }
+  | { kind: "ask" }
+  | { kind: "asked"; askId: string }
+  | { kind: "no" };
+
+export function inTheWay(
+  klass: Pick<TimetableClass, "needs" | "askFirst" | "asked">,
+): InTheWay | null {
+  const { needs, asked } = klass;
+  if (asked) return asked.state === "no" ? { kind: "no" } : { kind: "asked", askId: asked.id };
+  if (needs?.met === false) {
+    return {
+      kind: "needs",
+      status: t("gym.needs.first", { needs: neededNames(needs.words) }),
+      line: needs.message ?? `${needs.words}.`,
+      places: needsPlaces(needs.from),
+    };
+  }
+  return klass.askFirst ? { kind: "ask" } : null;
+}

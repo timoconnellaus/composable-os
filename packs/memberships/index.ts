@@ -725,6 +725,7 @@ export default defineExtension({
           "price",
           "uses",
           "validDays",
+          "covers",
           "classTypes",
           "weekdays",
           "fromMinute",

@@ -142,6 +142,8 @@ describe("bookings pack (test host)", () => {
       "class",
       "closure",
       "booking",
+      // Stage 157 (ADR 2172): somebody asking for a place, in a class type that is asked for.
+      "ask",
       // Stage 49 step 5 (ADR 0764): one-to-one sessions (test/appointments.test.ts).
       "service",
       // Stage 152 (ADR 2120): a service's other lengths, and what one of the staff costs on top.
@@ -233,7 +235,10 @@ describe("bookings pack (test host)", () => {
         },
       },
     });
-    expect(states?.create?.staffOnly).toEqual("class.classType.staffOnly");
+    expect(states?.create?.staffOnly).toEqual([
+      "class.classType.staffOnly",
+      "class.classType.askFirst",
+    ]);
     // A class that is not scheduled binds staff too (ADR 0507).
     expect(states?.create?.closed).toEqual("class.closed");
     // A class the host cancels moves its live bookings with it.
@@ -332,6 +337,9 @@ describe("bookings pack (test host)", () => {
       "outside.classes",
       // A special day (stage 145).
       "openingHours.day.get",
+      // What a class type needs first (stage 157).
+      "needs.choices",
+      "needs.check",
     ]);
     const rules = m.objects.classtype?.fields ?? {};
     for (const name of [
@@ -391,6 +399,9 @@ describe("bookings pack (test host)", () => {
       ["myOneToOnes", ["customer"], "read"],
       ["cancelOneToOne", ["customer"], "write"],
       ["moveOneToOne", ["customer"], "write"],
+      // Asking for a place (stage 157).
+      ["askPlace", ["customer"], "write"],
+      ["takeBackAsk", ["customer"], "write"],
       // A paired screen reads today's classes from the timetable file: times, names, coaches.
       ["screenClasses", ["device"], "read"],
     ]);
@@ -628,6 +639,9 @@ describe("bookings pack (test host)", () => {
         classType: "ct_1",
         stream: null,
         ages: null,
+        needs: null,
+        askFirst: false,
+        asked: null,
         startsAt: CLASS.startsAt,
         endsAt: CLASS.endsAt,
         timeZone: "Australia/Sydney",
@@ -1145,6 +1159,7 @@ describe("bookings pack (test host)", () => {
         id: "bkg_1",
         person: { id: "per_ann", name: "Ann" },
         state: "booked",
+        missing: false,
         paidAtDesk: true,
         holderId: null,
         bookedBy: null,
