@@ -757,7 +757,13 @@ function PlanPage({
             aria-busy={comes || need ? undefined : true}
           >
             {need ? (
-              <Line label="Who can have it" value={forWords(need)?.replace(/^For /, "") ?? ""} />
+              <Line
+                label="Who can have it"
+                value={
+                  forWords(need)?.replace(/^For (.)/, (_, first: string) => first.toUpperCase()) ??
+                  ""
+                }
+              />
             ) : null}
             {rows.length ? (
               rows.map((row) => <Line key={row.label} label={row.label} value={row.value} />)

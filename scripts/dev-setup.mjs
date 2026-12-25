@@ -279,6 +279,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
   );
   // And Memberships (stage 32b), which requires Bookings, the same way, for its e2e spec.
   const memberships = packFiles("memberships");
+  const offers = packFiles("offers");
   // And Rostering (stage 45), which requires nothing, the same way, for its e2e spec.
   const rostering = packFiles("rostering");
   // And Daily checklists (ADR 0651), which requires nothing, the same way, for its e2e spec.
@@ -325,6 +326,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
     "courses",
     "bookings",
     "memberships",
+    "offers",
     "rostering",
     "dailychecks",
     "invoicing",
@@ -394,6 +396,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
       { id: "courses", version: "0.1.0", optional: true, files: courses },
       { id: "bookings", version: "0.1.0", optional: true, files: bookings },
       { id: "memberships", version: "0.1.0", optional: true, files: memberships },
+      { id: "offers", version: "0.1.0", optional: true, files: offers },
       { id: "rostering", version: "0.1.0", optional: true, files: rostering },
       { id: "dailychecks", version: "0.1.0", optional: true, files: dailychecks },
       { id: "invoicing", version: "0.1.0", optional: true, files: invoicing },
