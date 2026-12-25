@@ -80,7 +80,7 @@ function RoutineEmailPage() {
 }
 
 const POLICY: Record<"auto" | "review" | "deny", string> = {
-  auto: "These go out on their own. Anything unusual in one (a link in a name, words an AI wrote) waits in Approvals instead.",
+  auto: "What you turned on above goes out on its own. A message with anything unusual in it (a link in a name, words an AI wrote) waits in Approvals instead.",
   review: "Each of these waits for approval now, because your approval policy is Cautious.",
   deny: "Nothing is sent: sending is switched off here.",
 };
@@ -168,12 +168,19 @@ function KindsCard() {
                 <TableRow key={kind.id} data-testid={`routine-kind-${kind.id}`}>
                   <TableHead scope="row" className="py-2 text-left font-normal whitespace-normal">
                     <span className="block font-medium text-foreground">{kind.label}</span>
-                    <span className="block text-muted-foreground">{kind.description}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      Emails in the last 7 days: {kind.lastWeek.sent} sent, {kind.lastWeek.waiting}{" "}
-                      waiting for approval
-                      {kind.lastWeek.other ? `, ${kind.lastWeek.other} refused or failed` : ""}.
+                    {/* On a phone the name says enough, as the drawing has it. */}
+                    <span className="hidden text-muted-foreground sm:block">
+                      {kind.description}
                     </span>
+                    {(kind.lastWeek.sent > 0 ||
+                      kind.lastWeek.waiting > 0 ||
+                      kind.lastWeek.other > 0) && (
+                      <span className="block text-xs text-muted-foreground">
+                        Emails in the last 7 days: {kind.lastWeek.sent} sent,{" "}
+                        {kind.lastWeek.waiting} waiting for approval
+                        {kind.lastWeek.other ? `, ${kind.lastWeek.other} refused or failed` : ""}.
+                      </span>
+                    )}
                   </TableHead>
                   {MESSAGE_WAYS.map(({ way, label }) => {
                     const on = goesBy(kind, way);
@@ -242,7 +249,7 @@ function QuietHoursCard() {
         <CardTitle>Quiet hours</CardTitle>
         <CardDescription>
           {say(
-            "App alerts and texts wait until quiet hours end. An alert that a booking was cancelled or a place came free goes at once, and email always does. The same time twice means no quiet hours.",
+            "App alerts and texts wait until quiet hours end. A cancellation or a place that came free goes at once by the app, and email is never held. The same time twice means no quiet hours.",
           )}
         </CardDescription>
       </CardHeader>
@@ -255,7 +262,7 @@ function QuietHoursCard() {
             className="flex flex-wrap items-end gap-2"
             key={`${quiet.start} ${quiet.end}`}
           >
-            <Field className="grid gap-2">
+            <Field className="grid w-36 gap-2">
               <FieldLabel htmlFor="quiet-start">From</FieldLabel>
               <Input
                 id="quiet-start"
@@ -265,7 +272,7 @@ function QuietHoursCard() {
                 defaultValue={quiet.start}
               />
             </Field>
-            <Field className="grid gap-2">
+            <Field className="grid w-36 gap-2">
               <FieldLabel htmlFor="quiet-end">To</FieldLabel>
               <Input id="quiet-end" name="end" type="time" required defaultValue={quiet.end} />
             </Field>
