@@ -1,0 +1,214 @@
+// What to bring, in a client app (stage 179, ADR 2390): what somebody is asked about each thing a
+// booking needs, what they pick, and what it comes to. The web's and the phone's pages run it, each
+// with its own React. Every price is the host's: one is shown and added up here, never worked out,
+// and the host prices what is sent again.
+import { formatMajor } from "@composable-os/client";
+import type { z } from "@composable-os/sdk";
+import {
+  type GearWay,
+  gearWaysWords,
+  type KnowLine,
+  listWords,
+} from "@composable-os/sdk/bring-words";
+import type { bringSetup, whatToBring } from "../bring.ts";
+import { t } from "../messages/en.ts";
+import type { BookingsHooks } from "./index.ts";
+
+export type WhatToBring = z.output<typeof whatToBring.output>;
+export type BringSetup = z.output<typeof bringSetup.output>;
+type Gear = WhatToBring["gear"][number];
+
+export type { GearWay, KnowLine };
+
+/** What is asked about: something to book, or a booking there is. */
+export type BringOf = z.input<typeof whatToBring.input>;
+
+/** What was picked, by the thing's id. */
+type Picks = Readonly<Record<string, GearWay>>;
+
+/** One way of having a thing, as a page offers it. */
+export interface BringChoice {
+  way: GearWay;
+  label: string;
+  /** "$3.00"; null for their own, and for going without. */
+  price: string | null;
+  /** "Free with your plan". */
+  note: string | null;
+  on: boolean;
+}
+
+/** One thing asked about, as a page draws it. */
+export interface BringAsk {
+  id: string;
+  name: string;
+  /** "Got grip socks?" */
+  heading: string;
+  /** "Same as last time", "Nice to have", or nothing. */
+  note: string | null;
+  choices: BringChoice[];
+}
+
+const many = (name: string) => /s$/i.test(name.trim()) && !/ss$/i.test(name.trim());
+const small = (name: string) =>
+  /^[A-Z][a-z]/.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name;
+
+/** "Got grip socks?", "Got your towel?" */
+export const gotIt = (name: string) =>
+  t(many(name) ? "gym.bring.got" : "gym.bring.gotYour", { name: small(name) });
+
+const money = (amount: number, currency: string | null) =>
+  formatMajor(amount, currency) || String(amount);
+
+const pickedOf = (gear: Gear, picks: Picks): GearWay | null => {
+  const way = picks[gear.id] ?? gear.said ?? gear.start;
+  return way && gear.ways.some((w) => w.way === way) ? way : null;
+};
+
+function askOf(gear: Gear, picks: Picks, currency: string | null, booked: boolean): BringAsk {
+  const picked = booked ? (picks[gear.id] ?? gear.said) : pickedOf(gear, picks);
+  const same = !booked && gear.last && picked === gear.start;
+  const labels: Record<GearWay, string> = {
+    own: t(many(gear.name) ? "gym.bring.own" : "gym.bring.ownOne"),
+    borrow: t("gym.bring.borrow"),
+    buy: t("gym.bring.buy"),
+    none: t("gym.bring.none"),
+  };
+  return {
+    id: gear.id,
+    name: gear.name,
+    heading: gotIt(gear.name),
+    note: same ? t("gym.bring.last") : gear.must ? null : t("gym.bring.niceToHave"),
+    choices: gear.ways.map((w) => ({
+      way: w.way,
+      label: labels[w.way],
+      price: w.way === "borrow" || w.way === "buy" ? money(w.price, currency) : null,
+      note: w.free ? t("gym.bring.freeWithPlan") : null,
+      on: w.way === picked,
+    })),
+  };
+}
+
+/** The parts of React it runs on. */
+interface ReactState {
+  useState<T>(initial: T): [T, (next: T) => void];
+}
+
+export interface Bring {
+  data: WhatToBring | undefined;
+  asks: BringAsk[];
+  /** "Bring water", "Arrive 10 minutes early". */
+  know: string[];
+  rules: { id: string; rule: string; more: string | null }[];
+  /** Nothing to show at all. */
+  empty: boolean;
+  /** Null: it can no longer be changed here. */
+  pick: ((id: string, way: GearWay) => void) | null;
+  /** What to send with the booking; empty when there is nothing to say. */
+  gear: { gear?: { item: string; way: GearWay }[] };
+  /** What it adds to pay; 0 for nothing. */
+  due: number;
+  /** "Book · $3.00": a button's words with what the gear adds to it. */
+  withPrice: (label: string) => string;
+  /** "$3.00 to pay at the desk." */
+  line: string | null;
+  /** What could not be changed, in the host's words. */
+  problem: string | null;
+  /** What must still be answered, in words: "Say how you have this first: grip socks." */
+  missing: string | null;
+}
+
+/** What to bring to something, and what is picked. `of` null: nothing is open. */
+export function useBring(
+  { useState }: ReactState,
+  bookings: Pick<BookingsHooks, "useWhatToBring" | "useChangeGear">,
+  of: BringOf | null,
+  { locked = false }: { locked?: boolean } = {},
+): Bring {
+  const read = bookings.useWhatToBring(of);
+  const change = bookings.useChangeGear();
+  const key = JSON.stringify(of);
+  const [picked, setPicked] = useState<{ key: string; picks: Picks }>({ key, picks: {} });
+  const [problem, setProblem] = useState<{ key: string; words: string } | null>(null);
+  const picks = picked.key === key ? picked.picks : {};
+  const booked = Boolean(of?.bookingId ?? of?.appointmentId);
+  const data = of ? read.data : undefined;
+  const gear = data?.gear ?? [];
+  const wayOf = (one: Gear) => (booked ? (picks[one.id] ?? one.said) : pickedOf(one, picks));
+  const said = gear.flatMap((one) => {
+    const way = wayOf(one);
+    return way ? [{ item: one.id, way }] : [];
+  });
+  const due = gear.reduce(
+    (sum, one) => sum + (one.ways.find((w) => w.way === wayOf(one))?.price ?? 0),
+    0,
+  );
+  const price = money(due, data?.currency ?? null);
+  const open = gear.filter((one) => one.must && !wayOf(one)).map((one) => small(one.name));
+
+  async function save(id: string, way: GearWay) {
+    if (!of || change.isPending) return;
+    const before = picks;
+    setProblem(null);
+    setPicked({ key, picks: { ...picks, [id]: way } });
+    const next = gear.flatMap((one) => {
+      const now = one.id === id ? way : wayOf(one);
+      return now ? [{ item: one.id, way: now }] : [];
+    });
+    try {
+      const answer = await change.mutateAsync({
+        ...(of.bookingId ? { bookingId: of.bookingId } : { appointmentId: of.appointmentId }),
+        gear: next,
+      });
+      if (answer.result === "refused") {
+        setPicked({ key, picks: before });
+        setProblem({ key, words: answer.message });
+      } else await read.refetch?.();
+    } catch {
+      setPicked({ key, picks: before });
+      setProblem({ key, words: t("gym.bring.notSaved") });
+    }
+  }
+
+  const closed = locked || data?.paid != null;
+  return {
+    data,
+    asks: gear.map((one) => askOf(one, picks, data?.currency ?? null, booked)),
+    know: data?.know ?? [],
+    rules: data?.rules ?? [],
+    empty: !gear.length && !data?.know.length && !data?.rules.length,
+    pick: closed
+      ? null
+      : booked
+        ? (id, way) => void save(id, way)
+        : (id, way) => setPicked({ key, picks: { ...picks, [id]: way } }),
+    gear: said.length ? { gear: said } : {},
+    due,
+    withPrice: (label) => (due > 0 ? t("gym.bring.withPrice", { label, price }) : label),
+    line:
+      due <= 0
+        ? null
+        : data?.paid
+          ? t("gym.bring.paid", { price })
+          : t("gym.bring.atDesk", { price }),
+    problem: problem?.key === key ? problem.words : null,
+    missing: open.length
+      ? t(open.length > 1 ? "gym.bring.sayThese" : "gym.bring.sayThis", { names: listWords(open) })
+      : null,
+  };
+}
+
+/** What the set-up says of a thing: "Must have · bring your own, borrow for $3.00 or buy for $15.00". */
+export function gearInWords(
+  gear: BringSetup["gear"][number],
+  setup: Pick<BringSetup, "products">,
+  currency: string | null,
+): string {
+  const sold = setup.products?.find((p) => p.id === gear.buyId);
+  const ways: { way: GearWay; price: number }[] = [{ way: "own", price: 0 }];
+  if (gear.borrow) ways.push({ way: "borrow", price: gear.borrowPrice ?? 0 });
+  if (sold?.price != null) ways.push({ way: "buy", price: sold.price });
+  return [
+    t(gear.must ? "gym.bring.mustHave" : "gym.bring.niceToHave"),
+    gearWaysWords(ways, (amount) => money(amount, currency)),
+  ].join(" · ");
+}

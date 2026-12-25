@@ -125,7 +125,7 @@ export async function gearAsked(
   sources?: readonly BringSource[],
 ): Promise<AskedGear[]> {
   const spec = object.bringOf;
-  if (!spec) return [];
+  if (!spec || (spec.unless && truthy(values[spec.unless]))) return [];
   const reader = orgReader(ctx.db);
   const paths = pathReader(reader, object, values);
   const from = sources ?? (await bringSources(reader, object, spec, paths));

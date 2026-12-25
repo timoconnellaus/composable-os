@@ -425,7 +425,6 @@ export function classFacts(
   add(t("gym.bookings.ages"), klass.ages);
   const about = () => {
     add(t("gym.classes.labels"), klass.labels.map((label) => label.name).join(", "));
-    add(t("gym.classes.goodToKnow"), klass.notes);
     add(t("gym.classes.ifWet"), klass.wetPlace);
   };
   const link = () => {

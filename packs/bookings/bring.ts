@@ -164,11 +164,13 @@ export const whatToBring = defineTool({
     const own = booked ? await readAs(ctx, object, booked) : null;
     let roomId = text(own?.room);
     let classTypeId: string | null = null;
+    let notes: string | null = null;
     const classId = input.classId ?? text(own?.class);
     if (classId) {
       const klass = await readAs(ctx, CLASS, classId);
       roomId = text(klass?.room);
       classTypeId = text(klass?.classType);
+      notes = text(klass?.notes);
     }
     const rules = await rulesOf(
       ctx,
@@ -179,7 +181,8 @@ export const whatToBring = defineTool({
       },
       classTypeId,
     );
-    return { ...options, rules };
+    // What was written on this one class goes first.
+    return { ...options, know: [...(notes ? [notes] : []), ...options.know], rules };
   },
 });
 

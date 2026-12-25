@@ -1615,6 +1615,8 @@ export default defineExtension({
         at: "class.startsAt",
         ...GEAR_CHOICES,
         enter: ["booked", "pending"],
+        // Joined online, nothing is borrowed or bought at the desk.
+        unless: "online",
       },
       indexes: [["class", "state"], ["person", "state"], ["state"]],
     },

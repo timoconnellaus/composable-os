@@ -54,6 +54,8 @@ export interface BringSpec {
  * - `due`: a read-only number: what it all comes to.
  * - `paid`: a read-only select of `with_booking` and `at_desk`; empty while something is due.
  * - `enter`: the states a caller must have answered to enter.
+ * - `unless`: a true or false field of the record: while it is true nothing is asked (a class joined
+ *   online needs nothing from the studio).
  */
 export interface BringOfSpec {
   person: string;
@@ -63,6 +65,7 @@ export interface BringOfSpec {
   due: string;
   paid: string;
   enter: readonly string[];
+  unless?: string;
 }
 
 export const GEAR_STARTS = ["none", "borrow", "buy"] as const;
@@ -97,6 +100,7 @@ export const bringOfManifestSchema = z
     due: local,
     paid: local,
     enter: z.array(local).min(1).max(20),
+    unless: local.optional(),
   })
   .strict();
 export type BringOfManifest = z.infer<typeof bringOfManifestSchema>;
@@ -359,6 +363,9 @@ export function checkObjectBring(
       `${at}.paid`,
       `"${declared.paid}" must be a read-only select of ${GEAR_PAID.join(" and ")}`,
     );
+  }
+  if (declared.unless !== undefined && own(object, declared.unless)?.type !== "boolean") {
+    contract(`${at}.unless`, `"${declared.unless}" must be a true or false field`);
   }
   const states = object.states
     ? new Set([

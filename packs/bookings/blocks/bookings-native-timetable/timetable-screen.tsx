@@ -62,6 +62,7 @@ import {
   refusalMessage,
   startsLabel,
   streamHex,
+  useBring,
   useClassFinder,
   waitingFor,
   waitlistCloses,
@@ -71,6 +72,7 @@ import {
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useRef, useState } from "react";
 import { AppState, View } from "react-native";
+import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
 import { AgreementStep } from "../native-agree/agreement-step.tsx";
 import type { AskHooks, AskWords } from "../native-agree/ask-guardian.tsx";
 import { Button } from "../native-base/button.tsx";
@@ -96,6 +98,8 @@ type Hooks = Pick<
   | "useFamily"
   | "useJoinLink"
   | "useGiveBirthDate"
+  | "useWhatToBring"
+  | "useChangeGear"
 >;
 
 /** The agreements hooks the inline step uses; with the ask ones, a child can ask a parent. */
@@ -361,6 +365,8 @@ export function TimetableScreen({
           ...(who ? { forPersonId: who.id } : {}),
           ...(press === "online" ? { online: true } : {}),
           ...(agreed && press === "book" ? { waitlist: false } : {}),
+          // Pressed on the class's own page: what they picked there.
+          ...(shown.current.openId === klass.id ? bring.gear : {}),
         }),
       );
     } catch (error) {
@@ -401,6 +407,11 @@ export function TimetableScreen({
         setOpenId(klass.id);
         setDue(null);
         setNeeds({ klass, asked: age, press, who });
+        return;
+      }
+      // Pressed on its row: the class's page asks what it needs, so nothing is refused yet.
+      if (result.reason === "gear" && from !== klass.id && here) {
+        setOpenId(klass.id);
         return;
       }
       await refused(
@@ -583,6 +594,19 @@ export function TimetableScreen({
   const answering = cancel.isPending || leave.isPending;
   const openedBooking = opened && bookingFor(opened.id, mine.data?.bookings);
   const link = useClassLink(bookings, openedBooking ?? null, now);
+  const openedWaiting = opened && waitingFor(opened.id, mine.data?.bookings);
+  const place = openedBooking ?? openedWaiting;
+  // What it needs, for whoever it is booked for: before it is booked, and on the booking.
+  const bring = useBring(
+    { useState },
+    bookings,
+    opened && opened.state !== "cancelled" && mine.data
+      ? place
+        ? { bookingId: place.id }
+        : { classId: opened.id, ...(forPerson ? { forPersonId: forPerson.id } : {}) }
+      : null,
+    { locked: Boolean(opened?.running) },
+  );
   // A class that has started or ended since it was read: the host says what is on now.
   const passed = classes.some(
     (k) =>
@@ -653,7 +677,13 @@ export function TimetableScreen({
     }
     if (booking) {
       // Once it has begun there is nothing left to cancel.
-      return withLink({ actions: klass.running ? [] : [cancelIt(klass, booking.id)] }, link);
+      return withLink(
+        {
+          ...(bring.line ? { line: bring.line } : {}),
+          actions: klass.running ? [] : [cancelIt(klass, booking.id)],
+        },
+        link,
+      );
     }
     if (klass.running) return { line: t("gym.classes.started"), actions: [] };
     // Whether it is theirs already is not known: it is never offered as one to book.
@@ -697,7 +727,8 @@ export function TimetableScreen({
         ]
       : [];
     const bookClass: ClassViewAction = {
-      label: t(also ? "gym.classes.bookHere" : "gym.app.class.bookClass"),
+      label: bring.withPrice(t(also ? "gym.classes.bookHere" : "gym.app.class.bookClass")),
+      disabled: Boolean(bring.missing),
       // Until the member's own bookings are read, a class of theirs would look unbooked.
       busy: book.isPending || mine.isPending,
       onPress: () => void bookIt(klass, "book", forPerson),
@@ -737,7 +768,11 @@ export function TimetableScreen({
     return {
       // What would pay for the class is not given by the host before booking: the words name
       // what a member holds.
-      line: t("gym.bookings.bookedWith", { membershipName: "your membership or pass" }),
+      line:
+        bring.missing ??
+        [t("gym.bookings.bookedWith", { membershipName: "your membership or pass" }), bring.line]
+          .filter(Boolean)
+          .join(" "),
       actions: [bookClass, ...joinOnline],
     };
   }
@@ -839,7 +874,9 @@ export function TimetableScreen({
           toast={toast}
           problem={refusedHere && !refusedHere.agreed ? refusedHere.text : null}
           {...footOf(opened)}
-        />
+        >
+          <WhatToBring bring={bring} />
+        </ClassView>
       ) : (
         <TimetableView
           title={title}

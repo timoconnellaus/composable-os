@@ -83,7 +83,7 @@ export async function bringSlot(
     if (words.length) say(words.join(" "), KNOW_WORDS_MAX);
     return;
   }
-  if (!spec) return;
+  if (!spec || (spec.unless && record[spec.unless] === true)) return;
   // What they were asked, and anything added since: that is not said yet either.
   const kept = new Map(
     gearChoicesOf(documentIn(record[spec.choices])).map((c) => [c.item, c] as const),
