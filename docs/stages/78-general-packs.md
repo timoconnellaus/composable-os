@@ -518,7 +518,7 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 - **Step 20** — not built — needs: step 15 — Purchase orders, receipts, quick stock-in and write-offs in
   Stock, and the suppliers' fields with them (step 15's points 1 and 3)
 
-- **Step 21** — in progress — branch `timoconnellaus/reuse-neutral-core` — The platform's stored words
+- **Step 21** — built — PR #1148 — The platform's stored words
   name no industry (ADR 1940): a note's level `coaches` is `carers` and an ask to agree made to the
   `gym` is made to the `business` (`me.agreements.askBusiness`). Migration 2100 rewrites them and is
   marked breaking. No screen changes
