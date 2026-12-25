@@ -6,7 +6,8 @@
 --    and `record_id` name the booking they came for, when there was one.
 -- 2. `core_door`: how people get in at one location. The code is encrypted under the host's own
 --    secret and is read by two operations only.
--- 3. `core_door_plan`: when one plan or pass gets in at one location; no row is any time it is open.
+-- 3. `core_door_plan`: when one plan or pass gets in at one location. With no row, a plan paid
+--    for again and again does any time it is open, and a pass bought once for what is booked.
 -- 4. `core_door_event`: what happened at the door or on a member's phone, kept for 90 days. Never the
 --    code.
 CREATE TABLE core_visit (

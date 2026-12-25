@@ -106,8 +106,8 @@ export async function purgeDoorEvents(db: Db, now: string): Promise<number> {
 }
 
 /**
- * Tells admins when a code has not been changed for as many weeks as the business said, once for
- * each code. It names the place and never the code.
+ * Tells admins when a code has not been changed for as many weeks as the business said, and again
+ * each time as many have gone by. It names the place and never the code.
  */
 export async function remindDoorCodes(db: Db, now: string): Promise<number> {
   const rows = await db
@@ -122,13 +122,17 @@ export async function remindDoorCodes(db: Db, now: string): Promise<number> {
   for (const row of rows) {
     if (!row.code_set_at || row.remind_weeks === null) continue;
     const weeks = Number(row.remind_weeks);
-    if (Date.parse(now) - Date.parse(row.code_set_at) < weeks * 7 * 86_400_000) continue;
+    const turn = Math.floor(
+      (Date.parse(now) - Date.parse(row.code_set_at)) / (weeks * 7 * 86_400_000),
+    );
+    if (turn < 1) continue;
+    const old = turn * weeks;
     await adminNotice(db, now, {
       title: "Time to change the door code",
       body:
-        `The door code at ${row.name} has been the same for ${weeks} ${weeks === 1 ? "week" : "weeks"}. ` +
+        `The door code at ${row.name} has been the same for ${old} ${old === 1 ? "week" : "weeks"}. ` +
         "Change it on the door, then in Settings, Getting in. People who may come in see the new one straight away.",
-      dedupeKey: `door.code:${row.location_id}:${row.code_set_at}`,
+      dedupeKey: `door.code:${row.location_id}:${row.code_set_at}:${old}`,
     });
     told++;
   }

@@ -605,12 +605,16 @@ describe("the code", () => {
     expect(await remindDoorCodes(db.query, minutes(weeks(8), -1))).toBe(0);
     expect(await remindDoorCodes(db.query, weeks(8))).toBe(1);
     await remindDoorCodes(db.query, weeks(9));
+    await remindDoorCodes(db.query, weeks(16));
     const told = await rawSql.all<{ body: string }>(
       "SELECT body FROM core_notifications WHERE title = 'Time to change the door code' AND user_id = ?",
       admin.id,
     );
-    expect(told).toHaveLength(1);
-    expect(told[0]?.body).not.toContain(CODE);
+    expect(told.map((t) => t.body.match(/for \d+ weeks/)?.[0]).sort()).toEqual([
+      "for 16 weeks",
+      "for 8 weeks",
+    ]);
+    expect(told.some((t) => t.body.includes(CODE))).toBe(false);
     expect(await purgeDoorEvents(db.query, minutes(AT_10, 89 * DAY))).toBe(0);
     expect(await purgeDoorEvents(db.query, minutes(AT_10, 91 * DAY))).toBeGreaterThan(0);
   });
