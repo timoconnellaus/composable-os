@@ -15,6 +15,7 @@ import {
   invoke,
   LIST_MAX_LIMIT,
   loadPerson,
+  MAIN_LOCATION_ID,
   type OutsideInvocationContext,
   type PublicPrincipal,
   refreshSchemaRegistry,
@@ -571,6 +572,28 @@ export async function createCustomer(
     new Date().toISOString(),
   );
   customer.secrets.push(stop, `HoldWords-${tag}`, `HoldNote-${tag}`);
+  // Getting in (stage 169, ADRs 2290 and 2292): why staff let them past, and what stopped them.
+  const [visit, doorEvent] = [`vis_${tag}`, `dre_${tag}`];
+  const now = new Date().toISOString();
+  await rawSql.run(
+    "INSERT INTO core_visit (id, person_id, location_id, at, how, reason, created_at) VALUES (?, ?, ?, ?, 'staff', ?, ?)",
+    visit,
+    person.id,
+    MAIN_LOCATION_ID,
+    now,
+    `VisitReason-${tag}`,
+    now,
+  );
+  await rawSql.run(
+    "INSERT INTO core_door_event (id, person_id, location_id, what, reason, at, last_at) VALUES (?, ?, ?, 'stopped', ?, ?, ?)",
+    doorEvent,
+    person.id,
+    MAIN_LOCATION_ID,
+    `DoorReason-${tag}`,
+    now,
+    now,
+  );
+  customer.secrets.push(visit, doorEvent, `VisitReason-${tag}`, `DoorReason-${tag}`);
   await givePrograms(admin, customer, person.id, tag);
   if (options.family) await giveFamily(admin, customer, person.id, tag);
   return customer;
@@ -883,6 +906,15 @@ export async function snapshot(customer: Customer): Promise<string> {
       customer.principal.personId,
     ),
   );
+  // And when they came in (ADR 2290).
+  for (const table of ["core_visit", "core_door_event"]) {
+    rows.push(
+      await rawSql.all(
+        `SELECT * FROM ${table} WHERE person_id = ? ORDER BY id`,
+        customer.principal.personId,
+      ),
+    );
+  }
   // Their children and the links (ADR 0540): no one else's call may change them either.
   for (const id of customer.dependants) {
     rows.push(await rawSql.first("SELECT * FROM core_person WHERE id = ?", id));

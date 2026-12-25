@@ -993,8 +993,27 @@ export interface HeldDeviceRole {
   readonly label: string;
   /** Tool permissions (`<extension>:<word>`) the role holds. */
   readonly permissions: readonly string[];
-  readonly screen: { readonly block: string; readonly export: string };
+  /** Its screen in the pack; none for the host's own role, whose screen is the desk's page. */
+  readonly screen: { readonly block: string; readonly export: string } | null;
+  /** The host's own operations it reaches beside the heartbeat. */
+  readonly calls?: readonly string[];
 }
+
+/**
+ * The check-in tablet (stage 169, ADR 2293): the one device role that is the host's own. It checks
+ * people in, whatever packs are installed, so no pack declares it. No pack can take its name: an
+ * extension's id is never `host`.
+ */
+export const CHECKIN_ROLE = "host.checkin";
+
+const HOST_DEVICE_ROLE: HeldDeviceRole = Object.freeze({
+  name: CHECKIN_ROLE,
+  extension: "",
+  label: "Check-in",
+  permissions: Object.freeze([]),
+  screen: null,
+  calls: Object.freeze(["visit.arrive"]),
+});
 
 /** The core operations every device role reaches: its own heartbeat (last seen). */
 export const DEVICE_ROLE_CORE: readonly string[] = ["device.heartbeat"];
@@ -1008,6 +1027,7 @@ export async function loadDeviceRole(
   db: Kysely<CoreDatabase>,
   name: string,
 ): Promise<HeldDeviceRole | null> {
+  if (name === CHECKIN_ROLE) return HOST_DEVICE_ROLE;
   const match = PACK_ROLE_NAME_RE.exec(name);
   if (!match) return null;
   const extension = match[1] as string;
@@ -1045,7 +1065,9 @@ export async function loadDeviceRole(
 export function deviceRoleReaches(role: HeldDeviceRole, op: AnyOperation): boolean {
   const audiences = audiencesOf(op);
   if (audiences.length !== 1 || audiences[0] !== "device") return false;
-  if (op.packPermissions === undefined) return DEVICE_ROLE_CORE.includes(op.name);
+  if (op.packPermissions === undefined) {
+    return DEVICE_ROLE_CORE.includes(op.name) || role.calls?.includes(op.name) === true;
+  }
   if (!op.name.startsWith(`x.${role.extension}.`)) return false;
   return op.packPermissions.some((p) => role.permissions.includes(p));
 }

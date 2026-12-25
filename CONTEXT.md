@@ -2768,6 +2768,18 @@ wins. Money owed is the same thing worked out by the host, with no row. A held p
 their account, pay and read messages. Staff may **book anyway**, with a reason kept on the booking.
 _Avoid_: blocked, banned, stopped, suspended, frozen (a membership is paused, which is about money)
 
+**Visit** (stage 169, ADR 2290)
+One record of a Person coming in (`core_visit`): where, when, how (the tablet, the door code shown,
+staff, a door, a class) and the booking they came for, if any. Two signs of the same Person within
+three hours are one visit. Whatever counts how often someone comes counts visits.
+_Avoid_: check-in (one way to make a visit, and Ticketing's word), attendance (a class's)
+
+**Door code** (stage 169, ADR 2292)
+The one code people press on a business's own keypad, one for each location. Kept encrypted, and shown
+only to someone who may come in now, and to an admin who asks. Never in a message, a log or an AI's
+answer. The button that shows it is **Get in**.
+_Avoid_: PIN (a Person's own), access code, tonight's code
+
 **Booking limit** (stage 146)
 What one person can book, when it is not everything their membership covers: only some things, only
 some hours, until a day (`core_person_limit`, ADR 2063). Set on their page as "What they can book".

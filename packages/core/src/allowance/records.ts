@@ -518,7 +518,7 @@ export interface Places {
 }
 
 /** Whether a record that works somewhere (ADR 2281) works at `location`. */
-function worksThere(
+export function worksThere(
   object: ObjectDefinition,
   values: Values,
   location: unknown,

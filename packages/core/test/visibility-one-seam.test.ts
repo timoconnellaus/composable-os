@@ -248,6 +248,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "capacity/waitlist.ts": [5, WHY.org],
   "dashboards/describe.ts": [5, WHY.sql],
   "dashboards/overview.ts": [12, WHY.sql],
+  // The Person's row locked, so two signs of one arrival are taken in turn (ADR 2290).
+  "door/visits.ts": [1, WHY.write],
   "duplicates/check.ts": [5, WHY.write],
   "duplicates/rules.ts": [9, WHY.write],
   "duplicates/scan.ts": [10, WHY.org],

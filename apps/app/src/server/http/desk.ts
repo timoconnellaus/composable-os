@@ -6,8 +6,8 @@
 //   GET  /desk, /enrol       the tablet's two pages (TanStack Start routes, rendered here only)
 //   POST /api/desk/<call>    the desk calls: desk.status, device.claim (at /enrol), desk.claim,
 //                            desk.documents, desk.accept, desk.heartbeat, desk.finish
-//   POST /api/desk/<call>    a device's calls (stage 51, ADR 0781): device.heartbeat and a pack's
-//                            tools (`x.<pack>.<tool>`), called as the enrolled device; the
+//   POST /api/desk/<call>    a device's calls (stage 51, ADR 0781): device.heartbeat, visit.arrive
+//                            (the check-in tablet, ADR 2293) and a pack's tools (`x.<pack>.<tool>`), called as the enrolled device; the
 //                            pipeline resolves it from its credential and refuses anything its
 //                            device role does not hold
 //   GET  /screen             a screen's page, the TV on the wall (stage 83 step 4, ADR 1032)
@@ -93,11 +93,11 @@ export const DESK_CALLS = new Set([
 ]);
 
 /**
- * A device's calls (ADR 0781): its heartbeat and a pack's tools. Which ones it may make is the
+ * A device's calls (ADR 0781): its heartbeat, the check-in tablet's (ADR 2293) and a pack's tools. Which ones it may make is the
  * pipeline's to decide, from the device's role; any other name is answered as not found here.
  */
 export const DEVICE_CALL_RE =
-  /^(?:device\.heartbeat|screen\.current|screen\.select|x\.[a-z][a-z0-9]{1,29}\.[a-z][a-zA-Z0-9]{0,39})$/;
+  /^(?:device\.heartbeat|visit\.arrive|screen\.current|screen\.select|x\.[a-z][a-z0-9]{1,29}\.[a-z][a-zA-Z0-9]{0,39})$/;
 
 /** The desk's own pages. */
 export const DESK_PAGES = new Set(["/desk", "/enrol", "/accept", "/screen"]);
@@ -129,7 +129,8 @@ export const DESK_HEADERS: Readonly<Record<string, string>> = Object.freeze({
   "referrer-policy": "no-referrer",
   "x-content-type-options": "nosniff",
   "cache-control": "no-store",
-  "permissions-policy": "camera=(), microphone=(), geolocation=()",
+  // The camera, for the check-in tablet to read a code held up to it: the desk's own pages only.
+  "permissions-policy": "camera=(self), microphone=(), geolocation=()",
 });
 
 export type DeskHandlerEnv = ApiEnv & DeskEnv & IdentityEnv & SupportEnv & LiveEnv & MediaEnv;

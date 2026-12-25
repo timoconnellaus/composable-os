@@ -5615,6 +5615,64 @@ export interface CoreOwnHoursTable {
   updated_by: string | null;
 }
 
+/** `core_visit` (migration 2490, ADR 2290): one time a Person came in, and what let them in. */
+export interface CoreVisitTable {
+  id: string;
+  person_id: string;
+  location_id: string;
+  at: string;
+  how: "tablet" | "code" | "staff" | "door" | "class";
+  by_user: string | null;
+  device_id: string | null;
+  object_type: string | null;
+  record_id: string | null;
+  passed: Defaulted<string>;
+  reason: string | null;
+  created_at: string;
+}
+
+/** `core_door` (migration 2490, ADRs 2291 and 2292): how people get in at one location. */
+export interface CoreDoorTable {
+  location_id: string;
+  way: Defaulted<"staff" | "code">;
+  code_enc: string | null;
+  code_set_at: string | null;
+  code_set_by: string | null;
+  remind_weeks: number | null;
+  opens_before: Defaulted<number>;
+  alone_age: Defaulted<number | null>;
+  owing_days: Defaulted<number | null>;
+  help_phone: string | null;
+  defibrillator: string | null;
+  first_aid: string | null;
+  updated_at: string;
+  updated_by: string | null;
+}
+
+/** `core_door_plan` (migration 2490, ADR 2291): when one plan or pass gets in at one location. */
+export interface CoreDoorPlanTable {
+  location_id: string;
+  object_type: string;
+  record_id: string;
+  gets_in: "open" | "staffed" | "hours" | "bookings" | "never";
+  hours: string | null;
+  alone: Defaulted<number>;
+  updated_at: string;
+  updated_by: string | null;
+}
+
+/** `core_door_event` (migration 2490, ADR 2292): what happened at the door, for 90 days. */
+export interface CoreDoorEventTable {
+  id: string;
+  location_id: string;
+  person_id: string;
+  device_id: string | null;
+  what: "shown" | "stopped";
+  reason: string | null;
+  at: string;
+  last_at: string;
+}
+
 /** `rec_location` (migration 1390): every location, with `listed` for the public (ADR 0916). */
 export type RecLocationView = CoreLocationTable & { listed: "yes" | "no" };
 
@@ -6148,6 +6206,10 @@ export interface CoreDatabase {
   core_location_hours: CoreLocationHoursTable;
   core_own_hours: CoreOwnHoursTable;
   core_special_day: CoreSpecialDayTable;
+  core_visit: CoreVisitTable;
+  core_door: CoreDoorTable;
+  core_door_plan: CoreDoorPlanTable;
+  core_door_event: CoreDoorEventTable;
   core_published_media: CorePublishedMediaTable;
   core_media_caption: CoreMediaCaptionTable;
   core_import_key: CoreImportKeyTable;

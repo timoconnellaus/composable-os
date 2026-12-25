@@ -119,3 +119,9 @@ a try failed.
   and PIN with the name their record is listed under. The spec said given and family names; the
   stored key is the indexed one, and comparing both would need a second key kept in step with
   renames.
+
+## Note, 2026-12-25: who identifies a person (stage 169)
+
+The one caller of `identifyPerson` is the host's own `visit.arrive`
+([ADR 2293](2293-the-check-in-tablet-is-the-hosts.md)). The keys made here also encrypt the door code
+([ADR 2292](2292-one-door-code.md)).

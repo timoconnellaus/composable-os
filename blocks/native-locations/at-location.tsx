@@ -54,6 +54,17 @@ export function IfMoreThanOne({
   return children(locationsToPick(app.locations.useLocations().data?.items).length > 0);
 }
 
+/** Tells what it draws which location the app is about, with nothing of its own; null with one. */
+export function PickedLocation({
+  app,
+  children,
+}: {
+  app: Pick<AppLocations, "locations" | "kept">;
+  children: (location: string | null) => ReactNode;
+}) {
+  return children(useAtLocation(app).at);
+}
+
 export function AtLocation({
   app,
   from,

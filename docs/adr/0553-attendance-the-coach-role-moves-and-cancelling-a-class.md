@@ -183,3 +183,8 @@ not a list of ids. See [ADR 0755](0755-the-mine-reach-for-pack-roles.md).
 
 `cancelled_by_us` is also where a booking goes when its Person is put on hold and staff choose to
 cancel what they had ([ADR 2061](2061-a-hold-cancels-only-what-was-shown.md)). The class runs.
+
+## Note, 2026-12-25: a tick is a visit (stage 169)
+
+A booking marked attended writes a visit, and one unmarked takes it away
+([ADR 2290](2290-a-visit-is-one-record.md)). Attendance itself is as it was.

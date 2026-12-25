@@ -22,6 +22,10 @@ import { resolveFieldPath } from "./states.ts";
  *   to cancel what is booked. The host may move into it from the states of `enter`.
  * - `anyway`: the read-only multi-select that keeps the rules a person on the staff let them past
  *   (`anywayFields`, which keeps the reason beside it). Without it nobody may book anyway.
+ * - `came`: the state that says the Person came (stage 169, ADR 2290). A record entering it is a
+ *   visit; leaving it takes the visit back. The host may move a record of `enter` into it when its
+ *   Person checks in at the door. `ends`: when what is booked is over, a datetime beside `at`. `at`:
+ *   the record's own field for when, which the host fills as it moves it.
  *
  * A shipped pack's declaration only.
  */
@@ -33,6 +37,7 @@ export interface PersonRulesSpec {
   what?: readonly string[];
   cancel?: string;
   anyway?: string;
+  came?: { state: string; ends: string; at?: string };
 }
 
 const path = z.string().min(1).max(122);
@@ -48,6 +53,7 @@ export const personRulesManifestSchema = z
     what: z.array(path).min(1).max(4).optional(),
     cancel: state.optional(),
     anyway: local.optional(),
+    came: z.object({ state, ends: path, at: local.optional() }).strict().optional(),
   })
   .strict();
 export type PersonRulesManifest = z.infer<typeof personRulesManifestSchema>;
@@ -77,21 +83,37 @@ export function checkObjectPersonRules(
     for (const s of rules.enter) {
       if (!names.has(s)) contract(`${at}.enter`, `"${s}" is not a state of ${name}`);
     }
-    if (rules.cancel !== undefined) {
-      const reached = states.moves.some(
+    const hostReaches = (to: string) =>
+      states.moves.some(
         (move) =>
-          move.to === rules.cancel &&
+          move.to === to &&
           move.by.includes("host") &&
           (Array.isArray(move.from) ? move.from : [move.from]).some((s) => rules.enter.includes(s)),
       );
-      if (!reached) {
-        contract(`${at}.cancel`, `The host cannot move ${name} into "${rules.cancel}" from enter`);
-      }
+    if (rules.cancel !== undefined && !hostReaches(rules.cancel)) {
+      contract(`${at}.cancel`, `The host cannot move ${name} into "${rules.cancel}" from enter`);
+    }
+    if (rules.came && !hostReaches(rules.came.state)) {
+      contract(`${at}.came`, `The host cannot move ${name} into "${rules.came.state}" from enter`);
     }
   }
   const starts = resolveFieldPath(m, object, rules.at);
   if (starts?.type !== "datetime" || starts.many) {
     contract(`${at}.at`, `"${rules.at}" must name a datetime field`);
+  }
+  if (rules.came) {
+    const ends = resolveFieldPath(m, object, rules.came.ends);
+    if (ends?.type !== "datetime" || ends.many) {
+      contract(`${at}.came.ends`, `"${rules.came.ends}" must name a datetime field`);
+    }
+    // One query finds what is on now, so both times are on the record or on one it names.
+    const beside = (path: string) => path.split(".").slice(0, -1).join(".");
+    if (beside(rules.came.ends) !== beside(rules.at) || beside(rules.at).includes(".")) {
+      contract(`${at}.came.ends`, "ends must be beside at, on the record or one relation away");
+    }
+    if (rules.came.at !== undefined && own(rules.came.at)?.type !== "datetime") {
+      contract(`${at}.came.at`, `"${rules.came.at}" must be a datetime field of ${name}`);
+    }
   }
   if (rules.zone !== undefined && resolveFieldPath(m, object, rules.zone)?.type !== "timezone") {
     contract(`${at}.zone`, `"${rules.zone}" must name a timezone field`);

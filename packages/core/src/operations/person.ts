@@ -15,6 +15,7 @@ import { queueMergeAllowances } from "../allowance/people.ts";
 import { assignOwner, recordAssignment } from "../assignment/index.ts";
 import { mergeChoiceStatements } from "../contact/register.ts";
 import { queueMergeCustomers } from "../customers/merge.ts";
+import { queueEraseVisits, queueMergeVisits } from "../door/people.ts";
 import { checkPerson } from "../duplicates/check.ts";
 import { personNameKey } from "../duplicates/normalise.ts";
 import { queueClosePairs } from "../duplicates/pairs.ts";
@@ -1257,6 +1258,7 @@ export const personMerge = defineOperation({
     // Holds and what they can book (ADR 2060): a live hold on either keeps holding them.
     queueMergePersonStops(ctx, survivor.id, merged.id);
     queueMergeHome(ctx, survivor.id, merged.id);
+    queueMergeVisits(ctx, survivor.id, merged.id);
     const familyLinks = {
       moved: plan.moved,
       ended: plan.ended,
@@ -1587,6 +1589,7 @@ export const personErase = defineOperation({
     queueEraseLinks(ctx, ids, leftAlone);
     queueErasePersonStops(ctx, ids);
     queueEraseHome(ctx, ids);
+    queueEraseVisits(ctx, ids);
     const counts = await queueErase(ctx, {
       object: "person",
       recordId: input.id,

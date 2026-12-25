@@ -917,6 +917,82 @@ No fields.
 | `signInEmail` | string | yes |   | The address you sign in with: the one the emailed code verified, lower-cased. Not the Person's contact email (primaryEmail), which staff can change. The only address to trust when linking records kept elsewhere to this customer. |
 | `signInEmailVerified` | boolean | yes |   | Whether signInEmail was verified by an emailed code. True for every signed-in customer. |
 
+## me.getIn
+
+Whether you, a signed-in customer, may come in right now, and if not the first reason and what to do about it. way says how you get in: code (one door code, from me.getIn.code), tablet (hold your own check-in code up to the tablet) or null (staff let you in: show no button). button says whether to show Get in at all. help is what to know when nobody is on. Never the code. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | string |   | min length 1, max length 64 | The location (loc_…); left out, the person's home one |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | object | yes |   |   |
+| `location.id` | string | yes |   |   |
+| `location.name` | string | yes |   |   |
+| `location.timezone` | string | yes |   |   |
+| `way` | `"code"`, `"tablet"` or null | yes |   |   |
+| `button` | boolean | yes |   |   |
+| `comeIn` | boolean | yes |   |   |
+| `reason` | object or null | yes |   |   |
+| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
+| `reason.words` | string | yes |   |   |
+| `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"` | yes |   |   |
+| `reason.from` | string or null | yes |   |   |
+| `reason.documentIds` | array of string | yes |   | For sign: what to sign, by document |
+| `at` | string | yes |   |   |
+| `open` | boolean or null | yes |   | Null: the business has not said |
+| `nobodyOn` | boolean | yes |   |   |
+| `staffFrom` | string or null | yes |   | When staff are next here, when nobody is on |
+| `help` | object or null | yes |   | Null while staff are here |
+| `help.emergency` | string or null | yes |   | Who to call when someone is hurt: 000 in Australia |
+| `help.phone` | string or null | yes |   |   |
+| `help.defibrillator` | string or null | yes |   |   |
+| `help.firstAid` | string or null | yes |   |   |
+| `help.address` | string or null | yes |   |   |
+
+## me.getIn.code
+
+The door code, as a signed-in customer who may come in right now; otherwise the first reason why not. Judged afresh on every call: show the code only for showFor seconds, ask again, and hide it if the answer changes. Each showing is recorded, and counts as coming in. warning is said the first time: what bringing someone in leads to.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | string |   | min length 1, max length 64 | The location (loc_…); left out, the person's home one |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `code` | string or null | yes |   |   |
+| `showFor` | number or null | yes |   | Seconds |
+| `warning` | string or null | yes |   |   |
+| `reason` | object or null | yes |   |   |
+| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
+| `reason.words` | string | yes |   |   |
+| `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"` | yes |   |   |
+| `reason.from` | string or null | yes |   |   |
+| `reason.documentIds` | array of string | yes |   | For sign: what to sign, by document |
+
 ## me.location.get
 
 Your home location, or that of someone you act for, as a signed-in customer: which it is, whether you may change it yourself and from when, and, with `to`, what you would pay there. Read-only.

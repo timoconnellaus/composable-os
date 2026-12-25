@@ -519,6 +519,18 @@
       "risk": "read"
     },
     {
+      "name": "me.getIn",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.getIn.code",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "me.location.get",
       "audiences": ["customer"],
       "risk": "read",
@@ -990,6 +1002,12 @@
         "perCaller": {},
         "group": "subscription.start"
       }
+    },
+    {
+      "name": "visit.arrive",
+      "audiences": ["device"],
+      "risk": "write",
+      "hostInternal": true
     },
     {
       "name": "waitlist.position",

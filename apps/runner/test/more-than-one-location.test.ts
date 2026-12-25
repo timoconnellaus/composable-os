@@ -610,7 +610,7 @@ describe("a one to one at a location", () => {
     input: Record<string, unknown>,
     ctx: InvocationContext | OutsideInvocationContext,
   ) => run<T>(`x.bookings.${name}`, input, ctx);
-  let coach: { id: string; user: string };
+  let coach: { id: string; user: ActingUser };
   let serviceId: string;
   let hour: string;
   const differs = (object: string, id: string, field: string, value: number | boolean | null) =>
@@ -619,7 +619,7 @@ describe("a one to one at a location", () => {
   beforeAll(async () => {
     const user = await createMember();
     coach = {
-      user: user.id,
+      user,
       id: await create("bookings.staffmember", { name: unique("Coach "), user: user.id }),
     };
     await rawSql.run(
@@ -693,7 +693,7 @@ describe("a one to one at a location", () => {
     const next = await call(
       "coachBookNext",
       { appointmentId: moved.appointmentId, startsAt: at(11) },
-      staff({ user: { id: coach.user, role: "member" } }),
+      staff({ user: coach.user }),
     );
     expect(next).toMatchObject({ result: "booked", owes: 70 });
     const made = await read("bookings.appointment", next.appointmentId as string);
@@ -715,7 +715,8 @@ describe("a one to one at a location", () => {
       who.personId,
       await passType({ worksAt: "home", covers: ["sessions"] }),
     );
-    const ask = { serviceId, startsAt: at(6) };
+    // Well clear of the week ahead, where a day above is closed at Harbour Road.
+    const ask = { serviceId, startsAt: at(16) };
     expect(await call("oneToOneCheck", ask, as(who))).toMatchObject({ holders: [{ id: pass }] });
     expect(await call("oneToOneCheck", { ...ask, location: harbour }, as(who))).toMatchObject({
       holders: [],
@@ -728,15 +729,15 @@ describe("a one to one at a location", () => {
 
   it("how late is free to cancel is the location's own, told before booking", async () => {
     const who = await member("late");
-    const startsAt = at(7);
+    const startsAt = at(14);
     await differs("bookings.service", serviceId, "lateMinutes", 120);
     const until = async (location: string) => {
       const check = await call("oneToOneCheck", { serviceId, startsAt, location }, as(who));
       expect(check).toMatchObject({ result: "check" });
       return check.freeUntil;
     };
-    expect(await until(MAIN_LOCATION_ID)).toBe(at(6));
-    expect(await until(harbour)).toBe(at(7, -2));
+    expect(await until(MAIN_LOCATION_ID)).toBe(at(13));
+    expect(await until(harbour)).toBe(at(14, -2));
     await differs("bookings.service", serviceId, "lateMinutes", null);
   });
 
@@ -751,10 +752,89 @@ describe("a one to one at a location", () => {
     expect(
       await call(
         "bookOneToOne",
-        { serviceId, startsAt: at(8), location: harbour, payThere: true },
+        { serviceId, startsAt: at(18), location: harbour, payThere: true },
         as(who),
       ),
     ).toMatchObject({ result: "refused", reason: "not_offered" });
     await differs("bookings.service", serviceId, "notHere", null);
+  });
+});
+
+describe("getting in at a location", () => {
+  interface May {
+    comeIn: boolean;
+    reason: { code: string } | null;
+    location: { id: string };
+  }
+  const may = async (personId: string, location?: string) => {
+    const answer = await run<May>(
+      "door.may",
+      { personId, ...(location ? { location } : {}) },
+      staff(),
+    );
+    return answer.comeIn ? "in" : answer.reason?.code;
+  };
+  /** A pass that gets its holder in at any time, at both locations' doors. */
+  const doorPass = async (extra: Record<string, unknown>) => {
+    const id = await passType(extra);
+    for (const location of [MAIN_LOCATION_ID, harbour]) {
+      await run(
+        "door.settings.update",
+        { location, plans: [{ object: "memberships.passtype", id, getsIn: "open", alone: true }] },
+        staff(),
+      );
+    }
+    return id;
+  };
+
+  it("a pass opens only the doors of the locations it works at", async () => {
+    const home = await member("door-home");
+    await give(home.personId, await doorPass({ worksAt: "home" }));
+    expect(await may(home.personId, MAIN_LOCATION_ID)).toBe("in");
+    expect(await may(home.personId, harbour)).toBe("not_here");
+    const chosen = await member("door-chosen");
+    await give(chosen.personId, await doorPass({ worksAt: "chosen", locations: [harbour] }));
+    expect(await may(chosen.personId, MAIN_LOCATION_ID)).toBe("not_here");
+    expect(await may(chosen.personId, harbour)).toBe("in");
+    const every = await member("door-every");
+    await give(every.personId, await doorPass({}));
+    expect(await may(every.personId, MAIN_LOCATION_ID)).toBe("in");
+    expect(await may(every.personId, harbour)).toBe("in");
+
+    // With no location named, it is the member's own; the pass follows their home.
+    await run("person.location.set", { personId: home.personId, location: harbour }, staff());
+    expect(await may(home.personId)).toBe("in");
+    expect(await may(home.personId, MAIN_LOCATION_ID)).toBe("not_here");
+    const mine = await run<{ location: { id: string } }>("me.getIn", {}, as(home));
+    expect(mine.location.id).toBe(harbour);
+  });
+
+  it("a booking opens the door where it is, and a check-in is kept there", async () => {
+    const who = await member("door-booked");
+    // Bought once, a pass gets its holder in for what they booked.
+    await give(who.personId, await passType({}));
+    const type = await create("bookings.classtype", { name: unique("Barre "), closesMinutes: 0 });
+    const classId = await klass(type, harbour, 10 * 60_000);
+    expect(
+      await run<Answer>("x.bookings.bookFor", { classId, personId: who.personId }, staff()),
+    ).toMatchObject({ result: "booked" });
+    expect(await may(who.personId, MAIN_LOCATION_ID)).toBe("bookings_only");
+    expect(await may(who.personId, harbour)).toBe("in");
+
+    const checkedIn = await run<{ result: string }>(
+      "visit.checkIn",
+      { personId: who.personId, location: harbour },
+      staff(),
+    );
+    expect(checkedIn.result).toBe("checked_in");
+    const cameTo = async (location: string) => {
+      const { items } = await run<{ items: { personId: string }[] }>(
+        "visit.list",
+        { location },
+        staff(),
+      );
+      return items.some((v) => v.personId === who.personId);
+    };
+    expect([await cameTo(MAIN_LOCATION_ID), await cameTo(harbour)]).toEqual([false, true]);
   });
 });

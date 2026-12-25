@@ -41,8 +41,9 @@ import {
   DAYS_AHEAD,
   type DayEntry,
   dayEntries,
+  hoursOf,
   isUsual,
-  modelOf,
+  type Place,
   regionOf,
   type SpecialDayRow,
   specialDays,
@@ -110,13 +111,6 @@ const thingOut = ref.extend({
 });
 const regionOut = z.object({ id: z.string(), country: z.string(), name: z.string() });
 
-interface Place {
-  id: string;
-  name: string;
-  timezone: string;
-  address: string | null;
-}
-
 /** A location as the caller may read it: an outsider only one that is public and open. */
 async function requirePlace(ctx: HandlerContext, id = MAIN_LOCATION_ID): Promise<Place> {
   const row = (await ctx.db
@@ -131,18 +125,7 @@ async function requirePlace(ctx: HandlerContext, id = MAIN_LOCATION_ID): Promise
 /** Everything one location's answers are read from, from the day before `at`. */
 async function loadPlace(ctx: HandlerContext, id: string | undefined, at: number) {
   const place = await requirePlace(ctx, id);
-  const today = localParts(at, place.timezone).date;
-  // The day before too: a stretch that began then may still run.
-  const from = addDaysToDate(today, -1);
-  const until = addDaysToDate(today, DAYS_AHEAD);
-  const stored = await storedHours(ctx, place.id);
-  const { country } = await loadGeneralSettings(ctx.db);
-  const region = regionOf(stored, country, place.address);
-  const rows = await specialDays(ctx, place.id, from, until);
-  const closures = await closuresBetween(ctx, from, until, place.id);
-  const entries = dayEntries(rows, closures, region, from, until);
-  const model = modelOf(place.timezone, stored, entries, from, until);
-  return { place, today, stored, region, rows, closures, entries, model };
+  return { place, ...(await hoursOf(ctx, place, at)) };
 }
 
 const placeOf = ({ id, name, timezone }: Place) => ({ id, name, timezone });
@@ -181,7 +164,7 @@ const WEEKDAY_WORDS: Record<(typeof WEEKDAYS)[number], string> = {
 };
 
 /** Refuses two stretches that overlap on one day. */
-function assertWeekly(weekly: Weekly, field: string): void {
+export function assertWeekly(weekly: Weekly, field: string): void {
   for (const day of WEEKDAYS) {
     if (overlapping(weekly.filter((s: Stretch) => s.days.includes(day)))) {
       throw new ValidationError(

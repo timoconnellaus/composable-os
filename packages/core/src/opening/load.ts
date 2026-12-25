@@ -18,6 +18,8 @@ import { closureAt, closureAtColumn, shuts } from "../locations/closures.ts";
 import type { HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
 import { closureObjects } from "../recurring/index.ts";
+import { loadGeneralSettings } from "../settings.ts";
+import { localParts } from "../time/local.ts";
 import { orgReader, scopeOf, visibleObject, visibleSource } from "../visibility/index.ts";
 import { guessRegion, holidayRegion, holidaysOf } from "./holidays.ts";
 import {
@@ -403,4 +405,28 @@ async function notAt(
   return new Set(
     rows.filter((r) => (r.location ?? MAIN_LOCATION_ID) !== location).map((r) => r.id),
   );
+}
+
+/** A location, as its hours are read for it. */
+export interface Place {
+  id: string;
+  name: string;
+  timezone: string;
+  address: string | null;
+}
+
+/** Everything one location's answers are read from, from the day before `at` (ms). */
+export async function hoursOf(ctx: HandlerContext, place: Place, at: number) {
+  const today = localParts(at, place.timezone).date;
+  // The day before too: a stretch that began then may still run.
+  const from = addDaysToDate(today, -1);
+  const until = addDaysToDate(today, DAYS_AHEAD);
+  const stored = await storedHours(ctx, place.id);
+  const { country } = await loadGeneralSettings(ctx.db);
+  const region = regionOf(stored, country, place.address);
+  const rows = await specialDays(ctx, place.id, from, until);
+  const closures = await closuresBetween(ctx, from, until, place.id);
+  const entries = dayEntries(rows, closures, region, from, until);
+  const model = modelOf(place.timezone, stored, entries, from, until);
+  return { today, stored, region, rows, closures, entries, model };
 }
