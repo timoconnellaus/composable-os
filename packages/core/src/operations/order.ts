@@ -52,7 +52,7 @@ import { ORDER_STATES } from "../fields/order.ts";
 import type { ObjectDefinition, StockDefinition } from "../fields/types.ts";
 import { filterSchema } from "../filter.ts";
 import { LIST_MAX_LIMIT, sortSchema } from "../list.ts";
-import { joiningHome } from "../locations/home-move.ts";
+import { joiningHome, requireQuotable } from "../locations/home-move.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { openCheckout } from "../orders/checkout.ts";
 import { changeOrderCode } from "../orders/codes.ts";
@@ -494,8 +494,9 @@ export const orderStartInput = z.object({
     .max(64)
     .optional()
     .describe(
-      "The home location of a buyer who has none yet: whose prices they pay. Kept as theirs. " +
-        "Refused (rule home_location) when it is not the home location they have",
+      "The home location of a buyer who is new here: whose prices they pay. Kept as theirs. " +
+        "Refused (rule home_location) when it is not the home location they have, which is the " +
+        "main one for anybody who already holds something and never chose",
     ),
   delivery: deliveryRequestSchema
     .optional()
@@ -578,9 +579,7 @@ export const orderStart = defineOperation({
       email = buyer.email;
       if (caller.kind === "public") token = newOrderToken();
     }
-    const location = personId
-      ? await joiningHome(ctx, personId, input.location)
-      : (input.location ?? null);
+    const location = await joiningHome(ctx, personId, input.location);
     const started = await createOrder(ctx, {
       lines: input.lines,
       location,
@@ -715,6 +714,7 @@ export const orderQuote = defineOperation({
     if (!currency) {
       throw noOrderCurrency();
     }
+    await requireQuotable(ctx, input.location);
     // Whose basket it is, for who a discount is for: a signed-in customer's own Person; staff
     // and guests are nobody proved (order.start, for a Person, may find more).
     const caller = ctx.principal;

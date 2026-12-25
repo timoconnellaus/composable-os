@@ -995,7 +995,7 @@ The door code, as a signed-in customer who may come in right now; otherwise the 
 
 ## me.location.get
 
-Your home location, or that of someone you act for, as a signed-in customer: which it is, whether you may change it yourself and from when, and, with `to`, what you would pay there. Read-only.
+Your home location, or that of someone you act for, as a signed-in customer: which it is, whether you may change it yourself and from when, and, with `to`, what you would pay there. What someone else pays is never said: where it would change, `canChange` is false. Read-only.
 
 |  |  |
 | --- | --- |

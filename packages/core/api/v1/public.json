@@ -4141,7 +4141,7 @@
             "description": "A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason."
           },
           "location": {
-            "description": "The home location of a buyer who has none yet: whose prices they pay. Kept as theirs. Refused (rule home_location) when it is not the home location they have",
+            "description": "The home location of a buyer who is new here: whose prices they pay. Kept as theirs. Refused (rule home_location) when it is not the home location they have, which is the main one for anybody who already holds something and never chose",
             "type": "string",
             "minLength": 1,
             "maxLength": 64
@@ -5752,7 +5752,7 @@
             "maxLength": 64
           },
           "location": {
-            "description": "The home location of someone who has none yet: whose price they pay. Kept as theirs. Refused when it is not the home location they have",
+            "description": "The home location of someone new here: whose price they pay. Kept as theirs. Refused (rule home_location) when it is not the home location they have, which is the main one for anybody who already holds something and never chose",
             "type": "string",
             "minLength": 1,
             "maxLength": 64

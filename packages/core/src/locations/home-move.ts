@@ -9,9 +9,13 @@ import { MOVE_ASK_AGAIN_MS } from "../subscriptions/moves.ts";
 import { priceAt, pricesOf } from "../subscriptions/prices.ts";
 import { addPeriods } from "../subscriptions/terms.ts";
 import { rowUserId } from "../users.ts";
-import { homesOf, loadHomeSettings, mainLocation, mayMoveHome } from "./home.ts";
+import { isChild } from "../visibility/guardians.ts";
+import { homeOf, homesOf, loadHomeSettings, mainLocation, mayMoveHome } from "./home.ts";
 import type { HomeSettings } from "./home-settings.ts";
 import { byLocationFields } from "./values.ts";
+
+/** The states of a membership somebody has now. */
+const RUNNING = ["trialing", "active", "past_due", "unpaid", "paused"] as const;
 
 /** What someone pays that moves with their home. */
 export interface HomePrice {
@@ -47,7 +51,7 @@ export async function pricesWithHome(
     .selectFrom("core_subscription")
     .selectAll()
     .where("holder_person_id", "=", personId)
-    .where("state", "in", ["trialing", "active", "past_due", "unpaid", "paused"])
+    .where("state", "in", RUNNING)
     .execute();
   const out: PlannedPrice[] = [];
   for (const row of rows) {
@@ -177,20 +181,7 @@ export async function moveHome(
   by: "member" | "staff",
   agreed: AgreedPrices = [],
 ): Promise<{ from: string | null; prices: PlannedPrice[] }> {
-  const target = await ctx.db
-    .selectFrom("core_location")
-    .select(["id", "name", "state", "public"])
-    .where("id", "=", location)
-    .executeTakeFirst();
-  if (!target || (by === "member" && !target.public)) {
-    throw new ValidationError("There is no such location", { field: "location" });
-  }
-  if (target.state !== "open") {
-    throw new ValidationError(`${target.name} is closed`, {
-      field: "location",
-      rule: "location_closed",
-    });
-  }
+  await requireOpen(ctx, location, by === "member");
   const held = (await homesOf(ctx.db, [personId])).get(personId) ?? null;
   const from = held?.location ?? (await mainLocation(ctx.db));
   if (from === location && held) return { from, prices: [] };
@@ -212,11 +203,57 @@ export async function moveHome(
     ? await pricesWithHome(ctx, personId, location, await loadHomeSettings(ctx.db))
     : [];
   if (by === "member") assertAgreed(ctx, prices, agreed);
+  keepHome(ctx, personId, { from, to: location, moved: by === "member" && moving });
+  await movePrices(ctx, prices);
+  return { from, prices };
+}
+
+/** A home can be put at an open location; `shown`: only at one the public is shown. */
+async function requireOpen(
+  ctx: Pick<HandlerContext, "db">,
+  location: string,
+  shown: boolean,
+): Promise<void> {
+  const target = await ctx.db
+    .selectFrom("core_location")
+    .select(["name", "state", "public"])
+    .where("id", "=", location)
+    .executeTakeFirst();
+  if (!target || (shown && !target.public)) {
+    throw new ValidationError("There is no such location", { field: "location" });
+  }
+  if (target.state !== "open") {
+    throw new ValidationError(`${target.name} is closed`, {
+      field: "location",
+      rule: "location_closed",
+    });
+  }
+}
+
+/** Prices are told at a location the caller is shown, or at a customer's own home. */
+export async function requireQuotable(
+  ctx: Pick<HandlerContext, "db" | "principal">,
+  location: string | undefined,
+): Promise<void> {
+  const { principal } = ctx;
+  if (location === undefined || principal.kind === "staff") return;
+  if (principal.kind === "customer" && location === (await homeOf(ctx.db, principal.personId))) {
+    return;
+  }
+  await requireOpen(ctx, location, true);
+}
+
+/** Writes where home is. `moved`: a member moved it themselves, which starts their wait. */
+function keepHome(
+  ctx: HandlerContext,
+  personId: string,
+  { from, to, moved = false }: { from: string | null; to: string; moved?: boolean },
+): void {
   const set = {
-    location_id: location,
+    location_id: to,
     set_at: ctx.now,
-    set_by: by === "staff" && ctx.principal.kind === "staff" ? rowUserId(ctx.user) : null,
-    ...(by === "member" && moving ? { moved_at: ctx.now } : {}),
+    set_by: ctx.principal.kind === "staff" ? rowUserId(ctx.user) : null,
+    ...(moved ? { moved_at: ctx.now } : {}),
   };
   ctx.write(
     ctx.db
@@ -229,10 +266,20 @@ export async function moveHome(
     id: personId,
     action: "update",
     before: { homeLocation: from },
-    after: { homeLocation: location },
+    after: { homeLocation: to },
   });
-  await movePrices(ctx, prices);
-  return { from, prices };
+}
+
+/** Which of them the signed-in customer pays, and which somebody else does. */
+export function paidBy(
+  { principal }: Pick<HandlerContext, "principal">,
+  prices: readonly PlannedPrice[],
+): { own: PlannedPrice[]; others: PlannedPrice[] } {
+  const caller = principal.kind === "customer" ? principal.personId : null;
+  return {
+    own: prices.filter((p) => caller !== null && p.payer === caller),
+    others: prices.filter((p) => caller === null || p.payer !== caller),
+  };
 }
 
 function assertAgreed(
@@ -240,12 +287,10 @@ function assertAgreed(
   prices: readonly PlannedPrice[],
   agreed: AgreedPrices,
 ): void {
-  const { principal } = ctx;
-  const caller = principal.kind === "customer" ? principal.personId : null;
-  const others = prices.find((p) => p.payer !== null && p.payer !== caller);
-  if (others) {
+  const [other] = paidBy(ctx, prices).others;
+  if (other) {
     throw new ForbiddenError(
-      `Someone else pays for ${others.title}, and its price would change. Ask us to move it.`,
+      `Someone else pays for ${other.title}, and its price would change. Ask us to move it.`,
       { rule: "home_paid_by_other" },
     );
   }
@@ -262,44 +307,85 @@ function assertAgreed(
 
 /**
  * The home of someone starting something, where they say it (ADR 2282): kept as theirs when they
- * have none. Someone who has one changes it as anyone does, never by joining. A visitor only typed
- * an address, so nothing is written for a Person who may already have something here.
+ * have none and nothing here yet. Joining never moves a home, so it never changes what anybody
+ * already pays: someone who has a home, or who already holds something and so lives at the main
+ * location, changes it as anyone does (`me.location.set`, `person.location.set`), whoever asks. A
+ * visitor only typed an address, so nothing is written for a Person who may have something here.
  */
 export async function joiningHome(
   ctx: HandlerContext,
-  personId: string,
+  personId: string | null,
   asked: string | undefined,
 ): Promise<string | null> {
   if (asked === undefined) return null;
-  const held = (await homesOf(ctx.db, [personId])).get(personId)?.location;
-  if (held) {
-    if (held === asked || ctx.principal.kind === "public") return held;
-    throw new ValidationError("They already have a home location: change it first.", {
-      field: "location",
-      rule: "home_location",
-      home: held,
-    });
+  const { principal } = ctx;
+  const held = personId ? (await homesOf(ctx.db, [personId])).get(personId)?.location : undefined;
+  // Their own home stays theirs, whether or not the public is shown it.
+  if (held === asked && principal.kind !== "public") return held;
+  await requireOpen(ctx, asked, principal.kind !== "staff");
+  if (!personId) return asked;
+  if (principal.kind === "public") {
+    if (held) return held;
+    if (await hasSomething(ctx, personId, { account: true })) return asked;
+  } else {
+    const own = principal.kind === "customer" && principal.personId === personId;
+    const settled =
+      held ??
+      ((await hasSomething(ctx, personId)) ||
+      // Which location a child's prices come from is their parent's to say.
+      (own && (await isChild(ctx.db, personId)))
+        ? await mainLocation(ctx.db)
+        : null);
+    if (settled === asked) return settled;
+    if (settled) {
+      throw new ValidationError("They already have a home location: change it first.", {
+        field: "location",
+        rule: "home_location",
+        home: settled,
+      });
+    }
   }
-  if (ctx.principal.kind === "public") {
-    const known = await ctx.db
-      .selectFrom("core_person as p")
-      .select("p.id")
-      .where("p.id", "=", personId)
-      .where(({ or, exists, selectFrom }) =>
-        or([
-          exists(
-            selectFrom("core_customer as c").select("c.id").whereRef("c.person_id", "=", "p.id"),
-          ),
-          exists(
-            selectFrom("core_allowance as a")
-              .select("a.record_id")
-              .whereRef("a.person_id", "=", "p.id"),
-          ),
-        ]),
-      )
-      .executeTakeFirst();
-    if (known) return asked;
-  }
-  await moveHome(ctx, personId, asked, "staff");
+  keepHome(ctx, personId, { from: await mainLocation(ctx.db), to: asked });
   return asked;
+}
+
+/**
+ * Whether a Person already has a membership running or anything held here (a pass, a plan paid
+ * once), or, with `account`, only an account.
+ */
+async function hasSomething(
+  ctx: Pick<HandlerContext, "db">,
+  personId: string,
+  { account = false } = {},
+): Promise<boolean> {
+  const row = await ctx.db
+    .selectFrom("core_person as p")
+    .select("p.id")
+    .where("p.id", "=", personId)
+    .where(({ or, exists, selectFrom }) =>
+      or([
+        exists(
+          selectFrom("core_subscription as s")
+            .select("s.id")
+            .whereRef("s.holder_person_id", "=", "p.id")
+            .where("s.state", "in", RUNNING),
+        ),
+        exists(
+          selectFrom("core_allowance as a")
+            .select("a.record_id")
+            .whereRef("a.person_id", "=", "p.id"),
+        ),
+        ...(account
+          ? [
+              exists(
+                selectFrom("core_customer as c")
+                  .select("c.id")
+                  .whereRef("c.person_id", "=", "p.id"),
+              ),
+            ]
+          : []),
+      ]),
+    )
+    .executeTakeFirst();
+  return row !== undefined;
 }

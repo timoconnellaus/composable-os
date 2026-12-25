@@ -20,7 +20,15 @@ by it (ADR 2281) and a price follows it (ADR 2283), so who may change it matters
 3. **It is asked before it is done.** `me.location.get` says what they would pay at each location
    and from which payment.
 4. **It never moves by itself**, whatever classes someone goes to.
-5. Two People merged keep the survivor's home, else the other's. Erasing a Person erases it.
+5. **Joining never moves a home.** `order.start` and `subscription.start` take a `location` for
+   somebody new here, and it is kept as their home. Anybody who has a home, who has a membership
+   running or holds anything, or who is a child asking for themselves, is refused with
+   `home_location` when it is not where their home is, whoever asks: a member, staff or an AI. So
+   buying something never changes what they already pay, and an AI's change waits for a person.
+   A customer or a visitor can only name a location the public is shown.
+6. **An amount is told to whoever pays it.** Where someone else pays for a member, or for a child,
+   `me.location.get` says only that they can't change it themselves.
+7. Two People merged keep the survivor's home, else the other's. Erasing a Person erases it.
 
 ## What was not chosen
 

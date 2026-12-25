@@ -253,8 +253,9 @@ export const subscriptionStart = defineOperation({
       .max(64)
       .optional()
       .describe(
-        "The home location of someone who has none yet: whose price they pay. Kept as theirs. " +
-          "Refused when it is not the home location they have",
+        "The home location of someone new here: whose price they pay. Kept as theirs. Refused " +
+          "(rule home_location) when it is not the home location they have, which is the main " +
+          "one for anybody who already holds something and never chose",
       ),
     returnUrl: z.string().min(1).max(2000).describe("Where the payer comes back to"),
     email: z

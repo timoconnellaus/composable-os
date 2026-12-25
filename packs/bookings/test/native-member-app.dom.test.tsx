@@ -1025,6 +1025,19 @@ describe("with more than one location", () => {
     says("Harbour Road is your location now");
   });
 
+  it("asks the front desk when somebody else pays for what would change", async () => {
+    const mine: Answers<LocationOperations> = {
+      "me.location.get": ({ to }) => ({ ...myHome({}), canChange: to === undefined }),
+    };
+    await open({}, undefined, undefined, at(mine));
+    await press("Account");
+    await press("Your location");
+    await press("Harbour Road");
+    says("Ask the front desk to change it.");
+    saysNo("What you pay stays the same.");
+    saysNo("Make it my location");
+  });
+
   it("with one, nothing names it", async () => {
     await open(timetable, undefined, undefined, at({ "location.shown": oneLocation }));
     await press("Book");

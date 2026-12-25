@@ -7,7 +7,7 @@
 import { z } from "zod";
 import { ForbiddenError, ValidationError } from "../errors.ts";
 import { homeOf, homesOf, loadHomeSettings, mayMoveHome } from "../locations/home.ts";
-import { type AgreedPrices, moveHome, pricesWithHome } from "../locations/home-move.ts";
+import { type AgreedPrices, moveHome, paidBy, pricesWithHome } from "../locations/home-move.ts";
 import { HOME_DEFAULTS, HOME_SETTING, homeSettingsSchema } from "../locations/home-settings.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { rowUserId } from "../users.ts";
@@ -46,7 +46,7 @@ async function homeFor(ctx: HandlerContext, person: string, to: string | undefin
     to && to !== location
       ? await pricesWithHome(ctx, person, to, await loadHomeSettings(ctx.db))
       : [];
-  return { location, chosen, prices: planned.map(shown) };
+  return { location, chosen, planned };
 }
 
 const shown = (p: Awaited<ReturnType<typeof pricesWithHome>>[number]) => ({
@@ -64,6 +64,7 @@ export const meLocationGet = defineOperation({
   description:
     "Your home location, or that of someone you act for, as a signed-in customer: which it is, " +
     "whether you may change it yourself and from when, and, with `to`, what you would pay there. " +
+    "What someone else pays is never said: where it would change, `canChange` is false. " +
     "Read-only.",
   input: z
     .object({
@@ -86,9 +87,13 @@ export const meLocationGet = defineOperation({
     if (input.to) await requireShown(ctx, input.to);
     const may = await mayMoveHome(ctx, id);
     const child = self && (await isChild(ctx.db, id));
+    const { planned, ...home } = await homeFor(ctx, id, input.to);
+    // An amount is for whoever pays it, as `subscription.list` has it.
+    const { own, others } = paidBy(ctx, planned);
     return {
-      ...(await homeFor(ctx, id, input.to)),
-      canChange: may.can && !child,
+      ...home,
+      prices: own.map(shown),
+      canChange: may.can && !child && !others.length,
       from: may.from,
     };
   },
@@ -152,7 +157,8 @@ export const personLocationGet = defineOperation({
   mcp: { idempotent: true },
   async handler(input, ctx) {
     await requireSeen(ctx, input.personId);
-    return homeFor(ctx, input.personId, input.to);
+    const { planned, ...home } = await homeFor(ctx, input.personId, input.to);
+    return { ...home, prices: planned.map(shown) };
   },
 });
 

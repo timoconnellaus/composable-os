@@ -2,6 +2,7 @@
 // what is taken today, every payment after it, the contract's last day and the price it moves to.
 // Worked out by the same function `subscription.start` keeps its terms with (terms.ts), from the
 // same priced line, so what the page says and what is charged cannot differ. Reads only.
+import { requireQuotable } from "../locations/home-move.ts";
 import type { HandlerContext } from "../operation.ts";
 import { priceLines } from "../orders/orders.ts";
 import { loadOrderCurrency, noOrderCurrency } from "../orders/settings.ts";
@@ -86,6 +87,7 @@ export async function quotePlan(
 ): Promise<PlanQuote> {
   const currency = await loadOrderCurrency(ctx.db);
   if (!currency) throw noOrderCurrency();
+  await requireQuotable(ctx, input.location);
   const caller = callerOf(ctx);
   const [plan] = await priceLines(
     ctx.db,

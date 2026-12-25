@@ -145,7 +145,9 @@ function MoveHome({
       {problem ? <Banner tone="attention" message={problem} /> : null}
       {data ? (
         <>
-          {data.prices.length ? (
+          {!data.canChange ? (
+            <Text style={styles.words}>Ask the front desk to change it.</Text>
+          ) : data.prices.length ? (
             <List>
               {data.prices.map((p) => (
                 <Row key={p.subscriptionId} title={p.title} detail={homePriceLine(p)} />
@@ -154,12 +156,14 @@ function MoveHome({
           ) : (
             <Text style={styles.words}>What you pay stays the same.</Text>
           )}
-          <Button
-            size="large"
-            label="Make it my location"
-            busy={set.isPending}
-            onPress={() => void move()}
-          />
+          {data.canChange ? (
+            <Button
+              size="large"
+              label="Make it my location"
+              busy={set.isPending}
+              onPress={() => void move()}
+            />
+          ) : null}
         </>
       ) : there.isPending ? (
         <ActivityIndicator color={theme.color.muted} accessibilityLabel="Loading" />
