@@ -623,6 +623,29 @@ describe("staff, for somebody", () => {
   });
 });
 
+describe("somebody else's membership", () => {
+  it("is not read, ended, kept or answered by another member", async () => {
+    const { id } = await join(priya, await newPlan(TWO_AND_200));
+    await cancel(priya, id, {
+      freeReason: "Medical",
+      proof: await proof(priya),
+      reason: "Private words",
+    });
+    const other = await createBuyer(admin, unique("sam"));
+    await expect(read(other, id)).rejects.toThrow("No subscription");
+    await expect(cancel(other, id)).rejects.toThrow("No subscription");
+    await expect(run("subscription.resume", { id }, as(other))).rejects.toThrow("No subscription");
+    const asked = (await read(priya, id)).leaving?.id;
+    for (const [name, input] of [
+      ["subscription.leavingRequests", {}],
+      ["subscription.leavingAnswer", { id: asked, allow: true }],
+    ] as const) {
+      await expect(run(name, input, as(other))).rejects.toThrow();
+    }
+    expect((await read(priya, id)).leaving?.state).toBe("asked");
+  });
+});
+
 describe("when a contract ends", () => {
   it("tells them 30 days before what they pay next, once", async () => {
     const plan = await newPlan({ noticeCount: 14, noticeUnit: "days" });
@@ -651,6 +674,17 @@ describe("when a contract ends", () => {
     expect(told()).toHaveLength(1);
     expect(told()[0]?.text).toContain("you pay $65.00 every month");
     expect((await row(id))?.state).toBe("active");
+  });
+
+  it("the quote says it stops, before anybody joins", async () => {
+    const bought = await newPlan({}, { stops: true, length: 3 });
+    const quote = await run<Record<string, unknown>>(
+      "subscription.quote",
+      { plan: { object: PLAN, id: bought.plan }, priceId: bought.price },
+      as(priya),
+    );
+    expect(quote.stopsAt).toMatch(/^2027-05-0/);
+    expect(quote.payments).toMatchObject([{ amount: 5900, times: 3 }]);
   });
 
   it("a plan that stops with its contract ends then, and staff can keep it", async () => {
