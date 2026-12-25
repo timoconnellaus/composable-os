@@ -274,9 +274,9 @@ describe("what the app may sell (ADR 2310)", () => {
 
     const online = { code: "invalid_input", details: { rule: "online_only" } };
     // Started in the app.
-    expect(
-      await refusal(run("order.startInApp", line(COURSE, course), as(priya))),
-    ).toMatchObject(online);
+    expect(await refusal(run("order.startInApp", line(COURSE, course), as(priya)))).toMatchObject(
+      online,
+    );
     // Beside something that is allowed.
     expect(
       await refusal(
@@ -288,7 +288,11 @@ describe("what the app may sell (ADR 2310)", () => {
       ),
     ).toMatchObject(online);
     // Started on the website, then paid in the app.
-    const web = await run<Order>("order.start", { ...line(COURSE, course), pay: "full" }, as(priya));
+    const web = await run<Order>(
+      "order.start",
+      { ...line(COURSE, course), pay: "full" },
+      as(priya),
+    );
     expect(await refusal(pay(priya, web.id))).toMatchObject(online);
     await paysForPlan(priya);
     gw.card = { brand: "visa", last4: "4242" };

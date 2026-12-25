@@ -8,8 +8,8 @@
 import {
   formatMinor,
   heldUntilWords,
-  PAY_WORDS,
   type InAppOffer,
+  PAY_WORDS,
   type PayInApp,
   type PayOutcome,
   payNowWords,
@@ -35,7 +35,7 @@ export type PayWay = "saved" | "page";
 
 export interface HeldOrder {
   id: string;
-  /** How long it was held for, for the words when that runs out; null when that is not known. */
+  /** How long a place is held for, for the words when that runs out; null: none is, or not known. */
   minutes: number | null;
 }
 
@@ -236,7 +236,9 @@ export function PayStep({
           <Row key={row.title} title={row.title} detail={row.detail ?? ""} />
         ))}
       </List>
-      {until && state === "to_pay" ? <Text tone="muted">{heldUntilWords(until)}</Text> : null}
+      {until && state === "to_pay" && (order.minutes !== null || keep) ? (
+        <Text tone="muted">{heldUntilWords(until)}</Text>
+      ) : null}
       {owed && owed.card > 0 ? (
         <>
           <GroupHeading label="Pay with" hasCount={false} />

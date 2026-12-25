@@ -514,7 +514,12 @@ export const roomObjects = {
       title: "room.name",
       live: LIVE,
       zone: "timezone",
-      says: { pending: "to_pay", attended: "came", cancelled: "cancelled", cancelled_by_us: "called_off" },
+      says: {
+        pending: "to_pay",
+        attended: "came",
+        cancelled: "cancelled",
+        cancelled_by_us: "called_off",
+      },
     },
     timelineLinks: ["person"],
     indexes: [

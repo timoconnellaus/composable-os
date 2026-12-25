@@ -1379,9 +1379,7 @@ export const buy = defineTool({
         token: order.token ?? null,
       };
     } catch (error) {
-      return (
-        dropInRefusal(error) ?? bookingRefusal(ctx, error, input.classId, input.forPersonId)
-      );
+      return dropInRefusal(error) ?? bookingRefusal(ctx, error, input.classId, input.forPersonId);
     }
   },
 });

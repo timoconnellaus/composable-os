@@ -2,9 +2,7 @@
   "name": "bookings-native-calendar",
   "pack": "bookings",
   "skin": "native",
-  "screens": [
-    "timetable"
-  ],
+  "screens": ["timetable"],
   "operations": [
     "me.calendar",
     "x.bookings.mine",
@@ -19,16 +17,8 @@
     "order.chargeSavedCard",
     "order.letGo"
   ],
-  "files": [
-    "calendar-tab.tsx",
-    "booking-page.tsx",
-    "LICENSE"
-  ],
-  "dependsOn": [
-    "bookings-native-timetable",
-    "native-calendar",
-    "native-pay"
-  ],
+  "files": ["calendar-tab.tsx", "booking-page.tsx", "LICENSE"],
+  "dependsOn": ["bookings-native-timetable", "native-calendar", "native-pay"],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"

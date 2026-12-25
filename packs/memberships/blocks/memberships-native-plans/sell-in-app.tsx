@@ -9,7 +9,6 @@ import {
   type AgreementsHooks,
   ageRefusal,
   asksBirthDate,
-  minutesHeld,
   PAY_WORDS,
   type PayInApp,
   purchaseErrorWords,
@@ -23,7 +22,7 @@ import { type ReactNode, useState } from "react";
 import { AgreementStep } from "../native-agree/agreement-step.tsx";
 import type { AskHooks } from "../native-agree/ask-guardian.tsx";
 import { BirthDateStep } from "../native-birth-date/birth-date-step.tsx";
-import { type HeldOrder, PayStep } from "../native-pay/pay-step.tsx";
+import { PayStep } from "../native-pay/pay-step.tsx";
 
 /** What is for sale: a plan paid for again and again, or something paid for once. */
 export interface ForSale {
@@ -64,10 +63,12 @@ export function SellInApp({
   const [problem, setProblem] = useState<string | null>(null);
   const [due, setDue] = useState<RefusedDocument[] | null>(null);
   const [birth, setBirth] = useState<(AgeRefusal & { personId: string }) | null>(null);
-  const [order, setOrder] = useState<HeldOrder | null>(null);
+  const [order, setOrder] = useState<string | null>(null);
 
   const paid = () =>
-    onSaid(t(what.once ? "gym.memberships.app.paid" : "gym.memberships.app.joined", { name: what.name }));
+    onSaid(
+      t(what.once ? "gym.memberships.app.paid" : "gym.memberships.app.joined", { name: what.name }),
+    );
 
   async function press() {
     if (busy) return;
@@ -82,7 +83,7 @@ export function SellInApp({
         const made = await start.mutateAsync({
           lines: [{ object: what.object, id: what.id, ...price }],
         });
-        return { result: "order" as const, id: made.id, minutes: minutesHeld(made.expiresAt) };
+        return { result: "order" as const, id: made.id };
       });
       setBirth(null);
       if (outcome.kind === "due") {
@@ -101,7 +102,7 @@ export function SellInApp({
         return;
       }
       const answer = outcome.value;
-      if (answer.result === "order") setOrder({ id: answer.id, minutes: answer.minutes });
+      if (answer.result === "order") setOrder(answer.id);
       else if (answer.result === "paid") paid();
       else if (answer.result === "paying") onSaid(PAY_WORDS.late);
       else setProblem(answer.words);
@@ -123,7 +124,8 @@ export function SellInApp({
     return (
       <PayStep
         pay={pay}
-        order={order}
+        // Nothing is held for them: nobody else is kept from it meanwhile.
+        order={{ id: order, minutes: null }}
         what={[{ title: what.name, detail: what.detail ?? "" }]}
         back={what.name}
         onBack={() => setOrder(null)}

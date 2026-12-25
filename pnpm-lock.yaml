@@ -2228,6 +2228,9 @@ importers:
       '@composable-os/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@tanstack/react-query':
+        specifier: 5.105.3
+        version: 5.105.3(@types/react@19.3.0)(react@19.3.1)
       '@types/node':
         specifier: 24.19.2
         version: 24.19.2

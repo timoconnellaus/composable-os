@@ -71,7 +71,8 @@ export const IN_APP_OPERATION =
   /^(?:order\.(?:startInApp|payInApp|chargeSavedCard)|subscription\.startInApp)$/;
 
 /** The hooks that pay in the app, and the shared screen that does it, as code. */
-export const IN_APP_HOOK = /\b(?:usePayFor|useStartInApp|useJoinInApp|PayStep|createPayInAppHooks)\b/;
+export const IN_APP_HOOK =
+  /\b(?:usePayFor|useStartInApp|useJoinInApp|PayStep|createPayInAppHooks)\b/;
 
 /** An operation's name as a string: `"order.start"`, `'x.courses.buy'`. */
 const OPERATION_STRING = /["'`]((?:order|subscription|x\.[a-z0-9]+)\.[a-zA-Z]+)["'`]/g;

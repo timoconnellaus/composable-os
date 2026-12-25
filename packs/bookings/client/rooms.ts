@@ -258,8 +258,8 @@ export function dayItemLine(item: RoomDayItem, currency: string | null): string 
       : item.paying
         ? t("gym.roomDay.paying")
         : item.paid
-        ? t("gym.oneToOne.paid")
-        : "",
+          ? t("gym.oneToOne.paid")
+          : "",
   ]
     .filter(Boolean)
     .join(" · ");

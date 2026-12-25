@@ -22,17 +22,8 @@
     "order.chargeSavedCard",
     "order.letGo"
   ],
-  "files": [
-    "plans-screen.tsx",
-    "sell-in-app.tsx",
-    "LICENSE"
-  ],
-  "dependsOn": [
-    "native-agree",
-    "native-base",
-    "native-birth-date",
-    "native-pay"
-  ],
+  "files": ["plans-screen.tsx", "sell-in-app.tsx", "LICENSE"],
+  "dependsOn": ["native-agree", "native-base", "native-birth-date", "native-pay"],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-memberships": "*"

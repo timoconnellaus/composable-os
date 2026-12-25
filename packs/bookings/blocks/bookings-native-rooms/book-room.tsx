@@ -343,8 +343,7 @@ function CheckAndBook({ run, room }: { run: RoomBooking; room: BookableRoom }) {
   }
   const extras = extrasLine(told.extras, run.people, told.currency);
   const byCard = readCardWay(pay);
-  const cardPays = (holderId: string | null) =>
-    holderId ? told.extras : (told.alone ?? 0);
+  const cardPays = (holderId: string | null) => (holderId ? told.extras : (told.alone ?? 0));
   /** What each way to pay says: a plan, a card with or without one, or at the business. */
   function wayWords(way: string): { title: string; detail: string } {
     if (!told) return { title: "", detail: "" };
@@ -362,7 +361,10 @@ function CheckAndBook({ run, room }: { run: RoomBooking; room: BookableRoom }) {
     if (holder) {
       // The extra people are paid for by card on the row above, or when they come on this one.
       const there = told.extras === 0 ? "" : t("gym.oneToOne.payThere");
-      return { title: free, detail: [roomsLeft(holder), extras, there].filter(Boolean).join(" · ") };
+      return {
+        title: free,
+        detail: [roomsLeft(holder), extras, there].filter(Boolean).join(" · "),
+      };
     }
     return told.alone === 0
       ? { title: t("gym.room.noCost"), detail: "" }

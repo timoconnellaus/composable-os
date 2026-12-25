@@ -143,7 +143,7 @@ export const PAY_WORDS = {
 /** "We held your place for 10 minutes and it's gone. Try again." */
 export const holdGoneWords = (minutes: number | null): string =>
   minutes === null
-    ? "We held your place and the time to pay ran out. Try again."
+    ? "The time to pay ran out. Try again."
     : `We held your place for ${minutes} minutes and it's gone. Try again.`;
 
 const ruleOf = (error: unknown): { rule: string | null; message: string | null } => {
@@ -212,9 +212,7 @@ export async function hearHowItWent(
     if (last === "gone") return { result: "gone", words: holdGoneWords(minutes) };
     if (last === "to_pay") return { result: "to_pay", words: closed };
   }
-  return last === "paying"
-    ? { result: "paying" }
-    : { result: "unknown", words: PAY_WORDS.offline };
+  return last === "paying" ? { result: "paying" } : { result: "unknown", words: PAY_WORDS.offline };
 }
 
 /** Keeps the page up until they are back, or until the host knows how it went. */

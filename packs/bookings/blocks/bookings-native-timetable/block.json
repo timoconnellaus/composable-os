@@ -2,9 +2,7 @@
   "name": "bookings-native-timetable",
   "pack": "bookings",
   "skin": "native",
-  "screens": [
-    "timetable"
-  ],
+  "screens": ["timetable"],
   "operations": [
     "x.bookings.timetable",
     "x.bookings.mine",
@@ -37,12 +35,7 @@
     "class-view.tsx",
     "LICENSE"
   ],
-  "dependsOn": [
-    "native-agree",
-    "native-base",
-    "native-birth-date",
-    "native-pay"
-  ],
+  "dependsOn": ["native-agree", "native-base", "native-birth-date", "native-pay"],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*",

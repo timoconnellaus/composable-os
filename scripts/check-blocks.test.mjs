@@ -121,7 +121,11 @@ test("a native bookings block that sells nothing is marked noPurchase, and none 
   for (const dir of natives) {
     const spec = JSON.parse(readFileSync(join(dir, "block.json"), "utf8"));
     if (!SELLS_IN_PERSON.test(dir)) assert.equal(spec.noPurchase, true, dir);
-    else assert.ok(spec.operations.some((op) => IN_APP_OPERATION.test(op)), dir);
+    else
+      assert.ok(
+        spec.operations.some((op) => IN_APP_OPERATION.test(op)),
+        dir,
+      );
   }
   // Booking with a use already held is not a purchase; paying for a drop-in (x.bookings.buy, step
   // 8) is, and a noPurchase block may not name it, in its code or its operations.
@@ -144,7 +148,10 @@ test("a native bookings block that sells nothing is marked noPurchase, and none 
 test("a noPurchase block may not pay in the app either: what is used online is bought on the web", () => {
   const problems = lintBlocks([fixture("native-pay-online")], root);
   for (const op of ["order.startInApp", "subscription.startInApp"]) {
-    assert.ok(problems.some((p) => p.includes(`no-purchase: the block lists ${op}`)), op);
+    assert.ok(
+      problems.some((p) => p.includes(`no-purchase: the block lists ${op}`)),
+      op,
+    );
   }
   assert.ok(problems.some((p) => /pay-online-screen\.tsx:\d+: no-purchase/.test(p)));
   assert.equal(lintNoPurchase("<PayStep pay={pay} />")[0]?.rule, "no-purchase");

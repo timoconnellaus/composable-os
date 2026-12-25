@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 const dir = dirname(fileURLToPath(import.meta.url));
+const blocks = join(dir, "../../../blocks");
 
 // The blocks driven in a DOM (`*.dom.test.tsx` here): pressed, as a person does, in happy-dom
 // under Node; workerd, where the other tests run, has no DOM. The blocks' sibling imports are
@@ -14,10 +15,11 @@ export default defineConfig({
   },
   resolve: {
     alias: [
-      {
-        find: /^\.\.\/((?:ui|web)-[a-z-]+)\//,
-        replacement: `${join(dir, "../../../blocks")}/$1/`,
-      },
+      // The phone's screens are drawn in Node (stage 171): the shared shims in blocks/test.
+      { find: /^react-native$/, replacement: join(blocks, "test/react-native-shim.tsx") },
+      { find: /^lucide-react-native$/, replacement: join(blocks, "test/lucide-shim.tsx") },
+      { find: /^react-native-svg$/, replacement: join(blocks, "test/svg-shim.tsx") },
+      { find: /^\.\.\/((?:ui|web|native)-[a-z-]+)\//, replacement: `${blocks}/$1/` },
     ],
   },
 });

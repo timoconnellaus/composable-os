@@ -428,9 +428,7 @@ function PlanPage({
   return page(
     null,
     <>
-      {plan.includesOnline ? (
-        <Text tone="muted">{t("gym.memberships.app.onWebsite")}</Text>
-      ) : null}
+      {plan.includesOnline ? <Text tone="muted">{t("gym.memberships.app.onWebsite")}</Text> : null}
       {onJoin && price ? (
         <Button
           size="large"

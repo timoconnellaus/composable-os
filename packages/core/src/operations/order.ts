@@ -76,7 +76,12 @@ import {
   payInApp,
 } from "../orders/in-app.ts";
 import { EXPIRE_BATCH, expireDueOrders, honourLatePayment, paidLate } from "../orders/late.ts";
-import { movesFollowPerson, priceInApp, releaseUnsettledGuest, startHeld } from "../orders/moves.ts";
+import {
+  movesFollowPerson,
+  priceInApp,
+  releaseUnsettledGuest,
+  startHeld,
+} from "../orders/moves.ts";
 import {
   changeOrder,
   chargeFor,

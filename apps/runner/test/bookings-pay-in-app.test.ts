@@ -257,7 +257,9 @@ describe("a room", () => {
 
   it("covered by a plan: the card pays only for the people they bring", async () => {
     const priya = await member("plan");
-    const court = await newRoom({ lengths: [{ minutes: 60, price: 20, otherPrice: 45, extraPrice: 5 }] });
+    const court = await newRoom({
+      lengths: [{ minutes: 60, price: 20, otherPrice: 45, extraPrice: 5 }],
+    });
     const plan = await createMonthlyPlan(staff(), {
       title: unique("Unlimited "),
       price: 60,
@@ -325,7 +327,10 @@ describe("a room", () => {
 describe("a one to one", () => {
   async function service(values: Record<string, unknown> = {}) {
     const user = await createAdmin();
-    const coach = await create("bookings.staffmember", { name: unique("Tess Walker "), user: user.id });
+    const coach = await create("bookings.staffmember", {
+      name: unique("Tess Walker "),
+      user: user.id,
+    });
     await rawSql.run(
       "INSERT INTO core_staff_hours (id, account_id, kind, starts_at, ends_at, zone, set_by, set_at) VALUES (?, ?, 'extra', ?, ?, 'UTC', ?, ?)",
       unique("hrs_"),
