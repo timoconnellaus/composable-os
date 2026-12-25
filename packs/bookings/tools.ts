@@ -1112,6 +1112,22 @@ export async function cancelInTimeUntil(ctx: Ctx, bookingId: string): Promise<st
   }
 }
 
+/**
+ * Whether the business lets members change a booking at all (its setting), as the host answers for
+ * one of theirs. Until when is the cancel's own time: both are free until the same moment.
+ */
+async function mayChange(ctx: Ctx, bookingId: string | undefined): Promise<boolean> {
+  if (!bookingId) return false;
+  try {
+    await ctx.ops.call("state.resolve", { object: BOOKING, id: bookingId, request: "change" });
+    return true;
+  } catch (error) {
+    if (!(error instanceof OpsCallError)) throw error;
+    // Too late for this one says nothing of the others; turned off is every one of them.
+    return detailsOf(error).rule === "state_window_closed";
+  }
+}
+
 /** How many of a member's bookings `mine` reads at a time, and at most how many times. */
 const MINE_PAGE = 100;
 const MINE_PAGES = 10;
@@ -1175,7 +1191,8 @@ export const mine = defineTool({
     "waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the " +
     "membership or pass it spent from, and its class (name, start and end in its own time " +
     "zone, staff member, room, the stream it is in, whether it still runs), when it was booked and, while cancelling is in " +
-    "time, until when (cancelBy; later a cancel is late). With personId, a child's the business linked to " +
+    "time, until when (cancelBy; later a cancel is late), and until when it can be changed to " +
+    "another time (changeBy). With personId, a child's the business linked to " +
     "them instead (see family). Only their own and their children's bookings exist here. " +
     "Read-only.",
   input: z.object({
@@ -1210,6 +1227,13 @@ export const mine = defineTool({
             "While booked: until when a cancel is in time and gives the class back (ISO 8601), as " +
               "the host says; null once a cancel would be late, or when not booked",
           ),
+        changeBy: z
+          .string()
+          .nullable()
+          .describe(
+            "While booked: until when they may change it to another time for free (ISO 8601; see " +
+              "changeOptions); null once it is too late, or where the business has it turned off",
+          ),
         dropInOrderId: z
           .string()
           .nullable()
@@ -1242,7 +1266,7 @@ export const mine = defineTool({
       [...classes.values()].map((c) => text(c.classType)),
     );
     const streams = await streamsOf(ctx, "public.list", types);
-    const [staffMembers, rooms, waitingAt, inTimeUntil] = await Promise.all([
+    const [staffMembers, rooms, waitingAt, inTimeUntil, changes] = await Promise.all([
       byIds(
         ctx,
         "public.list",
@@ -1258,6 +1282,7 @@ export const mine = defineTool({
       Promise.all(waitingIds.map((id) => positionOf(ctx, id))),
       // Until when a cancel is in time: the host's answer for each booked one (its windows).
       Promise.all(bookedIds.map((id) => cancelInTimeUntil(ctx, id))),
+      mayChange(ctx, bookedIds[0]),
     ]);
     const cancelBy = new Map(bookedIds.map((id, i) => [id, inTimeUntil[i] ?? null]));
     const positions = new Map(waitingIds.map((id, i) => [id, waitingAt[i]?.position ?? null]));
@@ -1275,6 +1300,7 @@ export const mine = defineTool({
           holderId: text(booking.values.holder),
           bookedAt: text(booking.createdAt),
           cancelBy: cancelBy.get(booking.id) ?? null,
+          changeBy: changes ? (cancelBy.get(booking.id) ?? null) : null,
           dropInOrderId: text(booking.values.dropInOrder),
           classId,
           title: text(klass.title),

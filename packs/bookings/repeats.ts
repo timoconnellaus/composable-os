@@ -392,9 +392,14 @@ export const repeats = defineTool({
 const dateOpen = z.object({ classId: z.string(), startsAt: z.string() });
 
 /** The classes of the slot someone can press Book on now, first first; their own left out. */
-async function openDates(ctx: Ctx, of: SlotOf, person: string): Promise<RecordShape[]> {
+async function openDates(
+  ctx: Ctx,
+  of: SlotOf,
+  person: string,
+  theirs?: readonly HeldClass[],
+): Promise<RecordShape[]> {
   const coming = await comingIn(ctx, MEMBER, of, DATES_MOST);
-  const held = new Set((await heldIn(ctx, MEMBER, person, of)).map((one) => one.date));
+  const held = new Set((theirs ?? (await heldIn(ctx, MEMBER, person, of))).map((one) => one.date));
   const free = coming.filter((klass) => !held.has(slotOf(klass.values)?.date ?? ""));
   const entries = await entriesOf(
     ctx,
@@ -453,6 +458,7 @@ export const repeatFor = defineTool({
   output: slot.extend({
     may: z.boolean(),
     repeatId: z.string().nullable(),
+    held: z.number().int().describe("How many of its dates are booked or waited for already"),
     dates: z.array(dateOpen).describe("The dates of the same class open to book now, first first"),
   }),
   risk: "read",
@@ -460,16 +466,18 @@ export const repeatFor = defineTool({
   async handler(input, ctx) {
     const { of } = await classAt(ctx, input.classId);
     const person = input.forPersonId ?? (await familyOf(ctx)).self.personId;
+    const held = await heldIn(ctx, MEMBER, person, of);
     const [may, on, dates] = await Promise.all([
       mayRepeat(ctx, input.classId, person),
       repeatOn(ctx, MEMBER, person, of),
-      openDates(ctx, of, person),
+      openDates(ctx, of, person, held),
     ]);
     return {
       weekday: of.weekday,
       minute: of.minute,
       may: may.may,
       repeatId: on?.id ?? null,
+      held: held.length,
       dates: dates.map((klass) => ({
         classId: klass.id,
         startsAt: text(klass.values.startsAt) ?? "",

@@ -8,9 +8,16 @@
     "x.bookings.mine",
     "x.bookings.book",
     "x.bookings.cancel",
-    "x.bookings.leaveWaitlist"
+    "x.bookings.leaveWaitlist",
+    "x.bookings.repeats",
+    "x.bookings.repeatSet",
+    "x.bookings.repeatSkip",
+    "x.bookings.repeatStop",
+    "x.bookings.repeatFollow",
+    "x.bookings.changeOptions",
+    "x.bookings.change"
   ],
-  "files": ["calendar-tab.tsx", "booking-page.tsx", "LICENSE"],
+  "files": ["calendar-tab.tsx", "booking-page.tsx", "change-page.tsx", "week-page.tsx", "LICENSE"],
   "dependsOn": ["bookings-native-timetable", "native-calendar"],
   "packages": {
     "@composable-os/client": "*",

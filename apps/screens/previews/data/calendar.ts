@@ -126,6 +126,8 @@ export const familyBookings = ({
       // Free to cancel until an hour before.
       cancelBy:
         e.state === "booked" ? new Date(Date.parse(e.startsAt) - 3_600_000).toISOString() : null,
+      changeBy:
+        e.state === "booked" ? new Date(Date.parse(e.startsAt) - 3_600_000).toISOString() : null,
       dropInOrderId: null,
       classId: `cls_${e.id}`,
       title: e.title,
@@ -138,4 +140,36 @@ export const familyBookings = ({
       stream: null,
     }),
   ),
+});
+
+/** Priya has Strength every Monday: today's is booked, and the next two book themselves. */
+export const familyRepeats = (): BookingsOperations["x.bookings.repeats"]["output"] => ({
+  repeats: [
+    {
+      id: "rpt_strength",
+      personId: "per_priya",
+      state: "active",
+      classType: "ct_strength",
+      title: "Strength",
+      weekday: 1,
+      minute: 18 * 60 + 30,
+      timeZone: TIME_ZONE,
+      until: null,
+      waitlist: true,
+      newTime: null,
+      notBooked: null,
+      held: 1,
+      weeks: [0, 7, 14].map((ahead) => ({
+        date: dayAfter(ahead),
+        classId: ahead ? `cls_strength_${ahead}` : "cls_bk_strength",
+        startsAt: at("18:30", dayAfter(ahead)),
+        endsAt: at("19:30", dayAfter(ahead)),
+        staffMember: "Jonah Reyes",
+        room: "Main floor",
+        bookingId: ahead ? null : "bk_strength",
+        state: ahead ? ("opens" as const) : ("booked" as const),
+        opensAt: ahead ? at("08:00", dayAfter(ahead - 5)) : null,
+      })),
+    },
+  ],
 });

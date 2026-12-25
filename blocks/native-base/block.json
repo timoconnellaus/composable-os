@@ -60,6 +60,7 @@
     "step-track.tsx",
     "stock-row.tsx",
     "strip-card.tsx",
+    "switch-row.tsx",
     "camera.tsx",
     "LICENSE"
   ],
