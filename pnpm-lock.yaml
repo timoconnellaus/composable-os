@@ -101,6 +101,9 @@ importers:
       '@composable-os/pdf':
         specifier: workspace:*
         version: link:../../packages/pdf
+      '@composable-os/pictures':
+        specifier: workspace:*
+        version: link:../../packages/pictures
       '@composable-os/product':
         specifier: workspace:*
         version: link:../../packages/product

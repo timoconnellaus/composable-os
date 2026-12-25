@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { build } from "esbuild";
 import type { Plugin } from "vite";
-import { sourcePictureFiles } from "./index.ts";
+import { sourcePictureFiles } from "./files.ts";
 
 /** Writes `worker.js`, `magick.wasm` and the notices into `dir` after a build. */
 export function pictureThread(dir: string): Plugin {

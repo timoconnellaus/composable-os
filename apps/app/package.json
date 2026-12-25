@@ -41,6 +41,7 @@
     "@composable-os/pack-stockkeeping": "workspace:*",
     "@composable-os/pack-ticketing": "workspace:*",
     "@composable-os/pdf": "workspace:*",
+    "@composable-os/pictures": "workspace:*",
     "@composable-os/product": "workspace:*",
     "@composable-os/release": "workspace:*",
     "@composable-os/sandbox": "workspace:*",

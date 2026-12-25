@@ -18,6 +18,7 @@ import {
   purgeCacheReview,
   purgeIdempotencyKeys,
   purgeIntegrationEvents,
+  purgeMemberFiles,
   purgeNotificationDeliveries,
   purgeNotifications,
   purgeRecordFiles,
@@ -133,6 +134,12 @@ export async function runScheduledMaintenance(env: PurgeEnv, clock?: () => Date)
     purgeRecordFiles(db.query, clock?.() ?? new Date()),
   );
   if (files?.deleted) console.log(`files: ${files.deleted} unattached upload(s) purged`);
+  // Members' photos nothing took within the day, and those of records a day in the Trash (stage
+  // 150, ADR 2100): the same.
+  const photos = await step("members' photos", () =>
+    purgeMemberFiles(db.query, clock?.() ?? new Date()),
+  );
+  if (photos?.deleted) console.log(`members' photos: ${photos.deleted} purged`);
   // Wrong guesses per client address are counted per hour, and kept no longer (ADR 0940).
   await step("wrong guesses", () => purgeWrongGuesses(db, clock?.() ?? new Date()));
   // A refresh's sealed answer a device never came back for, past its window (ADR 0419, amended

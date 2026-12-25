@@ -2,8 +2,6 @@
 // each picture that arrives. The work is a thread's (worker.ts), so a slow or hostile picture never
 // holds the host's own thread: one picture at a time, a few waiting, each given so long, and the
 // thread ended when there is nothing left to make (its memory with it) or when one overstays.
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import type { PictureAnswer, PictureJob, PictureSourceType } from "./shared.ts";
 
@@ -28,19 +26,6 @@ const IDLE_MS = 10_000;
 export interface PictureFiles {
   worker: string;
   wasm: string;
-}
-
-/** The files in a built host: what the build wrote beside the server (vite.ts). */
-export function builtPictureFiles(dir: string): PictureFiles {
-  return { worker: `${dir}/worker.js`, wasm: `${dir}/magick.wasm` };
-}
-
-/** The files in a checkout: this package's own source and its dependency. */
-export function sourcePictureFiles(): PictureFiles {
-  return {
-    worker: fileURLToPath(new URL("./worker.ts", import.meta.url)),
-    wasm: createRequire(import.meta.url).resolve("@imagemagick/magick-wasm/magick.wasm"),
-  };
 }
 
 /** The picture could not be made now, and may be tried again: too many waiting, or the thread died. */

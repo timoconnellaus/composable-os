@@ -4,13 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterAll, describe, expect, it } from "vitest";
+import { sourcePictureFiles } from "../src/files.ts";
 import {
-  builtPictureFiles,
   createPictureMaker,
   PICTURES_WAITING,
   PictureBusyError,
   type PictureSourceType,
-  sourcePictureFiles,
 } from "../src/index.ts";
 import { pictureThread } from "../src/vite.ts";
 
@@ -105,7 +104,7 @@ describe("a picture made again from its pixels", () => {
     const plugin = pictureThread(dir) as unknown as { closeBundle(): Promise<void> };
     await plugin.closeBundle();
     expect((await stat(join(dir, "NOTICE"))).size).toBeGreaterThan(1000);
-    const built = createPictureMaker(builtPictureFiles(dir));
+    const built = createPictureMaker({ worker: `${dir}/worker.js`, wasm: `${dir}/magick.wasm` });
     const made = await built.make(await fixture("gps.heic"), "image/heic");
     expect(made.ok).toBe(true);
     await built.close();

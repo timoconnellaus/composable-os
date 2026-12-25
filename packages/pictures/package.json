@@ -7,6 +7,7 @@
   "description": "Makes a member's picture again from its pixels (stage 150, ADR 2101): JPEG, PNG, WebP or HEIC in, two clean JPEGs out, in a thread of its own with ImageMagick built to WebAssembly. Nothing here is compiled per platform.",
   "exports": {
     ".": "./src/index.ts",
+    "./files": "./src/files.ts",
     "./vite": "./src/vite.ts"
   },
   "scripts": {
