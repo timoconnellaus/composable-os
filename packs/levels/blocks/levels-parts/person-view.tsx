@@ -38,9 +38,16 @@ function SkillTick({
 }: {
   skill: SkillLine;
   busy: boolean;
-  onTick: (done: boolean) => void;
+  onTick: (done: boolean) => Promise<void>;
 }) {
   const id = useId();
+  // As pressed, until the person has been read again with it.
+  const [pressed, setPressed] = useState<boolean | null>(null);
+  const press = async (done: boolean) => {
+    setPressed(done);
+    await onTick(done);
+    setPressed(null);
+  };
   return (
     <li className="flex items-center gap-2 border-t px-2 py-1 first:border-t-0">
       <Field orientation="horizontal" className="min-w-0 flex-1 gap-1">
@@ -48,13 +55,15 @@ function SkillTick({
           id={id}
           className="size-11 shrink-0"
           size="touch"
-          checked={skill.done}
+          checked={pressed ?? skill.done}
           disabled={busy}
-          onCheckedChange={(value) => onTick(value === true)}
+          onCheckedChange={(value) => void press(value === true)}
         />
         <div className="grid min-w-0 flex-1 gap-0.5 py-2">
           <FieldLabel htmlFor={id}>{skill.name}</FieldLabel>
-          <FieldDescription>{skillWords(skill)}</FieldDescription>
+          <FieldDescription>
+            {pressed === null ? skillWords(skill) : t(pressed ? "levels.done" : "levels.notYet")}
+          </FieldDescription>
         </div>
       </Field>
       {skill.video ? (
@@ -91,7 +100,7 @@ export function PersonLevelsView({
   const [said, setSaid] = useState<Said | null>(null);
   const [failed, setFailed] = useState(false);
   const [elsewhere, setElsewhere] = useState(false);
-  const busy = tick.isPending || untick.isPending || move.isPending || undoMove.isPending;
+  const [busy, setBusy] = useState(false);
 
   if (asked.isPending) return <p aria-busy="true">{t("levels.loading")}</p>;
   if (asked.error || !asked.data) return <FieldError>{t("levels.notLoaded")}</FieldError>;
@@ -99,16 +108,21 @@ export function PersonLevelsView({
   const name = person.name || t("levels.noName");
   const sets = asked.data.sets.filter((set) => setId === undefined || set.setId === setId);
 
-  /** Does it, says what was done, and reads the person again. */
+  /** Does it, reads the person again, and then says what was done, so the two never disagree. */
   const act = async (what: () => Promise<Said | null>) => {
+    setBusy(true);
     setFailed(false);
+    let done: Said | null = null;
+    let wrong = false;
     try {
-      setSaid(await what());
+      done = await what();
     } catch {
-      setSaid(null);
-      setFailed(true);
+      wrong = true;
     }
     await asked.refetch?.();
+    setSaid(done);
+    setFailed(wrong);
+    setBusy(false);
   };
   const undoing = (what: () => Promise<unknown>) => () =>
     act(async () => {
@@ -172,7 +186,7 @@ export function PersonLevelsView({
           key={set.setId}
           set={set}
           busy={busy}
-          onTick={(skill, done) => void onTick(set, skill, done)}
+          onTick={(skill, done) => onTick(set, skill, done)}
           onMove={(levelId) => void onMove(set, levelId)}
         />
       ))}
@@ -195,11 +209,11 @@ function OneSet({
 }: {
   set: PersonSet;
   busy: boolean;
-  onTick: (skill: SkillLine, done: boolean) => void;
+  onTick: (skill: SkillLine, done: boolean) => Promise<void>;
   onMove: (levelId: string) => void;
 }) {
   const id = useId();
-  const { level, next } = set;
+  const { level, next, skill: lone } = set;
   const left = next ? leftWords(next) : "";
   return (
     <section aria-labelledby={id} className="grid gap-4">
@@ -212,13 +226,9 @@ function OneSet({
         </div>
         {level ? <LevelMark level={level} look={set.style} /> : null}
       </div>
-      {set.skill ? (
+      {lone ? (
         <ul className="rounded-lg border bg-card">
-          <SkillTick
-            skill={set.skill}
-            busy={busy}
-            onTick={(done) => set.skill && onTick(set.skill, done)}
-          />
+          <SkillTick skill={lone} busy={busy} onTick={(done) => onTick(lone, done)} />
         </ul>
       ) : null}
       {next ? (

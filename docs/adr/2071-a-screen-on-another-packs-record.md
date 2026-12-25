@@ -16,7 +16,9 @@ pack of its own, and Bookings must not know it exists.
    not there. The contract check refuses any other pack's object.
 2. **Screens on the same kind of record are shown together.** On a screen's own page
    (`/s/<pack>/<screen>?record=<id>`), the other record screens the account may open on that kind
-   of record are links across the top, in the order `screens.mine` gives them. A record page shows
+   of record are links across the top, in the order `screens.mine` gives them. They stand where the
+   place's tabs were, never under them, and the page is in the place that holds any one of them, so
+   the menu keeps Classes marked while a class's levels are open. A record page shows
    them as its tabs, as before. An account with no record pages (a coach) needs this to reach the
    second one.
 3. **Nothing is opened by it.** Each screen is still gated by its own pack's tools, and each tool

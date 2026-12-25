@@ -91,7 +91,11 @@ export function LevelsSetup({
   };
   const back = (
     <PageBack asChild>
-      <Button variant="link" className="h-auto justify-start p-0 font-normal" onClick={toList}>
+      <Button
+        variant="link"
+        className="h-auto justify-start p-0 font-normal has-[>svg]:px-0"
+        onClick={toList}
+      >
         <PageBackMark />
         {t("levels.title")}
       </Button>

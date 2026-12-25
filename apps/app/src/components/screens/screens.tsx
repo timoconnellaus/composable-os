@@ -16,13 +16,7 @@ import { FieldError } from "@composable-os/ui/components/field";
 import type { PageWidth } from "@composable-os/ui/components/page-layout";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { named } from "@composable-os/ui/lib/cos-name";
-import {
-  type QueryClient,
-  queryOptions,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { TriangleAlertIcon } from "lucide-react";
 import {
@@ -38,41 +32,21 @@ import { EmptyState } from "#/components/empty-state";
 
 export { NotFoundPage } from "#/components/not-found";
 
-import type { CoreOutput } from "@composable-os/core";
 import { ADDRESS_RULES, addressLookup } from "#/lib/address-lookup";
 import { useLiveRefresh } from "#/lib/live";
-import { callOp } from "#/lib/operations";
+import {
+  MY_SCREENS_KEY,
+  type MyScreen,
+  myScreensQuery,
+  readMyScreens,
+  useMyScreens,
+} from "#/lib/my-screens";
 import { pointAt } from "#/lib/point";
-import { readCached } from "#/lib/query";
 import { recordHref } from "#/lib/schema";
 import { forgetScreen, refreshOtherScreens, staffClient } from "#/lib/staff-client";
 import { textsHooks } from "#/lib/texts";
 
-type MyScreens = CoreOutput<"screens.mine">["screens"];
-export type MyScreen = MyScreens[number];
-
-/**
- * The screens the host lets the signed-in person open (`screens.mine`), keyed by the account, so
- * another account signed in on the same page never sees this one's list. Kept for minutes and
- * asked again after a write that can change it (SHELL_WRITES, lib/query.ts) or a refusal (below).
- */
-export function myScreensQuery(userId: string) {
-  return queryOptions({
-    queryKey: [...MY_SCREENS_KEY, userId],
-    queryFn: () => callOp("screens.mine", {}),
-    staleTime: 5 * 60_000,
-  });
-}
-
-/** The cached `screens.mine`, else the call (refreshed in the background once stale). */
-export function readMyScreens(client: QueryClient, userId: string) {
-  return readCached(client, myScreensQuery(userId));
-}
-
-export function useMyScreens() {
-  const { user } = useRouteContext({ from: "/_app" });
-  return useQuery(myScreensQuery(user.id));
-}
+export { type MyScreen, myScreensQuery, readMyScreens, useMyScreens };
 
 /**
  * A screen's `useQuery`: TanStack Query's, and read again when what it read changes, for a read
@@ -83,9 +57,6 @@ function useScreenQuery(options: Parameters<typeof useQuery>[0]) {
   useLiveRefresh(options.queryKey, result.refetch);
   return result;
 }
-
-/** Every account's `screens.mine` (the key's prefix). */
-export const MY_SCREENS_KEY = ["op", "screens.mine"] as const;
 
 /** How often a screen's refusals may ask for the list again (the first asks at once). */
 const REFUSAL_ASK_MS = 5_000;

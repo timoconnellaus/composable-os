@@ -7,15 +7,13 @@
 // that is not a record screen is given it as `recordId`, the one of its own records it has open
 // (the program builder's open program, so the browser's back and the place's tab work); the
 // block, and the host behind it, decide what that record shows.
-import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState } from "react";
 import { PageLayout } from "#/components/layout/page-layout";
 import {
   drawsOwnHeader,
   isBuiltScreen,
-  type MyScreen,
   myScreensQuery,
   NotFoundPage,
   preloadScreen,
@@ -78,7 +76,6 @@ function ScreenPage() {
     // The screen's width is its own (its pack's manifest says it), not the route's: one route
     // draws every pack's screens.
     <PageLayout title={found.label} width={screenWidth(pack, screen)} header={!ownHeader}>
-      {record && <SameRecord mine={mine.data.screens} open={found} record={record} />}
       <div ref={held} className="contents">
         {/* Keyed by the screen and its record: moving between them closes one and opens the other. */}
         <ScreenView
@@ -88,49 +85,5 @@ function ScreenPage() {
         />
       </div>
     </PageLayout>
-  );
-}
-
-/**
- * The screens on this kind of record, each a link to it on this one (ADR 2071): a class's list and
- * another pack's view of that class. Nothing with one, so a pack alone on its record reads as it did.
- */
-function SameRecord({
-  mine,
-  open,
-  record,
-}: {
-  mine: readonly MyScreen[];
-  open: MyScreen;
-  record: string;
-}) {
-  if (!open.record) return null;
-  const { object } = open.record;
-  const screens = mine.filter(
-    (s) => s.record?.object === object && s.record.at !== "header" && isBuiltScreen(s.pack, s.key),
-  );
-  if (screens.length < 2) return null;
-  return (
-    <Tabs value={`${open.pack}/${open.key}`} className="mb-4 max-w-full overflow-x-auto border-b">
-      <TabsList variant="line" aria-label="Views" className="h-11 justify-start gap-4 p-0">
-        {screens.map((s) => (
-          <TabsTrigger
-            key={`${s.pack}/${s.key}`}
-            value={`${s.pack}/${s.key}`}
-            asChild
-            className="flex-none px-0"
-          >
-            <Link
-              to="/s/$pack/$screen"
-              params={{ pack: s.pack, screen: s.key }}
-              search={{ record }}
-              replace
-            >
-              {s.label}
-            </Link>
-          </TabsTrigger>
-        ))}
-      </TabsList>
-    </Tabs>
   );
 }
