@@ -399,6 +399,7 @@ export default defineExtension({
         },
         onlineLink: {
           type: "url",
+          format: "web",
           label: "Online link",
           description:
             "The link its classes are joined with. Only {term:customers} booked into a class are " +
@@ -784,6 +785,7 @@ export default defineExtension({
         },
         onlineLink: {
           type: "url",
+          format: "web",
           label: "Online link",
           description:
             "This class's own link. Empty: its class type's. Only {term:customers} booked into " +

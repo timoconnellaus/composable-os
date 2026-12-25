@@ -995,13 +995,36 @@ async function answerOf(
   };
 }
 
+/** The states of a booking its customer is given the class's link in (index.ts, `gives`). */
+const GIVEN_IN: ReadonlySet<string | null> = new Set(["booked", "attended"]);
+
+/**
+ * Makes a booking, joining online as asked. In an online-only class everyone joins online and
+ * takes a place as any other, so the flag is dropped there: the host refuses it in any class that
+ * is not here or online, and says a link's times only for one that is joined online.
+ */
+async function joining<T>(
+  ctx: Ctx,
+  classId: string,
+  online: boolean,
+  make: (online: boolean) => Promise<T>,
+): Promise<T> {
+  try {
+    return await make(online);
+  } catch (error) {
+    if (!online || detailsOf(error).rule !== "claim_unless") throw error;
+    if (!(await placesOf(ctx, classId)).link) throw error;
+    return make(false);
+  }
+}
+
 /** Whether a booking is to join online, as book, bookFor and buy take it (stage 154). */
 const joinsOnline = z
   .boolean()
   .default(false)
   .describe(
     "Join online, taking no place in the room: only for a class that is here or online (its " +
-      "online, not only). Everyone in an online-only class joins online without it.",
+      "online, not only). Everyone in an online-only class joins online, with it or without.",
   );
 
 export const book = defineTool({
@@ -1041,17 +1064,19 @@ export const book = defineTool({
       // The host sets whose it is (the caller), checks the class is one they may see, and holds
       // the windows, the staff-only rule, the place, the one-per-class rule, the spend and when
       // a waitlist may be joined.
-      const made = await bookOrWait(
-        ctx,
-        "my.create",
-        {
-          class: input.classId,
-          ...(input.holderId ? { holder: input.holderId } : {}),
-          ...(input.online ? { online: true } : {}),
-        },
-        // Joining online takes no place, so there is never one to wait for.
-        input.waitlist && !input.online,
-        input.forPersonId,
+      const made = await joining(ctx, input.classId, input.online, (online) =>
+        bookOrWait(
+          ctx,
+          "my.create",
+          {
+            class: input.classId,
+            ...(input.holderId ? { holder: input.holderId } : {}),
+            ...(online ? { online: true } : {}),
+          },
+          // Joining online takes no place, so there is never one to wait for.
+          input.waitlist && !online,
+          input.forPersonId,
+        ),
       );
       return await answerOf(ctx, input.classId, made);
     } catch (error) {
@@ -1120,20 +1145,22 @@ export const buy = defineTool({
     try {
       // The host makes the booking, held, as the caller's own (or their child's), prices it, and
       // holds every rule: the class's windows and staff-only rule, its places, one per person.
-      const order = await ctx.ops.call<{
-        id: string;
-        total: number;
-        currency: string;
-        expiresAt: string | null;
-        recordId: string;
-        token: string | null;
-      }>("order.startHeld", {
-        object: BOOKING,
-        values: { class: input.classId, ...(input.online ? { online: true } : {}) },
-        ...(input.forPersonId ? { forPersonId: input.forPersonId } : {}),
-        ...(input.email === undefined ? {} : { email: input.email }),
-        ...(input.agreements === undefined ? {} : { agreements: input.agreements }),
-      });
+      const order = await joining(ctx, input.classId, input.online, (online) =>
+        ctx.ops.call<{
+          id: string;
+          total: number;
+          currency: string;
+          expiresAt: string | null;
+          recordId: string;
+          token: string | null;
+        }>("order.startHeld", {
+          object: BOOKING,
+          values: { class: input.classId, ...(online ? { online: true } : {}) },
+          ...(input.forPersonId ? { forPersonId: input.forPersonId } : {}),
+          ...(input.email === undefined ? {} : { email: input.email }),
+          ...(input.agreements === undefined ? {} : { agreements: input.agreements }),
+        }),
+      );
       return {
         result: "pending" as const,
         bookingId: order.recordId,
@@ -1374,7 +1401,7 @@ async function myBookings(
       // Only classes that have not started, unless they asked for every one; and one they are in
       // that is on now, when it is joined online: its link is given until it ends.
       const onNow =
-        booking.values.state === "booked" &&
+        GIVEN_IN.has(text(booking.values.state)) &&
         klass !== undefined &&
         Date.parse(text(klass.endsAt) ?? "") > now &&
         onlineMode(klass, types.get(text(klass.classType) ?? "")) !== "in_person";
@@ -1464,7 +1491,7 @@ export const mine = defineTool({
             closesAt: z.string().nullable(),
           })
           .nullable()
-          .describe("While booked into a class that is joined online, too or only"),
+          .describe("While booked into, or marked as come to, a class that is joined online"),
       }),
     ),
   }),
@@ -1500,7 +1527,7 @@ export const mine = defineTool({
     for (const booking of items) {
       const classId = text(booking.values.class) ?? "";
       const klass = classes.get(classId);
-      if (text(booking.values.state) !== "booked" || !klass || linkTimes.has(classId)) continue;
+      if (!GIVEN_IN.has(text(booking.values.state)) || !klass || linkTimes.has(classId)) continue;
       if (onlineMode(klass, types.get(text(klass.classType) ?? "")) === "in_person") continue;
       const { link } = await placesOf(ctx, classId);
       if (link) linkTimes.set(classId, link);
@@ -1513,7 +1540,7 @@ export const mine = defineTool({
         const staffMemberId = text(klass.staffMember);
         const roomId = text(klass.room);
         const usual = text(klass.usualStaffMember);
-        const link = text(booking.values.state) === "booked" ? linkTimes.get(classId ?? "") : null;
+        const link = GIVEN_IN.has(text(booking.values.state)) ? linkTimes.get(classId ?? "") : null;
         const only = onlineMode(klass, types.get(text(klass.classType) ?? "")) === "only";
         return {
           id: booking.id,
@@ -1696,31 +1723,36 @@ export const bookFor = defineTool({
       ...(input.paidAtDesk ? { paidOtherwise: true } : {}),
       ...(staff?.userId ? { bookedBy: staff.userId } : {}),
       ...(input.note ? { note: input.note } : {}),
-      ...(input.online ? { online: true } : {}),
     };
+    const valuesWith = (online: boolean) => ({ ...values, ...(online ? { online: true } : {}) });
     try {
       if (input.personId) {
-        const made = await bookOrWait(
-          ctx,
-          "record.create",
-          { ...values, person: input.personId },
-          input.waitlist && !input.online,
+        const person = input.personId;
+        const made = await joining(ctx, input.classId, input.online, (online) =>
+          bookOrWait(
+            ctx,
+            "record.create",
+            { ...valuesWith(online), person },
+            input.waitlist && !online,
+          ),
         );
         return { ...(await answerOf(ctx, input.classId, made)), personId: input.personId };
       }
       const walkIn = input.newPerson as NonNullable<typeof input.newPerson>;
       // The person and the booking in one batch, after the duplicate check (ADR 0507).
-      const made = await ctx.ops.call<{ personId: string; id: string }>("person.createWith", {
-        person: {
-          givenName: walkIn.givenName,
-          ...(walkIn.familyName ? { familyName: walkIn.familyName } : {}),
-          ...(walkIn.email ? { emails: [{ email: walkIn.email }] } : {}),
-        },
-        object: BOOKING,
-        field: "person",
-        values,
-        allowDuplicates: input.confirmNew,
-      });
+      const made = await joining(ctx, input.classId, input.online, (online) =>
+        ctx.ops.call<{ personId: string; id: string }>("person.createWith", {
+          person: {
+            givenName: walkIn.givenName,
+            ...(walkIn.familyName ? { familyName: walkIn.familyName } : {}),
+            ...(walkIn.email ? { emails: [{ email: walkIn.email }] } : {}),
+          },
+          object: BOOKING,
+          field: "person",
+          values: valuesWith(online),
+          allowDuplicates: input.confirmNew,
+        }),
+      );
       const booking = await ctx.ops.call<RecordShape>("record.get", {
         object: BOOKING,
         id: made.id,

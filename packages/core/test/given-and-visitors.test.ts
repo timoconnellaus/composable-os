@@ -41,7 +41,7 @@ function fixture(id: string) {
             name: { type: "text", label: "Name", required: true },
             offWebsite: { type: "boolean", label: "Off the website" },
             online,
-            link: { type: "url", label: "Link" },
+            link: { type: "url", format: "web", label: "Link" },
           },
           public: {
             read: ["name"],
@@ -59,7 +59,7 @@ function fixture(id: string) {
             endsAt: { type: "datetime", label: "Ends at" },
             places: { type: "number", label: "Places" },
             online,
-            link: { type: "url", label: "Link" },
+            link: { type: "url", format: "web", label: "Link" },
           },
           public: {
             read: ["name", "type", "startsAt", "endsAt", "online"],
@@ -230,10 +230,14 @@ describe("the declarations", () => {
       allowed: { first: ["klass.online"], in: ["elsewhere"] },
     };
     (type as Record<string, unknown>).signedIn = undefined;
+    // Customers open it, so it is a web address and nothing else.
+    const fields = (type as Record<string, unknown>).fields as Record<string, { format?: string }>;
+    fields.link = { ...fields.link, format: undefined };
     const said = validateManifest(broken as never).issues.map((i) => `${i.path}: ${i.message}`);
     expect(said).toEqual(
       expect.arrayContaining([
         expect.stringContaining("objects.booking.gives.link.value"),
+        expect.stringContaining('"klass.type.link" must have format "web"'),
         expect.stringContaining("objects.klass.public.when.0.setting"),
         expect.stringContaining("objects.klass.public.when.1.in"),
         expect.stringContaining("objects.klass.capacity.showSetting"),

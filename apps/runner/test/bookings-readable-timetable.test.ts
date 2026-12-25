@@ -184,13 +184,51 @@ describe("joining online", () => {
         state: "waiting",
       }),
     );
-    for (const online of ["only", "in_person"]) {
-      const other = await klass(yoga, 6 * HOUR, { online });
-      expect(await bookIn(mia, other, true)).toMatchObject({
-        result: "refused",
-        reason: "not_online",
-      });
+    const here = await klass(yoga, 6 * HOUR, { online: "in_person" });
+    expect(await bookIn(mia, here, true)).toMatchObject({
+      result: "refused",
+      reason: "not_online",
+    });
+  });
+
+  it("asked to join online, an online only class books them in a place of its own", async () => {
+    const yoga = await type({ online: "only", onlineLink: LINK });
+    const small = await klass(yoga, 5 * HOUR, { places: 1 });
+    expect((await bookIn(mia, small, true)).result).toBe("booked");
+    expect((await shown(small, as(mia))).places).toMatchObject({ available: 0 });
+    expect(await bookIn(leo, small, true)).toMatchObject({ result: "refused", reason: "full" });
+  });
+
+  it("marked as come, they keep the link until the class ends", async () => {
+    const yoga = await type({ online: "also", onlineLink: LINK });
+    const soon = await klass(yoga, 5 * MINUTE);
+    const mine = await bookIn(mia, soon, true);
+    await run("x.bookings.markAttended", { bookingId: mine.bookingId }, staff());
+    // The class starts.
+    await run(
+      "record.update",
+      {
+        object: CLASS,
+        id: soon,
+        values: { startsAt: new Date(Date.now() - MINUTE).toISOString() },
+      },
+      staff(),
+    );
+    const { bookings } = await run<{
+      bookings: { id: string; state: string; online: { joining: boolean } | null }[];
+    }>("x.bookings.mine", {}, as(mia));
+    expect(bookings.find((b) => b.id === mine.bookingId)).toMatchObject({
+      state: "attended",
+      online: { joining: true },
+    });
+    expect(await linkOf(mine.bookingId, as(mia))).toMatchObject({ result: "open", link: LINK });
+  });
+
+  it("takes only a web address as the link", async () => {
+    for (const onlineLink of ["javascript:alert(1)", "intent://video", "ftp://video.example/a"]) {
+      await refusal(type({ online: "also", onlineLink }));
     }
+    await type({ online: "also", onlineLink: "http://video.example/a" });
   });
 });
 

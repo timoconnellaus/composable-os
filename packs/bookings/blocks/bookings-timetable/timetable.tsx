@@ -155,7 +155,7 @@ export function classRow(
         press("confirm", "Confirm cancel", () => on.confirmCancel(klass, booked, preview)),
         press("keep", "Keep it", on.keep),
       ];
-    } else if (!klass.running) {
+    } else if (!klass.running && booked.state === "booked") {
       row.actions = [
         press("cancel", "Cancel", () => on.cancel(klass, booked), {
           said: `Cancel ${name}, ${when}`,
@@ -226,7 +226,7 @@ export function openedClass(
     page.actions = [
       ...(link.action ? [link.action] : []),
       // Asked on the list, where the host's answer is shown.
-      ...(klass.running
+      ...(klass.running || booked.state !== "booked"
         ? []
         : [
             {

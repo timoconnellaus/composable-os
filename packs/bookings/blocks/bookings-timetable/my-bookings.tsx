@@ -10,6 +10,7 @@ import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/clie
 import {
   cancelledWords,
   coachOf,
+  hasPlace,
   isShownBooking,
   lengthAndCoach,
   linkOpen,
@@ -81,17 +82,19 @@ export function myBookingsProps(
       strong: !cancelled,
       attention: cancelled ? cancelledWords(b) : undefined,
       link: link?.bookingId === b.id ? link.href : undefined,
-      action: cancelled
-        ? undefined
-        : {
-            label,
-            press: {
-              onClick: on ? () => on.ask(b) : undefined,
-              disabled: !on || b.state === "pending",
-              // The name starts with the words the button shows (WCAG 2.5.3), then the class.
-              "aria-label": `${label} for ${name}`,
+      // Once marked as come there is nothing to cancel.
+      action:
+        cancelled || b.state === "attended"
+          ? undefined
+          : {
+              label,
+              press: {
+                onClick: on ? () => on.ask(b) : undefined,
+                disabled: !on || b.state === "pending",
+                // The name starts with the words the button shows (WCAG 2.5.3), then the class.
+                "aria-label": `${label} for ${name}`,
+              },
             },
-          },
     };
   };
   const today = live.filter(isToday);
@@ -148,8 +151,7 @@ export function MyBookings({ bookings }: { bookings: Hooks }) {
   const [message, setMessage] = useState<string | null>(null);
   const now = useClock();
   // One class at a time has its link open: the one on now or about to start.
-  const joining =
-    mine.data?.bookings.find((b) => b.state === "booked" && linkOpen(b.online, now)) ?? null;
+  const joining = mine.data?.bookings.find((b) => hasPlace(b) && linkOpen(b.online, now)) ?? null;
   const link = useClassLink(bookings, joining, now);
   const self = family.data?.people.find((p) => p.self);
   const FAILED = "We could not do that just now. Check the connection and try again.";

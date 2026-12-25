@@ -142,7 +142,8 @@ interface FieldBase {
    * How a value reads to a person (ADR 0023, amended 2026-11-30): `timeOfDay` or `weekday` on a
    * number (`timeOfDay` also on a text holding `HH:MM`, which the host checks), `order` or
    * `record` (with `refersTo`) on a text holding an id, `region` or `postcode` (with
-   * `countryField`), `address` (with `addressFields`). Storage, validation and filters are the
+   * `countryField`), `address` (with `addressFields`), `web` on a url people are sent to, which
+   * the host then takes only as http or https. Storage, validation and filters are the
    * type's.
    */
   format?: FieldFormat;

@@ -4334,7 +4334,7 @@
           },
           "online": {
             "default": false,
-            "description": "Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online without it.",
+            "description": "Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without.",
             "type": "boolean"
           }
         },

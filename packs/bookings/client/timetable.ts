@@ -16,6 +16,7 @@ import type { timetable } from "../tools.ts";
 import {
   cancelByLabel,
   cancelByOf,
+  hasPlace,
   type MyBooking,
   placesOf,
   placesOfLabel,
@@ -229,7 +230,7 @@ export function timetableDays(
 ): TimetableDay[] {
   const mine = new Set(
     (bookings ?? [])
-      .filter((b) => (b.state === "booked" || b.state === "waiting") && b.startsAt)
+      .filter((b) => (hasPlace(b) || b.state === "waiting") && b.startsAt)
       .map((b) => dateIn(b.startsAt, b.timeZone ?? zone)),
   );
   return Array.from({ length: TIMETABLE_DAYS }, (_, i) => {
@@ -334,8 +335,8 @@ export const classLength = (klass: { startsAt: string | null; endsAt: string | n
 export const cancelledLine = (klass: TimetableClass): string =>
   cancelledWords({ cancelledReason: klass.cancelled?.reason ?? null });
 
-/** The states of a booking that still holds (or waits for) a place. */
-const LIVE = new Set(["booked", "waiting", "pending"]);
+/** The states of a booking that still holds (or waits for) a place; `mine` says for how long. */
+const LIVE = new Set(["booked", "attended", "waiting", "pending"]);
 
 /**
  * Whether a booking is still theirs to see: one live, or of a class the business cancelled, which

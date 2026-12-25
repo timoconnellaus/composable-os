@@ -142,6 +142,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       onlineLink: {
         description:
           "This class's own link. Empty: its class type's. Only {term:customers} booked into it are given it, shortly before it starts.",
+        format: "web",
         label: "Online link",
         personApproves: true,
         type: "url",

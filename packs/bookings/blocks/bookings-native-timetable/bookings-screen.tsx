@@ -14,6 +14,7 @@ import {
   cancelledWords,
   classTime,
   coachOf,
+  hasPlace,
   isShownBooking,
   lengthAndCoach,
   linkLine,
@@ -149,7 +150,7 @@ export function BookingsScreen({
   const answering = cancel.isPending || leave.isPending;
   useWholeScreen(Boolean(opened));
   const now = useClock();
-  const link = useClassLink(bookings, opened?.state === "booked" ? opened : null, now);
+  const link = useClassLink(bookings, opened && hasPlace(opened) ? opened : null, now);
 
   /** Asks the host what a cancel would do: in time or late, and what it costs. */
   async function askCancel(booking: MyBooking) {

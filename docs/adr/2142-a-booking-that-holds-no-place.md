@@ -22,9 +22,11 @@ who only wants the link, was refused.
    (`claim_unless_kept`). Someone who changes their mind cancels and books again, so a place is never
    taken by editing a tick box.
 4. **It never waits.** A booking that takes no place cannot join a waitlist.
-5. **An online only class** books everyone this way, whatever they asked for.
+5. **An online only class has places as any other.** Everyone in it joins online, so its places are
+   how many may join. The tick box is not used there: the booking tools drop it when somebody sends
+   it.
 
 ## Consequences
 
-"Places" on a class is the room's. There is no limit on people joining online; if a gym asks for one,
-it is a second counter. A class with a full room still says "Join online".
+"Places" on a class that is here or online is the room's. There is no limit on people joining such a
+class online; if a gym asks for one, it is a second counter. A class with a full room still says "Join online".

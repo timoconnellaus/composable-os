@@ -62,6 +62,7 @@
       },
       "onlineLink": {
         "description": "The link its classes are joined with. Only {term:customers} booked into a class are given it, shortly before the class starts.",
+        "format": "web",
         "label": "Online link",
         "personApproves": true,
         "type": "url"
@@ -876,6 +877,7 @@
       },
       "onlineLink": {
         "description": "This class's own link. Empty: its class type's. Only {term:customers} booked into it are given it, shortly before it starts.",
+        "format": "web",
         "label": "Online link",
         "personApproves": true,
         "type": "url"

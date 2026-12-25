@@ -9805,7 +9805,7 @@
           },
           "online": {
             "default": false,
-            "description": "Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online without it.",
+            "description": "Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without.",
             "type": "boolean"
           }
         },
@@ -10002,7 +10002,7 @@
           },
           "online": {
             "default": false,
-            "description": "Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online without it.",
+            "description": "Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without.",
             "type": "boolean"
           }
         },
@@ -11091,7 +11091,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "While booked into a class that is joined online, too or only"
+                  "description": "While booked into, or marked as come to, a class that is joined online"
                 }
               },
               "required": [

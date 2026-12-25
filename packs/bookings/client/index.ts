@@ -324,13 +324,20 @@ export function refusalMessage(
 /** An amount the host gave in the minor unit, as a buyer reads it: `$25.00`. Display only. */
 export { formatMinor as formatAmount } from "@composable-os/client";
 
-/** The member's live booking of a class, if any (to show Cancel instead of Book). */
+/**
+ * The member's own place in a class, if any: booked, or marked as come (which is cancelled no
+ * more). It stands in place of Book, and it is what the class's online link is given for.
+ */
 export function bookingFor(
   classId: string,
   bookings: readonly MyBooking[] | undefined,
 ): MyBooking | undefined {
-  return bookings?.find((b) => b.classId === classId && b.state === "booked");
+  return bookings?.find((b) => b.classId === classId && hasPlace(b));
 }
+
+/** Whether a booking is a place in its class: booked, or marked as come. */
+export const hasPlace = (b: Pick<MyBooking, "state">): boolean =>
+  b.state === "booked" || b.state === "attended";
 
 /** The member's place on a class's waitlist, if they wait for one. */
 export function waitingFor(

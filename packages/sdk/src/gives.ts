@@ -21,7 +21,7 @@ export interface FirstChoice {
  * A value the host gives a record's customer (ADR 2141): a booked class's online link.
  *
  * - `value`: text or url fields, each named as a window's `at` is (`class.onlineLink`); the first
- *   with a value is given. None of them may be in any object's `public`, `signedIn`,
+ *   with a value is given. A url has the format `web`: it is opened on the customer's own device. None of them may be in any object's `public`, `signedIn`,
  *   `customerVia` or `customer` read: no list, get or search answers it to an outsider.
  * - `live`: the states of this object in which its customer is given it (booked).
  * - `when` (optional): only while this holds (the class can be joined online).
@@ -131,6 +131,9 @@ export function checkObjectGives(
       if ((field?.type !== "text" && field?.type !== "url") || field.many) {
         contract(`${at}.value`, `"${value}" must be a text or url field reached from ${name}`);
         continue;
+      }
+      if (field.type === "url" && field.format !== "web") {
+        contract(`${at}.value`, `"${value}" must have format "web": customers open it`);
       }
       // The value is answered here alone: a field any outsider reads is no secret.
       const end = endOf(m, name, object, value);

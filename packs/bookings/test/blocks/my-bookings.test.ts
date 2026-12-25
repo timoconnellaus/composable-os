@@ -47,6 +47,18 @@ describe("my bookings", () => {
     expect(row?.action).toBeUndefined();
   });
 
+  it("keeps the class of somebody marked as come, with its link and nothing to cancel", () => {
+    const [row] = myBookingsProps(
+      [booking("b4", "attended", "Mobility")],
+      "Amara Thorne",
+      null,
+      undefined,
+      { bookingId: "b4", href: "https://video.example/mobility" },
+    ).groups.flatMap((g) => g.rows);
+    expect(row).toMatchObject({ status: "Booked", link: "https://video.example/mobility" });
+    expect(row?.action).toBeUndefined();
+  });
+
   it("asks before a waitlist is left in its own words, at every width", () => {
     const waiting = booking("b2", "waiting", "Kettlebell Conditioning");
     const { question } = myBookingsProps([waiting], "Amara Thorne", {

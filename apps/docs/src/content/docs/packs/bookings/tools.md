@@ -415,7 +415,7 @@ Book the signed-in customer into a class with what they already hold (a membersh
 | `forPersonId` | string |   | min length 1, max length 64 | A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's. |
 | `holderId` | string |   | min length 1, max length 64 | A membership or pass of theirs to spend, when they hold several |
 | `waitlist` | boolean |   | default `true` | When the class is full, join its waitlist (default) rather than be refused |
-| `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online without it. |
+| `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without. |
 
 #### Output
 
@@ -438,7 +438,7 @@ Pay for one class (a drop-in), on the website: for a visitor, or a customer with
 | `forPersonId` | string |   | min length 1, max length 64 | A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's. |
 | `email` | string |   | max length 320 | A guest's email address |
 | `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first. |
-| `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online without it. |
+| `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without. |
 
 #### Output
 
@@ -530,7 +530,7 @@ The signed-in customer's own bookings, soonest class first: each with its state 
 | `bookings[].stream.icon` | string or null | yes |   | The stream's icon, by its key (dumbbell, flame) |
 | `bookings[].cancelledReason` | string or null | yes |   | What the business wrote for customers when it cancelled the class |
 | `bookings[].standsInFor` | string or null | yes |   | Who usually takes it, when the staff member is standing in |
-| `bookings[].online` | object or null | yes |   | While booked into a class that is joined online, too or only |
+| `bookings[].online` | object or null | yes |   | While booked into, or marked as come to, a class that is joined online |
 | `bookings[].online.joining` | boolean | yes |   | They join online; otherwise they have a place in the room |
 | `bookings[].online.opensAt` | string or null | yes |   | From when joinLink gives them the link |
 | `bookings[].online.closesAt` | string or null | yes |   |   |
@@ -604,7 +604,7 @@ Staff book a person into a class: someone on file (`personId`; look them up with
 | `paidAtDesk` | boolean |   | default `false` |   |
 | `waitlist` | boolean |   | default `false` | A person on file, a full class: put them on its waitlist instead |
 | `note` | string |   | max length 2000 |   |
-| `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online without it. |
+| `online` | boolean |   | default `false` | Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without. |
 
 #### Output
 

@@ -14,7 +14,7 @@ to this person, between these two times".
 
 1. **An object may declare `gives`**: a value its customer is given while a record of theirs is live.
    A booking gives `link`, read from the class's own link or else its class type's, while the booking
-   is `booked` and the class can be joined online, from the setting's minutes before the start until
+   is `booked` or `attended` (marked as come, whose call may drop) and the class can be joined online, from the setting's minutes before the start until
    the class ends.
 2. **One operation answers it.** `my.given { object, id, key }` answers `{ value, opensAt, closesAt }`
    for one of the caller's own records, or a child's where the object opens to parents. The value is
@@ -29,6 +29,8 @@ to this person, between these two times".
 6. **It is not on MCP.** An assistant working for staff reads the class; one working for a customer
    has no reason to hold the link.
 7. **The link is a person's to set** (`personApproves`): an assistant's change to it waits for one.
+8. **It is a web address.** Members open it on their own phones, so the field has the format `web`,
+   which the host takes only as http or https. The contract check asks it of every url that is given.
 
 ## Consequences
 

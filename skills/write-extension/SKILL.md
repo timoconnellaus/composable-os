@@ -222,7 +222,8 @@ Read these before writing. They are the source of truth; this skill only gives t
    text holding `HH:MM`, such as a recurring rule's `time`: picked as a time, checked by the host), a
    weekday number `format: "weekday"`, an upper bound of the day `format: "timeOfDayEnd"` (with
    `min: 1`), an order's id `format: "order"`, another record's id `format: "record"` with
-   `refersTo`, a reason code the host writes `format: "reason"`; a value with a known set is never
+   `refersTo`, a reason code the host writes `format: "reason"`, a url people are sent to `format: "web"` (only
+   http or https is taken); a value with a known set is never
   plain text: a country is a `country` field, a state or postcode of it a text field with
   `format: "region"` or `"postcode"` and `countryField` (ADR 0023, note of 2026-12-01); a street address is
   typed once: the text field for its first line takes `format: "address"` and `addressFields`
