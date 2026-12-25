@@ -784,7 +784,7 @@ test("staff link a parent to their child, and the parent books the child a class
     const memberPage = await member.newPage();
     await memberPage.goto(block("bookings-timetable", "Timetable"));
     const timetable = memberPage.getByRole("region", { name: "Timetable" });
-    await choose(timetable.getByLabel("Booking for"), childName);
+    await choose(timetable.getByLabel("Who is it for?"), childName);
     await timetable.getByRole("button", { name: `Book ${klass.name}` }).click();
     await expect(timetable.getByRole("status")).toContainText(
       `Booked for ${childName}: ${klass.name}`,
@@ -801,7 +801,7 @@ test("staff link a parent to their child, and the parent books the child a class
     ]);
     // Seen as the child's: Cancel shows for the child, Book for the parent themselves.
     await expect(timetable.getByRole("button", { name: `Cancel ${klass.name}` })).toBeVisible();
-    await choose(timetable.getByLabel("Booking for"), "Me", { exact: true });
+    await choose(timetable.getByLabel("Who is it for?"), "Me", { exact: true });
     await expect(timetable.getByRole("button", { name: `Book ${klass.name}` })).toBeVisible();
     // A cancel the parent starts for themselves is not carried over to the child's booking of
     // the same class: switching whom they book for asks again.
@@ -810,7 +810,7 @@ test("staff link a parent to their child, and the parent books the child a class
     await expect(timetable.getByRole("status")).toContainText(`Booked: ${klass.name}`);
     await timetable.getByRole("button", { name: `Cancel ${klass.name}` }).click();
     await expect(timetable.getByRole("button", { name: "Confirm cancel" })).toBeVisible();
-    await choose(timetable.getByLabel("Booking for"), childName);
+    await choose(timetable.getByLabel("Who is it for?"), childName);
     await expect(timetable.getByRole("button", { name: `Cancel ${klass.name}` })).toBeVisible();
     await expect(timetable.getByRole("button", { name: "Confirm cancel" })).toHaveCount(0);
     await member.close();

@@ -42,7 +42,17 @@ export const PLANS = [
     uses: 2,
     per: "week",
   },
-  // For some ages only (stage 144); nobody above is on it.
+  // For some ages only (stages 144 and 163): only the Nair children are on one (family.ts). Kids move
+  // to Teens on their 13th birthday.
+  {
+    key: "teens",
+    title: "Teens",
+    summary: "Two classes a week",
+    price: 30,
+    uses: 2,
+    per: "week",
+    ages: { from: 13, to: 17 },
+  },
   {
     key: "kids",
     title: "Kids",
@@ -238,6 +248,16 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
       ],
       { at: opened },
     ),
+    {
+      key: "plan:kids:too-old",
+      op: "record.update",
+      input: {
+        object: "memberships.plan",
+        id: ref("plan:kids"),
+        values: { tooOld: "move", tooOldPlan: ref("plan:teens"), tooOldPrice: ref("price:teens") },
+      },
+      at: opened,
+    },
     ...imports(
       "memberships.passtype",
       PASS_TYPES.map((p) => ({

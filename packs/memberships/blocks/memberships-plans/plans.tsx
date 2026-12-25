@@ -151,14 +151,6 @@ export function Plans({ planId, forPersonId, ...props }: PlansProps) {
     childId ? { personId: childId } : {},
   );
   const [open, setOpen] = useState<string | null>(planId ?? null);
-  if (isPending) return <p aria-busy="true">Loading the memberships…</p>;
-  if (error || !data) return <FieldError>We could not load the memberships.</FieldError>;
-  if (!data.plans.length) return <EmptyState title="No memberships are on sale yet." />;
-  // Once someone is told a plan is not for them, only those that are stay; a child's list starts so.
-  const forChild = data.for && !data.for.self ? data.for : null;
-  const onlyFitting = forChild !== null || age !== null;
-  const shown = onlyFitting ? data.plans.filter((p) => p.fits !== false) : data.plans;
-  const plan = data.plans.find((p) => p.id === open);
   const who = props.memberships.useFamily ? (
     <WhoForFamily
       useFamily={props.memberships.useFamily}
@@ -169,6 +161,21 @@ export function Plans({ planId, forPersonId, ...props }: PlansProps) {
       }}
     />
   ) : null;
+  if (isPending) {
+    return (
+      <section className="grid gap-6" aria-label="Memberships">
+        {childId ? who : null}
+        <p aria-busy="true">Loading the memberships…</p>
+      </section>
+    );
+  }
+  if (error || !data) return <FieldError>We could not load the memberships.</FieldError>;
+  if (!data.plans.length) return <EmptyState title="No memberships are on sale yet." />;
+  // Once someone is told a plan is not for them, only those that are stay; a child's list starts so.
+  const forChild = data.for && !data.for.self ? data.for : null;
+  const onlyFitting = forChild !== null || age !== null;
+  const shown = onlyFitting ? data.plans.filter((p) => p.fits !== false) : data.plans;
+  const plan = data.plans.find((p) => p.id === open);
   if (plan) {
     return (
       <PlanPage
