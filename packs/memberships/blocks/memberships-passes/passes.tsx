@@ -26,7 +26,12 @@ import {
   withAgreements,
 } from "@composable-os/client";
 import type { MembershipsHooks } from "@composable-os/pack-memberships/client";
-import { allowsWords, formatPrice, refusalWords } from "@composable-os/pack-memberships/client";
+import {
+  allowsWords,
+  formatPrice,
+  refusalWords,
+  worksWhere,
+} from "@composable-os/pack-memberships/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
@@ -222,6 +227,7 @@ export function Passes({
                 type.summary ?? allowsWords({ ...type, per: "total" }),
                 type.validDays ? `valid ${type.validDays} days` : null,
                 type.ages,
+                worksWhere(type),
               ]
                 .filter(Boolean)
                 .join(" · ")}

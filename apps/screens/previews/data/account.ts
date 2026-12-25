@@ -551,6 +551,7 @@ export const memberships: {
         untilMinute: null,
         worksAt: "every",
         locations: [],
+        locationNames: null,
       },
       {
         id: "pas_10",
@@ -575,6 +576,7 @@ export const memberships: {
         untilMinute: null,
         worksAt: "every",
         locations: [],
+        locationNames: null,
       },
     ],
   },
@@ -612,6 +614,7 @@ export const memberships: {
         untilMinute: 960,
         worksAt: "every",
         locations: [],
+        locationNames: null,
       },
       {
         id: "pln_unlimited",
@@ -643,6 +646,7 @@ export const memberships: {
         untilMinute: null,
         worksAt: "every",
         locations: [],
+        locationNames: null,
       },
     ],
   },

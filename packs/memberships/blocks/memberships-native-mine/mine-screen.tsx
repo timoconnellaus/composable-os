@@ -22,6 +22,7 @@ import {
   leftWords,
   localDay,
   subscriptionStatus,
+  worksWhere,
 } from "@composable-os/pack-memberships/client";
 import { MySubscriptions } from "../native-account-subscriptions/subscriptions.tsx";
 import { List } from "../native-base/list.tsx";
@@ -95,7 +96,14 @@ function holdingRows(holdings: readonly Holding[]) {
     <Row
       key={h.id}
       title={h.title ?? ""}
-      detail={`${leftWords(h)} · ${allowsWords(h)}${h.until ? ` · until ${day(h.until)}` : ""}`}
+      detail={[
+        leftWords(h),
+        allowsWords(h),
+        worksWhere(h),
+        h.until ? `until ${day(h.until)}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
     />
   ));
 }

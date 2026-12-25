@@ -21,8 +21,10 @@ import {
   leftWords,
   localDay,
   type MembershipSubscription,
+  type PassType,
   refusalWords,
   subscriptionStatus,
+  worksWhere,
 } from "../client/index.ts";
 import memberships from "../index.ts";
 
@@ -38,7 +40,9 @@ const KNOWN = {
   ],
 };
 
-function hostWith(): TestHost {
+const MAIN = { id: "loc_main", name: "Kestrel Lane" };
+const HARBOUR = { id: "loc_harbour", name: "Harbour Road" };
+function hostWith(locations = [MAIN]): TestHost {
   const host: TestHost = createTestHost(memberships, {
     validate: KNOWN,
     records: {
@@ -114,6 +118,7 @@ function hostWith(): TestHost {
     operations: {
       // Nothing has a price or an age of its own at a location (stage 168).
       "location.values.at": () => ({ location: "loc_main", items: [] }),
+      "location.shown": () => ({ items: locations, home: null }),
       "public.list": (input) => ({
         items: [...(host.records.get(String(input.object))?.values() ?? [])].map((v) => ({
           id: v.id,
@@ -308,6 +313,7 @@ describe("the tools", () => {
       "public.list",
       "location.values.at",
       "location.values.at",
+      "location.shown",
     ]);
   });
 
@@ -353,6 +359,31 @@ describe("the tools", () => {
     expect(out.holdings.find((h) => h.id === "rec_given")?.live).toBe(false);
     expect(out.holdings.find((h) => h.id === "rec_p")?.live).toBe(true);
     expect(host.calls.filter((c) => c.operation === "my.list")).toHaveLength(2);
+  });
+
+  it("a pass says where it works once the business has more than one location", async () => {
+    type Passes = { passTypes: PassType[] };
+    const one = await hostWith().runTool<Passes>("passTypes", {}, { caller: PUBLIC });
+    expect(one.passTypes.map((p) => worksWhere(p))).toEqual([null, null]);
+    const host = hostWith([MAIN, HARBOUR]);
+    Object.assign(host.records.get("memberships.passtype")?.get("rec_pack") ?? {}, {
+      worksAt: "chosen",
+      locations: ["loc_harbour", "loc_main"],
+    });
+    Object.assign(host.records.get("memberships.pass")?.get("rec_p") ?? {}, { worksAt: "home" });
+    const two = await host.runTool<Passes>("passTypes", {}, { caller: PUBLIC });
+    expect(two.passTypes.map((p) => worksWhere(p))).toEqual([
+      "Kestrel Lane and Harbour Road",
+      "All locations",
+    ]);
+    const { holdings } = await host.runTool<{ holdings: Holding[] }>(
+      "mine",
+      {},
+      { caller: MEMBER },
+    );
+    const pass = holdings.find((h) => h.id === "rec_p");
+    expect(pass && worksWhere(pass)).toBe("Your location");
+    expect(pass && worksWhere(pass, "Home location")).toBe("Home location");
   });
 
   it("holdings: staff read one person's holdings", async () => {

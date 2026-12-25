@@ -117,6 +117,7 @@ describe("default closed (criterion 1)", () => {
       // Stage 168 (ADRs 2283, 2286): a public location's own page, and what the records a caller
       // may read are at a location (a price, an age).
       "location.page",
+      "location.shown",
       "location.values.at",
       // Stage 44 step 2 (ADR 0642): a customer's own agreements and their live dependants'.
       "me.agreements.accept",
@@ -260,6 +261,7 @@ describe("default closed (criterion 1)", () => {
       // Stage 168 (ADRs 2283, 2286): a public location's own page, and what the records a caller
       // may read are at a location (a price, an age).
       "location.page",
+      "location.shown",
       "location.values.at",
       "media.play",
       "media.serve",
@@ -613,6 +615,7 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 168 (ADRs 2283, 2286): a public location's own page, and what the records a caller
       // may read are at a location (a price, an age).
       "location.page",
+      "location.shown",
       "location.values.at",
       // Stage 44 step 2 (ADR 0642): acceptances are core tables, not records: the host reads and
       // writes them for the caller's own Person and live dependants only.

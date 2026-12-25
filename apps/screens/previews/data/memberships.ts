@@ -16,6 +16,7 @@ const anyDay = {
   untilMinute: null,
   worksAt: "every" as const,
   locations: [],
+  locationNames: null,
 };
 
 export const plans: Out<"x.memberships.plans"> = {
@@ -52,6 +53,7 @@ export const plans: Out<"x.memberships.plans"> = {
       untilMinute: 960,
       worksAt: "every",
       locations: [],
+      locationNames: null,
     },
     {
       id: "plan_three",

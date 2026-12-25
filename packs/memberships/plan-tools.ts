@@ -23,6 +23,8 @@ import {
   limitsOf,
   limitsOut,
   list,
+  locationNames,
+  namedOut,
   num,
   oneOf,
   onSale,
@@ -153,6 +155,7 @@ export const plans = defineTool({
         showAs: showAs.describe("When to show a price as a week's worth"),
         prices: z.array(priceOut).describe("Empty: contact the business for the price"),
         ...agesOut,
+        ...namedOut,
       }),
     ),
     for: forWhom,
@@ -170,7 +173,10 @@ export const plans = defineTool({
       atLocation(ctx, PRICE, [...prices.values()].flat(), input),
     ]);
     const at = new Map(priced.items.map((p) => [p.id, p]));
-    const ages = await agesFor(ctx, PLAN, here.items, input.personId);
+    const [ages, named] = await Promise.all([
+      agesFor(ctx, PLAN, here.items, input.personId),
+      locationNames(ctx),
+    ]);
     const now = Date.now();
     // Outside its dates a price is not shown; the host refuses it too.
     const onNow = (p: RecordShape) => {
@@ -198,6 +204,7 @@ export const plans = defineTool({
               return { id: p.id, ...termsOf(p), next: next ? termsOf(next) : null };
             }),
           ...ages.of(plan),
+          ...named(plan.values),
         };
       }),
       for: ages.person,

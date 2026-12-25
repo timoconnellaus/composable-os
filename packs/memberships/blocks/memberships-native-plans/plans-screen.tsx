@@ -14,6 +14,7 @@ import {
   paymentRows,
   shownPrice,
   thenWords,
+  worksWhere,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { useState } from "react";
@@ -103,7 +104,9 @@ function Group({
           <ItemRow
             key={p.id}
             title={p.title ?? ""}
-            detail={[p.summary ?? allowsWords(p), p.ages].filter(Boolean).join(" · ")}
+            detail={[p.summary ?? allowsWords(p), p.ages, worksWhere(p)]
+              .filter(Boolean)
+              .join(" · ")}
             status={leadPriceWords(leadPrice(p.prices, currency, p.showAs))}
             hasStatus={false}
             strongStatus
@@ -145,7 +148,9 @@ function PlanPage({
         back={t("gym.memberships.plans.backToPlans")}
         onBack={onBack}
         title={plan.title ?? ""}
-        line={[plan.summary ?? allowsWords(plan), plan.ages].filter(Boolean).join(" · ")}
+        line={[plan.summary ?? allowsWords(plan), plan.ages, worksWhere(plan)]
+          .filter(Boolean)
+          .join(" · ")}
       />
       {plan.description ? <Text>{plan.description}</Text> : null}
       {price ? (

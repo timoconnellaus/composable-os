@@ -57,6 +57,7 @@ import {
   paymentRows,
   shownPrice,
   thenWords,
+  worksWhere,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { ChevronRightIcon } from "lucide-react";
@@ -241,7 +242,7 @@ export function Plans({ planId, ...props }: PlansProps) {
 
 /** What a plan gives, in a line, with who it is for by age. */
 const linesOf = (plan: Plan) =>
-  [plan.summary ?? allowsWords(plan), plan.ages].filter(Boolean).join(" · ");
+  [plan.summary ?? allowsWords(plan), plan.ages, worksWhere(plan)].filter(Boolean).join(" · ");
 
 /** Whose plans are shown: the member's, or a child's linked to them. Nothing with no children. */
 function WhoFor({

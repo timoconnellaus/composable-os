@@ -71,6 +71,29 @@ export const limitsOf = (v: Record<string, unknown>) => ({
   locations: v.worksAt === "chosen" ? list(v.locations) : [],
 });
 
+export const namedOut = {
+  locationNames: z
+    .array(z.string())
+    .nullable()
+    .describe(
+      "The names of the `locations` it works at (empty unless `chosen`); null while the business " +
+        "has one location, when where it works is not worth saying",
+    ),
+};
+/** Names the locations each thing works at, for a business with more than one (stage 168). */
+export async function locationNames(ctx: ExtensionContext) {
+  const { items } = await ctx.ops.call<{ items: { id: string; name: string }[] }>(
+    "location.shown",
+    {},
+  );
+  return (v: Record<string, unknown>) => ({
+    locationNames:
+      items.length > 1
+        ? items.filter((l) => limitsOf(v).locations.includes(l.id)).map((l) => l.name)
+        : null,
+  });
+}
+
 /**
  * Some records as they are at a location: the one asked about, else the caller's home (ADR 2283).
  * A price or an age that location has of its own stands in for the usual one.
@@ -199,6 +222,7 @@ export const passTypes = defineTool({
         validDays: z.number().nullable(),
         onePerPerson: z.boolean(),
         ...agesOut,
+        ...namedOut,
       }),
     ),
     for: forWhom,
@@ -213,10 +237,14 @@ export const passTypes = defineTool({
       limit: 50,
     });
     const { items } = await atLocation(ctx, PASSTYPE, page.items, input);
-    const ages = await agesFor(ctx, PASSTYPE, items, input.personId);
+    const [ages, named] = await Promise.all([
+      agesFor(ctx, PASSTYPE, items, input.personId),
+      locationNames(ctx),
+    ]);
     return {
       passTypes: items.map((p) => ({
         ...onSale(p),
+        ...named(p.values),
         price: num(p.values.price),
         validDays: num(p.values.validDays),
         onePerPerson: p.values.onePerPerson === true,
@@ -297,6 +325,7 @@ const periodOut = z.object({
 });
 
 const holding = limitsOut.extend({
+  ...namedOut,
   id: z.string(),
   kind: z.enum(["membership", "pass"]),
   title: z.string().nullable(),
@@ -349,9 +378,10 @@ async function holdingsOf(
           ).items.map((v) => [v.id, v]),
         )
       : new Map<string, AllowanceView>();
-  const [membershipCounts, passCounts] = await Promise.all([
+  const [membershipCounts, passCounts, named] = await Promise.all([
     counts(MEMBERSHIP, memberships.items),
     counts(PASS, passes.items),
+    locationNames(ctx),
   ]);
   const out: Holding[] = [];
   for (const [kind, items, views] of [
@@ -373,6 +403,7 @@ async function holdingsOf(
         live: view?.payable ?? false,
         period: view?.period ?? null,
         ...limitsOf(v),
+        ...named(v),
       });
     }
   }
