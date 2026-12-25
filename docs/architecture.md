@@ -3458,7 +3458,7 @@ them through the visibility seam, so a price a member may not read cannot be bou
 part, the contract's last day, the day the price moves), and both `subscription.quote` (what someone
 is shown) and `subscription.start` (what is asked and kept) use it. The checkout and then
 `core_subscription` keep what was agreed (`interval_count`, `committed_until`, `moves_at`, `then_*`),
-and a read must match it, the count included. `subscriptions/moves.ts` (the minute cron) asks the
+and a read must match it, the count included. `subscriptions/moves.ts` (the cron, every 5 minutes) asks the
 provider for a move near its day, in one `core_subscription_change` of kind `move`. A price paid
 `once` is an order (`orders/upfront.ts`): the line's `price_id` marks it, it grants what the plan's
 subscription grants, `core_order_grant.ends_at` ends it, and the order carries the period. Plans are

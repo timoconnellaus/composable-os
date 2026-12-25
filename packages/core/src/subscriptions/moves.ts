@@ -29,7 +29,6 @@ import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import { invokeByName } from "../invoke.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { type AfterCommit, afterCommit, type HandlerContext } from "../operation.ts";
-import { upfrontDue } from "../orders/upfront.ts";
 import { SYSTEM_USER } from "../users.ts";
 import {
   askProvider,
@@ -337,8 +336,8 @@ export interface PlanPriceSweepOptions {
 }
 
 /**
- * The minute cron's step for plan prices: moves that are due, and plans paid upfront that are
- * over. Nothing when nothing is due: a few indexed reads, no operation, no audit row.
+ * The cron's step for plan prices, every 5 minutes: moves that are due, and plans paid upfront
+ * that are over. Nothing when nothing is due: an indexed read or two, no operation, no audit row.
  */
 export async function runPlanPriceSweep(
   crm: CrmDb,
@@ -356,12 +355,18 @@ export async function runPlanPriceSweep(
     ...(clock ? { clock } : {}),
   };
   const out = { asked: 0, ended: 0 };
-  if ((await dueAsks(crm.query, now)).length) {
+  // One read, of two small indexes, answers for a business with neither.
+  const found = await sql<{ moves: boolean; upfront: boolean }>`SELECT
+    EXISTS (SELECT 1 FROM core_subscription WHERE moves_at IS NOT NULL) AS moves,
+    EXISTS (SELECT 1 FROM core_order_grant WHERE ends_at IS NOT NULL AND ends_at <= ${now}) AS upfront`
+    .execute(crm.query)
+    .then((r) => r.rows[0]);
+  if (found?.moves && (await dueAsks(crm.query, now)).length) {
     out.asked = (
       (await invokeByName("subscription.moveSweep", {}, host)) as { asked: number }
     ).asked;
   }
-  if (await upfrontDue(crm.query, now)) {
+  if (found?.upfront) {
     out.ended = ((await invokeByName("order.upfrontSweep", {}, host)) as { ended: number }).ended;
   }
   return out;

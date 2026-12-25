@@ -15,8 +15,8 @@ period, and one missed stop charges a person for a second year.
    and how long it gives (`lasts`, `lasts_unit`). There is no subscription, so nothing can renew.
 2. **Paid, it gives what a subscription to the plan gives**: the host makes the plan's granted record
    for the order's Person, running from the payment until its length is over.
-3. **It ends by itself.** The record's `until` stops it being spent at that moment, and the minute
-   cron then moves it to its ended state.
+3. **It ends by itself.** The record's `until` stops it being spent at that moment, and the
+   cron, within 5 minutes, moves it to its ended state.
 4. **Refunded in full, it ends at once**, in the refund's batch.
 5. **It passes the checks a subscription's start passes**: the plan and price on sale, visibility and
    the agreements asked at the plan's points.

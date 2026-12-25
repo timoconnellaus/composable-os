@@ -7,7 +7,7 @@
 //   paid                  the order's period is that time (finance earns it over the period), and
 //                         the granted record is made by the host, active, for the order's Person,
 //                         with `core_order_grant.ends_at` saying when it stops
-//   its length is over    the minute sweep moves the record to the plan's ended state. The record's
+//   its length is over    the plan price sweep moves the record to the plan's ended state. The record's
 //                         own `until` already stopped it being spent at that moment
 //   refunded in full      grants.ts moves it there in the refund's batch
 import type { CoreDatabase } from "@composable-os/db";
@@ -146,18 +146,6 @@ export function endedValues(
 
 /** The most one tick ends. */
 export const UPFRONT_ENDS_A_TICK = 20;
-
-/** Whether anything paid upfront is over and not yet ended: the minute cron's cheap read. */
-export async function upfrontDue(db: Kysely<CoreDatabase>, now: string): Promise<boolean> {
-  const row = await db
-    .selectFrom("core_order_grant")
-    .select("record_id")
-    .where("ends_at", "is not", null)
-    .where("ends_at", "<=", now)
-    .limit(1)
-    .executeTakeFirst();
-  return Boolean(row);
-}
 
 /** Ends what plans paid upfront gave, once their length is over, in the calling batch. */
 export async function endUpfront(ctx: HandlerContext): Promise<{ ended: number }> {

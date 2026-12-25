@@ -23,7 +23,7 @@ attached refuses other changes.
    brings the contract of the price it moves to, from the day it moves.
 3. **A read must show the count as well.** $50 every month does not pass for $50 every 3 months:
    another amount, currency, unit or count is a change made at the provider, flagged as before.
-4. **The host moves a price, with no schedule at the provider.** The minute cron asks when the date is
+4. **The host moves a price, with no schedule at the provider.** The cron looks every 5 minutes and asks when the date is
    near. When the date falls inside a period, it first asks that the next payment be for the days left
    only. Once that is paid, it asks for the new price from the date, on its own cycle. One
    `core_subscription_change` of kind `move` carries both steps and is followed from verified reads,
