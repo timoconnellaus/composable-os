@@ -2796,6 +2796,80 @@ export interface CoreOrderAdjustmentTable {
   removed_by: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
+export interface CoreStoredValueTable {
+  id: string;
+  kind: "credit" | "gift_card";
+  person_id: ColumnType<string | null, string | null | undefined, string | null>;
+  currency: string;
+  balance: ColumnType<number, number | undefined, number>;
+  main: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreStoredValueLotTable {
+  id: string;
+  stored_value_id: string;
+  remaining: number;
+  expires_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreStoredValueEntryTable {
+  id: string;
+  stored_value_id: string;
+  lot_id: string;
+  kind: "issue" | "hold" | "spend" | "release" | "refund" | "expire" | "void";
+  amount: number;
+  rule: "staff" | "refund" | "order" | "gift_card" | "bought" | "expired" | "erased" | "reward";
+  order_id: ColumnType<string | null, string | null | undefined, string | null>;
+  payment_id: ColumnType<string | null, string | null | undefined, string | null>;
+  refund_id: ColumnType<string | null, string | null | undefined, string | null>;
+  from_id: ColumnType<string | null, string | null | undefined, string | null>;
+  expires_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  by_user: ColumnType<string | null, string | null | undefined, string | null>;
+  why: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreGiftCardTable {
+  id: string;
+  order_id: string;
+  amount: number;
+  state: "unpaid" | "live" | "void";
+  buyer_person_id: ColumnType<string | null, string | null | undefined, string | null>;
+  from_name: ColumnType<string | null, string | null | undefined, string | null>;
+  to_name: ColumnType<string | null, string | null | undefined, string | null>;
+  to_email: ColumnType<string | null, string | null | undefined, string | null>;
+  message: ColumnType<string | null, string | null | undefined, string | null>;
+  send_on: CalendarDate;
+  mail: "none" | "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  mail_key: ColumnType<string | null, string | null | undefined, string | null>;
+  mail_attempts: ColumnType<number, number | undefined, number>;
+  mail_next_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  mail_claimed_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  mail_action_id: ColumnType<string | null, string | null | undefined, string | null>;
+  mail_error: ColumnType<string | null, string | null | undefined, string | null>;
+  sent_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreGiftCardCodeTable {
+  code_hash: string;
+  gift_card_id: string;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  stopped_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
 export interface CoreOrderCheckoutTable {
   provider: string;
   ref: string;
@@ -2805,6 +2879,7 @@ export interface CoreOrderCheckoutTable {
   kind: "full" | "deposit" | "balance" | "part";
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   tax_lines: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  credit: ColumnType<number, number | undefined, number>;
 }
 
 export interface CoreOrderDeliveryTable {
@@ -5097,6 +5172,11 @@ export interface PostgresCoreDatabase {
   core_notifications: CoreNotificationsTable;
   core_order: CoreOrderTable;
   core_order_adjustment: CoreOrderAdjustmentTable;
+  core_gift_card: CoreGiftCardTable;
+  core_gift_card_code: CoreGiftCardCodeTable;
+  core_stored_value: CoreStoredValueTable;
+  core_stored_value_entry: CoreStoredValueEntryTable;
+  core_stored_value_lot: CoreStoredValueLotTable;
   core_order_checkout: CoreOrderCheckoutTable;
   core_order_delivery: CoreOrderDeliveryTable;
   core_order_grant: CoreOrderGrantTable;
