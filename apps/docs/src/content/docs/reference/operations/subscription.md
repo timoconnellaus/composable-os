@@ -787,6 +787,7 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `trialDays` | number or null | yes |   | The free days given; null: charged from the start |
 | `freeUntil` | string or null | yes |   | Free until this moment (a continuation offer taken), then charged; else null |
 | `noTrial` | `"sign_in"`, `"used"`, `"permission"`, `"held"`, `"unconfirmed"`, `"continuation"` or null | yes |   | Why the plan's trial was not given: sign_in (a guest: only a signed-in customer gets a trial), used (one trial per person per plan, had already), permission (staff without subscriptions:manage), held (another page with the trial is open for this person), unconfirmed (the payment provider could not say whether an earlier page was completed; try again later for the trial), continuation (this person has an open continuation offer on this plan, or a subscription from one still running: no trial on top of it). Null otherwise |
+| `waits` | boolean | yes |   | Nothing is charged yet: a health answer has to be read, or a doctor's letter, before they can train, and the first payment starts then |
 | `expiresAt` | string or null | yes |   |   |
 
 ## subscription.unpause

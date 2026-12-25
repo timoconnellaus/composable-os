@@ -697,6 +697,10 @@ What erasing a Person would do to their agreements, for the screen that confirms
 | `kept` | number | yes |   |   |
 | `until` | string or null | yes |   | When the purge deletes them; null: nothing is purged |
 | `healthAnswers` | number | yes |   | Health forms whose answers are deleted at once |
+| `healthKept` | object or null | yes |   | Kept because staff decided by them whether this person could train: evidence for the business, deleted on that day. Null: nothing is |
+| `healthKept.answers` | number | yes |   | Health forms whose answers are kept, without their name |
+| `healthKept.letters` | number | yes |   | Doctors' letters kept |
+| `healthKept.until` | string | yes |   |   |
 | `buyerDeleted` | number | yes |   | A buyer's acceptances on an unpaid order or unconfirmed checkout: deleted |
 
 ## agreement.get
@@ -970,7 +974,7 @@ List the business's agreement documents (terms, waivers, health forms, a parent'
 
 ## agreement.listHealthNotes
 
-For a list a pack declares (healthNotes on its object: a class's bookings): the host reads the People on the records of that list's own record (value, the class) and says which answered yes on their current health form (a mark only). Pack code inside a tool a person called themselves only; every call is audited. Read-only.
+For a list a pack declares (healthNotes on its object: a class's bookings): the host reads the People on the records of that list's own record (value, the class) and says which answered yes on their current health form (a mark only), with the line staff who read health answers wrote for the rest when there is one, never an answer. Pack code inside a tool a person called themselves only; every call is audited. Read-only.
 
 |  |  |
 | --- | --- |
@@ -994,6 +998,7 @@ For a list a pack declares (healthNotes on its object: a class's bookings): the 
 | `notes` | array of object | yes |   |   |
 | `notes[].personId` | string | yes |   |   |
 | `notes[].healthNote` | boolean | yes |   |   |
+| `notes[].line` | string or null | yes |   | What other staff are told, such as "No jumping until 1 May"; null: nothing |
 
 ## agreement.mergePlan
 

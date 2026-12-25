@@ -39,6 +39,7 @@ import { HEALTH_DOES } from "../health/types.ts";
 import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { inProductWords } from "../product.ts";
 import { jsonList } from "../records/common.ts";
 import { loadTimezone } from "../settings.ts";
 import { startWaitingFor, sweepHealthWaits } from "../subscriptions/health-wait.ts";
@@ -216,7 +217,7 @@ export const healthQuestionsGet = defineOperation({
       })),
       choices,
       ready: READY_QUESTIONS.map(({ suggests, ...q }) => ({
-        ...q,
+        ...inProductWords(q),
         does: suggests.does,
         days: suggests.days ?? null,
       })),
@@ -690,7 +691,7 @@ export const healthDecide = defineOperation({
   name: "health.decide",
   description:
     "Say what comes of a health form or a letter: `ok` (they can train), `limits` (they can train, " +
-    'with a line coaches and the person read, such as "No jumping until 1 May") or `more` (not ' +
+    'with a line other staff and the person read, such as "No jumping until 1 May") or `more` (not ' +
     "yet: what you still need, in words the person reads). OK lifts the hold at once, starts a " +
     "first payment that waited, and tells them by email that their form was read, never what was " +
     "said. `goodUntil`: held again from that day unless it is read again; a letter's is 12 months " +
@@ -710,7 +711,7 @@ export const healthDecide = defineOperation({
       .min(1)
       .max(140)
       .optional()
-      .describe("With `limits`: what coaches read beside their name. The person reads it too"),
+      .describe("With `limits`: what other staff read beside their name. The person reads it too"),
     ask: z.string().trim().min(1).max(500).optional().describe("With `more`: what you need"),
     wants: z
       .enum(["letter", "words"])
@@ -739,10 +740,14 @@ export const healthDecide = defineOperation({
       });
     }
     if (input.what === "limits" && !input.coachLine) {
-      throw new ValidationError("Say what coaches should know", { field: "coachLine" });
+      throw new ValidationError(inProductWords("Say what {term:staffmembers} should know"), {
+        field: "coachLine",
+      });
     }
     if (input.what !== "limits" && input.coachLine) {
-      throw new ValidationError("A line for coaches goes with limits", { field: "coachLine" });
+      throw new ValidationError(inProductWords("A line for {term:staffmembers} goes with limits"), {
+        field: "coachLine",
+      });
     }
     if (input.what === "more" && !(input.ask && input.wants)) {
       throw new ValidationError("Say what you need from them", { field: "ask" });

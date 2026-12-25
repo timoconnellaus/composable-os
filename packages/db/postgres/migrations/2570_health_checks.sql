@@ -1,7 +1,9 @@
 -- Stage 177 (ADRs 2370 to 2373): a yes on a health question can hold bookings and the door until a
 -- person on the staff has read it, or until a doctor's letter is read. Adds only, but for one rule
 -- of core_member_file that is made looser. Nothing holds anybody until a business turns it on
--- (`health_holds` in core_settings).
+-- (`health_holds` in core_settings). Marked breaking all the same (stage 70): a release before this
+-- one would let a person book whom a health check holds, so a rollback must not cross it.
+-- cos: breaking
 --
 -- 1. `core_health_question`: what a yes does, question by question. Beside the document, not in its
 --    versions: what was agreed to never changes, and what the business does with it may.

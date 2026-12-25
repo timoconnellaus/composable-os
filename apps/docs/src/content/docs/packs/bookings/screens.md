@@ -37,7 +37,7 @@ Web. The member's check-in code on the gym's website, for a member at the door w
 
 Web. A class's list, for its coach and the desk (stage 31a step 7; stage 96 step 7): who is booked and who waits, drawn by the generated ClassListView. [The block](/reference/blocks/bookings-class-list/).
 
-<img class="cos-screen" src="/screens/bookings-class-list.png" alt="bookings-class-list, drawn with dummy data" width="390" height="551" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-class-list.png" alt="bookings-class-list, drawn with dummy data" width="390" height="539" loading="lazy" decoding="async" />
 
 ### bookings-coach-day
 

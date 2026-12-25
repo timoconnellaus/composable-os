@@ -948,7 +948,7 @@ Whether you, a signed-in customer, may come in right now, and if not the first r
 | `reason` | object or null | yes |   |   |
 | `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
 | `reason.words` | string | yes |   |   |
-| `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"` | yes |   |   |
+| `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"`, `"health"` | yes |   |   |
 | `reason.from` | string or null | yes |   |   |
 | `reason.documentIds` | array of string | yes |   | For sign: what to sign, by document |
 | `at` | string | yes |   |   |
@@ -989,9 +989,111 @@ The door code, as a signed-in customer who may come in right now; otherwise the 
 | `reason` | object or null | yes |   |   |
 | `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
 | `reason.words` | string | yes |   |   |
-| `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"` | yes |   |   |
+| `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"`, `"health"` | yes |   |   |
 | `reason.from` | string or null | yes |   |   |
 | `reason.documentIds` | array of string | yes |   | For sign: what to sign, by document |
+
+## me.health
+
+Your health, as a signed-in customer, and each child's linked to you: what staff need before they can train (a doctor's letter, how they are now, or only time), what was sent, who reads it, and once it is read, until when they are OK to train and the one line other staff see. Also whether a first payment waits until they can train. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `on` | boolean | yes |   |   |
+| `readers` | array of string | yes |   | First names of the staff who read answers and letters |
+| `letterWords` | string | yes |   | What a doctor's letter should say |
+| `people` | array of object | yes |   |   |
+| `people[].personId` | string | yes |   |   |
+| `people[].firstName` | string or null | yes |   | A child's; null for yourself |
+| `people[].parentAnswers` | boolean | yes |   | Yours, and a parent or guardian answers for you |
+| `people[].paymentWaits` | boolean | yes |   | The first payment starts when they can train |
+| `people[].checks` | array of object | yes |   |   |
+| `people[].checks[].id` | string | yes |   |   |
+| `people[].checks[].source` | `"form"`, `"hurt"` | yes |   | Their health form, or something that happened here |
+| `people[].checks[].wants` | `"letter"`, `"words"`, `"staff"`, `"days"` or null | yes |   | letter: a doctor's letter; words: how they are now; staff: wait, we are reading it; days: time off; null: nothing, they are OK to train |
+| `people[].checks[].held` | boolean | yes |   | They can't book what it holds now |
+| `people[].checks[].things` | array of string | yes |   | What it holds, by name; empty: everything |
+| `people[].checks[].asked` | string or null | yes |   | What staff asked for, in their words |
+| `people[].checks[].sentAt` | string or null | yes |   | When the last thing was sent that staff have not read |
+| `people[].checks[].until` | string or null | yes |   | Time off: when it is over |
+| `people[].checks[].goodUntil` | string or null | yes |   | OK to train until then; we remind you before |
+| `people[].checks[].coachLine` | string or null | yes |   | What other staff are told, and only that |
+| `people[].checks[].canSend` | boolean | yes |   |   |
+| `people[].checks[].sent` | array of object | yes |   | What you sent, the newest first |
+| `people[].checks[].sent[].id` | string | yes |   |   |
+| `people[].checks[].sent[].fileId` | string or null | yes |   |   |
+| `people[].checks[].sent[].type` | `"image/jpeg"`, `"application/pdf"` or null | yes |   |   |
+| `people[].checks[].sent[].words` | string or null | yes |   |   |
+| `people[].checks[].sent[].sentAt` | string | yes |   |   |
+
+## me.health.letterForm
+
+What to take to the doctor: a page with your name (or your child's), the business's, what the letter should say, and boxes for the doctor to fill in. It says nothing of what was answered. The host draws it as a PDF (`/api/v1/health/letter-form/<check>.pdf`). Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `checkId` | string | yes | min length 1, max length 64 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `filename` | string | yes |   |   |
+| `form` | object | yes |   |   |
+| `form.business` | string | yes |   |   |
+| `form.name` | string | yes |   |   |
+| `form.says` | string | yes |   |   |
+
+## me.health.send
+
+Send what staff need before you, or a child linked to you, can train: a doctor's letter (the id of a private file just added with photo.upload, a photo or a PDF), or how you are now in your own words. Only the staff who read health answers see it. Once sent, a letter stays. Bookings open when they have read it.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `checkId` | string | yes | min length 1, max length 64 | Which one, from me.health (hck_…) |
+| `file` | string (starts_with) |   | max length 64, pattern `^mfl_.*` | The letter (mfl_…) |
+| `words` | string |   | min length 1, max length 1000 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `sentAt` | string | yes |   |   |
 
 ## me.may
 
@@ -1021,8 +1123,9 @@ Whether you may book and come in right now, as a signed-in customer, or a child 
 | `limited` | boolean | yes |   | They can book only some things, or only at some hours |
 | `message` | string or null | yes |   | What stops them from booking, in a sentence; null when nothing does |
 | `doorMessage` | string or null | yes |   | What stops them from coming in, in a sentence |
-| `steps` | array of `"message"`, `"pay"` | yes |   | What to do about it |
+| `steps` | array of `"message"`, `"pay"`, `"letter"`, `"tell"`, `"read"`, `"rest"` | yes |   | What to do about it |
 | `limitMessage` | string or null | yes |   | Said of what a limit keeps from them |
+| `someMessage` | string or null | yes |   | Said of what a health answer keeps from them, when it is only some things |
 
 ## me.phone.check
 

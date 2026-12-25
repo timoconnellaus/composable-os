@@ -12,7 +12,6 @@
     "native-app",
     "native-base",
     "native-get-in",
-    "native-health",
     "native-opening-hours"
   ],
   "packages": {

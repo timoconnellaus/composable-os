@@ -12643,7 +12643,7 @@
     },
     {
       "name": "agreement.listHealthNotes",
-      "description": "For a list a pack declares (healthNotes on its object: a class's bookings): the host reads the People on the records of that list's own record (value, the class) and says which answered yes on their current health form (a mark only), with the line staff who read health answers wrote for coaches when there is one, never an answer. Pack code inside a tool a person called themselves only; every call is audited. Read-only.",
+      "description": "For a list a pack declares (healthNotes on its object: a class's bookings): the host reads the People on the records of that list's own record (value, the class) and says which answered yes on their current health form (a mark only), with the line staff who read health answers wrote for the rest when there is one, never an answer. Pack code inside a tool a person called themselves only; every call is audited. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -12685,7 +12685,7 @@
                   "type": "boolean"
                 },
                 "line": {
-                  "description": "What coaches are told, such as \"No jumping until 1 May\"; null: nothing",
+                  "description": "What other staff are told, such as \"No jumping until 1 May\"; null: nothing",
                   "type": [
                     "string",
                     "null"
@@ -53030,7 +53030,7 @@
     },
     {
       "name": "health.decide",
-      "description": "Say what comes of a health form or a letter: `ok` (they can train), `limits` (they can train, with a line coaches and the person read, such as \"No jumping until 1 May\") or `more` (not yet: what you still need, in words the person reads). OK lifts the hold at once, starts a first payment that waited, and tells them by email that their form was read, never what was said. `goodUntil`: held again from that day unless it is read again; a letter's is 12 months unless you say. A person on the staff with agreements:health only. Kept, and audited without the words.",
+      "description": "Say what comes of a health form or a letter: `ok` (they can train), `limits` (they can train, with a line other staff and the person read, such as \"No jumping until 1 May\") or `more` (not yet: what you still need, in words the person reads). OK lifts the hold at once, starts a first payment that waited, and tells them by email that their form was read, never what was said. `goodUntil`: held again from that day unless it is read again; a letter's is 12 months unless you say. A person on the staff with agreements:health only. Kept, and audited without the words.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -53072,7 +53072,7 @@
             ]
           },
           "coachLine": {
-            "description": "With `limits`: what coaches read beside their name. The person reads it too",
+            "description": "With `limits`: what other staff read beside their name. The person reads it too",
             "type": "string",
             "minLength": 1,
             "maxLength": 140
@@ -53866,7 +53866,7 @@
     },
     {
       "name": "health.settings.set",
-      "description": "Change the health settings; what is left out stays. Turning it on needs `lawyerLooked`: what a business may turn someone away for, what it must offer instead and how long answers are kept is the law's to say. Turned off, nobody is held by a health answer. How long things are kept applies to whoever is erased from now on. Admins only, and only a human can call it.",
+      "description": "Change the health settings; what is left out stays. Ask a lawyer before turning it on: what a business may turn someone away for, what it must offer instead and how long answers are kept is the law's to say. Turned off, nobody is held by a health answer. How long things are kept applies to whoever is erased from now on. Admins only, and only a human can call it.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -53907,10 +53907,6 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 300
-          },
-          "lawyerLooked": {
-            "description": "A lawyer has looked at it",
-            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -139842,6 +139838,13 @@
                     "null"
                   ]
                 },
+                "healthLine": {
+                  "description": "What the staff who read health answers wrote for a staff member (stage 177), such as \"No jumping until 1 May\". Null when there is none or it is not shown.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "onHold": {
                   "description": "They are on hold: a mark only, never why. Null when not shown.",
                   "type": [
@@ -139871,6 +139874,7 @@
                 "promotedAt",
                 "cancelBy",
                 "healthNote",
+                "healthLine",
                 "onHold",
                 "passedOver",
                 "online"
@@ -148340,6 +148344,13 @@
                     "null"
                   ]
                 },
+                "healthLine": {
+                  "description": "What the staff who read health answers wrote for a staff member (stage 177), such as \"No jumping until 1 May\". Null when there is none or it is not shown.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "online": {
                   "type": "boolean",
                   "description": "They join online, and take no place in the room"
@@ -148360,6 +148371,7 @@
                 "markedBy",
                 "promotedAt",
                 "healthNote",
+                "healthLine",
                 "online",
                 "onHold"
               ],

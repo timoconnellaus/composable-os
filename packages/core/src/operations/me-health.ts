@@ -56,7 +56,7 @@ const checkOut = z.object({
   sentAt: z.string().nullable().describe("When the last thing was sent that staff have not read"),
   until: z.string().nullable().describe("Time off: when it is over"),
   goodUntil: z.string().nullable().describe("OK to train until then; we remind you before"),
-  coachLine: z.string().nullable().describe("What your coaches are told, and only that"),
+  coachLine: z.string().nullable().describe("What other staff are told, and only that"),
   canSend: z.boolean(),
   sent: z
     .array(
@@ -76,7 +76,7 @@ export const meHealth = defineOperation({
   description:
     "Your health, as a signed-in customer, and each child's linked to you: what staff need before " +
     "they can train (a doctor's letter, how they are now, or only time), what was sent, who reads " +
-    "it, and once it is read, until when they are OK to train and the one line coaches see. Also " +
+    "it, and once it is read, until when they are OK to train and the one line other staff see. Also " +
     "whether a first payment waits until they can train. Read-only.",
   input: z.object({}),
   output: z.object({

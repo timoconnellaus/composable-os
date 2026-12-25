@@ -2,6 +2,7 @@
 // 2372): what they sent and answered on the left, "Can Sam train?" on the right. Agreed drawing:
 // .kim/mockups/gym/health-holds/index.html, #letter-4. Only for staff who read health answers: the
 // host refuses anyone else, and keeps every opening.
+import { say } from "@composable-os/client";
 import type { CoreInput, CoreOutput } from "@composable-os/core";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
@@ -387,7 +388,7 @@ function DecisionForm({
             {problem === "until" ? <FieldError>Choose the day</FieldError> : null}
           </div>
           <Field need="optional" className="gap-2">
-            <FieldLabel htmlFor="health-coaches">For the coaches</FieldLabel>
+            <FieldLabel htmlFor="health-coaches">{say("For the {term:staffmembers}")}</FieldLabel>
             <Textarea
               id="health-coaches"
               maxLength={140}

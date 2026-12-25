@@ -36,8 +36,9 @@ export const READY_QUESTIONS: readonly ReadyQuestion[] = [
   },
   {
     key: "medicine",
-    text: "Do you take any medicine a coach should know about, like an inhaler?",
-    childText: "Does {name} take any medicine a coach should know about, like an inhaler?",
+    text: "Do you take any medicine a {term:staffmember} should know about, like an inhaler?",
+    childText:
+      "Does {name} take any medicine a {term:staffmember} should know about, like an inhaler?",
     noteOnYes: true,
     suggests: { does: "tell" },
   },

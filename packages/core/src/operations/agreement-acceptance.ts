@@ -1139,7 +1139,7 @@ export const agreementListHealthNotes = defineOperation({
     "For a list a pack declares (healthNotes on its object: a class's bookings): the host reads " +
     "the People on the records of that list's own record (value, the class) and says which " +
     "answered yes on their current health form (a mark only), with the line staff who read " +
-    "health answers wrote for coaches when there is one, never an answer. Pack code inside a " +
+    "health answers wrote for the rest when there is one, never an answer. Pack code inside a " +
     "tool a person called themselves only; every call is audited. Read-only.",
   input: z.object({
     // Not `object`: a pack role's today limits read that key as a record operation's (ADR 0553);
@@ -1159,7 +1159,7 @@ export const agreementListHealthNotes = defineOperation({
         line: z
           .string()
           .nullable()
-          .describe('What coaches are told, such as "No jumping until 1 May"; null: nothing'),
+          .describe('What other staff are told, such as "No jumping until 1 May"; null: nothing'),
       }),
     ),
   }),

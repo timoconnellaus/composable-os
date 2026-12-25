@@ -54,7 +54,7 @@ export interface ClassListViewProps {
 
 function HealthNoteBadge() {
   return (
-    <Badge variant="secondary" data-testid="health-note">
+    <Badge variant="secondary" data-cos="part:booking.healthNote">
       {t("gym.bookings.healthNote")}
     </Badge>
   );

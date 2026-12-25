@@ -3340,7 +3340,7 @@ const healthLine = z
   .string()
   .nullable()
   .describe(
-    "What the staff who read health answers wrote for a coach (stage 177), such as " +
+    "What the staff who read health answers wrote for a staff member (stage 177), such as " +
       '"No jumping until 1 May". Null when there is none or it is not shown.',
   );
 

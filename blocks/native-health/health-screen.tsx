@@ -15,6 +15,7 @@ import {
   healthWords,
   type PhotoUpload,
   readersLine,
+  say,
 } from "@composable-os/client";
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
@@ -186,7 +187,7 @@ function Check({
       ) : null}
       {check.coachLine ? (
         <List>
-          <Row title="What we told your coaches" detail={check.coachLine} />
+          <Row title={say("What we told your {term:staffmembers}")} detail={check.coachLine} />
         </List>
       ) : null}
       {check.wants === "words" && asking ? (

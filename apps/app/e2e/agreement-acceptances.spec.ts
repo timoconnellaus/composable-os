@@ -16,6 +16,7 @@ import {
   openIntegrations,
   sentMail,
 } from "./integration-helpers.ts";
+import { byName } from "./names.ts";
 
 async function op<T>(
   request: APIRequestContext,
@@ -357,7 +358,7 @@ test("staff with the health permission read a health yes; a coach sees only the 
     `/blocks?block=bookings-class-list&component=ClassList&props=${encodeURIComponent(JSON.stringify({ classId: klass.id }))}`,
   );
   const list = screen.getByRole("region", { name: "Class list" });
-  await expect(list.getByTestId("health-note")).toBeVisible();
+  await expect(byName(list, "part:booking.healthNote")).toBeVisible();
   await expect(list).not.toContainText(note);
   // And the answers themselves are refused to the coach.
   const refused = await op<{ code: string }>(
@@ -387,7 +388,7 @@ test("a yes holds a member until staff read their doctor's letter (stage 177)", 
 
   // Off to start, under the warning; an admin turns it on and says what a yes does.
   await open(page, "/settings/health");
-  await expect(page.getByTestId("health-lawyer")).toContainText("Have a lawyer look");
+  await expect(byName(page, "part:settings.health.lawyer")).toContainText("Have a lawyer look");
   await page.getByRole("button", { name: "Turn on" }).click();
   await expect(page.getByRole("button", { name: "Turn off" })).toBeVisible();
   await page.getByRole("combobox", { name: `If they say yes to: ${question}` }).click();
@@ -425,7 +426,7 @@ test("a yes holds a member until staff read their doctor's letter (stage 177)", 
 
   // Today says there is a letter to read, and nothing of it; its page has the letter and answers.
   await open(page, "/");
-  const row = page.getByTestId("health-waiting").locator("li", { hasText: member.given });
+  const row = byName(page, "part:today.health").locator("li", { hasText: member.given });
   await expect(row).toContainText("sent a doctor's letter");
   await expect(row).not.toContainText(note);
   await row.getByRole("link").click();
@@ -440,6 +441,6 @@ test("a yes holds a member until staff read their doctor's letter (stage 177)", 
 
   expect((await may()).items[0]).toMatchObject({ book: true, comeIn: true });
   await open(page, `/people/${member.id}?tab=agreements`);
-  await expect(page.getByTestId("person-health")).toContainText("No jumping until 1 May");
+  await expect(byName(page, "part:person.health")).toContainText("No jumping until 1 May");
   await client.close();
 });

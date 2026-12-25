@@ -252,6 +252,12 @@
 - [Getting in: operations](https://docs.composableos.dev/capabilities/getting-in/operations/)
 - [Getting in: permissions](https://docs.composableos.dev/capabilities/getting-in/permissions/)
 - [Getting in: screens](https://docs.composableos.dev/capabilities/getting-in/screens/)
+- [Health answers that hold: behaviours](https://docs.composableos.dev/capabilities/health-holds/behaviours/)
+- [Health answers that hold: decisions](https://docs.composableos.dev/capabilities/health-holds/decisions/)
+- [Health answers that hold](https://docs.composableos.dev/capabilities/health-holds/): What a yes on a health question does, a doctor's letter sent from the app, and staff saying somebody can train.
+- [Health answers that hold: operations](https://docs.composableos.dev/capabilities/health-holds/operations/)
+- [Health answers that hold: permissions](https://docs.composableos.dev/capabilities/health-holds/permissions/)
+- [Health answers that hold: screens](https://docs.composableos.dev/capabilities/health-holds/screens/)
 - [Capabilities](https://docs.composableos.dev/capabilities/)
 - [Invoices: behaviours](https://docs.composableos.dev/capabilities/invoices/behaviours/)
 - [Invoices: decisions](https://docs.composableos.dev/capabilities/invoices/decisions/)
@@ -411,6 +417,7 @@
 - [native-birth-date](https://docs.composableos.dev/reference/blocks/native-birth-date/): A date of birth asked for in place, for the mobile app (stage 144, ADR 2041; agreed mock-up: .kim/mockups/gym/ages/member.html): the whole phone, when the host refused a booking for want of one (`birth_date_needed`).
 - [native-calendar](https://docs.composableos.dev/reference/blocks/native-calendar/): The Calendar tab (stage 142, ADR 2020): everything booked for the member and the children they act for, whichever pack it is: a month to press a day of, and the list under it by day.
 - [native-get-in](https://docs.composableos.dev/reference/blocks/native-get-in/): Get in, for a customer's phone app (stage 169, ADR 2291): the small button across from a tab's title (the shell's `headerRight`), which opens the door code or says why the door won't open yet.
+- [native-health](https://docs.composableos.dev/reference/blocks/native-health/): Your health (stage 177, ADR 2372), in a member's phone app: what staff need before they, or their child, can train, sent from here, and once it is read, until when they are OK to train and the one line their coaches see.
 - [native-my-agreements](https://docs.composableos.dev/reference/blocks/native-my-agreements/): My agreements (stage 44 step 5), for the mobile app: what the signed-in member and each child linked to them has agreed to (the document, the version, when, how and by whom), what is due (with a notice when a document changed), the signed PDF, and a health form's answers to update.
 - [native-note-composer](https://docs.composableos.dev/reference/blocks/native-note-composer/): The note composer (stage 56 step 2), for the staff app: a coach writes a note about a Person (and, beside them, the class it was in): picks a kind, fills the kind's template (or writes the note, for a kind with none) and picks who reads it from the levels the host lists for that kind.
 - [native-opening-hours](https://docs.composableos.dev/reference/blocks/native-opening-hours/): Opening hours for a customer's phone app (stage 145, ADR 2050): whether the business is open now and whether someone is on, the usual week, each room that keeps hours of its own, and the special days coming up.
@@ -645,6 +652,7 @@
 - [followUp.* operations](https://docs.composableos.dev/reference/operations/followup/): The core operations named followUp.*
 - [giftCard.* operations](https://docs.composableos.dev/reference/operations/giftcard/): The core operations named giftCard.*
 - [handover.* operations](https://docs.composableos.dev/reference/operations/handover/): The core operations named handover.*
+- [health.* operations](https://docs.composableos.dev/reference/operations/health/): The core operations named health.*
 - [import.* operations](https://docs.composableos.dev/reference/operations/import/): The core operations named import.*
 - [inbox.* operations](https://docs.composableos.dev/reference/operations/inbox/): The core operations named inbox.*
 - [Core operations](https://docs.composableos.dev/reference/operations/)

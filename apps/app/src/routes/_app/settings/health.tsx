@@ -6,6 +6,7 @@
 // It is off until an admin turns it on, and the page says first to have a lawyer look: what a
 // business may turn someone away for, what it must offer instead and how long answers are kept are
 // the law's to say. That warning stays on the page once it is on.
+import { say } from "@composable-os/client";
 import type { CoreInput, CoreOutput } from "@composable-os/core";
 import { Alert, AlertDescription, AlertTitle } from "@composable-os/ui/components/alert";
 import {
@@ -141,7 +142,7 @@ function OnOff({ settings, change, locked, isAdmin }: PartProps & { isAdmin: boo
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <Alert variant="warning" data-testid="health-lawyer">
+        <Alert variant="warning" data-cos="part:settings.health.lawyer">
           <TriangleAlertIcon />
           <AlertTitle className="line-clamp-none">
             Have a lawyer look before you use this
@@ -452,11 +453,13 @@ function Readers({ settings, isAdmin }: { settings: Settings; isAdmin: boolean }
       <CardHeader>
         <CardTitle>Who can see health answers</CardTitle>
         <CardDescription>
-          They read every answer and letter. Coaches see only the note you write for them.
+          {say(
+            "They read every answer and letter. Other {term:staffmembers} see only the note you write for them.",
+          )}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <ul className="divide-y" data-testid="health-readers">
+        <ul className="divide-y" data-cos="part:settings.health.readers">
           {settings.readers.map((reader) => (
             <li key={reader.id} className="flex min-h-11 items-center gap-3 py-2">
               <div className="grid min-w-0 flex-1 text-sm">
@@ -532,7 +535,7 @@ function OpenedLately() {
     return <p className="text-sm text-muted-foreground">Nobody has opened one in 90 days.</p>;
   }
   return (
-    <ul className="divide-y" data-testid="health-opened">
+    <ul className="divide-y" data-cos="part:settings.health.opened">
       {opened.data.items.map((item, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: lines of a list that is only read.
         <li key={i} className="grid gap-0.5 py-2 text-sm">

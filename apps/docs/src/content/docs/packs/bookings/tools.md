@@ -806,6 +806,7 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `bookings[].promotedAt` | string or null | yes |   | When they were moved in from the waitlist |
 | `bookings[].cancelBy` | string or null | yes |   | While booked: until when a cancel is in time and gives the use back (ISO 8601), as the host says (as on mine); null once a cancel would be late, or when not booked |
 | `bookings[].healthNote` | boolean or null | yes |   | A yes on their current health form: a mark only (staff who may read health answers open it from the Person page). Null when not shown. |
+| `bookings[].healthLine` | string or null | yes |   | What the staff who read health answers wrote for a staff member (stage 177), such as "No jumping until 1 May". Null when there is none or it is not shown. |
 | `bookings[].onHold` | boolean or null | yes |   | They are on hold: a mark only, never why. Null when not shown. |
 | `bookings[].passedOver` | string or null | yes |   | While waiting: why a free place could not be theirs (what they hold) |
 | `bookings[].online` | boolean | yes |   | They join online, and take no place in the room |
@@ -874,6 +875,7 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `bookings[].markedBy` | string or null | yes |   | The name of who marked it |
 | `bookings[].promotedAt` | string or null | yes |   | When they were moved in from the waitlist |
 | `bookings[].healthNote` | boolean or null | yes |   | A yes on their current health form: a mark only (staff who may read health answers open it from the Person page). Null when not shown. |
+| `bookings[].healthLine` | string or null | yes |   | What the staff who read health answers wrote for a staff member (stage 177), such as "No jumping until 1 May". Null when there is none or it is not shown. |
 | `bookings[].online` | boolean | yes |   | They join online, and take no place in the room |
 | `bookings[].onHold` | boolean or null | yes |   | They are on hold: a mark only, never why. Null when not shown. |
 

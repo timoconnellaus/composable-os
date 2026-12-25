@@ -1,6 +1,7 @@
 // A person's health checks on their page (stage 177), for the people who read health answers: what
 // each waits for or until when they are OK to train, and the way to it. Its answers and letters are
 // on the check's own page, where opening them is kept.
+import { say } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
@@ -41,7 +42,7 @@ export function PersonHealth({ personId }: { personId: string }) {
   if (list.isError) return <FieldError>{errorMessage(list.error)}</FieldError>;
   if (!list.data?.items.length) return null;
   return (
-    <Card data-testid="person-health">
+    <Card data-cos="part:person.health">
       <CardHeader>
         <CardTitle>Health</CardTitle>
       </CardHeader>
@@ -52,7 +53,9 @@ export function PersonHealth({ personId }: { personId: string }) {
               <div className="grid min-w-0 flex-1 gap-0.5">
                 <p className="text-sm font-medium">{checkWords(check, zone)}</p>
                 {check.coachLine ? (
-                  <p className="text-sm text-muted-foreground">{`Coaches read: ${check.coachLine}`}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {say("What {term:staffmembers} read: {line}", { line: check.coachLine })}
+                  </p>
                 ) : null}
               </div>
               <Button asChild variant="outline" size="sm" className="max-md:h-11">

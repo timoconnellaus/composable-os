@@ -39,7 +39,7 @@ export function heldWords(item: Pick<Item, "held" | "everything" | "name">): str
 export function HealthWaiting({ items }: { items: Item[] }) {
   if (!items.length) return null;
   return (
-    <ul className="divide-y rounded-lg border bg-card" data-testid="health-waiting">
+    <ul className="divide-y rounded-lg border bg-card" data-cos="part:today.health">
       {items.map((item) => {
         const late = item.since !== null && Date.now() - Date.parse(item.since) > DAY_MS;
         return (
