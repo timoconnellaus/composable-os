@@ -78,8 +78,12 @@ const OPENED = [
   // Stage 31a step 6 (ADR 0540): the caller's own family links.
   "me.family",
   "me.get",
+  // Stage 148 (ADR 2080): alerts on the phone the caller's own app is on.
+  "me.phone.alerts",
   // Stage 30 step 3 (ADR 0673): checking one of the caller's own numbers by code.
   "me.phone.check",
+  "me.phone.register",
+  "me.phone.remove",
   "me.phone.startCheck",
   "me.pin.clear",
   "me.pin.set",
@@ -133,7 +137,10 @@ describe("what this step opens", () => {
           "me.documents.list",
           "me.email.change",
           "me.email.confirm",
+          "me.phone.alerts",
           "me.phone.check",
+          "me.phone.register",
+          "me.phone.remove",
           "me.phone.startCheck",
           "me.pin.clear",
           "me.pin.set",

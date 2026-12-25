@@ -69626,7 +69626,7 @@
     },
     {
       "name": "notification.preferences",
-      "description": "Your notification preferences: for each notification type, whether it also reaches you by email or Slack DM (in-app is always on), whether you get the daily digest in the app (digestInApp, on by default) and by email (digest), and which channels an admin has set up. Read-only.",
+      "description": "Your notification preferences: for each notification type, whether it also reaches you by email, Slack DM or an alert on your phone (in-app is always on), whether you get the daily digest in the app (digestInApp, on by default) and by email (digest), and which channels an admin has set up. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -69671,7 +69671,8 @@
                     "type": "string",
                     "enum": [
                       "email",
-                      "slack"
+                      "slack",
+                      "push"
                     ]
                   }
                 }
@@ -69699,11 +69700,15 @@
               },
               "slack": {
                 "type": "boolean"
+              },
+              "push": {
+                "type": "boolean"
               }
             },
             "required": [
               "email",
-              "slack"
+              "slack",
+              "push"
             ],
             "additionalProperties": false
           }
@@ -70171,7 +70176,7 @@
     },
     {
       "name": "notification.setPreferences",
-      "description": "Change your notification preferences: `channels` maps a notification type to the external channels it should also reach you on (`email`, `slack`; an empty list means in-app only; types you leave out keep their setting), `digest` turns the daily email digest on or off and `digestInApp` the daily digest in the app. Only your own preferences change.",
+      "description": "Change your notification preferences: `channels` maps a notification type to the external channels it should also reach you on (`email`, `slack`, `push` for your phone; an empty list means in-app only; types you leave out keep their setting), `digest` turns the daily email digest on or off and `digestInApp` the daily digest in the app. Only your own preferences change.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -70204,7 +70209,8 @@
                 "type": "string",
                 "enum": [
                   "email",
-                  "slack"
+                  "slack",
+                  "push"
                 ]
               }
             }
@@ -70252,7 +70258,8 @@
                     "type": "string",
                     "enum": [
                       "email",
-                      "slack"
+                      "slack",
+                      "push"
                     ]
                   }
                 }
@@ -70280,11 +70287,15 @@
               },
               "slack": {
                 "type": "boolean"
+              },
+              "push": {
+                "type": "boolean"
               }
             },
             "required": [
               "email",
-              "slack"
+              "slack",
+              "push"
             ],
             "additionalProperties": false
           }
@@ -87396,6 +87407,122 @@
       },
       "invalidates": [
         "personCode.list"
+      ]
+    },
+    {
+      "name": "phone.alerts",
+      "description": "Whether alerts on phones are set up here, and whether they can reach the phone this call was made from. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "The business has set up alerts on its app"
+          },
+          "registered": {
+            "type": "boolean",
+            "description": "Alerts can reach the phone this call was made from"
+          }
+        },
+        "required": [
+          "available",
+          "registered"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "phone.register",
+      "description": "Turns on your notifications for the phone your app is on. Called by the app itself, once you have allowed alerts. Which kinds reach your phone is in notification.setPreferences. Signing out turns them off for that phone.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android"
+            ]
+          },
+          "token": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 4096,
+            "pattern": "^[A-Za-z0-9_:-]+$",
+            "description": "The token the phone platform gave the app"
+          },
+          "appVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "platform",
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "registered": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "registered"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "phone.alerts"
+      ]
+    },
+    {
+      "name": "phone.remove",
+      "description": "Turns off your notifications for the phone your app is on. Your other phones keep theirs.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "removed"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "phone.alerts"
       ]
     },
     {
