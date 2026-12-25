@@ -738,57 +738,17 @@ function validateWhole(
     }
   }
 
-  // What the public may read (ADR 0438): fields of the object's own, and a condition on a
-  // state of the record or of one record of this extension it points to.
-  // What every signed-in customer may read (ADR 0447) has the same shape and the same checks.
-  const readDeclarations = Object.entries(m.objects).flatMap(([name, object]) =>
-    (["public", "signedIn"] as const).flatMap((key) => {
-      const declared = object[key];
-      return declared ? [{ name, object, key, p: declared }] : [];
-    }),
-  );
-  for (const { name, object, key, p } of readDeclarations) {
-    const path = `objects.${name}.${key}`;
-    // A publishable object with an author (ADR 0810) declares both: the author reads the working
-    // copy, the public the published version.
-    if (key === "public" && object.customer && !object.publishable) {
-      contract(path, "An object declares customer or public, not both");
-    }
-    if (key === "signedIn" && object.public) {
-      contract(
-        path,
-        "An object declares public or signedIn, not both: the public's is read by customers too",
-      );
-    }
-    if (new Set(p.read).size !== p.read.length)
-      contract(`${path}.read`, `${key}.read lists a field twice`);
-    for (const fieldName of p.read) {
-      const hostField =
-        key === "public" &&
-        object.publishable !== undefined &&
-        (fieldName === "publishedAt" || fieldName === "publishedVersion");
-      if (!object.fields[fieldName] && !hostField) {
-        contract(
-          `${path}.read`,
-          `${key}.read lists "${fieldName}", which is not a field of ${name}`,
-        );
-      }
-    }
-    if (key === "signedIn" && object.customer) {
-      // Shared records are read with the fields a customer reads of their own, and no other.
-      for (const fieldName of p.read) {
-        if (!object.customer.read.includes(fieldName)) {
-          contract(
-            `${path}.read`,
-            `signedIn.read lists "${fieldName}", which customer.read does not: a shared record shows no more than one's own`,
-          );
-        }
-      }
-    }
-    if (!p.when) continue;
+  // The conditions of a `when` (ADRs 0438, 0689 and 2072), declared at `path` under `key`.
+  function checkWhen(
+    name: string,
+    object: ExtensionManifest["objects"][string],
+    key: "public" | "signedIn" | "customer.guardians",
+    path: string,
+    declared: NonNullable<NonNullable<typeof object.signedIn>["when"]>,
+  ) {
     // One condition, or a list of them that must all hold (ADR 0689).
-    const list = Array.isArray(p.when);
-    whenConditions(p.when).forEach((when, i) => {
+    const list = Array.isArray(declared);
+    whenConditions(declared).forEach((when, i) => {
       const at = list ? `${path}.when.${i}` : `${path}.when`;
       let target = object;
       let targetName = name;
@@ -857,6 +817,68 @@ function validateWhole(
         }
       }
     });
+  }
+
+  // What the public may read (ADR 0438): fields of the object's own, and a condition on a
+  // state of the record or of one record of this extension it points to.
+  // What every signed-in customer may read (ADR 0447) has the same shape and the same checks.
+  const readDeclarations = Object.entries(m.objects).flatMap(([name, object]) =>
+    (["public", "signedIn"] as const).flatMap((key) => {
+      const declared = object[key];
+      return declared ? [{ name, object, key, p: declared }] : [];
+    }),
+  );
+  for (const { name, object, key, p } of readDeclarations) {
+    const path = `objects.${name}.${key}`;
+    // A publishable object with an author (ADR 0810) declares both: the author reads the working
+    // copy, the public the published version.
+    if (key === "public" && object.customer && !object.publishable) {
+      contract(path, "An object declares customer or public, not both");
+    }
+    if (key === "signedIn" && object.public) {
+      contract(
+        path,
+        "An object declares public or signedIn, not both: the public's is read by customers too",
+      );
+    }
+    if (new Set(p.read).size !== p.read.length)
+      contract(`${path}.read`, `${key}.read lists a field twice`);
+    for (const fieldName of p.read) {
+      const hostField =
+        key === "public" &&
+        object.publishable !== undefined &&
+        (fieldName === "publishedAt" || fieldName === "publishedVersion");
+      if (!object.fields[fieldName] && !hostField) {
+        contract(
+          `${path}.read`,
+          `${key}.read lists "${fieldName}", which is not a field of ${name}`,
+        );
+      }
+    }
+    if (key === "signedIn" && object.customer) {
+      // Shared records are read with the fields a customer reads of their own, and no other.
+      for (const fieldName of p.read) {
+        if (!object.customer.read.includes(fieldName)) {
+          contract(
+            `${path}.read`,
+            `signedIn.read lists "${fieldName}", which customer.read does not: a shared record shows no more than one's own`,
+          );
+        }
+      }
+    }
+    if (p.when) checkWhen(name, object, key, path, p.when);
+  }
+  for (const [name, object] of Object.entries(m.objects)) {
+    const guardians = object.customer?.guardians;
+    if (!guardians?.when) continue;
+    const path = `objects.${name}.customer.guardians`;
+    checkWhen(name, object, "customer.guardians", path, guardians.when);
+    if (guardians.write) {
+      contract(
+        `${path}.when`,
+        "guardians.when limits what a guardian reads: it is not declared with write",
+      );
+    }
   }
 
   // Versions (ADR 0446): the content a version keeps is fields of the object's own that a person

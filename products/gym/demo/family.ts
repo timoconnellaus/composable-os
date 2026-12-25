@@ -15,8 +15,8 @@ import { bornFor } from "./ages.ts";
 import { classRef, HISTORY_DAYS, type PlannedClass, type SeriesPlan } from "./timetable.ts";
 
 const PARENT = "family:priya";
-const LEO = "family:leo";
-const AVA = "family:ava";
+export const LEO = "family:leo";
+export const AVA = "family:ava";
 
 /** The juniors' class, on its own: the rest of the demo's members are adults. */
 const JUNIORS = {
@@ -95,8 +95,8 @@ export function familySteps(o: DemoOptions, classes: PlannedClass[]): DemoStep[]
     ),
   ];
 
-  // The three of them, joined up at the desk seven weeks ago.
-  const joined = at(-49, "09:00");
+  // The three of them, joined up at the desk when the demo's history begins.
+  const joined = began;
   for (const [key, givenName, age, email] of [
     [PARENT, "Priya", 38, "priya.nair@example.com"],
     [LEO, "Leo", 9, null],

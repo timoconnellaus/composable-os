@@ -538,6 +538,11 @@ export interface GuardiansDeclaration {
    * made it (the guardian, for a dependant's). Never a customer's or a tool's to set.
    */
   readonly madeBy?: string | undefined;
+  /**
+   * Which of a dependant's records their guardian reads (ADR 2072): the shape `signedIn.when` has.
+   * Never asked of a person's own records. Left out: every one. Not beside `write`.
+   */
+  readonly when?: PublicCondition | readonly PublicCondition[] | undefined;
 }
 
 /** One condition of a holder's `spendsOn` (the SDK's AllowanceCondition), validated. */

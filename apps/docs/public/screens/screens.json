@@ -51,7 +51,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "fbd243342b78bed1"
+    "fingerprint": "7cb08aaa7e931a50"
   },
   "bookings-native-one-to-ones": {
     "skin": "native",
@@ -364,6 +364,48 @@
     "width": 760,
     "height": 436,
     "fingerprint": "65e555be7d0766de"
+  },
+  "levels-class": {
+    "skin": "web",
+    "width": 1100,
+    "height": 808,
+    "fingerprint": "080c6a2be16e515c"
+  },
+  "levels-mine": {
+    "skin": "web",
+    "width": 640,
+    "height": 1034,
+    "fingerprint": "9004fad3e720979c"
+  },
+  "levels-native-mine": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "7be7f71229d00e7a"
+  },
+  "levels-parts": {
+    "skin": "web",
+    "width": 480,
+    "height": 741,
+    "fingerprint": "ff8a6d52fa37f174"
+  },
+  "levels-people": {
+    "skin": "web",
+    "width": 1024,
+    "height": 741,
+    "fingerprint": "a3ad02227c6df79e"
+  },
+  "levels-person": {
+    "skin": "web",
+    "width": 640,
+    "height": 873,
+    "fingerprint": "250ca5cf99b77b56"
+  },
+  "levels-setup": {
+    "skin": "web",
+    "width": 1100,
+    "height": 1097,
+    "fingerprint": "666cc21c21392fc5"
   },
   "memberships-mine": {
     "skin": "web",

@@ -179,7 +179,9 @@ interface FieldBase {
    * own declaration named here, `signedIn` or `customerVia`, of exactly the records it lets them
    * read (ADR 0402, amended 2026-12-22). The object's owner says which records; this field joins
    * the fields. Nothing when the object declares no such declaration. Never the public's. Only
-   * shipped extensions and an org's own may declare it.
+   * shipped extensions and an org's own may declare it. A part's field on the pack's own object
+   * takes it too, since the object's declaration cannot list a field that is there only while the
+   * part is on: the object must then have the declaration (amended 2026-12-25).
    */
   readWith?: readonly ("signedIn" | "customerVia")[];
 }
@@ -1593,9 +1595,12 @@ export interface CustomerSpec {
    * make records for a dependant (`my.create`'s `forPersonId`) and change the dependant's, with
    * the same `write` fields. `madeBy` names a relation to one person the host sets, on every
    * record a customer makes, to the Person who made it. Staff link guardians to dependants; the
-   * seam checks the link in every read and write. A reviewed change, as `customer` is.
+   * seam checks the link in every read and write. A reviewed change, as `customer` is. `when`
+   * (ADR 2072) limits which of a dependant's records their guardian reads, in the shape
+   * `signedIn.when` has (parents see a child's level only where the business says so); the
+   * person's own records are never limited by it, and it is not declared beside `write`.
    */
-  guardians?: { write?: boolean; madeBy?: string };
+  guardians?: { write?: boolean; madeBy?: string; when?: PublicSpec["when"] };
 }
 
 /** A tool shown as a button on a record page. */
@@ -2059,8 +2064,8 @@ export interface ScreenSpec {
    */
   uses?: readonly string[];
   /**
-   * A record screen: a tab on this object's record page (one of this pack's objects, `person` or
-   * `organisation`), given the record's id as the prop `as`. With `place` too, it is also listed
+   * A record screen: a tab on this object's record page (one of this pack's objects, one of a pack
+   * named in `uses` (ADR 2071), `person` or `organisation`), given the record's id as the prop `as`. With `place` too, it is also listed
    * in the menu, opened without a record: its block then chooses one itself.
    */
   record?: {

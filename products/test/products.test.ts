@@ -494,6 +494,7 @@ describe("the product check (stage 81 step 2)", () => {
         (list) =>
           `packs.bookings: set-up list ${list} has a place and the product neither holds nor leaves it`,
       ),
+      "packs.levels: set-up list levels.set has a place and the product neither holds nor leaves it",
     ]);
   });
 

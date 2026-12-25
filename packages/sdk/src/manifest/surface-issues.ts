@@ -18,7 +18,8 @@ import {
  * A shipped pack's screens (stage 47, ADR 0660), against its own manifest: each names a web block
  * of this pack and a component it exports (that both exist is the admin's build's check, which
  * fails on a missing one), and is gated by this pack's own tools, at least one of them for staff
- * only. A record screen is on one of this pack's objects or a base one. That only a shipped pack
+ * only. A record screen is on one of this pack's objects, one of a pack it
+ * `uses` (ADR 2071) or a base one. That only a shipped pack
  * declares screens is the host's check (`cos ext check` and install refuse a runtime one).
  */
 export function screenIssues(m: ExtensionManifest): { path: string; message: string }[] {
@@ -101,10 +102,12 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
       const { object, as } = screen.record;
       const local = object.startsWith(`${m.id}.`) ? object.slice(m.id.length + 1) : null;
       const own = local !== null && Object.hasOwn(m.objects, local);
-      if (!own && object !== "person" && object !== "organisation") {
+      // Or of a pack it reads (`uses`): it is listed only where that one is installed (ADR 2071).
+      const used = screen.uses?.includes(object.slice(0, object.indexOf(".")));
+      if (!own && !used && object !== "person" && object !== "organisation") {
         add(
           `${path}.record.object`,
-          `"${object}" must be an object of this pack (${m.id}.<object>), person or organisation`,
+          `"${object}" must be an object of this pack (${m.id}.<object>) or of one it names in uses, person or organisation`,
         );
       }
       (screen.record.covers ?? []).forEach((field, i) => {

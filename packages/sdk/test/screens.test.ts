@@ -131,16 +131,26 @@ describe("a pack's screens (ADR 0660)", () => {
     expect(
       issues({ front: { ...ok, record: { object: "other.visit", as: "visitId", tab: "visits" } } }),
     ).toEqual([
-      'screens.front.record.object: "other.visit" must be an object of this pack (desk.<object>), person or organisation',
+      'screens.front.record.object: "other.visit" must be an object of this pack (desk.<object>) or of one it names in uses, person or organisation',
     ]);
     expect(
       issues({ front: { ...ok, record: { object: "task", as: "taskId", tab: "visits" } } }),
     ).toEqual([
-      'screens.front.record.object: "task" must be an object of this pack (desk.<object>), person or organisation',
+      'screens.front.record.object: "task" must be an object of this pack (desk.<object>) or of one it names in uses, person or organisation',
     ]);
     expect(
       issues({ front: { ...ok, record: { object: "desk.visit", as: "visit-id", tab: "visits" } } }),
     ).toEqual(['screens.front.record.as: "visit-id" must be a camelCase prop']);
+    // Of a pack it reads (ADR 2071): Levels, on a class of Bookings.
+    expect(
+      issues({
+        front: {
+          ...ok,
+          uses: ["other"],
+          record: { object: "other.visit", as: "visitId", tab: "visits" },
+        },
+      }),
+    ).toEqual([]);
   });
 
   it("may be gated by an object of this pack it writes, instead of or beside tools", () => {

@@ -17008,6 +17008,287 @@
       "pack": "knowledge"
     },
     {
+      "name": "x.levels.mine",
+      "description": "Your levels and skills, and your children's where the business shows them to parents: the level each is at and since when, and what is left for the next. Only sets they have started. Read-only. (Extension tool from Levels and skills 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "self": {
+                  "type": "boolean"
+                },
+                "sets": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "setId": {
+                        "type": "string"
+                      },
+                      "set": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": ["levels", "skill"]
+                      },
+                      "style": {
+                        "type": "string",
+                        "enum": ["belt", "mark"],
+                        "description": "How its levels are drawn"
+                      },
+                      "level": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "color": {
+                                "type": "string"
+                              },
+                              "stripes": {
+                                "type": "number"
+                              },
+                              "standingId": {
+                                "type": "string"
+                              },
+                              "since": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["id", "name", "color", "stripes", "standingId", "since"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The level they are at. Null: none yet"
+                      },
+                      "next": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "color": {
+                                "type": "string"
+                              },
+                              "stripes": {
+                                "type": "number"
+                              },
+                              "movedBy": {
+                                "type": "string",
+                                "enum": ["coach", "grading", "itself"],
+                                "description": "Who moves people up to this level: staff at any time, at a grading, or by itself as soon as everything it takes is done"
+                              },
+                              "skills": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "video": {
+                                      "type": ["string", "null"]
+                                    },
+                                    "done": {
+                                      "type": "boolean",
+                                      "description": "Done, and counting today"
+                                    },
+                                    "doneId": {
+                                      "type": ["string", "null"]
+                                    },
+                                    "doneOn": {
+                                      "type": ["string", "null"]
+                                    },
+                                    "runsOut": {
+                                      "description": "The day it stops, or stopped, counting",
+                                      "type": ["string", "null"]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "video",
+                                    "done",
+                                    "doneId",
+                                    "doneOn",
+                                    "runsOut"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "classes": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "attended": {
+                                        "type": "number"
+                                      },
+                                      "needed": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": ["attended", "needed"],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Classes attended since they reached their level. Null: none are needed"
+                              },
+                              "time": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "count": {
+                                        "type": "number"
+                                      },
+                                      "unit": {
+                                        "type": "string",
+                                        "enum": ["weeks", "months"]
+                                      },
+                                      "on": {
+                                        "type": "string"
+                                      },
+                                      "met": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": ["count", "unit", "on", "met"],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Time at their level, and the day it is up. Null: none is needed"
+                              },
+                              "ready": {
+                                "type": "boolean",
+                                "description": "Everything it takes is done. False for a level that asks for nothing"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "color",
+                              "stripes",
+                              "movedBy",
+                              "skills",
+                              "classes",
+                              "time",
+                              "ready"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "What is left for the next level. Null: they are at the top"
+                      },
+                      "skill": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "video": {
+                                "type": ["string", "null"]
+                              },
+                              "done": {
+                                "type": "boolean",
+                                "description": "Done, and counting today"
+                              },
+                              "doneId": {
+                                "type": ["string", "null"]
+                              },
+                              "doneOn": {
+                                "type": ["string", "null"]
+                              },
+                              "runsOut": {
+                                "description": "The day it stops, or stopped, counting",
+                                "type": ["string", "null"]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "video",
+                              "done",
+                              "doneId",
+                              "doneOn",
+                              "runsOut"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The one skill of a set that is a single skill"
+                      }
+                    },
+                    "required": ["setId", "set", "kind", "style", "level", "next", "skill"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["personId", "name", "self", "sets"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["people"],
+        "additionalProperties": false
+      },
+      "live": true,
+      "invalidates": [],
+      "pack": "levels"
+    },
+    {
       "name": "x.memberships.buy",
       "description": "Start an order for one pass (a class pack, a drop-in or an intro offer). A signed-in customer buys as themselves; a guest gives their email address, and may not buy an intro offer (the host refuses it: one per person, signed in). The host prices it from the pass type, refuses one not on sale, and refuses a second intro offer for the same person. Nothing is paid here: the buyer then calls order.checkout with the order's id (and a guest's token) to pay on the provider's page; the pass is granted when the provider confirms the payment. Amounts in the minor unit. (Extension tool from Memberships 0.1.0.)",
       "risk": "write",

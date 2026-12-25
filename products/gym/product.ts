@@ -62,6 +62,8 @@ export const gym = defineProduct({
     "feedback",
     "forms",
     "knowledge",
+    // Belts, swim levels and single skills such as an induction (stage 147).
+    "levels",
     "memberships",
     "pipelines",
     "programs",
@@ -150,6 +152,8 @@ export const gym = defineProduct({
         icon: "users",
         holds: [
           { core: "people", label: "Everyone" },
+          // Who is at each belt or level, and who is ready to move up (stage 147).
+          { screen: "levels/people" },
           { screen: "pipelines/board" },
           { screen: "pipelines/campaigns" },
           { screen: "memberships/queue" },
@@ -321,6 +325,7 @@ export const gym = defineProduct({
           "bookings.room",
           "bookings.staffmember",
           "bookings.closure",
+          "levels.set",
         ],
         screens: ["bookings/oneToOneSetup"],
       },
@@ -356,6 +361,12 @@ export const gym = defineProduct({
       "rostering.shift",
       "rostering.dutyseries",
       "bookings.class",
+      // Levels and skills are set up whole on their own page (stage 147, ADR 2073), and what a
+      // person reached is on their page and the Levels screens.
+      "levels.level",
+      "levels.skill",
+      "levels.standing",
+      "levels.done",
       // One to ones are set up on their own screen (stage 152); it opens this list's records.
       "bookings.service",
       // Pipelines, their steps and the sources people arrive from are set up on the pipeline

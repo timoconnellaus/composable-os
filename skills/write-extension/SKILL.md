@@ -661,7 +661,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
 - **`readWith`** on a field you add to another extension's object (`fields`): customers read it
   with that object's own `signedIn` or `customerVia`, on exactly the records it opens (ADR 0402,
   amended 2026-12-22), `readWith: ["signedIn"]`. Never on your own objects' fields (list those in
-  your declarations), and never the public's. The other object's `signedIn` may open records'
+  your declarations), except one a part adds, which is there only while the part is on
+  (`parts.classes.fields.level.classesNeeded` in Levels). Never the public's. The other object's `signedIn` may open records'
   identity alone (`read: []`) for your field to join. A reviewed change: only a pack or the org's
   own extension may declare it. See Programs: `fields["bookings.series"].sessionNumber`.
 - **A `timezone` field** (ADR 0460) for a record whose days belong to a place (an event in
@@ -841,7 +842,7 @@ for exactly the people who could call every one of them, and refuses the rest of
 calls, so the block shows its own state for that. A screen that saves through the host's record
 writes rather than a tool (a course builder) is gated by `writes: ["<id>.<object>"]` instead: the
 viewer must be able to write that object. A record screen adds `record: { object: "person", as: "personId", tab: "overview" }` (one of
-the pack's objects, `person` or `organisation`) and is a section of that tab of the record page,
+the pack's objects, `person`, `organisation`, or the object of a pack in `requires`, or of one a part is on beside; ADR 2071) and is a section of that tab of the record page,
 leading it after the host's own details (`order`, 1 when left out, places it among the sections; below 0 stands above the details), or, for an object of the pack's own, `{ object, as, at: "header" }`: the next thing to do, a button beside the record's name (ADR 1880), given the record's id as that prop; with `place` too it is also in the menu, opened without a record. The block gets
 the pack's hooks as the prop named for the pack and nothing else, so a screen whose block needs
 other props gets a small wrapper export that works them out (Bookings' `FrontDesk` around `Desk`).

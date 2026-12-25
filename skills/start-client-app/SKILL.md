@@ -143,7 +143,7 @@ extensions, `product.ts`). Step 8 and "The check" are the Cloudflare path's.
    --with-mobile` copied into `src/blocks/` with its sections (`blocks.lock.json` records them):
    after adding a pack to `product.ts`, run `pnpm cos add native-account` to copy its section.
    The app stands on the shared shell (`native-app`'s `AppShell`): `src/tabs.tsx` holds its tabs,
-   Home and Account to start with. In a gym (Bookings, Programs and Content in `product.ts`),
+   Home and Account to start with. In a gym (Bookings, Programs, Content and Levels in `product.ts`),
    `pnpm cos add bookings-native-member-app` copies the member's five tabs and writes `src/tabs.tsx`
    for them, unless you have changed that file. A link into the app is `<scheme>://<tab>/<id>`
    (`src/link.ts`), such as `<scheme>://calendar/<booking id>`. With a product's `theme`,
