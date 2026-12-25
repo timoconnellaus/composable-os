@@ -317,6 +317,48 @@
     "height": 436,
     "fingerprint": "65e555be7d0766de"
   },
+  "levels-class": {
+    "skin": "web",
+    "width": 1100,
+    "height": 808,
+    "fingerprint": "3204ffd083d24b74"
+  },
+  "levels-mine": {
+    "skin": "web",
+    "width": 640,
+    "height": 1034,
+    "fingerprint": "e897ffc3b8f6b41d"
+  },
+  "levels-native-mine": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "79afba00dcc2f75d"
+  },
+  "levels-parts": {
+    "skin": "web",
+    "width": 480,
+    "height": 741,
+    "fingerprint": "888703d7f64fde23"
+  },
+  "levels-people": {
+    "skin": "web",
+    "width": 1024,
+    "height": 741,
+    "fingerprint": "8cb1c64612daf82c"
+  },
+  "levels-person": {
+    "skin": "web",
+    "width": 640,
+    "height": 873,
+    "fingerprint": "50354c3124b5a5c0"
+  },
+  "levels-setup": {
+    "skin": "web",
+    "width": 1100,
+    "height": 1097,
+    "fingerprint": "d68d6cfa9fdb496f"
+  },
   "memberships-mine": {
     "skin": "web",
     "width": 720,

@@ -356,7 +356,7 @@ describe("a member", () => {
     ]) {
       await mount(screen);
       expect(words()).toContain("Leo");
-      expect(words()).toMatch(/Yellow belt since 24 Oct 2026/);
+      expect(words()).toContain("Juniors · Since 24 Oct 2026");
       expect(words()).toContain("14 of 15");
       expect(words()).toMatch(/Side fall\s*Not yet/);
       expect(words()).not.toContain("Ready");

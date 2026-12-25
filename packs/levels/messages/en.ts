@@ -18,6 +18,7 @@ export const WORDS: Record<string, string> = {
   "levels.videoOf": "Watch the video of {skill}",
   // Where someone is
   "levels.since": "{level} since {day}",
+  "levels.sinceDay": "Since {day}",
   "levels.noLevel": "No level yet",
   "levels.classes": "Classes",
   "levels.classesOf": "{attended} of {needed}",

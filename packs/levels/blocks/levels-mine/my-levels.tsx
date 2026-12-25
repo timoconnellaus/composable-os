@@ -4,9 +4,9 @@
 import {
   type InSet,
   type LevelsHooks,
-  levelWords,
   skillWords,
   timeWords,
+  underLevel,
 } from "@composable-os/pack-levels/client";
 import { t } from "@composable-os/pack-levels/messages";
 import { CheckIcon } from "lucide-react";
@@ -24,9 +24,7 @@ function MySet({ set }: { set: InSet }) {
           {level ? <LevelMark level={level} look={set.style} /> : null}
           {level?.name ?? set.set}
         </CardTitle>
-        <CardDescription>
-          {skill ? skillWords(skill) : `${set.set} · ${levelWords(level)}`}
-        </CardDescription>
+        <CardDescription>{skill ? skillWords(skill) : underLevel(set)}</CardDescription>
       </CardHeader>
       {next ? (
         <CardContent className="grid gap-4">

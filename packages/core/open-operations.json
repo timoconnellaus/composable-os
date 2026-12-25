@@ -1007,6 +1007,12 @@
       "pack": "knowledge"
     },
     {
+      "name": "x.levels.mine",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "levels"
+    },
+    {
       "name": "x.memberships.buy",
       "audiences": ["customer", "public"],
       "risk": "write",

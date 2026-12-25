@@ -81,6 +81,12 @@ export const levelWords = (level: InSet["level"]): string =>
     ? t("levels.since", { level: level.name, day: withYear(level.since) })
     : t("levels.noLevel");
 
+/** Under a level's own name: "Juniors · Since 24 Oct 2026". */
+export const underLevel = (set: Pick<InSet, "set" | "level">): string =>
+  set.level
+    ? `${set.set} · ${t("levels.sinceDay", { day: withYear(set.level.since) })}`
+    : t("levels.noLevel");
+
 /** What someone has towards their next level, in one line: "14 of 15 classes · 3 of 4 skills". */
 export function towardsWords(next: PersonRow["next"]): string {
   if (!next) return t("levels.top");
@@ -121,12 +127,6 @@ export function leftWords(next: NextLevel): string {
 /** How time at the level stands: the day it is up, or done. */
 export const timeWords = (time: NonNullable<NextLevel["time"]>): string =>
   time.met ? t("levels.timeMet") : t("levels.timeOn", { day: withYear(time.on) });
-
-/** The one line of a set for the person it is about: "Yellow belt since…", or "Induction: done". */
-export function mineWords(set: InSet): string {
-  if (set.skill) return skillWords(set.skill);
-  return levelWords(set.level);
-}
 
 // --- Hooks ---------------------------------------------------------------------------------------
 

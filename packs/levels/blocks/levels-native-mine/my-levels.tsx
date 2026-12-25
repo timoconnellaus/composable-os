@@ -8,17 +8,16 @@
 import {
   type InSet,
   type LevelsHooks,
-  levelWords,
   skillWords,
   timeWords,
+  underLevel,
 } from "@composable-os/pack-levels/client";
 import { t } from "@composable-os/pack-levels/messages";
 import { Check } from "lucide-react-native";
 import type { ReactNode } from "react";
-import { Linking, StyleSheet, View } from "react-native";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { GroupHeading } from "../native-base/group-heading.tsx";
 import { Icon } from "../native-base/icon.tsx";
-import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -41,17 +40,46 @@ function Mark({ color, stripes, look }: { color: string; stripes: number; look: 
   );
 }
 
-/** A line with its name on the left and how it stands on the right. */
-function Line({ name, words, done = false }: { name: string; words: string; done?: boolean }) {
-  return (
-    <View style={styles.line} accessible accessibilityLabel={`${name}: ${words}`}>
-      <Text size="body" style={styles.grow}>
-        {name}
-      </Text>
+/** A line with its name on the left and how it stands on the right; one with a video opens it. */
+function Line({
+  name,
+  words,
+  done = false,
+  video,
+}: {
+  name: string;
+  words: string;
+  done?: boolean;
+  video?: string | null;
+}) {
+  const line = (
+    <>
+      <View style={styles.grow}>
+        <Text size="body">{name}</Text>
+        {video ? (
+          <Text size="body" style={styles.link}>
+            {t("levels.video")}
+          </Text>
+        ) : null}
+      </View>
       {done ? <Icon icon={Check} /> : null}
       <Text size="body" tone={done ? "default" : "muted"}>
         {words}
       </Text>
+    </>
+  );
+  return video ? (
+    <Pressable
+      style={styles.line}
+      accessibilityRole="link"
+      accessibilityLabel={`${name}: ${words}. ${t("levels.video")}`}
+      onPress={() => void Linking.openURL(video)}
+    >
+      {line}
+    </Pressable>
+  ) : (
+    <View style={styles.line} accessible accessibilityLabel={`${name}: ${words}`}>
+      {line}
     </View>
   );
 }
@@ -75,10 +103,10 @@ function MySet({ set }: { set: InSet }) {
       <View style={styles.head}>
         <View style={styles.grow}>
           <Text size="heading" weight="semibold">
-            {level?.name ?? t("levels.noLevel")}
+            {level?.name ?? set.set}
           </Text>
           <Text size="body" tone="muted">
-            {`${set.set} · ${levelWords(level)}`}
+            {underLevel(set)}
           </Text>
         </View>
         {level ? <Mark color={level.color} stripes={level.stripes} look={set.style} /> : null}
@@ -104,24 +132,15 @@ function MySet({ set }: { set: InSet }) {
             </>
           ) : null}
           {next.time ? <Line name={t("levels.time")} words={timeWords(next.time)} /> : null}
-          {next.skills.map((one) => {
-            const { video } = one;
-            return video ? (
-              <Row
-                key={one.id}
-                title={one.name}
-                detail={`${t(one.done ? "levels.done" : "levels.notYet")} · ${t("levels.video")}`}
-                onPress={() => void Linking.openURL(video)}
-              />
-            ) : (
-              <Line
-                key={one.id}
-                name={one.name}
-                words={t(one.done ? "levels.done" : "levels.notYet")}
-                done={one.done}
-              />
-            );
-          })}
+          {next.skills.map((one) => (
+            <Line
+              key={one.id}
+              name={one.name}
+              words={t(one.done ? "levels.done" : "levels.notYet")}
+              done={one.done}
+              video={one.video}
+            />
+          ))}
         </>
       ) : null}
     </View>
@@ -183,6 +202,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", gap: theme.space.md },
   grow: { flex: 1, minWidth: 0 },
   line: { flexDirection: "row", alignItems: "center", gap: theme.space.sm, minHeight: 44 },
+  link: { textDecorationLine: "underline" },
   belt: {
     width: 54,
     height: 14,
