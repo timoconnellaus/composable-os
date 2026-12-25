@@ -14,6 +14,7 @@ import {
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import {
   createAdmin,
   createMonthlyPlan,
@@ -139,7 +140,12 @@ async function newRoom(values: Record<string, unknown> = {}) {
 }
 
 /** A membership a person holds of a plan that includes these rooms, as a subscription gives it. */
-async function membershipOf(personId: string, roomIds: string[], uses: number | null = null) {
+async function membershipOf(
+  personId: string,
+  roomIds: string[],
+  uses: number | null = null,
+  classes: number | null = null,
+) {
   const plan = await createMonthlyPlan(staff(), {
     title: unique("Unlimited "),
     price: 60,
@@ -152,7 +158,14 @@ async function membershipOf(personId: string, roomIds: string[], uses: number | 
     "record.create",
     {
       object: "memberships.membership",
-      values: { title: "Unlimited", person: personId, plan, per: "week", from: at(-1, 0) },
+      values: {
+        title: "Unlimited",
+        person: personId,
+        plan,
+        per: "week",
+        uses: classes,
+        from: at(-1, 0),
+      },
     },
     staff({
       actor: "extension",
@@ -225,6 +238,32 @@ describe("what is offered", () => {
     const who = await member("shut");
     expect(await book(who, shut.roomId, at(3, 9))).toMatchObject({ reason: "not_found" });
     expect((await refusal(timesOf(as(who), { roomId: shut.roomId }))).inner).toBe("not_found");
+  });
+
+  it("lets anyone read its prices only while it is open", async () => {
+    const priced = (bookable: boolean) => ({
+      bookable,
+      times: [
+        {
+          weekdays: ["mon"],
+          from: "09:00",
+          until: "14:00",
+          prices: [{ minutes: 60, price: 15, otherPrice: 25 }],
+        },
+      ],
+    });
+    const open = await newRoom(priced(true));
+    const shut = await newRoom(priced(false));
+    // As a pack's tool reads it for a visitor.
+    const tool = { extension: "bookings", tool: "roomTimes" };
+    for (const object of ["bookings.roomlength", "bookings.roomprice"]) {
+      const { items } = await run<{ items: unknown[] }>("public.list", { object, limit: 100 }, {
+        ...visitor(),
+        tool,
+      } as OutsideInvocationContext);
+      expect(JSON.stringify(items)).toContain(open.lengthIds[0]);
+      expect(JSON.stringify(items)).not.toContain(shut.lengthIds[0]);
+    }
   });
 
   it("keeps an hour away from a class, with the minutes kept free after a booking", async () => {
@@ -460,6 +499,48 @@ describe("a plan that includes it", () => {
     );
     expect(await call("roomCheck", ask, as(who))).toMatchObject({ holders: [{ left: 1 }] });
   });
+
+  it("counts rooms apart: a class and a room this week, and the class's count is of classes", async () => {
+    const { roomId } = await newRoom({ changeMinutes: 0 });
+    const who = await member("both this week");
+    const { membership } = await membershipOf(who.personId, [roomId], 2, 3);
+    // Soon, so both are in the period now runs in (or, late on a Sunday, the next one's).
+    const soon = Math.ceil(Date.now() / HOUR) * HOUR + HOUR;
+    const type = await create("bookings.classtype", { name: unique("Yoga") });
+    const klass = await create("bookings.class", {
+      classType: type,
+      startsAt: new Date(soon).toISOString(),
+      endsAt: new Date(soon + HOUR).toISOString(),
+      timezone: "UTC",
+      places: 5,
+    });
+    expect(await call("book", { classId: klass }, as(who))).toMatchObject({ result: "booked" });
+    const start = new Date(soon + 2 * HOUR).toISOString();
+    expect(
+      await call("bookRoom", { roomId, startsAt: start, holderId: membership }, as(who)),
+    ).toMatchObject({ result: "booked" });
+    const counted = await rawSql.all<{ period: string; used: string }>(
+      "SELECT period, used FROM core_allowance_period WHERE record_id = ?",
+      membership,
+    );
+    expect(
+      counted.map((c) => `${c.period.includes("@") ? "apart" : "own"} ${c.used}`).sort(),
+    ).toEqual(["apart 1", "own 1"]);
+    // Whatever day this runs on, both periods are now's.
+    await rawSql.run(
+      "UPDATE core_allowance_period SET starts_at = now() - interval '1 day', ends_at = now() + interval '1 day' WHERE record_id = ?",
+      membership,
+    );
+    const listed = await run<{ items: { id: string; values: Record<string, unknown> }[] }>(
+      "record.list",
+      { object: "memberships.membership", limit: 100 },
+      staff(),
+    );
+    expect(listed.items.find((m) => m.id === membership)?.values).toMatchObject({
+      used: 1,
+      left: 2,
+    });
+  });
 });
 
 describe("the limits, in words", () => {
@@ -662,9 +743,21 @@ describe("at the desk", () => {
     const affected = await call("roomBlock", block, staff());
     expect(affected.bookings).toMatchObject([{ roomBookingId: booked.roomBookingId }]);
     expect((await get(BOOKING, booked.roomBookingId as string)).state).toBe("booked");
-    const done = await call("roomBlock", { ...block, cancel: 1 }, staff());
+    // Cancelled by them, and booked by someone else, since: as many as shown, but not the one shown.
+    const next = await member("since");
+    const shown = [booked.roomBookingId];
+    await call("cancelRoom", { roomBookingId: booked.roomBookingId }, as(who));
+    const since = await book(next, roomId, at(6, 10));
+    const again = await call("roomBlock", { ...block, cancel: shown }, staff());
+    expect(again).toMatchObject({
+      result: "affected",
+      bookings: [{ roomBookingId: since.roomBookingId }],
+    });
+    expect((await get(BOOKING, since.roomBookingId as string)).state).toBe("booked");
+    const cancel = [...shown, since.roomBookingId];
+    const done = await call("roomBlock", { ...block, cancel }, staff());
     expect(done).toMatchObject({ result: "blocked", cancelled: 1 });
-    expect(await get(BOOKING, booked.roomBookingId as string)).toMatchObject({
+    expect(await get(BOOKING, since.roomBookingId as string)).toMatchObject({
       state: "cancelled_by_us",
       cancelledReason: "A private party",
     });

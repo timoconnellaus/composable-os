@@ -217,7 +217,8 @@ export const roomObjects = {
       price: price("{Term:customers} pay", "Empty: the length's own price."),
       otherPrice: price("Everyone else pays", "Empty: the length's own price."),
     },
-    public: { read: PRICE_READ },
+    // Only with its length, which is read while the room is open to customers.
+    public: { read: PRICE_READ, when: { via: "length" } },
     indexes: [["length"]],
   },
   // A room someone has booked for themselves.

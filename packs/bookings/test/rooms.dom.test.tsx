@@ -331,7 +331,11 @@ describe("the desk's day of rooms", () => {
     says("1 booking is in the way.");
     expect(sent.every((s) => s.cancel === undefined)).toBe(true);
     await press("Block and cancel 1 booking");
-    expect(sent.at(-1)).toMatchObject({ roomId: "rm_sauna", cancel: 1, reason: "Private party" });
+    expect(sent.at(-1)).toMatchObject({
+      roomId: "rm_sauna",
+      cancel: ["rbk_3"],
+      reason: "Private party",
+    });
     says("1 booking cancelled.");
   });
 });

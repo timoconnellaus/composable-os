@@ -13,6 +13,8 @@ a plan changed today must hold for everyone on it.
 
 1. **A holder may count some records on their own** (`spendsOn[].apart`: which number, and a week or a
    month). They take none of its other uses. Empty is as many as they like.
+   What a list shows as used and left is of the other uses only (`rec_allowance`, migration 2381), and
+   "Classes taken" on the dashboard leaves rooms out.
 2. **What it covers may be read through a relation** (`when.in: "plan.rooms"`), at the moment of each booking.
    Changing which rooms a plan includes reaches everyone on it at once. What is booked stays booked.
 3. **The plan says which rooms, and how many a week** (`memberships.plan.rooms`, `roomUses`). The number is

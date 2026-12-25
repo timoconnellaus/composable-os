@@ -69,7 +69,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "2eff3bbea62763b6"
+    "fingerprint": "a6b6ae56860c6ea8"
   },
   "bookings-native-timetable": {
     "skin": "native",
@@ -105,19 +105,19 @@
     "skin": "web",
     "width": 1280,
     "height": 808,
-    "fingerprint": "63280b4592b44deb"
+    "fingerprint": "60f1add4a3a12a37"
   },
   "bookings-room-setup": {
     "skin": "web",
     "width": 1180,
     "height": 446,
-    "fingerprint": "7aab659df317dd98"
+    "fingerprint": "ca4fde87b088b713"
   },
   "bookings-rooms": {
     "skin": "web",
     "width": 720,
     "height": 577,
-    "fingerprint": "c9fcdec5250352ce"
+    "fingerprint": "5856767e74020ec0"
   },
   "bookings-screen-classes": {
     "skin": "web",

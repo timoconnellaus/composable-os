@@ -1939,7 +1939,7 @@ No fields.
 
 ### roomBlock
 
-Keep a room for something else for a time (cleaning, a party, a repair), so nobody can book it, or close it for some days. When people have it booked then, nothing is changed and the answer is affected with who they are: call again with cancel set to how many, and each is cancelled by the business and told, then the time is blocked. A class or a one to one in the room then is refused, and named: move it first.
+Keep a room for something else for a time (cleaning, a party, a repair), so nobody can book it, or close it for some days. When people have it booked then, nothing is changed and the answer is affected with who they are: call again with cancel set to their roomBookingIds, and each is cancelled by the business and told, then the time is blocked. If someone else has booked since, nothing is changed and the answer is affected again. A class or a one to one in the room then is refused, and named: move it first.
 
 |  |  |
 | --- | --- |
@@ -1956,7 +1956,7 @@ Keep a room for something else for a time (cleaning, a party, a repair), so nobo
 | `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
 | `endsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
 | `reason` | string | yes | min length 1, max length 200 | What for: Cleaning, a private party |
-| `cancel` | integer |   | ≥ 1, ≤ 9007199254740991 | How many bookings are cancelled, as the affected answer said |
+| `cancel` | array of string |   | at least 1, at most 1000 | The bookings to cancel: every roomBookingId of the affected answer |
 
 #### Output
 

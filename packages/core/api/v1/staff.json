@@ -141337,7 +141337,7 @@
     },
     {
       "name": "x.bookings.roomBlock",
-      "description": "Keep a room for something else for a time (cleaning, a party, a repair), so nobody can book it, or close it for some days. When people have it booked then, nothing is changed and the answer is affected with who they are: call again with cancel set to how many, and each is cancelled by the business and told, then the time is blocked. A class or a one to one in the room then is refused, and named: move it first. (Extension tool from Bookings 0.1.0.)",
+      "description": "Keep a room for something else for a time (cleaning, a party, a repair), so nobody can book it, or close it for some days. When people have it booked then, nothing is changed and the answer is affected with who they are: call again with cancel set to their roomBookingIds, and each is cancelled by the business and told, then the time is blocked. If someone else has booked since, nothing is changed and the answer is affected again. A class or a one to one in the room then is refused, and named: move it first. (Extension tool from Bookings 0.1.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -141380,10 +141380,15 @@
             "description": "What for: Cleaning, a private party"
           },
           "cancel": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991,
-            "description": "How many bookings are cancelled, as the affected answer said"
+            "minItems": 1,
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "The bookings to cancel: every roomBookingId of the affected answer"
           }
         },
         "required": [

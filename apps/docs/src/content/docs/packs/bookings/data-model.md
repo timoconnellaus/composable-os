@@ -346,7 +346,10 @@ What a length of a room costs when it starts on these days between these times. 
       "untilMinute",
       "price",
       "otherPrice"
-    ]
+    ],
+    "when": {
+      "via": "length"
+    }
   }
 }
 ```

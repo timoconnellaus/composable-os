@@ -104,8 +104,8 @@ before they can book (piece 17).
 
 ## Status
 
-- **Step 1** — built — PR #1336 — Sharing a room by the place, its free times and its limits. Migration 2380,
-  ADRs 2180 and 2181.
+- **Step 1** — built — PR #1336 — Sharing a room by the place, its free times and its limits. Migrations 2380
+  and 2381, ADRs 2180 and 2181.
 
 - **Step 2** — built — PR #1336 — The booking actions, plans that include a room, prices by length and time,
   and two emails, off until a person connects the gym's email. ADRs 2182 and 2183.

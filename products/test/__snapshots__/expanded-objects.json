@@ -792,7 +792,10 @@
         "untilMinute",
         "price",
         "otherPrice"
-      ]
+      ],
+      "when": {
+        "via": "length"
+      }
     },
     "titleDefault": {
       "from": [

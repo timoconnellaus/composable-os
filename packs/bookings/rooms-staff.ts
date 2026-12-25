@@ -596,8 +596,9 @@ export const roomBlock = defineTool({
   description:
     "Keep a room for something else for a time (cleaning, a party, a repair), so nobody can book " +
     "it, or close it for some days. When people have it booked then, nothing is changed and the " +
-    "answer is affected with who they are: call again with cancel set to how many, and each is " +
-    "cancelled by the business and told, then the time is blocked. A class or a one to one in " +
+    "answer is affected with who they are: call again with cancel set to their roomBookingIds, " +
+    "and each is cancelled by the business and told, then the time is blocked. If someone else has " +
+    "booked since, nothing is changed and the answer is affected again. A class or a one to one in " +
     "the room then is refused, and named: move it first.",
   input: z.object({
     roomId: id,
@@ -605,11 +606,11 @@ export const roomBlock = defineTool({
     endsAt: instant,
     reason: z.string().trim().min(1).max(200).describe("What for: Cleaning, a private party"),
     cancel: z
-      .number()
-      .int()
+      .array(id)
       .min(1)
+      .max(1_000)
       .optional()
-      .describe("How many bookings are cancelled, as the affected answer said"),
+      .describe("The bookings to cancel: every roomBookingId of the affected answer"),
   }),
   output: z.union([
     z.object({
@@ -652,7 +653,9 @@ export const roomBlock = defineTool({
       ROOM_BOOKING,
       claims.map((c) => c.id),
     );
-    if (held.size && input.cancel !== held.size) {
+    // Only the bookings staff were shown are cancelled: one made since is shown first.
+    const shown = new Set(input.cancel);
+    if ([...held.keys()].some((bookingId) => !shown.has(bookingId))) {
       const names = await namesOf(
         ctx,
         [...held.values()].map((v) => text(v.person)),

@@ -18,7 +18,8 @@ sauna, a studio or a court for themselves. Three records of one room could each 
 2. **A price is for a length**: `bookings.roomlength` has the minutes, a price with a membership, a price for
    everyone else and one for each extra person. `bookings.roomprice` is another price for starts on some
    days between two times, past midnight too. **Where two cover a start, the lower one is charged.** 0 is
-   free, and empty is not for sale to them.
+   free, and empty is not for sale to them. The public reads
+   prices only while the room is open to customers.
 3. **In a room shared by the place, each person pays the price** unless the extra person has their own.
 4. **A plan covers the first person.** Extra people are paid for at the business, and the booking keeps what
    is owed, at the host's price. A member told another amount is told the new one and asked again.
@@ -27,8 +28,8 @@ sauna, a studio or a court for themselves. Three records of one room could each 
 6. **Free to cancel or move until the room says** (4 hours before, unless changed). After that a member can
    do neither, and is told they can still come. Staff still can.
 7. **Closing a time says who is in the way first.** Blocking a room lists the bookings it would cancel and
-   changes nothing until it is asked again with the number shown. If another was made in between, it asks
-   again. Each person is told by the host's email.
+   changes nothing until it is asked again with the ones shown. Only those are cancelled: if another was
+   made in between, nothing changes and it asks again. Each person is told by the host's email.
 
 ## Considered
 

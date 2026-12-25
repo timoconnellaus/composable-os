@@ -106,7 +106,7 @@ export function BlockTime({
         roomId: room.id,
         ...at,
         reason: reason.trim(),
-        ...(affected ? { cancel: affected.length } : {}),
+        ...(affected ? { cancel: affected.map((b) => b.roomBookingId) } : {}),
       });
       if (answer.result === "affected") return setAffected(answer.bookings);
       if (answer.result === "refused") {

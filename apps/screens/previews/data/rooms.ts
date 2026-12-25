@@ -369,7 +369,7 @@ export const roomAnswers: Answers<BookingsOperations> = {
             },
           ],
         }
-      : { result: "blocked", blockId: "blk_new", cancelled: input.cancel },
+      : { result: "blocked", blockId: "blk_new", cancelled: input.cancel.length },
   "x.bookings.roomUnblock": (input) => ({ result: "open", blockId: input.blockId }),
   "x.bookings.roomSetup": { currency: "AUD", rooms: setUpRooms },
   "x.bookings.roomSave": (input) => ({
