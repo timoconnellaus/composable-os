@@ -20,6 +20,7 @@ import {
   type FieldManifest,
   type FieldTypeName,
   formulaTypeOf,
+  type GivesManifest,
   type IntakeManifest,
   isDocumentType,
   isRestrictedField,
@@ -89,6 +90,9 @@ export interface ReadConditionJson {
   via?: string | undefined;
   field?: string | undefined;
   in?: string[] | undefined;
+  is?: boolean | undefined;
+  setting?: string | undefined;
+  visitorsOnly?: true | undefined;
 }
 
 export interface ObjectDefinitionJson {
@@ -140,6 +144,8 @@ export interface ObjectDefinitionJson {
   agree?: AgreeManifest;
   /** Events in a customer's calendar feed (stage 62, ADR 0891), as declared. */
   calendarEntry?: CalendarEntryManifest;
+  /** Values given to its customer while live (ADR 2141), as declared. */
+  gives?: GivesManifest;
   /** The public-write door (stage 29, ADR 0720), as declared. */
   intake?: IntakeManifest;
   /** A checklist its person ticks off (stage 45 step 4b, ADR 0650), as declared. */
@@ -1004,6 +1010,7 @@ function capacityDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
       : {}),
     show: declared.show ?? "availability",
     ...(declared.lowAt !== undefined ? { lowAt: declared.lowAt } : {}),
+    ...(declared.showSetting ? { showSetting: declared.showSetting } : {}),
     releaseOnRefund: declared.releaseOnRefund ?? true,
   };
 }
@@ -1083,6 +1090,14 @@ function claimsDefinition(
       object: on.definition.to,
       held: [...(declared.held ?? [])],
       confirmed: [...(declared.confirmed ?? [])],
+      ...(declared.unless
+        ? {
+            unless: {
+              field: named(declared.unless.field) as string,
+              allowed: declared.unless.allowed,
+            },
+          }
+        : {}),
       ...(waitlist
         ? {
             waitlist: {
@@ -1729,6 +1744,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
             },
           }
         : {}),
+      ...(object.definition.gives ? { gives: object.definition.gives } : {}),
       ...intakeDefinition(object, own),
       ...checklistsDefinition(object, own),
       ...(object.definition.owner ? { ownerField: object.definition.owner } : {}),

@@ -509,6 +509,11 @@
       "risk": "read"
     },
     {
+      "name": "my.given",
+      "audiences": ["customer"],
+      "risk": "read"
+    },
+    {
       "name": "my.list",
       "audiences": ["customer"],
       "risk": "read"

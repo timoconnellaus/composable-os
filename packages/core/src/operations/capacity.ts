@@ -52,6 +52,16 @@ export const capacityViewSchema = z.object({
         "made by one holding a place, enters its first state (cancelled in time), ISO 8601; null " +
         "when that has no end or cannot be worked out",
     ),
+  gives: z
+    .record(
+      z.string(),
+      z.object({ opensAt: z.string().nullable(), closesAt: z.string().nullable() }),
+    )
+    .optional()
+    .describe(
+      "Only when one holding a place is given something on the day (a class's online link): when " +
+        "it opens and closes (ISO 8601), never what it is (my.given answers whom it is for)",
+    ),
 });
 
 export const capacityGet = defineOperation({

@@ -17,14 +17,27 @@
 import { ConflictError, ValidationError } from "../errors.ts";
 import type { ClaimsDefinition, ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import { pathReader } from "../records/windows.ts";
+import { choiceHolds } from "../visibility/gives.ts";
+import { orgReader } from "../visibility/index.ts";
 import { type ClaimTarget, confirmStatements, releaseStatements } from "./holds.ts";
 import { queueClaim } from "./records.ts";
 import { releaseAllWaitlistHoldsStatements } from "./waitlist.ts";
 
 type ClaimKind = "held" | "confirmed" | null;
 
-function kindOf(claims: ClaimsDefinition, state: unknown): ClaimKind {
-  if (typeof state !== "string") return null;
+/** Whether a record holds no place whatever its state: its `unless` is ticked (ADR 2142). */
+export function holdsNoPlace(claims: ClaimsDefinition, values: Record<string, unknown>): boolean {
+  return claims.unless !== undefined && values[claims.unless.field] === true;
+}
+
+function kindOf(
+  claims: ClaimsDefinition,
+  field: string,
+  values: Record<string, unknown>,
+): ClaimKind {
+  const state = values[field];
+  if (typeof state !== "string" || holdsNoPlace(claims, values)) return null;
   if (claims.held.includes(state)) return "held";
   if (claims.confirmed.includes(state)) return "confirmed";
   return null;
@@ -33,7 +46,7 @@ function kindOf(claims: ClaimsDefinition, state: unknown): ClaimKind {
 /** What a claimant's record holds in its state as stored. */
 export function claimKind(object: ObjectDefinition, values: Record<string, unknown> | null) {
   if (!object.claims || !object.states || !values) return null;
-  return kindOf(object.claims, values[object.states.field]);
+  return kindOf(object.claims, object.states.field, values);
 }
 
 /**
@@ -50,8 +63,19 @@ export async function claimantMove(
   const claims = object.claims;
   const field = object.states?.field;
   if (!claims || !field) return;
-  const from = before === null ? null : kindOf(claims, before[field]);
-  const to = kindOf(claims, after[field]);
+  // Ticked only where it may be, judged once, when the record is made: it never changes after.
+  if (before === null && claims.unless && holdsNoPlace(claims, after)) {
+    const org = orgReader(ctx.db);
+    if (!(await choiceHolds(pathReader(org, object, after), claims.unless.allowed))) {
+      const flag = object.fields.find((f) => f.name === claims.unless?.field);
+      throw new ValidationError(
+        `${flag?.label ?? claims.unless.field} cannot be chosen for this ${object.label.toLowerCase()}`,
+        { field: claims.unless.field, rule: "claim_unless" },
+      );
+    }
+  }
+  const from = before === null ? null : kindOf(claims, field, before);
+  const to = kindOf(claims, field, after);
   if (from === to) return;
   const target: ClaimTarget = { for: { type: object.name, id } };
   if (from === "held") {
@@ -93,7 +117,21 @@ export function assertClaimRelationKept(
   written: Record<string, unknown>,
 ): void {
   const claims = object.claims;
-  if (!claims || before === null || !Object.hasOwn(written, claims.on)) return;
+  if (!claims || before === null) return;
+  // Whether it holds a place at all is settled when it is made (ADR 2142).
+  const flag = claims.unless?.field;
+  if (
+    flag &&
+    Object.hasOwn(written, flag) &&
+    (written[flag] === true) !== (before[flag] === true)
+  ) {
+    const label = object.fields.find((f) => f.name === flag)?.label ?? flag;
+    throw new ValidationError(`${label} is set when the ${object.label.toLowerCase()} is made`, {
+      field: flag,
+      rule: "claim_unless_kept",
+    });
+  }
+  if (!Object.hasOwn(written, claims.on)) return;
   if ((written[claims.on] ?? null) === (before[claims.on] ?? null)) return;
   // A waiter keeps its record too (ADR 0520): its place in one queue is not a place in another,
   // and moving it would skip the join's checks (full, before the cut-off) and the other queue.
