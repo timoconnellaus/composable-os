@@ -102,7 +102,7 @@ const live = async (who: CustomerPrincipal) => {
     { object: BOOKING, filter: { field: "person", op: "eq", value: who.personId }, limit: 100 },
     staff(),
   );
-  return items.filter((b) => ["booked", "waiting", "held"].includes(b.values.state)).length;
+  return items.filter((b) => ["booked", "waiting", "pending"].includes(b.values.state)).length;
 };
 
 /** The fake provider's page: pay. */
