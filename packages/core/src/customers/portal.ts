@@ -57,13 +57,10 @@ const CHECKS_PER_STATEMENT = 25;
 /** Packs whose installed declaration could not be read, said once each per isolate. */
 const unreadable = new Set<string>();
 
-export async function portalOf(
-  ctx: HandlerContext,
-): Promise<{ sections: PortalSection[]; paysSubscription: boolean }> {
-  if (ctx.principal.kind !== "customer") {
-    throw new OperationError("internal", `${ctx.operation} is for a customer's call`);
-  }
-  const me = ctx.principal.personId;
+/** The sections the installed, active, shipped packs declare, in the business's words. */
+export async function declaredSections(
+  db: HandlerContext["db"],
+): Promise<{ pack: string; key: string; section: PortalSectionManifest }[]> {
   // Shipped packs only: a runtime extension's `portal` is refused at check and install, and
   // ignored here.
   const { rows } = await sql<{ id: string; portal: unknown }>`SELECT id,
@@ -71,7 +68,7 @@ export async function portalOf(
     FROM core_extensions
     WHERE status = 'active' AND source = 'shipped'
       AND manifest ->> 'portal' IS NOT NULL
-    ORDER BY id`.execute(ctx.db);
+    ORDER BY id`.execute(db);
 
   const candidates: { pack: string; key: string; section: PortalSectionManifest }[] = [];
   for (const row of rows) {
@@ -92,6 +89,18 @@ export async function portalOf(
       }
     }
   }
+
+  return candidates;
+}
+
+export async function portalOf(
+  ctx: HandlerContext,
+): Promise<{ sections: PortalSection[]; paysSubscription: boolean }> {
+  if (ctx.principal.kind !== "customer") {
+    throw new OperationError("internal", `${ctx.operation} is for a customer's call`);
+  }
+  const me = ctx.principal.personId;
+  const candidates = await declaredSections(ctx.db);
 
   // One check per object named, each read through the seam; the subscriptions the caller pays
   // last (ADR 0487: a subscription is its payer's).
