@@ -40,6 +40,14 @@ const bookings = createBookingsHooks(
       };
     },
     "x.bookings.streams": streams,
+    // Who takes classes, and a label or a class added.
+    "record.list": {
+      items: ["Jonah Reyes", "Mia Laurent", "Sam Okafor"].map((name, i) => ({
+        id: `stf_${i + 1}`,
+        values: { name, active: true },
+      })),
+    } as unknown as BookingsOperations["record.list"]["output"],
+    "record.create": { id: "new" } as BookingsOperations["record.create"]["output"],
     // People are booked on the days: it asks first, then the days are closed.
     "x.bookings.closeGym": (input) => {
       const cancelled = { classes: 2, bookings: 11 };

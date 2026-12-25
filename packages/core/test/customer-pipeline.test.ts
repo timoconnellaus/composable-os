@@ -175,6 +175,8 @@ describe("default closed (criterion 1)", () => {
       // Stage 28 (ADR 0444): a picture published content shows.
       "media.serve",
       "my.get",
+      // Stage 154 (ADR 2141): what they are given for their own record (a class's online link).
+      "my.given",
       "my.list",
       // Stage 145 (ADR 2050): when the business is open and staffed.
       "openingHours.now",

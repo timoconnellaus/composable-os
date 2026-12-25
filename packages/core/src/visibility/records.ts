@@ -16,6 +16,7 @@ import { viewColumnOf } from "../records/columns.ts";
 import { holdsAccess } from "./access.ts";
 import { type CapacityView, readCapacity } from "./capacity.ts";
 import { type EntryOptions, type EntryView, readEntries } from "./entry.ts";
+import { type GivenView, readGiven } from "./gives.ts";
 import { type Family, familyOf } from "./guardians.ts";
 import {
   type AnyRow,
@@ -255,6 +256,8 @@ export interface RecordAccess {
   count(object: string, filter?: Filter): Promise<{ count: number; capped: boolean }>;
   /** A record's places: the real numbers for staff, what the object's `show` allows otherwise. */
   capacity(object: string, id: string): Promise<CapacityView>;
+  /** What the caller is given for one record of their own at `now` (my.given, ADR 2141). */
+  given(object: string, id: string, key: string, now: string): Promise<GivenView>;
   /** When the caller (or whoever they may ask about) may take a place, and the limits it passes. */
   entries(object: string, ids: readonly string[], options: EntryOptions): Promise<EntryView[]>;
   /** A record's stock: the numbers for staff, what the object's `show` allows otherwise. */
@@ -305,6 +308,7 @@ export function recordAccess(
     get: (object, id) => getVisible(reader, object, id),
     count: (object, filter) => countVisible(reader, object, filter),
     capacity: (object, id) => readCapacity(reader, object, id),
+    given: (object, id, key, now) => readGiven(reader, object, id, key, now),
     entries: (object, ids, options) => readEntries(reader, object, ids, options),
     stock: (object, id) => readStock(reader, object, id),
     create: writes?.create ?? none,

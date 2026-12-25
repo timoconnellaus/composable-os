@@ -15,7 +15,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "bookings.booking": { none: "booked on the desk or by the member, within the class's rules" },
   "bookings.class": "Add a one-off class | classType, startsAt, endsAt, room, staffMember, places",
   "bookings.classtype": "New class type | name, colour",
-  "bookings.closure": "New closure | name, fromDate, untilDate",
+  "bookings.closure": "New closure | name, fromDate, untilDate, membersReason",
   "bookings.staffmember": "New {term:staffmember} | name, user",
   "bookings.room": "New room | name, places, exclusive, hours",
   "bookings.series":
@@ -24,6 +24,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "bookings.serviceextra": { none: "set with its service in One to one set-up (oneToOneSave)" },
   "bookings.servicelength": { none: "set with its service in One to one set-up (oneToOneSave)" },
   "bookings.stream": "New stream | name, colour, icon",
+  "bookings.label": "New label | name",
   "content.category": "New category | name",
   "content.post": "New post | title, category",
   "courses.bundle": "New bundle | title, price",

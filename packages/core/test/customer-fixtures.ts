@@ -1018,7 +1018,10 @@ const recordOut = z.object({
   id: z.string(),
   values: z.record(z.string(), z.unknown()),
 });
-const valuesIn = z.record(z.string().max(80), z.union([z.string(), z.number(), z.null()]));
+const valuesIn = z.record(
+  z.string().max(80),
+  z.union([z.string(), z.number(), z.boolean(), z.null()]),
+);
 const customerOnly = {
   permission: "records:read",
   audiences: ["customer"],

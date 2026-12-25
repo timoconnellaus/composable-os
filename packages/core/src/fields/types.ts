@@ -9,6 +9,8 @@ import type {
   ArchetypeMark,
   CalendarWord,
   DocumentRuleSpec,
+  FirstChoice,
+  GivesManifest,
   PersonRulesManifest,
 } from "@composable-os/sdk";
 
@@ -346,6 +348,8 @@ export interface ObjectDefinition {
    * feed (stage 62, ADR 0891), as declared: paths from this object, read as the customer.
    */
   calendarEntry?: CalendarEntryDefinition;
+  /** Extension objects of a shipped pack: values given to its customer while live (ADR 2141). */
+  gives?: Readonly<Record<string, GivesManifest[string]>>;
   /**
    * Extension objects of a shipped pack: the public-write door (stage 29, ADR 0720), a form the
    * public answers, the submission the host makes, or a destination a form may also make.
@@ -493,6 +497,10 @@ export interface PublicCondition {
   readonly in?: readonly string[] | undefined;
   /** A boolean field of the record itself: ticked (true) or not, empty included (false). */
   readonly is?: boolean | undefined;
+  /** A select setting of the declaring extension (ADR 2140). */
+  readonly setting?: string | undefined;
+  /** Binds only those who are not signed in (public only, ADR 2140). */
+  readonly visitorsOnly?: true | undefined;
 }
 
 export interface PublicDeclaration {
@@ -662,6 +670,8 @@ export interface CapacityDefinition {
   show: "exact" | "low" | "availability";
   /** `low`'s threshold. */
   lowAt?: number | undefined;
+  /** The extension's select setting that chooses `show`; `show` while it is empty (ADR 2140). */
+  showSetting?: string | undefined;
   releaseOnRefund: boolean;
 }
 
@@ -965,6 +975,8 @@ export interface ClaimsDefinition {
   confirmed: readonly string[];
   /** A waitlist on the claimed record's places (ADR 0520). */
   waitlist?: WaitlistDefinition | undefined;
+  /** A tick box that has the record hold no place (ADR 2142), and when it may be ticked. */
+  unless?: { field: string; allowed: FirstChoice } | undefined;
 }
 
 /** The SDK's WaitlistSpec, with registry field names. */
@@ -1192,7 +1204,15 @@ export interface RecurringDefinition {
   cancel: string;
   ended?: { field: string; in: readonly string[] } | undefined;
   /** The closure object's registry name and its date fields. */
-  closures?: { object: string; from: string; until: string } | undefined;
+  closures?:
+    | {
+        object: string;
+        from: string;
+        until: string;
+        /** Fields of each record a closure cancels, by the closure's field each is filled from. */
+        copy?: Readonly<Record<string, string>> | undefined;
+      }
+    | undefined;
   horizonDays: number;
   /** The horizon is never less than the largest value of this object's number field (days). */
   horizonAtLeast?: { object: string; field: string } | undefined;

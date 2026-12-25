@@ -116,7 +116,7 @@ export function scopeOf(
         customerScope(object, principal.personId) ??
         (throughOwnRecords ? customerViaScope(object, principal.personId) : null) ??
         signedInScope(object) ??
-        publicScope(object) ??
+        publicScope(object, true) ??
         NONE
       );
     case "public":
@@ -353,6 +353,18 @@ function oneConditionSql(condition: Condition): RawBuilder<unknown> {
   // `via` alone: the record pointed to is in its object's public source and meets its own `when`.
   if (condition.public) {
     return sql`${sql.ref(condition.column)} IN (SELECT id FROM ${sql.table(condition.public.source)} WHERE ${conditionSql(condition.public.conditions)})`;
+  }
+  // What the business chose in the extension's settings, else the setting's default.
+  if (condition.setting) {
+    const { extension, name } = condition.setting;
+    const stored = sql`(SELECT s.value ->> ${name} FROM core_extension_settings s WHERE s.extension_id = ${extension})`;
+    const declared = sql`(SELECT e.manifest -> 'settings' -> ${name} ->> 'default' FROM core_extensions e WHERE e.id = ${extension})`;
+    return sql`coalesce(nullif(${stored}, ''), ${declared}) IN (${sql.join(condition.values.map((value) => sql`${value}`))})`;
+  }
+  // A tick box of the record pointed to. Not ticked: also when it points to none.
+  if (condition.is !== undefined && condition.via) {
+    const ticked = sql`${sql.ref(condition.column)} IN (SELECT id FROM ${sql.table(condition.via.source)} WHERE ${sql.ref(condition.via.column)} IS TRUE)`;
+    return condition.is ? ticked : sql`(${ticked}) IS NOT TRUE`;
   }
   // A tick box: ticked, or not ticked, which an empty one is too.
   if (condition.is !== undefined) {

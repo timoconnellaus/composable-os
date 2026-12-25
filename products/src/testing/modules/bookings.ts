@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import type { ProductHost } from "../index.ts";
+import type { Customer, ProductHost } from "../index.ts";
 import { create, dateOf, get, HOUR, holding, type Journey, MINUTE, ZONE } from "./journey.ts";
 
 /**
@@ -36,12 +36,54 @@ async function limited(host: ProductHost, classType: string, personId: string): 
   await settings({ mostAtOnce: null });
 }
 
+/** Another is found by its label, joined online, and called off with a reason customers read. */
+async function foundAndCalledOff(host: ProductHost, customer: Customer): Promise<void> {
+  const label = await create(host.admin, "bookings.label", { name: "Refresher" });
+  const evening = await create(host.admin, "bookings.classtype", {
+    name: "Evening session",
+    labels: [label.id],
+    online: "also",
+    onlineLink: "https://video.example.com/evening",
+  });
+  const starts = new Date(Date.now() + 24 * HOUR);
+  const other = await create(host.admin, "bookings.class", {
+    classType: evening.id,
+    startsAt: starts.toISOString(),
+    endsAt: new Date(starts.getTime() + HOUR).toISOString(),
+    timezone: ZONE,
+    places: 6,
+  });
+  interface Listed {
+    classes: { id: string; state: string | null; membersReason: string | null }[];
+  }
+  const labelled = () => customer.call<Listed>("x.bookings.timetable", { labels: [label.id] });
+  expect((await labelled()).classes.map((c) => c.id)).toEqual([other.id]);
+  await host.staff.call("x.bookings.bookFor", {
+    classId: other.id,
+    personId: customer.personId,
+    paidAtDesk: true,
+    online: true,
+  });
+  // The link is a day away: when it opens is said, and never what it is.
+  const listed = JSON.stringify([await labelled(), await customer.call("x.bookings.mine")]);
+  expect(listed).not.toContain("video.example.com");
+  await host.admin.call("x.bookings.cancelClass", {
+    classId: other.id,
+    reason: "Double booked with the stocktake",
+    membersReason: "We are closed that evening.",
+  });
+  const off = JSON.stringify(await labelled());
+  expect(off).toContain("We are closed that evening.");
+  expect(off).not.toContain("stocktake");
+}
+
 /**
  * A session goes on the timetable, a customer books it and pays at the desk, and is ticked in. Then
  * their bookings go on hold: refused at the desk, booked anyway with a reason, and free again.
  * On the way in the door's code shows on their phone, and coming is one visit (stage 169).
  * Then a room is open only while someone is on, and a day the business is closed cancels that
- * day's session once the person has been told how many are booked on it (stage 145).
+ * day's session once the person has been told how many are booked on it (stage 145). Last, one is
+ * found by its label, joined online and called off (stage 154).
  */
 export const bookings: Journey = async (host) => {
   const type = await create(host.admin, "bookings.classtype", { name: "Saturday session" });
@@ -180,4 +222,6 @@ export const bookings: Journey = async (host) => {
   expect(now.comingUp).toContainEqual(
     expect.objectContaining({ date, name: "Annual clean", classes: false }),
   );
+
+  await foundAndCalledOff(host, customer);
 };

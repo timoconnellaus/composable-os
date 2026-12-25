@@ -5,7 +5,8 @@
 //
 // Give the app what only a phone has here: `Qr` draws the check-in code in Account (for example
 // react-native-qrcode-svg), and TrainingTab's `DemoVideo`, `onRestDone` and `onHoldDone` play an
-// exercise's video and buzz.
+// exercise's video and buzz. `storage` (getItem and setItem, for example AsyncStorage) keeps what a
+// member filters classes by; without it the filter lasts while the app is open.
 import { createDoorHooks, createOpeningHoursHooks } from "@composable-os/client";
 import { createBookingsHooks } from "@composable-os/pack-bookings/client";
 import { createContentHooks } from "@composable-os/pack-content/client";

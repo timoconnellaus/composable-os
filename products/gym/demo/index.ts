@@ -26,16 +26,20 @@ import { familySteps } from "./family.ts";
 import { levelSteps } from "./levels.ts";
 import { holdSteps, memberSteps, members } from "./members.ts";
 import { paymentSteps } from "./payments.ts";
-import { plannedClasses, timetableSteps } from "./timetable.ts";
+import { calledOff, plannedClasses, thisWeekSteps, timetableSteps } from "./timetable.ts";
 import { courseSteps, trainingSteps } from "./training.ts";
 
 function steps(o: DemoOptions): DemoStep[] {
   const r = random(o.seed);
   const people = members(r);
-  const classes = plannedClasses(o, 21);
+  const planned = plannedClasses(o, 21);
+  // Nobody is booked on the class that was called off, so nobody is emailed about it.
+  const off = calledOff(planned);
+  const classes = planned.filter((c) => c !== off);
   return [
     ...timetableSteps(o),
     ...memberSteps(o, r, people),
+    ...thisWeekSteps(planned),
     ...attendanceSteps(r, people, classes),
     ...waitlistSteps(people, classes),
     ...holdSteps(o, people),

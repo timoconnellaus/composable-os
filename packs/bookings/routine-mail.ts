@@ -496,8 +496,8 @@ export const bookingsRoutineMail = {
   change: {
     label: "Class changes",
     description:
-      "When staff change a scheduled class's time, day, end or room (a {term:staffmember} swap sends " +
-      "nothing). To everyone booked or waiting and their parents or guardians, with an updated " +
+      "When staff change a scheduled class's time, day, end or room (a {term:staffmember} swap is " +
+      "its own kind, below). To everyone booked or waiting and their parents or guardians, with an updated " +
       "add-to-calendar file for those booked.",
     about: "booking",
     ...PHONE,
@@ -551,6 +551,43 @@ export const bookingsRoutineMail = {
     },
   },
 
+  // Somebody else takes the class (stage 154, amending stage 31's decision 16): only where the
+  // business chose to tell people (the pack's setting `tellCoachChange`, off to begin with).
+  coachChange: {
+    label: "{Term:staffmember} changes",
+    description:
+      "When somebody else takes a scheduled class, and the {term:business} chose to tell people booked " +
+      "(Classes settings). To everyone booked and their parents or guardians.",
+    about: "booking",
+    essential: false,
+    ...PHONE,
+    slots: { ...CLASS_SLOTS, taker: { field: "class.staffMember.name", max: 40 } },
+    messages: {
+      changed: {
+        subject: "{taker} is taking {class}",
+        text: [
+          "{taker} is now taking {class} on {when}[, in {room}].",
+          "Your booking stays as it is. If the change does not suit, cancel it when you sign in.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "{taker} is now taking {short}, {day} at {time}. Your booking stays as it is.",
+        push: { title: "Who is taking your class", body: "{taker}: {short} at {time}." },
+        guardian: {
+          subject: "{taker} is taking {class} ({member})",
+          text: [
+            "{taker} is now taking {class} on {when}[, in {room}], which {member} is booked into.",
+            "The booking stays as it is. If the change does not suit, cancel it when you sign in.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "{taker} is now taking {member}'s class, {short}, {day} at {time}.",
+          push: { title: "Who is taking the class", body: "{taker}: {short} at {time}." },
+        },
+      },
+    },
+  },
+
   cancellation: {
     label: "Class cancellations",
     description:
@@ -564,7 +601,8 @@ export const bookingsRoutineMail = {
     ...PHONE,
     slots: {
       ...CLASS_SLOTS,
-      reason: { field: "class.cancelledReason", max: 200, optional: true },
+      // What staff wrote for members, never their own reason beside it (stage 154).
+      reason: { field: "class.membersReason", max: 200, optional: true },
       money: {
         choice: {
           refund:
