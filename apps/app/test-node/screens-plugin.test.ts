@@ -99,6 +99,9 @@ describe("the screens registry (ADR 0660)", () => {
     expect(screens.map((s) => `${s.pack}/${s.key}`)).toEqual([
       "bookings/classList",
       "bookings/desk",
+      // A coach's own one to ones, and what there is to book (stage 152).
+      "bookings/oneToOnes",
+      "bookings/oneToOneSetup",
       "bookings/timetable",
       "bookings/today",
       "courses/builder",
