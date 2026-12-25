@@ -23,7 +23,8 @@
       "bookings-native-calendar",
       "programs-native-training",
       "content-native-news",
-      "bookings-native-one-to-ones"
+      "bookings-native-one-to-ones",
+      "bookings-native-rooms"
     ]
   },
   "noPurchase": true

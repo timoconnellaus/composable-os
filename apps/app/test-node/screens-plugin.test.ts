@@ -104,6 +104,9 @@ describe("the screens registry (ADR 0660)", () => {
       "bookings/oneToOnes",
       "bookings/oneToOneSetup",
       "bookings/settings",
+      // Rooms members book: the desk's day and their set-up (stage 158).
+      "bookings/roomDay",
+      "bookings/roomSetup",
       "bookings/timetable",
       "bookings/today",
       "courses/builder",
@@ -173,6 +176,10 @@ describe("the screens registry (ADR 0660)", () => {
     ]);
     expect(source).toContain(
       'uses: { "rostering": { createHooks: used[0]["createRosteringHooks"], calls: used[0]["ROSTERING_HOOKS_CALL"] } }',
+    );
+    // Room settings shows plans where Memberships is installed (`usesIfInstalled`, stage 158).
+    expect(source).toContain(
+      'uses: { "memberships": { createHooks: used[0]["createMembershipsHooks"], calls: used[0]["MEMBERSHIPS_HOOKS_CALL"], ifInstalled: true } }',
     );
     expect(source).not.toMatch(/^import /m);
     // Each screen's block folder, which names the screen's root (`block:<block>`, ADR 1331).

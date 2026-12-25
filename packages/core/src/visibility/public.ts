@@ -128,7 +128,7 @@ export interface Condition {
   readonly column: string;
   /** The values tested (empty for `public` and for `is`). */
   readonly values: readonly string[];
-  /** A tick box of the record itself: ticked, or not ticked (empty included). */
+  /** A tick box, of the record itself or with `via` of the one it points to: ticked, or not ticked (empty included). */
   readonly is?: boolean;
   /** With `via`: the pointed-to object's view and its tested column. */
   readonly via?: { readonly source: string; readonly column: string };
@@ -171,10 +171,10 @@ function resolveOne(
   depth: number,
 ): Condition | string {
   const fieldOf = (o: ObjectDefinition, name: string) => o.fields.find((f) => f.name === name);
-  if (when.is !== undefined) {
+  if (when.is !== undefined && when.via === undefined) {
     // A tick box of the record itself (staff-only class types are not the public's).
     const own = when.field === undefined ? undefined : fieldOf(object, when.field);
-    if (when.via !== undefined || when.in || own?.fieldType !== "boolean" || !own.column) {
+    if (when.in || own?.fieldType !== "boolean" || !own.column) {
       return `${key}.when.is: "${when.field}" must be a boolean field of ${object.name}, alone`;
     }
     return { column: own.column, values: [], is: when.is };
@@ -191,6 +191,19 @@ function resolveOne(
   const target = to ? getObject(to) : undefined;
   if (via?.fieldType !== "relation" || via.options?.many || !via.column || !target) {
     return `${key}.when.via "${when.via}" must be a relation to one record`;
+  }
+  if (when.is !== undefined) {
+    // A tick box of the record it points to (a room's length, while customers can book the room).
+    const box = when.field === undefined ? undefined : fieldOf(target, when.field);
+    if (when.in || box?.fieldType !== "boolean" || !box.column) {
+      return `${key}.when.is: "${when.field}" must be a boolean field of ${target.name}, alone`;
+    }
+    return {
+      column: via.column,
+      values: [],
+      is: when.is,
+      via: { source: target.source, column: box.column },
+    };
   }
   if (when.field === undefined && when.in === undefined) {
     // `via` alone (ADR 0689): the record pointed to is one the public reads, one step only.

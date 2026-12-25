@@ -50,5 +50,9 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2121](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2121-a-customer-picks-the-time-and-moves-their-own.md) | A customer picks a free time, and moves their own booking until it would be late |
 | [ADR 2122](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2122-what-pays-is-told-before-booking.md) | What pays, and what cancelling costs, are told before the press |
 | [ADR 2123](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2123-one-to-ones-in-bookings.md) | One to ones are Bookings' appointments, set up on one screen |
+| [ADR 2180](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2180-a-room-shared-by-the-place.md) | A room may be shared by the place, counted at every moment |
+| [ADR 2181](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2181-a-customer-books-a-rooms-free-time.md) | A customer books a room's free time, inside the room's own limits |
+| [ADR 2182](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2182-a-plan-counts-room-bookings-apart.md) | A plan includes chosen rooms, counted apart from its classes |
+| [ADR 2183](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2183-rooms-members-book-in-bookings.md) | One room record serves classes, one to ones, members and hires |
 
 The specification is stage 31's, [31-bookings.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/31-bookings.md).

@@ -24,6 +24,7 @@ import {
 import { familySteps } from "./family.ts";
 import { holdSteps, memberSteps, members } from "./members.ts";
 import { paymentSteps } from "./payments.ts";
+import { roomSteps } from "./rooms.ts";
 import { plannedClasses, timetableSteps } from "./timetable.ts";
 import { courseSteps, trainingSteps } from "./training.ts";
 
@@ -49,6 +50,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...todaySteps(o, r, people),
     ...appointmentSteps(o, r, people),
     ...familySteps(o, classes),
+    ...roomSteps(o, random(o.seed + 2), people),
     ...duplicateSteps(o),
     ...waitingSteps(),
     ...paymentSteps(random(o.seed + 1), people),

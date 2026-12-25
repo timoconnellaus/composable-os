@@ -29,6 +29,7 @@ import {
   type LimitsManifest,
   type LocatedManifest,
   type OccupiesManifest,
+  onlyOf,
   type PersonRulesManifest,
   type QuotedManifest,
   RECURRING_HORIZON_DAYS,
@@ -979,6 +980,7 @@ function allowanceDefinition(object: ObjectState): ObjectDefinition["allowance"]
       spendsOn: spendsOnList(h).map((s) => ({
         object: qualify(s.object),
         when: (s.when ?? []).map((c) => ({ ...c })),
+        ...(s.apart ? { apart: { ...s.apart } } : {}),
       })),
       ...(h.from ? { from: h.from } : {}),
       ...(h.until ? { until: h.until } : {}),
@@ -1284,7 +1286,19 @@ function occupiesDefinition(
       live: [...declared.live],
       ...(before ? { before } : {}),
       ...(after ? { after } : {}),
-      ...(declared.only ? { only: declared.only } : {}),
+      ...(declared.only ? { only: [...onlyOf(declared.only)] } : {}),
+      ...(declared.people ? { people: { ...declared.people } } : {}),
+      ...(declared.open
+        ? {
+            open: {
+              ...declared.open,
+              length: {
+                ...declared.open.length,
+                object: target(declared.open.length.by) ?? "",
+              },
+            },
+          }
+        : {}),
       ...(declared.provisional ? { provisional: [...declared.provisional] } : {}),
       ...(title ? { title } : {}),
     },

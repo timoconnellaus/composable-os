@@ -3743,10 +3743,22 @@ A **thing** is what a record takes for its time: a room, a chair, a hall. A reco
 `occupies` takes its thing while it is live, and the database refuses a second live record on the
 same thing at an overlapping time, whatever kind of record (a class and, later, an appointment in
 one private room): the room is **taken** (`room_taken`), and the refusal never says by what. Only
-things marked **one booking at a time** (Bookings' room's `exclusive`) are claimed; a shared floor
-never is. A **buffer** (minutes kept free before or after) enters the claim. One occupant at a
-time: not a capacity.
+things marked **one booking at a time** (Bookings' room's `exclusive`) or open to customers
+(`bookable`) are claimed; a shared floor never is. A **buffer** (minutes kept free before or after)
+enters the claim. One occupant at a time, but for a room booked **by the place**.
 _Avoid_: reservation, slot
+
+### Room booking
+
+, **by the place** and **share** (Bookings; stage 158, ADRs 2180 to 2183)
+
+A **room booking** is a room one person has for a time, booked by them or at the desk: a sauna, a court.
+A room is booked **whole**, or **by the place**: people who booked separately are in it together, each
+booking taking a **share** (so many people) of the most it fits, counted at every moment. Customers book
+it on its **free times**, inside its hours and its own limits (days ahead, so many a day and a week, two
+in a row or not); staff are asked first and may pass them. A plan may include it, counted apart from
+classes; anything else is paid at the business. A **blocked time** is one staff keep for something else.
+_Avoid_: hire (an outsider's, stage 57), reservation, spot
 
 ### Room calendar
 

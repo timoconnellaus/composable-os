@@ -3369,3 +3369,11 @@ core_limit_guard	record_id	-	text	judgment	migration 2330 (ADR 2131): no SQLite 
 core_limit_guard	rule	-	text	judgment	migration 2330 (ADR 2131): no SQLite column
 core_limit_guard	most	-	bigint	judgment	migration 2330 (ADR 2131): no SQLite column
 core_limit_guard	others	-	bigint	judgment	migration 2330 (ADR 2131): no SQLite column
+core_thing_share	object_type	-	text	judgment	migration 2380 (ADR 2180): no SQLite column
+core_thing_share	record_id	-	text	judgment	migration 2380 (ADR 2180): no SQLite column
+core_thing_share	thing_object	-	text	judgment	migration 2380 (ADR 2180): no SQLite column
+core_thing_share	thing_record	-	text	judgment	migration 2380 (ADR 2180): no SQLite column
+core_thing_share	starts	-	bigint	judgment	migration 2380 (ADR 2180): no SQLite column
+core_thing_share	ends	-	bigint	judgment	migration 2380 (ADR 2180): no SQLite column
+core_thing_share	people	-	bigint	judgment	migration 2380 (ADR 2180): no SQLite column
+core_thing_share	places	-	bigint	judgment	migration 2380 (ADR 2180): no SQLite column

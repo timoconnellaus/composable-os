@@ -107,9 +107,10 @@ test("a billing operation named as a string, in a subfolder, and unlisted is cau
   assert.deepEqual(lintUnlisted('call("x.courses.buy")', ["x.courses.buy"]), []);
 });
 
-// The one to ones say what a service given in person costs, paid for at the business (ADR 2122):
+// The one to ones and the rooms say what something given in person costs, paid for at the business
+// (ADRs 2122 and 2183):
 // not marked, so held to buying nothing by its operations here.
-const SAYS_A_PRICE = /bookings-native-one-to-ones$/;
+const SAYS_A_PRICE = /bookings-native-(one-to-ones|rooms)$/;
 
 test("every native bookings block is marked noPurchase, and none can buy a drop-in", async () => {
   const { readFileSync } = await import("node:fs");

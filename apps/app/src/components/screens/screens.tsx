@@ -124,12 +124,17 @@ class ScreenBoundary extends Component<
   }
 }
 
+const mediaUrl = (id: string, width: number) =>
+  `/api/media/${encodeURIComponent(id)}?w=${width <= 320 ? 320 : 640}`;
+
 type Loaded = {
   Component: ComponentType<Record<string, unknown>>;
   createHooks: (react: unknown, client: unknown) => unknown;
   calls: Readonly<Record<string, readonly string[]>>;
   /** The other packs the screen reads (`uses`, ADR 1385): each one's hooks, by pack id. */
-  uses?: Readonly<Record<string, Pick<Loaded, "createHooks" | "calls">>>;
+  uses?: Readonly<
+    Record<string, Pick<Loaded, "createHooks" | "calls"> & { ifInstalled?: boolean }>
+  >;
 };
 
 /**
@@ -412,6 +417,10 @@ function PackScreenView({
       ),
     };
   }, [loaded, scope, queryClient]);
+  // One it names in `usesIfInstalled` is given only where the host says it is installed.
+  const given = Object.entries(hooks?.used ?? {}).filter(
+    ([pack]) => !loaded?.uses?.[pack]?.ifInstalled || screen.with?.includes(pack),
+  );
   // In a page's header there is room for a few words, not for a panel.
   const inHeader = screen.record?.at === "header";
   if (failed && inHeader) {
@@ -433,7 +442,10 @@ function PackScreenView({
     return <Skeleton className={inHeader ? "h-9 w-28" : "h-48"} aria-busy="true" />;
   }
   const Screen = loaded.Component;
-  const props: Record<string, unknown> = { ...hooks.used, [screen.pack]: hooks.own };
+  const props: Record<string, unknown> = {
+    ...Object.fromEntries(given),
+    [screen.pack]: hooks.own,
+  };
   // A record screen takes its record as the prop it declares; another screen, the one of its own
   // records it has open (`?record=`, the builder's program), as `recordId`.
   if (recordId) props[screen.record?.as ?? "recordId"] = recordId;
@@ -441,6 +453,8 @@ function PackScreenView({
   // A fixed-role account reads a person's basics only (stage 79 step 12): a screen does not ask
   // for more about them, such as their ages, which the host would refuse.
   props.basicsOnly = Boolean(context.packRole);
+  // Where a picture of the library is read from here, as an app's own blocks are told.
+  props.mediaUrl = mediaUrl;
   props.links = links;
   // Every screen is given the texts hooks (stage 98, ADR 1320), for the conversation block a
   // pack places: the host decides each call, whatever the screen.

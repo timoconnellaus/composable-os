@@ -407,6 +407,63 @@ For staff: save a membership plan with all of its prices, a new one or one there
 | `status` | `"draft"`, `"on_sale"`, `"retired"` | yes |   |   |
 | `priceIds` | array of string | yes |   |   |
 
+### roomPlans
+
+Which membership plans include which rooms, for the Rooms set-up screen: each plan with the rooms its members book at no extra cost, and how many bookings a week. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `memberships:plans` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `plans` | array of object | yes |   |   |
+| `plans[].id` | string | yes |   |   |
+| `plans[].title` | string | yes |   |   |
+| `plans[].onSale` | boolean | yes |   |   |
+| `plans[].roomIds` | array of string | yes |   | The rooms it includes |
+| `plans[].uses` | number or null | yes |   | Room bookings a week, all its rooms together; null: any number |
+
+### roomPlansSave
+
+Say which membership plans include a room, and how many room bookings a week each of them gives (all its rooms together). Every plan left out no longer includes it. It reaches everyone on the plan at once; what is booked already stays. A person at the screen only: what a plan gives is never set by the assistant or other code.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `memberships:plans` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomId` | string | yes | min length 1, max length 64 |   |
+| `plans` | array of object | yes | at most 100 |   |
+| `plans[].id` | string | yes | min length 1, max length 64 |   |
+| `plans[].uses` | integer or null |   | default `null` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"saved"` | yes |   |   |
+| `plans` | array of object | yes |   |   |
+| `plans[].id` | string | yes |   |   |
+| `plans[].title` | string | yes |   |   |
+| `plans[].onSale` | boolean | yes |   |   |
+| `plans[].roomIds` | array of string | yes |   | The rooms it includes |
+| `plans[].uses` | number or null | yes |   | Room bookings a week, all its rooms together; null: any number |
+
 ## Automations
 
 None.

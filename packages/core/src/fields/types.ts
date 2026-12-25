@@ -602,6 +602,8 @@ export type AllowanceDefinition =
       readonly spendsOn: readonly {
         readonly object: string;
         readonly when: readonly AllowanceConditionDefinition[];
+        /** Counted on its own, against this number of the holder's (ADR 2182). */
+        readonly apart?: { readonly uses: string; readonly per: "week" | "month" } | undefined;
       }[];
       readonly from?: string | undefined;
       readonly until?: string | undefined;
@@ -1047,6 +1049,19 @@ export interface StaffedOpenDefinition {
   customer?: true | undefined;
 }
 
+/** The SDK's OccupiesOpenSpec (ADR 2181), with the registry name of what `length.by` names. */
+export interface OccupiesOpenDefinition {
+  person: string;
+  /** Fields of the thing, but for `length`: this record's relation to one of its lengths. */
+  when: string;
+  length: { by: string; field: string; of: string; object: string };
+  step?: string | undefined;
+  ahead?: string | undefined;
+  inDay?: string | undefined;
+  inWeek?: string | undefined;
+  inRow?: string | undefined;
+}
+
 /**
  * The SDK's OccupiesSpec (ADR 0765) with registry names: fields are the object's own, `thingObject`
  * is the registry name of what `thing` names, and a margin read through a relation (`via`) names
@@ -1060,7 +1075,12 @@ export interface OccupiesDefinition {
   live: readonly string[];
   before?: OccupiesMargin | undefined;
   after?: OccupiesMargin | undefined;
-  only?: string | undefined;
+  /** Boolean fields of the thing: it is claimed while one of them is on; left out, always. */
+  only?: readonly string[] | undefined;
+  /** How many people a record brings, the most that fit, and whether they share it (ADR 2180). */
+  people?: { field: string; most: string; shared: string } | undefined;
+  /** The thing's free times are customers' to book (ADR 2181). */
+  open?: OccupiesOpenDefinition | undefined;
   /** Live states the room calendar shows as provisional (ADR 0844); the claim is the same. */
   provisional?: readonly string[] | undefined;
   /**

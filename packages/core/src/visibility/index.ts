@@ -340,9 +340,11 @@ function oneConditionSql(condition: Condition): RawBuilder<unknown> {
   }
   // A tick box: ticked, or not ticked, which an empty one is too.
   if (condition.is !== undefined) {
-    return condition.is
-      ? sql`${sql.ref(condition.column)} IS TRUE`
-      : sql`${sql.ref(condition.column)} IS NOT TRUE`;
+    const box = sql.ref(condition.via?.column ?? condition.column);
+    const ticked = condition.is ? sql`${box} IS TRUE` : sql`${box} IS NOT TRUE`;
+    return condition.via
+      ? sql`${sql.ref(condition.column)} IN (SELECT id FROM ${sql.table(condition.via.source)} WHERE ${ticked})`
+      : ticked;
   }
   const values = sql.join(condition.values.map((value) => sql`${value}`));
   return condition.via

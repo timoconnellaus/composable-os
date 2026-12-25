@@ -138,3 +138,8 @@ A condition may be `{ field, is }`: a boolean field of the record and the value 
 no `via` and no `in`. `is: false` holds for a record whose box is unticked or was never set;
 `is: true` only for a ticked one. Bookings' class type is public while it is not booked by staff
 only. See [ADR 1350](1350-streams-group-classes.md).
+
+## Amended 2026-12-25: a tick box on the record pointed to (stage 158, [ADR 2183](2183-rooms-members-book-in-bookings.md))
+
+`public.when` may join `via` and `is`: a room's length and its prices are public while customers can book
+the room.

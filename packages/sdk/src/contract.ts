@@ -1390,8 +1390,9 @@ export type ToolAudience = (typeof TOOL_AUDIENCES)[number];
  * select field) of the record itself, or, with `via`, of the record one of its relations points
  * to; or, `via` alone (in `public` only), that the record it points to is one the public reads
  * (published, if its object is publishable, and meeting its own `when`): a variant while its item
- * is published; or, with `is`, a tick box of the record itself (stage 102): a class type while it
- * is not booked by staff only.
+ * is published; or, with `is`, a tick box of the record itself (stage 102), a class type while it
+ * is not booked by staff only, or of the one `via` points to (stage 158), a room's length while
+ * customers can book the room.
  */
 export type PublicCondition =
   | {
@@ -1409,11 +1410,12 @@ export type PublicCondition =
       in?: undefined;
     }
   | {
-      /** A boolean field of this record (a tick box). */
+      /** A relation of this object, to another object of this extension: test that record. */
+      via?: string;
+      /** A boolean field (a tick box) of this record, or of the one `via` points to. */
       field: string;
       /** True: while it is ticked. False: while it is not, an empty one included. */
       is: boolean;
-      via?: undefined;
       in?: undefined;
     };
 
@@ -2058,6 +2060,12 @@ export interface ScreenSpec {
    * stay this pack's. The screen is listed only where every pack named is installed (ADR 1385).
    */
   uses?: readonly string[];
+  /**
+   * Other packs whose hooks the screen is given only where they are installed, as `uses` gives
+   * them: the screen is listed without them, and leaves out what it would show of them (the Rooms
+   * set-up asks Memberships which plans include a room). ADR 1385, amended in stage 158.
+   */
+  usesIfInstalled?: readonly string[];
   /**
    * A record screen: a tab on this object's record page (one of this pack's objects, `person` or
    * `organisation`), given the record's id as the prop `as`. With `place` too, it is also listed

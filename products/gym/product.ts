@@ -94,10 +94,21 @@ export const gym = defineProduct({
           { screen: "bookings/timetable" },
           { screen: "bookings/classList" },
           { screen: "bookings/oneToOnes" },
+          // Who has the sauna, the studio, the court (stage 158).
+          { screen: "bookings/roomDay" },
           { screen: "bookings/desk", label: "Book someone in" },
         ],
       },
-      { key: "bookings", label: "Bookings", icon: "ticket", holds: [{ list: "bookings.booking" }] },
+      {
+        key: "bookings",
+        label: "Bookings",
+        icon: "ticket",
+        holds: [
+          { list: "bookings.booking" },
+          { list: "bookings.roombooking" },
+          { list: "bookings.roombooking", view: "roomsToPay" },
+        ],
+      },
       {
         key: "appointments",
         label: "Appointments",
@@ -317,11 +328,10 @@ export const gym = defineProduct({
         lists: [
           "bookings.stream",
           "bookings.classtype",
-          "bookings.room",
           "bookings.staffmember",
           "bookings.closure",
         ],
-        screens: ["bookings/oneToOneSetup"],
+        screens: ["bookings/oneToOneSetup", "bookings/roomSetup"],
       },
       members: { packs: ["memberships"], lists: ["memberships.passtype"] },
       online: { lists: ["courses.plan", "courses.theme", "courses.progress"] },
@@ -357,6 +367,8 @@ export const gym = defineProduct({
       "bookings.class",
       // One to ones are set up on their own screen (stage 152); it opens this list's records.
       "bookings.service",
+      // And rooms on theirs (stage 158).
+      "bookings.room",
       // Pipelines, their steps and the sources people arrive from are set up on the pipeline
       // pages (stage 103), never as bare lists.
       "pipelines.pipeline",

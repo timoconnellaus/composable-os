@@ -91,6 +91,16 @@ describe("a pack's screens (ADR 0660)", () => {
     ]);
   });
 
+  it("may name packs it does without where they are not installed (ADR 1385, stage 158)", () => {
+    const front = { ...ok, uses: ["rostering"], usesIfInstalled: ["memberships"] };
+    expect(issues({ front })).toEqual([]);
+    expect(toManifest(pack({ front })).screens?.front?.usesIfInstalled).toEqual(["memberships"]);
+    expect(issues({ front: { ...front, usesIfInstalled: ["desk", "rostering"] } })).toEqual([
+      "screens.front.usesIfInstalled.0: A screen is always given its own pack's hooks",
+      'screens.front.usesIfInstalled.1: "rostering" is named twice',
+    ]);
+  });
+
   it("refuses an empty gate, another pack's tool, and an unknown one", () => {
     expect(issues({ front: { ...ok, opens: [] } })).toEqual([
       "screens.front.opens: A screen names at least one tool (opens) or object (writes) that gates it",

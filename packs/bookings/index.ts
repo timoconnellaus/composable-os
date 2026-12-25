@@ -74,6 +74,10 @@ import { bookingsDashboards } from "./dashboards.ts";
 import { memberOneToOneTools } from "./one-to-ones.ts";
 import { coachOneToOneTools } from "./one-to-ones-coach.ts";
 import { oneToOneSetupTools } from "./one-to-ones-setup.ts";
+import { ROOM_READ, roomBookingFields, roomObjects } from "./room-objects.ts";
+import { memberRoomTools } from "./rooms.ts";
+import { roomSetupTools } from "./rooms-setup.ts";
+import { staffRoomTools } from "./rooms-staff.ts";
 import { bookingsRoutineMail } from "./routine-mail.ts";
 import { STREAM_COLOUR_OPTIONS, STREAM_ICON_OPTIONS } from "./streams.ts";
 import {
@@ -378,6 +382,11 @@ export default defineExtension({
       "outside.classes",
       // A special day (stage 145): whether that date has hours of its own.
       "openingHours.day.get",
+      // Rooms booked by time (stage 158): when one is free, what is in it, and what a booking passes.
+      "rooms.free",
+      "rooms.passes",
+      "rooms.week",
+      "rooms.check",
     ],
     modules: ["ops", "routine-mail", "email-send", "storage"],
   },
@@ -547,7 +556,7 @@ export default defineExtension({
       titleField: "name",
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New room", fields: ["name", "places", "exclusive", "hours"] },
-      description: "Where classes are held.",
+      description: "Where classes are held, and what {term:customers} book for themselves.",
       navigation: "settings",
       place: { key: "bookings" },
       fields: {
@@ -582,11 +591,15 @@ export default defineExtension({
             { value: "own", label: "Its own hours" },
           ],
         },
+        // Booked by {term:customers} themselves (stage 158): its rules, off until turned on.
+        ...roomBookingFields,
         notes: { type: "longText", label: "Notes" },
       },
       keepsHours: { field: "hours" },
-      public: { read: ["name", "hours"] },
+      ages: AGES,
+      public: { read: ROOM_READ },
     },
+    ...roomObjects,
     staffmember: {
       // Was `coach` (stage 78 step 3, ADR 1130): renamed in place where a host holds it.
       renamedFrom: "coach",
@@ -852,13 +865,13 @@ export default defineExtension({
         payAfter: { field: "classType.rosterAfterMinutes" },
         evidence: { object: "booking", link: "class", by: "markedBy" },
       },
-      // A class takes its room while it is on, when the room takes one booking at a time (stage
-      // 49, ADR 0765): the host refuses a second class (or, later, an appointment) in it at an
+      // A class takes its room while it is on, when the room takes one booking at a time or
+      // customers book it (stage 49, ADR 0765; stage 158): the host refuses a second class (or, later, an appointment) in it at an
       // overlapping time, for every writer. A shared room is never claimed. The room calendar
       // shows it by its title (stage 57, ADR 0844).
       occupies: {
         live: ["scheduled", "done"],
-        only: "exclusive",
+        only: ["exclusive", "bookable"],
         title: "title",
       },
       public: {
@@ -1948,7 +1961,7 @@ export default defineExtension({
         live: APPOINTMENT_LIVE,
         before: { field: "service.bufferBefore" },
         after: { field: "service.bufferAfter" },
-        only: "exclusive",
+        only: ["exclusive", "bookable"],
       },
       // A spender of the Memberships pack's holders, as a class booking is: booked spends one
       // session of a pass or membership that covers the service; an in-time cancel, a move, an
@@ -2174,6 +2187,20 @@ export default defineExtension({
       },
       sort: { field: "startsAt", direction: "asc" },
       columns: ["title", "person", "staffMember", "startsAt", "amount", "state"],
+    },
+    // And for a room (stage 158).
+    roomsToPay: {
+      label: "Rooms to pay",
+      object: "bookings.roombooking",
+      filter: {
+        and: [
+          { field: "amount", op: "gt", value: 0 },
+          { field: "paidAt", op: "is_null" },
+          { field: "state", op: "eq", value: "booked" },
+        ],
+      },
+      sort: { field: "startsAt", direction: "asc" },
+      columns: ["title", "person", "room", "startsAt", "people", "amount"],
     },
     // Step 9's saved views: this month's, by when the booking last changed (became one).
     noShowsThisMonth: {
@@ -2675,6 +2702,10 @@ export default defineExtension({
     ...memberOneToOneTools,
     ...coachOneToOneTools,
     ...oneToOneSetupTools,
+    // Rooms a member books, the desk's day of a room, and the set-up screen (stage 158).
+    ...memberRoomTools,
+    ...staffRoomTools,
+    ...roomSetupTools,
     screenClasses,
   },
   automations: bookingsAutomations,
@@ -2773,6 +2804,27 @@ export default defineExtension({
         ],
       },
     },
+    // The rooms on a day (stage 158): who has each, booking someone in, and keeping one for
+    // something else.
+    roomDay: {
+      label: "Rooms",
+      block: "bookings-room-day",
+      export: "RoomDay",
+      width: "wide",
+      place: { key: "bookings", order: 15 },
+      opens: ["roomDay", "roomFor"],
+    },
+    // Setting rooms up: what customers book, for how much, and which plans include it, where the
+    // business has plans.
+    roomSetup: {
+      label: "Room settings",
+      block: "bookings-room-setup",
+      export: "RoomSetup",
+      width: "standard",
+      place: { key: "bookings", order: 65 },
+      opens: ["roomSetup", "roomSave"],
+      usesIfInstalled: ["memberships"],
+    },
   },
   // Today's classes on a screen on the wall (stage 83 step 5; decision 17): from the booking
   // system's loaded timetable, about no one person, so the TV's remote may choose it.
@@ -2811,6 +2863,13 @@ export default defineExtension({
       web: { block: "bookings-one-to-ones", export: "OneToOnes" },
       order: 11,
       has: ["bookings.appointment", "bookings.booking"],
+    },
+    // On the website (stage 158); in the phone app they are under Book.
+    rooms: {
+      label: "Rooms",
+      web: { block: "bookings-rooms", export: "Rooms" },
+      order: 12,
+      has: ["bookings.roombooking", "bookings.booking"],
     },
   },
 });

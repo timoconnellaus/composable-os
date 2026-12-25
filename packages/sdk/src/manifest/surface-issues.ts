@@ -69,13 +69,15 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
       }
     });
     const used = new Set<string>();
-    (screen.uses ?? []).forEach((pack, i) => {
-      const at = `${path}.uses.${i}`;
-      if (!EXTENSION_ID_RE.test(pack)) add(at, `"${pack}" is not a pack's id`);
-      else if (pack === m.id) add(at, "A screen is always given its own pack's hooks");
-      else if (used.has(pack)) add(at, `"${pack}" is named twice`);
-      used.add(pack);
-    });
+    for (const key of ["uses", "usesIfInstalled"] as const) {
+      (screen[key] ?? []).forEach((pack, i) => {
+        const at = `${path}.${key}.${i}`;
+        if (!EXTENSION_ID_RE.test(pack)) add(at, `"${pack}" is not a pack's id`);
+        else if (pack === m.id) add(at, "A screen is always given its own pack's hooks");
+        else if (used.has(pack)) add(at, `"${pack}" is named twice`);
+        used.add(pack);
+      });
+    }
     if (screen.width === undefined) {
       add(
         `${path}.width`,

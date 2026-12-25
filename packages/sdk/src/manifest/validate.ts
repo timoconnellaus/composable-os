@@ -792,14 +792,6 @@ function validateWhole(
       const at = list ? `${path}.when.${i}` : `${path}.when`;
       let target = object;
       let targetName = name;
-      if (when.is !== undefined) {
-        // A tick box of the record itself: ticked, or not (empty included).
-        const box = when.field === undefined ? undefined : object.fields[when.field];
-        if (when.via !== undefined || when.in !== undefined || box?.type !== "boolean") {
-          contract(at, `${key}.when.is names a boolean field of ${name}, with no via and no in`);
-        }
-        return;
-      }
       if (when.via !== undefined) {
         const via = object.fields[when.via];
         const local =
@@ -816,6 +808,15 @@ function validateWhole(
         }
         target = pointed;
         targetName = local;
+      }
+      if (when.is !== undefined) {
+        // A tick box, of the record itself or of the one it points to: ticked, or not (empty
+        // included).
+        const box = when.field === undefined ? undefined : target.fields[when.field];
+        if (when.in !== undefined || box?.type !== "boolean") {
+          contract(at, `${key}.when.is names a boolean field of ${targetName}, with no in`);
+        }
+        return;
       }
       if (when.field === undefined && when.in === undefined) {
         // `via` alone (ADR 0689): the record it points to is one the public reads.

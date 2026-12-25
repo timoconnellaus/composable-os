@@ -5931,6 +5931,8 @@
         "x.bookings.classGet",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.roomTimes",
+        "x.bookings.rooms",
         "x.bookings.timetable"
       ],
       "pack": "bookings"
@@ -6386,6 +6388,370 @@
           }
         },
         "required": ["currency", "services"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.roomTimes",
+      "description": "When a room can be booked: its free start times for the next 28 days (or from a time), by day in the business's time zone, for a length and so many people, each with what it costs and, when it is shared, the places left. The host works them out from the room's hours, closed days and everything else in it, the minutes kept free after a booking included. A time that would pass one of the room's limits is given with passes, so they can be told why. Days without a time are left out. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "lengthId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "One of the room's lengths; left out, its shortest"
+          },
+          "people": {
+            "default": 1,
+            "description": "How many come, them included",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "from": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            ],
+            "description": "From this time (ISO 8601). Default: now"
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A child of theirs (see family); left out, themselves"
+          },
+          "roomBookingId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "One of theirs being moved: times as long as it is, for the people it is for"
+          }
+        },
+        "required": ["roomId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string"
+          },
+          "currency": {
+            "description": "The currency prices are in (ISO 4217); null until the business has set it",
+            "type": ["string", "null"]
+          },
+          "room": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "about": {
+                "type": ["string", "null"]
+              },
+              "photo": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "media": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["media"],
+                    "additionalProperties": {}
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Its photo, as the host gives it"
+              },
+              "byPlace": {
+                "type": "boolean",
+                "description": "Shared with others, by the place; false: theirs alone"
+              },
+              "most": {
+                "description": "The most people: in it at once, or in one booking",
+                "type": ["number", "null"]
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": ["number", "null"]
+                  },
+                  "to": {
+                    "type": ["number", "null"]
+                  },
+                  "in": {
+                    "type": "string",
+                    "enum": ["years", "months"]
+                  }
+                },
+                "required": ["from", "to", "in"],
+                "additionalProperties": false
+              },
+              "included": {
+                "type": "boolean",
+                "description": "A plan of theirs includes it"
+              },
+              "lengths": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Pass it as lengthId"
+                    },
+                    "minutes": {
+                      "type": "number"
+                    },
+                    "extra": {
+                      "description": "What each person after the first adds; null for nothing said",
+                      "type": ["number", "null"]
+                    }
+                  },
+                  "required": ["id", "minutes", "extra"],
+                  "additionalProperties": false
+                }
+              },
+              "payThere": {
+                "type": "boolean",
+                "description": "Can be booked now and paid for at the business"
+              },
+              "changeMinutes": {
+                "type": "number",
+                "description": "Free to cancel or move until this long before"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "about",
+              "photo",
+              "byPlace",
+              "most",
+              "ages",
+              "included",
+              "lengths",
+              "payThere",
+              "changeMinutes"
+            ],
+            "additionalProperties": false
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "times": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "startsAt": {
+                        "type": "string"
+                      },
+                      "endsAt": {
+                        "type": "string"
+                      },
+                      "left": {
+                        "description": "Places left then, when it is shared by the place",
+                        "type": ["number", "null"]
+                      },
+                      "price": {
+                        "description": "What it costs them paid for on its own then; null: not sold to them",
+                        "type": ["number", "null"]
+                      },
+                      "passes": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": ["overlap", "in_row", "in_day", "in_week"]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The limit they would pass, so it cannot be booked: they have a room at that time already (overlap), two in a row, or the most in a day or a week"
+                      }
+                    },
+                    "required": ["startsAt", "endsAt", "left", "price", "passes"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["date", "times"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["timeZone", "currency", "room", "days"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.rooms",
+      "description": "The rooms a {term:customer} can book for themselves (a sauna, a recovery room, a studio, a court): each with its words, photo, how many it fits, whether it is theirs alone or shared by the place, its lengths, whether a plan of theirs includes it, else what it costs from, and the next time it is free. Only those a person has opened to {term:customers}. Every free time is roomTimes. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A child of theirs (see family); left out, themselves"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "description": "The currency prices are in (ISO 4217); null until the business has set it",
+            "type": ["string", "null"]
+          },
+          "timeZone": {
+            "type": ["string", "null"]
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "about": {
+                  "type": ["string", "null"]
+                },
+                "photo": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "media": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["media"],
+                      "additionalProperties": {}
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its photo, as the host gives it"
+                },
+                "byPlace": {
+                  "type": "boolean",
+                  "description": "Shared with others, by the place; false: theirs alone"
+                },
+                "most": {
+                  "description": "The most people: in it at once, or in one booking",
+                  "type": ["number", "null"]
+                },
+                "ages": {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": ["number", "null"]
+                    },
+                    "to": {
+                      "type": ["number", "null"]
+                    },
+                    "in": {
+                      "type": "string",
+                      "enum": ["years", "months"]
+                    }
+                  },
+                  "required": ["from", "to", "in"],
+                  "additionalProperties": false
+                },
+                "lengths": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Pass it as lengthId"
+                      },
+                      "minutes": {
+                        "type": "number"
+                      }
+                    },
+                    "required": ["id", "minutes"],
+                    "additionalProperties": false
+                  },
+                  "description": "Shortest first"
+                },
+                "included": {
+                  "type": "boolean",
+                  "description": "A plan of theirs includes it"
+                },
+                "from": {
+                  "description": "The lowest it costs them for one person; null: not sold to them",
+                  "type": ["number", "null"]
+                },
+                "next": {
+                  "description": "The next time they can start; null: none soon",
+                  "type": ["string", "null"]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "about",
+                "photo",
+                "byPlace",
+                "most",
+                "ages",
+                "lengths",
+                "included",
+                "from",
+                "next"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["currency", "timeZone", "rooms"],
         "additionalProperties": false
       },
       "invalidates": [],

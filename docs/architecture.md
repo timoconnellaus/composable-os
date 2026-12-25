@@ -2489,6 +2489,15 @@ its create would be. Bookings' tools (`packs/bookings/one-to-ones.ts`, `one-to-o
 these for members, a coach's own day and the set-up screen, which a product files under a place's
 settings (`menu.settings.<place>.screens`).
 
+**A room a customer books** (stage 158, ADRs [2180](adr/2180-a-room-shared-by-the-place.md) to
+[2183](adr/2183-rooms-members-book-in-bookings.md)): `occupies.people` lets a room be shared by the place
+(`core_thing_share`, migration 2380, whose trigger counts who is there at each moment and keeps shares and
+whole claims apart); `occupies.open` says how customers book it, read by the tool-only `rooms.free` and
+`rooms.passes` and held on the write (`packages/core/src/occupies/open.ts`); `allowance.holds.spendsOn[].apart`
+counts a plan's room bookings apart from its classes. Bookings' tools (`packs/bookings/rooms.ts`,
+`rooms-staff.ts`, `rooms-setup.ts`) compose these for members, the desk's day of rooms and the set-up
+screen, which asks Memberships which plans include a room where that pack is installed (`usesIfInstalled`).
+
 **Free times and the customer's check** (stage 49 step 4, ADRs
 [0762](adr/0762-open-hours-and-free-times.md) and
 [0763](adr/0763-the-customers-check-on-a-free-time.md), `packages/core/src/staffing/free.ts`,

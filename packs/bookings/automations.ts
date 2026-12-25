@@ -819,7 +819,87 @@ export const oneToOneReminder = defineAutomation({
   },
 });
 
+// --- Rooms (stage 158) ----------------------------------------------------------------------------
+
+const ROOM_BOOKING = "bookings.roombooking";
+
+/** A room booking still to come in `state`; null otherwise. */
+async function roomBookingIn(
+  ctx: ExtensionContext,
+  id: string,
+  state: string,
+): Promise<Record<string, unknown> | null> {
+  const found = await ctx.ops
+    .call<RecordShape>("record.get", { object: ROOM_BOOKING, id })
+    .catch(() => null);
+  const values = found?.values;
+  if (!values || text(values.state) !== state) return null;
+  // One put in after the fact, or a run that came late: nobody is told of what has been.
+  return Date.parse(text(values.startsAt) ?? "") > Date.now() ? values : null;
+}
+
+export const roomBooked = defineAutomation({
+  label: "Room booked or moved",
+  description:
+    "When a room is booked or moved (by the {term:customer}, a parent or staff), emails the " +
+    "{term:customer} and their parents or guardians which and when, with an add-to-calendar " +
+    "file. Routine email: Room booking confirmations.",
+  trigger: { type: "record", object: ROOM_BOOKING, on: ["created"] },
+  conditions: { field: "state", op: "eq", value: "booked" },
+  connections: [MAIL],
+  steps: [
+    { name: "compose", label: "Check it is still booked", reads: [ROOM_BOOKING] },
+    { name: "send", label: "Email the {term:customer} (and their guardians)" },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { skipped: "no room booking" };
+    const sends = await step.do("compose", async (): Promise<Send[]> => {
+      const values = await roomBookingIn(ctx, id, "booked");
+      if (!values) return [];
+      return [{ record: id, message: text(values.movedFrom) ? "moved" : "booked" }];
+    });
+    if (!sends.length) return { sent: 0 };
+    return step.do("send", () => sendAll(ctx, "roomConfirmation", sends));
+  },
+});
+
+export const roomCancelled = defineAutomation({
+  label: "Room booking cancelled by the {term:business}",
+  description:
+    "When the {term:business} cancels a room someone booked, emails the {term:customer} and " +
+    "their parents or guardians, and says what they get back. One the {term:customer} " +
+    "cancelled themselves sends nothing. Routine email: Room booking cancellations.",
+  trigger: {
+    type: "fieldChanged",
+    object: ROOM_BOOKING,
+    field: "state",
+    from: "booked",
+    to: "cancelled_by_us",
+    includeBulk: true,
+  },
+  connections: [MAIL],
+  steps: [
+    { name: "compose", label: "Read what was cancelled", reads: [ROOM_BOOKING] },
+    { name: "send", label: "Email the {term:customer} (and their guardians)" },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { skipped: "no room booking" };
+    const sends = await step.do("compose", async (): Promise<Send[]> => {
+      const v = await roomBookingIn(ctx, id, "cancelled_by_us");
+      if (!v) return [];
+      const money = text(v.paidAt) ? "paid" : text(v.holder) ? "returned" : "unpaid";
+      return [{ record: id, message: "cancelled", values: { money } }];
+    });
+    if (!sends.length) return { sent: 0 };
+    return step.do("send", () => sendAll(ctx, "roomCancellation", sends));
+  },
+});
+
 export const bookingsAutomations = {
+  roomBooked,
+  roomCancelled,
   oneToOneBooked,
   oneToOneChanged,
   oneToOneCancelled,

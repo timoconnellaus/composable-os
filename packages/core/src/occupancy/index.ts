@@ -34,6 +34,8 @@ export interface RoomClaim {
   takenTo: string;
   /** In one of its `occupies.provisional` states (a hold), or null to a fixed role. */
   provisional: boolean | null;
+  /** How many of the thing's places it takes, when it is taken by the place (ADR 2180), or null. */
+  people: number | null;
 }
 
 /** The most claims one read gives; more, and the answer says it was cut short. */
@@ -78,8 +80,11 @@ export async function roomClaims(
   if (!things.length || (range.things && !range.things.length)) {
     return { claims: [], truncated: false };
   }
-  // Claims on one thing never overlap, and the index is by thing and start: with the things
-  // named, each is a range read of the index.
+  // Whole claims on one thing never overlap, and the index is by thing and start: with the things
+  // named, each is a range read of the index. Shares of one (ADR 2180) are read beside them.
+  const within = sql`thing_object IN ${jsonList(things)}
+      ${range.things ? sql`AND thing_record IN ${jsonList([...new Set(range.things)])}` : sql``}
+      AND starts < ${range.to} AND ends > ${range.from}`;
   const rows = await sql<{
     object_type: string;
     record_id: string;
@@ -87,10 +92,11 @@ export async function roomClaims(
     thing_record: string;
     starts: number;
     ends: number;
-  }>`SELECT object_type, record_id, thing_object, thing_record, starts, ends FROM core_thing_time
-    WHERE thing_object IN ${jsonList(things)}
-      ${range.things ? sql`AND thing_record IN ${jsonList([...new Set(range.things)])}` : sql``}
-      AND starts < ${range.to} AND ends > ${range.from}
+    people: number | null;
+  }>`SELECT object_type, record_id, thing_object, thing_record, starts, ends, NULL::bigint AS people
+      FROM core_thing_time WHERE ${within}
+    UNION ALL SELECT object_type, record_id, thing_object, thing_record, starts, ends, people
+      FROM core_thing_share WHERE ${within}
     ORDER BY starts, thing_object, thing_record, object_type, record_id
     LIMIT ${MAX_CLAIMS + 1}`.execute(ctx.db);
   const truncated = rows.rows.length > MAX_CLAIMS;
@@ -163,7 +169,11 @@ export async function roomClaims(
       id: r.thing_record,
       name: thingNames.get(r.thing_object)?.get(r.thing_record) ?? null,
     };
-    const taken = { takenFrom: iso(r.starts), takenTo: iso(r.ends) };
+    const taken = {
+      takenFrom: iso(r.starts),
+      takenTo: iso(r.ends),
+      people: r.people === null ? null : Number(r.people),
+    };
     if (!options.full) {
       return {
         thing,
