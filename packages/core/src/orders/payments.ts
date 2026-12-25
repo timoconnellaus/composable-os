@@ -17,6 +17,8 @@ import { newId } from "../ids.ts";
 import { eventStatement } from "../invoices/events.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import type { HandlerContext } from "../operation.ts";
+import { type Draw, drawn, heldFor } from "../stored-value/ledger.ts";
+import { spendCredit } from "../stored-value/pay.ts";
 import type { PaymentsTaxReport } from "./gateway.ts";
 import {
   type Charge,
@@ -54,6 +56,8 @@ export interface VerifiedPayment {
   sentTax?: SentTaxLine[] | null | undefined;
   /** The provider's tax on this payment, as it said it. Stored, never recalculated. */
   tax?: PaymentsTaxReport | undefined;
+  /** The credit the page was opened with (ADR 2151): the payment is for the rest. */
+  credit?: number | undefined;
 }
 
 /** A taxed checkout's line as it was sent (orders/tax.ts CheckoutTaxLine). */
@@ -192,6 +196,10 @@ export async function applyVerifiedPayment(
     return { outcome: "late", orderId: row.id };
   }
 
+  // What the page was opened with is still held for the order (it is until the order closes, or a
+  // part-paid one's page has lapsed): the payment and it together are what was asked for.
+  const promised = payment.credit ?? 0;
+  const credit = promised > 0 && drawn(await heldFor(ctx.db, row.id)) >= promised ? promised : 0;
   let charge: Charge | null = null;
   // The provider's tax must fit what this checkout asked for (ADR 0479); a figure that does not
   // is not stored and moves nothing, as an amount that does not match.
@@ -200,7 +208,7 @@ export async function applyVerifiedPayment(
       charge = chargeFor(
         row,
         await loadMinPartPayment(ctx.db),
-        payment.amount,
+        payment.amount + credit,
         await chargeOptions(ctx.db, row),
       );
     } catch (error) {
@@ -240,13 +248,14 @@ export async function applyVerifiedPayment(
   const next = await settle(
     ctx,
     row,
-    payment.amount,
+    payment.amount + credit,
     taxed
       ? { tax_amount: row.tax_amount + taxed.amount, tax_country: taxed.country ?? row.tax_country }
       : invoiceTax
         ? { tax_amount: row.tax_amount + invoiceTax }
         : {},
     { id: payment.eventId, method: "provider", by: null },
+    { amount: credit },
   );
   return { outcome: "applied", order: next, charge };
 }
@@ -264,6 +273,8 @@ async function settle(
   change: OrderChange,
   /** The payment row applied: an invoice's order writes it to the document event log. */
   payment: { id: string; method: string; by: string | null },
+  /** What of `amount` credit pays (ADR 2151), and what of it is not held for the order yet. */
+  credit: { amount: number; extra?: readonly Draw[]; by?: string | null } = { amount: 0 },
 ): Promise<OrderRow> {
   const paid = row.paid + amount;
   // What a credit note took off is not owed (ADR 0735): paid and credited together settle it.
@@ -272,6 +283,14 @@ async function settle(
     throw new ConflictError("A payment would take an order past its total", { order: row.id });
   }
   const settled = paid + row.credited === row.total;
+  // Credit is never on an invoice's order. On any other, what it holds is spent or goes back.
+  if (!row.invoice_id) {
+    await spendCredit(ctx, row, credit.amount, {
+      extra: credit.extra ?? [],
+      closes: settled,
+      byUser: credit.by ?? null,
+    });
+  }
   // An invoice's order (stage 35, ADR 0731): every payment applied, by either door, is in the
   // document event log, in the payment's own batch, so no path is missed.
   if (row.invoice_id) {
@@ -323,9 +342,9 @@ export interface RecordedPayment {
 }
 
 /**
- * A payment the host applies itself. Only `recorded` exists yet: a gift voucher and stored value
- * (stage 34 steps 7 and 8) add theirs, each with its ledger entry in the same batch (the database
- * refuses a `voucher` or `stored_value` row without one, migration 0952).
+ * A payment the host applies itself. Credit and gift cards are `settle`'s own (ADR 2151): spent
+ * with a payment, or alone (`payWithCredit`), each with its ledger entries in the same batch (the
+ * database refuses a `stored_value` row without them, migration 2350).
  */
 export type OtherPayment = RecordedPayment;
 
@@ -363,6 +382,59 @@ async function tellAdmins(
   ctx.write(...plan.statements);
 }
 
+/** Refuses an order that can take no payment now: nothing owed, nobody's, or its price undecided. */
+async function refuseUnpayable(ctx: HandlerContext, row: OrderRow): Promise<void> {
+  if (row.state !== "pending" && row.state !== "part_paid") {
+    throw new ConflictError(`Nothing is owed on this order: it is ${row.state}`, {
+      order: row.id,
+      state: row.state,
+    });
+  }
+  if (row.person_id === null && row.email === null) {
+    throw new ConflictError("This order's person was erased: it cannot be paid", {
+      order: row.id,
+    });
+  }
+  if (row.state === "pending" && (await discountsWaiting(ctx.db, row.id, ctx.now)) > 0) {
+    throw new ConflictError(
+      "A discount on this order is waiting for approval: take the payment once it is decided",
+      { rule: "discount_waiting", order: row.id },
+    );
+  }
+}
+
+/**
+ * Pays `amount` of an order with credit alone (ADR 2151), in the calling operation's batch: what
+ * the order holds, then `extra`. No provider is asked. A drop-in is paid in full or not at all, as
+ * by any other way.
+ */
+export async function payWithCredit(
+  ctx: HandlerContext,
+  row: OrderRow,
+  input: { amount: number; extra: readonly Draw[]; by: string | null },
+): Promise<OrderRow> {
+  await refuseUnpayable(ctx, row);
+  const owed = owedOn(row);
+  const { hostView, movedRecords } = await import("./moves.ts");
+  if (input.amount < owed) {
+    if ((await movedRecords(ctx, row.id)).length) {
+      throw new ValidationError(
+        `This order books a place when it is paid, so it is paid in full: their credit covers ${formatMoney(input.amount, row.currency)} of ${formatMoney(owed, row.currency)}. Take the rest another way at the same time`,
+        { field: "amount", rule: "paid_in_full", owed },
+      );
+    }
+  }
+  // What a paid order grants is the host's to make, also when a member's own call pays it.
+  return settle(
+    hostView(ctx),
+    row,
+    input.amount,
+    {},
+    { id: row.id, method: "stored_value", by: input.by },
+    { amount: input.amount, extra: input.extra, by: input.by },
+  );
+}
+
 /**
  * The second door into paid (ADR 0694, amending ADR 0427): applies a payment the host makes
  * itself, in the calling operation's batch, through the same settle path as a verified payment.
@@ -388,48 +460,37 @@ export async function applyOtherPayment(
      * invoice's recorded payment: the invoice settings', stage 35). Left out, the order setting's.
      */
     noticeOver?: number | undefined;
+    /** Credit used first, with this payment for the rest (ADR 2151): at most what is owed. */
+    credit?: { amount: number; extra: readonly Draw[] } | undefined;
   },
 ): Promise<{ order: OrderRow; paymentId: string }> {
   const { amount, payment } = input;
+  const credit = input.credit?.amount ?? 0;
   if (!Number.isSafeInteger(amount) || amount <= 0) {
     throw new ValidationError("A payment has a whole, positive amount in minor units", {
       field: "amount",
     });
   }
   const row = await loadOrderRow(ctx.db, input.orderId);
-  if (row.state !== "pending" && row.state !== "part_paid") {
-    throw new ConflictError(`Nothing is owed on this order: it is ${row.state}`, {
-      order: row.id,
-      state: row.state,
-    });
-  }
-  if (row.person_id === null && row.email === null) {
-    throw new ConflictError("This order's person was erased: it cannot be paid", {
-      order: row.id,
-    });
-  }
-  if (row.state === "pending" && (await discountsWaiting(ctx.db, row.id, ctx.now)) > 0) {
-    throw new ConflictError(
-      "A discount on this order is waiting for approval: take the payment once it is decided",
-      { rule: "discount_waiting", order: row.id },
-    );
-  }
+  await refuseUnpayable(ctx, row);
   const owed = owedOn(row);
   // A drop-in (a record its order moves, ADR 0560) is paid in full or not at all: its booking
   // moves at the first payment and cannot move back (review of PR #426).
   const { movedRecords } = await import("./moves.ts");
-  if (amount < owed && (await movedRecords(ctx, row.id)).length) {
+  if (amount + credit < owed && (await movedRecords(ctx, row.id)).length) {
     throw new ValidationError(
       `This order books a place when it is paid, so it is paid in full: ${formatMoney(owed, row.currency)}`,
       { field: "amount", rule: "paid_in_full", owed },
     );
   }
-  if (amount > owed) {
-    throw new ValidationError(`At most ${formatMoney(owed, row.currency)} is owed on this order`, {
-      field: "amount",
-      rule: "overpaid",
-      owed,
-    });
+  if (amount + credit > owed) {
+    const most = Math.max(0, owed - credit);
+    throw new ValidationError(
+      credit
+        ? `With their credit, at most ${formatMoney(most, row.currency)} is left to pay on this order`
+        : `At most ${formatMoney(owed, row.currency)} is owed on this order`,
+      { field: "amount", rule: "overpaid", owed: most },
+    );
   }
   const paymentId = newId("orderPayment");
   // An invoice's order (ADR 0731): the payment's share of the document's tax.
@@ -456,13 +517,14 @@ export async function applyOtherPayment(
   const order = await settle(
     ctx,
     row,
-    amount,
+    amount + credit,
     invoiceTax ? { tax_amount: row.tax_amount + invoiceTax } : {},
     {
       id: paymentId,
       method: payment.method,
       by: payment.recordedBy,
     },
+    { amount: credit, extra: input.credit?.extra ?? [], by: payment.recordedBy },
   );
   const what = `${formatMoney(amount, row.currency)} by ${KIND_WORDS[payment.kind]}`;
   if (row.person_id) {

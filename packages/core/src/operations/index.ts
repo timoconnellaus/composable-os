@@ -44,6 +44,7 @@ import { connectedAppOperations } from "./connected-app.ts";
 import { contactOperations } from "./contact.ts";
 import { contentOperations } from "./content.ts";
 import { countOperations } from "./count.ts";
+import { creditOperations } from "./credit.ts";
 import { customerOperations } from "./customer.ts";
 import { customerSettingsOperations } from "./customer-settings.ts";
 import { dashboardOperations } from "./dashboard.ts";
@@ -63,6 +64,7 @@ import { fieldOptionsOperations } from "./field-options.ts";
 import { fileOperations } from "./file.ts";
 import { financeOperations } from "./finance.ts";
 import { followUpOperations } from "./follow-up.ts";
+import { giftCardOperations } from "./gift-card.ts";
 import { importOperations } from "./import.ts";
 import { importRecordsOperations } from "./import-records.ts";
 import { inboxOperations } from "./inbox.ts";
@@ -270,6 +272,8 @@ export const coreOperations = [
   ...carerOperations,
   ...personCodeOperations,
   ...orderOperations,
+  ...creditOperations,
+  ...giftCardOperations,
   ...discountOperations,
   ...addressOperations,
   ...subscriptionOperations,

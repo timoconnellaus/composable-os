@@ -3650,7 +3650,20 @@ Money sent back to the buyer on one of an order's payments, the way it came. On 
 payment: staff with the refund permission ask; a person approves it in the Approvals inbox (never
 an AI); the order shows it once the provider confirms (ADR 0429). On a recorded payment: a person
 with the refund permission pays it back and records how (`order.recordRefund`); nothing is sent
-(ADR 0694).
+(ADR 0694). What credit or a gift card paid goes back onto it at once, and money a card paid can go
+back as credit instead when the buyer agreed (ADR 2153).
+
+**Credit**
+Money a person has with the business and can spend there: from a refund, a gift, a prize or a gift
+card. One balance for each person and currency, used first at any checkout that is not a plan. It
+cannot be swapped for cash. The Gym product says "Gym credit" (the glossary's word for the business,
+then "credit"). Its entries are the ledger `core_stored_value_entry` (stage 155, ADR 2150).
+_Avoid_: wallet, account balance (what someone owes), points, credits (a pass's uses)
+
+**Gift card**
+An amount bought for someone and emailed to them with a code on a chosen day. The code adds the money
+to a person's credit, or pays towards one order (stage 155, ADR 2152).
+_Avoid_: voucher (a promise of a named thing, stage 34 step 7), promo code (a discount)
 
 **Event** (Ticketing)
 Something tickets are sold for: a camp, a workshop, a night, with its times, its own time zone,

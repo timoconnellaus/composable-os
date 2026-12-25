@@ -496,6 +496,10 @@ const deletePreviewSchema = z.object({
       "What stays for staff to decide when they erase your data: your bookings, tickets and " +
         "other open records by kind, part-paid orders, and children with no other guardian",
     ),
+  credit: z
+    .object({ amount: z.number().int(), currency: z.string() })
+    .nullable()
+    .describe("What you have to spend here, gone once your data is erased; null for none"),
   eraseDueAt: z.string().describe("When staff must have erased your data or said why not"),
   expect: z.string().describe("Pass back with confirm: true to do exactly this"),
 });

@@ -1,6 +1,6 @@
 // Settings → Orders (admins; stage 25): the currency every order is in, how long an unpaid order
 // lasts, the least part payment towards a balance, and the sites a buyer may come back to after
-// paying (order.settings.get / order.settings.update). Payments are taken on the provider's page.
+// paying (order.settings.get / order.settings.update), and credit and gift cards. Payments are taken on the provider's page.
 import { COMMON_CURRENCIES } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -28,6 +28,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { LockIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
+import { CreditSettings } from "#/components/credit/credit-settings";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { fromMajorInput, toMajorInput } from "#/lib/money";
@@ -59,6 +60,7 @@ function OrderSettingsPage() {
         <div className="grid gap-6">
           <OrderSettingsForm />
           <MoneyOwedSettings />
+          <CreditSettings />
           <TaxSettings />
         </div>
       ) : (

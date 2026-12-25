@@ -194,8 +194,6 @@ Create a record of an extension object (`<extension>.<object>`, see schema.objec
 | --- | --- | --- | --- | --- |
 | `object` | string | yes | min length 1, max length 80, pattern `^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)?$` | Object: an extension object (`<extension>.<object>`) or a core object |
 | `values` | map of any |   | default `{}` | Field values by registry field name (see schema.objects) |
-| `anyway` | object |   |   | Book them although a rule about them says no (they are on hold, or it is outside what they can book): why, kept on the booking. A person on the staff only; never an AI or a customer. |
-| `anyway.reason` | string |   | max length 500 |   |
 
 ### Output
 

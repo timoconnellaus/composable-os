@@ -12,6 +12,34 @@ import { cn } from "../ui-utils/utils.ts";
 import { TriangleAlertIcon } from "lucide-react";
 import { useId, useState } from "react";
 
+/** A rule the host refused with that staff may pass (`ANYWAY_RULES` in the SDK). */
+export type AnywayRule = "ages" | "birth_date_needed" | "person_on_hold" | "person_limited";
+
+/** What a call carries to go past the rules staff were shown (`anywaySchema` in the SDK). */
+export interface AnywayCall {
+  rules: AnywayRule[];
+  reason?: string;
+}
+
+/** The next call: the rules shown before (`tried`, the call just refused) and the one shown now. */
+export function passAlso(
+  tried: AnywayCall | undefined,
+  rule: AnywayRule,
+  reason: string,
+): AnywayCall {
+  return {
+    rules: [...new Set([...(tried?.rules ?? []), rule])],
+    ...(reason ? { reason } : {}),
+  };
+}
+
+/** Whether going past needs a reason: on hold, or outside what they can book (ADR 2060). */
+export function anywayNeedsReason(tried: AnywayCall | undefined, rule: AnywayRule): boolean {
+  return [...(tried?.rules ?? []), rule].some(
+    (one) => one === "person_on_hold" || one === "person_limited",
+  );
+}
+
 export interface LetPastProps {
   /** The host's refusal, in its words: "Zoe is 15. Barbell Basics is for 16 and over." */
   message: string;

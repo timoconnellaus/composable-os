@@ -6,13 +6,7 @@
 // automation (the tools are human only), and staff without the memberships:passes permission.
 // A pass may be for some ages (stage 144): the host's refusal is shown in orange, and staff add the
 // date of birth or give it anyway.
-import {
-  type AgeRefusal,
-  type AnywayCall,
-  ageRefusal,
-  birthDateErrorWords,
-  passAlso,
-} from "@composable-os/client";
+import { type AgeRefusal, ageRefusal, birthDateErrorWords } from "@composable-os/client";
 import type { MembershipsHooks } from "@composable-os/pack-memberships/client";
 import {
   allowsWords,
@@ -26,7 +20,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { LetPast } from "../ui-let-past/let-past.tsx";
+import { type AnywayCall, LetPast, passAlso } from "../ui-let-past/let-past.tsx";
 import {
   Select,
   SelectContent,

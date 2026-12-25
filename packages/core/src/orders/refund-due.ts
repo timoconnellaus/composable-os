@@ -86,6 +86,8 @@ export async function requestDueRefund(
     const amount = left !== null && due.amount ? Math.min(due.amount, left) : undefined;
     const asked = await requestRefund(ctx, order, {
       reason: due.reason,
+      // What credit paid goes back at once: no money leaves the business.
+      credit: true,
       refundId: (n) => `${prefix}${n}`,
       ...(due.payment_ref ? { paymentRef: due.payment_ref } : {}),
       ...(amount ? { amount } : {}),

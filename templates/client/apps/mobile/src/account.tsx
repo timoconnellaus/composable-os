@@ -15,6 +15,7 @@ import {
   type AccountSignIn,
   createAccountHooks,
   createAgreementsHooks,
+  createCreditHooks,
 } from "@composable-os/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, useEffect, useMemo, useState } from "react";
@@ -46,7 +47,7 @@ export function useAccount({
   session: Pick<HostSession, "api" | "requestCode" | "signIn" | "signOut">;
 }): Pick<
   ComponentProps<typeof AccountScreen>,
-  "account" | "agreements" | "sections" | "websiteUrl" | "signIn" | "endSession"
+  "account" | "agreements" | "credit" | "sections" | "websiteUrl" | "signIn" | "endSession"
 > & { calendarLink: { calendar: ReturnType<typeof calendarHooks>; hostUrl: string } } {
   const sections = usePackSections(ACCOUNT_SECTIONS, react, session.api);
   return useMemo(() => {
@@ -58,6 +59,7 @@ export function useAccount({
       // `useQueryClient` lets a deletion forget the cache at once.
       account: createAccountHooks({ useQuery, useMutation, useQueryClient }, session.api),
       agreements: createAgreementsHooks({ useQuery, useMutation }, session.api),
+      credit: createCreditHooks({ useQuery, useMutation }, session.api),
       // The link a calendar app follows; its hooks are the Calendar tab's too.
       calendarLink: { calendar: calendarHooks(session), hostUrl },
       sections,

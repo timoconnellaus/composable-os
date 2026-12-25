@@ -67,7 +67,7 @@ Which of some records with ages (plans, passes, class types) fit a person today.
 
 ## person.basics
 
-One person's basics, as the staff who look after customers see them: their name, email and primary phone, what they hold (each pass or membership with its state and the uses left, never a price), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their other phones, address, payments, orders, agreements or history. Read-only.
+One person's basics, as the staff who look after customers see them: their name, email and primary phone, what they hold (each pass or membership with its state and the uses left, never a price), whether they are on hold and until when (never why), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their other phones, address, payments, orders, agreements or history. Read-only.
 
 |  |  |
 | --- | --- |
@@ -91,6 +91,10 @@ One person's basics, as the staff who look after customers see them: their name,
 | `name` | string or null | yes |   |   |
 | `email` | string or null | yes |   |   |
 | `phone` | string or null | yes |   |   |
+| `onHold` | object or null | yes |   | Staff put them on hold, or the host did (money owed); null when they are not |
+| `onHold.book` | boolean | yes |   | They may still book: only the door is closed to them |
+| `onHold.until` | string or null | yes |   | When it ends, when a date is known |
+| `onHold.timezone` | string | yes |   | The business's zone, which until is a day in |
 | `holds` | array of object | yes |   |   |
 | `holds[].object` | string | yes |   |   |
 | `holds[].kind` | string | yes |   |   |
@@ -413,8 +417,6 @@ Create a new person and one record of an extension object that points at them (i
 | `field` | string | yes | min length 1, max length 40 | Its relation to person, e.g. person |
 | `values` | map of any |   | default `{}` |   |
 | `allowDuplicates` | boolean |   | default `false` |   |
-| `anyway` | object |   |   | Book them although a rule about them says no (they are on hold, or it is outside what they can book): why, kept on the booking. A person on the staff only; never an AI or a customer. |
-| `anyway.reason` | string |   | max length 500 |   |
 
 ### Output
 

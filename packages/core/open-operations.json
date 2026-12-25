@@ -105,6 +105,12 @@
       }
     },
     {
+      "name": "credit.mine",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "desk.accept",
       "audiences": ["public"],
       "risk": "write",
@@ -189,6 +195,38 @@
         "perCaller": {},
         "group": "code",
         "guesses": "code"
+      }
+    },
+    {
+      "name": "giftCard.add",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "write",
+        "perCaller": {},
+        "group": "giftcode",
+        "guesses": "code"
+      }
+    },
+    {
+      "name": "giftCard.buy",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "write",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "write",
+        "perCaller": {},
+        "group": "order.start"
+      }
+    },
+    {
+      "name": "giftCard.forSale",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
       }
     },
     {
@@ -567,6 +605,20 @@
       }
     },
     {
+      "name": "order.applyGiftCard",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "write",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "write",
+        "perCaller": {
+          "by": "id"
+        },
+        "group": "giftcode",
+        "guesses": "code"
+      }
+    },
+    {
       "name": "order.cancel",
       "audiences": ["staff", "customer"],
       "risk": "write",
@@ -619,6 +671,15 @@
       }
     },
     {
+      "name": "order.removeGiftCard",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "write",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "write"
+      }
+    },
+    {
       "name": "order.start",
       "audiences": ["staff", "customer", "public"],
       "risk": "write",
@@ -641,6 +702,15 @@
         "perCaller": {},
         "group": "order.start",
         "guesses": "code"
+      }
+    },
+    {
+      "name": "order.toPay",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
       }
     },
     {

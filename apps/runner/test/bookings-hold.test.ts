@@ -350,7 +350,7 @@ describe("what one person can book", () => {
     const who = await member("both");
     const born = `${new Date().getUTCFullYear() - 10}-01-01`;
     await run("person.birthDate.set", { personId: who.personId, birthDate: born }, staff());
-    const adults = await create("bookings.classtype", { name: unique("Adults"), ageFrom: 16 });
+    const adults = await create("bookings.classtype", { name: unique("Adults"), agesFrom: 16 });
     const id = await klass({ classType: adults });
     await hold(who.personId);
     const first = await bookFor(who.personId, id);

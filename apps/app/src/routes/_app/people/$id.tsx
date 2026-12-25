@@ -36,6 +36,7 @@ import {
   ManualAutomationButtons,
   useRecordRuns,
 } from "#/components/automations/record-automations";
+import { PersonCreditCard } from "#/components/credit/person-credit-card";
 import { EmptyState } from "#/components/empty-state";
 import { ExtensionFieldsCards } from "#/components/fields/fields-card";
 import { useInboxAccess } from "#/components/inbox/access";
@@ -298,7 +299,16 @@ function PersonRecord({
     conversations: inbox.reads ? { content: <PersonConversations personId={person.id} /> } : null,
     subscriptions: {
       titled: true,
-      content: <PersonSubscriptionsCard personId={person.id} showNone />,
+      content: (
+        <div className="grid content-start gap-4">
+          <PersonCreditCard
+            personId={person.id}
+            personName={person.displayName}
+            readOnly={deleted}
+          />
+          <PersonSubscriptionsCard personId={person.id} showNone />
+        </div>
+      ),
     },
     agreements: {
       content: (

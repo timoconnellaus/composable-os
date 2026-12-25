@@ -10,6 +10,9 @@
 // - `people:hold`: putting someone on hold and what they can book, on their page (stage 146,
 //   components/people/hold-access.tsx).
 // - `subscriptions:manage`: pausing their payments while they are on hold.
+// - `orders:discount`: giving a person credit and taking it back, sending a gift card again.
+// - `orders:payments`: paying an order with the person's credit at the desk.
+// - `finance:read`: what is owed in credit.
 export const NAV_PERMISSIONS = [
   "inbox:read",
   "inbox:work",
@@ -17,5 +20,8 @@ export const NAV_PERMISSIONS = [
   "texts:send",
   "people:hold",
   "subscriptions:manage",
+  "orders:discount",
+  "orders:payments",
+  "finance:read",
 ] as const;
 export type NavPermission = (typeof NAV_PERMISSIONS)[number];

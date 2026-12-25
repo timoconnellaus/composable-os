@@ -16,16 +16,12 @@
 // does it, as before), who came to a done class ("13 of 14 came"), the gym's closed weeks.
 import type { ScreenLinks } from "@composable-os/client";
 import {
-  type AnywayCall,
-  type AnywayRule,
   addDays,
   ageRefusal,
-  anywayNeedsReason,
   asksBirthDate,
   birthDateErrorWords,
   clockIn,
   formatDay,
-  passAlso,
   plural,
   say,
   todayIn,
@@ -51,7 +47,13 @@ import {
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { useIsMobile } from "../ui-hooks/use-mobile.ts";
-import { LetPast } from "../ui-let-past/let-past.tsx";
+import {
+  type AnywayCall,
+  type AnywayRule,
+  anywayNeedsReason,
+  LetPast,
+  passAlso,
+} from "../ui-let-past/let-past.tsx";
 import {
   Select,
   SelectContent,

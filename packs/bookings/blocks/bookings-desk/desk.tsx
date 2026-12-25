@@ -8,13 +8,7 @@
 // the first press (stage 144; agreed mock-up: .kim/mockups/gym/ages/gym.html, "Book someone in"):
 // the host's sentence is shown in orange, and staff add the date or book them anyway. Someone on
 // hold, or booked into what they are limited from, the same way, with a reason (stage 146).
-import {
-  type AnywayCall,
-  type AnywayRule,
-  anywayNeedsReason,
-  birthDateErrorWords,
-  passAlso,
-} from "@composable-os/client";
+import { birthDateErrorWords } from "@composable-os/client";
 import type { BookForResult, BookingsHooks } from "@composable-os/pack-bookings/client";
 import { agedLabel, classTime, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
 import { useState } from "react";
@@ -22,7 +16,13 @@ import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { LetPast } from "../ui-let-past/let-past.tsx";
+import {
+  type AnywayCall,
+  type AnywayRule,
+  anywayNeedsReason,
+  LetPast,
+  passAlso,
+} from "../ui-let-past/let-past.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import {
   Select,
