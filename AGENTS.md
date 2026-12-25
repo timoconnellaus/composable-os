@@ -13,7 +13,7 @@ packs, menu and words) is `products/<id>/product.ts`; a deployed host is `hosts/
   (Working in parallel), not in the roadmap. Read progress with `pnpm stage:status` (`--next`).
 - If the spec is wrong or ambiguous, stop and ask, or record the deviation and why in the PR.
 - A significant decision gets an ADR (`docs/adr/NNNN-title.md`, next free number); a changed one is
-  amended with a dated note, never deleted. Keep `docs/architecture.md` and `CONTEXT.md` true.
+  amended with a dated note. Keep `docs/architecture.md` and `CONTEXT.md` true.
 
 ## Skills
 
@@ -75,7 +75,7 @@ screen pictures up to date in the same PR: [`apps/docs/README.md`](apps/docs/REA
 
 ## Tooling
 
-- pnpm + Turborepo; Biome only (no ESLint or Prettier). Run `pnpm lint`, `pnpm typecheck` and
+- pnpm + Turborepo; Biome. Run `pnpm lint`, `pnpm typecheck` and
   `pnpm test` before pushing.
 - Tests run against real bindings over mocks: `packages/core` and `packages/db` in Node against a
   real Postgres (stage 68), the rest in workerd (`@cloudflare/vitest-plugin`) until stage 68 moves
