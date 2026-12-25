@@ -767,9 +767,11 @@ export const myOneToOnes = defineTool({
     "The signed-in customer's own one to ones, soonest first (or, with upcoming false, the latest " +
     "first): what, when, who with, the room, what it used or what is still to pay, until when " +
     "it can be cancelled or moved for free, and where to meet when it is by video. With " +
-    "personId, a child's the business linked to them. Nobody else's exist here. Read-only.",
+    "personId, a child's the business linked to them; with everyone, theirs and their children's " +
+    "together. Nobody else's exist here. Read-only.",
   input: z.object({
     personId: personIn,
+    everyone: z.boolean().default(false).describe("Theirs and their children's, in one list"),
     appointmentId: id.optional().describe("Only this one"),
     upcoming: z.boolean().default(true).describe("Only those booked and not over yet"),
     limit: z.number().int().min(1).max(50).default(30),
@@ -779,7 +781,7 @@ export const myOneToOnes = defineTool({
   audiences: ["customer"],
   async handler(input, ctx) {
     const whose =
-      input.appointmentId && !input.personId
+      (input.appointmentId || input.everyone) && !input.personId
         ? null
         : (input.personId ?? (await familyOf(ctx)).self.personId);
     const page = await ctx.ops.call<ListShape>("my.list", {
