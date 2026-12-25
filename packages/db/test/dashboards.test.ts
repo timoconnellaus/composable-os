@@ -22,9 +22,10 @@ import {
   dropClientSchema,
   hyperdriveConnection,
 } from "../src/postgres-fleet.ts";
+import { expectedVersion, migrateClientSchema } from "../src/postgres-operator.ts";
 import { runQuerySql, validateQuerySql } from "../src/query-sql.ts";
 import { env } from "../testing/env.ts";
-import { baseline } from "../testing/postgres-baseline.ts";
+import { baseline, migrationFiles } from "../testing/postgres-baseline.ts";
 
 const connection = hyperdriveConnection(env.HYPERDRIVE);
 const prefix = `d${crypto.getRandomValues(new Uint32Array(1))[0]}`;
@@ -315,6 +316,11 @@ const PERIOD = {
 beforeAll(async () => {
   await createClientSchema(connection, "dash", baseline(), { prefix });
   pg = clientDatabase(connection, "dash", { prefix });
+  // The views as a client has them, with what the migrations since the baseline changed.
+  const migrations = migrationFiles();
+  await migrateClientSchema(pg, migrations, {
+    expected: expectedVersion(baseline().version, migrations),
+  });
   for (const [table, columns, rows] of FIXTURE) {
     const list = columns.join(", ");
     await pg.batch(
@@ -394,7 +400,13 @@ describe("the packs' widgets over core's views on Postgres", () => {
     now: "2026-12-08T07:00:00.000Z",
     zone: "Australia/Sydney",
   };
-  const views = new Set(["rec_order", "rec_order_line", "rec_subscription", "rec_allowance_use"]);
+  const views = new Set([
+    "rec_order",
+    "rec_order_line",
+    "rec_subscription",
+    "rec_allowance_use",
+    "rec_person_location",
+  ]);
   // A widget over a pack's own views (rec_x_*) is validated here; it runs in the runner's tests
   // of its pack, which install it (leads, courses).
   const overExtensions = Object.entries(PACK_SQL).filter(([, sql]) => /\brec_x_/.test(sql));

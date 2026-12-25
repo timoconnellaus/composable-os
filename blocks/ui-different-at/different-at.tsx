@@ -60,7 +60,7 @@ export function DifferentAt<T>({
           {own.map((l) => (
             <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <span className="min-w-0 wrap-break-word">At {l.name}</span>
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 {children({
                   value: value[l.id] as T,
                   set: (next) => onChange({ ...value, [l.id]: next }),

@@ -3079,10 +3079,6 @@ core_user_invite	accepted_at	TEXT	timestamptz	name-instant
 core_user_invite	accepted_user_id	TEXT	text	kysely-text	
 core_user_invite	revoked_at	TEXT	timestamptz	name-instant	
 core_user_invite	revoked_by	TEXT	text	kysely-text	
-core_user_location	user_id	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
-core_user_location	location_id	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
-core_user_location	set_at	-	timestamptz	judgment	migration 2480 (ADR 2280): no SQLite column
-core_user_location	set_by	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
 core_value_mark	object_type	TEXT	text	kysely-text	
 core_value_mark	record_id	TEXT	text	kysely-text	
 core_value_mark	field	TEXT	text	kysely-text	
