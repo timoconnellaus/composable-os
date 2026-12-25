@@ -34539,13 +34539,13 @@
                   "amount": {
                     "type": "number"
                   },
-                  "at": {
+                  "useBy": {
                     "type": "string"
                   }
                 },
                 "required": [
                   "amount",
-                  "at"
+                  "useBy"
                 ],
                 "additionalProperties": false
               },
@@ -34553,7 +34553,7 @@
                 "type": "null"
               }
             ],
-            "description": "The next amount to run out, and when"
+            "description": "The next amount to run out, and the last day it can be used (YYYY-MM-DD)"
           },
           "currency": {
             "type": "string"
@@ -34577,8 +34577,8 @@
                   "type": "string",
                   "description": "What happened, in plain words"
                 },
-                "expiresAt": {
-                  "description": "When an amount put in runs out",
+                "useBy": {
+                  "description": "The last day an amount put in can be used (YYYY-MM-DD)",
                   "type": [
                     "string",
                     "null"
@@ -34610,7 +34610,7 @@
                 "at",
                 "amount",
                 "words",
-                "expiresAt",
+                "useBy",
                 "orderId",
                 "byName",
                 "why"
@@ -34697,13 +34697,13 @@
                   "amount": {
                     "type": "number"
                   },
-                  "at": {
+                  "useBy": {
                     "type": "string"
                   }
                 },
                 "required": [
                   "amount",
-                  "at"
+                  "useBy"
                 ],
                 "additionalProperties": false
               },
@@ -34711,7 +34711,7 @@
                 "type": "null"
               }
             ],
-            "description": "The next amount to run out, and when"
+            "description": "The next amount to run out, and the last day it can be used (YYYY-MM-DD)"
           },
           "currency": {
             "type": "string"
@@ -34735,8 +34735,8 @@
                   "type": "string",
                   "description": "What happened, in plain words"
                 },
-                "expiresAt": {
-                  "description": "When an amount put in runs out",
+                "useBy": {
+                  "description": "The last day an amount put in can be used (YYYY-MM-DD)",
                   "type": [
                     "string",
                     "null"
@@ -34768,7 +34768,7 @@
                 "at",
                 "amount",
                 "words",
-                "expiresAt",
+                "useBy",
                 "orderId",
                 "byName",
                 "why"
@@ -34988,13 +34988,13 @@
                   "amount": {
                     "type": "number"
                   },
-                  "at": {
+                  "useBy": {
                     "type": "string"
                   }
                 },
                 "required": [
                   "amount",
-                  "at"
+                  "useBy"
                 ],
                 "additionalProperties": false
               },
@@ -35002,7 +35002,7 @@
                 "type": "null"
               }
             ],
-            "description": "The next amount to run out, and when"
+            "description": "The next amount to run out, and the last day it can be used (YYYY-MM-DD)"
           },
           "currency": {
             "type": "string"
@@ -35026,8 +35026,8 @@
                   "type": "string",
                   "description": "What happened, in plain words"
                 },
-                "expiresAt": {
-                  "description": "When an amount put in runs out",
+                "useBy": {
+                  "description": "The last day an amount put in can be used (YYYY-MM-DD)",
                   "type": [
                     "string",
                     "null"
@@ -35059,7 +35059,7 @@
                 "at",
                 "amount",
                 "words",
-                "expiresAt",
+                "useBy",
                 "orderId",
                 "byName",
                 "why"
@@ -51116,7 +51116,8 @@
                     "cancelled"
                   ]
                 },
-                "expiresAt": {
+                "useBy": {
+                  "description": "The last day it can be used (YYYY-MM-DD)",
                   "type": [
                     "string",
                     "null"
@@ -51139,7 +51140,7 @@
                 "sentAt",
                 "state",
                 "mail",
-                "expiresAt",
+                "useBy",
                 "createdAt"
               ],
               "additionalProperties": false
