@@ -6,16 +6,20 @@
 -- 2. An ask of a person nobody is linked to is made to the `business`, not to the `gym`.
 --
 -- Nobody reads more or less than before: only the stored word changes. The notes themselves are
--- rewritten, so each CHECK leaves first, then the kinds, then their notes (the notes' trigger
--- compares a note with its kind), then each CHECK returns. It is marked breaking: the release
--- before this one asks for `coaches` by name, so it would show those notes to nobody but admins and
--- would be refused writing one.
+-- rewritten, so each CHECK leaves first, then the notes, then their trigger and the kinds, then each
+-- CHECK returns. It is marked breaking: the release before this one asks for `coaches` by name, so it
+-- would show those notes to nobody but admins and would be refused writing one.
 -- cos: breaking
 ALTER TABLE core_activity DROP CONSTRAINT core_activity_level_check;
 ALTER TABLE core_note_kind DROP CONSTRAINT core_note_kind_default_level_check;
 ALTER TABLE core_note_kind DROP CONSTRAINT core_note_kind_lowest_level_check;
 ALTER TABLE core_note_kind DROP CONSTRAINT core_note_kind_check;
 ALTER TABLE core_agreement_ask DROP CONSTRAINT core_agreement_ask_kind_check;
+
+-- The notes move while the notes' trigger still knows only the old words. It ranks a word it does not
+-- know as the most private, so it passes every note, also one written before its kind's lowest level
+-- was raised (ADR 0833 leaves those where they are). The new trigger would refuse that note.
+UPDATE core_activity SET level = 'carers' WHERE level = 'coaches';
 
 CREATE OR REPLACE FUNCTION core_activity_kind_insert() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -51,7 +55,6 @@ UPDATE core_note_kind SET
   default_level = CASE default_level WHEN 'coaches' THEN 'carers' ELSE default_level END,
   lowest_level = CASE lowest_level WHEN 'coaches' THEN 'carers' ELSE lowest_level END
 WHERE default_level = 'coaches' OR lowest_level = 'coaches';
-UPDATE core_activity SET level = 'carers' WHERE level = 'coaches';
 UPDATE core_agreement_ask SET kind = 'business' WHERE kind = 'gym';
 
 ALTER TABLE core_activity ADD CONSTRAINT core_activity_level_check

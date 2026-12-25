@@ -1,5 +1,5 @@
-// Who looks after a Person (stage 56, ADR 0831): the staff accounts, a client's coaches, that read
-// the Person's notes kept to their coaches. Chosen here, never worked out from bookings. Staff with
+// Who looks after a Person (stage 56, ADR 0831): the staff accounts that read the
+// Person's notes kept to who looks after them. Chosen here, never worked out from bookings. Staff with
 // people:link set it and end it, a person only, and nobody sets themselves: the host refuses
 // anyone else, and says so here. Ending it takes effect on the next read. With no one set the card
 // is not there (COS-16): "Looks after" on the Add line under Details opens it with its add form.

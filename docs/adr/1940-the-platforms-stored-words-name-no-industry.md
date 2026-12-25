@@ -39,8 +39,8 @@ checks and the two triggers that name it, in one transaction. Times, authors and
 A test applies it over rows written before it.
 
 **A release from before this one cannot run on the changed data.** It asks for `coaches` by name, so it
-would show those notes to their authors and to nobody who looks after the person, and be refused when it
-writes one. The migration is marked breaking, so the deploy stops the old release first and a fleet does
+would show those notes to admins only, not to their authors or to who looks after the person, and be
+refused when it writes one. The migration is marked breaking, so the deploy stops the old release first and a fleet does
 not roll back across it. A fix goes forward.
 
 Two things are not rewritten:
