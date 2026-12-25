@@ -29,7 +29,8 @@ common work are in `skills/` (start with `start-client-app` and `add-block`).
 - **The mobile app's identity is product.ts's** (`mobile.app`, stage 63): its name, store ids,
   icon, colours and listing. `apps/mobile/app.config.ts` and `src/blocks/brand.ts` are made from
   it; never write a host address or a store id in the app. Run `cos app check` before a store
-  build. Nothing is bought in the app: buying and billing stay on the website.
+  build. The app sells only what is used in person, with the `native-pay` block; what is used online, and
+  changing a subscription, stay on the website.
 - **The TV app's identity is product.ts's too** (`tv`): its id, its name and the desk it loads.
   `apps/tv-android/tv.properties` is written from it (`cos client generate`); never write an
   address or an id in the TV app. Its runbook is its `README.md`.

@@ -1,5 +1,5 @@
-// What nothing in the app may do: buy or change a subscription's billing (ADRs 0478, 0490; stage
-// 63, ADR 0905). One set of rules for two checks: the block lint over the platform's blocks
+// What nothing in the app may do: buy as the website does, or change a subscription's billing (ADRs
+// 0478, 0490; stage 63, ADR 0905). Paying by card for what is used in person is apart (ADR 2310). One set of rules for two checks: the block lint over the platform's blocks
 // (scripts/check-blocks.mjs, which imports this file) and `cos app check` over a client's own app
 // code. A product rule, not a security boundary: the host still decides every call.
 

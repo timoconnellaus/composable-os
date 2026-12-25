@@ -160,3 +160,8 @@ does not, it skips the paid parts and leaves the payments switch and connections
 `order.refund` still sends only the provider's payments through the gatekeeper. What credit or a
 gift card paid goes back onto it in the host, after the provider's part is asked for. A provider's
 payment can be given back as credit instead with `order.refundAsCredit`, when the buyer agreed.
+
+## Amended 2026-12-25 (stage 171, ADRs [2311](2311-a-place-is-held-while-it-is-paid-for-in-the-app.md) and [2312](2312-a-card-somebody-already-has-with-the-business.md))
+The host may ask the gatekeeper how a checkout stands and close one, read the card behind a subscription
+(brand and last four digits), prepare one payment on it and charge that payment once. Nothing is paid until
+the provider's verified event says so, a saved card's charge included.

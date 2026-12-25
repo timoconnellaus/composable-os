@@ -504,7 +504,7 @@ describe("cos app check (criterion 2)", () => {
           buys,
           'export const buy = (api: { call(n: string, i: object): unknown }) => api.call("x.courses.buy", {});\n',
         ),
-      /buy.ts:1 names x.courses.buy: nothing is bought in the app/,
+      /buy.ts:1 names x.courses.buy: the app sells only what is used in person/,
       () => rmSync(join(dir, buys)),
     );
     await refused(

@@ -372,7 +372,10 @@ export interface MobileApp {
   mode?: "light" | "dark";
   /** The store listing's folder: one folder per locale (`en-AU/`), see `cos app check`. */
   listing: string;
-  /** What the app sells: nothing (decision 8, ADR 0490). The only value accepted. */
+  /**
+   * What goes through the stores' own payment: nothing, the only value accepted. What is used in
+   * person may be paid for by card in the app (ADR 2310), which a business turns on or off itself.
+   */
   purchases: "none";
 }
 
@@ -598,7 +601,7 @@ function mobileAppProblem(definition: ClientProductDefinition): string | null {
   }
   if (!APP_VERSION.test(app.version ?? "")) return "mobile.app.version must be x.y.z (digits only)";
   if (app.purchases !== "none") {
-    return 'mobile.app.purchases must be "none": nothing is bought in the app (ADR 0490); buying stays on the website';
+    return 'mobile.app.purchases must be "none": nothing goes through the stores\' own payment (ADR 2310); what is used online is bought on the website';
   }
   for (const key of ["primary", "background", "text"] as const) {
     if (!HEX_COLOUR.test(app.colours?.[key] ?? "")) {

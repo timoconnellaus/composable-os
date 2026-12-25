@@ -208,6 +208,14 @@ words that name the child ("Does Mia have an injury that is still healing?"), wh
 beside each health question; only that parent and staff who read health forms see the answers (ADR
 1900).
 
+**Paying in the app** (stage 171, ADRs 2310 to 2312): a room, a one to one, a class, a pass and a plan are
+paid for by card on the gym's own payment page, opened over the app, or with one press on the card the
+member already has with the gym. The place is held for 10 minutes ("A place is kept for this long while
+someone pays in the app", Settings → Classes). Plans and passes is in Account. Settings → Orders has
+"People can pay in the app", on once card payments are connected. A gym may also let people pay for a room
+or a one to one at the gym, each set on its own; a class has no such choice. A course, and a plan with one
+in it, is bought on the website. Tried only with the pretend payment provider.
+
 The member's **Calendar** (stage 142, ADR 2020) is everything booked for them and their children: classes,
 one to ones, rooms and event tickets, in one month and one list, the children's dots and names in lavender. A row
 opens the booking, to cancel it or add it to the phone's calendar. The website's account shows the same.

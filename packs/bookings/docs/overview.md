@@ -3,7 +3,7 @@ title: Bookings
 summary: A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; one to ones and rooms, which members or staff book.
 stage: 31
 spec: docs/stages/31-bookings.md
-adrs: [0404, 0500, 0501, 0502, 0503, 0504, 0505, 0506, 0507, 0520, 0550, 0551, 0552, 0553, 0560, 0570, 0571, 0572, 0600, 0620, 0621, 0723, 0724, 0760, 0761, 0762, 0763, 0764, 0765, 0980, 1350, 2040, 2041, 2060, 2061, 2063, 2120, 2121, 2122, 2123, 2140, 2141, 2142, 2143, 2144, 2145, 2180, 2181, 2182, 2183]
+adrs: [0404, 0500, 0501, 0502, 0503, 0504, 0505, 0506, 0507, 0520, 0550, 0551, 0552, 0553, 0560, 0570, 0571, 0572, 0600, 0620, 0621, 0723, 0724, 0760, 0761, 0762, 0763, 0764, 0765, 0980, 1350, 2040, 2041, 2060, 2061, 2063, 2120, 2121, 2122, 2123, 2140, 2141, 2142, 2143, 2144, 2145, 2180, 2181, 2182, 2183, 2310, 2311, 2312]
 ---
 
 ## What it is for
@@ -24,7 +24,7 @@ or another session, and a private room is never taken twice.
 
 And it lets members book a room for themselves (a sauna, a recovery room, a studio, a court), whole or
 by the place, for so long and so many people, inside the room's hours and its own limits. Their
-membership's plan includes it, or they pay its price at the business.
+membership's plan includes it, or they pay its price: at the business, or by card in the phone app.
 
 It requires no other pack: its class types are its own. It spends the uses that
 [Memberships](/packs/memberships/) holds, when that pack is installed. The Programs pack, a gym's
@@ -97,7 +97,8 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
   booked for, with a price for members, for everyone else and for each extra person; and another price for
   starts on some days between two times. Where two cover a start, the lower is charged.
 - **Room booking** (`bookings.roombooking`): a room one person has for a time: who for, how many, what paid
-  and what is owed. Booked, cancelled, moved, or cancelled by the business.
+  and what is owed. Booked, held while paying (with the time it is held until), cancelled, moved, or
+  cancelled by the business.
 - **Blocked time** (`bookings.roomblock`): a time staff keep a room for something else.
 
 ## How the pieces fit
@@ -140,7 +141,9 @@ the host's operations and add no rules of their own.
   when its class type is left off the website or the business keeps its timetable for members. The
   host holds it for every read, not only the timetable's.
 - Drop-ins use [`sellable`](/reference/behaviours/#sellable): the booking is held while its order
-  is unpaid and booked when the payment is verified.
+  is unpaid and booked when the payment is verified. An appointment and a room booking do the same when
+  they are paid for in the phone app, for the business's own minutes (`payHoldMinutes`, 10 to start). All
+  three are used in person, except a class booked to join online and an appointment by video.
 - An appointment declares [`staffed`](/reference/behaviours/#staffed) too, with the service's
   buffer in its coach's time and a coach with a staff account required; the roster and the
   calendar feed show it as its service, never the client. It
@@ -244,12 +247,17 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
    (`roomSlots`) and book it (`roomFor`), told first what it passes; move, cancel or mark one paid
    (`roomMoveFor`, `roomCancelFor`, `roomPaid`). Blocking a time (`roomBlock`, `roomUnblock`) shows who is in
    the way, and cancels them only when asked again.
-16. **Set a room up.** Rooms in the settings reads and saves a room whole (`roomSetup`, `roomSave`, a person
+16. **Pay by card in the phone app.** `book`, `bookOneToOne` and `bookRoom` take `payNow`: the place is
+   held and the answer has the order to pay (stage 171). The app opens the payment page or charges the
+   card the member already has there, and the booking is booked once the payment is verified. Going back
+   gives the place up; one not paid for in time goes back by itself. The website does not offer this for a
+   room or a one to one yet.
+17. **Set a room up.** Rooms in the settings reads and saves a room whole (`roomSetup`, `roomSave`, a person
    only). With Memberships installed, the plans that include it are set there too.
-17. **Tell people.** The host emails confirmations, waitlist news, changes, cancellations, a
+18. **Tell people.** The host emails confirmations, waitlist news, changes, cancellations, a
    reminder before the class with an add-to-calendar file, and drop-in refunds; staff are told of
    a class whose list was not taken.
-18. **Ask for feedback.** Choose a Forms form in the settings; members ticked as come are asked
+19. **Ask for feedback.** Choose a Forms form in the settings; members ticked as come are asked
    by email (`feedbackAfterClass`) and in the app, and answer once by their personal link.
 
 ## What is built

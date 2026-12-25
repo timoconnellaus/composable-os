@@ -2826,6 +2826,18 @@ order; entering a `refund` state with its order paid writes a refund owed
 for, as `payments.refund`, approved only by a person with `orders:refund` (a rejected or expired
 approval is reported to staff, never dropped).
 
+Paying in the phone app (stage 171, ADRs [2310](adr/2310-the-app-sells-what-is-used-in-person.md) to
+[2312](adr/2312-a-card-somebody-already-has-with-the-business.md), `packages/core/src/orders/in-app.ts`):
+`sellable.usedIn` says what is used in person, and `order.startInApp`, `order.payInApp`,
+`order.chargeSavedCard` and `subscription.startInApp` refuse the rest, one that says nothing included. A
+room booking and a one to one are held by `order.startHeld` as a drop-in is, for the pack's own minutes
+(`moves.hold`). At most one payment is open for an order: opening another, giving the order up
+(`order.letGo`) and the minute's expiry each close what is open at the provider first, and one found paid
+is waited for, 30 minutes at most. The card behind a member's own subscription can be charged once, for
+the amount they were shown. The app's `native-pay` block and `createPayInAppHooks`
+(`packages/client/src/pay-in-app.ts`) open the provider's page in the phone's browser sheet, then ask
+`order.inAppState` how it went.
+
 `sellable` ([ADR 0435](adr/0435-sellable-what-may-be-bought-and-what-a-paid-line-grants.md),
 `packages/sdk/src/sellable.ts`, `packages/core/src/orders/sellable.ts` and `grants.ts`) is what
 makes an object's records something an order line may point at: its price field and currency,

@@ -154,7 +154,8 @@ extensions, `product.ts`). Step 8 and "The check" are the Cloudflare path's.
      (1024 by 1024, opaque), `splash`, three `colours` (the text readable on the background),
      `listing` (`apps/mobile/store/<locale>/` with `name.txt`, `subtitle.txt`, `description.txt`,
      `keywords.txt`, `release-notes.txt`, `support-url.txt`, `privacy-url.txt`) and
-     `purchases: "none"`. A staging app gets its own name, ids and scheme under
+     `purchases: "none"` (nothing goes through the stores' own payment; what is used in person is paid
+     for by card in the app, stage 171). A staging app gets its own name, ids and scheme under
      `environments.staging.mobile`. `app.config.ts` and `src/blocks/brand.ts` (the colours the
      native base theme reads; `cos client generate` writes it) are made from it: never write a
      host address, an id or a colour in the app by hand. `pnpm cos app check` says what a store

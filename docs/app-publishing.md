@@ -63,7 +63,8 @@ calls; a person confirms them.
 Then `pnpm cos app check`. It refuses, each with what to do: ids or schemes the same in two
 environments, an id other than a recorded build's (with the deploy credential), a missing or
 wrong-sized icon, an icon that can be transparent, an unreadable text colour, a listing text over
-a store's length, `purchases` other than `"none"`, a buying or billing operation in the app's code,
+a store's length, `purchases` other than `"none"` (nothing goes through the stores' own payment), the
+website's buying operations or a billing one in the app's code,
 an app without "Delete my account", a key file in the repository, a `brand.ts` that is not
 product.ts's, an environment without a hostname.
 
@@ -151,6 +152,21 @@ A job that misses a secret fails at its first step with the names and how to set
   it), the privacy answers and the reviewer's sign-in. Store review access, a test member with a
   fixed code (stage 63 step 5), is not built yet: until it is, give the reviewer a test member a
   person made, with no real data.
+- **What the app sells, for each store's review notes** (stage 171,
+  [ADR 2310](adr/2310-the-app-sells-what-is-used-in-person.md)). An app that takes cards says it before a
+  reviewer asks. Fill in the business's name and leave out what it does not sell:
+
+  > This is the members' app of [business], a gym at [address]. Members can pay in the app for things they
+  > use in person at the gym: booking a room or court, a session with a coach, a class, a class pass or a
+  > gym membership. These are services used outside the app (App Store guideline 3.1.3(e); physical
+  > services in Google Play's payments policy), so they are paid for by card on the gym's own payment page,
+  > run by its payment provider, and not with in-app purchase. The app has no card form of its own.
+  > Online courses are not sold in the app; they are bought on the gym's website. To try it, sign in
+  > as the test member, open Book, choose Rooms, pick a time and press Pay.
+
+  Give the reviewer a business whose payments are in test mode, or tell them which booking they can make
+  without paying. Read both stores' rules again before the first submission: this is our reading of them on
+  25 December 2026, and no store has reviewed it yet.
 - **The client says yes** to the release, recorded on the release's pull request or tag.
 - A person on our side releases it to the public in each store's console. No command does, and
   nothing goes out on its own when a store approves it. A staging app is never listed publicly.

@@ -264,3 +264,9 @@ become the Person's that the verified payment matches the address to, in the pay
 
 A class held while a signed-in customer pays counts towards their limits, and is refused past one
 as a booking is. A visitor with no account cannot be counted.
+
+## Amended 2026-12-25 (stage 171, ADRs [2310](2310-the-app-sells-what-is-used-in-person.md) and [2311](2311-a-place-is-held-while-it-is-paid-for-in-the-app.md))
+A room booking and a one to one are held and paid for the same way, in the phone app. `moves.hold` names
+the setting for how long that is (a website drop-in keeps its 15 minutes), `moves.paidAt` the field that
+says when, and `moves.tool` lets the pack's own tool send a price it worked out and the fields it lists. An
+order that holds a place gives it back only after its open payments are closed at the provider.

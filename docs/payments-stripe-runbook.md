@@ -38,6 +38,10 @@ which starts from this one's part 3: [`subscriptions-stripe-runbook.md`](subscri
    `payment_intent.succeeded` and `terminal.reader.action_failed`, and the restricted key needs
    write access to Terminal readers and locations and to Payment Intents (the reader run itself
    is the till's step 10: not yet tried against Stripe).
+   For paying in the phone app with a card the member already has (stage 171, ADR 2312) also
+   `payment_intent.succeeded`: without it the card is charged and nothing is booked. The restricted key
+   needs write access to Checkout Sessions and Payment Intents, and read access to Customers,
+   Subscriptions and Payment Methods.
 3. Copy the signing secret (`whsec_…`) and set it with the key, by calling `setStripeKeys` again
    with both: `{ "secretKey": "sk_test_…", "webhookSecret": "whsec_…" }`.
 
@@ -202,6 +206,24 @@ provider.
    `po_…`) lands in a later payout, the report shows the failure and the bank at what landed.
 8. **Check 31:** an account that settles in a currency other than the organisation's shows every
    payout apart, summed nowhere: confirm the account's settlement currency at setup.
+
+## 11. Paying in the phone app (stage 171; ADRs 2310 to 2312)
+Proved only against the fake provider so far. Needs a build of the app on a phone, Bookings and
+Memberships, a room that can be booked with a price, and part 2's `payment_intent.succeeded`.
+1. Book the room, choose Another card and pay on Stripe's page. **Check 32:** the page opens over the app,
+   closes by itself soon after paying, the app says the room is yours, and the booking is Booked, paid.
+2. Do it again and close the app on Stripe's page after pressing Pay. **Check 33:** the booking is Booked
+   once, and opening the app shows it paid.
+3. Open Stripe's page and wait for the 10 minutes to pass. **Check 34:** Stripe's page says the session
+   expired and cannot be paid, and the room is free again.
+4. As a member who joined a plan by card, book the room and press the saved card. **Check 35:** the
+   button says the price, one payment is taken in Stripe, and the booking is Booked when
+   `payment_intent.succeeded` arrives.
+5. Join a plan with Stripe's test card that attaches but is declined when charged, then press the saved
+   card. **Check 36:** "That card didn't work. Try another.", nothing is taken, and the room is still held.
+6. Do the same with the test card that asks for a check with the bank every time. **Check 37:** nothing is
+   booked without it, and another card can be used.
+7. Cancel a paid booking in time. **Check 38:** its refund waits in Approvals.
 
 ## Afterwards
 Uninstall the box office extension if you installed it for this run, and delete the test-mode

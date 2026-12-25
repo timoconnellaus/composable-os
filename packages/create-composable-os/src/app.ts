@@ -2,7 +2,7 @@
 // phone app stores, from the client's own store accounts.
 //
 //   cos app check          everything a store build needs, before any build: ids, icon, listing,
-//                          nothing bought in the app, account deletion, no key file in the repo;
+//                          nothing online bought in the app, account deletion, no key file in the repo;
 //                          and the TV app's (stage 83 step 6): its id, its desk and tv.properties
 //   cos app credentials    the CI secrets the workflow needs and the command that sets each; never
 //                          a value (--check: fail on any one missing, for one job)
@@ -611,15 +611,15 @@ async function mobileProblems(
   ) {
     problems.push(`${brand} is not product.ts's colours: run pnpm cos client generate`);
   }
-  // Nothing is bought in the app (decision 8, ADR 0905), and a person can delete their account in
-  // it, as the stores require of an app accounts are made in (stage 48's account shell).
+  // What is used online is bought on the website (ADRs 0905, 2310; what is used in person has the
+  // app's own operations, judged by the host), and a person can delete their account in it, as the stores require of an app accounts are made in (stage 48's account shell).
   const code = appCode(root, product);
   let deletes = hasDeleteBlock(root, product);
   for (const file of code) {
     const text = readFileSync(join(root, file), "utf8");
     for (const p of scanPurchases(text)) {
       problems.push(
-        `${file}:${p.line} names ${p.names}: nothing is bought in the app (ADR 0490); buying and billing stay on the website`,
+        `${file}:${p.line} names ${p.names}: the app sells only what is used in person, with the native-pay block (ADR 2310); other buying and billing stay on the website`,
       );
     }
     if (DELETE_ACCOUNT.test(text)) deletes = true;
