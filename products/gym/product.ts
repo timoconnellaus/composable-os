@@ -430,6 +430,12 @@ export const gym = defineProduct({
     manager: { label: "Manager", description: "Everything but billing and roles" },
     member: { label: "Front desk", description: "Bookings, check-in, selling" },
   },
+  packRoleLines: {
+    staffmember: "Their classes, their clients and their shifts",
+    team: "Their own shifts, time and leave",
+    stockroom: "Receives and counts stock",
+    door: "Checks event tickets in",
+  },
   // The set-up records every gym starts with (stage 91): its demo files under them.
   setup,
   // The gym's time zone is chosen before setup closes (the owner, 2026-12-22): classes, programs

@@ -1,5 +1,6 @@
 // One certificate the business asks for, being added or changed: its name, whether it is needed,
 // how long it lasts and who needs it, by role and by the work they do.
+// Drawn in .kim/mockups/gym/coach-pages/, `certificates-1`.
 import {
   type AskedCertificate,
   type CertificateInput,

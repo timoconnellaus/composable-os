@@ -10,7 +10,13 @@ import { extensionLabel } from "../extensions/label.ts";
 import { defineObject } from "../fields/types.ts";
 import { listInputSchema, pageQuery, pageSchema, selectFields } from "../list.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
-import { availablePackRoles, PACK_ROLE_NAME_RE, parseGrants, spells } from "../pack-roles.ts";
+import {
+  availablePackRoles,
+  PACK_ROLE_NAME_RE,
+  packRoleKey,
+  parseGrants,
+  spells,
+} from "../pack-roles.ts";
 import {
   FIXED_ROLE_CORE_GRANTS,
   GRANTABLE_PERMISSIONS,
@@ -19,7 +25,7 @@ import {
   RESTRICTED_CORE_PERMISSIONS,
   ROLES,
 } from "../principals.ts";
-import { inProductWords } from "../product.ts";
+import { inProductWords, packRoleLine } from "../product.ts";
 import { feedRevocations } from "../staffing/feed.ts";
 import { isManager, withoutManagerGrants } from "./user-places.ts";
 
@@ -243,6 +249,8 @@ export const userPackRoles = defineOperation({
         name: z.string(),
         label: z.string(),
         description: z.string(),
+        /** The product's short line for it, for a list to pick from; null when it gives none. */
+        line: z.string().nullable(),
         permissions: z.array(z.string()),
         read: z.array(z.string()),
         /** The installed packs giving it (ADR 0990): one role however many declare it. */
@@ -260,6 +268,7 @@ export const userPackRoles = defineOperation({
         name: role.name,
         label: role.label,
         description: role.description,
+        line: packRoleLine(packRoleKey(role.name) ?? ""),
         permissions: [...role.permissions],
         read: [...role.read],
         packs: [...role.packs],

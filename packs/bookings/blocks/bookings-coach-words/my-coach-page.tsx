@@ -85,6 +85,7 @@ function Words({
       {page.shown ? null : <Said>{t("gym.coachPage.notShown")}</Said>}
       {page.waiting && !changed ? <Said>{t("gym.coachPage.waiting")}</Said> : null}
       <Form
+        className="grid gap-4"
         onSubmit={(event) => {
           event.preventDefault();
           void keep();

@@ -1,7 +1,7 @@
 // One person's certificates: how they stand on each the business asks for, the ones they hold with
 // who checked them, and the work ahead they can't take. The same page for whoever rosters and for
 // the person themselves (agreed drawing: the gym app's running-the-gym set, team, step 3); what
-// each may do is the host's answer (`mayCheck`, `own`).
+// each may do is the host's answer (`mayCheck`, `own`). Drawn in .kim/mockups/gym/coach-pages/, `certificates-4`.
 import {
   type CertificateStanding,
   formatDay,
@@ -207,7 +207,6 @@ export function PersonCertificatesPage({
         <StandIns
           work={person.standIns}
           zone={zone}
-          named={false}
           label={
             person.own
               ? t("rostering.certificates.standInsMine")

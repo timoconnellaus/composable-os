@@ -119,6 +119,10 @@ export function parseBespokeProduct(value: unknown): Product | string {
       }
     }
   }
+  if (product.packRoleLines !== undefined) {
+    if (!isRecord(product.packRoleLines) || !Object.values(product.packRoleLines).every(isWords))
+      return "its packRoleLines is not a map of words";
+  }
   // Its glossary gives words only for the platform's terms (stage 78 step 10, ADR 1400).
   const glossaryIssue = glossaryIssues(product.glossary)[0];
   if (glossaryIssue) return `its glossary is refused: ${glossaryIssue}`;
@@ -261,6 +265,12 @@ export const STAFF_ROLE_WORDS: Readonly<Record<StaffRole, StaffRoleWords>> = {
  */
 export function currentStaffRoles(): Record<StaffRole, StaffRoleWords> {
   return { ...STAFF_ROLE_WORDS, ...currentProduct()?.staffRoles };
+}
+
+/** The product's short line for a pack's role, by the role's key; null when it gives none. */
+export function packRoleLine(key: string): string | null {
+  const lines = currentProduct()?.packRoleLines;
+  return lines && Object.hasOwn(lines, key) ? (lines[key] ?? null) : null;
 }
 
 /**

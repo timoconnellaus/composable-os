@@ -76,7 +76,7 @@ export function RoleChoice({
     ...packRoles.map((r) => ({
       value: packChoice(r.name),
       title: r.label,
-      line: r.description,
+      line: r.line ?? r.description,
     })),
     ...STAFF_ROLES.map((r) => ({
       value: r as string,
@@ -84,6 +84,8 @@ export function RoleChoice({
       line: roles[r].description,
     })),
   ];
+  // All of what a pack's role may do, once it is the one picked and its card gives the short line.
+  const picked = packRoles.find((r) => packChoice(r.name) === value);
   return (
     <div className="grid gap-1.5">
       <span id={label} className="text-sm font-medium">
@@ -105,6 +107,7 @@ export function RoleChoice({
           />
         ))}
       </RadioGroup>
+      {picked?.line ? <p className="text-xs text-muted-foreground">{picked.description}</p> : null}
     </div>
   );
 }

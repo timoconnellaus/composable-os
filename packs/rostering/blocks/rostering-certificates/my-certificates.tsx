@@ -1,5 +1,6 @@
 // Your own certificates (stage 186): what the business asks of you, what you have added, and what
 // to add next. Anybody on the team's page about themselves.
+// Drawn in .kim/mockups/gym/coach-pages/, `certificates-5`.
 import { type RosteringHooks, rosterRefusal } from "@composable-os/pack-rostering/client";
 import { t } from "@composable-os/pack-rostering/messages";
 import { FieldError } from "../ui-field/field.tsx";

@@ -64,14 +64,11 @@ export function StandIns({
   work,
   zone,
   label,
-  named,
   onFind,
 }: {
   work: readonly StandIn[];
   zone: string;
   label: string;
-  /** Whether each says whose it is (not on one's own page). */
-  named: boolean;
   /** Opens the people who could take one, where whoever reads this may put them on it. */
   onFind?: (one: StandIn) => void;
 }) {
@@ -89,11 +86,13 @@ export function StandIns({
               {shiftTime(one, zone, { withDate: true })}
             </span>
           </span>
-          <Badge variant="warning" className="h-auto whitespace-normal">
-            {named
-              ? t("rostering.certificates.standInLine", { name: one.name, why: one.why.join(", ") })
-              : one.why.join(", ")}
-          </Badge>
+          <span className="flex min-w-0 flex-wrap gap-1.5">
+            {one.why.map((why) => (
+              <Badge key={why} variant="warning" className="h-auto whitespace-normal">
+                {why.replace(/\.$/, "")}
+              </Badge>
+            ))}
+          </span>
           {onFind ? (
             <Button size="sm" variant="outline" className="phone:h-11" onClick={() => onFind(one)}>
               {t("rostering.certificates.findStandIn")}

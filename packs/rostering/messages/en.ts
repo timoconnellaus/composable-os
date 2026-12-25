@@ -36,7 +36,6 @@ export const WORDS: Record<string, string> = {
   "rostering.certificates.group.standIns": "Needs a stand-in",
   "rostering.certificates.standInsMine": "You can't take these until it's sorted",
   "rostering.certificates.standInsNote": "In the next 4 weeks",
-  "rostering.certificates.standInLine": "{name}: {why}",
   "rostering.certificates.findStandIn": "Find a stand-in",
   "rostering.certificates.workGone": "It isn't on the roster any more.",
   "rostering.certificates.truncated": "Only the first people are listed.",

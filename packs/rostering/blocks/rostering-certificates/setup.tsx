@@ -1,6 +1,7 @@
 // What the business asks its staff for (stage 186, ADR 2460): each certificate with who needs it,
 // the ones often asked for at one press, and as sentences what one that has run out does and when
 // its holder is reminded. The two sentences are Rostering's settings, an admin's to change.
+// Drawn in .kim/mockups/gym/coach-pages/, `certificates-2`.
 import type { ScreenLinks } from "@composable-os/client";
 import {
   type AskedCertificate,

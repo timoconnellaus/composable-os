@@ -139,7 +139,6 @@ export function Certificates({ rostering, links }: { rostering: Hooks; links?: S
           <StandIns
             work={team.data.standIns}
             zone={zone}
-            named
             onFind={setFinding}
             label={t("rostering.certificates.group.standIns")}
           />

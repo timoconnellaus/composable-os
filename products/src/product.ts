@@ -267,6 +267,12 @@ export interface Product {
    */
   staffRoles?: Readonly<Partial<Record<StaffRole, StaffRoleWords>>>;
   /**
+   * One short line for a pack's fixed role, by the role's key (`staffmember`), shown where an
+   * admin picks a role (ADR 2461). A role several packs declare reads as a long list without one.
+   * The whole description still shows for the role picked. Left out: the packs' description.
+   */
+  packRoleLines?: Readonly<Record<string, string>>;
+  /**
    * The set-up records and settings a business starts with, in order (stage 91 Part B, ADR 1160):
    * written in `products/<id>/setup.ts`. Each entry makes a record of a listed pack's object (or
    * renames one of its seed records), sets a listed pack's or core's settings, or calls another
