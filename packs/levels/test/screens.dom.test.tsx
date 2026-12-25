@@ -59,17 +59,25 @@ const useMutation = ({ call }: { call: Call }) => ({
   mutateAsync: call,
 });
 
+/** What a screen has asked the host and not heard back. */
+let waiting = 0;
+
 /** The pack's hooks over the host's tools, or over the answers given. */
 function hooksOver(host: TestHost, answers: Record<string, unknown> = {}): LevelsHooks {
   const names = [...new Set(Object.values(LEVELS_HOOKS_CALL).flat())];
   const calls = Object.fromEntries(
     names.map((name): [string, Call] => [
       name,
-      async (input) =>
-        name in answers
-          ? answers[name]
-          : // An answer reaches a screen as JSON, never as the host's own objects.
-            JSON.parse(JSON.stringify(await run(host, name.replace("x.levels.", ""), input))),
+      async (input) => {
+        if (name in answers) return answers[name];
+        waiting += 1;
+        try {
+          // An answer reaches a screen as JSON, never as the host's own objects.
+          return JSON.parse(JSON.stringify(await run(host, name.replace("x.levels.", ""), input)));
+        } finally {
+          waiting -= 1;
+        }
+      },
     ]),
   );
   const client = {
@@ -95,7 +103,15 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-const settled = () => act(async () => new Promise((done) => setTimeout(done, 15)));
+/** Waits until the host has answered all that was asked, however slow the machine. */
+const settled = () =>
+  act(async () => {
+    let quiet = 0;
+    while (quiet < 2) {
+      await new Promise((done) => setTimeout(done, 10));
+      quiet = waiting === 0 ? quiet + 1 : 0;
+    }
+  });
 async function mount(node: ReactNode) {
   const container = document.createElement("div");
   document.body.append(container);

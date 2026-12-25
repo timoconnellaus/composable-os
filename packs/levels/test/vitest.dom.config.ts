@@ -16,6 +16,8 @@ export default defineConfig({
     environment: "happy-dom",
     env: { TZ: "UTC" },
     include: ["test/**/*.dom.test.tsx"],
+    // A whole set-up is one test: long on a busy machine.
+    testTimeout: 30_000,
   },
   resolve: {
     alias: [

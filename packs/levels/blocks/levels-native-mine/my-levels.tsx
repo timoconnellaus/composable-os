@@ -24,10 +24,10 @@ import { theme } from "../native-base/theme.ts";
 
 type Hooks = Pick<LevelsHooks, "useMine">;
 
-function Mark({ color, stripes, look }: { color: string; stripes: number; look: "belt" | "mark" }) {
+function Mark({ paint, stripes, look }: { paint: string; stripes: number; look: "belt" | "mark" }) {
   return (
     <View
-      style={[look === "belt" ? styles.belt : styles.mark, { backgroundColor: color }]}
+      style={[look === "belt" ? styles.belt : styles.mark, { backgroundColor: paint }]}
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
     >
@@ -109,7 +109,7 @@ function MySet({ set }: { set: InSet }) {
             {underLevel(set)}
           </Text>
         </View>
-        {level ? <Mark color={level.color} stripes={level.stripes} look={set.style} /> : null}
+        {level ? <Mark paint={level.color} stripes={level.stripes} look={set.style} /> : null}
       </View>
       {next ? (
         <>

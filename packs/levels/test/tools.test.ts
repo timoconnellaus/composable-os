@@ -162,3 +162,123 @@ describe("days", () => {
     ).toEqual({ result: "not_yet" });
   });
 });
+
+type Ticked = { id: string; doneId: string | null };
+
+describe("one person and a set's people", () => {
+  it("finds, ticks and takes back, moves and takes back", async () => {
+    const host = hostOf();
+    const set = await save(host, belts());
+    const [white, yellow] = [level(set, 0).id, level(set, 1).id];
+    const found = await run<{ people: { id: string; name: string }[] }>(host, "find", {
+      query: "leo",
+    });
+    expect(found.people).toEqual([{ id: "per_leo", name: "Leo Nair", email: null }]);
+
+    await run(host, "move", { personId: "per_leo", levelId: white });
+    const moved = await run<{ standingId: string }>(host, "move", {
+      personId: "per_leo",
+      levelId: yellow,
+    });
+    const at = async () => {
+      const { groups } = await run<{ groups: { level: { id: string }; people: unknown[] }[] }>(
+        host,
+        "people",
+        { setId: set.id },
+      );
+      return groups.filter((g) => g.people.length).map((g) => g.level.id);
+    };
+    expect(await at()).toEqual([yellow]);
+    expect(await run(host, "undoMove", { standingId: moved.standingId })).toEqual({
+      result: "undone",
+    });
+    expect(await at()).toEqual([white]);
+
+    const skillId = level(set, 1).skills[0]?.id;
+    const ticked = await run<{ doneId: string }>(host, "tickSkill", {
+      personId: "per_leo",
+      skillId,
+    });
+    const done = async () => {
+      const { sets } = await run<{ sets: { next: { skills: Ticked[] } | null }[] }>(
+        host,
+        "person",
+        { personId: "per_leo" },
+      );
+      return sets[0]?.next?.skills.find((s) => s.id === skillId)?.doneId ?? null;
+    };
+    expect(await done()).toBe(ticked.doneId);
+    expect(await run(host, "untick", { doneId: ticked.doneId })).toEqual({ result: "undone" });
+    expect(await done()).toBeNull();
+  });
+
+  it("removes a set and puts it back", async () => {
+    // What comes back from the Trash is the host's (the gym's scenario has it).
+    const restored: unknown[] = [];
+    const host = hostOf({
+      operations: { "record.restore": (input) => restored.push(input) && { restored: true } },
+    });
+    const set = await save(host, belts());
+    const names = async () =>
+      (await run<{ sets: { name: string }[] }>(host, "sets", {})).sets.map((s) => s.name);
+    expect(await run(host, "remove", { id: set.id })).toEqual({ result: "removed" });
+    expect(await names()).toEqual([]);
+    expect(await run(host, "putBack", { id: set.id })).toEqual({ result: "back" });
+    expect(restored).toEqual([{ object: "levels.set", id: set.id }]);
+  });
+
+  it("moves people whose time is up, each morning", async () => {
+    const host = hostOf();
+    const set = await save(host, {
+      name: "Tickets",
+      kind: "levels",
+      levels: [
+        { name: "Learner", color: "#2f9e44" },
+        {
+          name: "Licensed",
+          color: "#2f9e44",
+          movedBy: "itself",
+          time: { count: 1, unit: "months" },
+        },
+      ],
+    });
+    const [first, next] = [level(set, 0).id, level(set, 1).id];
+    await run(host, "move", { personId: "per_leo", levelId: first, since: "2026-11-25" });
+    await run(host, "move", { personId: "per_ava", levelId: first, since: "2026-11-26" });
+    await host.runAutomation("everyMorning");
+    const holds = async (personId: string) =>
+      (await run<{ holds: boolean }>(host, "holds", { personId, levelId: next })).holds;
+    expect([await holds("per_leo"), await holds("per_ava")]).toEqual([true, false]);
+  });
+});
+
+describe("the person's own", () => {
+  it("shows what the host gives them, theirs and their child's", async () => {
+    const today = "2026-12-01";
+    // What `my.list` answers a parent: the host leaves out a set that is not shown to parents.
+    const theirs: Record<string, { id: string; values: Record<string, unknown> }[]> = {
+      "levels.set": [
+        { id: "set", values: { name: "Induction", kind: "skill", style: "mark", position: 0 } },
+      ],
+      "levels.skill": [{ id: "skl", values: { set: "set", name: "Induction", position: 0 } }],
+      "levels.done": [
+        { id: "don", values: { set: "set", person: "per_leo", skill: "skl", on: today } },
+      ],
+    };
+    const host = hostOf({
+      withoutBookings: true,
+      operations: {
+        "me.family": () => ({
+          self: { personId: "per_sam", name: "Sam" },
+          dependants: [{ personId: "per_leo", name: "Leo" }],
+        }),
+        "my.list": (input) => ({ items: theirs[String(input.object)] ?? [], nextCursor: null }),
+      },
+    });
+    const seen = await host.runTool("mine", {}, { caller: { kind: "customer" } });
+    // Sam has done nothing, so only Leo is listed.
+    expect(seen).toMatchObject({
+      people: [{ personId: "per_leo", self: false, sets: [{ skill: { doneId: "don" } }] }],
+    });
+  });
+});

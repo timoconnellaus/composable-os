@@ -51,11 +51,7 @@ export interface Problem {
   message: string;
 }
 
-let made = 0;
-const newKey = () => {
-  made += 1;
-  return `new-${made}`;
-};
+const newKey = () => `new-${crypto.randomUUID()}`;
 
 export const newSkill = (name = ""): SkillForm => ({
   key: newKey(),

@@ -37,8 +37,10 @@ export function attendedBy(person: string, n: number, first: string, type = "ct_
   return { classes, bookings };
 }
 
+type Fakes = NonNullable<NonNullable<Parameters<typeof createTestHost>[1]>["operations"]>;
+
 export function hostOf(
-  given: { classes?: Row[]; bookings?: Row[]; withoutBookings?: boolean } = {},
+  given: { classes?: Row[]; bookings?: Row[]; withoutBookings?: boolean; operations?: Fakes } = {},
 ): TestHost {
   const absent = given.withoutBookings === true;
   return createTestHost(ext, {
@@ -65,6 +67,7 @@ export function hostOf(
           ),
         };
       },
+      ...given.operations,
     },
   });
 }

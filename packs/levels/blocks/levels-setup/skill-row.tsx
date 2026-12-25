@@ -7,7 +7,6 @@ import { useEffect, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { Label } from "../ui-label/label.tsx";
 import {
   Select,
   SelectContent,
@@ -35,7 +34,6 @@ export function SkillSettings({
   const lasts = [...new Set([...MONTHS, ...(skill.runsOutAfter ? [skill.runsOutAfter] : [])])].sort(
     (a, b) => a - b,
   );
-  const auto = useId();
   return (
     <div className="grid gap-4">
       <Field>
@@ -74,11 +72,9 @@ export function SkillSettings({
       {classTypes ? (
         <div className="grid gap-2">
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <Label htmlFor={auto} className="font-normal">
-              {t("levels.autoAfter")}
-            </Label>
+            <span>{t("levels.autoAfter")}</span>
             <Input
-              id={auto}
+              aria-label={`${t("levels.autoAfter")} ${t("levels.autoClasses")}`}
               className="w-20"
               inputMode="numeric"
               value={skill.autoClasses}
