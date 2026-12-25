@@ -1,6 +1,6 @@
 // On a coach's profile (stage 186): what their page says now, and, when they have written something
 // new and the business checks it first, the new words with somebody's yes or no. Drawn as
-// .kim/mockups/gym/coach-pages/, `their-page`.
+// .kim/mockups/gym/coach-pages/, `their-page-1`.
 import type { BookingsHooks } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";

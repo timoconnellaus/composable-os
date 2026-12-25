@@ -243,7 +243,14 @@ describe("a coach's own words", () => {
   const write = (user: ActingUser, words: string) =>
     run<{ result: string }>("x.bookings.myCoachPageSave", { words }, staff(user));
 
-  it("wait for somebody's yes, and members read the old ones until then", async () => {
+  it("show at once unless the business checks them", async () => {
+    const coach = await newCoach();
+    expect(await write(coach.user, "Hello.")).toEqual({ result: "shown" });
+    expect((await pageOf(coach.id))?.words).toBe("Hello.");
+  });
+
+  it("wait for somebody's yes where they are checked, and members read the old ones until then", async () => {
+    await settings({ coachWords: "checked" });
     const coach = await newCoach();
     expect(await write(coach.user, "Reformer and rehab.")).toEqual({ result: "waiting" });
     expect((await mine(coach.user)).page).toMatchObject({
@@ -264,7 +271,7 @@ describe("a coach's own words", () => {
     expect((await mine(coach.user)).page?.waiting).toBeNull();
   });
 
-  it("are kept off when somebody says no, and show at once when nobody checks", async () => {
+  it("are kept off when somebody says no", async () => {
     const coach = await newCoach();
     await write(coach.user, "Buy my book.");
     await run(
@@ -273,13 +280,6 @@ describe("a coach's own words", () => {
       staff(),
     );
     expect((await pageOf(coach.id))?.words).toBe("Ten years of reformer.");
-    await settings({ coachWords: "straight" });
-    try {
-      expect(await write(coach.user, "Hello.")).toEqual({ result: "shown" });
-      expect((await pageOf(coach.id))?.words).toBe("Hello.");
-    } finally {
-      await settings({ coachWords: "checked" });
-    }
   });
 
   it("are only ever their own, and never a member's to read or write", async () => {
@@ -331,7 +331,11 @@ describe("a children's class and a check that runs out (Done when)", () => {
       );
     await hold(dateAt(8));
     const rule = (certificateRule: string) =>
-      run("extensionSettings.update", { extension: "rostering", values: { certificateRule } }, staff());
+      run(
+        "extensionSettings.update",
+        { extension: "rostering", values: { certificateRule } },
+        staff(),
+      );
     await rule("block");
     try {
       expect((await refusal(give())).details).toMatchObject({ rule: "certificate" });

@@ -65,12 +65,15 @@ export function StandIns({
   zone,
   label,
   named,
+  onFind,
 }: {
   work: readonly StandIn[];
   zone: string;
   label: string;
   /** Whether each says whose it is (not on one's own page). */
   named: boolean;
+  /** Opens the people who could take one, where whoever reads this may put them on it. */
+  onFind?: (one: StandIn) => void;
 }) {
   if (!work.length) return null;
   return (
@@ -91,6 +94,11 @@ export function StandIns({
               ? t("rostering.certificates.standInLine", { name: one.name, why: one.why.join(", ") })
               : one.why.join(", ")}
           </Badge>
+          {onFind ? (
+            <Button size="sm" variant="outline" className="phone:h-11" onClick={() => onFind(one)}>
+              {t("rostering.certificates.findStandIn")}
+            </Button>
+          ) : null}
         </li>
       ))}
     </Rows>

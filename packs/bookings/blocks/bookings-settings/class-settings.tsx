@@ -486,10 +486,10 @@ function CoachPages({ values, save }: SectionProps) {
           <span>{t("gym.classSettings.coaches.words")}</span>
           <WordPick
             label={t("gym.classSettings.coaches.words")}
-            value={textOf(values.coachWords) || "checked"}
+            value={textOf(values.coachWords) || "straight"}
             choices={[
-              { value: "checked", label: t("gym.classSettings.coaches.checked") },
               { value: "straight", label: t("gym.classSettings.coaches.straight") },
+              { value: "checked", label: t("gym.classSettings.coaches.checked") },
             ]}
             onPick={(value) => save({ coachWords: value })}
           />

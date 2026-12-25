@@ -17,6 +17,18 @@
     "height": 392,
     "fingerprint": "5f1a80c81746fe75"
   },
+  "bookings-coach-words": {
+    "skin": "web",
+    "width": 720,
+    "height": 378,
+    "fingerprint": "702ec11402bde0b5"
+  },
+  "bookings-coaches": {
+    "skin": "web",
+    "width": 720,
+    "height": 942,
+    "fingerprint": "54b4a25e1118cf80"
+  },
   "bookings-desk": {
     "skin": "web",
     "width": 720,
@@ -46,6 +58,12 @@
     "width": 390,
     "height": 844,
     "fingerprint": "2425e8673141c873"
+  },
+  "bookings-native-coaches": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "74ba4dab761271b2"
   },
   "bookings-native-member-app": {
     "skin": "native",
@@ -730,6 +748,12 @@
     "width": 800,
     "height": 1059,
     "fingerprint": "f4b02206202504fd"
+  },
+  "rostering-certificates": {
+    "skin": "web",
+    "width": 900,
+    "height": 587,
+    "fingerprint": "cd1fa464ed5118a3"
   },
   "rostering-checklist": {
     "skin": "web",

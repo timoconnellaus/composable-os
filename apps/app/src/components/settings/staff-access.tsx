@@ -1,6 +1,6 @@
 // Who does what, and where (stage 186, ADR 2461): the roles a person can be given, in the
 // business's own words, and the locations they work at. Used by Settings → Users and roles, for an
-// invite and for an account's row.
+// invite and for an account's row. Drawn in .kim/mockups/gym/coach-pages/, `team-2`.
 import type { CoreOutput } from "@composable-os/core";
 import { Button } from "@composable-os/ui/components/button";
 import {

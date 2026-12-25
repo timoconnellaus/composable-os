@@ -1,6 +1,6 @@
 // A coach's own page, as they keep it (stage 186): what it says about them, and whether what they
 // wrote shows yet. The business sets their name and photo; which certificates show is on their own
-// certificates. Drawn as .kim/mockups/gym/coach-pages/, `my-page`.
+// certificates. Drawn as .kim/mockups/gym/coach-pages/, `my-page-1`.
 import type { BookingsHooks } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useId, useState } from "react";

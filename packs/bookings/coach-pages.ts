@@ -37,7 +37,7 @@ async function chosen(ctx: Ctx): Promise<{ pages: boolean; checked: boolean }> {
     "extensionSettings.shown",
     {},
   );
-  return { pages: values.coachPages !== "off", checked: values.coachWords !== "straight" };
+  return { pages: values.coachPages !== "off", checked: values.coachWords === "checked" };
 }
 
 /** The certificates each coach shows, by their profile. */

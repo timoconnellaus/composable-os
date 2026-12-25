@@ -265,6 +265,38 @@ describe("everyone's certificates", () => {
     expect(words()).toContain("Sat 6 Feb");
   });
 
+  it("finds a stand-in from the list itself", async () => {
+    const work = team.standIns[0];
+    await mount(
+      <Certificates
+        rostering={hooksOver({
+          "x.rostering.me": ME,
+          "x.rostering.certificatesTeam": team,
+          "x.rostering.certificatesAsked": ASKED,
+          "x.rostering.week": {
+            zone: ME.zone,
+            days: [],
+            shifts: [{ ...work, person: null, place: null, warnings: [] }],
+          },
+          "x.rostering.candidates": {
+            current: { account: "usr_rae", name: "Rae" },
+            pattern: null,
+            people: [
+              { account: "usr_ann", name: "Ann", eligible: true, clash: false, warnings: [] },
+            ],
+          },
+          "x.rostering.assign": { warnings: [] },
+        })}
+      />,
+    );
+    await press("Find a stand-in");
+    // The day the class is on where the business is, not the day it is in UTC.
+    expect(sent("week")).toEqual([{ from: "2027-02-06", to: "2027-02-06" }]);
+    expect(sent("candidates")[0]).toEqual({ object: "bookings.class", id: "cls_1" });
+    await press("Put Ann on it");
+    expect(sent("assign")).toMatchObject([{ id: "cls_1", account: "usr_ann" }]);
+  });
+
   it("opens one person, and checking theirs is one press", async () => {
     let checked = false;
     await mount(

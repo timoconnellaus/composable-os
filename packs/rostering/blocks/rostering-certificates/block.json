@@ -4,6 +4,12 @@
   "skin": "web",
   "operations": [
     "x.rostering.me",
+    "x.rostering.week",
+    "x.rostering.candidates",
+    "x.rostering.assign",
+    "x.rostering.follow",
+    "x.rostering.offer",
+    "x.rostering.markNotWorked",
     "x.rostering.certificatesAsked",
     "x.rostering.certificateSave",
     "x.rostering.certificateRemove",
@@ -26,6 +32,7 @@
     "LICENSE"
   ],
   "dependsOn": [
+    "rostering-week",
     "ui-alert-dialog",
     "ui-badge",
     "ui-button",

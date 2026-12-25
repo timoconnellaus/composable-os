@@ -2761,12 +2761,12 @@ export default defineExtension({
       type: "select",
       label: "What a {term:staffmember} writes about themselves",
       description:
-        "Shown on their page once somebody at the {term:business} has checked it, or straight away.",
+        "Shown on their page straight away, or once somebody at the {term:business} has checked it.",
       options: [
-        { value: "checked", label: "Is checked first" },
         { value: "straight", label: "Shows straight away" },
+        { value: "checked", label: "Is checked first" },
       ],
-      default: "checked",
+      default: "straight",
       personApproves: true,
       shown: true,
     },
