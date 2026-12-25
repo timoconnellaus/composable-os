@@ -287,7 +287,8 @@ Who teaches classes. Name, photo and bio are shown on the timetable.
 | --- | --- | --- | --- | --- | --- |
 | `name` | `text` | Name | yes |   |   |
 | `photo` | `url` | Photo |   |   |   |
-| `bio` | `longText` | Short bio |   |   |   |
+| `bio` | `longText` | Short bio |   |   | What their page says about them, in their own words. |
+| `bioWaiting` | `longText` | Words waiting to be checked |   |   | What they wrote for their page. Customers read it once it is checked. |
 | `user` | `user` | Staff account |   |   | Their staff account, if they have one (a visiting staff member may not). |
 | `active` | `boolean` | Active |   | default `true` |   |
 | `videoLink` | `url` | Their video link |   |   | Where they meet someone for a one to one by video. Only the person booked sees it. Empty: the one to one's own link. |
@@ -317,7 +318,8 @@ Who teaches classes. Name, photo and bio are shown on the timetable.
     "read": [
       "name",
       "photo",
-      "bio"
+      "bio",
+      "active"
     ]
   },
   "customerVia": {

@@ -2406,7 +2406,14 @@ shifts that clash and have not ended is refused (`staffed_conflict`; past clashe
 made with (`unavailable`, `not_qualified`, `uncovered` within 14 days; `outside_hours` and
 `client_busy` for a shift booked at free times, below), which the audit row
 records; `staffing.check` (tool-only) is the same answer first. Qualifications and unavailability
-are core tables in no `rec_*` view (`core_staff_qualification`, `core_staff_away`). Bookings' class
+are core tables in no `rec_*` view (`core_staff_qualification`, `core_staff_away`). **Certificates**
+(stage 186, [ADR 2460](adr/2460-certificates-staff-hold-and-work-that-needs-them.md),
+`staffing/certificates.ts`; `core_certificate`, `core_certificate_need`, `core_staff_certificate`,
+migration 2660) are what the business asks for by kind of work or role and what each account holds. A
+shift whose person holds no checked one covering it answers a `certificate` warning, or is refused
+(`rule: "certificate"`) where the rostering pack's `staffing.settings.certificateRule` is `block`; a take
+needs them either way. The tool-only `staffing.certificates.*` hold every rule, `staffing.due` sends the
+reminders, and `file.serve` gives a certificate's file to its holder and rosterers only. Bookings' class
 declares it. **Claim margins** (stage 49 step 1, [ADR 0760](adr/0760-claim-margins-and-a-required-account-on-staffed.md)):
 `claimBefore` and `claimAfter` (`kind.field` minutes, a service's buffer) widen the claim and are
 kept on it (`margin_before`, `margin_after`, migration 1091); triggers on the kind's table follow a
@@ -3311,7 +3318,14 @@ says how many records it filed under the main location (`fill_main_location`, a 
 approval and a notice to the admins), and `location.relocate` moves a room with every record that
 uses it in one batch, down the whole chain of records that agree with it (three levels, ten
 objects at most), with one history entry naming them and the target held open at commit.
-Coverage, the zone readers and staff limits are the stage's later steps.
+Coverage, the zone readers and a limit on what staff see are the stage's later steps.
+
+**Managers and where people work** (stage 186, [ADR 2461](adr/2461-managers-and-where-people-work.md),
+`packages/core/src/user-locations.ts`, `operations/user-places.ts`). A manager is a member with
+`MANAGER_GRANTS` and a row in `core_staff_manager`; any other role takes both away. `core_user_location`
+holds the locations an account works at (none: everywhere). The pipeline checks every operation's
+reported changes to located records against it, before and after, for each human account but an admin,
+and undoes the call that fails. An invite carries both.
 
 **Video and files** (stage 42, [ADR 0475](adr/0475-video-and-file-media-in-stream.md),
 `packages/core/src/operations/media-video.ts`, `packages/core/src/records/stream.ts`). A media

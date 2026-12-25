@@ -111,7 +111,7 @@ function Words({
           type="submit"
           size="touch"
           className="justify-self-start"
-          disabled={!changed || save.isPending}
+          disabled={save.isPending}
         >
           {t("gym.coachPage.save")}
         </Button>

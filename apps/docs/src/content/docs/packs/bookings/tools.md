@@ -1688,6 +1688,175 @@ Save a one to one from its set-up screen, or make a new one (no serviceId): its 
 | `online` | boolean | yes |   |   |
 | `lengthIds` | array of string or null | yes |   | Each length's id, in the order given: null for the first, the service's own |
 
+### coaches
+
+The staff members with a page of their own, by name, each with their photo. Empty when the business does not show these pages. One's page is coachPage. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer`, `public` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `coaches` | array of object | yes |   |   |
+| `coaches[].id` | string | yes |   |   |
+| `coaches[].name` | string | yes |   |   |
+| `coaches[].photo` | string or null | yes |   |   |
+
+### coachPage
+
+One staff member's page: their photo and words, the certificates they chose to show (names only), what they teach and when, their next classes, and what can be booked with them one to one. Not found when the business does not show these pages, or they no longer work there. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer`, `public` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `staffMemberId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `page` | object or null | yes |   | Null: there is no such page |
+| `page.id` | string | yes |   |   |
+| `page.name` | string | yes |   |   |
+| `page.photo` | string or null | yes |   |   |
+| `page.words` | string or null | yes |   | What they say about themselves |
+| `page.certificates` | array of string | yes |   | The names of the certificates they chose to show, checked and in date |
+| `page.teaches` | array of object | yes |   | Each kind of class they take in the next two weeks, when, and the next of it |
+| `page.teaches[].title` | string | yes |   |   |
+| `page.teaches[].slots` | array of object | yes |   |   |
+| `page.teaches[].slots[].weekdays` | array of integer | yes |   | 1 is Monday, 7 is Sunday |
+| `page.teaches[].slots[].time` | string | yes |   | The local time it starts, HH:MM |
+| `page.teaches[].next` | object | yes |   |   |
+| `page.teaches[].next.id` | string | yes |   |   |
+| `page.teaches[].next.title` | string | yes |   |   |
+| `page.teaches[].next.startsAt` | string | yes |   |   |
+| `page.teaches[].next.timeZone` | string or null | yes |   |   |
+| `page.next` | array of object | yes |   | Their next classes, soonest first |
+| `page.next[].id` | string | yes |   |   |
+| `page.next[].title` | string | yes |   |   |
+| `page.next[].startsAt` | string | yes |   |   |
+| `page.next[].timeZone` | string or null | yes |   |   |
+| `page.oneToOnes` | array of object | yes |   | What can be booked with them one to one, and their first free time for it |
+| `page.oneToOnes[].serviceId` | string | yes |   |   |
+| `page.oneToOnes[].title` | string | yes |   |   |
+| `page.oneToOnes[].firstAt` | string | yes |   |   |
+
+### myCoachPage
+
+The signed-in staff member's own page: the words members read, any they wrote that wait to be checked, and the certificates shown on it. Never another's. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:staffmember` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `page` | object or null | yes |   | Null: their staff account has no profile |
+| `page.id` | string | yes |   |   |
+| `page.name` | string | yes |   |   |
+| `page.photo` | string or null | yes |   |   |
+| `page.words` | string or null | yes |   | What members read now |
+| `page.waiting` | string or null | yes |   | Words they wrote that nobody has checked yet |
+| `page.certificates` | array of string | yes |   | The names of the certificates shown on the page |
+| `page.shown` | boolean | yes |   | Members can open this page |
+| `checked` | boolean | yes |   | Somebody at the business checks their words before they show |
+
+### myCoachPageSave
+
+The signed-in staff member changes what their own page says about them. It shows at once, or waits for somebody at the business to check it, as the business chose; the words members read stay until then. Never another's.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:staffmember` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `words` | string | yes | max length 1000 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"shown"`, `"waiting"`, `"no_profile"` | yes |   |   |
+
+### coachWords
+
+One staff member's page as the business sees it: the words members read, and any the staff member wrote that wait to be checked. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `staffMemberId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `page` | object | yes |   |   |
+| `page.id` | string | yes |   |   |
+| `page.name` | string | yes |   |   |
+| `page.photo` | string or null | yes |   |   |
+| `page.words` | string or null | yes |   | What members read now |
+| `page.waiting` | string or null | yes |   | Words they wrote that nobody has checked yet |
+| `page.certificates` | array of string | yes |   | The names of the certificates shown on the page |
+| `page.shown` | boolean | yes |   | Members can open this page |
+
+### coachWordsCheck
+
+Somebody at the business answers the words a staff member wrote for their page: show them to members, or keep the ones that show now. `seen` is what they read: words changed since are not shown.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `staffMemberId` | string | yes | min length 1, max length 64 |   |
+| `show` | boolean | yes |   | True shows them; false keeps the page as it is |
+| `seen` | string | yes | max length 1000 | The waiting words, as they were read |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"shown"`, `"kept"`, `"changed"` | yes |   |   |
+
 ### screenClasses
 
 Today's classes on a screen on the wall, from the booking system's timetable as last loaded from a file (the outside connection, not this pack's classes): each one's start and end, its name, its type, its location and its staff member's first name. Never who is booked, nor places left. Called by a screen showing it.
@@ -1848,6 +2017,15 @@ No fields.
 | Trigger | dateRelative on bookings.class, field endsAt |
 | Steps | `check` Count who was booked and who was marked; `notify` Tell the admins |
 
+### coachWordsWaiting
+
+**Staff member wrote words to check.** When a staff member writes what their page says about them and the business checks those first, tells the admins in the app, so somebody reads them. Customers read the page as it was until then.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on bookings.staffmember, field bioWaiting |
+| Steps | `notify` Tell the admins |
+
 ### feedbackAfterClass
 
 **Feedback after a class.** A few hours after a customer is ticked as come (the feedback setting, 3 hours by default), when a feedback form is chosen, emails them (or a child's parents or guardians) a link to it that works once and for a week. The host makes the link, sends it at most once a month to a customer, and never to someone who stopped these emails. Routine email: Feedback after a class.
@@ -1891,5 +2069,7 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`staffing.hours.list`](/reference/operations/staffing/#staffinghourslist)
 - [`outside.classes`](/reference/operations/outside/#outsideclasses)
 - [`openingHours.day.get`](/reference/operations/openinghours/#openinghoursdayget)
+- [`staffing.certificates.shown`](/reference/operations/staffing/#staffingcertificatesshown)
+- [`extensionSettings.shown`](/reference/operations/extensionsettings/#extensionsettingsshown)
 
 Host modules it asks for: `ops`, `routine-mail`, `email-send`, `storage`.

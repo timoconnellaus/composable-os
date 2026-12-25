@@ -17,6 +17,8 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `classList` | Class list | [bookings-class-list](/reference/blocks/bookings-class-list/) (`TodayClassList`) | `bookings`, 20 | [roster](/packs/bookings/tools/#roster), [markAttended](/packs/bookings/tools/#markattended) | `bookings.class`, tab `bookings` |
 | `today` | Today's classes | [bookings-today](/reference/blocks/bookings-today/) (`TodayClasses`) |   | [day](/packs/bookings/tools/#day) |   |
 | `oneToOnes` | My one to ones | [bookings-coach-day](/reference/blocks/bookings-coach-day/) (`CoachDay`) | `bookings`, 25 | [coachOneToOnes](/packs/bookings/tools/#coachonetoones), [coachMark](/packs/bookings/tools/#coachmark) |   |
+| `myPage` | My page | [bookings-coach-words](/reference/blocks/bookings-coach-words/) (`MyCoachPage`) | `bookings`, 26 | [myCoachPage](/packs/bookings/tools/#mycoachpage), [myCoachPageSave](/packs/bookings/tools/#mycoachpagesave) |   |
+| `coachWords` | Their page | [bookings-coach-words](/reference/blocks/bookings-coach-words/) (`CoachWords`) |   | [coachWords](/packs/bookings/tools/#coachwords), [coachWordsCheck](/packs/bookings/tools/#coachwordscheck) | `bookings.staffmember`, tab `overview` |
 | `oneToOneSetup` | One to ones | [bookings-one-to-one-setup](/reference/blocks/bookings-one-to-one-setup/) (`OneToOneSetup`) | `bookings`, 60 | [oneToOneSetup](/packs/bookings/tools/#onetoonesetup), [oneToOneSave](/packs/bookings/tools/#onetoonesave) |   |
 | `settings` | Class settings | [bookings-settings](/reference/blocks/bookings-settings/) (`ClassSettings`) |   |  writes `bookings.classtype` |   |
 | `classTypeRules` | Its own rules | [bookings-settings](/reference/blocks/bookings-settings/) (`ClassTypeRules`) |   |  writes `bookings.classtype` | `bookings.classtype`, tab `overview` |
@@ -42,6 +44,18 @@ Web. A class's list, for its coach and the desk (stage 31a step 7; stage 96 step
 Web. A coach's own one to ones today, on their phone. [The block](/reference/blocks/bookings-coach-day/).
 
 <img class="cos-screen" src="/screens/bookings-coach-day.png" alt="bookings-coach-day, drawn with dummy data" width="720" height="392" loading="lazy" decoding="async" />
+
+### bookings-coach-words
+
+Web. A coach's own page, as they keep it (stage 186): what it says about them, and whether what they wrote shows yet. [The block](/reference/blocks/bookings-coach-words/).
+
+<img class="cos-screen" src="/screens/bookings-coach-words.png" alt="bookings-coach-words, drawn with dummy data" width="720" height="378" loading="lazy" decoding="async" />
+
+### bookings-coaches
+
+Web. The coaches of a business on its website: everyone with a page, and each one's page. [The block](/reference/blocks/bookings-coaches/).
+
+<img class="cos-screen" src="/screens/bookings-coaches.png" alt="bookings-coaches, drawn with dummy data" width="720" height="942" loading="lazy" decoding="async" />
 
 ### bookings-desk
 
@@ -72,6 +86,12 @@ Native. The member's code to check in at the door (stage 96 step 9), opened from
 Native. The coach's class list in the gym's app (stage 31a step 9, decision 10): today's classes, and for the one picked, who is booked, ticked, not come and waiting, with a button to tick each name, untick it, or mark them as not come. [The block](/reference/blocks/bookings-native-class-list/).
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-class-list.png" alt="bookings-native-class-list, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
+### bookings-native-coaches
+
+Native. The coaches of a gym on its phone app: a row on Home that opens the list of them, and each one's page, which a class and a one to one open too. [The block](/reference/blocks/bookings-native-coaches/).
+
+<img class="cos-screen cos-screen-native" src="/screens/bookings-native-coaches.png" alt="bookings-native-coaches, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
 ### bookings-native-member-app
 
@@ -131,7 +151,7 @@ Web. Today's classes on a wall screen (stage 83 step 5; decision 17): from the b
 
 Web. Class settings (stage 153, ADR 2132; the mock-up .kim/mockups/gym/classes, `set`): how classes are booked, as sentences in the order they happen: Booking, Cancelling, Waitlist, On the day. [The block](/reference/blocks/bookings-settings/).
 
-<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="1761" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="1919" loading="lazy" decoding="async" />
 
 ### bookings-staff-timetable
 

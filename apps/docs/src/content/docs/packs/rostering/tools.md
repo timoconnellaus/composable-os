@@ -285,7 +285,7 @@ The roster: every shift from `from` to `to` (local dates, both included, at most
 | `shifts[].offer.to` | string or null | yes |   |   |
 | `shifts[].offer.from` | string or null | yes |   |   |
 | `shifts[].warnings` | array of object or null | yes |   | For someone who rosters only |
-| `shifts[].warnings.code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
+| `shifts[].warnings.code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"certificate"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
 | `shifts[].warnings.object` | string | yes |   |   |
 | `shifts[].warnings.id` | string | yes |   |   |
 | `shifts[].warnings.account` | string or null | yes |   |   |
@@ -342,7 +342,7 @@ Your own shifts from `from` to `to` (local dates, both included, at most 62 days
 | `shifts[].offer.to` | string or null | yes |   |   |
 | `shifts[].offer.from` | string or null | yes |   |   |
 | `shifts[].warnings` | array of object or null | yes |   | For someone who rosters only |
-| `shifts[].warnings.code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
+| `shifts[].warnings.code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"certificate"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
 | `shifts[].warnings.object` | string | yes |   |   |
 | `shifts[].warnings.id` | string | yes |   |   |
 | `shifts[].warnings.account` | string or null | yes |   |   |
@@ -517,7 +517,7 @@ Take an offered shift: it becomes yours at once and nobody approves it, because 
 | `shift.startsAt` | string or null | yes |   |   |
 | `shift.endsAt` | string or null | yes |   |   |
 | `warnings` | array of object | yes |   |   |
-| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
+| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"certificate"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
 | `warnings[].object` | string | yes |   |   |
 | `warnings[].id` | string | yes |   |   |
 | `warnings[].account` | string or null | yes |   |   |
@@ -812,7 +812,7 @@ Put a member of staff on a shift (a class or a duty shift), or nobody (account n
 | `shift.startsAt` | string or null | yes |   |   |
 | `shift.endsAt` | string or null | yes |   |   |
 | `warnings` | array of object | yes |   |   |
-| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
+| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"certificate"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
 | `warnings[].object` | string | yes |   |   |
 | `warnings[].id` | string | yes |   |   |
 | `warnings[].account` | string or null | yes |   |   |
@@ -841,7 +841,7 @@ What putting someone (account; null for nobody; left out for the shift as it is)
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `warnings` | array of object | yes |   |   |
-| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
+| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"certificate"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
 | `warnings[].object` | string | yes |   |   |
 | `warnings[].id` | string | yes |   |   |
 | `warnings[].account` | string or null | yes |   |   |
@@ -1087,7 +1087,7 @@ Who could be put on a shift: every member of staff with what putting them on it 
 | `people[].eligible` | boolean | yes |   | Qualified, free and available: could take it |
 | `people[].noProfile` | boolean | yes |   | The shift cannot name them (whoever takes a class needs a profile) |
 | `people[].warnings` | array of object | yes |   |   |
-| `people[].warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
+| `people[].warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"certificate"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
 | `people[].warnings[].object` | string | yes |   |   |
 | `people[].warnings[].id` | string | yes |   |   |
 | `people[].warnings[].account` | string or null | yes |   |   |
@@ -1356,7 +1356,7 @@ Put a shift of a weekly pattern back to its pattern's person: it drops its own p
 | `object` | string | yes |   |   |
 | `id` | string | yes |   |   |
 | `warnings` | array of object | yes |   |   |
-| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
+| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"certificate"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
 | `warnings[].object` | string | yes |   |   |
 | `warnings[].id` | string | yes |   |   |
 | `warnings[].account` | string or null | yes |   |   |
@@ -3156,6 +3156,305 @@ Add to or take from someone's balance of a leave type (a signed amount in the ty
 | `type` | string | yes |   |   |
 | `entry` | string | yes |   |   |
 
+### certificatesAsked
+
+The certificates the business asks its staff for (first aid, a working with children check): each one's name, whether it is needed or nice to have, how long it lasts and who needs it.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `rostering:team`, `rostering:roster` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `certificates` | array of object | yes |   |   |
+| `certificates[].id` | string | yes |   |   |
+| `certificates[].name` | string | yes |   |   |
+| `certificates[].needed` | boolean | yes |   |   |
+| `certificates[].lastsMonths` | integer or null | yes |   |   |
+| `certificates[].needs` | array of object | yes |   |   |
+| `certificates[].needs[].object` | string | yes | min length 1, max length 81 | A kind of work's object, or "role" |
+| `certificates[].needs[].id` | string | yes | min length 1, max length 90 |   |
+| `rosters` | boolean | yes |   |   |
+| `maySet` | boolean | yes |   |   |
+| `rule` | `"warn"`, `"block"` | yes |   |   |
+| `remindDays` | array of number | yes |   |   |
+| `kinds` | array of object | yes |   |   |
+| `kinds[].object` | string | yes |   |   |
+| `kinds[].objectLabel` | string | yes |   |   |
+| `kinds[].id` | string | yes |   |   |
+| `kinds[].name` | string | yes |   |   |
+| `kinds[].children` | boolean | yes |   |   |
+| `roles` | array of object | yes |   |   |
+| `roles[].id` | string | yes |   |   |
+| `roles[].label` | string | yes |   |   |
+
+### certificateSave
+
+Add a certificate the business asks its staff for, or change one: its name, whether it is needed, how many months it lasts and who needs it (kinds of work, staff roles; the whole list each time). Whoever rosters; an assistant may ask, and a person applies it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string (starts_with) |   | max length 64, pattern `^crt_.*` |   |
+| `name` | string | yes | min length 1, max length 80 |   |
+| `needed` | boolean | yes |   |   |
+| `lastsMonths` | integer or null | yes |   |   |
+| `needs` | array of object | yes | at most 300 |   |
+| `needs[].object` | string | yes | min length 1, max length 81 | A kind of work's object, or "role" |
+| `needs[].id` | string | yes | min length 1, max length 90 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `name` | string | yes |   |   |
+| `needed` | boolean | yes |   |   |
+| `lastsMonths` | integer or null | yes |   |   |
+| `needs` | array of object | yes |   |   |
+| `needs[].object` | string | yes | min length 1, max length 81 | A kind of work's object, or "role" |
+| `needs[].id` | string | yes | min length 1, max length 90 |   |
+
+### certificateRemove
+
+Stop asking for a certificate: nobody needs it from then on, and nobody is reminded of it. Whoever rosters; an assistant may ask, and a person applies it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string (starts_with) | yes | max length 64, pattern `^crt_.*` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+
+### certificatesTeam
+
+How the staff stand on the certificates the business asks for (fine, runs out soon, ran out, missing, waiting to be checked), and the work ahead whose person lacks one it needs. Whoever rosters.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `people` | array of object | yes |   |   |
+| `people[].account` | string | yes |   |   |
+| `people[].name` | string | yes |   |   |
+| `people[].certificates` | array of object | yes |   |   |
+| `people[].certificates[].certificate` | string | yes |   |   |
+| `people[].certificates[].name` | string | yes |   |   |
+| `people[].certificates[].needed` | boolean | yes |   |   |
+| `people[].certificates[].state` | `"fine"`, `"soon"`, `"ran_out"`, `"missing"`, `"unchecked"`, `"not_started"` | yes |   |   |
+| `people[].certificates[].until` | string or null | yes |   |   |
+| `standIns` | array of object | yes |   |   |
+| `standIns[].object` | string | yes |   |   |
+| `standIns[].id` | string | yes |   |   |
+| `standIns[].title` | string | yes |   |   |
+| `standIns[].startsAt` | string | yes |   |   |
+| `standIns[].endsAt` | string or null | yes |   |   |
+| `standIns[].account` | string | yes |   |   |
+| `standIns[].name` | string | yes |   |   |
+| `standIns[].why` | array of string | yes |   |   |
+| `truncated` | boolean | yes |   |   |
+
+### certificatesPerson
+
+One member of staff's certificates: how they stand on each, what they hold with its number, dates, file and who checked it, and their work ahead that needs a stand-in. Your own; whoever rosters reads anybody's, and that is recorded.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `rostering:team`, `rostering:roster` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `account` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `account` | string | yes |   |   |
+| `name` | string | yes |   |   |
+| `own` | boolean | yes |   |   |
+| `mayCheck` | boolean | yes |   |   |
+| `standing` | array of object | yes |   |   |
+| `standing[].certificate` | string | yes |   |   |
+| `standing[].name` | string | yes |   |   |
+| `standing[].needed` | boolean | yes |   |   |
+| `standing[].state` | `"fine"`, `"soon"`, `"ran_out"`, `"missing"`, `"unchecked"`, `"not_started"` | yes |   |   |
+| `standing[].until` | string or null | yes |   |   |
+| `held` | array of object | yes |   |   |
+| `held[].id` | string | yes |   |   |
+| `held[].certificate` | string | yes |   |   |
+| `held[].name` | string | yes |   |   |
+| `held[].number` | string or null | yes |   |   |
+| `held[].from` | string or null | yes |   |   |
+| `held[].until` | string or null | yes |   |   |
+| `held[].file` | object or null | yes |   |   |
+| `held[].file.id` | string | yes |   |   |
+| `held[].file.name` | string | yes |   |   |
+| `held[].file.type` | string | yes |   |   |
+| `held[].shown` | boolean | yes |   |   |
+| `held[].checkedBy` | string or null | yes |   |   |
+| `held[].checkedAt` | string or null | yes |   |   |
+| `asked` | array of object | yes |   |   |
+| `asked[].id` | string | yes |   |   |
+| `asked[].name` | string | yes |   |   |
+| `asked[].lastsMonths` | number or null | yes |   |   |
+| `standIns` | array of object | yes |   |   |
+| `standIns[].object` | string | yes |   |   |
+| `standIns[].id` | string | yes |   |   |
+| `standIns[].title` | string | yes |   |   |
+| `standIns[].startsAt` | string | yes |   |   |
+| `standIns[].endsAt` | string or null | yes |   |   |
+| `standIns[].account` | string | yes |   |   |
+| `standIns[].name` | string | yes |   |   |
+| `standIns[].why` | array of string | yes |   |   |
+
+### certificateHold
+
+Add a certificate a member of staff holds, with its number, the dates it covers and a photo or file of it you uploaded, or correct one nobody has checked yet. Your own, or anybody's if you roster. Your own counts once whoever rosters has checked it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:team`, `rostering:roster` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string (starts_with) |   | max length 64, pattern `^sct_.*` |   |
+| `account` | string |   | min length 1, max length 64 |   |
+| `certificate` | string (starts_with) | yes | max length 64, pattern `^crt_.*` |   |
+| `number` | string or null |   | default `null` |   |
+| `from` | string or null |   | default `null` |   |
+| `until` | string or null |   | default `null` |   |
+| `file` | string (starts_with) or null |   |   |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `checked` | boolean | yes |   |   |
+
+### certificateCheck
+
+Say you have checked a certificate a member of staff holds, so it counts, or that it no longer does. Whoever rosters, never their own.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string (starts_with) | yes | max length 64, pattern `^sct_.*` |   |
+| `checked` | boolean |   | default `true` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `checked` | boolean | yes |   |   |
+
+### certificateShow
+
+Whether a certificate of your own is named on your page. Members read its name and nothing else, and only while it is checked and in date.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:team`, `rostering:roster` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string (starts_with) | yes | max length 64, pattern `^sct_.*` |   |
+| `shown` | boolean | yes |   |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `shown` | boolean | yes |   |   |
+
+### certificateDrop
+
+Delete a certificate a member of staff holds, with its file. Your own while nobody has checked it, or anybody's if you roster. It can't be brought back.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:team`, `rostering:roster` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string (starts_with) | yes | max length 64, pattern `^sct_.*` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+
 ## Automations
 
 None.
@@ -3225,6 +3524,15 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`staffing.leave.balances`](/reference/operations/staffing/#staffingleavebalances)
 - [`staffing.leave.setBalance`](/reference/operations/staffing/#staffingleavesetbalance)
 - [`staffing.leave.adjust`](/reference/operations/staffing/#staffingleaveadjust)
+- [`staffing.certificates.asked`](/reference/operations/staffing/#staffingcertificatesasked)
+- [`staffing.certificates.save`](/reference/operations/staffing/#staffingcertificatessave)
+- [`staffing.certificates.remove`](/reference/operations/staffing/#staffingcertificatesremove)
+- [`staffing.certificates.team`](/reference/operations/staffing/#staffingcertificatesteam)
+- [`staffing.certificates.person`](/reference/operations/staffing/#staffingcertificatesperson)
+- [`staffing.certificates.hold`](/reference/operations/staffing/#staffingcertificateshold)
+- [`staffing.certificates.check`](/reference/operations/staffing/#staffingcertificatescheck)
+- [`staffing.certificates.show`](/reference/operations/staffing/#staffingcertificatesshow)
+- [`staffing.certificates.drop`](/reference/operations/staffing/#staffingcertificatesdrop)
 - [`checklist.forRecord`](/reference/operations/checklist/#checklistforrecord)
 - [`checklist.tick`](/reference/operations/checklist/#checklisttick)
 - [`checklist.complete`](/reference/operations/checklist/#checklistcomplete)

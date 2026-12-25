@@ -1347,3 +1347,6 @@ Not confirmed, and checked at build: that a trigger refusing an overlapping rang
 batches as capacity's CHECK does; whether `recurring.change { from }` already covers every copied
 field as ADR 0500's amendment says; how a role client carries a grant's tools (ADR 0451); how often
 the common phone calendars refresh a subscribed feed.
+
+> 2026-12-25: certificates, with what a missing one does, came with
+> [stage 186](186-coach-profiles-and-certificates.md) (ADR 2460).

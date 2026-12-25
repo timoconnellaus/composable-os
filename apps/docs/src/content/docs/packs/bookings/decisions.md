@@ -56,5 +56,6 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2143](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2143-a-cancelled-class-stays-on-the-timetable.md) | A cancelled class stays on the timetable |
 | [ADR 2144](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2144-a-stand-in-is-shown-and-telling-people-is-a-setting.md) | A stand-in is shown, and telling people is a setting |
 | [ADR 2145](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2145-the-timetable-is-filtered-by-the-host.md) | The timetable is filtered by the host |
+| [ADR 2462](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2462-a-page-about-each-coach.md) | A page about each coach |
 
 The specification is stage 31's, [31-bookings.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/31-bookings.md).

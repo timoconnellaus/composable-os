@@ -238,7 +238,7 @@ describe("everyone's certificates", () => {
         endsAt: "2027-02-06T00:00:00.000Z",
         account: "usr_rae",
         name: "Rae",
-        why: ["First aid ran out 29 Jan"],
+        why: ["Rae's First aid ran out on 29 Jan 2027."],
       },
     ],
     truncated: false,
@@ -261,7 +261,7 @@ describe("everyone's certificates", () => {
       "Waiting for you to check",
       "Fine",
     ]);
-    expect(words()).toContain("Rae: First aid ran out 29 Jan");
+    expect(words()).toContain("Rae's First aid ran out on 29 Jan 2027");
     expect(words()).toContain("Sat 6 Feb");
   });
 

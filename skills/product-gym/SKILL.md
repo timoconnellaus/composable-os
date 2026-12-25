@@ -140,7 +140,7 @@ the sidebar with its settings link, then the places across the business. The own
 - **Events**: events and their tickets; Event settings.
 - **Shop**: what to send, items, stock, suppliers.
 - **Online**: Courses (courses, bundles, students).
-- **Team**: Team home, roster, time off, pay, procedures, patterns, qualifications, checklists,
+- **Team**: Team home, roster, time off, pay, procedures, patterns, qualifications, certificates, checklists,
   read status, check history.
 - **Website**: Website (posts, help pages, forms and their answers) and Screens (the TVs on the
   wall).
@@ -153,9 +153,19 @@ dot. At laptop widths the links that do not fit go under "More"; on a phone they
 the bar that scrolls sideways. Why the slices are these, and what the design draws that is not
 built (a slice's Home, the Door), is in `docs/design/decisions.md` (2026-12-11).
 
-The coach's menu (`staffmember`): Today, then **Classes** (Timetable), **Programs**, **Members**
-and **Team** (**My shifts**: their shifts, shifts on offer, time off, calendar; **To read**:
+The coach's menu (`staffmember`): Today, then **Classes** (Timetable, My page), **Programs**, **Members**
+and **Team** (**My shifts**: their shifts, shifts on offer, time off, certificates, calendar; **To read**:
 procedures they must read). My shifts and To read are in no owner's menu.
+
+**Coaches, certificates and managers** (stage 186, ADRs 2460 to 2462). Each coach has a page members
+open from a class, a one to one or the list of coaches; the coach writes the words on **My page** (Classes)
+and they show straight away unless Class settings, Coach pages says they are checked first. **Team,
+Certificates** lists who is missing one, whose runs out soon and which classes need a stand-in; "What you
+ask for" holds the gym's list (it starts with First aid and CPR, needed by nobody), what a missing one does
+(warn to start, or can't) and the reminders (60 and 14 days). A coach adds their own on **My
+certificates** (Team), and it counts once somebody else has checked it. Members read a certificate's name and
+never its dates, number or file. Users and roles says Owner, Manager, Front desk and Coach, each with a
+line, and **Works at** once there are two locations: it limits what somebody changes, not what they see.
 
 **Ages** (stage 144): a class type, a service, a plan and a pass type can be for some ages, and
 Settings, People, **Ages and families** says how old someone must be to join and under what age a
@@ -331,6 +341,9 @@ in the Programs pack are a different thing and stay as they are (ADR 1270). Not 
 booking by level, grading days, certificates and telling a parent.
 
 ## Known gaps
+
+My page and My certificates are on the web only: the staff app has neither. A coach's page has no
+location line until stage 168 is on main. Nothing checks a certificate's number with a register.
 
 A gym still shows some things made for a business that sells to companies, which ADR 1440 leaves
 to the owner: Settings → Assignment rules (its card speaks of leads and deals), a person's job

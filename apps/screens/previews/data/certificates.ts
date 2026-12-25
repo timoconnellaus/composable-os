@@ -61,7 +61,7 @@ export const certificateAnswers: Answers<RosteringOperations> = {
         endsAt: at("09:45", dayAfter(5)),
         account: "usr_kai",
         name: "Kai Mercer",
-        why: ["First aid ran out 24 Feb"],
+        why: ["Kai Mercer's First aid ran out on 24 Feb 2026."],
       },
     ],
     truncated: false,

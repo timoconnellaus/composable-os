@@ -144,3 +144,9 @@ A condition may also test a select setting of the pack (`setting` with `in`), a 
 `via` points to (`is` with `via`), and may bind only people who are not signed in (`visitorsOnly`).
 See [ADR 2140](2140-what-the-public-reads-can-follow-a-setting.md). A list of conditions still holds
 only when all of them do.
+
+## Amendment, 2026-12-25 (stage 186, ADR 2462)
+
+A coach's `active` tick joins the public read beside the name, the photo and the words, so a list of
+coaches leaves out those who have left. Words waiting to be checked (`bioWaiting`) are staff only. See
+[ADR 2462](2462-a-page-about-each-coach.md).
