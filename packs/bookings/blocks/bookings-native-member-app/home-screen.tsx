@@ -31,10 +31,13 @@ export function HomeScreen({
   bookings,
   onOpenBooking,
   onBook,
+  bookLabel = t("gym.app.home.bookAClass"),
 }: {
   bookings: Pick<BookingsHooks, "useMyBookings">;
   onOpenBooking: (bookingId: string) => void;
   onBook: () => void;
+  /** What "Nothing booked" offers. */
+  bookLabel?: string;
 }) {
   const mine = bookings.useMyBookings({});
   const next = nextBooking(mine.data?.bookings ?? []);
@@ -52,7 +55,7 @@ export function HomeScreen({
           <Text size="body" weight="semibold">
             {t("gym.bookings.nothingBooked")}
           </Text>
-          <Button label={t("gym.app.home.bookAClass")} onPress={onBook} />
+          <Button label={bookLabel} onPress={onBook} />
         </View>
       ) : mine.error ? (
         <View style={styles.none}>

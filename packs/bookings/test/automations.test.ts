@@ -91,6 +91,9 @@ describe("the manifest", () => {
       "placeFree",
       // Stage 157: a place asked for, and staff said no.
       "placeRefused",
+      // Stage 158: rooms.
+      "roomBooked",
+      "roomCancelled",
       "waitlistPassedOver",
     ]);
     expect(Object.keys(bookings.routineMail ?? {}).sort()).toEqual([
@@ -106,6 +109,8 @@ describe("the manifest", () => {
       "oneToOneReminder",
       "placeAnswer",
       "reminder",
+      "roomCancellation",
+      "roomConfirmation",
       "waitingList",
     ]);
     expect(bookings.permissions?.modules).toContain("routine-mail");

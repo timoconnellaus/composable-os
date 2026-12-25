@@ -40,6 +40,9 @@ test("every pack screen's page has one title", { tag: "@phone" }, async ({ page 
   );
   const routes = mine.screens.filter((s) => !s.record).map((s) => s.route);
   expect(routes).toContain("/s/programs/bank");
+  // A page load for each screen, so the time allowed grows with the screens the packs bring: about
+  // two seconds each on CI's slower machines.
+  test.setTimeout(60_000 + routes.length * 4_000);
   for (const route of routes) {
     await open(page, route);
     await expect(page.locator("[data-screen]")).toBeAttached();

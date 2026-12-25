@@ -42,6 +42,8 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | `untilMinute` | `number` | Classes before |   | min 1; max 1440 | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
 | `opensDays` | `number` | Booking opens (days before) |   | min 0; max 56; a person's to change | People on it may book this many days before a class. Empty: the usual number. Someone holding more than one gets the longest. |
 | `closesMinutes` | `number` | Booking closes (minutes before) |   | min 0; max 10080; a person's to change | People on it may book until this many minutes before a class (0: until it starts). Empty: the usual time. |
+| `rooms` | `relation` | Rooms it includes |   | to `bookings.room`, many; a person's to change | Rooms customers on this plan book at no extra cost. Empty: none. A change reaches everyone on the plan at once. |
+| `roomUses` | `number` | Room bookings a week |   | min 1; max 100; a person's to change | All its rooms together. Empty: as often as each room allows. |
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
 | `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
@@ -61,6 +63,7 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 
 - `services` → `bookings.service` (many)
 - `classTypes` → `bookings.classtype` (many)
+- `rooms` → `bookings.room` (many)
 
 ### Behaviour declarations
 
@@ -96,6 +99,8 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
       "agesTo",
       "agesIn",
       "needs",
+      "rooms",
+      "roomUses",
       "trialDays",
       "opensDays",
       "closesMinutes"
@@ -491,6 +496,20 @@ A member's membership: granted by the host when their subscription to a plan sta
               "below": "untilMinute"
             }
           ]
+        },
+        {
+          "object": "bookings.roombooking",
+          "when": [
+            {
+              "field": "roomId",
+              "in": "plan.rooms",
+              "empty": "none"
+            }
+          ],
+          "apart": {
+            "uses": "plan.roomUses",
+            "per": "week"
+          }
         }
       ],
       "windows": {

@@ -135,7 +135,7 @@ export interface Condition {
   readonly column: string;
   /** The values tested (empty for `public` and for `is`). */
   readonly values: readonly string[];
-  /** A tick box of the record itself: ticked, or not ticked (empty included). */
+  /** A tick box, of the record itself or with `via` of the one it points to: ticked, or not ticked (empty included). */
   readonly is?: boolean;
   /** With `via`: the pointed-to object's view and its tested column. */
   readonly via?: { readonly source: string; readonly column: string };

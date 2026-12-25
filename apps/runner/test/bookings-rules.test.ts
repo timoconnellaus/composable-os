@@ -95,7 +95,7 @@ const shown = async (who: CustomerPrincipal, startsAt: string, classId: string) 
     )
   ).classes.find((c) => c.id === classId);
 
-/** How many places they hold or wait for, as the database has it. */
+/** How many places they hold (paid for or still paying) or wait for, as the database has it. */
 const live = async (who: CustomerPrincipal) => {
   const { items } = await run<{ items: { values: { state: string } }[] }>(
     "record.list",

@@ -297,6 +297,64 @@ describe("with levels", () => {
     expect((await values("bookings.booking", booked.bookingId as string)).state).toBe("booked");
   });
 
+  it("a room needs it too: refused with what to do, open once done, and staff may go ahead", async () => {
+    const room = {
+      name: unique("Rig room "),
+      bookable: true,
+      most: 4,
+      mostDay: null,
+      backToBack: true,
+      lengths: [{ minutes: 60, price: 0, otherPrice: 0 }],
+      needs: { match: "all", items: [{ of: SKILL, id: induction }] },
+    };
+    const { roomId } = await run<{ roomId: string }>("x.bookings.roomSave", room, staff());
+    const ella = await member("ella");
+    const noon = Math.floor(Date.now() / DAY) * DAY + 2 * DAY + 12 * HOUR;
+    const at = (hour: number) => new Date(noon + hour * HOUR).toISOString();
+    const take = (hour: number) =>
+      run<Out>("x.bookings.bookRoom", { roomId, startsAt: at(hour), payThere: true }, as(ella));
+    const shown = async (ctx: OutsideInvocationContext) => {
+      const { rooms } = await run<{ rooms: { id: string; needs: unknown }[] }>(
+        "x.bookings.rooms",
+        {},
+        ctx,
+      );
+      return rooms.find((r) => r.id === roomId)?.needs;
+    };
+    // On its page before they pick a time, and to a visitor.
+    expect(await shown(visitor)).toMatchObject({ words: "Needs Induction", met: null });
+    expect(await shown(as(ella))).toMatchObject({ words: "Needs Induction", met: false });
+    const said = {
+      result: "refused",
+      reason: "needs",
+      message: expect.stringContaining(`${room.name} needs Induction first.`),
+    };
+    expect(await take(0)).toMatchObject(said);
+    const desk = {
+      roomId,
+      personId: ella.personId,
+      startsAt: at(0),
+      minutes: 60,
+      pays: "there",
+      sure: true,
+    };
+    expect(await run<Out>("x.bookings.roomFor", desk, staff())).toMatchObject(said);
+    const past = { ...desk, anyway: { rules: ["needs"], reason: "With their coach" } };
+    expect(await run<Out>("x.bookings.roomFor", past, staff())).toMatchObject({
+      result: "booked",
+    });
+    await done(ella.personId, induction);
+    expect(await take(3)).toMatchObject({ result: "booked" });
+    expect(await shown(as(ella))).toMatchObject({ met: true });
+
+    // Saved again from a screen that says nothing of it, it keeps it; taken off, nothing is asked.
+    const kept = { ...room, roomId, needs: undefined };
+    await run("x.bookings.roomSave", kept, staff());
+    expect(await shown(visitor)).toMatchObject({ words: "Needs Induction" });
+    await run("x.bookings.roomSave", { ...kept, needs: null }, staff());
+    expect(await shown(visitor)).toBeNull();
+  });
+
   it("a plan and a pass ask for it too, of who will hold them", async () => {
     const needs = { items: [{ of: SKILL, id: induction }] };
     const plan = await createMonthlyPlan(staff(), {

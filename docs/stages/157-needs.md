@@ -40,14 +40,14 @@ can book" on a class type) and `.kim/mockups/gym/coaching` ("+ Needs" on a one t
    have it.
 8. **A booking already made stays** when a skill runs out. Staff see "Reformer Intro missing" beside the
    name on the class's list.
-9. **The door** (stage 169) has the same setting for each location. **Rooms** (stage 158) declare the
-   same field.
+9. **The door** (stage 169) has the same setting for each location. **Rooms** members book
+   (stage 158) have it on their set-up screen, and say it on the room's page.
 
 ## Settings
 
 | Setting | Where | Choices | Starts as |
 | --- | --- | --- | --- |
-| Needs | a class type, a one to one, a plan, a pass type, Getting in | levels and skills, all or any | none |
+| Needs | a class type, a one to one, a room, a plan, a pass type, Getting in | levels and skills, all or any | none |
 | For | beside each Needs | everyone, or people under an age | everyone |
 | How people get it | a skill, in Levels and skills | a class type, a one to one, ask at the desk | ask at the desk |
 | Booked by | a class type | customers, staff only, customers once staff say yes | customers |
@@ -84,4 +84,4 @@ opening and closing times for asking; an alert to staff's phones when someone as
 
 ## Status
 
-- **All steps** — built — PR #1337 — Needs on class types, one to ones, plans, pass types and the door, Ask first, plans named in a refusal; ADRs 2170-2173, no migration
+- **All steps** — built — PR #1337 — Needs on class types, one to ones, rooms, plans, pass types and the door, Ask first, plans named in a refusal; ADRs 2170-2173, no migration

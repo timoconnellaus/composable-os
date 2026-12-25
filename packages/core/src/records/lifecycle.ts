@@ -9,6 +9,7 @@ import { waitlistMove } from "../capacity/waitlist.ts";
 import { ForbiddenError, ValidationError } from "../errors.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { enforceNeedsEntry } from "../needs/enforce.ts";
+import { assertThingBookable } from "../occupies/open.ts";
 import type { HandlerContext } from "../operation.ts";
 import { enforceHold, enforceLimit } from "../person-stops/enforce.ts";
 import { watchLow } from "../stock/low.ts";
@@ -217,6 +218,15 @@ export async function applyTransition(
         check,
         written,
       ),
+    );
+    // A room fits so many, and customers book its free times (ADRs 2180 and 2181).
+    await assertThingBookable(
+      ctx,
+      object,
+      id,
+      before,
+      { ...(before ?? {}), ...written, ...outcome.values },
+      options.by,
     );
     // How much one Person may hold (ADR 2131): a customer's own write, never staff's or the host's.
     if (options.by === "customer") {

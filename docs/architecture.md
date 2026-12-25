@@ -2374,7 +2374,8 @@ plans and passes they hold and when each gets in there (`core_door_plan`), what 
 around now, the opening and staffed hours, what the location needs first (stage 157), their age, the documents at the points `door` and
 `door_alone`, and money owed. The first reason is said, with its step. A visit is a `core_visit` row,
 one for a Person in three hours, written by the host's own check-ins and by a move into the state an
-object names in `personRules.came`. The door code (`core_door.code_enc`) is encrypted with the
+object names in `personRules.came`. One with money of its own still to pay (`came.paid`, a room
+booking) opens nothing by itself. The door code (`core_door.code_enc`) is encrypted with the
 person-code keys and opened by `door.code.get` and `me.getIn.code` only. The app's nightly step
 deletes `core_door_event` rows older than 90 days and reminds admins to change the code.
 
@@ -2520,6 +2521,15 @@ window; and the tool-only `allowance.options` says what would pay for a record n
 its create would be. Bookings' tools (`packs/bookings/one-to-ones.ts`, `one-to-ones-setup.ts`) compose
 these for members, a coach's own day and the set-up screen, which a product files under a place's
 settings (`menu.settings.<place>.screens`).
+
+**A room a customer books** (stage 158, ADRs [2180](adr/2180-a-room-shared-by-the-place.md) to
+[2183](adr/2183-rooms-members-book-in-bookings.md)): `occupies.people` lets a room be shared by the place
+(`core_thing_share`, migration 2380, whose trigger counts who is there at each moment and keeps shares and
+whole claims apart); `occupies.open` says how customers book it, read by the tool-only `rooms.free` and
+`rooms.passes` and held on the write (`packages/core/src/occupies/open.ts`); `allowance.holds.spendsOn[].apart`
+counts a plan's room bookings apart from its classes. Bookings' tools (`packs/bookings/rooms.ts`,
+`rooms-staff.ts`, `rooms-setup.ts`) compose these for members, the desk's day of rooms and the set-up
+screen, which asks Memberships which plans include a room where that pack is installed (`usesIfInstalled`).
 
 **Free times and the customer's check** (stage 49 step 4, ADRs
 [0762](adr/0762-open-hours-and-free-times.md) and

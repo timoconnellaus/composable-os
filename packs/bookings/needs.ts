@@ -58,7 +58,7 @@ interface Checked {
  */
 export async function needsLines(
   ctx: Ctx,
-  object: "bookings.classtype" | "bookings.service",
+  object: "bookings.classtype" | "bookings.service" | "bookings.room",
   values: ReadonlyMap<string, Record<string, unknown>>,
   whose: () => Promise<string | null>,
 ): Promise<Map<string, NonNullable<NeedsLine>>> {

@@ -1412,7 +1412,8 @@ export type ToolAudience = (typeof TOOL_AUDIENCES)[number];
  * to; or, `via` alone (in `public` only), that the record it points to is one the public reads
  * (published, if its object is publishable, and meeting its own `when`): a variant while its item
  * is published; or, with `is`, a tick box of the record itself (stage 102) or of the one `via`
- * points to (ADR 2140): a class type while it is not booked by staff only; or, with `setting`, a
+ * points to (ADR 2140): a class type while it is not booked by staff only,
+ * a room's length while customers can book the room (stage 158); or, with `setting`, a
  * choice the business made in this extension's settings (ADR 2140): a timetable for everyone.
  *
  * `visitorsOnly` (in `public` only, ADR 2140) binds people who are not signed in: a signed-in
@@ -2094,6 +2095,12 @@ export interface ScreenSpec {
    * stay this pack's. The screen is listed only where every pack named is installed (ADR 1385).
    */
   uses?: readonly string[];
+  /**
+   * Other packs whose hooks the screen is given only where they are installed, as `uses` gives
+   * them: the screen is listed without them, and leaves out what it would show of them (the Rooms
+   * set-up asks Memberships which plans include a room). ADR 1385, amended in stage 158.
+   */
+  usesIfInstalled?: readonly string[];
   /**
    * A record screen: a tab on this object's record page (one of this pack's objects, one of a pack
    * named in `uses` (ADR 2071), `person` or `organisation`), given the record's id as the prop `as`. With `place` too, it is also listed

@@ -181,6 +181,9 @@ export const fixture = defineProduct({
       "bookings.ask",
       "bookings/oneToOnes",
       "bookings/oneToOneSetup",
+      "bookings/roomDay",
+      "bookings/roomSetup",
+      "bookings.roombooking",
       "memberships.plan",
     ],
     recordTabs: {

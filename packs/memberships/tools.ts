@@ -536,3 +536,89 @@ export const voidPass = defineTool({
     return { passId: input.passId, status: "void", source: "staff" };
   },
 });
+
+// --- Rooms (stage 158) ------------------------------------------------------------------------------
+
+/** Whoever looks after the plans says, on the Rooms set-up screen, which include a room. */
+const ROOMS = "memberships:plans";
+
+const roomPlan = z.object({
+  id: z.string(),
+  title: z.string(),
+  onSale: z.boolean(),
+  roomIds: z.array(z.string()).describe("The rooms it includes"),
+  uses: z
+    .number()
+    .nullable()
+    .describe("Room bookings a week, all its rooms together; null: any number"),
+});
+
+export const roomPlans = defineTool({
+  description:
+    "Which membership plans include which rooms, for the Rooms set-up screen: each plan with the " +
+    "rooms its members book at no extra cost, and how many bookings a week. Read-only.",
+  input: z.object({}),
+  output: z.object({ plans: z.array(roomPlan) }),
+  risk: "read",
+  permission: ROOMS,
+  async handler(_input, ctx) {
+    const found = await ctx.ops.call<ListShape>("record.list", {
+      object: PLAN,
+      sort: { field: "title", direction: "asc" },
+      limit: 100,
+    });
+    return {
+      plans: found.items.map((p) => ({
+        id: p.id,
+        title: text(p.values.title) ?? "",
+        onSale: text(p.values.status) === "on_sale",
+        roomIds: list(p.values.rooms),
+        uses: num(p.values.roomUses),
+      })),
+    };
+  },
+});
+
+export const roomPlansSave = defineTool({
+  description:
+    "Say which membership plans include a room, and how many room bookings a week each of them " +
+    "gives (all its rooms together). Every plan left out no longer includes it. It reaches " +
+    "everyone on the plan at once; what is booked already stays. A person at the screen only: " +
+    "what a plan gives is never set by the assistant or other code.",
+  input: z.object({
+    roomId: id,
+    plans: z
+      .array(z.object({ id, uses: z.number().int().min(1).max(100).nullable().default(null) }))
+      .max(100),
+  }),
+  output: z.object({ result: z.literal("saved"), plans: z.array(roomPlan) }),
+  risk: "write",
+  humanOnly: true,
+  permission: ROOMS,
+  async handler(input, ctx) {
+    const found = await ctx.ops.call<ListShape>("record.list", { object: PLAN, limit: 100 });
+    const plans: z.infer<typeof roomPlan>[] = [];
+    for (const plan of found.items) {
+      const wanted = input.plans.find((p) => p.id === plan.id);
+      const had = list(plan.values.rooms);
+      const roomIds = [...had.filter((r) => r !== input.roomId), ...(wanted ? [input.roomId] : [])];
+      const was = num(plan.values.roomUses);
+      const uses = wanted ? wanted.uses : was;
+      if (had.includes(input.roomId) !== Boolean(wanted) || uses !== was) {
+        await ctx.ops.call("record.update", {
+          object: PLAN,
+          id: plan.id,
+          values: { rooms: roomIds, roomUses: uses },
+        });
+      }
+      plans.push({
+        id: plan.id,
+        title: text(plan.values.title) ?? "",
+        onSale: text(plan.values.status) === "on_sale",
+        roomIds,
+        uses,
+      });
+    }
+    return { result: "saved" as const, plans };
+  },
+});

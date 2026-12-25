@@ -27,6 +27,7 @@ import { levelSteps } from "./levels.ts";
 import { holdSteps, memberSteps, members } from "./members.ts";
 import { needSteps } from "./needs.ts";
 import { paymentSteps } from "./payments.ts";
+import { roomSteps } from "./rooms.ts";
 import { calledOff, plannedClasses, thisWeekSteps, timetableSteps } from "./timetable.ts";
 import { courseSteps, trainingSteps } from "./training.ts";
 
@@ -57,6 +58,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...todaySteps(o, r, people),
     ...appointmentSteps(o, r, people),
     ...familySteps(o, classes),
+    ...roomSteps(o, random(o.seed + 2), people),
     ...levelSteps(o),
     ...needSteps(o, people),
     ...duplicateSteps(o),

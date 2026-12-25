@@ -42,6 +42,10 @@ one answer, and the person must be told what to do about it.
   someone with no date of birth is asked for it.
 - An induction, a photo and what one person may do at the door are not reasons yet: the records they
   need were not on main when this was built.
+- **2026-12-25 (stage 158).** Something booked that has money still to pay lets nobody in by itself: an
+  object names its own money and when it was paid (`personRules.came.paid`), and a room booking does.
+  Where nothing else lets them in, the reason is `owing`: "Pay for Sauna at the desk to get in." A plan
+  that opens the door still does, and staff may let them past.
 - A business with no door settings goes on as it did: staff let people in.
 
 ## Amended 2026-12-25 (stage 157, ADR 2173)

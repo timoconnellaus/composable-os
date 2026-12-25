@@ -37,7 +37,7 @@ export function needsValue(klass: Pick<TimetableClass, "needs">): string | null 
 }
 
 /**
- * What a one to one needs, on its own page: with a tick for somebody who has it, and the host's
+ * What a one to one or a room needs, on its own page: with a tick for somebody who has it, and the host's
  * sentence for somebody who does not. It was read for whoever is signed in, so for a child of
  * theirs it only says what is needed: the host answers for the child when a time is checked.
  */

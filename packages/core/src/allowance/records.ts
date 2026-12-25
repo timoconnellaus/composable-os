@@ -45,7 +45,14 @@ import {
   termsSyncStatements,
 } from "./index.ts";
 import { keptByMove } from "./moved.ts";
-import { type AllowancePer, type AllowancePeriod, boundOf, periodOf } from "./periods.ts";
+import {
+  type AllowancePer,
+  type AllowancePeriod,
+  apartPeriod,
+  boundOf,
+  isApart,
+  periodOf,
+} from "./periods.ts";
 
 type HolderDefinition = Extract<AllowanceDefinition, { kind: "holder" }>;
 type SpenderDefinition = Extract<AllowanceDefinition, { kind: "spender" }>;
@@ -331,6 +338,8 @@ export async function holderWrite(
     .where("at", ">=", appliesFrom)
     .execute();
   for (const use of open) {
+    // Counted on its own, whatever the holder's own uses are counted over (ADR 2182).
+    if (isApart(use.period)) continue;
     const to = periodOf(use.at, per, nextZone);
     if (to.key === use.period && nextZone === use.zone) continue;
     statements.push(
@@ -359,9 +368,10 @@ export function holderTerms(object: ObjectDefinition): ReadonlySet<string> {
   for (const target of def.spendsOn) {
     for (const clause of target.when) {
       for (const v of [clause.in, clause.atLeast, clause.below]) {
-        if (typeof v === "string") out.add(v);
+        if (typeof v === "string") out.add(v.split(".")[0] as string);
       }
     }
+    if (target.apart) out.add(target.apart.uses.split(".")[0] as string);
   }
   return out;
 }
@@ -492,13 +502,41 @@ export async function holdersOf(
     const object = objects.find((o) => o.name === row.object_type) as ObjectDefinition;
     const values = row.trashed ? {} : await readValues(ctx, object, row.record_id);
     if (!values) continue;
+    const def = holderOf(object) as HolderDefinition;
+    const on = def.spendsOn.filter((s) => s.object === spender.name);
     out.push({
       object,
-      def: holderOf(object) as HolderDefinition,
+      def,
       id: row.record_id,
-      values,
+      values: { ...values, ...(await relatedTerms(ctx, object, on, values)) },
       terms: fromTermsRow(row),
     });
+  }
+  return out;
+}
+
+/** The holder's terms read through its relations (`plan.rooms`, ADR 2182), by their paths. */
+async function relatedTerms(
+  ctx: DbContext,
+  object: ObjectDefinition,
+  on: HolderDefinition["spendsOn"],
+  values: Values,
+): Promise<Values> {
+  const paths = on
+    .flatMap((s) => [...s.when.map((clause) => clause.in), s.apart?.uses])
+    .filter((p): p is string => typeof p === "string" && p.includes("."));
+  const out: Values = {};
+  const read = new Map<string, Values | undefined>();
+  for (const path of paths) {
+    const [rel, field] = path.split(".") as [string, string];
+    if (!read.has(rel)) {
+      const to = object.fields.find((f) => f.name === rel)?.options?.to;
+      const related = to ? getObject(to) : undefined;
+      const id = values[rel];
+      const found = related && typeof id === "string" && id;
+      read.set(rel, found ? await readValues(ctx, related, id) : undefined);
+    }
+    out[path] = read.get(rel)?.[field] ?? null;
   }
   return out;
 }
@@ -552,10 +590,28 @@ export function cannotPay(
   ) {
     return "ended";
   }
-  const covers = candidate.def.spendsOn
+  return coveringOf(candidate, spender, values) ? null : "not_covered";
+}
+
+/** The first of the holder's declarations that covers the record. */
+const coveringOf = (candidate: Candidate, spender: ObjectDefinition, values: Values) =>
+  candidate.def.spendsOn
     .filter((s) => s.object === spender.name)
-    .some((s) => s.when.every((clause) => meets(clause, values, candidate.values)));
-  return covers ? null : "not_covered";
+    .find((s) => s.when.every((clause) => meets(clause, values, candidate.values)));
+
+/** What the record is counted against when the holder counts its kind on its own (ADR 2182). */
+interface Apart {
+  spender: string;
+  per: AllowancePer;
+  uses: number | null;
+}
+
+function apartOf(candidate: Candidate, spender: ObjectDefinition, values: Values): Apart | null {
+  const apart = coveringOf(candidate, spender, values)?.apart;
+  if (!apart) return null;
+  const raw = candidate.values[apart.uses];
+  const uses = present(raw) ? Math.max(0, Math.trunc(Number(raw))) : null;
+  return { spender: spender.name, per: apart.per, uses };
 }
 
 /** A holder's period for `at`: its key, zone and numbers (stored plus what this call queued). */
@@ -567,9 +623,16 @@ interface Room {
   uses: number | null;
 }
 
-async function roomAt(ctx: HandlerContext, candidate: Candidate, at: string): Promise<Room> {
+async function roomAt(
+  ctx: HandlerContext,
+  candidate: Candidate,
+  at: string,
+  apart: Apart | null,
+): Promise<Room> {
   const keying = keyingAt(candidate.terms, at);
-  const period = periodOf(at, keying.per, keying.zone);
+  const period = apart
+    ? apartPeriod(periodOf(at, apart.per, keying.zone), apart.spender)
+    : periodOf(at, keying.per, keying.zone);
   const row = await ctx.db
     .selectFrom("core_allowance_period")
     .select(["used", "uses"])
@@ -583,7 +646,7 @@ async function roomAt(ctx: HandlerContext, candidate: Candidate, at: string): Pr
     period,
     zone: keying.zone,
     used: (row?.used ?? 0) + pendingOf(ctx, key),
-    uses: row ? row.uses : candidate.terms.uses,
+    uses: apart ? apart.uses : row ? row.uses : candidate.terms.uses,
   };
 }
 
@@ -602,23 +665,27 @@ const END = "9999-12-31T23:59:59.999Z";
  * costs nothing); then the one whose use would lapse first, the end of its period for a week or a
  * month, its end for a total; then by object and id, so the choice is always the same.
  */
-function precedence(a: Candidate & { lapse: string }, b: Candidate & { lapse: string }) {
-  const unlimited = Number(b.terms.uses === null) - Number(a.terms.uses === null);
+function precedence(
+  a: Candidate & { lapse: string; room: Room },
+  b: Candidate & { lapse: string; room: Room },
+) {
+  const unlimited = Number(b.room.uses === null) - Number(a.room.uses === null);
   if (unlimited !== 0) return unlimited;
   if (a.lapse !== b.lapse) return a.lapse < b.lapse ? -1 : 1;
   if (a.object.name !== b.object.name) return a.object.name < b.object.name ? -1 : 1;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-function lapseOf(candidate: Candidate, at: string): string {
+function lapseOf(candidate: Candidate, at: string, apart: Apart | null): string {
   const { terms } = candidate;
   const until =
     terms.validUntil ??
     (terms.untilDate ? boundOf(terms.untilDate, "until", "date", terms.zone) : null) ??
     END;
   const keying = keyingAt(candidate.terms, at);
-  if (keying.per === "total") return until;
-  const end = periodOf(at, keying.per, keying.zone).endsAt;
+  const per = apart?.per ?? keying.per;
+  if (per === "total") return until;
+  const end = periodOf(at, per, keying.zone).endsAt;
   return end < until ? end : until;
 }
 
@@ -768,12 +835,16 @@ async function spendFor(
   const units = unitsOf(def, values);
   const candidates = await holdersOf(ctx, object, person);
   const judged = await Promise.all(
-    candidates.map(async (c) => ({
-      ...c,
-      reason: cannotPay(c, object, values, at),
-      room: await roomAt(ctx, c, at),
-      lapse: lapseOf(c, at),
-    })),
+    candidates.map(async (c) => {
+      const apart = apartOf(c, object, values);
+      return {
+        ...c,
+        apart,
+        reason: cannotPay(c, object, values, at),
+        room: await roomAt(ctx, c, at, apart),
+        lapse: lapseOf(c, at, apart),
+      };
+    }),
   );
   const full = (c: (typeof judged)[number]) =>
     refusal({
@@ -832,6 +903,7 @@ async function spendFor(
       atDate: localParts(at, chosen.terms.zone).date,
       by,
       units,
+      ...(chosen.apart ? { apart: { uses: chosen.apart.uses } } : {}),
       movedFrom: options.movedFrom ?? null,
     },
     ctx.now,
@@ -867,10 +939,11 @@ export async function payOptions(
   const units = unitsOf(def, merged);
   const judged = await Promise.all(
     (await holdersOf(ctx, object, person)).map(async (c) => {
-      const room = await roomAt(ctx, c, read.at);
+      const apart = apartOf(c, object, merged);
+      const room = await roomAt(ctx, c, read.at, apart);
       const reason =
         cannotPay(c, object, merged, read.at) ?? (hasRoom(room, units) ? null : "no_uses_left");
-      return { ...c, reason, room, lapse: lapseOf(c, read.at) };
+      return { ...c, reason, room, lapse: lapseOf(c, read.at, apart) };
     }),
   );
   return {

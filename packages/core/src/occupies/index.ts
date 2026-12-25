@@ -3,7 +3,8 @@
 //
 // The claims are kept by triggers the reconciler builds (occupies/sql.ts), and the database
 // refuses two live records on one thing at once for every writer (migration 1095), answered as
-// `conflict`, `rule: "room_taken"`, naming no other record. What is here only reads before a
+// `conflict`, `rule: "room_taken"`, naming no other record; a thing taken by the place is refused
+// past its places instead (`room_full`, ADR 2180). What is here only reads before a
 // write the host makes itself: a series' generation makes a date whose room is taken with no
 // room rather than fail, and tells the rosterers.
 
@@ -53,7 +54,7 @@ function thingIds(value: unknown): string[] {
 }
 
 /** A margin in seconds, as the triggers read it (never negative; empty is none). */
-async function marginOf(
+export async function marginOf(
   ctx: HandlerContext,
   margin: OccupiesMargin | undefined,
   values: Record<string, unknown>,
@@ -107,15 +108,15 @@ export async function thingsTaken(
   const batch = batchOf(ctx);
   if (def.only) {
     const table = objectTableOf(def.thingObject);
-    const column = columnOf(def.thingObject, def.only);
-    if (!table || !column) return [];
+    const columns = def.only.flatMap((flag) => columnOf(def.thingObject, flag) ?? []);
+    if (!table || !columns.length) return [];
     const unknown = things.filter((id) => !batch.claimed.has(`${def.thingObject}\u0000${id}`));
     if (unknown.length) {
       const rows = await (ctx.db as AnyDb)
         .selectFrom(table)
         .select("id")
         .where("id", "in", unknown)
-        .where(column, "=", true)
+        .where((eb) => eb.or(columns.map((column) => eb(column, "=", true))))
         .execute();
       const claimed = new Set(rows.map((r) => r.id as string));
       for (const id of unknown) batch.claimed.set(`${def.thingObject}\u0000${id}`, claimed.has(id));
@@ -129,11 +130,14 @@ export async function thingsTaken(
   // that can overlap [from, to): one row per thing through the index by thing and start.
   // Each id of the list as text: SQLite's json_each gives it so, Postgres's element is jsonb.
   const thing = sql<string>`(t.value #>> '{}')`;
+  // A share of it (ADR 2180) is in the way too: the record made next takes the thing whole.
   const held = await sql<{ thing: string }>`
     SELECT ${thing} AS thing FROM ${jsonRows(ctx.db, things, "t")}
     WHERE (SELECT c.ends FROM core_thing_time c
       WHERE c.thing_object = ${def.thingObject} AND c.thing_record = ${thing} AND c.starts < ${to}
-      ORDER BY c.starts DESC LIMIT 1) > ${from}`.execute(ctx.db);
+      ORDER BY c.starts DESC LIMIT 1) > ${from}
+      OR EXISTS (SELECT 1 FROM core_thing_share s WHERE s.thing_object = ${def.thingObject}
+        AND s.thing_record = ${thing} AND s.ends > ${from} AND s.starts < ${to})`.execute(ctx.db);
   const taken = new Set(held.rows.map((r) => r.thing));
   for (const p of batch.planned) {
     if (p.thingObject === def.thingObject && p.starts < to && p.ends > from) taken.add(p.thing);

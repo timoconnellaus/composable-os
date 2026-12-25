@@ -3,7 +3,7 @@ title: Memberships
 summary: What a gym sells its members, membership plans at one or more prices and passes bought once, and the classes and one-to-one sessions each pays for.
 stage: 32
 spec: docs/stages/32-memberships.md
-adrs: [0485, 0487, 0489, 0493, 0494, 0510, 0511, 0512, 0513, 0530, 0531, 0532, 0647, 0764, 0980, 2040, 2041, 2110, 2111, 2112, 2113, 2170, 2171]
+adrs: [0485, 0487, 0489, 0493, 0494, 0510, 0511, 0512, 0513, 0530, 0531, 0532, 0647, 0764, 0980, 2040, 2041, 2110, 2111, 2112, 2113, 2170, 2171, 2182]
 ---
 
 ## What it is for
@@ -41,6 +41,8 @@ Bookings'. It needs no Programs.
   types and the services it covers (empty: every one); the days and times of day it allows. Each
   is copied from the plan or pass type onto what it grants, and nobody but the host changes it.
 
+- **Rooms**: a plan may include rooms members book (`rooms`), with so many bookings a week or month
+  (`roomUses`), counted apart from its classes. A pass does not include a room.
 - **Ages**: a plan or a pass type may be for some ages (6 to 12, 18 and over). It goes by the age of
   the person who will hold it, never of who pays.
 - **Needs**: a plan or a pass type may need a level or a skill first (an induction). It goes by what the

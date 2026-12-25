@@ -532,6 +532,11 @@
     ]
   },
   "bookings.room": {
+    "ages": {
+      "from": "agesFrom",
+      "in": "agesIn",
+      "to": "agesTo"
+    },
     "byHand": {
       "fields": [
         "name",
@@ -541,7 +546,7 @@
       ],
       "label": "New room"
     },
-    "description": "Where classes are held.",
+    "description": "Where classes are held, and what {term:customers} book for themselves.",
     "fields": {
       "name": {
         "label": "Name",
@@ -580,6 +585,201 @@
         ],
         "type": "select"
       },
+      "about": {
+        "label": "About it",
+        "type": "longText"
+      },
+      "photo": {
+        "label": "Photo",
+        "type": "image"
+      },
+      "bookable": {
+        "default": false,
+        "description": "{Term:customers} book it themselves in the app and on the website. While it is on, a class or a one to one never shares it with anything else. Turning it on is refused while two things still to come overlap in it.",
+        "label": "{Term:customers} can book it",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "byPlace": {
+        "default": false,
+        "description": "On: people who booked separately share it, up to the most people. Off: one booking has the whole room.",
+        "label": "Booked by the place",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "most": {
+        "default": 2,
+        "description": "The most in it at once, or in one booking of the whole room.",
+        "label": "Most people",
+        "max": 1000,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "step": {
+        "default": 30,
+        "description": "15, 30 or 60: on the hour and every this many minutes after it.",
+        "label": "Starts every (minutes)",
+        "max": 60,
+        "min": 15,
+        "step": 15,
+        "type": "number"
+      },
+      "keepFree": {
+        "default": 0,
+        "description": "Kept free after each booking, to clean or to change over.",
+        "label": "Kept free after (minutes)",
+        "max": 240,
+        "min": 0,
+        "step": 5,
+        "type": "number"
+      },
+      "aheadDays": {
+        "default": 14,
+        "description": "How far ahead {term:customers} book it.",
+        "label": "Book up to (days ahead)",
+        "max": 365,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "mostDay": {
+        "default": 1,
+        "description": "How many times one person books it in a day. Empty: any number.",
+        "label": "Most a day",
+        "max": 1000,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "mostWeek": {
+        "description": "How many times one person books it in a week. Empty: any.",
+        "label": "Most a week",
+        "max": 1000,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "backToBack": {
+        "default": false,
+        "description": "Whether one person may book two times straight after each other.",
+        "label": "Back to back",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "changeMinutes": {
+        "default": 240,
+        "description": "After that, {term:customers} cannot cancel or move it themselves (240: 4 hours before).",
+        "label": "Free to cancel or move until (minutes before)",
+        "max": 10080,
+        "min": 0,
+        "personApproves": true,
+        "type": "number"
+      },
+      "payThere": {
+        "default": true,
+        "description": "Someone whose plan does not include it books it and pays its price when they come. Off: only a plan that includes it books it.",
+        "label": "Can be paid for at the {term:business}",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "owable": {
+        "expression": "true",
+        "label": "Booked now, paid for later",
+        "type": "formula"
+      },
+      "agesFrom": {
+        "description": "The youngest it is for. Empty: no youngest.",
+        "label": "Ages from",
+        "max": 120,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "agesTo": {
+        "description": "The oldest it is for, included. Empty: no oldest.",
+        "label": "Ages to",
+        "max": 120,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "agesIn": {
+        "description": "Years, or months for little ones. Empty: years.",
+        "label": "Ages in",
+        "options": [
+          {
+            "label": "Years",
+            "value": "years"
+          },
+          {
+            "label": "Months",
+            "value": "months"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "needs": {
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "label": "Needs",
+        "personApproves": true,
+        "schema": {
+          "root": {
+            "fields": {
+              "match": {
+                "optional": true,
+                "options": [
+                  "all",
+                  "any"
+                ],
+                "type": "choice"
+              },
+              "under": {
+                "integer": true,
+                "max": 100,
+                "min": 1,
+                "optional": true,
+                "type": "number"
+              },
+              "items": {
+                "max": 10,
+                "min": 1,
+                "of": {
+                  "fields": {
+                    "of": {
+                      "max": 81,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "id": {
+                      "max": 64,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "upTo": {
+                      "max": 64,
+                      "min": 1,
+                      "optional": true,
+                      "type": "text"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
       "notes": {
         "label": "Notes",
         "type": "longText"
@@ -591,6 +791,9 @@
     },
     "label": "Room",
     "navigation": "settings",
+    "needs": {
+      "field": "needs"
+    },
     "place": {
       "key": "bookings"
     },
@@ -598,10 +801,769 @@
     "public": {
       "read": [
         "name",
-        "hours"
+        "hours",
+        "about",
+        "photo",
+        "bookable",
+        "byPlace",
+        "most",
+        "changeMinutes",
+        "payThere",
+        "agesFrom",
+        "agesTo",
+        "agesIn",
+        "needs"
       ]
     },
     "titleField": "name"
+  },
+  "bookings.roomlength": {
+    "customerVia": {
+      "field": "length",
+      "from": "bookings.roombooking",
+      "read": [
+        "title",
+        "room",
+        "minutes",
+        "price",
+        "otherPrice",
+        "extraPrice"
+      ]
+    },
+    "description": "One length a room can be booked for, with its prices.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "type": "text"
+      },
+      "room": {
+        "label": "Room",
+        "required": true,
+        "to": "bookings.room",
+        "type": "relation"
+      },
+      "minutes": {
+        "label": "Length (minutes)",
+        "max": 1440,
+        "min": 5,
+        "required": true,
+        "step": 5,
+        "type": "number"
+      },
+      "price": {
+        "description": "What someone with a membership pays when their plan does not include it. 0: free. Empty: they cannot buy it.",
+        "label": "{Term:customers} pay",
+        "min": 0,
+        "personApproves": true,
+        "type": "currency"
+      },
+      "otherPrice": {
+        "description": "What someone with no membership pays. 0: free. Empty: they cannot book it.",
+        "label": "Everyone else pays",
+        "min": 0,
+        "personApproves": true,
+        "type": "currency"
+      },
+      "extraPrice": {
+        "description": "Added for each person after the first. Empty: nothing more for the whole room, and the same price again for each place when it is booked by the place.",
+        "label": "Each extra person",
+        "min": 0,
+        "personApproves": true,
+        "type": "currency"
+      }
+    },
+    "icon": "timer",
+    "indexes": [
+      [
+        "room",
+        "minutes"
+      ]
+    ],
+    "label": "Room length",
+    "navigation": "none",
+    "plural": "Room lengths",
+    "public": {
+      "read": [
+        "title",
+        "room",
+        "minutes",
+        "price",
+        "otherPrice",
+        "extraPrice"
+      ],
+      "when": {
+        "field": "bookable",
+        "is": true,
+        "via": "room"
+      }
+    },
+    "titleDefault": {
+      "from": [
+        "room"
+      ]
+    },
+    "titleField": "title"
+  },
+  "bookings.roomprice": {
+    "description": "What a length of a room costs when it starts on these days between these times. Where two cover the same start, the lower price is charged.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "type": "text"
+      },
+      "length": {
+        "label": "Length",
+        "required": true,
+        "to": "bookings.roomlength",
+        "type": "relation"
+      },
+      "weekdays": {
+        "description": "Empty: every day.",
+        "label": "Days",
+        "options": [
+          {
+            "label": "Monday",
+            "value": "mon"
+          },
+          {
+            "label": "Tuesday",
+            "value": "tue"
+          },
+          {
+            "label": "Wednesday",
+            "value": "wed"
+          },
+          {
+            "label": "Thursday",
+            "value": "thu"
+          },
+          {
+            "label": "Friday",
+            "value": "fri"
+          },
+          {
+            "label": "Saturday",
+            "value": "sat"
+          },
+          {
+            "label": "Sunday",
+            "value": "sun"
+          }
+        ],
+        "type": "multiSelect"
+      },
+      "fromMinute": {
+        "format": "timeOfDay",
+        "label": "From",
+        "max": 1439,
+        "min": 0,
+        "required": true,
+        "step": 1,
+        "type": "number"
+      },
+      "untilMinute": {
+        "description": "The first start it no longer covers. Before the start: it runs past midnight.",
+        "format": "timeOfDay",
+        "label": "Until",
+        "max": 1440,
+        "min": 0,
+        "required": true,
+        "step": 1,
+        "type": "number"
+      },
+      "price": {
+        "description": "Empty: the length's own price.",
+        "label": "{Term:customers} pay",
+        "min": 0,
+        "personApproves": true,
+        "type": "currency"
+      },
+      "otherPrice": {
+        "description": "Empty: the length's own price.",
+        "label": "Everyone else pays",
+        "min": 0,
+        "personApproves": true,
+        "type": "currency"
+      }
+    },
+    "icon": "circle-dollar-sign",
+    "indexes": [
+      [
+        "length"
+      ]
+    ],
+    "label": "Room price at a time",
+    "navigation": "none",
+    "plural": "Room prices at times",
+    "public": {
+      "read": [
+        "length",
+        "weekdays",
+        "fromMinute",
+        "untilMinute",
+        "price",
+        "otherPrice"
+      ],
+      "when": {
+        "via": "length"
+      }
+    },
+    "titleDefault": {
+      "from": [
+        "length"
+      ]
+    },
+    "titleField": "title"
+  },
+  "bookings.roombooking": {
+    "agesOf": {
+      "anyway": "anywayRules",
+      "enter": [
+        "booked"
+      ],
+      "of": "room",
+      "on": "startsAt",
+      "person": "person",
+      "zone": "timezone"
+    },
+    "allowance": {
+      "spends": {
+        "at": "startsAt",
+        "copy": {
+          "roomId": "room.id"
+        },
+        "holder": "holder",
+        "local": {
+          "zone": "timezone"
+        },
+        "movedFrom": {
+          "field": "movedFrom",
+          "fixed": [
+            "startsAt",
+            "endsAt",
+            "room",
+            "length"
+          ],
+          "state": "moved"
+        },
+        "owed": {
+          "field": "owes",
+          "when": "room.owable"
+        },
+        "paidBy": [
+          "memberships.membership"
+        ],
+        "person": "person",
+        "released": "cancelled_by_us",
+        "returnIn": [
+          "cancelled",
+          "cancelled_by_us",
+          "moved"
+        ],
+        "spendIn": [
+          "booked"
+        ]
+      }
+    },
+    "calendarEntry": {
+      "ends": "endsAt",
+      "live": [
+        "booked",
+        "attended"
+      ],
+      "says": {
+        "attended": "came",
+        "cancelled": "cancelled",
+        "cancelled_by_us": "called_off"
+      },
+      "starts": "startsAt",
+      "title": "room.name",
+      "zone": "timezone"
+    },
+    "customer": {
+      "createOnly": [
+        "room",
+        "length",
+        "startsAt",
+        "endsAt",
+        "people",
+        "holder"
+      ],
+      "field": "person",
+      "guardians": {
+        "madeBy": "madeBy",
+        "write": true
+      },
+      "read": [
+        "person",
+        "room",
+        "length",
+        "startsAt",
+        "endsAt",
+        "timezone",
+        "people",
+        "state",
+        "holder",
+        "owes",
+        "amount",
+        "paidAt"
+      ],
+      "write": [
+        "room",
+        "length",
+        "startsAt",
+        "endsAt",
+        "people",
+        "state",
+        "holder"
+      ]
+    },
+    "description": "A room one person has for a time: who for, how many, and what paid for it.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "type": "text"
+      },
+      "person": {
+        "label": "For",
+        "to": "person",
+        "type": "relation"
+      },
+      "room": {
+        "label": "Room",
+        "required": true,
+        "to": "bookings.room",
+        "type": "relation"
+      },
+      "length": {
+        "description": "Which of the room's lengths it is. Staff may book any time without one.",
+        "label": "Length",
+        "to": "bookings.roomlength",
+        "type": "relation"
+      },
+      "startsAt": {
+        "label": "Starts at",
+        "required": true,
+        "type": "datetime"
+      },
+      "endsAt": {
+        "label": "Ends at",
+        "required": true,
+        "type": "datetime"
+      },
+      "timezone": {
+        "description": "The time zone its times are read in, set when it is made.",
+        "internal": true,
+        "label": "Time zone",
+        "type": "timezone"
+      },
+      "people": {
+        "default": 1,
+        "label": "People",
+        "max": 1000,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Booked",
+            "value": "booked"
+          },
+          {
+            "label": "Came",
+            "value": "attended"
+          },
+          {
+            "label": "Cancelled",
+            "value": "cancelled"
+          },
+          {
+            "label": "Cancelled by the {term:business}",
+            "value": "cancelled_by_us"
+          },
+          {
+            "label": "Moved",
+            "value": "moved"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      },
+      "holder": {
+        "description": "The membership whose plan included it (its id).",
+        "format": "record",
+        "label": "Paid from",
+        "refersTo": [
+          "memberships.membership"
+        ],
+        "type": "text"
+      },
+      "roomId": {
+        "description": "The room, copied by the host: what a plan's rooms are compared with.",
+        "internal": true,
+        "label": "Room (for plans)",
+        "readOnly": true,
+        "type": "text"
+      },
+      "owes": {
+        "description": "Booked without a plan that includes it: they pay its price.",
+        "label": "Not in a plan",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "amount": {
+        "description": "What it cost when it was booked, extra people included.",
+        "label": "To pay",
+        "readOnly": true,
+        "type": "currency"
+      },
+      "paidAt": {
+        "description": "When the desk took the money for it.",
+        "label": "Paid on",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "bookedBy": {
+        "description": "The staff account that booked it.",
+        "label": "Booked by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "madeBy": {
+        "description": "The {term:customer} who booked it, set by the host: the person themselves, or the parent or guardian who booked for them. Empty when staff booked.",
+        "label": "Booked by ({term:customer})",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "movedFrom": {
+        "description": "The booking this one replaced when it was moved to another time.",
+        "label": "Moved from",
+        "readOnly": true,
+        "to": "bookings.roombooking",
+        "type": "relation"
+      },
+      "note": {
+        "label": "Staff note",
+        "type": "longText"
+      },
+      "cancelledReason": {
+        "description": "Read by staff only.",
+        "label": "Why it was cancelled",
+        "readOnly": true,
+        "type": "longText"
+      },
+      "anywayRules": {
+        "description": "What staff let them past when they were booked.",
+        "label": "Let past",
+        "options": [
+          {
+            "label": "Outside the ages",
+            "value": "ages"
+          },
+          {
+            "label": "No date of birth",
+            "value": "birth_date_needed"
+          },
+          {
+            "label": "Without what it needs",
+            "value": "needs"
+          },
+          {
+            "label": "On hold",
+            "value": "person_on_hold"
+          },
+          {
+            "label": "Outside what they can book",
+            "value": "person_limited"
+          },
+          {
+            "label": "Booking had not opened",
+            "value": "not_open"
+          },
+          {
+            "label": "Booking had closed",
+            "value": "closed"
+          },
+          {
+            "label": "Another class at the same time",
+            "value": "overlap"
+          },
+          {
+            "label": "Two classes in a row",
+            "value": "in_row"
+          },
+          {
+            "label": "The most in a day",
+            "value": "most_in_day"
+          },
+          {
+            "label": "The most at once",
+            "value": "most_at_once"
+          }
+        ],
+        "readOnly": true,
+        "type": "multiSelect"
+      },
+      "anywayReason": {
+        "description": "The reason given, if any.",
+        "label": "Why they were let past",
+        "readOnly": true,
+        "type": "text"
+      }
+    },
+    "icon": "door-open",
+    "indexes": [
+      [
+        "room",
+        "startsAt"
+      ],
+      [
+        "person",
+        "startsAt"
+      ],
+      [
+        "state",
+        "startsAt"
+      ],
+      [
+        "startsAt"
+      ],
+      [
+        "endsAt"
+      ]
+    ],
+    "label": "Room booking",
+    "live": [
+      "room"
+    ],
+    "occupies": {
+      "after": {
+        "field": "room.keepFree"
+      },
+      "ends": "endsAt",
+      "live": [
+        "booked",
+        "attended"
+      ],
+      "open": {
+        "ahead": "aheadDays",
+        "inDay": "mostDay",
+        "inRow": "backToBack",
+        "inWeek": "mostWeek",
+        "length": {
+          "by": "length",
+          "field": "minutes",
+          "of": "room"
+        },
+        "person": "person",
+        "step": "step",
+        "when": "bookable"
+      },
+      "people": {
+        "field": "people",
+        "most": "most",
+        "shared": "byPlace"
+      },
+      "starts": "startsAt",
+      "thing": "room"
+    },
+    "personRules": {
+      "anyway": "anywayRules",
+      "at": "startsAt",
+      "came": {
+        "ends": "endsAt",
+        "paid": {
+          "amount": "amount",
+          "at": "paidAt"
+        },
+        "state": "attended"
+      },
+      "cancel": "cancelled_by_us",
+      "enter": [
+        "booked"
+      ],
+      "person": "person",
+      "what": [
+        "room"
+      ],
+      "zone": "timezone"
+    },
+    "place": {
+      "key": "bookings",
+      "order": 34
+    },
+    "plural": "Room bookings",
+    "states": {
+      "create": {
+        "requires": [
+          "person"
+        ]
+      },
+      "field": "state",
+      "initial": "booked",
+      "moves": [
+        {
+          "by": [
+            "staff",
+            "customer"
+          ],
+          "customerWindow": {
+            "until": {
+              "at": "startsAt",
+              "minutesBefore": {
+                "field": "room.changeMinutes"
+              }
+            }
+          },
+          "final": true,
+          "from": "booked",
+          "to": "cancelled"
+        },
+        {
+          "bindsStaff": true,
+          "by": [
+            "staff",
+            "customer"
+          ],
+          "customerWindow": {
+            "until": {
+              "at": "startsAt",
+              "minutesBefore": {
+                "field": "room.changeMinutes"
+              }
+            }
+          },
+          "final": true,
+          "from": "booked",
+          "to": "moved",
+          "window": {
+            "until": "startsAt"
+          }
+        },
+        {
+          "by": [
+            "staff",
+            "host"
+          ],
+          "final": true,
+          "from": "booked",
+          "to": "cancelled_by_us"
+        },
+        {
+          "bindsStaff": true,
+          "by": [
+            "staff",
+            "host"
+          ],
+          "from": "booked",
+          "to": "attended",
+          "window": {
+            "from": {
+              "at": "startsAt",
+              "minutesBefore": 15
+            }
+          }
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "attended",
+          "to": "booked"
+        }
+      ]
+    },
+    "timelineLinks": [
+      "person"
+    ],
+    "titleDefault": {
+      "from": [
+        "room",
+        "person"
+      ]
+    },
+    "titleField": "title"
+  },
+  "bookings.roomblock": {
+    "description": "A time a room is kept for something else, so nobody can book it.",
+    "fields": {
+      "reason": {
+        "label": "What for",
+        "required": true,
+        "type": "text"
+      },
+      "room": {
+        "label": "Room",
+        "required": true,
+        "to": "bookings.room",
+        "type": "relation"
+      },
+      "startsAt": {
+        "label": "Starts at",
+        "required": true,
+        "type": "datetime"
+      },
+      "endsAt": {
+        "label": "Ends at",
+        "required": true,
+        "type": "datetime"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Blocked",
+            "value": "on"
+          },
+          {
+            "label": "Open again",
+            "value": "off"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "ban",
+    "indexes": [
+      [
+        "room",
+        "startsAt"
+      ]
+    ],
+    "label": "Blocked time",
+    "live": [
+      "room"
+    ],
+    "navigation": "none",
+    "occupies": {
+      "ends": "endsAt",
+      "live": [
+        "on"
+      ],
+      "starts": "startsAt",
+      "thing": "room",
+      "title": "reason"
+    },
+    "plural": "Blocked times",
+    "states": {
+      "field": "state",
+      "initial": "on",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": "on",
+          "to": "off"
+        }
+      ]
+    },
+    "titleField": "reason"
   },
   "bookings.staffmember": {
     "byHand": {
@@ -1123,7 +2085,10 @@
         "scheduled",
         "done"
       ],
-      "only": "exclusive",
+      "only": [
+        "exclusive",
+        "bookable"
+      ],
       "starts": "startsAt",
       "thing": "room",
       "title": "title"
@@ -3302,7 +4267,10 @@
         "attended",
         "no_show"
       ],
-      "only": "exclusive",
+      "only": [
+        "exclusive",
+        "bookable"
+      ],
       "starts": "startsAt",
       "thing": "room"
     },
@@ -12379,6 +13347,23 @@
         "step": 1,
         "type": "number"
       },
+      "rooms": {
+        "description": "Rooms {term:customers} on this plan book at no extra cost. Empty: none. A change reaches everyone on the plan at once.",
+        "label": "Rooms it includes",
+        "many": true,
+        "personApproves": true,
+        "to": "bookings.room",
+        "type": "relation"
+      },
+      "roomUses": {
+        "description": "All its rooms together. Empty: as often as each room allows.",
+        "label": "Room bookings a week",
+        "max": 100,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
       "agesFrom": {
         "description": "The youngest it is for. Empty: no youngest.",
         "label": "Ages from",
@@ -12634,6 +13619,8 @@
         "agesTo",
         "agesIn",
         "needs",
+        "rooms",
+        "roomUses",
         "trialDays",
         "opensDays",
         "closesMinutes"
@@ -12949,6 +13936,20 @@
               {
                 "below": "untilMinute",
                 "field": "minute"
+              }
+            ]
+          },
+          {
+            "apart": {
+              "per": "week",
+              "uses": "plan.roomUses"
+            },
+            "object": "bookings.roombooking",
+            "when": [
+              {
+                "empty": "none",
+                "field": "roomId",
+                "in": "plan.rooms"
               }
             ]
           }

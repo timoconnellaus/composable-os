@@ -70,3 +70,8 @@ are those additions, and they change no trigger or claim.
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
 the code as they are.
+
+## Amended 2026-12-25: shares, and a day of rooms (stage 158, [ADR 2180](2180-a-room-shared-by-the-place.md))
+
+The room calendar reads shares of a room beside whole claims. The desk's day of rooms is a pack screen
+(`bookings/roomDay`) over the same bookings, with each room as a column.

@@ -35,6 +35,8 @@ const KNOWN = {
     "bookings.booking",
     "bookings.service",
     "bookings.appointment",
+    "bookings.room",
+    "bookings.roombooking",
   ],
 };
 

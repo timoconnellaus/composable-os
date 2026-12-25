@@ -73,7 +73,8 @@ const setupLength = z.object({
   uses: z.number(),
 });
 
-const needsOut = z.object({
+/** What somebody needs first, as a set-up screen holds it. */
+export const needsOut = z.object({
   match: z.enum(["all", "any"]),
   under: z.number().nullable(),
   items: z.array(z.object({ of: z.string(), id: z.string(), upTo: z.string().optional() })),
