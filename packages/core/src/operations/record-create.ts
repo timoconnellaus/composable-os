@@ -10,6 +10,7 @@ import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import { assertFormQuestions, assertSubmissionByHost } from "../intake/declared.ts";
 import { assertLocationRules } from "../locations/index.ts";
+import { assertNeeds } from "../needs/write.ts";
 import { type HandlerContext, personsTool } from "../operation.ts";
 import { assertMayChangeMustRead } from "../records/acknowledge.ts";
 import { assertDocumentRules } from "../records/document-rules.ts";
@@ -128,6 +129,7 @@ export async function createRecord(
   assertDiffer(object, valuesOf(prepared));
   // A document's declared rules on its content (ADR 1340).
   assertDocumentRules(object, valuesOf(prepared), null, "write");
+  await assertNeeds(ctx.db, object, valuesOf(prepared));
   assertPlaceValues(object, valuesOf(prepared), new Set(Object.keys(valuesOf(prepared))));
   assertRuleValues(object, valuesOf(prepared));
   // A form's questions, with its anonymous flag and destination (ADR 0720).

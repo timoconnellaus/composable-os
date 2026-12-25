@@ -37,6 +37,7 @@ import { measureIssues } from "../measures.ts";
 import { messageBlankIssues } from "../message-blanks.ts";
 import { TERM_KEYS, unknownTermsIn } from "../messages.ts";
 import { checkRoleMine } from "../mine.ts";
+import { checkObjectNeeds } from "../needs.ts";
 import { checkObjectOccupies } from "../occupies.ts";
 import { checkObjectParties } from "../parties.ts";
 import { declaredPath, mergeParts, partIssues } from "../parts.ts";
@@ -616,6 +617,7 @@ function validateWhole(
     checkObjectDiscount(m, name, object, contract);
     checkObjectAgreements(m, name, object, contract);
     checkObjectAges(m, name, object, contract);
+    checkObjectNeeds(m, name, object, contract);
     checkObjectHealthNotes(m, name, object, contract);
     checkObjectPersonRules(m, name, object, contract);
     checkObjectStates(m, name, object, contract);

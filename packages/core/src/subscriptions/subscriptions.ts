@@ -7,13 +7,14 @@
 // portal for the card; what it grants follows the holder, who is the payer in 32a.
 
 import { flag } from "@composable-os/db";
-import { AGE_RULES, type Anyway } from "@composable-os/sdk";
+import { AGE_RULES, type Anyway, NEEDS_RULE } from "@composable-os/sdk";
 import { enforceAgesPurchase } from "../ages/enforce.ts";
 import { enforcePurchase, type GuestAcceptance, pointsOfObjects } from "../agreements/enforce.ts";
 import { ConfigError, ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { SubscriptionState } from "../fields/subscription.ts";
 import { newId } from "../ids.ts";
+import { enforceNeedsPurchase } from "../needs/enforce.ts";
 import type { HandlerContext } from "../operation.ts";
 import {
   callSubscriptionGatekeeper,
@@ -181,6 +182,13 @@ export async function startSubscription(
     [{ object: plan.object, id: plan.recordId }],
     caller.kind === "public" ? null : holderPersonId,
     letPast(ctx, input.anyway, AGE_RULES),
+  );
+  // Nor one that needs a level or skill they do not have (ADR 2171).
+  await enforceNeedsPurchase(
+    ctx,
+    [{ object: plan.object, id: plan.recordId }],
+    caller.kind === "public" ? null : holderPersonId,
+    letPast(ctx, input.anyway, [...AGE_RULES, NEEDS_RULE]),
   );
   // Nobody starts a membership without the agreements they need (stage 44 step 3, ADR 0644): a
   // continuation offer is a start too (ADR 0491), so a moved member agrees before their first

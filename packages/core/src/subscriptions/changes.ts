@@ -30,13 +30,14 @@
 // `end_outcome`), written with an audit row: only a refusal closes a change; an unknown outcome
 // leaves it open for verified reads to decide, until it expires.
 import { type CoreDatabase, type CoreSubscriptionChangeTable, flag } from "@composable-os/db";
-import { AGE_RULES, type Anyway } from "@composable-os/sdk";
+import { AGE_RULES, type Anyway, NEEDS_RULE } from "@composable-os/sdk";
 import { formatDay } from "@composable-os/sdk/display";
 import type { Kysely, Selectable } from "kysely";
 import { enforceAgesPurchase } from "../ages/enforce.ts";
 import { ConflictError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
+import { enforceNeedsPurchase } from "../needs/enforce.ts";
 import { type AfterCommit, afterCommit, type HandlerContext } from "../operation.ts";
 import type { ProviderInvoice, ProviderSubscription } from "../orders/gateway.ts";
 import { callSubscriptionGatekeeper, paymentsTarget } from "../orders/gateway.ts";
@@ -387,6 +388,12 @@ export async function requestPlanChange(
     [{ object: plan.object, id: plan.recordId }],
     row.holder_person_id,
     letPast(ctx, input.anyway, AGE_RULES),
+  );
+  await enforceNeedsPurchase(
+    ctx,
+    [{ object: plan.object, id: plan.recordId }],
+    row.holder_person_id,
+    letPast(ctx, input.anyway, [...AGE_RULES, NEEDS_RULE]),
   );
   await claimChangeSlot(ctx, row);
   const from = termsOf(row);

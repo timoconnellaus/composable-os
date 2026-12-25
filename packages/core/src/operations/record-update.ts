@@ -11,6 +11,7 @@ import { isCoreObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { assertFormQuestions } from "../intake/declared.ts";
 import { assertLocationRules, withZoneFollowingMove } from "../locations/index.ts";
+import { assertNeeds } from "../needs/write.ts";
 import type { HandlerContext, RecordRef } from "../operation.ts";
 import { assertMayChangeMustRead } from "../records/acknowledge.ts";
 import { assertAuthorOpen } from "../records/authored.ts";
@@ -223,6 +224,11 @@ export async function updateRecord(
     { ...before.values, ...Object.fromEntries(prepared.map((p) => [p.field.name, p.value])) },
     new Set(prepared.map((p) => p.field.name)),
     "write",
+  );
+  await assertNeeds(
+    ctx.db,
+    object,
+    Object.fromEntries(prepared.map((p) => [p.field.name, p.value])),
   );
   const outcome = await applyTransition(ctx, object, id, before.values, valuesOf(prepared), {
     by,

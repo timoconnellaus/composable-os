@@ -39,6 +39,7 @@ import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
 import type { Guesses } from "../guesses.ts";
 import { newId } from "../ids.ts";
 import { mulDivHalfUp } from "../invoices/tax.ts";
+import { enforceNeedsPurchase } from "../needs/enforce.ts";
 import { type HandlerContext, recordHostChange } from "../operation.ts";
 import type { Principal } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
@@ -594,6 +595,8 @@ export interface NewOrder {
   agreements?: readonly GuestAcceptance[] | undefined;
   /** The age rules a person on the staff let the buyer past (ADR 2041). */
   agesPast?: readonly AgeRule[] | undefined;
+  /** `needs`, when a person on the staff let them past it (ADR 2171). */
+  needsPast?: readonly string[] | undefined;
   /**
    * How an order with goods gets to the buyer (ADR 0682): a delivery option and, for post, the
    * address. Priced by the host; the channel follows from it.
@@ -769,6 +772,13 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     lines.map((line) => ({ object: line.object, id: line.recordId })),
     input.placedAs === "public" ? null : participant,
     input.agesPast,
+  );
+  // Nor without the level or skill it needs first (ADR 2171).
+  await enforceNeedsPurchase(
+    ctx,
+    lines.map((line) => ({ object: line.object, id: line.recordId })),
+    input.placedAs === "public" ? null : participant,
+    [...(input.agesPast ?? []), ...(input.needsPast ?? [])],
   );
   // Nobody pays without the agreements they need (stage 44 step 3, ADR 0644): asked at the points
   // the bought objects declare, before anything is written, with the guard in this batch. A

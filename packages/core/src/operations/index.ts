@@ -91,6 +91,7 @@ import { mediaVideoOperations } from "./media-video.ts";
 import { memoryOperations } from "./memory.ts";
 import { myOperations } from "./my.ts";
 import { myWriteOperations } from "./my-write.ts";
+import { needsOperations } from "./needs.ts";
 import { noteOperations } from "./note.ts";
 import { noteKindOperations } from "./note-kind.ts";
 import { notificationOperations } from "./notification.ts";
@@ -265,6 +266,7 @@ export const coreOperations = [
   ...meDocumentsOperations,
   ...mePortalOperations,
   ...agesOperations,
+  ...needsOperations,
   ...personLinkOperations,
   ...personHoldOperations,
   ...doorOperations,
