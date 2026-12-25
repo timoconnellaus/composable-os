@@ -115,7 +115,7 @@ function LocationPricesPage() {
               key={group}
               label={group}
               content={
-                <ItemGroup className="gap-2">
+                <ItemGroup className="w-full gap-2">
                   {items
                     .filter((p) => p.group === group)
                     .map((p) => (

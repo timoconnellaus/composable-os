@@ -10,7 +10,7 @@ customers and the public ([ADR 0402](0402-staff-and-customers.md)).
 1. **`location.shown` lists what may be chosen**: open locations that are shown to the public, with
    name, address and zone, and a signed-in member's home. Staff are given every open one.
 2. **`location.page` gives one location's page**: phone, map link, photo, how to get there, and what
-   it has from a fixed list (step-free, lift, accessible toilet, hearing loop, showers, lockers).
+   it has from a fixed list (step-free, lift, accessible toilet, hearing loop, showers, lockers, parking).
    Never the notes staff keep. One kept off the app is not found.
 3. **Whether it is open is `openingHours.now`** (ADR 2050), so there is one answer to it.
 4. **With one location, `location.shown` has one item and no screen says so.** The rule is in the

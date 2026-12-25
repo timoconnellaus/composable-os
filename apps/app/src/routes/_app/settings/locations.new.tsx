@@ -162,7 +162,7 @@ function AddLocationPage() {
       }
     >
       <div className="flex flex-col gap-4">
-        <ItemGroup className="gap-2">
+        <ItemGroup className="w-full gap-2">
           {questions.map((q) => {
             const key = keyOf(q);
             return (

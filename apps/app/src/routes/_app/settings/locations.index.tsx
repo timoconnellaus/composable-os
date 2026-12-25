@@ -58,7 +58,7 @@ function LocationsPage() {
         <Skeleton className="h-20" />
       ) : (
         <div className="flex flex-col gap-6">
-          <ItemGroup className="gap-2">
+          <ItemGroup className="w-full gap-2">
             {items.map((l) => (
               <Item key={l.id} variant="outline" size="sm" asChild className="min-h-15">
                 <Link to="/settings/locations/$id" params={{ id: l.id }}>

@@ -201,7 +201,7 @@ function Differences({ location }: { location: Location }) {
     <RecordSection
       label="What’s different there?"
       content={
-        <ItemGroup className="gap-2">
+        <ItemGroup className="w-full gap-2">
           <Item variant="outline" size="sm" asChild className="min-h-15">
             <Link to="/settings/opening-hours" search={{ location: location.id }}>
               <Row title="Opening hours" line="Each location has its own">
