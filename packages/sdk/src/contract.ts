@@ -29,6 +29,7 @@ import type { PartiesSpec } from "./parties.ts";
 import type { PersonRulesSpec } from "./person-rules.ts";
 import type { QuotedSpec } from "./quoted.ts";
 import type { RecurringScheduleSpec } from "./recurring.ts";
+import type { RepeatsSpec } from "./repeats.ts";
 import type { RoutineMailModule, RoutineMailSpec } from "./routine-mail.ts";
 import type { SellableSpec } from "./sellable.ts";
 import type { StaffedSpec } from "./staffed.ts";
@@ -458,6 +459,11 @@ export interface ObjectSpec {
    * (see LimitsSpec, ADR 2131). Bind customers, in the database; staff and the host are not bound.
    */
   limits?: LimitsSpec;
+  /**
+   * Repeats of a capacity claimant (see RepeatsSpec, ADR 2260): each record of this object is one
+   * Person's place at one weekday and time every week, which the host books as booking opens.
+   */
+  repeats?: RepeatsSpec;
   /**
    * A weekly schedule that generates dated records of another object (see RecurringScheduleSpec,
    * ADR 0500): a timetable's series and its classes.

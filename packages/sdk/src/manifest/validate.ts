@@ -44,6 +44,7 @@ import { checkObjectPersonRules } from "../person-rules.ts";
 import { checkObjectQuoted } from "../quoted.ts";
 import { checkRecordPage } from "../record-page.ts";
 import { checkObjectRecurring } from "../recurring.ts";
+import { checkObjectRepeats } from "../repeats.ts";
 import { checkRestrictedFields, isRestrictedField } from "../restricted-fields.ts";
 import { routineMailIssues } from "../routine-mail.ts";
 import { checkObjectSellable } from "../sellable.ts";
@@ -622,6 +623,7 @@ function validateWhole(
     checkObjectClaims(m, name, object, contract);
     checkObjectUnique(m, name, object, contract);
     checkObjectLimits(m, name, object, contract);
+    checkObjectRepeats(m, name, object, contract);
     checkObjectRecurring(m, name, object, contract);
     checkObjectStaffed(m, name, object, contract);
     checkObjectWorkedOn(m, name, object, contract);

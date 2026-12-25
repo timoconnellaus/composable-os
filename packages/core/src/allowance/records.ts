@@ -927,7 +927,12 @@ export async function spenderWrite(
   const anchor = def.movedFrom?.anchor;
   let sourceAnchor: unknown = null;
   if (def.movedFrom && moving) {
-    if (by === "customer") {
+    // A customer moves their own only where the object declares that move theirs (ADR 2121); the
+    // old record's move is then judged as theirs, in its window, like any other of their moves.
+    const theirs = object.states.moves.some(
+      (move) => move.to === def.movedFrom?.state && move.by.includes("customer"),
+    );
+    if (by === "customer" && !theirs) {
       throw new ValidationError(
         `Only staff move a ${object.label.toLowerCase()} to another; cancel it and make a new one`,
         { rule: "allowance", field: def.movedFrom.field },
@@ -942,6 +947,8 @@ export async function spenderWrite(
     const source = await readValues(ctx, object, fromId as string);
     if (!source) throw new NotFoundError(object.name, fromId as string);
     if (source[def.person] !== after[def.person]) {
+      // A customer is told no more of someone else's record than of one that does not exist.
+      if (by === "customer") throw new NotFoundError(object.name, fromId as string);
       throw new ValidationError(`A ${object.label.toLowerCase()} moves to the same person`, {
         rule: "allowance",
         field: def.movedFrom.field,

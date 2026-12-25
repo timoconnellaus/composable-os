@@ -356,6 +356,16 @@ async function assertJoin(
   if (!ctx.simulation) ctx.write(guardStatement("full", t.claims.object, on, 0));
 }
 
+/** A join the host makes for someone (a repeat, ADR 2260), judged as their own would be. */
+export async function assertWaiting(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  after: Record<string, unknown>,
+): Promise<void> {
+  const t = requireWaitlist(object.name);
+  await assertJoin(ctx, t, String(after[t.claims.on] ?? ""), after);
+}
+
 /** The kind of place a state holds: held, confirmed, or none. */
 function placeKind(claims: ClaimsDefinition, state: unknown): "held" | "confirmed" | null {
   if (typeof state !== "string") return null;

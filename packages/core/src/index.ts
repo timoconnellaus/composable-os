@@ -333,6 +333,11 @@ export * from "./operations/record.ts";
 export * from "./operations/record-import.ts";
 export * from "./operations/record-versions.ts";
 export { type RecurringDueOptions, runRecurringDue } from "./operations/recurring.ts";
+export {
+  type RepeatsDueOptions,
+  type RepeatsDueResult,
+  runRepeatsDue,
+} from "./operations/repeats.ts";
 export * from "./operations/retention.ts";
 export * from "./operations/routine.ts";
 export * from "./operations/screen-versions.ts";

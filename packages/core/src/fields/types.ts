@@ -317,6 +317,8 @@ export interface ObjectDefinition {
   unique?: readonly UniqueDefinition[];
   /** Limits on how many one Person holds (ADR 2131). */
   limits?: LimitsDefinition;
+  /** Extension objects: a place at one weekday and time every week, booked by the host (ADR 2260). */
+  repeats?: RepeatsDefinition;
   /** Extension objects: a weekly schedule generating records of another object (ADR 0500). */
   recurring?: RecurringDefinition;
   /** Extension objects: a shift, who works it, when and on what (stage 45, ADR 0621). */
@@ -871,6 +873,8 @@ export interface StatesDefinition {
     tools?: readonly string[] | undefined;
     /** Its window binds staff too (ADR 0507). */
     bindsStaff?: boolean | undefined;
+    /** A customer's own window, in place of `window` (ADR 2121). */
+    customerWindow?: WindowDefinition | undefined;
   }[];
   /** Rules on every create (ADR 0503). */
   create?:
@@ -978,6 +982,9 @@ export interface LimitsDefinition {
   inRow?: string | undefined;
   overlap?: string | undefined;
 }
+
+/** The SDK's RepeatsSpec as the host reads it: names are the declaring extension's own. */
+export type RepeatsDefinition = import("@composable-os/sdk").RepeatsManifest;
 
 /** The SDK's UniqueSpec: fields and states by name. */
 export interface UniqueDefinition {
