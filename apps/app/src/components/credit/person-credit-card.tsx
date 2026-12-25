@@ -76,11 +76,11 @@ export function PersonCreditCard({
   const shown = all ? history : history.slice(0, FIRST_LINES);
   const close = () => setDialog(null);
   return (
-    <Card className="gap-3 py-4" data-testid="person-credit">
+    <Card className="gap-3 py-4" data-cos="part:person.credit">
       <CardHeader className="px-4">
         <CardTitle className="text-sm">
           {creditName()}{" "}
-          <span className="tabular-nums" data-testid="person-credit-balance">
+          <span className="tabular-nums" data-cos="part:person.credit.balance">
             {formatMoney(balance, currency)}
           </span>
         </CardTitle>
@@ -250,7 +250,7 @@ export function GiveCreditDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent data-testid="give-credit">
+      <DialogContent data-cos="dialog:credit.give">
         <DialogHeader>
           <DialogTitle>Give credit</DialogTitle>
           <DialogDescription>
@@ -339,7 +339,7 @@ export function TakeBackDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent data-testid="take-credit-back">
+      <DialogContent data-cos="dialog:credit.takeBack">
         <DialogHeader>
           <DialogTitle>Take credit back</DialogTitle>
           <DialogDescription>

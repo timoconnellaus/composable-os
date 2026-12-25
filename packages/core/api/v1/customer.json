@@ -1125,18 +1125,18 @@
                         "amount": {
                           "type": "number"
                         },
-                        "at": {
+                        "useBy": {
                           "type": "string"
                         }
                       },
-                      "required": ["amount", "at"],
+                      "required": ["amount", "useBy"],
                       "additionalProperties": false
                     },
                     {
                       "type": "null"
                     }
                   ],
-                  "description": "The next amount to run out, and when"
+                  "description": "The next amount to run out, and the last day it can be used (YYYY-MM-DD)"
                 },
                 "personId": {
                   "type": "string"
@@ -1167,12 +1167,12 @@
                         "type": "string",
                         "description": "What happened, in plain words"
                       },
-                      "expiresAt": {
-                        "description": "When an amount put in runs out",
+                      "useBy": {
+                        "description": "The last day an amount put in can be used (YYYY-MM-DD)",
                         "type": ["string", "null"]
                       }
                     },
-                    "required": ["id", "at", "amount", "words", "expiresAt"],
+                    "required": ["id", "at", "amount", "words", "useBy"],
                     "additionalProperties": false
                   },
                   "description": "Newest first"

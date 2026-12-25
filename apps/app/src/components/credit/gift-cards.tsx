@@ -64,7 +64,7 @@ export function GiftCardsTable({ cards, withOrder }: { cards: GiftCard[]; withOr
         </TableHeader>
         <TableBody>
           {cards.map((card) => (
-            <TableRow key={card.id} data-testid="gift-card-row">
+            <TableRow key={card.id} data-cos="row:giftCard">
               <TableCell className="max-w-64">
                 <span className="block truncate font-medium">{card.toName ?? "Erased"}</span>
                 <span className="block truncate text-xs text-muted-foreground">
@@ -127,7 +127,7 @@ function ResendDialog({ card, onClose }: { card: GiftCard; onClose: () => void }
   }
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent data-testid="resend-gift-card">
+      <DialogContent data-cos="dialog:giftCard.resend">
         <DialogHeader>
           <DialogTitle>{card.sentAt ? "Send it again" : "Send it now"}</DialogTitle>
           <DialogDescription>

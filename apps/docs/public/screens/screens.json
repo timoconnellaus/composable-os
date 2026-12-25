@@ -39,7 +39,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "718b4db7f48caff1"
+    "fingerprint": "5d00dc6cd0a86474"
   },
   "bookings-native-parts": {
     "skin": "native",
@@ -357,7 +357,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "cb0a50d719f9b645"
+    "fingerprint": "d3f0b77885f74e02"
   },
   "native-account-attention": {
     "skin": "native",
@@ -375,7 +375,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "07e71447313410b5"
+    "fingerprint": "e72edf737fc967bc"
   },
   "native-account-delete": {
     "skin": "native",
@@ -1287,7 +1287,7 @@
     "skin": "web",
     "width": 1024,
     "height": 6489,
-    "fingerprint": "d821ed814f942c9c"
+    "fingerprint": "30f2df09d512bff4"
   },
   "web-account-attention": {
     "skin": "web",
@@ -1305,7 +1305,7 @@
     "skin": "web",
     "width": 720,
     "height": 638,
-    "fingerprint": "08a444f8913a4f7c"
+    "fingerprint": "89215f1d5b4e1f83"
   },
   "web-account-delete": {
     "skin": "web",

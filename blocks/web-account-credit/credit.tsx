@@ -19,6 +19,7 @@ import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 
 /** The hooks this section calls (`createCreditHooks`). */
 export type YourCreditHooks = Pick<CreditHooks, "useCredit" | "useAddGiftCard">;
@@ -175,20 +176,27 @@ function AddGiftCard({
             />
           </Field>
           {people.length > 1 ? (
-            <fieldset className="flex flex-wrap items-center gap-2">
-              <legend className="mb-1 text-sm font-medium">Who is it for?</legend>
-              {people.map((p) => (
-                <Button
-                  key={p.personId}
-                  type="button"
-                  variant={p === chosen ? "default" : "outline"}
-                  aria-pressed={p === chosen}
-                  onClick={() => setWhose(p.personId)}
-                >
-                  {p.self ? "Me" : p.name}
-                </Button>
-              ))}
-            </fieldset>
+            <div className="grid gap-1">
+              <span id="credit-for" className="text-sm font-medium">
+                Who is it for?
+              </span>
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                size="touch"
+                spacing={1}
+                className="flex-wrap"
+                aria-labelledby="credit-for"
+                value={chosen?.personId ?? ""}
+                onValueChange={(id: string) => id && setWhose(id)}
+              >
+                {people.map((p) => (
+                  <ToggleGroupItem key={p.personId} value={p.personId}>
+                    {p.self ? "Me" : p.name}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </div>
           ) : null}
           {problem ? <FieldError>{problem}</FieldError> : null}
           <div className="flex gap-2">

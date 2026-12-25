@@ -50,7 +50,7 @@ export function CreditSettings() {
   const months = (n: number) => `after ${count(n, "month")}`;
   const sells = giftCardAmounts.length > 0;
   return (
-    <Card data-testid="credit-settings">
+    <Card data-cos="form:settings.credit">
       <CardHeader>
         <CardTitle>Credit and gift cards</CardTitle>
       </CardHeader>

@@ -346,7 +346,7 @@ function PayForm({
   return (
     <div className="grid gap-3">
       {left && left.giftCard > 0 && (
-        <div className="grid gap-1 text-sm" data-testid="guest-gift-card" aria-live="polite">
+        <div className="grid gap-1 text-sm" data-cos="part:order.giftCard" aria-live="polite">
           <dl className="grid gap-1">
             <Amount label="Gift card">−{money(left.giftCard)}</Amount>
             <Amount label="Left to pay">{money(left.card)}</Amount>

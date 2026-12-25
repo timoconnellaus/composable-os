@@ -200,7 +200,6 @@ function AddGiftCard({
   );
 }
 
-const text = { color: theme.color.text, fontFamily: theme.font.family } as const;
 const styles = StyleSheet.create({
   groups: { gap: theme.space.lg },
   part: { gap: theme.space.sm },
@@ -214,8 +213,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.space.md,
   },
   words: { flex: 1, minWidth: 0, gap: 2 },
-  balance: { ...text, fontSize: 24, fontWeight: "700" },
-  heading: { ...text, fontSize: 16, fontWeight: "600" },
-  body: { ...text, fontSize: theme.font.body },
-  muted: { ...text, fontSize: theme.font.small, color: theme.color.muted },
+  balance: {
+    fontSize: 24,
+    fontWeight: "700",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
+  heading: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
+  body: { fontSize: theme.font.body, color: theme.color.text, fontFamily: theme.font.family },
+  muted: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
 });

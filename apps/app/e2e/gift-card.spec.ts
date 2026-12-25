@@ -14,6 +14,7 @@ import {
   runMinuteCron,
   sentMail,
 } from "./integration-helpers.ts";
+import { byName } from "./names.ts";
 
 /** A staff call through the HTTP surface, with the suite's signed-in session. */
 async function staffOp<T>(page: Page, name: string, input: unknown): Promise<T> {
@@ -149,7 +150,7 @@ test("a gift card is bought, emailed and spent, and staff give and use credit", 
   await expect(guest.getByRole("alert")).toBeVisible();
   await guest.getByLabel("Gift card code").fill(code.toLowerCase());
   await guest.getByRole("button", { name: "Use it" }).click();
-  await expect(guest.getByTestId("guest-gift-card")).toContainText("$50.00");
+  await expect(byName(guest, "part:order.giftCard")).toContainText("$50.00");
   await expect(guest.getByTestId("guest-pay")).toHaveText("Pay $20.00");
   await guest.getByTestId("guest-pay").click();
   await payOnFakePage(guest, orderUrl);
@@ -163,9 +164,7 @@ test("a gift card is bought, emailed and spent, and staff give and use credit", 
 
   // Staff: nothing is left on it, and the order says what paid it.
   await open(page, "/orders/credit");
-  await expect(page.getByTestId("gift-card-row").filter({ hasText: friend })).toContainText(
-    "$0.00",
-  );
+  await expect(byName(page, "row:giftCard").filter({ hasText: friend })).toContainText("$0.00");
   await open(page, `/orders/${order.id}`);
   await expect(page.getByTestId("order-payments")).toContainText("Credit or gift card");
 
@@ -176,11 +175,11 @@ test("a gift card is bought, emailed and spent, and staff give and use credit", 
   await open(page, `/people/${personId}`);
   await page.getByRole("tab", { name: "Payments" }).click();
   await page.getByRole("button", { name: "Give credit" }).click();
-  const dialog = page.getByTestId("give-credit");
+  const dialog = byName(page, "dialog:credit.give");
   await dialog.getByLabel(/^Amount/).fill("20");
   await dialog.getByLabel(/^Why/).fill("The class was cancelled on the day");
   await dialog.getByRole("button", { name: "Give credit" }).click();
-  await expect(page.getByTestId("person-credit-balance")).toHaveText("$20.00");
+  await expect(byName(page, "part:person.credit.balance")).toHaveText("$20.00");
   const { personId: whose } = await staffOp<{ personId: string | null }>(page, "order.get", {
     id: desk.id,
   });
