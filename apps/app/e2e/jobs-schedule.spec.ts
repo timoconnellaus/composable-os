@@ -106,7 +106,9 @@ test("the office books a waiting job from the Schedule, undoes it, books it agai
       .first()
       .click();
     // The sheet offers only times the host says work for the crew: the first is taken.
-    const offered = page.getByRole("group", { name: "Times that work" }).locator("visible=true");
+    const offered = page
+      .getByRole("radiogroup", { name: "Times that work" })
+      .locator("visible=true");
     await expect(offered.getByRole("radio").first()).toBeVisible({ timeout: 30_000 });
     await offered.getByRole("radio").first().click();
     await page

@@ -93,7 +93,8 @@ const styles = StyleSheet.create({
   actionLabel: {
     fontSize: theme.font.body,
     fontWeight: "600",
-    color: theme.color.primary,
+    // The brand's colour for words: a lime main colour cannot be read on white.
+    color: theme.color.primaryText,
     fontFamily: theme.font.family,
   },
   // The brand's heading face, weight and case, as a screen's title (the design binds it to them).

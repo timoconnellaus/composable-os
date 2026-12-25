@@ -8162,6 +8162,42 @@
       "invalidates": []
     },
     {
+      "name": "settings.memberApp",
+      "description": "Get whether the phone app the business's customers use is light or dark. mode is null when nobody chose, and the app then keeps the look it was built with. offered says whether this kind of business has such an app. Nothing else from the settings. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["light", "dark"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The look chosen; null when none was"
+          },
+          "offered": {
+            "type": "boolean",
+            "description": "Whether this kind of business has an app for its customers"
+          }
+        },
+        "required": ["mode", "offered"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "settings.timezone",
       "description": "Get the organisation's time zone (IANA, e.g. Australia/Sydney), the zone its days and weeks are counted in, and whether one was chosen: an organisation that never chose one counts in UTC. Nothing else from the settings. Read-only.",
       "risk": "read",

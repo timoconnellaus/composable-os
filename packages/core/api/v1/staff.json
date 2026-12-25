@@ -107470,7 +107470,7 @@
     },
     {
       "name": "settings.get",
-      "description": "Get the org's general settings: the base currency every currency field (deal values, budgets) is shown in, the organisation's name, logo, timezone and country, and the assistant's name. Read-only.",
+      "description": "Get the org's general settings: the base currency every currency field (deal values, budgets) is shown in, the organisation's name, logo, timezone and country, the assistant's name and whether the customers' app is light or dark. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -107530,6 +107530,21 @@
             "minLength": 1,
             "maxLength": 40,
             "description": "The in-app assistant's display name, shown in the UI (default \"Assistant\")"
+          },
+          "memberApp": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "light",
+                  "dark"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the phone app the business's customers use is light or dark, or null: never chosen, so the app keeps the look it was built with"
           }
         },
         "required": [
@@ -107538,7 +107553,52 @@
           "logo",
           "timezone",
           "country",
-          "assistantName"
+          "assistantName",
+          "memberApp"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "settings.memberApp",
+      "description": "Get whether the phone app the business's customers use is light or dark. mode is null when nobody chose, and the app then keeps the look it was built with. offered says whether this kind of business has such an app. Nothing else from the settings. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "light",
+                  "dark"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The look chosen; null when none was"
+          },
+          "offered": {
+            "type": "boolean",
+            "description": "Whether this kind of business has an app for its customers"
+          }
+        },
+        "required": [
+          "mode",
+          "offered"
         ],
         "additionalProperties": false
       },
@@ -107579,7 +107639,7 @@
     },
     {
       "name": "settings.update",
-      "description": "Change the org's general settings (admins). baseCurrency is the ISO 4217 code currency fields display in; changing it relabels amounts and does not convert them. orgName, logo (a data: URL), timezone and country describe the organisation; assistantName renames the in-app assistant. AI models are chosen in Settings → AI, not here.",
+      "description": "Change the org's general settings (admins). baseCurrency is the ISO 4217 code currency fields display in; changing it relabels amounts and does not convert them. orgName, logo (a data: URL), timezone and country describe the organisation; assistantName renames the in-app assistant. memberApp makes the customers' phone app light or dark: a phone shows it from the second time it opens the app after the change. AI models are chosen in Settings → AI, not here.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -107635,6 +107695,21 @@
             "minLength": 1,
             "maxLength": 40,
             "description": "The in-app assistant's display name, shown in the UI (default \"Assistant\")"
+          },
+          "memberApp": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "light",
+                  "dark"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the phone app the business's customers use is light or dark, or null: never chosen, so the app keeps the look it was built with"
           }
         }
       },
@@ -107688,6 +107763,21 @@
             "minLength": 1,
             "maxLength": 40,
             "description": "The in-app assistant's display name, shown in the UI (default \"Assistant\")"
+          },
+          "memberApp": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "light",
+                  "dark"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the phone app the business's customers use is light or dark, or null: never chosen, so the app keeps the look it was built with"
           }
         },
         "required": [
@@ -107696,12 +107786,14 @@
           "logo",
           "timezone",
           "country",
-          "assistantName"
+          "assistantName",
+          "memberApp"
         ],
         "additionalProperties": false
       },
       "invalidates": [
         "settings.get",
+        "settings.memberApp",
         "settings.timezone"
       ]
     },

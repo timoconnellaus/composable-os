@@ -8,6 +8,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listed, type Moved, MoveVisit, type MovingVisit } from "../blocks/jobs-schedule/move.tsx";
+import { ScheduleWeek } from "../blocks/jobs-schedule/week.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -563,5 +564,75 @@ describe("the office's Move sheet", () => {
     expect(listed(["Sam"])).toBe("Sam");
     expect(listed(["Sam", "Dale"])).toBe("Sam and Dale");
     expect(listed(["Sam", "Dale", "Kit"])).toBe("Sam, Dale and Kit");
+  });
+});
+
+describe("a visit moved from the week", () => {
+  it("closes its sheet when the day stays the same, so the page's note and Undo are in reach", async () => {
+    const { jobs, sent } = hooks();
+    const read = (data: unknown) => () => ({ data, isPending: false, error: null });
+    const rostering = {
+      useMe: read({ today: "2031-06-03", zone: "UTC" }),
+      useWeek: read({
+        zone: "UTC",
+        shifts: [
+          {
+            id: "asg_1",
+            object: "jobs.assignment",
+            account: "usr_sam",
+            name: "Sam Okafor",
+            uncovered: false,
+            title: VISIT.title,
+            startsAt: VISIT.startsAt,
+            endsAt: VISIT.endsAt,
+            place: VISIT.place,
+            kind: null,
+          },
+        ],
+      }),
+    };
+    const week = {
+      ...jobs,
+      useVisits: read({
+        items: [
+          {
+            id: VISIT.id,
+            values: { title: VISIT.title, starts: VISIT.startsAt, ends: VISIT.endsAt },
+          },
+        ],
+      }),
+      useJobSummary: read(undefined),
+      useAssignCrew: () => ({}),
+      useRemoveCrew: () => ({}),
+    };
+    const moved: Moved[] = [];
+    box = document.body.appendChild(document.createElement("div"));
+    root = createRoot(box);
+    await act(async () =>
+      root?.render(
+        <ScheduleWeek
+          rostering={rostering as unknown as Parameters<typeof ScheduleWeek>[0]["rostering"]}
+          jobs={week as unknown as Parameters<typeof ScheduleWeek>[0]["jobs"]}
+          onMoved={(to) => moved.push(to)}
+        />,
+      ),
+    );
+    const chip = [...document.querySelectorAll<HTMLElement>('[role="button"]')].find((b) =>
+      b.textContent?.includes(VISIT.title),
+    );
+    expect(chip, "the visit on the week").toBeTruthy();
+    await act(async () => chip?.click());
+    expect(button("Remove"), "the visit's sheet").toBeTruthy();
+    await press("Move visit");
+    await press("9:00 am");
+    // The Move sheet's own button, over the visit's sheet.
+    const save = [...document.querySelectorAll("button")]
+      .filter((b) => b.textContent?.trim() === "Move visit")
+      .at(-1);
+    await act(async () => save?.click());
+    expect(sent).toMatchObject([{ visitId: "vis_1", starts: at("09:00") }]);
+    expect(moved).toHaveLength(1);
+    expect(button("Remove"), "the visit's sheet is closed").toBeUndefined();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 });
