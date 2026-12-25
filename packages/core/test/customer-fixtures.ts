@@ -542,6 +542,18 @@ export async function createCustomer(
       }
     }
   }
+  // On hold (stage 146, ADR 2060): why, and the private note.
+  const stop = `pst_${tag}`;
+  await rawSql.run(
+    "INSERT INTO core_person_stop (id, person_id, kind, covers, words, note, starts_at, set_at) VALUES (?, ?, 'staff', 'both', ?, ?, ?, ?)",
+    stop,
+    person.id,
+    `HoldWords-${tag}`,
+    `HoldNote-${tag}`,
+    new Date().toISOString(),
+    new Date().toISOString(),
+  );
+  customer.secrets.push(stop, `HoldWords-${tag}`, `HoldNote-${tag}`);
   await givePrograms(admin, customer, person.id, tag);
   if (options.family) await giveFamily(admin, customer, person.id, tag);
   return customer;
@@ -842,6 +854,13 @@ export async function snapshot(customer: Customer): Promise<string> {
     await rawSql.first("SELECT * FROM core_person WHERE id = ?", customer.principal.personId),
     await rawSql.all(
       "SELECT * FROM core_person_emails WHERE person_id = ? ORDER BY id",
+      customer.principal.personId,
+    ),
+  );
+  // And what stops them booking (ADR 2060).
+  rows.push(
+    await rawSql.all(
+      "SELECT * FROM core_person_stop WHERE person_id = ? ORDER BY id",
       customer.principal.personId,
     ),
   );

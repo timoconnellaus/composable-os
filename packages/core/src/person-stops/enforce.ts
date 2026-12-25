@@ -80,7 +80,11 @@ function bookedPerson(
     const from = textOf(before[states.field]);
     const waiting = claims?.waitlist?.state;
     const taken = from !== null && from === waiting && to !== waiting;
-    if (counts(from) && !taken && textOf(before[rules.person]) === personId) return null;
+    const was = textOf(before[rules.person]);
+    if (counts(from) && !taken && was === personId) return null;
+    // A visitor's paid place given its Person: the address could not be refused without saying whose
+    // it is, so the purchase stands and staff are told (orders/moves.ts, settle).
+    if (!was && from !== null && claims?.held.includes(from)) return null;
   }
   return personId;
 }

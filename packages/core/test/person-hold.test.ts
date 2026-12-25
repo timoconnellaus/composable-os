@@ -68,7 +68,7 @@ const fixture = (id: string) =>
         fields: {
           name: { type: "text", label: "Name", required: true },
           startsAt: { type: "datetime", label: "Starts at" },
-          zone: { type: "text", label: "Time zone" },
+          zone: { type: "timezone", label: "Time zone" },
           kind: { type: "relation", label: "Kind", to: `${id}.kind` },
           places: { type: "number", label: "Places" },
         },
@@ -691,7 +691,10 @@ describe("money owed", () => {
       await run("person.hold.settings.update", { owingDays: 14 }, staff());
       expect((await personMay(db.query, personId, NOW)).book).toBe(true);
       await run("person.hold.settings.update", { owingDays: 7 }, staff());
-      await rawSql.run("UPDATE core_order SET state = 'paid', version = version + 1 WHERE id = ?", id);
+      await rawSql.run(
+        "UPDATE core_order SET state = 'paid', version = version + 1 WHERE id = ?",
+        id,
+      );
       await bookOwn(who, k);
     } finally {
       await run("person.hold.settings.update", { owingDays: null }, staff());

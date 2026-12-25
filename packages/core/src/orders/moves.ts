@@ -37,6 +37,7 @@ import { notifyStatements } from "../notifications/send.ts";
 import { type HandlerContext, type RecordChange, recordHostChange } from "../operation.ts";
 import { createRecord, updateRecord } from "../operations/record.ts";
 import { enforceHold } from "../person-stops/enforce.ts";
+import { personMay } from "../person-stops/may.ts";
 import { type Principal, placedAs } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { type MoveHook, onEveryRecordMove, onRecordMove } from "../records/lifecycle.ts";
@@ -695,6 +696,19 @@ async function settle(
           "refund is waiting in Approvals.",
       );
       return;
+    }
+  }
+  // Paid as a visitor with the address of someone on hold: it stands, and staff are told (ADR 2060).
+  if (owner && !made && !values[ownerField] && object.personRules) {
+    const may = await personMay(ctx.db, owner, ctx.now);
+    if (!may.book) {
+      await tellAdmins(
+        ctx,
+        orderId,
+        "Someone on hold paid as a visitor",
+        `Order ${orderId} was paid as a visitor with the address of a person whose bookings are on ` +
+          "hold. The booking stands: cancel it if they should not come.",
+      );
     }
   }
   await whileMoving(ctx, recordId, () =>

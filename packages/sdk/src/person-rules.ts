@@ -13,8 +13,8 @@ import { resolveFieldPath } from "./states.ts";
  *
  * - `person`: the relation (one record) to the Person it is for.
  * - `enter`: the states that count as booked, a place held or waited for included.
- * - `at`: a datetime path: when what is booked starts (`class.startsAt`). `zone`: a text path to
- *   the time zone its hours are read in; without it, the business's.
+ * - `at`: a datetime path: when what is booked starts (`class.startsAt`). `zone`: a path to the
+ *   timezone field its hours are read in; without it, the business's.
  * - `what`: paths ending in a relation: what kind of thing is booked (`class.classType`), which a
  *   limit on one person may list.
  * - `cancel`: the state the host moves a record into when staff put its Person on hold and choose
@@ -92,8 +92,8 @@ export function checkObjectPersonRules(
   if (starts?.type !== "datetime" || starts.many) {
     contract(`${at}.at`, `"${rules.at}" must name a datetime field`);
   }
-  if (rules.zone !== undefined && resolveFieldPath(m, object, rules.zone)?.type !== "text") {
-    contract(`${at}.zone`, `"${rules.zone}" must name a text field holding a time zone`);
+  if (rules.zone !== undefined && resolveFieldPath(m, object, rules.zone)?.type !== "timezone") {
+    contract(`${at}.zone`, `"${rules.zone}" must name a timezone field`);
   }
   (rules.what ?? []).forEach((p, i) => {
     const field = resolveFieldPath(m, object, p);
