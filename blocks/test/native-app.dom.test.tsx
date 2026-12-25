@@ -10,6 +10,7 @@ import { StaffAccount } from "../native-app/staff-account.tsx";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Screen } from "../native-base/screen.tsx";
+import { type TabPartContext, TabParts } from "../native-base/tab-parts.tsx";
 import { Text } from "../native-base/text.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
 import { appState, inputs, Platform, phoneBack } from "./react-native-shim.tsx";
@@ -112,6 +113,27 @@ function Classes() {
       )}
     </Screen>
   );
+}
+
+/** A tab's own screen which keeps something, with what other packs put on it underneath. */
+function Day() {
+  const [asked, setAsked] = useState(0);
+  return (
+    <Screen title="My day">
+      <Button label={`Asked ${asked}`} onPress={() => setAsked(asked + 1)} />
+      <TabParts />
+    </Screen>
+  );
+}
+
+/** Android's back: whether the app answered it. */
+async function back() {
+  let heard = false;
+  await act(async () => {
+    heard = phoneBack();
+  });
+  await settle();
+  return heard;
 }
 
 describe("the phone app's shell", () => {
@@ -246,14 +268,6 @@ describe("the phone app's shell", () => {
 
   it("a tab opens another, and Android's back leaves a screen, then the tab, then the app", async () => {
     Platform.OS = "android";
-    const back = async () => {
-      let heard = false;
-      await act(async () => {
-        heard = phoneBack();
-      });
-      await settle();
-      return heard;
-    };
     const { session } = fakeSession(true);
     await draw(
       <AppShell
@@ -310,5 +324,74 @@ describe("the phone app's shell", () => {
       await press("Account");
       expect(el.textContent).toContain("Your details");
     }
+  });
+
+  it("a part of a tab opens a screen over it, and the tab is as it was on the way back", async () => {
+    Platform.OS = "android";
+    const { session } = fakeSession(true);
+    const post = {
+      key: "news",
+      render: ({ from, show, open }: TabPartContext) => (
+        <>
+          <Button
+            label="Read the news"
+            onPress={() =>
+              show((onBack) => <BackHeader back={from} title="The sauna is open" onBack={onBack} />)
+            }
+          />
+          <Button label="To nowhere" onPress={() => open("rooms")} />
+          <Button label="To the van" onPress={() => open("stock", "van_1")} />
+        </>
+      ),
+    };
+    await draw(
+      <AppShell
+        session={session}
+        onSignedOut={() => {}}
+        headerRight={(tab) => <Text>{`Beside ${tab}`}</Text>}
+        tabs={[
+          { key: "day", label: "My day", ownScreen: true, parts: [post], render: () => <Day /> },
+          { key: "stock", label: "Van stock", render: ({ at }) => <Text>{`At ${at}`}</Text> },
+        ]}
+      />,
+    );
+    expect(el.textContent).toContain("Beside day");
+    await press("Asked 0");
+    await press("Read the news");
+    const behind = el.querySelector("[data-hidden=true]");
+    expect(behind?.textContent).toContain("Asked 1");
+    expect(behind?.textContent).not.toContain("The sauna is open");
+    expect(el.textContent).not.toContain("Beside day");
+    expect(await back()).toBe(true);
+    expect(el.textContent).toContain("Asked 1");
+    expect(el.textContent).not.toContain("The sauna is open");
+    // A tab this app has not got opens nothing.
+    await press("To nowhere");
+    expect(el.textContent).toContain("Asked 1");
+    await press("To the van");
+    expect(el.textContent).toContain("At van_1");
+  });
+
+  it("a link that opened the app is followed once the person has signed in", async () => {
+    const { session } = fakeSession(false);
+    const app = (link: { tab: "day" | "stock"; at?: string } | null) => (
+      <AppShell
+        session={session}
+        onSignedOut={() => {}}
+        link={link}
+        tabs={[
+          { key: "day", label: "My day", render: () => <Text>2 visits today</Text> },
+          { key: "stock", label: "Van stock", render: ({ at }) => <Text>{`At ${at}`}</Text> },
+        ]}
+      />
+    );
+    // The phone tells the app the address a moment after it opens.
+    await draw(app(null));
+    await draw(app({ tab: "stock", at: "van_1" }));
+    await type("Email", "dale@example.com");
+    await press("Email me a code");
+    await type("The code we emailed you", "123456");
+    await press("Sign in");
+    expect(el.textContent).toContain("At van_1");
   });
 });

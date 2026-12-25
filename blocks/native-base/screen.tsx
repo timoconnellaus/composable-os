@@ -1,17 +1,33 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
 import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { TabHead } from "./tab-head.ts";
 import { theme } from "./theme.ts";
 
 /**
  * A screen: a title and its content, scrolling, inside the safe area. A tap on a button lands
  * while the keyboard is open (it does not only close the keyboard), so a form or a set's tick
- * takes one tap.
+ * takes one tap. At the top of a tab the title has what the app shell puts around it (TabHead).
  */
 export function Screen({ title, children }: { title?: string; children: ReactNode }) {
+  const head = useContext(TabHead);
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {title ? <Text style={styles.title}>{title}</Text> : null}
+        {title ? (
+          head.right ? (
+            <View style={styles.top}>
+              <Text style={[styles.title, styles.beside]} accessibilityRole="header">
+                {title}
+              </Text>
+              {head.right}
+            </View>
+          ) : (
+            <Text style={styles.title} accessibilityRole="header">
+              {title}
+            </Text>
+          )
+        ) : null}
+        {title && head.under ? <View style={styles.under}>{head.under}</View> : null}
         <View style={styles.body}>{children}</View>
       </ScrollView>
     </SafeAreaView>
@@ -32,5 +48,14 @@ const styles = StyleSheet.create({
     fontFamily: theme.font.headingFamily,
     marginBottom: theme.space.md,
   },
+  top: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.space.sm,
+    minHeight: 44,
+    marginBottom: theme.space.md,
+  },
+  beside: { flex: 1, minWidth: 0, marginBottom: 0 },
+  under: { marginBottom: theme.space.md },
   body: { gap: theme.space.md, flexGrow: 1 },
 });

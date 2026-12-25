@@ -8,6 +8,7 @@
 import { z } from "zod";
 import { isCountryCode } from "../fields/places.ts";
 import { defineOperation } from "../operation.ts";
+import { currentProduct } from "../product.ts";
 import { rowUserId } from "../users.ts";
 import { followOrganisation } from "./location.ts";
 
@@ -19,7 +20,9 @@ import {
   type GeneralSettings,
   isTimezone,
   loadGeneralSettings,
+  loadMemberAppMode,
   loadTimezone,
+  MEMBER_APP_SETTING,
   ORG_COUNTRY_SETTING,
   ORG_LOGO_SETTING,
   ORG_NAME_SETTING,
@@ -61,13 +64,20 @@ const generalSettings = z.object({
     .max(40)
     .refine((name) => !/claude/i.test(name), "The assistant is not called Claude")
     .describe('The in-app assistant\'s display name, shown in the UI (default "Assistant")'),
+  memberApp: z
+    .enum(["light", "dark"])
+    .nullable()
+    .describe(
+      "Whether the phone app the business's customers use is light or dark, or null: never chosen, " +
+        "so the app keeps the look it was built with",
+    ),
 });
 
 export const settingsGet = defineOperation({
   name: "settings.get",
   description:
     "Get the org's general settings: the base currency every currency field (deal values, " +
-    "budgets) is shown in, the organisation's name, logo, timezone and country, and the assistant's name. Read-only.",
+    "budgets) is shown in, the organisation's name, logo, timezone and country, the assistant's name and whether the customers' app is light or dark. Read-only.",
   input: z.object({}),
   output: generalSettings,
   permission: "records:read",
@@ -85,6 +95,7 @@ const SETTING_KEYS: Record<keyof GeneralSettings, string> = {
   timezone: ORG_TIMEZONE_SETTING,
   country: ORG_COUNTRY_SETTING,
   assistantName: ASSISTANT_NAME_SETTING,
+  memberApp: MEMBER_APP_SETTING,
 };
 
 export const settingsUpdate = defineOperation({
@@ -93,7 +104,8 @@ export const settingsUpdate = defineOperation({
     "Change the org's general settings (admins). baseCurrency is the ISO 4217 code currency " +
     "fields display in; changing it relabels amounts and does not convert them. orgName, logo " +
     "(a data: URL), timezone and country describe the organisation; assistantName renames the in-app " +
-    "assistant. AI models are chosen in Settings → AI, not here.",
+    "assistant. memberApp makes the customers' phone app light or dark: a phone shows it from the " +
+    "second time it opens the app after the change. AI models are chosen in Settings → AI, not here.",
   // Unknown keys are stripped, not rejected: older clients that still send the removed aiMode
   // (ADR 0167's amendment) keep working, and it is ignored.
   input: generalSettings.partial(),
@@ -173,4 +185,43 @@ export const settingsTimezone = defineOperation({
   },
 });
 
-export const settingsOperations = [settingsGet, settingsUpdate, settingsTimezone] as const;
+/**
+ * Whether the customers' phone app is light or dark, and nothing else (stage 141, ADR 2011): the app
+ * asks once its person has signed in and wears it from the next time it opens. `offered` is whether
+ * this kind of business has such an app: its product's setup chooses a look for it. Settings →
+ * General shows the choice then.
+ */
+export const settingsMemberApp = defineOperation({
+  name: "settings.memberApp",
+  description:
+    "Get whether the phone app the business's customers use is light or dark. mode is null when " +
+    "nobody chose, and the app then keeps the look it was built with. offered says whether this " +
+    "kind of business has such an app. Nothing else from the settings. Read-only.",
+  input: z.object({}).strict(),
+  output: z.object({
+    mode: z.enum(["light", "dark"]).nullable().describe("The look chosen; null when none was"),
+    offered: z.boolean().describe("Whether this kind of business has an app for its customers"),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["staff", "customer"],
+  // Reads one row of core_settings, which the visibility seam does not cover (ADR 0413).
+  hostInternal: true,
+  mcp: { idempotent: true },
+  async handler(_input, ctx) {
+    const offered = (currentProduct()?.setup ?? []).some(
+      (entry) =>
+        "settings" in entry &&
+        entry.settings.pack === "core" &&
+        Object.hasOwn(entry.settings.values, "memberApp"),
+    );
+    return { mode: await loadMemberAppMode(ctx.db), offered };
+  },
+});
+
+export const settingsOperations = [
+  settingsGet,
+  settingsUpdate,
+  settingsTimezone,
+  settingsMemberApp,
+] as const;

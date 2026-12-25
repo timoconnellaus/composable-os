@@ -165,6 +165,7 @@ export function Field({
         }}
         accessibilityLabel={fieldLabel(label, need, said)}
         placeholderTextColor={theme.color.muted}
+        keyboardAppearance={theme.dark ? "dark" : "light"}
         style={[styles.input, said ? styles.invalid : null]}
         // Opened by its link: the caret goes to it.
         autoFocus={extra !== undefined && opened}

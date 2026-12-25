@@ -81,6 +81,8 @@ describe("setup wizard", () => {
       timezone: "Europe/London",
       // Not set yet: the business's country is set in the wizard or Settings → General.
       country: null,
+      // Nobody has chosen the phone app's look (stage 141).
+      memberApp: null,
       baseCurrency: "GBP",
       assistantName: "Assistant",
     });
