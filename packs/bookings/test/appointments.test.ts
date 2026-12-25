@@ -142,7 +142,12 @@ describe("the appointment (manifest)", () => {
     const { service, appointment } = host().manifest.objects;
     expect(service?.public).toBeUndefined();
     expect(appointment?.public).toBeUndefined();
-    expect(appointment?.customer).toBeUndefined();
+    // Their own, and a child's, to read (stage 142): never a note, what it spent, or a change.
+    expect(appointment?.customer?.write).toEqual([]);
+    expect(appointment?.customer?.guardians).toEqual({});
+    for (const field of ["note", "holder", "cancelReason"]) {
+      expect(appointment?.customer?.read).not.toContain(field);
+    }
     const tools = host().manifest.tools;
     for (const name of [
       "bookAppointment",

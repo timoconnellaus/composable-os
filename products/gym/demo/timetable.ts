@@ -28,7 +28,6 @@ export const CLASS_TYPES = [
   { key: "kettlebells", name: "Kettlebell Conditioning", colour: "#ea580c" },
   { key: "open", name: "Open Gym", colour: "#64748b" },
   // For some ages only (stage 144): nobody older or younger is booked in without a "Book anyway".
-  { key: "movers", name: "Little Movers", colour: "#0891b2", ages: { from: 6, to: 12 } },
   { key: "barbell", name: "Barbell Basics", colour: "#b91c1c", ages: { from: 16, to: null } },
 ] as const;
 export type ClassTypeKey = (typeof CLASS_TYPES)[number]["key"];
@@ -150,19 +149,9 @@ export const SERIES: readonly SeriesPlan[] = [
 
 /**
  * The weekly classes with ages. The adults above have no date of birth on file, so none of them is
- * booked into these; the families (families.ts) are.
+ * booked into these; the people in ages.ts are.
  */
 export const AGED_SERIES: readonly SeriesPlan[] = [
-  {
-    key: "movers",
-    type: "movers",
-    days: [1, 3],
-    time: "16:00",
-    length: 45,
-    room: "studio",
-    coach: "ana",
-    places: 10,
-  },
   {
     key: "barbell",
     type: "barbell",

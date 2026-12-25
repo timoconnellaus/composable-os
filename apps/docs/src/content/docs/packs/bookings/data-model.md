@@ -1064,7 +1064,19 @@ One person's place in one class.
     "live": [
       "booked",
       "attended"
-    ]
+    ],
+    "zone": "class.timezone",
+    "who": "class.staffMember.name",
+    "says": {
+      "waiting": "waiting",
+      "pending": "to_pay",
+      "attended": "came",
+      "no_show": "missed",
+      "cancelled": "cancelled",
+      "late_cancelled": "cancelled",
+      "excused": "cancelled",
+      "cancelled_by_us": "called_off"
+    }
   }
 }
 ```
@@ -1081,7 +1093,7 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
 | Title field | `title` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `bookings` |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`ages`](/reference/behaviours/#ages) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`ages`](/reference/behaviours/#ages), [`signedIn`](/reference/behaviours/#signedin), [`customerVia`](/reference/behaviours/#customervia) |
 | Indexes | `active` |
 
 ### Fields
@@ -1130,6 +1142,25 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
     "from": "agesFrom",
     "to": "agesTo",
     "in": "agesIn"
+  },
+  "signedIn": {
+    "read": [
+      "title"
+    ],
+    "when": {
+      "field": "whoBooks",
+      "in": [
+        "members_visitors",
+        "members"
+      ]
+    }
+  },
+  "customerVia": {
+    "from": "bookings.appointment",
+    "field": "service",
+    "read": [
+      "title"
+    ]
   }
 }
 ```
@@ -1146,7 +1177,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 33 |
-| Behaviours | [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`byHand`](/reference/behaviours/#byhand), [`allowance`](/reference/behaviours/#allowance), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`states`](/reference/behaviours/#states) |
+| Behaviours | [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`byHand`](/reference/behaviours/#byhand), [`allowance`](/reference/behaviours/#allowance), [`agesOf`](/reference/behaviours/#agesof), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry), [`agreements`](/reference/behaviours/#agreements), [`states`](/reference/behaviours/#states) |
 | Indexes | `startsAt`; `staffMember, startsAt`; `person, startsAt`; `state, startsAt`; `service`; `endsAt` |
 
 ### Fields
@@ -1334,6 +1365,43 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
       "booked"
     ],
     "anyway": "anywayRules"
+  },
+  "customer": {
+    "field": "person",
+    "read": [
+      "person",
+      "service",
+      "staffMember",
+      "room",
+      "startsAt",
+      "endsAt",
+      "timezone",
+      "state"
+    ],
+    "write": [],
+    "guardians": {}
+  },
+  "calendarEntry": {
+    "starts": "startsAt",
+    "ends": "endsAt",
+    "title": "service.title",
+    "place": "room.name",
+    "live": [
+      "booked",
+      "attended"
+    ],
+    "zone": "timezone",
+    "who": "staffMember.name",
+    "says": {
+      "pending": "to_pay",
+      "unpaid": "to_pay",
+      "attended": "came",
+      "no_show": "missed",
+      "cancelled": "cancelled",
+      "late_cancelled": "cancelled",
+      "excused": "cancelled",
+      "cancelled_by_us": "called_off"
+    }
   },
   "agreements": {
     "point": "appointment",

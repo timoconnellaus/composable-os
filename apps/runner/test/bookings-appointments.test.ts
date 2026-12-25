@@ -10,6 +10,7 @@
 // hours (every service's step lands on them in any whole-hour zone).
 import {
   type ActingUser,
+  type CustomerPrincipal,
   type ExtensionHost,
   type InvocationContext,
   refreshSchemaRegistry,
@@ -906,8 +907,11 @@ describe("a one to one's ages (stage 144, ADR 2041)", () => {
   it("lets one client past for that day, never the next client or another day", async () => {
     const service = await newService({ title: unique("Lifting "), agesFrom: 16 });
     const coach = await newCoach([service]);
+    const principals = new Map<string, CustomerPrincipal>();
     const born = async (label: string, age: number) => {
-      const personId = await client(label);
+      const { principal } = await newCustomer(staff(), label);
+      const { personId } = principal;
+      principals.set(personId, principal);
       const birthDate = `${new Date().getUTCFullYear() - age - 1}-01-01`;
       await run("person.birthDate.set", { personId, birthDate }, staff());
       return personId;
@@ -924,6 +928,14 @@ describe("a one to one's ages (stage 144, ADR 2041)", () => {
     const made = await tool("bookAppointment", { ...input, anyway: { reason: "With a parent" } });
     const id = made.appointmentId as string;
     expect(await get(APPT, id)).toMatchObject({ anywayRules: ["ages"] });
+    // It is in the client's own calendar all the same (stage 142), and nothing there says why.
+    const calendar = await run<{ entries: { title: string }[] }>(
+      "me.calendar",
+      { from: iso(at(4)).slice(0, 10), until: iso(at(7)).slice(0, 10) },
+      { principal: principals.get(teen) as CustomerPrincipal, db, origin: { surface: "client" } },
+    );
+    expect(JSON.stringify(calendar)).toContain("Lifting");
+    expect(JSON.stringify(calendar)).not.toContain("With a parent");
     const change = (values: Record<string, unknown>) =>
       run("record.update", { object: APPT, id, values }, staff()).then(
         () => "changed",

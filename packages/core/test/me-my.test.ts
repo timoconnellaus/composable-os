@@ -63,6 +63,7 @@ const OPENED = [
   "me.birthday.get",
   "me.birthday.set",
   // Stage 62 step 1 (ADR 0890): the caller's own calendar link.
+  "me.calendar",
   "me.calendarFeed.revoke",
   "me.calendarFeed.rotate",
   "me.calendarFeed.status",
@@ -126,6 +127,7 @@ describe("what this step opens", () => {
           "me.birthDate.set",
           "me.birthday.get",
           "me.birthday.set",
+          "me.calendar",
           "me.calendarFeed.revoke",
           "me.calendarFeed.rotate",
           "me.calendarFeed.status",

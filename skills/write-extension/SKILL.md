@@ -487,15 +487,19 @@ extension declares it; it never implements it. Each behaviour the platform has i
   `LocatedSpec` and `AgreeSpec` in `packages/sdk/src/located.ts` and ADR 0911.
 - **`calendarEntry`** (shipped packs only) on an object with a `customer` whose records are a
   customer's appointments (a booking, a ticket): `calendarEntry: { starts, ends: "<datetime
-  paths>", title, place?: "<text paths>", live: [<states in which it shows>] }`. A path is a
+  paths>", title, place?, who?, zone?: "<text paths>", live: [<states in which it shows>], says?: {
+  <state>: "booked" | "waiting" | "to_pay" | "came" | "missed" | "cancelled" | "called_off" } }`. A path is a
   field, or up to two relations and a field (`klass.startsAt`, `klass.room.name`). Its first field
-  and the states field must be in `customer.read`. Further on, a `title` or `place` field must be
+  and the states field must be in `customer.read`. Further on, a `title`, `place` or `who` field must be
   one that object makes `public` or `signedIn` (never a class's own title, which may name a
-  member); a `starts` or `ends` field may also be, one relation away, its `customerVia` from this
+  member); a `starts`, `ends` or `zone` field may also be, one relation away, its `customerVia` from this
   object. The host then shows the records, read as the customer, in their private calendar feed
-  (and a live dependant's in their guardian's). Never put a name, note or price there that the
+  (and a live dependant's in their guardian's), and in their own list, `me.calendar`, which the app's
+  Calendar and My account draw. `says` is for that list: the word for each state, those outside `live`
+  included; a state with no word is in no list. A record's page in the app is a block of yours, given to
+  `native-calendar` as an opener by its kind (`bookings-native-calendar` is one). Never put a name, note or price there that the
   customer cannot already read. See `CalendarEntrySpec` in `packages/sdk/src/calendar-entry.ts`
-  and ADR 0891.
+  and ADRs 0891 and 2020.
 - **`intake`** when the public or customers send answers (a form, its submissions, a record a
   form may also make): `intake: { role: "form", questions: "<document field with
   QUESTIONS_SCHEMA, in publishable.content>", answeredBy: "<select: public, customers, links,
@@ -873,7 +877,7 @@ memberships: { label: "Memberships and passes", web: { block: "<id>-mine", expor
 "MyMemberships" }, native: { block: "<id>-native-mine", export: "MyMembershipsScreen" }, order:
 20, has: ["<id>.membership", "<id>.pass"] } }`. `web` is a web block of the same pack, `native` a
 native one (`<id>-native-<name>`), at least one of the two; `order` is 1 to 59 (the base sections
-come after); `has` names this pack's objects that declare a `customer`, never empty: the host lists
+come after, but for Calendar, which is first); `has` names this pack's objects that declare a `customer`, never empty: the host lists
 the section to a customer only when they, or a child linked to them where the object opens to
 guardians, hold one of those records (`me.portal`). Each block calls only customer or public
 operations (`cos ext check` reads its `block.json`), and its component renders with the pack's

@@ -273,14 +273,31 @@ export async function installShop(): Promise<void> {
           fields: {
             label: { type: "text", label: "Label" },
             person: { type: "relation", label: "Person", to: "person" },
+            startsAt: { type: "datetime", label: "Starts at" },
+            endsAt: { type: "datetime", label: "Ends at" },
+            state: {
+              type: "select",
+              label: "State",
+              options: [
+                { value: "held", label: "Held" },
+                { value: "over", label: "Over" },
+              ],
+            },
             staffNote: { type: "text", label: "Staff note" },
+          },
+          states: {
+            field: "state",
+            initial: "held",
+            moves: [{ from: "held", to: "over", by: ["staff"] }],
           },
           customer: {
             field: "person",
-            read: ["person", "label"],
+            read: ["person", "label", "startsAt", "endsAt", "state"],
             write: ["label"],
             guardians: {},
           },
+          // In me.calendar and the private feed (stages 62 and 142).
+          calendarEntry: { starts: "startsAt", ends: "endsAt", title: "label", live: ["held"] },
         },
         day: {
           label: "Day",
@@ -589,6 +606,8 @@ async function giveFamily(
     });
     await make(HOLDING, {
       label: `Holding${who}-${tag}`,
+      startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+      endsAt: new Date(Date.now() + 90_000_000).toISOString(),
       person: owner,
       staffNote: `HoldingStaff${who}-${tag}`,
     });

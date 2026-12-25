@@ -1744,6 +1744,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -1938,6 +1939,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -2101,6 +2103,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -3134,6 +3137,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -3279,6 +3283,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -3290,6 +3295,153 @@
         "my.get",
         "my.list"
       ]
+    },
+    {
+      "name": "me.calendar",
+      "description": "Everything booked for you and the children you act for, as a signed-in customer, in time order: classes, one to ones, event tickets and whatever else can be booked, with whose each is, when, where and how it stands. Past ones say whether you came. From one date to another, both included, at most 62 days. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "The first day, YYYY-MM-DD"
+          },
+          "until": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "The last day, included, YYYY-MM-DD"
+          }
+        },
+        "required": ["from", "until"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "description": "What it is a record of (bookings.booking, ticketing.ticket)"
+                },
+                "label": {
+                  "type": "string",
+                  "description": "What that is called (Booking, Ticket)"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "endsAt": {
+                  "type": "string"
+                },
+                "timeZone": {
+                  "type": "string",
+                  "description": "The time zone its times are read in"
+                },
+                "place": {
+                  "type": ["string", "null"]
+                },
+                "who": {
+                  "description": "Who runs it, where the pack says",
+                  "type": ["string", "null"]
+                },
+                "person": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "self": {
+                      "type": "boolean",
+                      "description": "Yours; otherwise a child's you act for"
+                    },
+                    "name": {
+                      "description": "The child's first name; null for yours",
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["id", "self", "name"],
+                  "additionalProperties": false
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "booked",
+                    "waiting",
+                    "to_pay",
+                    "came",
+                    "missed",
+                    "cancelled",
+                    "called_off"
+                  ],
+                  "description": "booked; waiting (on the waitlist); to_pay (held until paid); came; missed; cancelled (by you, shown once its time has passed); called_off (by the business)"
+                },
+                "section": {
+                  "description": "The section of your account it is under (me.portal)",
+                  "type": ["string", "null"]
+                }
+              },
+              "required": [
+                "kind",
+                "label",
+                "id",
+                "title",
+                "startsAt",
+                "endsAt",
+                "timeZone",
+                "place",
+                "who",
+                "person",
+                "state",
+                "section"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "more": {
+            "type": "boolean",
+            "description": "There were more than one answer holds: ask for fewer days"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "name"],
+              "additionalProperties": false
+            },
+            "description": "The children you act for, by first name"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The business's time zone"
+          }
+        },
+        "required": ["entries", "more", "children", "timeZone"],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "me.calendarFeed.revoke",
@@ -3320,6 +3472,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -3365,6 +3518,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -3477,6 +3631,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -3670,6 +3825,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -3926,6 +4082,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -4263,6 +4420,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -4318,6 +4476,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -4490,6 +4649,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -4551,6 +4711,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -4593,6 +4754,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -4643,6 +4805,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -4845,6 +5008,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -4886,6 +5050,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -4989,6 +5154,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -8290,6 +8456,42 @@
       "invalidates": []
     },
     {
+      "name": "settings.memberApp",
+      "description": "Get whether the phone app the business's customers use is light or dark. mode is null when nobody chose, and the app then keeps the look it was built with. offered says whether this kind of business has such an app. Nothing else from the settings. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["light", "dark"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The look chosen; null when none was"
+          },
+          "offered": {
+            "type": "boolean",
+            "description": "Whether this kind of business has an app for its customers"
+          }
+        },
+        "required": ["mode", "offered"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "settings.timezone",
       "description": "Get the organisation's time zone (IANA, e.g. Australia/Sydney), the zone its days and weeks are counted in, and whether one was chosen: an organisation that never chose one counts in UTC. Nothing else from the settings. Read-only.",
       "risk": "read",
@@ -10107,6 +10309,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -10324,6 +10527,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -10509,6 +10713,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -10928,6 +11133,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -11471,6 +11677,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -12359,6 +12566,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -12435,6 +12643,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -12629,6 +12838,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -12895,6 +13105,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -12977,6 +13188,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -13113,6 +13325,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -14007,6 +14220,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -14102,6 +14316,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -14198,6 +14413,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -14529,6 +14745,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -14620,6 +14837,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -14799,6 +15017,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -15077,6 +15296,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -15775,6 +15995,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",
@@ -16512,6 +16733,7 @@
         "me.attention",
         "me.birthDate.get",
         "me.birthday.get",
+        "me.calendar",
         "me.calendarFeed.status",
         "me.contact.choices",
         "me.documents.get",

@@ -796,6 +796,45 @@ export function isolationSuite(how: string, call: CallFn): void {
       expect(days.map((d) => d.id).sort()).toEqual([...(a.records[DAY] ?? [])].sort());
     });
 
+    it("me.calendar holds a customer's own entries and their live dependants', and nobody else's (stage 142)", async () => {
+      const now = new Date().toISOString();
+      await rawSql.run(
+        "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
+        HOLDING.split(".")[0] as string,
+        JSON.stringify({ id: HOLDING.split(".")[0], version: "1.0.0", tools: {} }),
+        admin.id,
+        now,
+        now,
+      );
+      const day = (days: number) =>
+        new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+      const input = { from: day(-2), until: day(5) };
+      for (const [mine, theirs] of [
+        [a, b],
+        [b, a],
+      ] as const) {
+        const outcome = await call("me.calendar", input, outside(mine.principal));
+        const { entries, children } = (
+          outcome as {
+            value: {
+              entries: { id: string; person: { id: string } }[];
+              children: { id: string }[];
+            };
+          }
+        ).value;
+        expect(entries.map((e) => e.id).sort()).toEqual([...(mine.records[HOLDING] ?? [])].sort());
+        expect(new Set(entries.map((e) => e.person.id))).toEqual(
+          new Set([mine.principal.personId, mine.dependants[0]]),
+        );
+        expect(children.map((c) => c.id)).toEqual(mine.dependants);
+        expect(leaks(JSON.stringify(outcome), input, theirs.secrets)).toEqual([]);
+        // Their own staff note is not theirs to read either.
+        expect(JSON.stringify(outcome)).not.toContain("HoldingStaff");
+      }
+      // Nobody but a customer has one.
+      expect(await call("me.calendar", input, outside(PUBLIC))).toMatchObject({ ok: false });
+    });
+
     it("a guardian makes a record for their child, never for anyone else's, and the host says who made it", async () => {
       const kid = a.dependants[0] as string;
       const made = await call(

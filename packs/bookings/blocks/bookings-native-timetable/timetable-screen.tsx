@@ -218,9 +218,12 @@ type Press = "book" | "join";
 type Who = { id: string; name: string } | null;
 
 export function TimetableScreen({
+  title = t("gym.app.titleClasses"),
   bookings,
   agreements,
 }: {
+  /** The screen's title, which an opened class's way back names. */
+  title?: string;
   bookings: Hooks;
   /** For what must be agreed to first, shown inline. Without it, the refusal is only named. */
   agreements?: TimetableAgreements;
@@ -687,7 +690,7 @@ export function TimetableScreen({
 
   if (!timetable.data)
     return (
-      <Screen title={t("gym.app.titleClasses")}>
+      <Screen title={title}>
         {timetable.error ? (
           <Text tone="danger" accessibilityRole="alert">
             We could not load the timetable.
@@ -701,7 +704,7 @@ export function TimetableScreen({
   // booked is never shown as one still to book.
   if (mine.isPending && !opened)
     return (
-      <Screen title={t("gym.app.titleClasses")}>
+      <Screen title={title}>
         {chooser}
         <Loading />
       </Screen>
@@ -748,7 +751,7 @@ export function TimetableScreen({
     <View style={{ flex: 1 }}>
       {opened ? (
         <ClassView
-          back={t("gym.bookings.classes")}
+          back={title}
           onBack={() => {
             setOpenId(null);
             clear();
@@ -767,7 +770,7 @@ export function TimetableScreen({
         />
       ) : (
         <ClassesView
-          title={t("gym.app.titleClasses")}
+          title={title}
           above={chooser}
           days={classDays(classes, mine.data?.bookings, (klass) => {
             setOpenId(klass.id);

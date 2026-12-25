@@ -357,6 +357,12 @@
       "hostInternal": true
     },
     {
+      "name": "me.calendar",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "me.calendarFeed.revoke",
       "audiences": ["customer"],
       "risk": "write",
@@ -727,6 +733,12 @@
       "name": "screen.select",
       "audiences": ["device"],
       "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "settings.memberApp",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
       "hostInternal": true
     },
     {
