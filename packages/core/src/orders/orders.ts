@@ -13,9 +13,10 @@
 //     only platform code passes `by: "host"`, and no operation takes the mover from its input.
 
 import { type CoreDatabase, type CoreOrderTable, flag } from "@composable-os/db";
+import type { AgeRule } from "@composable-os/sdk";
 import { formatMinor } from "@composable-os/sdk/display";
 import { type Kysely, type Selectable, sql } from "kysely";
-import { type AgeRule, enforceAgesPurchase } from "../ages/enforce.ts";
+import { enforceAgesPurchase } from "../ages/enforce.ts";
 import {
   enforcePurchase,
   type GuestAcceptance,

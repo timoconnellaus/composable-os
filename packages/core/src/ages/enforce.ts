@@ -17,12 +17,20 @@
 //   A visitor with no account has no record to keep one on: `signIn` says so, and they sign in.
 
 import type { CoreDatabase } from "@composable-os/db";
-import { type AgeRange, agePhrase, ageRange, ageWords, withinAges } from "@composable-os/sdk";
+import {
+  type AgeRange,
+  type AgeRule,
+  agePhrase,
+  ageRange,
+  ageWords,
+  withinAges,
+} from "@composable-os/sdk";
 import type { Kysely } from "kysely";
 import { ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import { assertPersonLetsPast } from "../records/anyway.ts";
 import { callerOf, type Mover } from "../records/transitions.ts";
 import { pathReader, UNREADABLE } from "../records/windows.ts";
 import { isTimezone, loadGeneralSettings } from "../settings.ts";
@@ -30,10 +38,6 @@ import { orgReader, visibleSource } from "../visibility/index.ts";
 import { ageInWords, ageOn } from "./dates.ts";
 import { loadAgeSettings } from "./settings.ts";
 import { birthDateOf, businessDayAt } from "./store.ts";
-
-/** What a person on the staff may let someone past: the refusals' own rules. */
-export const AGE_RULES = ["ages", "birth_date_needed"] as const;
-export type AgeRule = (typeof AGE_RULES)[number];
 
 type Db = Kysely<CoreDatabase>;
 
@@ -215,6 +219,10 @@ export async function enforceAgesEntry(
       object.claims?.confirmed.includes(state) === true);
   if (!counts(to)) return;
   const created = before === null;
+  const past = rulesIn(spec.anyway ? after[spec.anyway] : null);
+  // Who was let past, and by whom, is a person's word: checked whenever the record says so anew.
+  const had = rulesIn(spec.anyway ? before?.[spec.anyway] : null);
+  if ([...past].some((rule) => !had.has(rule))) assertPersonLetsPast(ctx);
   if (by === "host") {
     const paying = created && to === held;
     const promoted = !created && from !== null && from === waiting && to !== from;
@@ -251,7 +259,7 @@ export async function enforceAgesEntry(
     personId,
     title: textIn(title) ?? target.label,
     own: ageRange(youngest, oldest, unit),
-    past: rulesIn(spec.anyway ? after[spec.anyway] : null),
+    past,
     day: async () => {
       const at = spec.on ? textIn(await read(spec.on)) : ctx.now;
       if (at && /^\d{4}-\d{2}-\d{2}$/.test(at)) return at;

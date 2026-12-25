@@ -13,8 +13,8 @@
 // never on MCP, never a customer's. Nothing a person, an assistant or a pack sends reaches them
 // with another record than one the cron read as waiting.
 import type { CrmDb } from "@composable-os/db";
+import { AGE_RULES } from "@composable-os/sdk";
 import { z } from "zod";
-import { AGE_RULES } from "../ages/enforce.ts";
 import type { EventSink } from "../automations/types.ts";
 import {
   beforeCutoff,

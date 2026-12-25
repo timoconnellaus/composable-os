@@ -34,7 +34,7 @@ const fixture = (id: string) =>
         fields: {
           name: { type: "text", label: "Name", required: true },
           startsAt: { type: "datetime", label: "Starts at" },
-          zone: { type: "text", label: "Time zone" },
+          zone: { type: "timezone", label: "Time zone" },
           places: { type: "number", label: "Places" },
           ...ageFields(),
         },

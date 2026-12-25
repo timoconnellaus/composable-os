@@ -2,22 +2,24 @@
 // refuse them. One shape for every such rule: the call carries `anyway`, with a reason when they
 // give one; it is a person's act, never an AI's or an automation's; and what was let past is kept
 // where the thing itself is kept (a booking's own fields), and in the audit log with the call.
-import { z } from "zod";
+import type { Anyway } from "@composable-os/sdk";
 import { ForbiddenError } from "../errors.ts";
 import type { HandlerContext } from "../operation.ts";
 
-export const ANYWAY_REASON_MAX = 300;
+const personOnly = () =>
+  new ForbiddenError("Only a person on the staff may go ahead anyway", { rule: "anyway_person" });
 
-export const anywaySchema = z
-  .object({
-    reason: z.string().trim().max(ANYWAY_REASON_MAX).optional().describe("Why, in your words"),
-  })
-  .strict()
-  .describe(
-    "Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, " +
-      "after being shown the refusal; kept with the reason.",
-  );
-export type Anyway = z.infer<typeof anywaySchema>;
+/**
+ * Refuses a record that says someone was let past a rule unless a person on the staff said so: by
+ * their own call, or by one they made to the pack's tool. An assistant's, an automation's, a
+ * member's, and an assistant's that a person approved, are refused.
+ */
+export function assertPersonLetsPast(ctx: HandlerContext): void {
+  const person = ctx.extension
+    ? ctx.extension.tool?.calledBy?.actor === "human"
+    : ctx.actor === "human";
+  if (ctx.principal.kind !== "staff" || !person) throw personOnly();
+}
 
 /** The rules `anyway` lets past here: `rules` for a person on the staff, none when it is not given. */
 export function letPast<R extends string>(
@@ -27,9 +29,7 @@ export function letPast<R extends string>(
 ): readonly R[] {
   if (!anyway) return [];
   if (ctx.principal.kind !== "staff" || ctx.actor !== "human") {
-    throw new ForbiddenError("Only a person on the staff may go ahead anyway", {
-      rule: "anyway_person",
-    });
+    throw personOnly();
   }
   return rules;
 }

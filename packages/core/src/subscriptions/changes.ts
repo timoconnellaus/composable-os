@@ -26,8 +26,9 @@
 // `end_outcome`), written with an audit row: only a refusal closes a change; an unknown outcome
 // leaves it open for verified reads to decide, until it expires.
 import { type CoreDatabase, type CoreSubscriptionChangeTable, flag } from "@composable-os/db";
+import { AGE_RULES, type Anyway } from "@composable-os/sdk";
 import type { Kysely, Selectable } from "kysely";
-import { AGE_RULES, enforceAgesPurchase } from "../ages/enforce.ts";
+import { enforceAgesPurchase } from "../ages/enforce.ts";
 import { ConflictError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
@@ -36,7 +37,7 @@ import type { ProviderInvoice, ProviderSubscription } from "../orders/gateway.ts
 import { callSubscriptionGatekeeper, paymentsTarget } from "../orders/gateway.ts";
 import { grantFieldValue, readGrantItem } from "../orders/grants.ts";
 import { formatMoney, priceLines } from "../orders/orders.ts";
-import { type Anyway, letPast } from "../records/anyway.ts";
+import { letPast } from "../records/anyway.ts";
 import { callerOf } from "../records/transitions.ts";
 import { refuseWithoutBoth } from "./erase.ts";
 import type { SubscriptionRow } from "./events.ts";

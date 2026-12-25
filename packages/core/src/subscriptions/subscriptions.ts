@@ -7,7 +7,8 @@
 // portal for the card; what it grants follows the holder, who is the payer in 32a.
 
 import { flag } from "@composable-os/db";
-import { AGE_RULES, enforceAgesPurchase } from "../ages/enforce.ts";
+import { AGE_RULES, type Anyway } from "@composable-os/sdk";
+import { enforceAgesPurchase } from "../ages/enforce.ts";
 import { enforcePurchase, type GuestAcceptance, pointsOfObjects } from "../agreements/enforce.ts";
 import { ConfigError, ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -31,7 +32,7 @@ import {
 import { subscriptionSetup } from "../orders/subscription-setup.ts";
 import { taxCodeOf } from "../orders/tax.ts";
 import { holdsPermission, placedAs } from "../principals.ts";
-import { type Anyway, letPast } from "../records/anyway.ts";
+import { letPast } from "../records/anyway.ts";
 import { callerOf } from "../records/transitions.ts";
 import { coolingOffDaysNow, coolOffOpen } from "./cooling-off.ts";
 import { refuseWithoutBoth } from "./erase.ts";

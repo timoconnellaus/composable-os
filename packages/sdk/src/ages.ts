@@ -53,11 +53,9 @@ export interface AgesOfSpec {
   anyway?: string;
 }
 
-/** The rules a person on the staff may let someone past, and what a record says of each. */
-export const AGES_ANYWAY = [
-  { value: "ages", label: "Outside the ages" },
-  { value: "birth_date_needed", label: "No date of birth" },
-] as const;
+/** The two rules the host refuses with: outside the ages, or no date of birth held. */
+export const AGE_RULES = ["ages", "birth_date_needed"] as const;
+export type AgeRule = (typeof AGE_RULES)[number];
 
 const path = z.string().min(1).max(121);
 
@@ -218,8 +216,8 @@ export function checkObjectAges(
       contract(`${at}.on`, `"${declared.on}" must reach a date or a time`);
     }
   }
-  if (declared.zone !== undefined && reach(m, object, declared.zone)?.field.type !== "text") {
-    contract(`${at}.zone`, `"${declared.zone}" must reach a text field holding a time zone`);
+  if (declared.zone !== undefined && reach(m, object, declared.zone)?.field.type !== "timezone") {
+    contract(`${at}.zone`, `"${declared.zone}" must reach a time zone field`);
   }
   const states = object.states
     ? new Set([
@@ -236,10 +234,10 @@ export function checkObjectAges(
   if (declared.anyway !== undefined) {
     const field = own(object, declared.anyway);
     const values = field?.type === "multiSelect" ? (field.options ?? []).map((o) => o.value) : [];
-    if (!field?.readOnly || !AGES_ANYWAY.every((rule) => values.includes(rule.value))) {
+    if (!field?.readOnly || !AGE_RULES.every((rule) => values.includes(rule))) {
       contract(
         `${at}.anyway`,
-        `"${declared.anyway}" must be a read-only multi-select with ${AGES_ANYWAY.map((r) => r.value).join(" and ")}`,
+        `"${declared.anyway}" must be a read-only multi-select with ${AGE_RULES.join(" and ")}`,
       );
     }
   }

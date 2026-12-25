@@ -543,6 +543,7 @@ describe("bookings pack (test host)", () => {
         title: "Strength",
         classType: "ct_1",
         stream: null,
+        ages: null,
         startsAt: CLASS.startsAt,
         endsAt: CLASS.endsAt,
         timeZone: "Australia/Sydney",

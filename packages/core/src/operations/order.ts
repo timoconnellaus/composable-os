@@ -39,8 +39,9 @@
 // and changes the order for a caller outside the org, so they keep the database. They touch only
 // the order they made or the one the caller proved is theirs (their own Person through the seam,
 // or the order's token), and answer only with what a customer may read of an order.
+
+import { AGE_RULES, anywaySchema } from "@composable-os/sdk";
 import { z } from "zod";
-import { AGE_RULES } from "../ages/enforce.ts";
 import { isMinor, personFacts } from "../agreements/due.ts";
 import { enforcePurchase, guestAcceptancesSchema, pointsOfObjects } from "../agreements/enforce.ts";
 import { sameEmailPeople } from "../customers/accounts.ts";
@@ -123,7 +124,7 @@ import {
 } from "../orders/staff-discounts.ts";
 import { taxCodeOf } from "../orders/tax.ts";
 import { placedAs } from "../principals.ts";
-import { anywaySchema, letPast } from "../records/anyway.ts";
+import { letPast } from "../records/anyway.ts";
 import { callerMover } from "../records/lifecycle.ts";
 import { callerOf } from "../records/transitions.ts";
 import { readStockNumbersOf } from "../stock/index.ts";
