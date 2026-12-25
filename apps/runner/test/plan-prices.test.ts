@@ -4,187 +4,34 @@
 // What each price comes to, who may buy it and the payment day are tested in
 // packages/core/test/plan-prices.test.ts; here, that the two ends agree about them.
 
-import {
-  type ActingUser,
-  type CustomerPrincipal,
-  type ExtensionHost,
-  type InvocationContext,
-  type OutsideInvocationContext,
-  paymentsTarget,
-  refreshSchemaRegistry,
-  runOwingDue,
-  runPlanPriceSweep,
-  stepPretendSubscription,
-} from "@composable-os/core";
-import { env } from "@composable-os/db/testing/env";
+import { paymentsTarget, runOwingDue, stepPretendSubscription } from "@composable-os/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { integrationRuntime } from "../src/integrations/runtime.ts";
-import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
-import { executionContext } from "./execution-context.ts";
-import { createAdmin, db, host, newCustomer, run, unique } from "./helpers.ts";
+import { db, newCustomer, run, unique } from "./helpers.ts";
 import { waitDelivered } from "./jobs.ts";
-import { filesByName, packFiles } from "./pack-files.ts";
-
-const files: Record<string, Record<string, string>> = {
-  memberships: packFiles("memberships"),
-  bookings: filesByName(
-    import.meta.glob<string>("../../../packs/memberships/test/fixtures/bookings/*.ts", {
-      query: "?raw",
-      import: "default",
-      eager: true,
-    }),
-  ),
-};
-const OURS = new Set(Object.keys(files));
-
-const shippedHost: ExtensionHost = {
-  ...host,
-  shipped: async () => [
-    ...(await host.shipped()).filter((s) => !OURS.has(s.id)),
-    { id: "memberships", version: "0.1.0" },
-    { id: "bookings", version: "0.0.1" },
-  ],
-  commitShipped: (id) =>
-    OURS.has(id)
-      ? host.commit({
-          id,
-          files: files[id] as Record<string, string>,
-          message: `Shipped ${id}`,
-          author: { name: "Composable OS", email: "release@composableos.dev" },
-        })
-      : host.commitShipped(id),
-};
-
-const integrations = integrationRuntime(env);
-const runner = new Runner(executionContext(), env as unknown as Env);
-const RETURN = "https://gym.test/account";
-const PLAN = "memberships.plan";
-const DAY = 86_400_000;
-const WAIT = { timeout: 20_000 };
-
-let admin: ActingUser;
-const staff = (): InvocationContext => ({
-  actor: "human",
-  user: admin,
-  origin: { surface: "ui" },
-  db,
+import {
+  DAY,
+  daysOf,
+  guest,
+  holdings,
   integrations,
-  extensionHost: shippedHost,
-});
-const outside = (principal: OutsideInvocationContext["principal"]): OutsideInvocationContext => ({
-  principal,
-  db,
-  integrations,
-  extensionHost: shippedHost,
-});
-const guest = outside({ kind: "public" });
+  join,
+  openBusiness,
+  orders,
+  outside,
+  PLAN,
+  type PlanShown,
+  pay,
+  RETURN,
+  renew,
+  savePlan,
+  staff,
+  subscription,
+  WAIT,
+} from "./plans-on-sale.ts";
 
-interface PlanShown {
-  id: string;
-  prices: { id: string; amount: number; next: { amount: number } | null }[];
-}
-/** A plan saved and put on sale as the plan editor does, and its prices' ids in order. */
-async function savePlan(title: string, prices: Record<string, unknown>[]) {
-  return run<{ planId: string; priceIds: string[] }>(
-    "x.memberships.savePlan",
-    { title: unique(title), status: "on_sale", prices },
-    staff(),
-  );
-}
-
-async function pay(url: string) {
-  const paid = await runner.gatekeeperFetch(
-    "payments",
-    new Request(url, {
-      method: "POST",
-      body: new URLSearchParams({ outcome: "pay" }),
-      redirect: "manual",
-    }),
-  );
-  expect(paid.status).toBe(303);
-}
-
-const subscription = (id: string) =>
-  rawSql.first<Record<string, unknown>>("SELECT * FROM core_subscription WHERE id = ?", id);
-
-const orders = (id: string) =>
-  rawSql.all<{ total: number; period_flag: string | null; period_start: string }>(
-    "SELECT total, period_flag, period_start FROM core_order WHERE subscription_id = ? ORDER BY period_start, created_at",
-    id,
-  );
-
-/** A member who joined `plan` at `price` and paid on the provider's page. */
-async function join(label: string, plan: string, priceId: string) {
-  const member = (await newCustomer(staff(), label)).principal;
-  const started = await run<{ subscriptionId: string; url: string }>(
-    "subscription.start",
-    { plan: { object: PLAN, id: plan }, priceId, returnUrl: RETURN },
-    outside(member),
-  );
-  await pay(started.url);
-  await waitDelivered(
-    async () => expect(await orders(started.subscriptionId)).toHaveLength(1),
-    WAIT,
-  );
-  return { member, id: started.subscriptionId };
-}
-
-/** `count` periods end and the next is charged, with the host's minute step before each. */
-async function renew(id: string, count: number) {
-  for (let n = 0; n < count; n += 1) {
-    const before = (await orders(id)).length;
-    await runPlanPriceSweep(db, { integrations });
-    const ref = (await subscription(id))?.provider_ref as string;
-    expect(
-      await stepPretendSubscription(integrations, await paymentsTarget(db.query), ref, "renew"),
-    ).toBe(true);
-    await waitDelivered(async () => expect(await orders(id)).toHaveLength(before + 1), WAIT);
-  }
-}
-
-/** Days from the first period's start to each one's. */
-const daysOf = (all: { period_start: string }[]) =>
-  all.map((o) =>
-    Math.round((Date.parse(o.period_start) - Date.parse(all[0]?.period_start ?? "")) / DAY),
-  );
-
-const holdings = async (member: CustomerPrincipal) =>
-  (
-    await run<{ holdings: { kind: string; until: string | null; live: boolean }[] }>(
-      "x.memberships.mine",
-      {},
-      outside(member),
-    )
-  ).holdings;
-
-beforeAll(async () => {
-  admin = await createAdmin();
-  await setPreset("balanced");
-  await refreshSchemaRegistry(db.query);
-  for (const id of ["bookings", "memberships"]) {
-    await run("extension.install", { id, shipped: true }, staff());
-  }
-  await refreshSchemaRegistry(db.query);
-  await run(
-    "order.settings.update",
-    { currency: "AUD", returnOrigins: ["https://gym.test"] },
-    staff(),
-  );
-  await run("integration.setVendor", { vendor: "payments", enabled: true }, staff());
-  const payments = await run<{ connection: { id: string } }>(
-    "connection.create",
-    { vendor: "payments", scope: "org" },
-    staff(),
-  );
-  await run(
-    "connection.bindResource",
-    { id: payments.connection.id, url: "payments://merchant/fake" },
-    staff(),
-  );
-});
-
+beforeAll(openBusiness);
 afterAll(async () => {
   await setPreset("balanced");
 });
