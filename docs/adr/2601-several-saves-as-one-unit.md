@@ -42,7 +42,8 @@ runs beside it, so nothing has to be held open across a network.
    approval has a risk class that sends the whole tool for approval, as today.
 7. **Audit.** The rows of calls that succeeded commit with the unit. When it fails, those rows go
    with it, and the refusal or failure that ended it is written afterwards in a transaction of its
-   own, so a refused attempt is always recorded. Run history shows the calls that were undone as
+   own, so a refused attempt is always recorded. So is a read that is audited (restricted text): the
+   pack has read it, whatever became of the unit. Run history shows the calls that were undone as
    undone.
 8. **What others hear waits for the commit.** Live updates, events and follow-on work of the calls
    in a unit are sent once, after it commits, and not at all if it does not.

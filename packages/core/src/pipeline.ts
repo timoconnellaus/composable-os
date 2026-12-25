@@ -1115,16 +1115,21 @@ async function invokeOnce<O extends AnyOperation>(
     : op.auditSummary && !deferred
       ? op.auditSummary(output, input)
       : defaultSummary(output, changes);
+  // What was read stays read when an open unit is undone (ADR 2601), so its row does not go with it.
+  const auditRows = (...rows: (Compilable | CompiledQuery)[]) => {
+    if (op.risk === "read" && ctx.db.unit) ctx.db.unit.apart(rows);
+    else statements.push(...rows);
+  };
   if (readAudit.summary) {
     // A read of restricted text: its own row, a person's included, naming ids only.
-    statements.push(
+    auditRows(
       auditInsert(ctx.db, { ...base, gate: decision, outcome: "ok", result: readAudit.summary }),
     );
   } else if (audited && op.risk === "read" && !op.auditReads) {
     // A successful non-human read: counted, not audited row by row (ADR 0090).
     if (!ctx.simulate) await countRead(op, ctx, now, false);
   } else if (audited) {
-    statements.push(
+    auditRows(
       auditInsert(ctx.db, { ...base, gate: decision, outcome: "ok", result: summary ?? null }),
       ...auditChangeInserts(ctx.db, auditId, now, changeRows),
     );
