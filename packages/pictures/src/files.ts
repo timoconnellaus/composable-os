@@ -6,7 +6,7 @@ import type { PictureFiles } from "./index.ts";
 
 export function sourcePictureFiles(): PictureFiles {
   return {
-    worker: fileURLToPath(new URL("./worker.ts", import.meta.url)),
+    worker: fileURLToPath(new URL("./worker.ts", import.meta.url).href),
     wasm: createRequire(import.meta.url).resolve("@imagemagick/magick-wasm/magick.wasm"),
   };
 }

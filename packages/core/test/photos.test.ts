@@ -5,6 +5,7 @@
 // a program dressed as a picture is refused. And the limits, the children's switch, taking down,
 // deleting, the purge, a merge and an erase.
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { createPictureMaker } from "@composable-os/pictures";
 import { sourcePictureFiles } from "@composable-os/pictures/files";
 import { validateManifest } from "@composable-os/sdk";
@@ -60,7 +61,11 @@ const drain = () =>
   } as never);
 
 const fixture = async (name: string) =>
-  new Uint8Array(await readFile(new URL(`../../pictures/test/fixtures/${name}`, import.meta.url)));
+  new Uint8Array(
+    await readFile(
+      fileURLToPath(new URL(`../../pictures/test/fixtures/${name}`, import.meta.url).href),
+    ),
+  );
 const text = (s: string) => new TextEncoder().encode(s);
 const latin = (bytes: Uint8Array) => new TextDecoder("latin1").decode(bytes);
 const PDF = text("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< >>\n%%EOF\n");
@@ -600,8 +605,9 @@ describe("limits", () => {
       ),
     );
     expect(both.filter((answer) => answer.ok).length).toBe(1);
-    const refused = both.find((answer) => !answer.ok) as { error: { message: string } };
-    expect(refused.error.message).toBe("You've added 30 photos today. You can add more tomorrow.");
+    expect(both.find((answer) => !answer.ok)).toMatchObject({
+      error: { message: "You've added 30 photos today. You can add more tomorrow." },
+    });
     const tomorrow = () => new Date(NOW + 86_400_000);
     expect(
       (
