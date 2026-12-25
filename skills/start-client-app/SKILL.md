@@ -142,6 +142,13 @@ extensions, `product.ts`). Step 8 and "The check" are the Cloudflare path's.
    The Account tab (`src/account.tsx`) is My account's native shell, which `cos create
    --with-mobile` copied into `src/blocks/` with its sections (`blocks.lock.json` records them):
    after adding a pack to `product.ts`, run `pnpm cos add native-account` to copy its section.
+   The app stands on the shared shell (`native-app`'s `AppShell`): `src/tabs.tsx` holds its tabs,
+   Home and Account to start with. In a gym (Bookings, Programs and Content in `product.ts`),
+   `pnpm cos add bookings-native-member-app` copies the member's five tabs and writes `src/tabs.tsx`
+   for them, unless you have changed that file. A link into the app is `<scheme>://<tab>/<id>`
+   (`src/link.ts`), such as `<scheme>://calendar/<booking id>`. With a product's `theme`,
+   `mobile.app.mode` (`"light"` or `"dark"`) is the look the app is built with; an admin's choice in
+   Settings, General takes over from it (ADR 2011).
    - **The app's identity in the stores** (stage 63) is `mobile.app` in `product.ts`: its name,
      `version`, store `ids` (iOS bundle id, Android package; never changed once published), `icon`
      (1024 by 1024, opaque), `splash`, three `colours` (the text readable on the background),

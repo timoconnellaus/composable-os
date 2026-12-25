@@ -4,7 +4,7 @@
   // src/blocks/; here src/blocks/<block>/ is read from the repository's blocks/ (rootDirs), as the
   // packs' block tsconfigs do. src/blocks/account-sections.gen.ts is the template's own.
   // src/tabs.members.tsx needs a client generated with the packs it names: it is type-checked in a
-  // created repo (packages/create-composable-os/test/app-tabs.test.ts).
+  // created repo (packages/create-composable-os/test/app.test.ts).
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "rootDirs": ["./src", "../../../.."],

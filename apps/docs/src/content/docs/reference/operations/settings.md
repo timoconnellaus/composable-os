@@ -8,7 +8,7 @@ editUrl: false
 
 ## settings.get
 
-Get the org's general settings: the base currency every currency field (deal values, budgets) is shown in, the organisation's name, logo, timezone and country, and the assistant's name. Read-only.
+Get the org's general settings: the base currency every currency field (deal values, budgets) is shown in, the organisation's name, logo, timezone and country, the assistant's name and whether the customers' app is light or dark. Read-only.
 
 |  |  |
 | --- | --- |
@@ -30,6 +30,29 @@ No fields.
 | `timezone` | string | yes | max length 64 | IANA timezone the organisation works in, e.g. Europe/London |
 | `country` | string or null | yes |   | The country the business is in, as its ISO 3166-1 alpha-2 code (e.g. AU), or null. A new record's country fields (an event's country for tax) start with it. |
 | `assistantName` | string | yes | min length 1, max length 40 | The in-app assistant's display name, shown in the UI (default "Assistant") |
+| `memberApp` | `"light"`, `"dark"` or null | yes |   | Whether the phone app the business's customers use is light or dark, or null: never chosen, so the app keeps the look it was built with |
+
+## settings.memberApp
+
+Get whether the phone app the business's customers use is light or dark. mode is null when nobody chose, and the app then keeps the look it was built with. offered says whether this kind of business has such an app. Nothing else from the settings. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Also | host-internal (`hostInternal`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `mode` | `"light"`, `"dark"` or null | yes |   | The look chosen; null when none was |
+| `offered` | boolean | yes |   | Whether this kind of business has an app for its customers |
 
 ## settings.timezone
 
@@ -55,7 +78,7 @@ No fields.
 
 ## settings.update
 
-Change the org's general settings (admins). baseCurrency is the ISO 4217 code currency fields display in; changing it relabels amounts and does not convert them. orgName, logo (a data: URL), timezone and country describe the organisation; assistantName renames the in-app assistant. AI models are chosen in Settings → AI, not here.
+Change the org's general settings (admins). baseCurrency is the ISO 4217 code currency fields display in; changing it relabels amounts and does not convert them. orgName, logo (a data: URL), timezone and country describe the organisation; assistantName renames the in-app assistant. memberApp makes the customers' phone app light or dark: a phone shows it from the second time it opens the app after the change. AI models are chosen in Settings → AI, not here.
 
 |  |  |
 | --- | --- |
@@ -73,6 +96,7 @@ Change the org's general settings (admins). baseCurrency is the ISO 4217 code cu
 | `timezone` | string |   | max length 64 | IANA timezone the organisation works in, e.g. Europe/London |
 | `country` | string or null |   |   | The country the business is in, as its ISO 3166-1 alpha-2 code (e.g. AU), or null. A new record's country fields (an event's country for tax) start with it. |
 | `assistantName` | string |   | min length 1, max length 40 | The in-app assistant's display name, shown in the UI (default "Assistant") |
+| `memberApp` | `"light"`, `"dark"` or null |   |   | Whether the phone app the business's customers use is light or dark, or null: never chosen, so the app keeps the look it was built with |
 
 ### Output
 
@@ -84,3 +108,4 @@ Change the org's general settings (admins). baseCurrency is the ISO 4217 code cu
 | `timezone` | string | yes | max length 64 | IANA timezone the organisation works in, e.g. Europe/London |
 | `country` | string or null | yes |   | The country the business is in, as its ISO 3166-1 alpha-2 code (e.g. AU), or null. A new record's country fields (an event's country for tax) start with it. |
 | `assistantName` | string | yes | min length 1, max length 40 | The in-app assistant's display name, shown in the UI (default "Assistant") |
+| `memberApp` | `"light"`, `"dark"` or null | yes |   | Whether the phone app the business's customers use is light or dark, or null: never chosen, so the app keeps the look it was built with |

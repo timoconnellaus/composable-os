@@ -178,6 +178,8 @@ describe("default closed (criterion 1)", () => {
       "quote.decline",
       // Stage 35 step 8 (ADR 1640): the quote read by its link, without an account.
       "quote.view",
+      // Stage 141 (ADR 0402, amended 2026-12-25): whether the business's phone app is light or dark.
+      "settings.memberApp",
       // Stage 100 (ADR 0402, amended 2026-12-22): the organisation's time zone alone, its day.
       "settings.timezone",
       // Stage 37 step 1 (ADR 0680): whether a thing in stock can be bought, by its `show`.
@@ -640,6 +642,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // A picture of the library for a slide (issue #851), read org-wide as media.serve reads it.
       "screen.picture",
       "screen.select",
+      // Stage 141 (ADR 2011): one row of core_settings, the phone app's look, and what is offered.
+      "settings.memberApp",
       // Stage 100 (ADR 0402, amended 2026-12-22): one row of core_settings, the time zone.
       "settings.timezone",
       // Stage 49 step 4 (ADR 0763): free times read open hours, time off and the time and room

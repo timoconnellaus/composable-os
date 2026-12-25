@@ -207,6 +207,9 @@ Stage 31a's steps 3 to 9, as the code has them:
   block): the code from the host's `me.code`, asked for again as it changes, with the next class
   today, and the 4-digit PIN for the tablet at the door, set with `me.pin.set`; the same code on
   the gym's website (the `bookings-check-in-code` block), its QR drawn by the site;
+- the member's phone app with its five tabs (stage 141, the `bookings-native-member-app` block):
+  Home (the next booking, then the news), Book (the timetable), Calendar (the member's bookings),
+  Training and Account. The app fills Training, the news and whatever other packs add, by slots;
 - today's classes on a wall screen (stage 83's step 5): the `bookings.classes` view, read from
   the booking system's timetable as last loaded from its file, with each class's times, name and
   coach's first name.

@@ -3,7 +3,7 @@
 Read first: [`AGENTS.md`](../../AGENTS.md), [`skills/product-gym/SKILL.md`](../../skills/product-gym/SKILL.md),
 ADR [1790](../adr/1790-one-phone-app-shell-a-product-gives-its-tabs.md) (the phone app's shell), ADR
 [2010](../adr/2010-five-tabs-and-the-parts-packs-put-on-them.md) (this stage's shape), ADR
-[1041](../adr/1041-a-clients-brand-and-the-pages-it-hosts-for-buyers.md) (a client's brand); the
+[2011](../adr/2011-light-or-dark-is-the-gyms-choice.md) (light or dark); the
 drawings in [`.kim/mockups/gym/five-tabs/`](../../.kim/mockups/gym/five-tabs/); code:
 `blocks/native-app/app-shell.tsx`, `blocks/native-base/`,
 `packs/bookings/blocks/bookings-native-member-app/`.
@@ -90,8 +90,12 @@ notifications. No migration.
 
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-i05t0r` — The five tabs and their slots
+- **Step 1** — built — PR #1296 — The five tabs and their slots: the shell opens on Home, a pack adds
+  a part to a tab (ADR 2010), and Content gains the `content-native-news` block
 
-- **Step 2** — not built — needs: step 1 — Light or dark
+- **Step 2** — built — PR #1296 — Light or dark: the setting, `settings.memberApp` and the app wearing
+  it (ADR 2011). No migration. Left: seeing the status bar, the keyboard and the look kept between
+  openings on a real phone
 
-- **Step 3** — not built — needs: step 1 — The template
+- **Step 3** — built — PR #1296 — The template: a new client app starts on the shared shell, and
+  `cos add bookings-native-member-app` writes a gym's five tabs

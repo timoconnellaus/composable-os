@@ -2821,7 +2821,9 @@ The organisation's own zone (`org_timezone`, UTC when none was chosen) is read a
 `settings.timezone` (`{ timezone, chosen }`), open to every staff account, a pack role's included,
 and to customers ([ADR 0402](adr/0402-staff-and-customers.md), amended 2026-12-22): the business's
 day for whoever asks (the Programs pack's tools count "today" in it for staff, coaches, members and
-the wall screens). `settings.get` stays staff only.
+the wall screens). `settings.get` stays staff only. `settings.memberApp` (`{ mode, offered }`) is
+the other setting customers read: whether the member's phone app is light or dark
+([ADR 2011](adr/2011-light-or-dark-is-the-gyms-choice.md)).
 A `country` field type and the checked `region` and `postcode` formats of a text field
 ([ADR 0023, note of 2026-12-01](adr/0023-extension-contract.md)): codes and formats are checked in
 the host (`packages/core/src/fields/places.ts`), the business's country fills an empty country on
