@@ -50,5 +50,6 @@ host keeps about a phone.
 - An app takes alerts only when `product.ts` says so (`mobile.app.alerts`), because the iPhone app's id
   needs the ability switched on at Apple and the Android app needs Google's file. An app already in a
   store needs a new build.
-- Migration 2280 adds a table, a column and a wider check. It cannot be taken back once released.
+- Migration 2280 adds a table and a column and widens two checks. It is marked breaking: once
+  released, a rollback does not cross it.
 - Not tried on a real phone. That waits for a business with its own keys.

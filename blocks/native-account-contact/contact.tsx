@@ -5,6 +5,7 @@
 // payment's email is always sent and shows as such; a child is never asked about news and offers.
 // `alerts`, given while the business's alerts are off on this phone, says so with the way to turn
 // them on: here, or in the phone's settings once its owner has said no.
+// Mock-up: .kim/mockups/gym/phone-alerts/ (Account, Messages).
 import {
   type AccountHooks,
   accountErrorWords,

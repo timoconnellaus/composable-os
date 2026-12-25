@@ -2,6 +2,7 @@
 // whether it also reaches you by email, Slack DM or on your phone (in-app is always on), and the daily digest in
 // the app (on by default) and by email (ADR 0206). A change saves at once. Channels an admin has
 // not set up yet are shown but disabled. Admins also get links to the org's delivery settings and Slack channel routes.
+// Mock-up of the Phone column: .kim/mockups/gym/phone-alerts/.
 import type { CoreOutput } from "@composable-os/core";
 import {
   Card,

@@ -3,6 +3,7 @@
 // (app, email, text) and what it emailed in the last week; quiet hours; the business's own site, the
 // only place they link to; and the log of what went out on its own and what was held for a person.
 // Changing any of it is a human admin's only (routineMail.settings.update).
+// Mock-up: .kim/mockups/gym/phone-alerts/ (Settings, Messages).
 import { say } from "@composable-os/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
@@ -14,7 +15,7 @@ import {
   CardTitle,
 } from "@composable-os/ui/components/card";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Switch } from "@composable-os/ui/components/switch";
@@ -257,24 +258,18 @@ function QuietHoursCard() {
         {!quiet ? (
           <Skeleton className="h-10" />
         ) : (
-          <form
+          <Form
             onSubmit={onSubmit}
             className="flex flex-wrap items-end gap-2"
             key={`${quiet.start} ${quiet.end}`}
           >
-            <Field className="grid w-36 gap-2">
+            <Field need="required" missing="Add a time" className="grid w-36 gap-2">
               <FieldLabel htmlFor="quiet-start">From</FieldLabel>
-              <Input
-                id="quiet-start"
-                name="start"
-                type="time"
-                required
-                defaultValue={quiet.start}
-              />
+              <Input id="quiet-start" name="start" type="time" defaultValue={quiet.start} />
             </Field>
-            <Field className="grid w-36 gap-2">
+            <Field need="required" missing="Add a time" className="grid w-36 gap-2">
               <FieldLabel htmlFor="quiet-end">To</FieldLabel>
-              <Input id="quiet-end" name="end" type="time" required defaultValue={quiet.end} />
+              <Input id="quiet-end" name="end" type="time" defaultValue={quiet.end} />
             </Field>
             <Button type="submit" variant="outline" disabled={update.isPending}>
               {update.isPending ? "Saving…" : "Save"}
@@ -284,7 +279,7 @@ function QuietHoursCard() {
                 In {zone.replaceAll("_", " ")} time.
               </p>
             )}
-          </form>
+          </Form>
         )}
       </CardContent>
     </Card>

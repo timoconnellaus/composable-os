@@ -2807,10 +2807,18 @@ news) they may stop. Text and push of any kind can be turned off (ADR 0670).
 A routine message kind whose texts and pushes may go during quiet hours, only when waiting would
 make them late: its moment (`until`) comes before quiet hours end (ADR 0676).
 
+### Alert
+
+A push notification on the business's own app: a routine message's push, or a staff notice its reader
+chose for their phone. In code and records it is a push; people read "app alert" or "app notification".
+It goes to every phone the person is signed in on, once each (ADR 2080).
+_Avoid_: push (to people), notification (for a member's; a staff notice is in the app)
+
 ### Quiet hours
 
 When texts and pushes wait: one business-wide window (9pm to 7am unless an admin chose), in the
-time zone a human admin set for it; emails always go at once. A waiting one whose moment passed when they end is
+time zone a human admin set for it; emails always go at once, and so does an urgent push (a class
+cancelled, a place that came free: ADR 2082). A waiting one whose moment passed when they end is
 dropped, `expired` (ADR 0676).
 _Avoid_: do not disturb
 

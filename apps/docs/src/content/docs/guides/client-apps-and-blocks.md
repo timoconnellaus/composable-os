@@ -118,6 +118,24 @@ news and offers need a yes and never go to a child. The template web app's `/sto
 header point: it shows one button and posts the host's token to the public `contact.stop`, which
 can only turn that one kind off ([ADR 0675](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0675-consent-to-be-contacted.md)).
 
+## Alerts on the phone
+
+The template mobile app takes the business's alerts when `product.ts` has `mobile.app.alerts`
+([ADR 2080](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2080-alerts-to-the-businesss-own-app.md)). `src/alerts.ts` holds the rules and
+`src/phone.ts` the phone's own parts (`expo-notifications`):
+
+- The phone's question comes after its person first books or joins a waiting list, never as the app
+  opens. A booking operation answers `result: "booked"` or `"waiting"`, which is what the app looks for.
+- The phone remembers a no. Contact preferences then says that notifications are off on this phone, with
+  a button to the phone's settings (`native-account-contact`'s `alerts`).
+- Pressing an alert opens the record it is about, also when the app was closed. `TAB_OF` in
+  `src/alerts.ts` names the tab for each kind of record: add your own packs' there.
+- Signing out stops them on that phone.
+
+An app made before this copies `src/alerts.ts`, `src/phone.ts` and their use in `App.tsx`,
+`src/link.ts` and `src/account.tsx` from the template, adds `expo-notifications`, and needs a new build.
+What a business sends, and when, is in Settings, Messages.
+
 ## Staff screens
 
 A shipped pack may declare staff screens: web blocks the product's admin builds in and shows to
