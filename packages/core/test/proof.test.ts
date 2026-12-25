@@ -84,6 +84,14 @@ describe("checking a card", () => {
     const ana = await createBuyer(admin, unique("ana"));
     const { id } = await send(ana);
     expect((await listOf(ana))?.state).toBe("waiting");
+    // Whoever checks them is told: the admin, and not staff who may not.
+    const told = (user: ActingUser) =>
+      rawSql.all<{ title: string }>(
+        "SELECT title FROM core_notifications WHERE user_id = ? AND title = 'Student: a card to check'",
+        user.id,
+      );
+    expect(await told(admin)).toHaveLength(1);
+    expect(await told(member)).toHaveLength(0);
     const yes = { yes: true };
     expect((await refusal(decide(id, yes, staff(member)))).code).toBe("forbidden");
     for (const actor of ["assistant", "mcp", "automation"] as const) {
@@ -182,7 +190,11 @@ describe("one person's records", () => {
     ];
     await decide((await send(goes)).id, { yes: true });
     await run("me.postcode.set", { postcode: "2261" }, as(goes));
-    await run("customer.disable", { id: goes.principal.customerId, reason: "Two accounts" }, staff());
+    await run(
+      "customer.disable",
+      { id: goes.principal.customerId, reason: "Two accounts" },
+      staff(),
+    );
     await run("person.merge", { survivorId: idOf(stays), mergedId: idOf(goes) }, staff());
     const held = () =>
       rawSql.first<{ proofs: number; postcodes: number; mails: number }>(

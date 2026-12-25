@@ -146,7 +146,7 @@ export default defineExtension({
           type: "text",
           label: "What they get free",
           maxLength: 120,
-          description: "As they read it: A gym towel. Staff hand it over at the desk.",
+          description: "As they read it: A water bottle. Staff hand it over at the desk.",
         },
         automatic: {
           type: "boolean",

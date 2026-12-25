@@ -97,7 +97,7 @@ function ProofSettingsPage() {
         <Skeleton className="h-24" />
       ) : items.length === 0 && editing !== "new" ? (
         <p className="text-sm text-muted-foreground">
-          None yet. Add one, such as Student or Senior, then pick it on a price or an offer.
+          None yet. Add one, such as Senior or a company you have a deal with, then pick it on a price or an offer.
         </p>
       ) : (
         <ul className="grid gap-3">
@@ -171,7 +171,7 @@ function KindForm({ kind, onDone }: { kind?: Kind; onDone: () => void }) {
 
   async function submit() {
     if (!name.trim()) {
-      setProblem("Add a name, such as Student");
+      setProblem("Add a name, such as Senior");
       return;
     }
     try {

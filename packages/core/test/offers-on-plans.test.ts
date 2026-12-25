@@ -582,3 +582,60 @@ describe("a family (criterion 4)", () => {
     await schedule.ended();
   }
 });
+
+describe("what is shown before anyone buys", () => {
+  const visitor = () => outside({ kind: "public" }, { integrations: runtime, events, clock });
+  interface Fits {
+    personId: string | null;
+    items: { id: string; words: string | null; fits: boolean; needs: string | null }[];
+  }
+  interface OnSale {
+    items: { id: string; priceId: string | null; title: string; usual: number; amount: number }[];
+  }
+  const fits = (ctx: ReturnType<typeof visitor>, object: string, ids: string[], more = {}) =>
+    run<Fits>("person.whoFits", { object, ids, ...more }, ctx);
+  const onSale = (ctx: ReturnType<typeof visitor>, ids: string[], more = {}) =>
+    run<OnSale>("discount.onSale", { object: PLAN, ids, ...more }, ctx);
+
+  it("tells a visitor who each price is for, and never one the gym keeps to itself", async () => {
+    const { id, price: usual } = await plan("Unlimited", 50);
+    const cheap = await price(id, 38, { whoCan: ["proof"], whoProofs: [student], after: usual });
+    const hidden = await price(id, 20, {
+      whoCan: ["proof"],
+      whoProofs: [student],
+      shown: "hidden",
+    });
+    const asked = await fits(visitor(), PRICE, [usual, cheap, hidden]);
+    expect(asked.personId).toBeNull();
+    expect(asked.items).toMatchObject([
+      { id: usual, words: null, fits: true },
+      { id: cheap, words: expect.stringContaining("Student"), fits: false },
+    ]);
+    expect((await fits(as(ana), PRICE, [cheap])).items).toMatchObject([
+      { fits: false, needs: "proof" },
+    ]);
+  });
+
+  it("shows a visitor the offers for anyone, and a member the ones for them", async () => {
+    const { id, price: usual } = await plan("Unlimited", 50);
+    const draft = await plan("Not yet", 60, { status: "draft" });
+    await offer("Spring", { kind: "percent", percent: 10, plans: [id, draft.id] });
+    await offer("New here", { kind: "percent", percent: 40, whoCan: ["new"], plans: [id] });
+    expect((await onSale(visitor(), [id, draft.id])).items).toMatchObject([
+      { id, priceId: usual, title: "Spring", usual: 5000, amount: 4500 },
+    ]);
+    expect((await onSale(as(ana), [id])).items).toMatchObject([
+      { title: "New here", amount: 3000 },
+    ]);
+  });
+
+  it("answers nobody about a person who is not theirs", async () => {
+    const { id } = await plan("Unlimited", 50);
+    const other = await createBuyer(admin, unique("other"));
+    const about = { personId: idOf(other) };
+    expect(await refusal(onSale(as(ana), [id], about))).toBeTruthy();
+    expect(await refusal(fits(as(ana), PLAN, [id], about))).toBeTruthy();
+    // A visitor who names somebody is answered as a visitor.
+    expect((await fits(visitor(), PLAN, [id], about)).personId).toBeNull();
+  });
+});

@@ -232,7 +232,7 @@ export function TicketPicker({
         <>
           <s className="text-muted-foreground">
             <span className="sr-only">Usually </span>
-            {formatMoney(priced.total + priced.discount, currency)}
+            {formatMoney(picker.estimate.full, currency)}
           </s>{" "}
           {formatMoney(priced.total, currency)}
           {priced.deal ? ` with ${priced.deal.title}` : ""}

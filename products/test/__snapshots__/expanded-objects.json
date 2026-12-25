@@ -12013,6 +12013,12 @@
         "label": "Intro offer: one per person",
         "type": "boolean"
       },
+      "suggestPlan": {
+        "description": "Three days before the pass ends, its {term:customer} is emailed this plan, once. Empty: nothing is sent.",
+        "label": "Plan to suggest before it ends",
+        "to": "memberships.plan",
+        "type": "relation"
+      },
       "status": {
         "default": "draft",
         "label": "Status",
@@ -12593,7 +12599,7 @@
         "type": "number"
       },
       "gift": {
-        "description": "As they read it: A gym towel. Staff hand it over at the desk.",
+        "description": "As they read it: A water bottle. Staff hand it over at the desk.",
         "label": "What they get free",
         "type": "text"
       },

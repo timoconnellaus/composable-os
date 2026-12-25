@@ -23,10 +23,11 @@ import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { PROOF_KIND_STATES, PROOF_LASTS } from "../fields/proof.ts";
 import { newId } from "../ids.ts";
+import { notifyStatements } from "../notifications/send.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { queueProofMail } from "../proof/mail.ts";
 import { goodUntil, type ProofKindRow, type ProofRow, queueProofYes } from "../proof/store.ts";
-import { packPermissionHolders, queueNotice } from "../staffing/rosterers.ts";
+import { packPermissionHolders } from "../staffing/rosterers.ts";
 import { lookAgain } from "../subscriptions/deals.ts";
 import { rowUserId } from "../users.ts";
 import { visibleSource } from "../visibility/index.ts";
@@ -82,7 +83,7 @@ async function kindRow(ctx: HandlerContext, id: string): Promise<ProofKindRow> {
 export const proofKinds = defineOperation({
   name: "proof.kinds",
   description:
-    "The kinds of proof this business takes for a price or an offer (Student, Senior, people who " +
+    "The kinds of proof this business takes for a price or an offer (seniors, people who " +
     "work at a company), what someone shows for each, and how long a yes lasts. Read-only.",
   input: z.object({ closed: z.boolean().default(false).describe("With the ones no longer taken") }),
   output: z.object({ items: z.array(kindOut) }),
@@ -100,19 +101,14 @@ export const proofKinds = defineOperation({
 export const proofKindSave = defineOperation({
   name: "proof.kind.save",
   description:
-    "Add a kind of proof (Student, Senior, a company's staff) or change one: its name, what to " +
+    "Add a kind of proof (Senior, the staff of a company) or change one: its name, what to " +
     "show, and how long a yes lasts, so many months or until a day of the year. A change holds " +
     "for the next yes; what someone was given stays as it is.",
   input: z
     .object({
       id: z.string().min(1).max(64).optional().describe("The kind to change; left out: a new one"),
       name: z.string().trim().min(1).max(60),
-      ask: z
-        .string()
-        .trim()
-        .max(200)
-        .optional()
-        .describe("Your student card, with this year on it"),
+      ask: z.string().trim().max(200).optional().describe("Your card, with this year on it"),
       lasts: z.enum(PROOF_LASTS).default("months"),
       months: z.number().int().min(1).max(120).default(12),
       untilMonth: z.number().int().min(1).max(12).optional(),
@@ -546,14 +542,22 @@ export const meProofSend = defineOperation({
       }),
     );
     // Whoever checks them is told once a day at most for each kind: the queue holds the rest.
-    await queueNotice(ctx, {
-      to: await packPermissionHolders(ctx.db, [CHECK], ctx.user.id),
-      title: `${kind.name}: a card to check`,
-      body: "Someone has asked for this price. It's theirs once you say yes.",
-      link: { kind: "record", object: "person", id },
-      humanOnly: true,
-      dedupeKey: `proof:${kind.id}:${await businessDayAt(ctx.db, ctx.now)}`,
-    });
+    const checkers = await packPermissionHolders(ctx.db, [CHECK], null);
+    const notice = await notifyStatements(
+      ctx.db,
+      {
+        to: checkers.map((userId) => ({ userId })),
+        type: "system.message",
+        title: `${kind.name}: a card to check`,
+        body: "Someone has asked for this price. It's theirs once you say yes.",
+        link: { kind: "record", object: "person", id },
+        humanOnly: true,
+        dedupeKey: `proof:${kind.id}:${await businessDayAt(ctx.db, ctx.now)}`,
+        source: { actor: ctx.principal.kind },
+      },
+      ctx.now,
+    );
+    ctx.write(...notice.statements);
     return { id: proof };
   },
 });

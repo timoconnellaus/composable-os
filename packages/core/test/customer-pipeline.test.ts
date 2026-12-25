@@ -108,6 +108,8 @@ describe("default closed (criterion 1)", () => {
       // Stage 34 step 4 (ADR 0693): whether a promo code applies to a basket; one answer for
       // every reason it does not.
       "discount.check",
+      // Stage 170 (ADR 2302): the offers that apply by themselves, read before anyone buys.
+      "discount.onSale",
       "giftCard.add",
       "giftCard.buy",
       "giftCard.forSale",
@@ -161,6 +163,11 @@ describe("default closed (criterion 1)", () => {
       "me.pin.set",
       // Stage 48 step 5 (ADR 0710): which sections of My account they have.
       "me.portal",
+      // Stage 170 (ADR 2301): the caller's own postcode and proofs are core tables.
+      "me.postcode.get",
+      "me.postcode.set",
+      "me.proof.list",
+      "me.proof.send",
       "me.sessions.list",
       "me.sessions.revoke",
       "me.signOut",
@@ -191,6 +198,8 @@ describe("default closed (criterion 1)", () => {
       "order.view",
       // Stage 144 (ADR 2041): which plans and classes fit the caller, or a live dependant.
       "person.agesFit",
+      // Stage 170 (ADR 2300): which plans, prices and offers are for the caller.
+      "person.whoFits",
       // Stage 35 step 6 (ADR 0736): the quote's customer accepts or declines it by its link.
       "quote.accept",
       "quote.decline",
@@ -244,6 +253,8 @@ describe("default closed (criterion 1)", () => {
       // Stage 34 step 4 (ADR 0693): a promo code checked against a basket, and put on or taken
       // off a guest's pending order by its token.
       "discount.check",
+      // Stage 170 (ADR 2302): the offers that apply by themselves, read before anyone buys.
+      "discount.onSale",
       // Stage 155 (ADR 2152): a guest buys a gift card, and uses one by its code.
       "giftCard.buy",
       "giftCard.forSale",
@@ -267,6 +278,8 @@ describe("default closed (criterion 1)", () => {
       // Stage 155 (ADR 2151): what a checkout would charge, before it opens.
       "order.toPay",
       "order.view",
+      // Stage 170 (ADR 2300): what a price asks for, for a visitor who is nobody proved.
+      "person.whoFits",
       // Stage 35 step 6 (ADR 0736): a quote's link, without an account.
       "quote.accept",
       "quote.decline",
@@ -581,6 +594,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 34 step 4 (ADR 0693): it prices a basket as the host prices an order (discount
       // records and their uses read org-wide).
       "discount.check",
+      // Stage 170 (ADR 2302): the offers that apply by themselves, read before anyone buys.
+      "discount.onSale",
       "fixture.bookkeeping",
       "giftCard.add",
       "giftCard.buy",
@@ -646,6 +661,11 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 48 step 5 (ADR 0710): it reads the installed packs' declarations and the
       // subscriptions the caller pays; their records only through the seam.
       "me.portal",
+      // Stage 170 (ADR 2301): the caller's own postcode and proofs are core tables.
+      "me.postcode.get",
+      "me.postcode.set",
+      "me.proof.list",
+      "me.proof.send",
       "me.sessions.list",
       "me.sessions.revoke",
       "me.signOut",
@@ -674,6 +694,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "order.view",
       // Stage 144 (ADR 2041): which plans and classes fit the caller, or a live dependant.
       "person.agesFit",
+      // Stage 170 (ADR 2300): which plans, prices and offers are for the caller.
+      "person.whoFits",
       // Stage 43 step 3 (ADR 0581): a practitioner's own account row, read by the principal's id.
       "practitioner.me",
       // Stage 35 step 6 (ADR 0736): the quote read by its token's hash, its acceptance and deposit

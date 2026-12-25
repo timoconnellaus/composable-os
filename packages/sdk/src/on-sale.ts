@@ -11,7 +11,7 @@ export const whoOut = z.object({
   words: z
     .string()
     .nullable()
-    .describe('Who it is for: "new people", "people with proof (Student)"; null: anyone'),
+    .describe('Who it is for: "new people", "people with proof (Senior)"; null: anyone'),
   fits: z.boolean().describe("Whether it is for the person asked about; a visitor signs in first"),
   needs: z
     .enum(WHO_NEEDS)

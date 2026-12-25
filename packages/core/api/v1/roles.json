@@ -772,6 +772,12 @@
         "label": "Training sessions as lessons",
         "needs": ["programs"]
       }
+    },
+    "offers": {
+      "memberships": {
+        "label": "Offers on memberships and passes",
+        "needs": ["memberships"]
+      }
     }
   },
   "portal": {
