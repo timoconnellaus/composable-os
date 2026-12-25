@@ -3,7 +3,7 @@
 // it is opened or holds something. It holds what is typed (the pack's plan-form.ts), and saves it
 // with `x.memberships.savePlan`; what may be sold, and what a member is charged, is the host's.
 //
-// Ages (stage 144) have a section here. Later pieces add their own sentences: joining fees, cancelling and pausing each in a
+// Ages (stage 144) and who can have it (stage 170) have a section here. Later pieces add their own sentences: joining fees, cancelling and pausing each in a
 // Section between the prices and the "+" links.
 //
 // Drawn from the mock-up .kim/mockups/gym/plan-prices/gym.html, "New plan".
@@ -40,10 +40,11 @@ import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { cn } from "../ui-utils/utils.ts";
+import { WhoPick } from "../ui-who-pick/who-pick.tsx";
 import { PlanPreview } from "./plan-preview.tsx";
-import { PriceRow } from "./price-row.tsx";
+import { PriceRow, type WhoChoices } from "./price-row.tsx";
 
-type Hooks = Pick<MembershipsHooks, "useSavePlan" | "usePlanChoices">;
+type Hooks = Pick<MembershipsHooks, "useSavePlan" | "usePlanChoices" | "useProofKinds">;
 type Choice = { value: string; label: string };
 
 /** A part of the plan, with a line over it. Its heading is left out for the "+" links. */
@@ -182,13 +183,15 @@ function useChoices(memberships: Hooks, of: "bookings.classtype" | "bookings.ser
   return (data?.items ?? []).map((r) => ({ value: r.id, label: String(r.values.name ?? "") }));
 }
 
-type Extra = "ages" | "trial" | "payDay" | "description" | "group" | "hide" | "showAs";
+type Extra = "who" | "ages" | "trial" | "payDay" | "description" | "group" | "hide" | "showAs";
 
 export function PlanEditor({
   memberships,
   plan,
+  plans,
   currency,
   backHref,
+  proofsHref,
   recordHref,
   onBack,
   onSaved,
@@ -196,8 +199,12 @@ export function PlanEditor({
   memberships: Hooks;
   /** The plan open; left out, a new one. */
   plan?: StaffPlan | undefined;
+  /** Every plan, by name: a price can be for people on another. */
+  plans: readonly Choice[];
   currency: string | null;
   backHref?: string | undefined;
+  /** Where kinds of proof are kept. */
+  proofsHref?: string | undefined;
   /** The plan's own record: its days, times and pauses. */
   recordHref?: string | undefined;
   onBack: () => void;
@@ -211,6 +218,12 @@ export function PlanEditor({
   const save = memberships.useSavePlan();
   const classTypes = useChoices(memberships, "bookings.classtype");
   const services = useChoices(memberships, "bookings.service");
+  const kinds = memberships.useProofKinds();
+  const who: WhoChoices = {
+    proofs: (kinds.data?.items ?? []).map((k) => ({ value: k.id, label: k.name })),
+    plans: plans.filter((p) => p.value !== plan?.id),
+    proofsHref,
+  };
   const body = useRef<HTMLDivElement>(null);
   const nameId = useId();
 
@@ -221,6 +234,7 @@ export function PlanEditor({
   };
   const open = (extra: Extra) => setOpened((was) => new Set([...was, extra]));
   const shows: Record<Extra, boolean> = {
+    who: opened.has("who") || form.who.whoCan.length > 0,
     ages: opened.has("ages") || form.agesFrom !== "" || form.agesTo !== "",
     trial: opened.has("trial") || form.trialDays !== "",
     payDay: opened.has("payDay") || form.payDay !== null,
@@ -423,6 +437,7 @@ export function PlanEditor({
                   at={at}
                   currency={currency}
                   problem={problems?.prices[price.key]}
+                  who={who}
                   onChange={(change) => {
                     setForm((f) => withPrice(f, price.key, change));
                     setProblems(null);
@@ -502,6 +517,20 @@ export function PlanEditor({
               </p>
             ) : null}
           </Section>
+
+          {shows.who ? (
+            <Section title={t("gym.memberships.plans.who")}>
+              <WhoPick
+                value={form.who}
+                onChange={(next) => {
+                  open("who");
+                  set({ who: { ...form.who, ...next } });
+                }}
+                {...who}
+                problem={problems?.who ?? null}
+              />
+            </Section>
+          ) : null}
 
           {shows.ages ? (
             <Section title={t("gym.memberships.plans.ages")}>
@@ -676,6 +705,9 @@ export function PlanEditor({
 
           <Section>
             <div className="flex flex-wrap gap-x-4">
+              {shows.who ? null : (
+                <AddLink onClick={() => open("who")}>{t("gym.memberships.plans.who")}</AddLink>
+              )}
               {shows.ages ? null : (
                 <AddLink onClick={() => open("ages")}>{t("gym.memberships.plans.ages")}</AddLink>
               )}
@@ -704,7 +736,7 @@ export function PlanEditor({
           </Section>
         </div>
         <aside className="desk:sticky desk:top-4 desk:self-start">
-          <PlanPreview form={form} currency={currency} />
+          <PlanPreview form={form} currency={currency} who={who} />
         </aside>
       </div>
     </div>

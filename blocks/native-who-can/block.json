@@ -1,0 +1,11 @@
+{
+  "name": "native-who-can",
+  "pack": null,
+  "skin": "native",
+  "operations": ["me.proof.send", "me.postcode.set"],
+  "files": ["who-can-step.tsx", "LICENSE"],
+  "dependsOn": ["native-base"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

@@ -75,8 +75,8 @@ export default defineExtension({
     "with its dates and limits, made live by a person.",
   permissions: {
     // query.sql: the discounts' uses and what they gave (rec_discount_use, rec_order_adjustment)
-    // for the staff lists and the dashboard.
-    operations: ["query.sql"],
+    // for the staff lists and the dashboard. The currency and what there is to sell: for the editor.
+    operations: ["query.sql", "order.settings.get", "schema.objects"],
     modules: ["ops"],
   },
   objects: {
@@ -376,6 +376,17 @@ export default defineExtension({
     },
   },
   dashboards: offersDashboards,
+  // The offers and the offer editor (stage 170): `?record=` an offer's id opens it, `new` a new one.
+  screens: {
+    offers: {
+      label: "Offers",
+      block: "offers-editor",
+      export: "Offers",
+      width: "wide",
+      place: { key: "people", order: 40 },
+      opens: ["discounts", "saveOffer"],
+    },
+  },
   recordTabs: {
     discountCodes: {
       label: "Single-use codes",

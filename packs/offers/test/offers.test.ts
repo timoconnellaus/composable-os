@@ -27,6 +27,10 @@ function hostWith(
       },
       // What is left after a void (the real host counts; apps/runner/test/offers.test.ts).
       "record.count": () => ({ count: 0, capped: false }),
+      "order.settings.get": () => ({ currency: "AUD" }),
+      "schema.objects": () => ({
+        objects: [{ name: "person" }, { name: "memberships.plan" }, { name: "shop.variant" }],
+      }),
     },
   });
   return { host, queries };
@@ -421,6 +425,7 @@ describe("the Offers pack (test host)", () => {
     const list = await host.runTool<{ discounts: Record<string, unknown>[] }>("discounts", {
       state: "active",
     });
+    expect(list).toMatchObject({ currency: "AUD", sold: ["memberships.plan", "shop.variant"] });
     expect(list.discounts[0]).toMatchObject({
       id: "dis_1",
       automatic: true,

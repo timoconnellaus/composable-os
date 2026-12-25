@@ -108,6 +108,8 @@ export function WhoPick({
   const id = useId();
   const on = (kind: WhoKind) => value.whoCan.includes(kind);
   const kinds = KINDS.filter((kind) => kind.value !== "members" || plans.length || on("members"));
+  // Said beside its box, not under all the kinds.
+  const noPostcode = Boolean(problem) && on("locals") && !value.whoPostcodes.trim();
   const ticked = value.whoCan.length ? value.whoCan : [ANYONE];
   return (
     <div className={cn("flex flex-col items-start gap-3", className)}>
@@ -163,12 +165,13 @@ export function WhoPick({
             className="max-md:h-11"
             autoComplete="off"
             maxLength={2000}
-            aria-invalid={problem && !value.whoPostcodes.trim() ? true : undefined}
+            aria-invalid={noPostcode ? true : undefined}
             disabled={disabled}
             value={value.whoPostcodes}
             onChange={(event) => onChange({ ...value, whoPostcodes: event.target.value })}
           />
           <p className="text-sm text-muted-foreground">Put a comma between them.</p>
+          {noPostcode ? <FieldError>{problem}</FieldError> : null}
         </div>
       ) : null}
       {on("proof") ? (
@@ -220,7 +223,7 @@ export function WhoPick({
           />
         </div>
       ) : null}
-      {problem ? <FieldError>{problem}</FieldError> : null}
+      {problem && !noPostcode ? <FieldError>{problem}</FieldError> : null}
     </div>
   );
 }

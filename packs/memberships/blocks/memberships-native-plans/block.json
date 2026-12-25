@@ -2,9 +2,9 @@
   "name": "memberships-native-plans",
   "pack": "memberships",
   "skin": "native",
-  "operations": ["x.memberships.plans", "subscription.quote"],
+  "operations": ["x.memberships.plans", "subscription.quote", "me.proof.send", "me.postcode.set"],
   "files": ["plans-screen.tsx", "LICENSE"],
-  "dependsOn": ["native-base"],
+  "dependsOn": ["native-base", "native-who-can"],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-memberships": "*"

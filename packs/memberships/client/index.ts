@@ -15,6 +15,7 @@ import {
   formatMinor,
   formatMinuteOfDay,
   formatMajor as formatPrice,
+  type OrderQuoteOperation,
   type PackClient,
   packHooks,
   type UseMutation,
@@ -280,6 +281,8 @@ export type MembershipsOperations = {
     input: { postcode: string; personId?: string | undefined };
     output: { postcode: string | null };
   };
+  // What a pass comes to with a promo code (stage 170).
+  "order.quote": OrderQuoteOperation;
   "proof.kinds": {
     kind: "query";
     input: { closed?: boolean };
@@ -711,6 +714,7 @@ export const MEMBERSHIPS_HOOKS_CALL = {
   usePlanChoices: ["record.list"],
   usePassTypes: ["x.memberships.passTypes"],
   useBuyPass: ["x.memberships.buy", "order.checkout"],
+  usePassQuote: ["order.quote"],
   useMine: ["x.memberships.mine"],
   useFamily: ["me.family"],
   useHoldings: ["x.memberships.holdings"],
@@ -847,6 +851,16 @@ function allMembershipsHooks(
           limit: 100,
         }),
       );
+    },
+    /** What one pass comes to with a promo code, as the host prices it; asked for once there is one. */
+    usePassQuote(passTypeId: string, code: string | null) {
+      return useQuery({
+        ...api.query("order.quote", {
+          lines: [{ object: PASSTYPE, id: passTypeId, quantity: 1 }],
+          ...(code ? { code } : {}),
+        }),
+        enabled: code !== null,
+      });
     },
     /** Start an order for a pass; then `checkout` it on the provider's page (web only). */
     useBuyPass() {

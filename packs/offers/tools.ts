@@ -90,7 +90,8 @@ const many = (value: unknown): string[] => {
 };
 
 const whoValues = DISCOUNT_WHO_OPTIONS.map((o) => o.value) as [string, ...string[]];
-const soldValues = SOLD_OBJECTS.map((o) => o.value) as [string, ...string[]];
+type Sold = (typeof SOLD_OBJECTS)[number]["value"];
+const soldValues = SOLD_OBJECTS.map((o) => o.value) as [Sold, ...Sold[]];
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "a day, YYYY-MM-DD");
 
 /** A discount's terms, as a tool takes them. Every bound is also the field's, kept by the host. */
@@ -293,19 +294,29 @@ export const discounts = defineTool({
     state: z.enum(["draft", "active", "paused", "ended"]).optional(),
     automatic: z.boolean().optional().describe("Only prices that apply by themselves, or not"),
   }),
-  output: z.object({ discounts: z.array(listRow), truncated: z.boolean() }),
+  output: z.object({
+    discounts: z.array(listRow),
+    truncated: z.boolean(),
+    currency: z.string().nullable().describe("What the amounts are in; null: not chosen yet"),
+    sold: z.array(z.enum(soldValues)).describe("What this business has for an offer to be on"),
+  }),
   risk: "read",
   async handler(input, ctx) {
     const filters = [
       ...(input.state ? [{ field: "state", op: "eq", value: input.state }] : []),
       ...(input.automatic ? [{ field: "automatic", op: "eq", value: true }] : []),
     ];
-    const page = await ctx.ops.call<{ items: HostRecord[] }>("record.list", {
-      object: DISCOUNT,
-      ...(filters.length ? { filter: { and: filters } } : {}),
-      sort: { field: "name", direction: "asc" },
-      limit: DISCOUNTS_LIMIT + 1,
-    });
+    const [page, settings, schema] = await Promise.all([
+      ctx.ops.call<{ items: HostRecord[] }>("record.list", {
+        object: DISCOUNT,
+        ...(filters.length ? { filter: { and: filters } } : {}),
+        sort: { field: "name", direction: "asc" },
+        limit: DISCOUNTS_LIMIT + 1,
+      }),
+      ctx.ops.call<{ currency: string | null }>("order.settings.get", {}),
+      ctx.ops.call<{ objects: { name: string }[] }>("schema.objects", {}),
+    ]);
+    const has = new Set(schema.objects.map((o) => o.name));
     const rows = page.items
       .map(discountShape)
       .filter((d) => input.automatic !== false || !d.automatic);
@@ -331,6 +342,8 @@ export const discounts = defineTool({
     const [counts, paid] = [byId(uses.rows), byId(after.rows)];
     return {
       truncated: page.items.length > DISCOUNTS_LIMIT,
+      currency: settings.currency,
+      sold: soldValues.filter((name) => has.has(name)),
       discounts: rows.slice(0, DISCOUNTS_LIMIT).map((d) => ({
         ...d,
         used: Number(counts.get(d.id)?.used ?? 0),

@@ -23,20 +23,31 @@
 // so, and the host goes by the age of the person who will hold it. A member with no date of birth is
 // asked for it here, once. One it is not for is told why and shown the plans that are, and a parent
 // sees the plans for each child linked to them, which staff start for the child.
+//
+// A plan or a price may be for some people only, and may have an offer (stage 170; agreed mock-up:
+// .kim/mockups/gym/offers/member.html): what is for others is left out, what they could open says
+// how, and an offer's price stands beside the usual one with what follows it. The host decides who
+// fits and what is paid; a promo code is priced by it before anything is started.
 import {
   type AgeRefusal,
   type AgreeInput,
   type AgreementsHooks,
   ageRefusal,
   agreementRefusal,
+  askFor,
   asksBirthDate,
+  asksWho,
   forgetAfter,
   formatDay,
   formatMinor,
+  forWords,
+  openWords,
   priceWords,
   purchaseErrorWords,
   type RefusedDocument,
   say,
+  type WhoAsk,
+  whoRefusal,
   withAgreements,
 } from "@composable-os/client";
 import type {
@@ -53,8 +64,13 @@ import {
   leadPrice,
   leadPriceWords,
   lengthWords,
+  needOf,
+  offered,
   PLAN,
   paymentRows,
+  planOffer,
+  plansShown,
+  rateWords,
   shownPrice,
   thenWords,
 } from "@composable-os/pack-memberships/client";
@@ -79,6 +95,8 @@ import {
 } from "../ui-select/select.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
+import { PromoCode } from "../web-who-can/promo-code.tsx";
+import { WhoCanStep } from "../web-who-can/who-can-step.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
 export type PlansAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "useGuestVersions">;
@@ -109,9 +127,11 @@ function noTrialWords(reason: NoTrial): string {
   }
 }
 
-/** `useFamily` and `useGiveBirthDate` are a signed-in customer's: a visitor's client has neither. */
+/** The optional ones are a signed-in customer's: a visitor's client has none of them. */
 type Hooks = Pick<MembershipsHooks, "usePlans" | "useQuote" | "useSubscribe" | "useBuyPlan"> &
-  Partial<Pick<MembershipsHooks, "useFamily" | "useGiveBirthDate">>;
+  Partial<
+    Pick<MembershipsHooks, "useFamily" | "useGiveBirthDate" | "useSendProof" | "useGivePostcode">
+  >;
 
 export interface PlansProps {
   memberships: Hooks;
@@ -155,15 +175,18 @@ export function Plans({ planId, ...props }: PlansProps) {
   // Once someone is told a plan is not for them, only those that are stay; a child's list starts so.
   const forChild = data.for && !data.for.self ? data.for : null;
   const onlyFitting = forChild !== null || age !== null;
-  const shown = onlyFitting ? data.plans.filter((p) => p.fits !== false) : data.plans;
-  const plan = data.plans.find((p) => p.id === open);
+  const theirs = plansShown(data.plans);
+  const shown = onlyFitting ? theirs.filter((p) => p.fits !== false) : theirs;
+  const plan = theirs.find((p) => p.id === open);
   if (plan) {
     return (
       <PlanPage
         key={plan.id}
         plan={plan}
         currency={data.currency}
+        person={data.for}
         forChild={forChild?.name ?? null}
+        onChanged={() => void refetch?.()}
         onBack={() => setOpen(null)}
         onNotForAge={(refusal) => {
           setAge(refusal);
@@ -219,9 +242,7 @@ export function Plans({ planId, ...props }: PlansProps) {
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex flex-wrap items-baseline justify-between gap-x-4">
                   <span className="font-medium">{p.title}</span>
-                  <span className="font-medium">
-                    {leadPriceWords(leadPrice(p.prices, data.currency, p.showAs))}
-                  </span>
+                  <LeadPrice plan={p} currency={data.currency} />
                 </span>
                 <span className="text-sm text-muted-foreground">{linesOf(p)}</span>
                 {p.trialDays ? (
@@ -229,6 +250,7 @@ export function Plans({ planId, ...props }: PlansProps) {
                     {t("gym.memberships.plans.trialOf", { count: p.trialDays })}
                   </span>
                 ) : null}
+                <OfferLine plan={p} currency={data.currency} />
               </span>
               <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             </Pressable>
@@ -239,9 +261,35 @@ export function Plans({ planId, ...props }: PlansProps) {
   );
 }
 
-/** What a plan gives, in a line, with who it is for by age. */
+/** What a plan gives, in a line, with who it is for. */
 const linesOf = (plan: Plan) =>
-  [plan.summary ?? allowsWords(plan), plan.ages].filter(Boolean).join(" · ");
+  [plan.summary ?? allowsWords(plan), forWords(plan.who), plan.ages].filter(Boolean).join(" · ");
+
+/** A plan's lowest price in the list, crossed out when an offer is on all of them. */
+function LeadPrice({ plan, currency }: { plan: Plan; currency: string | null }) {
+  const words = leadPriceWords(leadPrice(plan.prices, currency, plan.showAs));
+  return planOffer(plan.prices, currency)?.crossed ? (
+    <s className="text-sm text-muted-foreground">
+      <span className="sr-only">Usually </span>
+      {words}
+    </s>
+  ) : (
+    <span className="font-medium">{words}</span>
+  );
+}
+
+/** The offer on a plan, with what follows it: "New here: $14.00 for the first payment, then …". */
+function OfferLine({ plan, currency }: { plan: Plan; currency: string | null }) {
+  const offer = planOffer(plan.prices, currency);
+  if (!offer) return null;
+  return (
+    <span className="text-sm font-medium" data-cos="part:memberships.plan.offer">
+      {offer.title}
+      {offer.cheaper ? `: ${offer.now}` : null}
+      {offer.gift ? `${offer.cheaper ? "." : ":"} Free: ${offer.gift}` : null}
+    </span>
+  );
+}
 
 /** Whose plans are shown: the member's, or a child's linked to them. Nothing with no children. */
 function WhoFor({
@@ -298,6 +346,8 @@ function PriceChoice({
   chosen: boolean;
 }) {
   const shown = shownPrice(price, currency, plan.showAs);
+  const offer = offered(price, currency);
+  const open = openWords(price.who.needs);
   return (
     <FieldLabel
       className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border bg-card px-4 py-3 has-data-[state=checked]:bg-card dark:has-data-[state=checked]:bg-card ${
@@ -308,13 +358,30 @@ function PriceChoice({
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="font-medium">{lengthWords(price)}</span>
         <span className="text-sm text-muted-foreground">
-          {afterWords(price, price.next, currency)}
+          {[forWords(price.who), afterWords(price, price.next, currency)]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
+        {offer ? (
+          <span className="text-sm">
+            {offer.title}
+            {offer.cheaper ? `: ${offer.now}` : null}
+            {offer.gift ? `${offer.cheaper ? "." : ":"} Free: ${offer.gift}` : null}
+          </span>
+        ) : null}
+        {open ? <span className="text-sm font-medium">{open}</span> : null}
       </span>
-      <span className="flex shrink-0 flex-col items-end">
-        <span className="font-medium">{shown.amount}</span>
-        <span className="text-sm text-muted-foreground">{shown.per}</span>
-      </span>
+      {offer?.cheaper ? (
+        <s className="shrink-0 text-sm text-muted-foreground">
+          <span className="sr-only">Usually </span>
+          {offer.usual}
+        </s>
+      ) : (
+        <span className="flex shrink-0 flex-col items-end">
+          <span className="font-medium">{shown.amount}</span>
+          <span className="text-sm text-muted-foreground">{shown.per}</span>
+        </span>
+      )}
     </FieldLabel>
   );
 }
@@ -328,23 +395,39 @@ function PlanPage({
   contactUrl,
   plan,
   currency,
+  person,
   forChild,
   onBack,
+  onChanged,
   onNotForAge,
 }: Omit<PlansProps, "planId"> & {
   plan: Plan;
   currency: string | null;
+  /** Whom the list is for; null: a visitor. */
+  person: { personId: string; name: string | null; self: boolean } | null;
   /** The child it is looked at for, whom staff start it for; null: the reader. */
   forChild: string | null;
   onBack: () => void;
+  /** Something about them changed (a card sent, a postcode given): the list is read again. */
+  onChanged: () => void;
   onNotForAge: (refusal: AgeRefusal) => void;
 }) {
   const subscribe = memberships.useSubscribe();
   const buyPlan = memberships.useBuyPlan();
-  const [priceId, setPriceId] = useState<string | null>(plan.prices[0]?.id ?? null);
+  const [priceId, setPriceId] = useState<string | null>(
+    (plan.prices.find((p) => p.who.fits) ?? plan.prices[0])?.id ?? null,
+  );
   const price = plan.prices.find((p) => p.id === priceId) ?? null;
   const once = price?.unit === "once";
-  const quote = memberships.useQuote(plan.id, price ? { id: price.id, once } : null);
+  const [promo, setPromo] = useState<string | null>(null);
+  // What must come first for this price: signing in, a card, a postcode.
+  const need = needOf(plan, price);
+  // One not theirs yet has no price of theirs to ask for.
+  const quote = memberships.useQuote(
+    plan.id,
+    price && !need ? { id: price.id, once } : null,
+    promo ?? undefined,
+  );
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [noTrial, setNoTrial] = useState<StartedSubscription | null>(null);
@@ -356,6 +439,10 @@ function PlanPage({
   const [due, setDue] = useState<{ customer: boolean; documents: RefusedDocument[] } | null>(null);
   // The date of birth the host asks for first.
   const [needs, setNeeds] = useState<(AgeRefusal & { personId: string }) | null>(null);
+  // The card or the postcode it is asked for first.
+  const [opening, setOpening] = useState<WhoAsk | null>(null);
+  // A guest signs in first: why, in words.
+  const [signInFirst, setSignInFirst] = useState<string | null>(null);
   // A visitor's agreements for this plan: this component's state only, kept if the membership does
   // not start (nothing typed twice), forgotten once it starts and when they leave the page.
   const [agreed, setAgreed] = useState<AgreeInput[] | null>(null);
@@ -371,6 +458,8 @@ function PlanPage({
     if (!price) return;
     setProblem(null);
     setNoTrial(null);
+    // A code that was refused, or is not needed, is not sent: the price shown is the one paid.
+    const code = promo && comes?.code === "applied" ? { code: promo } : {};
     try {
       const outcome = await withAgreements(async (previous) => {
         const who = {
@@ -382,6 +471,7 @@ function PlanPage({
               order: await forgetAfter(buyPlan.start, {
                 planId: plan.id,
                 priceId: price.id,
+                ...code,
                 ...who,
               }),
             }
@@ -390,6 +480,7 @@ function PlanPage({
                 plan: { object: PLAN, id: plan.id },
                 priceId: price.id,
                 returnUrl,
+                ...code,
                 ...who,
               }),
             };
@@ -432,6 +523,13 @@ function PlanPage({
         onNotForAge(age);
         return;
       }
+      const other = whoRefusal(e);
+      if (other) {
+        if (asksWho(other) && memberships.useSendProof) setOpening(other);
+        else if (other.needs === "sign_in" && signIn) setSignInFirst(other.message);
+        else setProblem(other.message);
+        return;
+      }
       const refusal = agreementRefusal(e);
       if (refusal) setAgreed(null);
       setProblem(
@@ -458,6 +556,8 @@ function PlanPage({
         const account = await signIn.confirm(email, code);
         if (account === "ready") {
           setConfirmed(true);
+          setSignInFirst(null);
+          onChanged();
           await onJoin(true);
         } else if (account === "needs_attention") {
           setProblem(
@@ -483,6 +583,24 @@ function PlanPage({
         onGiven={() => {
           setNeeds(null);
           void onJoin();
+        }}
+      />
+    );
+  }
+
+  if (opening && memberships.useSendProof && memberships.useGivePostcode) {
+    return (
+      <WhoCanStep
+        asked={opening}
+        hooks={{
+          useSendProof: memberships.useSendProof,
+          useGivePostcode: memberships.useGivePostcode,
+        }}
+        onCancel={() => setOpening(null)}
+        onSent={onChanged}
+        onGiven={() => {
+          setOpening(null);
+          onChanged();
         }}
       />
     );
@@ -517,34 +635,56 @@ function PlanPage({
     );
   }
 
+  /** Signing a guest in here, by an emailed code: for their trial, or a price that is not for all. */
+  const codeForm = (ask: string, confirm: string) => (
+    <Form className="grid gap-2" onSubmit={(e) => void onCode(e)}>
+      {codeSent ? (
+        <>
+          <p className="text-sm">{`If ${email} can sign in here, we have emailed it a code.`}</p>
+          <Field need="required" missing="Enter the code we emailed you" className="gap-2">
+            <FieldLabel htmlFor="member-code">The code we emailed you</FieldLabel>
+            <Input
+              id="member-code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          </Field>
+        </>
+      ) : null}
+      <Button type="submit" disabled={pending}>
+        {codeSent ? confirm : ask}
+      </Button>
+      {problem ? <FieldError>{problem}</FieldError> : null}
+    </Form>
+  );
+  if (signInFirst) {
+    return (
+      <section className="grid max-w-sm gap-3" aria-label="Memberships">
+        <p role="status">{signInFirst}</p>
+        {codeForm("Email me a code to sign in", "Sign in")}
+        <Button
+          variant="outline"
+          onClick={() => {
+            setSignInFirst(null);
+            setProblem(null);
+          }}
+        >
+          Back
+        </Button>
+      </section>
+    );
+  }
+
   const reason = noTrial?.noTrial;
   if (noTrial && reason) {
     return (
       <section className="grid max-w-sm gap-3" aria-label="Memberships" data-no-trial={reason}>
         <p role="status">{noTrialWords(reason)}</p>
-        {reason === "sign_in" && signIn ? (
-          <Form className="grid gap-2" onSubmit={(e) => void onCode(e)}>
-            {codeSent ? (
-              <>
-                <p className="text-sm">{`If ${email} can sign in here, we have emailed it a code.`}</p>
-                <Field need="required" missing="Enter the code we emailed you" className="gap-2">
-                  <FieldLabel htmlFor="member-code">The code we emailed you</FieldLabel>
-                  <Input
-                    id="member-code"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                  />
-                </Field>
-              </>
-            ) : null}
-            <Button type="submit" disabled={pending}>
-              {codeSent ? "Confirm and start my free trial" : "Email me a code for the free trial"}
-            </Button>
-            {problem ? <FieldError>{problem}</FieldError> : null}
-          </Form>
-        ) : null}
+        {reason === "sign_in" && signIn
+          ? codeForm("Email me a code for the free trial", "Confirm and start my free trial")
+          : null}
         <Button variant="outline" onClick={() => window.location.assign(noTrial.url)}>
           Continue and pay from today
         </Button>
@@ -552,6 +692,15 @@ function PlanPage({
     );
   }
 
+  const ask = need
+    ? askFor(
+        need,
+        need === plan.who
+          ? (plan.title ?? "")
+          : `${plan.title ?? ""} ${forWords(need) ?? ""}`.trim(),
+        person,
+      )
+    : null;
   // What the host says of the price chosen; while it answers, the price itself.
   const comes = quote.data && quote.data.priceId === price?.id ? quote.data : null;
   const rows = comes ? paymentRows(comes) : [];
@@ -605,8 +754,11 @@ function PlanPage({
           </RadioGroup>
           <dl
             className="divide-y divide-border rounded-xl border border-border bg-card"
-            aria-busy={comes ? undefined : true}
+            aria-busy={comes || need ? undefined : true}
           >
+            {need ? (
+              <Line label="Who can have it" value={forWords(need)?.replace(/^For /, "") ?? ""} />
+            ) : null}
             {rows.length ? (
               rows.map((row) => <Line key={row.label} label={row.label} value={row.value} />)
             ) : (
@@ -615,6 +767,27 @@ function PlanPage({
                 value={priceWords(price.amount, currency, everyOf(price))}
               />
             )}
+            {comes?.offer ? (
+              <Line
+                label={comes.offer.title}
+                value={
+                  comes.offer.usual > comes.amount
+                    ? `Usually ${rateWords(comes.offer.usual, comes.currency, comes.every)}`
+                    : "On"
+                }
+              />
+            ) : null}
+            {comes?.offer?.gift ? <Line label="Free with it" value={comes.offer.gift} /> : null}
+            {comes?.offer?.standing ? (
+              <Line
+                label={
+                  comes.offer.standing.until
+                    ? `Until ${formatDay(comes.offer.standing.until)}`
+                    : "If it stops being yours"
+                }
+                value={`then ${rateWords(comes.offer.standing.after.amount, comes.currency, comes.offer.standing.after.every)}`}
+              />
+            ) : null}
             {comes?.freeUntil ? (
               <Line
                 label={t("gym.memberships.plans.freeUntil")}
@@ -633,9 +806,17 @@ function PlanPage({
               <Line label={t("gym.memberships.plans.endsOn")} value={formatDay(comes.endsAt)} />
             ) : null}
           </dl>
+          {need || forChild ? null : (
+            <PromoCode
+              value={promo}
+              answer={comes?.code ?? null}
+              busy={quote.isPending}
+              onChange={setPromo}
+            />
+          )}
           {asCustomer || forChild ? null : (
             <>
-              {trial ? (
+              {trial && !need ? (
                 <p className="text-sm">{`Sign in for your ${trial}-day free trial, or join now and pay from today.`}</p>
               ) : null}
               <Field need="required" missing="Add your email" className="gap-2">
@@ -658,7 +839,9 @@ function PlanPage({
           {problem ? <FieldError>{problem}</FieldError> : null}
           {quote.error ? <FieldError>{t("gym.memberships.plans.noQuote")}</FieldError> : null}
           <div className="sticky bottom-0 grid gap-2 border-t border-border bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <div className="flex min-h-6 flex-wrap items-baseline justify-between gap-x-4">
+            <div
+              className={`flex flex-wrap items-baseline justify-between gap-x-4 ${need ? "" : "min-h-6"}`}
+            >
               {comes ? (
                 <>
                   <span className="font-medium" data-cos="part:memberships.plan.today">
@@ -678,13 +861,20 @@ function PlanPage({
             {forChild ? (
               <p>{say(`Ask the {term:business} to start this one for ${forChild}.`)}</p>
             ) : (
-              <Button type="submit" size="touch" disabled={pending || Boolean(quote.error)}>
-                {asCustomer && trial && (!comes || comes.trialDays)
-                  ? `Start your ${trial}-day free trial`
-                  : "Join"}
+              <Button
+                type="submit"
+                size="touch"
+                disabled={pending || Boolean(quote.error) || (promo !== null && quote.isPending)}
+                {...(ask ? { type: "button" as const, onClick: () => setOpening(ask) } : {})}
+              >
+                {need
+                  ? openWords(need.needs)
+                  : asCustomer && trial && (!comes || comes.trialDays)
+                    ? `Start your ${trial}-day free trial`
+                    : "Join"}
               </Button>
             )}
-            {!forChild && asCustomer && trial && (!comes || comes.trialDays) ? (
+            {!forChild && !need && asCustomer && trial && (!comes || comes.trialDays) ? (
               <p className="text-sm">
                 Your card is taken now and charged when the trial ends, unless you cancel. One free
                 trial per person.

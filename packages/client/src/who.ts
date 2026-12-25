@@ -80,6 +80,28 @@ export function asksWho(
   );
 }
 
+/** Whose card or postcode a step asks for, and for what: from a refusal, or from a list's answer. */
+export interface WhoAsk {
+  personId: string;
+  name: string | null;
+  /** They are the one asking. */
+  self: boolean;
+  /** What it is for: the plan, the pass, the offer. */
+  title: string;
+  needs: "proof" | "proof_waiting" | "postcode";
+  proofs: { id: string; name: string }[];
+}
+
+/** What a step asks for something on a list that is not open to the person yet; null: nothing. */
+export function askFor(
+  who: WhoAnswer,
+  title: string,
+  person: { personId: string; name: string | null; self: boolean } | null,
+): WhoAsk | null {
+  if (!person || !who.needs || who.needs === "sign_in") return null;
+  return { ...person, title, needs: who.needs, proofs: who.proofs };
+}
+
 // --- What a member may have ----------------------------------------------------------------------
 
 /** Who a thing on sale is for and whether that is the person asked about, as a tool answers it. */
@@ -208,6 +230,47 @@ export function offerUntilWords(
   currency: string | null | undefined,
 ): string {
   return `${price(offer.amount, currency)} ${everyWords(every)} until ${formatDay(until)}, then ${price(offer.usual, currency)}`;
+}
+
+// --- A promo code ------------------------------------------------------------------------------------
+
+/** What a code the buyer typed did, as the host priced it. */
+export type CodeAnswer = "applied" | "better_offer" | "not_valid";
+
+export function codeWords(answer: CodeAnswer): string {
+  switch (answer) {
+    case "applied":
+      return "Your code is on.";
+    case "better_offer":
+      return "You already have a better offer, so your code isn't used.";
+    case "not_valid":
+      return "That code doesn't work for this. Check it and try again.";
+  }
+}
+
+/** What `order.quote` says of a few things bought at once, as far as a pack's checkout reads it. */
+export interface OrderQuoted {
+  currency: string;
+  /** What the deal takes off, in the minor unit. */
+  discount: number;
+  total: number;
+  deal: { kind: "code" | "automatic"; title: string; amount: number } | null;
+  codeApplied: boolean | null;
+  problems: { rule: string; message: string }[];
+}
+
+/** `order.quote`, as a pack's client entry names it in its operations. */
+export type OrderQuoteOperation = {
+  kind: "query";
+  input: { lines: { object: string; id: string; quantity: number }[]; code?: string };
+  output: OrderQuoted;
+};
+
+/** What the code given did to an order's price; null: none was given. */
+export function orderCode(quote: OrderQuoted | null | undefined): CodeAnswer | null {
+  if (!quote) return null;
+  if (quote.problems.some((one) => one.rule === "code_not_valid")) return "not_valid";
+  return quote.codeApplied === null ? null : quote.codeApplied ? "applied" : "better_offer";
 }
 
 // --- What staff tick -------------------------------------------------------------------------------

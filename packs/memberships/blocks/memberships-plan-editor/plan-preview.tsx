@@ -2,7 +2,13 @@
 // it gives, each price as a choice, what they pay and the button. The words are the ones the
 // member's own plan page uses (the pack's client), so the two cannot say different things.
 // Drawn from the mock-up .kim/mockups/gym/plan-prices/gym.html, "New plan".
-import { formatMajor, priceWords } from "@composable-os/client";
+import {
+  formatMajor,
+  forWords,
+  pickedWords,
+  priceWords,
+  type WhoPick,
+} from "@composable-os/client";
 import {
   afterFormWords,
   agesOfForm,
@@ -16,6 +22,7 @@ import {
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { cn } from "../ui-utils/utils.ts";
+import type { WhoChoices } from "./price-row.tsx";
 
 /** What a plan gives, in a line, from what is typed. */
 export const givesWords = (form: PlanForm): string =>
@@ -32,7 +39,19 @@ export const givesWords = (form: PlanForm): string =>
     ],
   });
 
-export function PlanPreview({ form, currency }: { form: PlanForm; currency: string | null }) {
+export function PlanPreview({
+  form,
+  currency,
+  who,
+}: {
+  form: PlanForm;
+  currency: string | null;
+  who: WhoChoices;
+}) {
+  const named = (choices: WhoChoices["plans"]) => new Map(choices.map((c) => [c.value, c.label]));
+  const names = { proofs: named(who.proofs), plans: named(who.plans) };
+  /** "For new people"; null: anyone. */
+  const forOf = (pick: WhoPick) => forWords({ words: pickedWords(pick, names) });
   const hidden = hidesPrices(form);
   const prices = form.prices.flatMap((p) => {
     const price = p.shown ? priceOf(p) : null;
@@ -58,7 +77,7 @@ export function PlanPreview({ form, currency }: { form: PlanForm; currency: stri
             {form.title.trim() || t("gym.memberships.plans.name")}
           </span>
           <span className="text-sm text-muted-foreground">
-            {[givesWords(form), agesOfForm(form)].filter(Boolean).join(" · ")}
+            {[givesWords(form), forOf(form.who), agesOfForm(form)].filter(Boolean).join(" · ")}
           </span>
         </div>
         {hidden ? (
@@ -79,7 +98,9 @@ export function PlanPreview({ form, currency }: { form: PlanForm; currency: stri
                   <span className="flex min-w-0 flex-col">
                     <span className="text-sm font-medium">{lengthWords(price)}</span>
                     <span className="text-xs text-muted-foreground">
-                      {afterFormWords(form, p, currency)}
+                      {[forOf(p.who), afterFormWords(form, p, currency)]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                   </span>
                   <span className="flex shrink-0 flex-col items-end">

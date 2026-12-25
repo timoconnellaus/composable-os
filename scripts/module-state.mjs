@@ -63,6 +63,7 @@ export const MODULE_STATE = {
     "call",
     BROWSER,
   ],
+  "packs/offers/blocks/offers-editor/offers.tsx#justSaved": ["call", BROWSER],
 
   // --- apps/app: the server's --------------------------------------------------------------
   "apps/app/src/server/live/upgrade.ts#offers": [

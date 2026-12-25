@@ -12,7 +12,10 @@
     "order.toPay",
     "order.applyGiftCard",
     "order.removeGiftCard",
-    "me.birthDate.set"
+    "order.quote",
+    "me.birthDate.set",
+    "me.proof.send",
+    "me.postcode.set"
   ],
   "files": ["passes.tsx", "LICENSE"],
   "dependsOn": [
@@ -22,9 +25,11 @@
     "ui-field",
     "ui-hooks",
     "ui-input",
+    "ui-offer-price",
     "web-agree",
     "web-pay",
-    "web-birth-date"
+    "web-birth-date",
+    "web-who-can"
   ],
   "packages": {
     "@composable-os/client": "*",

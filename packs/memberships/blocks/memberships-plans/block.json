@@ -12,7 +12,9 @@
     "me.agreements.accept",
     "agreement.guestVersions",
     "me.family",
-    "me.birthDate.set"
+    "me.birthDate.set",
+    "me.proof.send",
+    "me.postcode.set"
   ],
   "files": ["plans.tsx", "LICENSE"],
   "dependsOn": [
@@ -26,6 +28,7 @@
     "ui-radio-group",
     "web-agree",
     "web-birth-date",
+    "web-who-can",
     "ui-select",
     "ui-alert"
   ],

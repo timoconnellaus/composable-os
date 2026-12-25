@@ -7,15 +7,24 @@
 // "Pay" is refused with it, the documents are shown inline (the web-agree block's step) and "Pay"
 // is tried again (issue #292). A visitor's agreements travel in the buying call, held in memory
 // until then; a member's are recorded as they agree. A minor is told a parent or guardian buys it.
+//
+// A ticket type may be for some people only and may have an offer (stage 170): one for others is left
+// out, and with an offer or a promo code the total is the host's own (`order.quote`).
 import {
   type AgreeInput,
   type AgreementsHooks,
   agreementRefusal,
   forgetAfter,
   formatDay,
+  formatMinor,
+  forWords,
+  openWords,
+  orderCode,
   type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
+  showsWho,
+  whoRefusal,
   withAgreements,
 } from "@composable-os/client";
 import type {
@@ -38,6 +47,7 @@ import { Input } from "../ui-input/input.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
+import { PromoCode } from "../web-who-can/promo-code.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
 export type TicketAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "useGuestVersions">;
@@ -46,7 +56,8 @@ export type TicketAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "u
 function refusal(error: unknown): string | null {
   if (!error) return null;
   // Agreements and the connection (stage 44): what changed, a minor, offline.
-  const words = purchaseErrorWords(error) ?? agreementRefusal(error)?.message;
+  const words =
+    whoRefusal(error)?.message ?? purchaseErrorWords(error) ?? agreementRefusal(error)?.message;
   if (words) return words;
   const rule = (error as { details?: { details?: { rule?: string }; rule?: string } }).details;
   switch (rule?.details?.rule ?? rule?.rule) {
@@ -77,7 +88,10 @@ export function TicketPicker({
   returnUrl,
   onStarted,
 }: {
-  ticketing: Pick<TicketingHooks, "useCheckout" | "useStartOrder" | "useTicketPicker">;
+  ticketing: Pick<
+    TicketingHooks,
+    "useCheckout" | "useStartOrder" | "useTicketPicker" | "useTicketQuote"
+  >;
   agreements?: TicketAgreements;
   /**
    * For credit and gift cards, used before the card (`createCreditHooks`). Left out, the payment
@@ -94,6 +108,12 @@ export function TicketPicker({
   const currency = eventCurrency(event);
   const start = ticketing.useStartOrder();
   const checkout = ticketing.useCheckout();
+  const [promo, setPromo] = useState<string | null>(null);
+  // The host's price of what is chosen, once an offer or a code may change it.
+  const offers = event.ticketTypes.some((type) => type.offer !== null);
+  const quote = ticketing.useTicketQuote(picker.lines, promo, offers || promo !== null);
+  const priced = quote.data ?? null;
+  const code = promo ? orderCode(priced) : null;
   const [email, setEmail] = useState("");
   const [pay, setPay] = useState<"full" | "deposit">("full");
   const [problem, setProblem] = useState<string | null>(null);
@@ -118,6 +138,8 @@ export function TicketPicker({
         forgetAfter(start, {
           lines: picker.lines,
           pay: byDeposit ? pay : "full",
+          // A code that was refused, or is not needed, is not sent: the price shown is the one paid.
+          ...(promo && code === "applied" ? { code: promo } : {}),
           ...(signedIn ? {} : { email }),
           ...(!signedIn && given && previous?.kind !== "read_again" ? { agreements: given } : {}),
         }),
@@ -203,33 +225,64 @@ export function TicketPicker({
     );
   }
 
+  /** What is paid in full: the host's price once it has given one with money off. */
+  const full = (
+    <>
+      {priced && priced.discount > 0 ? (
+        <>
+          <s className="text-muted-foreground">
+            <span className="sr-only">Usually </span>
+            {formatMoney(priced.total + priced.discount, currency)}
+          </s>{" "}
+          {formatMoney(priced.total, currency)}
+          {priced.deal ? ` with ${priced.deal.title}` : ""}
+        </>
+      ) : (
+        formatMoney(picker.estimate.full, currency)
+      )}
+    </>
+  );
+
   return (
     <Form onSubmit={submit} className="grid gap-4">
-      {event.ticketTypes.map((type) => (
-        <div key={type.id} className="grid gap-1">
-          <Field className="gap-1">
-            <FieldLabel htmlFor={`qty-${type.id}`}>
-              {type.name} · {formatPrice(type.price, currency)}
-              {type.deposit !== null ? ` (deposit ${formatPrice(type.deposit, currency)})` : ""}
-            </FieldLabel>
-            <Input
-              id={`qty-${type.id}`}
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={picker.max(type)}
-              disabled={picker.max(type) === 0}
-              value={picker.quantities[type.id] ?? 0}
-              onChange={(e) => picker.set(type.id, Number(e.target.value))}
-            />
-          </Field>
-          {availabilityLabel(type.availability) ? (
-            <span className="text-sm text-muted-foreground">
-              {availabilityLabel(type.availability)}
-            </span>
-          ) : null}
-        </div>
-      ))}
+      {event.ticketTypes
+        .filter((type) => showsWho(type.who))
+        .map((type) => (
+          <div key={type.id} className="grid gap-1">
+            <Field className="gap-1">
+              <FieldLabel htmlFor={`qty-${type.id}`}>
+                {type.name} · {formatPrice(type.price, currency)}
+                {type.deposit !== null ? ` (deposit ${formatPrice(type.deposit, currency)})` : ""}
+                {type.offer && type.offer.amount < type.offer.usual
+                  ? ` · ${formatMinor(type.offer.amount, currency)} with ${type.offer.title}`
+                  : ""}
+              </FieldLabel>
+              <Input
+                id={`qty-${type.id}`}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={picker.max(type)}
+                disabled={picker.max(type) === 0 || type.who.needs !== null}
+                value={picker.quantities[type.id] ?? 0}
+                onChange={(e) => picker.set(type.id, Number(e.target.value))}
+              />
+            </Field>
+            {type.who.words ? (
+              <span className="text-sm text-muted-foreground">
+                {[forWords(type.who), openWords(type.who.needs)].filter(Boolean).join(". ")}
+              </span>
+            ) : null}
+            {type.offer?.gift ? (
+              <span className="text-sm">Free with it: {type.offer.gift}</span>
+            ) : null}
+            {availabilityLabel(type.availability) ? (
+              <span className="text-sm text-muted-foreground">
+                {availabilityLabel(type.availability)}
+              </span>
+            ) : null}
+          </div>
+        ))}
       {byDeposit ? (
         <FieldSet className="gap-2">
           <FieldLegend variant="label" className="mb-0">
@@ -244,7 +297,7 @@ export function TicketPicker({
             <Field orientation="horizontal" className="min-h-11">
               <RadioGroupItem id="pay-full" value="full" />
               <FieldLabel htmlFor="pay-full" className="font-normal">
-                In full: {formatMoney(picker.estimate.full, currency)}
+                In full: {full}
               </FieldLabel>
             </Field>
             <Field orientation="horizontal" className="min-h-11">
@@ -257,7 +310,10 @@ export function TicketPicker({
           </RadioGroup>
         </FieldSet>
       ) : (
-        <p>{picker.empty ? "Choose your tickets." : formatMoney(picker.estimate.full, currency)}</p>
+        <p>{picker.empty ? "Choose your tickets." : full}</p>
+      )}
+      {picker.empty ? null : (
+        <PromoCode value={promo} answer={code} busy={quote.isPending} onChange={setPromo} />
       )}
       {signedIn ? null : (
         <Field need="required" missing="Add your email" className="gap-1">
@@ -278,7 +334,7 @@ export function TicketPicker({
         </p>
       ) : null}
       {problem ? <FieldError>{problem}</FieldError> : null}
-      <Button type="submit" disabled={picker.empty || busy}>
+      <Button type="submit" disabled={picker.empty || busy || (promo !== null && quote.isPending)}>
         {busy ? "Opening the payment page…" : "Pay"}
       </Button>
     </Form>
