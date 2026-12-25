@@ -92,8 +92,8 @@ pretend payment provider only.
 
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-09roc0` — The cancel rule, fees, free ones, too many, letting off, and
-  their screens (issues #213 and #235). No migration. ADRs 2240 to 2242.
+- **Step 1** — built — PR #1344 — The cancel rule, fees, free ones, too many, letting off, and their
+  screens (issues #213 and #235). No migration. ADRs 2240 to 2242.
 
 What the build settled or left:
 
