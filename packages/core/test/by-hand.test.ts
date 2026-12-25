@@ -10,6 +10,14 @@ import { releasePackExtensions } from "./release-packs.ts";
 
 /** Each object: "<button words> | <fields asked>", or no New button and how its records are made. */
 const MADE_BY_HAND: Record<string, string | { none: string }> = {
+  "community.group": "New group | name, lead, people, posts",
+  "community.member": "Add someone | group, person",
+  "community.post": { none: "posted in the app, or by the business with its tool" },
+  "community.comment": { none: "written under a post, by whoever wrote it" },
+  "community.like": { none: "pressed by whoever likes the post" },
+  "community.report": { none: "sent by whoever reports a post" },
+  "community.block": { none: "made by whoever blocks someone" },
+  "community.profile": { none: "kept by the host's tools: rules read, and a pause" },
   "bookings.appointment":
     "Book an appointment | person, service, startsAt, staffMember, room, paidOtherwise, note",
   "bookings.booking": { none: "booked on the desk or by the member, within the class's rules" },

@@ -25,6 +25,7 @@ import {
   purgeMemberFiles,
   setPictureMaker,
 } from "../src/index.ts";
+import { clubManifest } from "./circle-fixtures.ts";
 import { call, outside, PUBLIC } from "./customer-fixtures.ts";
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
@@ -933,5 +934,88 @@ describe("what goes with what", () => {
       expect(["forbidden", "unknown_operation", "invalid_input"]).toContain(error.code);
       if (name !== "photo.upload") expect(error.code).not.toBe("not_found");
     }
+  });
+});
+
+describe("a photo on a post in a group (ADR 2090)", () => {
+  const circle = extId("circle");
+  const GROUP_POST = `${circle}.post`;
+  const make = async (object: string, values: Record<string, unknown>) =>
+    (await invoke("record.create", { object: `${circle}.${object}`, values }, context(admin))).id;
+
+  beforeAll(async () => {
+    // The circle the other tests use, open to people without a plan, with a photo on its posts.
+    const given = structuredClone(clubManifest(circle));
+    const posts = given.objects?.post;
+    if (!posts?.customer || posts.circle?.role !== "post") throw new Error("no posts");
+    const declared = {
+      ...given,
+      settings: {
+        ...given.settings,
+        holders: { type: "boolean", label: "Only people with a plan", default: false },
+      },
+      objects: {
+        ...given.objects,
+        post: {
+          ...posts,
+          fields: { ...posts.fields, photo: { type: "file", label: "Photo", members: "shared" } },
+          customer: {
+            ...posts.customer,
+            read: [...posts.customer.read, "photo"],
+            write: [...(posts.customer.write ?? []), "photo"],
+          },
+          circle: { ...posts.circle, read: [...posts.circle.read, "photo"] },
+        },
+      },
+    } as typeof given;
+    expect(validateManifest(declared).issues).toEqual([]);
+    await reconcile(declared);
+    const now = new Date().toISOString();
+    await rawSql.run(
+      "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
+      circle,
+      JSON.stringify(declared),
+      admin.id,
+      now,
+      now,
+    );
+  });
+
+  it("opens for its author and the group, for nobody else, and for the author alone once removed", async () => {
+    const group = await make("group", { name: "Early crew", people: "join" });
+    await make("member", { group, person: writer.personId });
+    const seat = await make("member", { group, person: mate.personId });
+    const photo = await add(writer);
+    const { id: record } = await ok(
+      "fixture.myCreate",
+      { object: GROUP_POST, values: { words: "Hi", group, photo } },
+      writer,
+    );
+    expect(await opens(writer, photo)).toBe(true);
+    expect(await opens(mate, photo)).toBe(true);
+    expect(await opens(stranger, photo)).toBe(false);
+
+    // An address already given stops with the read: the mate leaves the group, then comes back.
+    const address = await addressOf(mate, photo);
+    expect((await fetchAs(mate, address)).status).toBe(200);
+    const seated = (state: string) =>
+      invoke(
+        "record.update",
+        { object: `${circle}.member`, id: seat, values: { state } },
+        context(admin),
+      );
+    await seated("left");
+    expect(await opens(mate, photo)).toBe(false);
+    expect((await fetchAs(mate, address)).status).toBe(404);
+    await seated("in");
+    expect(await opens(mate, photo)).toBe(true);
+
+    await invoke(
+      "record.update",
+      { object: GROUP_POST, id: record, values: { state: "removed" } },
+      context(admin),
+    );
+    expect(await opens(mate, photo)).toBe(false);
+    expect(await opens(writer, photo)).toBe(true);
   });
 });

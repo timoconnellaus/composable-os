@@ -659,6 +659,66 @@
           }
         ]
       }
+    },
+    "kestrel-members-desk": {
+      "businessName": "Kestrel Lane Gym",
+      "unread": "2",
+      "userName": "Dana Whitlock",
+      "initials": "DW",
+      "search": "Search",
+      "slices": [
+        {
+          "label": "Today",
+          "waiting": false,
+          "count": 2
+        },
+        {
+          "label": "Classes",
+          "waiting": true
+        },
+        {
+          "label": "Programs",
+          "waiting": false
+        },
+        {
+          "label": "Members",
+          "waiting": false
+        },
+        {
+          "label": "Team",
+          "waiting": false
+        }
+      ]
+    },
+    "kestrel-members-phone": {
+      "businessName": "Kestrel Lane Gym",
+      "unread": "2",
+      "userName": "",
+      "initials": "",
+      "search": "",
+      "slices": [
+        {
+          "label": "Today",
+          "waiting": false,
+          "count": 2
+        },
+        {
+          "label": "Classes",
+          "waiting": true
+        },
+        {
+          "label": "Programs",
+          "waiting": false
+        },
+        {
+          "label": "Members",
+          "waiting": false
+        },
+        {
+          "label": "Team",
+          "waiting": false
+        }
+      ]
     }
   },
   "mockups": [
@@ -12331,6 +12391,233 @@
       "width": 390,
       "height": 420,
       "theme": "light"
+    },
+    {
+      "folder": "gym/community",
+      "name": "feed",
+      "title": "The feed",
+      "view": "packs/community/blocks/community-native-feed/feed-view.tsx#FeedView",
+      "fixture": "apps/screens/previews/frames/community.ts#home",
+      "width": 390,
+      "height": 1000,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/community",
+      "name": "comments",
+      "title": "Comments",
+      "view": "packs/community/blocks/community-native-feed/feed-view.tsx#FeedView",
+      "fixture": "apps/screens/previews/frames/community.ts#comments",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/community",
+      "name": "post-options",
+      "title": "What to do about a post",
+      "view": "packs/community/blocks/community-native-feed/feed-view.tsx#FeedView",
+      "fixture": "apps/screens/previews/frames/community.ts#options",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/community",
+      "name": "report-reasons",
+      "title": "Report a post",
+      "view": "packs/community/blocks/community-native-feed/feed-view.tsx#FeedView",
+      "fixture": "apps/screens/previews/frames/community.ts#reasons",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/community",
+      "name": "not-open",
+      "title": "The feed, for someone under age",
+      "view": "packs/community/blocks/community-native-feed/feed-view.tsx#FeedView",
+      "fixture": "apps/screens/previews/frames/community.ts#notOpen",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/community",
+      "name": "new-post",
+      "title": "New post",
+      "view": "packs/community/blocks/community-native-feed/new-post-view.tsx#NewPostView",
+      "fixture": "apps/screens/previews/frames/community.ts#newPost",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/community",
+      "name": "new-post-refused",
+      "title": "New post, a blocked word",
+      "view": "packs/community/blocks/community-native-feed/new-post-view.tsx#NewPostView",
+      "fixture": "apps/screens/previews/frames/community.ts#newPostRefused",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/community",
+      "name": "house-rules",
+      "title": "House rules, before a first post",
+      "view": "packs/community/blocks/community-native-feed/new-post-view.tsx#RulesView",
+      "fixture": "apps/screens/previews/frames/community.ts#rules",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/community",
+      "name": "groups",
+      "title": "Groups",
+      "view": "packs/community/blocks/community-native-feed/groups-view.tsx#GroupsView",
+      "fixture": "apps/screens/previews/frames/community.ts#groups",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/community",
+      "name": "to-check",
+      "title": "To check",
+      "view": "packs/community/blocks/community-check/check-view.tsx#CheckListView",
+      "fixture": "apps/screens/previews/frames/community.ts#toCheck",
+      "width": 1280,
+      "height": 720,
+      "brand": "Gym",
+      "shell": "kestrel-members-desk",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tab": "To check"
+      }
+    },
+    {
+      "folder": "gym/community",
+      "name": "to-check-phone",
+      "title": "To check · phone",
+      "view": "packs/community/blocks/community-check/check-view.tsx#CheckListView",
+      "fixture": "apps/screens/previews/frames/community.ts#toCheck",
+      "width": 390,
+      "height": 1020,
+      "brand": "Gym",
+      "shell": "kestrel-members-phone",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tab": "To check"
+      }
+    },
+    {
+      "folder": "gym/community",
+      "name": "a-reported-comment",
+      "title": "A reported comment",
+      "view": "packs/community/blocks/community-check/check-view.tsx#CheckItemView",
+      "fixture": "apps/screens/previews/frames/community.ts#opened",
+      "width": 1280,
+      "height": 800,
+      "brand": "Gym",
+      "shell": "kestrel-members-desk",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tab": "To check"
+      }
+    },
+    {
+      "folder": "gym/community",
+      "name": "a-reported-comment-phone",
+      "title": "A reported comment · phone",
+      "view": "packs/community/blocks/community-check/check-view.tsx#CheckItemView",
+      "fixture": "apps/screens/previews/frames/community.ts#opened",
+      "width": 390,
+      "height": 1100,
+      "brand": "Gym",
+      "shell": "kestrel-members-phone",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tab": "To check"
+      }
+    },
+    {
+      "folder": "gym/community",
+      "name": "community-settings",
+      "title": "Community settings",
+      "view": "packs/community/blocks/community-settings/settings-view.tsx#CommunitySettingsView",
+      "fixture": "apps/screens/previews/frames/community.ts#settings",
+      "width": 1280,
+      "height": 1000,
+      "brand": "Gym",
+      "shell": "kestrel-members-desk",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tab": "Settings"
+      }
+    },
+    {
+      "folder": "gym/community",
+      "name": "community-settings-phone",
+      "title": "Community settings · phone",
+      "view": "packs/community/blocks/community-settings/settings-view.tsx#CommunitySettingsView",
+      "fixture": "apps/screens/previews/frames/community.ts#settings",
+      "width": 390,
+      "height": 1300,
+      "brand": "Gym",
+      "shell": "kestrel-members-phone",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tab": "Settings"
+      }
+    },
+    {
+      "folder": "gym/community",
+      "name": "community-settings-off",
+      "title": "Community settings, before posts are on",
+      "view": "packs/community/blocks/community-settings/settings-view.tsx#CommunitySettingsView",
+      "fixture": "apps/screens/previews/frames/community.ts#settingsOff",
+      "width": 1280,
+      "height": 1000,
+      "brand": "Gym",
+      "shell": "kestrel-members-desk",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tab": "Settings"
+      }
+    },
+    {
+      "folder": "gym/community",
+      "name": "community-settings-off-phone",
+      "title": "Community settings, before posts are on · phone",
+      "view": "packs/community/blocks/community-settings/settings-view.tsx#CommunitySettingsView",
+      "fixture": "apps/screens/previews/frames/community.ts#settingsOff",
+      "width": 390,
+      "height": 1300,
+      "brand": "Gym",
+      "shell": "kestrel-members-phone",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tab": "Settings"
+      }
     }
   ]
 }

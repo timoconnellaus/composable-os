@@ -13,6 +13,7 @@ import { billableManifestSchema } from "../billable.ts";
 import { calendarEntryManifestSchema } from "../calendar-entry.ts";
 import { capacityManifestSchema, claimsManifestSchema } from "../capacity.ts";
 import { checklistsManifestSchema } from "../checklists.ts";
+import { circleManifestSchema } from "../circle.ts";
 import { STAGE_TYPES } from "../contract.ts";
 import { discountManifestSchema } from "../discount.ts";
 import { givesManifestSchema } from "../gives.ts";
@@ -207,6 +208,7 @@ export const objectManifestSchema = z.object({
   located: locatedManifestSchema.optional(),
   agree: agreeManifestSchema.optional(),
   calendarEntry: calendarEntryManifestSchema.optional(),
+  circle: circleManifestSchema.optional(),
   gives: givesManifestSchema.optional(),
   intake: intakeManifestSchema.optional(),
   checklists: checklistsManifestSchema.optional(),

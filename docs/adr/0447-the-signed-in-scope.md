@@ -100,3 +100,8 @@ A `signedIn` may have an empty `read`: every signed-in customer reads the record
 their identity alone (Bookings' weekly class). A field another extension adds to the object joins
 the read with `readWith: ["signedIn"]` (Programs' session number); the same holds for
 `customerVia` with `readWith: ["customerVia"]`.
+
+## Amended 2026-12-25 (stage 149, ADR 2090)
+`signedIn` shares a record with everyone who can sign in. For records only some may read (the
+people in a group, people with a live plan), an object is part of a `circle` instead, and declares
+no `signedIn`.

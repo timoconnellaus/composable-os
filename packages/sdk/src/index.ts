@@ -19,6 +19,7 @@ export * from "./by-hand.ts";
 export * from "./calendar-entry.ts";
 export * from "./capacity.ts";
 export * from "./checklists.ts";
+export * from "./circle.ts";
 export * from "./contract.ts";
 export * from "./discount.ts";
 // Calendar dates in a zone, for extension code that stamps "today" on a record: a business's day

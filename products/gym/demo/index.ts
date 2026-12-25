@@ -21,6 +21,7 @@ import {
   waitingSteps,
   websiteSteps,
 } from "./business.ts";
+import { communitySteps } from "./community.ts";
 import { doorSteps } from "./door.ts";
 import { familySteps } from "./family.ts";
 import { levelSteps } from "./levels.ts";
@@ -53,6 +54,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...teamSteps(o, r),
     ...equipmentSteps(o),
     ...websiteSteps(o),
+    ...communitySteps(o),
     ...formAnswerSteps(o, r, people),
     ...todaySteps(o, r, people),
     ...appointmentSteps(o, r, people),
@@ -74,7 +76,10 @@ export const gym: DemoDataset = {
     "working through their belts, programs, courses, an event, a shop, " +
     "the team's roster, equipment, procedures, a form and tasks; and memberships, orders and " +
     "tickets paid through a pretend payment provider when no real one is connected.",
-  gaps: ["The Inbox is empty: it fills from email the business receives."],
+  gaps: [
+    "The Inbox is empty: it fills from email the business receives.",
+    "Community shows the gym's own posts: members' posts are off until you turn them on, and only a member can write one.",
+  ],
   paidGap:
     "Members → Memberships, Events → Tickets, Shop → To send, and Payments → Orders and Recurring payments are empty: this business has a real payment provider connected, and the demo pays for nothing for real. Members hold class packs given at the desk instead, and pay for other classes at the desk.",
   release: {
