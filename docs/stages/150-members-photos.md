@@ -81,9 +81,12 @@ Not here: videos, checking pictures by AI, progress photos (stage 93).
 
 Spec agreed (owner, 2026-12-25).
 
-- **Step 1** — in progress — branch `claude/project-thread-oq7194` — The host
+- **Step 1** — built — PR #1299 — The host: the store, the picture maker, the operations and the
+  route; migration 2300, ADRs 2100-2102. The list of photos to check and the children's switch have
+  no screen yet (the Community piece)
 
-- **Step 2** — in progress — branch `claude/project-thread-oq7194` — The phone parts
+- **Step 2** — built — PR #1299 — The phone: the client's sending and hooks, and the
+  `native-photos` block with Expo's camera and pickers. Left: a try on a real phone
 
 ## Questions for the owner
 
