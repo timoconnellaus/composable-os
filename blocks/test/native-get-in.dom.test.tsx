@@ -1,0 +1,191 @@
+// @vitest-environment happy-dom
+// A member gets in with the door code (native-get-in): the code while the host says yes, asked for
+// again every 20 seconds; gone at once when the answer changes, when there is no signal past the
+// time the host allows, and when the app is put away; each reason with its one step; the help when
+// nobody is on.
+import type { DoorCode, DoorHooks, GetIn } from "@composable-os/client";
+import { act, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { doorCode, getInNow, owes } from "../../apps/screens/previews/data/getting-in.ts";
+import { GetInButton } from "../native-get-in/get-in-button.tsx";
+import { GetInScreen, type GetInScreenProps } from "../native-get-in/get-in-screen.tsx";
+import { appState } from "./react-native-shim.tsx";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const refetch = vi.fn();
+const ask = vi.fn<() => Promise<DoorCode>>();
+let unmount = () => {};
+beforeEach(() => {
+  vi.useFakeTimers();
+  ask.mockReset().mockResolvedValue(doorCode);
+});
+afterEach(() => {
+  unmount();
+  refetch.mockClear();
+  vi.useRealTimers();
+});
+
+const hooks = (data: GetIn | undefined, isPending = false) =>
+  ({
+    useGetIn: () => ({ data, isPending, error: null, refetch }),
+    useDoorCode: () => ({ mutateAsync: ask }),
+  }) as unknown as DoorHooks;
+const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+async function draw(node: ReactNode) {
+  const el = document.createElement("div");
+  document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => root.render(node));
+  unmount = () => {
+    act(() => root.unmount());
+    el.remove();
+  };
+  return el;
+}
+const screen = (data: GetIn | undefined, more: Partial<GetInScreenProps> = {}, isPending = false) =>
+  draw(<GetInScreen door={hooks(data, isPending)} back="Home" onBack={() => {}} {...more} />);
+const press = (el: HTMLElement, words: string) =>
+  act(async () => {
+    const target = [...el.querySelectorAll<HTMLElement>("rn-pressable")].find((n) =>
+      n.textContent?.includes(words),
+    );
+    if (!target) throw new Error(`nothing to press says "${words}": ${el.textContent}`);
+    target.click();
+  });
+
+describe("the door code", () => {
+  it("shows in big figures, and what to know when nobody is on", async () => {
+    const text = (await screen(getInNow)).textContent;
+    expect(text).toContain("4417#");
+    expect(text).toContain("Don't pass it on");
+    expect(text).not.toContain("counts as a warning");
+    expect(text).toContain("Need help now? Call 000.");
+    expect(text).toContain("Call us after hours");
+    expect(text).toContain("DefibrillatorOn the wall by the front desk");
+    expect(text).toContain("Address to give14 Kestrel Lane");
+  });
+
+  it("the first time says what bringing someone in leads to", async () => {
+    ask.mockResolvedValue({ ...doorCode, first: true });
+    const el = await screen({ ...getInNow, help: null, nobodyOn: false });
+    expect(el.textContent).toContain(
+      "Coming in with someone who isn't a member counts as a warning.",
+    );
+    expect(el.textContent).not.toContain("Nobody is on");
+  });
+
+  it("goes when they are stopped, with the screen already open", async () => {
+    const el = await screen(getInNow);
+    expect(el.textContent).toContain("4417#");
+    ask.mockResolvedValue({
+      code: null,
+      showFor: null,
+      first: false,
+      reason: { ...owes, code: "on_hold", step: "message", words: "You can't come in just now." },
+    });
+    await pass(20_000);
+    expect(el.textContent).not.toContain("4417#");
+    expect(el.textContent).toContain("The door won't open yetYou can't come in just now.");
+  });
+
+  it("a new code replaces the old one", async () => {
+    const el = await screen(getInNow);
+    ask.mockResolvedValue({ ...doorCode, code: "9021*" });
+    await pass(20_000);
+    expect(el.textContent).toContain("9021*");
+    expect(el.textContent).not.toContain("4417#");
+  });
+
+  it("with no signal it stays only as long as the host allows, and comes back by itself", async () => {
+    const el = await screen(getInNow);
+    ask.mockRejectedValue(new Error("offline"));
+    await pass(29_000);
+    expect(el.textContent).toContain("4417#");
+    await pass(1_500);
+    expect(el.textContent).not.toContain("4417#");
+    expect(el.textContent).toContain("We could not check the door");
+    ask.mockResolvedValue(doorCode);
+    await pass(20_000);
+    expect(el.textContent).toContain("4417#");
+  });
+
+  it("is off the screen while the app is put away, even when an answer comes then", async () => {
+    let answer: (code: DoorCode) => void = () => {};
+    const el = await screen(getInNow);
+    ask.mockReturnValue(new Promise((done) => (answer = done)));
+    await pass(20_000);
+    await act(async () => appState.change("background"));
+    expect(el.textContent).not.toContain("4417#");
+    await act(async () => answer(doorCode));
+    expect(el.textContent).not.toContain("4417#");
+    ask.mockResolvedValue(doorCode);
+    await act(async () => appState.change("active"));
+    expect(el.textContent).toContain("4417#");
+  });
+});
+
+describe("the door won't open yet", () => {
+  const stopped = (step: typeof owes.step) =>
+    ask.mockResolvedValue({
+      code: null,
+      showFor: null,
+      first: false,
+      reason: { ...owes, step },
+    });
+
+  it("money owed: what is owed and the way to pay", async () => {
+    stopped("pay");
+    const pay = vi.fn();
+    const el = await screen({ ...getInNow, comeIn: false }, { steps: { pay } });
+    expect(el.textContent).toContain("Open, nobody on");
+    expect(el.textContent).toContain("Staffed from");
+    expect(el.textContent).toContain("You owe $64.00. Pay it to get in.");
+    await press(el, "See what to pay");
+    expect(pay).toHaveBeenCalled();
+  });
+
+  it("a date of birth is given here, and then it is asked again", async () => {
+    stopped("birth_date");
+    const give = { mutateAsync: vi.fn(async () => ({})), reset: vi.fn() };
+    const el = await screen(getInNow, { birthDate: { useGiveBirthDate: () => give } });
+    await press(el, "Add your date of birth");
+    expect(el.textContent).toContain("Your date of birth");
+    expect(el.textContent).toContain("We only ask once.");
+  });
+
+  it("a step the app has no way to take has no button", async () => {
+    stopped("wait");
+    expect((await screen(getInNow)).querySelectorAll("rn-pressable").length).toBe(3);
+  });
+
+  it("no signal at all, and one more try", async () => {
+    const el = await screen(undefined);
+    await press(el, "Try again");
+    expect(refetch).toHaveBeenCalled();
+  });
+});
+
+describe("where a tablet lets them in", () => {
+  it("draws their own code, and asks for no door code", async () => {
+    const el = await screen({ ...getInNow, way: "tablet" }, { ownCode: () => "Their own code" });
+    expect(el.textContent).toBe("Their own code");
+    expect(ask).not.toHaveBeenCalled();
+  });
+});
+
+describe("the button", () => {
+  it("shows only when the host says so, and opens the screen", async () => {
+    const show = vi.fn();
+    const none = await draw(
+      <GetInButton door={hooks({ ...getInNow, button: false })} back="Home" show={show} />,
+    );
+    expect(none.textContent).toBe("");
+    unmount();
+    const el = await draw(<GetInButton door={hooks(getInNow)} back="Home" show={show} />);
+    await press(el, "Get in");
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+});
