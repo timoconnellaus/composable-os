@@ -988,9 +988,9 @@ export default defineExtension({
           "workoutKey",
         ],
         write: [],
-        // A member takes back a workout of their own (`x.programs.ownDelete`, which refuses a
-        // session of a program): to the Trash, where no staff account reads it.
-        delete: true,
+        // A member takes back a workout of their own (`x.programs.ownDelete`), never a session of
+        // a program: to the Trash, where no staff account reads it.
+        delete: "private",
         private: OWN,
       },
       unique: [{ fields: ["person", "ownKey"] }],

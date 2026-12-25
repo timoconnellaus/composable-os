@@ -153,7 +153,7 @@ export interface ObjectDefinitionJson {
     write: string[];
     requireAccess?: string[] | undefined;
     createOnly?: string[] | undefined;
-    delete?: boolean | undefined;
+    delete?: boolean | "private" | undefined;
     guardians?: { write?: boolean | undefined; madeBy?: string | undefined } | undefined;
     private?: true | "alone" | { field: string; in: string[] } | undefined;
   };

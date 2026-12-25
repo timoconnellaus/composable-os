@@ -38,6 +38,15 @@ export function isPrivateRecord(
   return kept === true || kept === "alone" || kept.in.includes(String(values[kept.field] ?? ""));
 }
 
+/** Whether a customer may remove one of their own records of `object` (`customer.delete`). */
+export function customerMayDelete(
+  object: ObjectDefinition,
+  values: Readonly<Record<string, unknown>> | null | undefined,
+): boolean {
+  const may = object.customer?.delete;
+  return may === true || (may === "private" && isPrivateRecord(object, values));
+}
+
 /** The extension's teams, as the registry has them: who looks after whom. */
 function teamsOf(object: ObjectDefinition): LooksAfterTeam[] {
   return listObjects().flatMap((o) =>

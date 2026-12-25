@@ -44,6 +44,12 @@ export function checkPrivateRecords(
   for (const [name, object] of Object.entries(m.objects)) {
     const customer = object.customer;
     const kept = customer?.private;
+    if (customer?.delete === "private" && kept === undefined) {
+      contract(
+        `objects.${name}.customer.delete`,
+        `${name} keeps no record private: declare private`,
+      );
+    }
     if (!customer || kept === undefined) continue;
     const at = `objects.${name}.customer.private`;
     if (customer.guardians) {

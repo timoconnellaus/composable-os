@@ -14618,7 +14618,7 @@
       "date": "date"
     },
     "customer": {
-      "delete": true,
+      "delete": "private",
       "field": "person",
       "private": {
         "field": "source",

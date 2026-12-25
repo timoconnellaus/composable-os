@@ -38,7 +38,8 @@ records, and the next one written would forget.
 5. **Nothing about it is kept elsewhere.** Its changes are in the audit log for the host alone, with
    no values, and no staff reads them. It has no search text, no embedding, no event, no live topic and
    no field marks. Its customer's delete puts it in the Trash, where no staff account sees or restores
-   it, and it is purged with the rest.
+   it, and it is purged with the rest. `customer.delete: "private"` lets them remove those records and
+   no others of the object: a member's own workout, never a session of their coach's program.
 6. **Erasing a person deletes their private records** rather than taking their name off them.
 7. **An object that keeps records private takes no behaviour whose host code reads it for everyone**
    (public, publishable, stock, claims, checklists and the rest: `packages/sdk/src/private-records.ts`),

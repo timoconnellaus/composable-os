@@ -587,7 +587,7 @@ One dated session of an assignment: its plan as the assigned version had it, and
       "workoutKey"
     ],
     "write": [],
-    "delete": true,
+    "delete": "private",
     "private": {
       "field": "source",
       "in": [

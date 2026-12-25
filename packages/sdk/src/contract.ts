@@ -1555,9 +1555,10 @@ export interface CustomerSpec {
   /**
    * Whether a customer may put one of their own records in the Trash, through a pack tool's
    * `my.delete` (ADR 0414, amended 2026-11-24): a logged set ticked by mistake. Left out, they
-   * cannot. A reviewed change, as `customer` is.
+   * cannot. `"private"`: only one the object keeps private (`private`, below), which nobody else
+   * wrote. A reviewed change, as `customer` is.
    */
-  delete?: boolean;
+  delete?: boolean | "private";
   /**
    * The family link (ADR 0540): a signed-in guardian also reads their live dependants' records of
    * this object (a child's bookings), with the same `read` fields. With `write: true` they also

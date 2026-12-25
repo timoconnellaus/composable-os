@@ -327,16 +327,17 @@ describe("who reads it", () => {
     const mine = (await training(ana)).done[0];
     expect(await training(bea)).toMatchObject({ workouts: [], open: [], done: [] });
     for (const call of [
-      run("my.get", { object: SESSION, id: mine?.id }, as(bea)),
-      run("x.programs.sessionGet", { sessionId: mine?.id }, as(bea)),
-      run("x.programs.sessionComplete", { sessionId: mine?.id, state: "planned" }, as(bea)),
-      run(
-        "x.programs.logAdd",
-        { sessionId: mine?.id, item: "A1", setNumber: 1, actual: { reps: 1 } },
-        as(bea),
-      ),
+      () => run("my.get", { object: SESSION, id: mine?.id }, as(bea)),
+      () => run("x.programs.sessionGet", { sessionId: mine?.id }, as(bea)),
+      () => run("x.programs.sessionComplete", { sessionId: mine?.id, state: "planned" }, as(bea)),
+      () =>
+        run(
+          "x.programs.logAdd",
+          { sessionId: mine?.id, item: "A1", setNumber: 1, actual: { reps: 1 } },
+          as(bea),
+        ),
     ]) {
-      expect((await refusal(call)).code).toMatch(/not_found|extension_error/);
+      expect((await refusal(call())).code).toMatch(/not_found|extension_error/);
     }
     // Their own key, the same as hers: hers is untouched.
     expect(await run("x.programs.ownDelete", { key: mine?.key }, as(bea))).toEqual({
@@ -355,10 +356,10 @@ describe("who reads it", () => {
     const id = (await training(ana)).done[0]?.id;
     for (const who of [admin, other]) {
       for (const call of [
-        run("record.get", { object: SESSION, id }, staff(who)),
-        run("x.programs.sessionGet", { sessionId: id }, staff(who)),
+        () => run("record.get", { object: SESSION, id }, staff(who)),
+        () => run("x.programs.sessionGet", { sessionId: id }, staff(who)),
       ]) {
-        expect((await refusal(call)).code).toMatch(/not_found|extension_error/);
+        expect((await refusal(call())).code).toMatch(/not_found|extension_error/);
       }
       const p = await run<{ exercises: unknown[]; tally: { sessions: number } }>(
         "x.programs.progress",

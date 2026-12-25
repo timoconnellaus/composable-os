@@ -23,6 +23,7 @@ import {
   scopeOf,
   visibleSource,
 } from "./index.ts";
+import { customerMayDelete } from "./private.ts";
 
 /** Fields the host sets on a new record. A create may carry them; no one chooses them. */
 const SET_BY_HOST = new Set(["id", "createdAt", "updatedAt", "createdBy"]);
@@ -91,7 +92,7 @@ export async function assertVisibleWrites(
     if (scope.kind !== "customer") throw unknownObject(change.object);
     // A record of an object that lets its customer remove their own (`customer.delete`): only
     // whose it is matters, checked with the updates below.
-    if (change.action === "delete" && object.customer?.delete) {
+    if (change.action === "delete" && customerMayDelete(object, change.before)) {
       existing.set(object.name, [...(existing.get(object.name) ?? []), change.id]);
       continue;
     }
@@ -476,6 +477,16 @@ export async function deleteVisible(writer: SeamWriter, name: string, id: string
     .where("id", "=", id)
     .executeTakeFirst()) as AnyRow | undefined;
   if (!row) throw new NotFoundError(object.name, id);
+  if (object.customer.delete === "private") {
+    // The object's own view leaves private records out (ADR 2030): one in it is not theirs alone.
+    // biome-ignore lint/suspicious/noExplicitAny: the source is a registry-driven view, not a key of the typed schema.
+    const shared = await (writer.reader.db as any)
+      .selectFrom(object.source)
+      .select("id")
+      .where("id", "=", id)
+      .executeTakeFirst();
+    if (shared) throw new ForbiddenError(`A customer cannot delete this ${object.name}`);
+  }
   const trash = recordWriter.delete;
   await recording(writer, (host) => trash(host, object, id));
 }

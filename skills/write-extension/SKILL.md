@@ -620,7 +620,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
   all other staff, an admin included, such a record does not exist: the host keeps it out of the
   view, so no list, search, dashboard, `query.sql`, export, automation or history has it, and
   `record.create` cannot make one. Its customer makes and changes it through your tool; put `field`
-  in `createOnly`, since it never changes after. List in a tool's `redact` the inputs that carry its
+  in `createOnly`, since it never changes after. `delete: "private"` lets them remove those and no
+  others. List in a tool's `redact` the inputs that carry its
   words, and in `customerFields` the read-only fields it sets. A staff tool of yours reads one with
   `record.list` and `record.get` as the account that called it. Never beside `public`,
   `publishable`, `guardians` or a behaviour the host runs for everyone (stock, claims): the check

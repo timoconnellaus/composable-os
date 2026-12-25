@@ -496,8 +496,11 @@ export interface CustomerDeclaration {
   readonly requireAccess?: readonly string[] | undefined;
   /** Fields of `write` a customer sets only on create (ADR 0507). */
   readonly createOnly?: readonly string[] | undefined;
-  /** A customer may put their own records in the Trash through `my.delete` (ADR 0414, amended). */
-  readonly delete?: boolean | undefined;
+  /**
+   * A customer may put their own records in the Trash through `my.delete` (ADR 0414, amended);
+   * `"private"`: only those the object keeps private (ADR 2030).
+   */
+  readonly delete?: boolean | "private" | undefined;
   /**
    * The family link (ADR 0540): a customer's scope on this object is their own Person's records
    * or a live dependant's. Left out, a guardian reads nothing of a dependant's here.

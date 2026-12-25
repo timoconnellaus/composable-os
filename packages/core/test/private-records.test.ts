@@ -352,5 +352,13 @@ describe("the contract", () => {
         (s.customer as Record<string, unknown>).private = { field: "source", in: ["gone"] };
       }),
     ).toContain(`${at}.in.0`);
+    // Removing only what is private means nothing where nothing is.
+    expect(
+      withSlot((s) => {
+        const customer = s.customer as Record<string, unknown>;
+        customer.private = undefined;
+        customer.delete = "private";
+      }),
+    ).toContain("objects.slot.customer.delete");
   });
 });
