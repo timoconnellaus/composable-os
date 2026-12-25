@@ -103,17 +103,23 @@ type Asked = { bookingId: string } & (
 );
 
 export function BookingsScreen({
+  title = t("gym.app.titleBookings"),
   bookings,
-  onSeeClasses,
+  openAt,
+  seeClasses,
 }: {
+  /** The screen's title, which an opened booking's way back names. */
+  title?: string;
   bookings: Hooks;
-  /** Opens the timetable, from the screen with nothing booked. */
-  onSeeClasses?: () => void;
+  /** The booking to open on, by its id: the list when it is over, or not theirs. */
+  openAt?: string | undefined;
+  /** The way to the timetable, from the screen with nothing booked: "See classes" unless named. */
+  seeClasses?: { label?: string; onPress: () => void };
 }) {
   const mine = bookings.useMyBookings({});
   const cancel = bookings.useCancel();
   const leave = bookings.useLeaveWaitlist();
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(openAt ?? null);
   const [notice, setNotice] = useState<string | null>(null);
   // What was refused, with the booking it was refused for, and what waits for the member's yes:
   // an answer that comes back after they have moved on never lands on another booking.
@@ -250,7 +256,7 @@ export function BookingsScreen({
 
   if (!mine.data)
     return (
-      <Screen title={t("gym.app.titleBookings")}>
+      <Screen title={title}>
         {mine.error ? (
           <Text tone="danger" accessibilityRole="alert">
             We could not load your bookings.
@@ -266,7 +272,7 @@ export function BookingsScreen({
     <View style={{ flex: 1 }}>
       {opened ? (
         <ClassView
-          back={t("gym.bookings.bookings")}
+          back={title}
           onBack={() => {
             setOpenId(null);
             setAsked(null);
@@ -280,7 +286,7 @@ export function BookingsScreen({
         />
       ) : (
         <ClassesView
-          title={t("gym.app.titleBookings")}
+          title={title}
           days={bookingDays(mine.data.bookings, (b) => {
             setOpenId(b.id);
             setNotice(null);
@@ -291,8 +297,11 @@ export function BookingsScreen({
           notice={notice ? { message: notice } : null}
           empty={{
             title: t("gym.bookings.nothingBooked"),
-            action: onSeeClasses
-              ? { label: t("gym.bookings.seeClasses"), onPress: onSeeClasses }
+            action: seeClasses
+              ? {
+                  label: seeClasses.label ?? t("gym.bookings.seeClasses"),
+                  onPress: seeClasses.onPress,
+                }
               : null,
           }}
         />
