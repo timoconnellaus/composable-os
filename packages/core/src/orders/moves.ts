@@ -20,7 +20,9 @@
 // gatekeeper by the minute cron (`order.refundDue`), as the outbound action `payments.refund`,
 // which only a person with `orders:refund` approves (ADR 0429).
 
+import { listWords } from "@composable-os/sdk";
 import { type GuestAcceptance, guestMinorNotice } from "../agreements/enforce.ts";
+import { gearForHeld } from "../bring/enforce.ts";
 import { normaliseCustomerEmail, sameEmailPeople } from "../customers/accounts.ts";
 import type { Deal } from "../discounts/deal.ts";
 import {
@@ -56,7 +58,7 @@ import {
   type PricedLine,
 } from "./orders.ts";
 import { viewRow } from "./sellable.ts";
-import { loadOrderCurrency, noOrderCurrency, toMinorUnits } from "./settings.ts";
+import { currencyDecimals, loadOrderCurrency, noOrderCurrency, toMinorUnits } from "./settings.ts";
 
 /** An object whose records an order moves, with its declaration. */
 export function movesOf(object: ObjectDefinition | undefined): MovesDefinition | undefined {
@@ -303,14 +305,22 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
   if ((price === null || price === "") && moves.price?.setting !== undefined) {
     price = await reader.setting(moves.price.setting);
   }
-  const unitPrice = toMinorUnits(typeof price === "string" ? Number(price) : price, currency);
-  if (unitPrice === null || unitPrice <= 0) {
+  const ownPrice = toMinorUnits(typeof price === "string" ? Number(price) : price, currency);
+  if (ownPrice === null || ownPrice <= 0) {
     throw new ValidationError("This has no price yet", { rule: "no_price" });
   }
+  // The gear borrowed or bought with it (ADR 2390) is paid on the same line, so a refund of the
+  // booking gives all of it back.
+  const gear = await gearForHeld(ctx, object, after, caller.kind !== "staff");
+  Object.assign(after, gear.values);
+  const gearPrice = gear.due > 0 ? toMinorUnits(gear.due, currency) : 0;
+  if (gearPrice === null) throw notForSale();
+  const unitPrice = ownPrice + gearPrice;
   const titled = moves.title ? await reader.read(moves.title) : null;
-  const title = typeof titled === "string" && titled.trim() ? titled.trim() : object.label;
+  const own = typeof titled === "string" && titled.trim() ? titled.trim() : object.label;
+  const title = gear.names.length ? `${own}, with ${listWords(gear.names)}` : own;
   // The record holds the price in the major unit, as a sellable's price field does.
-  after[sellable.price] = typeof price === "string" ? Number(price) : price;
+  after[sellable.price] = unitPrice / 10 ** currencyDecimals(currency);
 
   // The record, as the host: its held place is claimed in this batch (the database refuses one
   // past the places, and a second live record where the object declares one per Person).

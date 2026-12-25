@@ -30,6 +30,7 @@ import { assistantOperations } from "./assistant.ts";
 import { auditOperations } from "./audit.ts";
 import { automationOperations } from "./automation.ts";
 import { automationBindingOperations } from "./automation-binding.ts";
+import { bringOperations } from "./bring.ts";
 import { buildOperations } from "./build.ts";
 import { buildExtensionOperations } from "./build-extension.ts";
 import { buildPreviewOperations } from "./build-preview.ts";
@@ -313,6 +314,7 @@ export const coreOperations = [
   ...financeOperations,
   ...outsideOperations,
   ...allowanceOperations,
+  ...bringOperations,
   ...waitlistOperations,
   ...agreementOperations,
   ...agreementAcceptanceOperations,

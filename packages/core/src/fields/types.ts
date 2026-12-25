@@ -7,9 +7,12 @@
 import type {
   AcknowledgeNotices,
   ArchetypeMark,
+  BringManifest,
+  BringOfManifest,
   CalendarWord,
   DocumentRuleSpec,
   FirstChoice,
+  GearManifest,
   GivesManifest,
   PersonRulesManifest,
 } from "@composable-os/sdk";
@@ -268,6 +271,11 @@ export interface ObjectDefinition {
     enter: readonly string[];
     anyway?: string;
   };
+  /** Extension objects: a thing people need, and what a record asks for (stage 179, ADR 2390). */
+  gear?: GearManifest;
+  bring?: BringManifest;
+  /** Extension objects: a record that keeps what its person said about the gear, as declared. */
+  bringOf?: BringOfManifest;
   /**
    * Extension objects: an agreement point (stage 44, ADR 0641), as declared (it names no field the
    * registry renames; `person` and `enter` are local names, read only from step 3 on).

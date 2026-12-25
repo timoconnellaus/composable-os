@@ -20,6 +20,7 @@ import {
   wrapText,
 } from "@composable-os/sdk";
 import type { Insertable, Kysely } from "kysely";
+import { bringSlot } from "../bring/mail.ts";
 import { type ContactDecision, contactDecision } from "../contact/decide.ts";
 import { type ChoicesInForce, choicesInForce } from "../contact/register.ts";
 import { stopLink } from "../contact/stop.ts";
@@ -171,6 +172,10 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
       fill.values[name] = link;
     } else if ("each" in slot) {
       fill.values[name] = await eachSlot(db, records, p.extensionId, name, slot, p.record, fill);
+    } else if ("bring" in slot) {
+      const on = slot.setting === undefined || p.packSettings[slot.setting] !== false;
+      if (on) await bringSlot(db, records, object, record, name, slot.bring, fill);
+      else fill.values[name] = null;
     } else if ("business" in slot) {
       // The business's name (ADR 0724): the one a human admin gave in Settings → Routine email
       // (routineMail.settings.update, human only), never the general settings others may change.
@@ -195,6 +200,7 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
         "link" in slot ||
         "each" in slot ||
         "formLink" in slot ||
+        "bring" in slot ||
         "business" in slot
       )
         continue;
