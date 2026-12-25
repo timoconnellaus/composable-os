@@ -3,7 +3,7 @@
 The core schema, on Postgres, the only database since stage 67's switch (step 14, ADR 1101). It was
 made from the SQLite migrations, which the switch deleted with D1: what this file says about
 SQLite is the record of how each part was ported. A change now is a migration in `migrations/`
-(`../README.md`), never an edit of `baseline.sql`.
+(`../README.md`).
 
 | File | What it is | Made by |
 | --- | --- | --- |
@@ -19,8 +19,7 @@ SQLite is the record of how each part was ported. A change now is a migration in
 ## Running the generator (retired at the switch)
 
 The generator was deleted with the SQLite migrations at the switch; `baseline.sql` and `seeds.sql`
-are not changed again, and a migration after them updates `types.tsv`,
-`../src/schema.ts` and `../src/schema-postgres.ts` by hand. How it worked:
+are not changed again. How it worked:
 
 ```sh
 node packages/db/scripts/postgres-baseline/generate.ts          # rewrite the map, baseline and types

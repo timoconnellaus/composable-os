@@ -760,6 +760,7 @@ export interface CoreAllowanceUseTable {
     "staff" | "customer" | "host" | null
   >;
   moved_from: ColumnType<string | null, string | null | undefined, string | null>;
+  units: ColumnType<number, number | undefined, number>;
 }
 
 export interface CoreAssignmentFallbackTable {

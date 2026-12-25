@@ -7,7 +7,7 @@ uses.
   `views.sql` and `triggers/<area>.sql`), a fleet's registry (`registry.sql`) and the column type
   map (`types.tsv`). Migrations after the baseline go in `postgres/migrations/NNNN_name.sql`.
   [`postgres/README.md`](postgres/README.md) says how each file was made and the conventions for
-  triggers. Never touch `x_*` tables from a core migration.
+  triggers.
 - `@composable-os/db/postgres`: `createPostgresCrmDb`, the handle for one client's schema:
   `{ query: Kysely, batch(statements), readOnly(), size() }`. A unit of
   work is one transaction at `READ COMMITTED`; a batch takes the client's advisory lock first, so
@@ -50,7 +50,8 @@ version or the highest migration after it, generated from the files by
 package's typecheck, test and build), so nobody edits it.
 
 To add a migration: create `postgres/migrations/NNNN_name.sql` (numbered above the baseline's
-version; parallel stages take ranges, so numbers may skip), update `src/schema.ts`, `src/schema-postgres.ts`
-and `postgres/types.tsv`, and keep rule codes as the triggers raise them. Never edit `baseline.sql`.
-Change the person, organisation, activity and task read views through their `core_base_*` views,
-never the `rec_*` views themselves (the schema reconciler owns those).
+version; parallel stages take ranges, so numbers may skip) and keep rule codes as the
+triggers raise them. `pnpm lint` says where a new column is written too
+(`scripts/rules/core-schema.mjs`) and what no migration does (`scripts/check-migrations.mjs`). It
+compares names only: a changed type or `NOT NULL` is changed by hand in `postgres/types.tsv`,
+`src/schema.ts` and `src/schema-postgres.ts`.

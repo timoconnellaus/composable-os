@@ -90,12 +90,9 @@ no live screens until stages 71 to 74 bring them to Node: those say they are not
   in Postgres's SQL and types (`boolean`, `timestamptz`, `date`, `time`, `jsonb`; money in whole
   minor units as `bigint`; every `text` column `COLLATE "C"`), numbered above the baseline's
   schema version (the header of `baseline.sql`) and inside your stage's range. Every pending file is
-  applied in one transaction, so a failure leaves the schema as it was. Change the Kysely types with it,
-  both `packages/db/src/schema.ts` (which the handle still uses, in SQLite's shapes) and
-  `packages/db/src/schema-postgres.ts`, and the type map `packages/db/postgres/types.tsv`.
+  applied in one transaction, so a failure leaves the schema as it was.
   A trigger that refuses a write raises a rule code (`packages/db/postgres/README.md`, "Porting a
-  trigger"); a new code goes in core's error table. Never edit `baseline.sql` or touch an `x_*`
-  table.
+  trigger"); a new code goes in core's error table.
 - **A product locally:** `COS_DEV_PRODUCT=gym pnpm dev` runs the Gym (its packs installed at
   start, its menu and words), as a deployed gym does; the checkout remembers it for the next
   `pnpm dev` (`apps/app/.wrangler/cos-product`), and `COS_DEV_PRODUCT=none` goes back to the
