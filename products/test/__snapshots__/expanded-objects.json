@@ -46,9 +46,19 @@
         "type": "text"
       },
       "opensDays": {
-        "description": "{Term:customers} may book this many days before a class, at the same time of day. Empty: the organisation's setting.",
+        "description": "{Term:customers} may book this many days before a class. Empty: the organisation's setting.",
         "label": "Booking opens (days before)",
         "max": 365,
+        "min": 0,
+        "personApproves": true,
+        "step": 0.5,
+        "type": "number"
+      },
+      "opensMinute": {
+        "description": "The time of day booking opens, in minutes after local midnight (480 is 8:00 am). Empty: the organisation's setting; empty there too, the time the class starts.",
+        "format": "timeOfDay",
+        "label": "Booking opens at",
+        "max": 1439,
         "min": 0,
         "personApproves": true,
         "step": 1,
@@ -669,7 +679,7 @@
         "field": "opensDays",
         "object": "classtype"
       },
-      "horizonDays": 57,
+      "horizonDays": 58,
       "into": {
         "changed": "changed",
         "ends": "endsAt",
@@ -1323,6 +1333,30 @@
           {
             "label": "Outside what they can book",
             "value": "person_limited"
+          },
+          {
+            "label": "Booking had not opened",
+            "value": "not_open"
+          },
+          {
+            "label": "Booking had closed",
+            "value": "closed"
+          },
+          {
+            "label": "Another class at the same time",
+            "value": "overlap"
+          },
+          {
+            "label": "Two classes in a row",
+            "value": "in_row"
+          },
+          {
+            "label": "The most in a day",
+            "value": "most_in_day"
+          },
+          {
+            "label": "The most at once",
+            "value": "most_at_once"
           }
         ],
         "readOnly": true,
@@ -1392,6 +1426,23 @@
       ]
     ],
     "label": "Booking",
+    "limits": {
+      "atOnce": "mostAtOnce",
+      "ends": "class.endsAt",
+      "inDay": "mostInDay",
+      "inRow": "inRowMinutes",
+      "overlap": "overlapAllowed",
+      "person": "person",
+      "starts": "class.startsAt",
+      "states": [
+        "pending",
+        "booked",
+        "waiting",
+        "attended",
+        "no_show"
+      ],
+      "zone": "class.timezone"
+    },
     "live": [
       "class"
     ],
@@ -1478,9 +1529,15 @@
         "window": {
           "from": {
             "at": "class.startsAt",
+            "atMinute": {
+              "field": "class.classType.opensMinute",
+              "setting": "opensMinute"
+            },
             "daysBefore": {
               "field": "class.classType.opensDays",
-              "setting": "opensDays"
+              "held": "opensDays",
+              "setting": "opensDays",
+              "unheld": "payPerClassOpensDays"
             },
             "zone": "class.timezone"
           },
@@ -1488,7 +1545,9 @@
             "at": "class.startsAt",
             "minutesBefore": {
               "field": "class.classType.closesMinutes",
-              "setting": "closesMinutes"
+              "held": "closesMinutes",
+              "setting": "closesMinutes",
+              "unheld": "payPerClassClosesMinutes"
             }
           }
         }
@@ -1536,9 +1595,15 @@
           "window": {
             "from": {
               "at": "class.startsAt",
+              "atMinute": {
+                "field": "class.classType.opensMinute",
+                "setting": "opensMinute"
+              },
               "daysBefore": {
                 "field": "class.classType.opensDays",
-                "setting": "opensDays"
+                "held": "opensDays",
+                "setting": "opensDays",
+                "unheld": "payPerClassOpensDays"
               },
               "zone": "class.timezone"
             },
@@ -1546,7 +1611,9 @@
               "at": "class.startsAt",
               "minutesBefore": {
                 "field": "class.classType.closesMinutes",
-                "setting": "closesMinutes"
+                "held": "closesMinutes",
+                "setting": "closesMinutes",
+                "unheld": "payPerClassClosesMinutes"
               }
             }
           }
@@ -2239,6 +2306,30 @@
           {
             "label": "Outside what they can book",
             "value": "person_limited"
+          },
+          {
+            "label": "Booking had not opened",
+            "value": "not_open"
+          },
+          {
+            "label": "Booking had closed",
+            "value": "closed"
+          },
+          {
+            "label": "Another class at the same time",
+            "value": "overlap"
+          },
+          {
+            "label": "Two classes in a row",
+            "value": "in_row"
+          },
+          {
+            "label": "The most in a day",
+            "value": "most_in_day"
+          },
+          {
+            "label": "The most at once",
+            "value": "most_at_once"
           }
         ],
         "readOnly": true,
@@ -10763,6 +10854,24 @@
         "step": 1,
         "type": "number"
       },
+      "opensDays": {
+        "description": "People on it may book this many days before a class. Empty: the usual number. Someone holding more than one gets the longest.",
+        "label": "Booking opens (days before)",
+        "max": 56,
+        "min": 0,
+        "personApproves": true,
+        "step": 0.5,
+        "type": "number"
+      },
+      "closesMinutes": {
+        "description": "People on it may book until this many minutes before a class (0: until it starts). Empty: the usual time.",
+        "label": "Booking closes (minutes before)",
+        "max": 10080,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
       "agesFrom": {
         "description": "The youngest it is for. Empty: no youngest.",
         "label": "Ages from",
@@ -10989,7 +11098,9 @@
         "agesFrom",
         "agesTo",
         "agesIn",
-        "trialDays"
+        "trialDays",
+        "opensDays",
+        "closesMinutes"
       ],
       "when": {
         "field": "status",
@@ -11312,7 +11423,11 @@
           }
         ],
         "until": "until",
-        "uses": "uses"
+        "uses": "uses",
+        "windows": {
+          "closesMinutes": "plan.closesMinutes",
+          "opensDays": "plan.opensDays"
+        }
       }
     },
     "customer": {
@@ -11766,6 +11881,24 @@
         "step": 1,
         "type": "number"
       },
+      "opensDays": {
+        "description": "People on it may book this many days before a class. Empty: the usual number. Someone holding more than one gets the longest.",
+        "label": "Booking opens (days before)",
+        "max": 56,
+        "min": 0,
+        "personApproves": true,
+        "step": 0.5,
+        "type": "number"
+      },
+      "closesMinutes": {
+        "description": "People on it may book until this many minutes before a class (0: until it starts). Empty: the usual time.",
+        "label": "Booking closes (minutes before)",
+        "max": 10080,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
       "agesFrom": {
         "description": "The youngest it is for. Empty: no youngest.",
         "label": "Ages from",
@@ -11847,7 +11980,9 @@
         "agesFrom",
         "agesTo",
         "agesIn",
-        "onePerPerson"
+        "onePerPerson",
+        "opensDays",
+        "closesMinutes"
       ],
       "when": {
         "field": "status",
@@ -11980,7 +12115,11 @@
           }
         ],
         "until": "until",
-        "uses": "uses"
+        "uses": "uses",
+        "windows": {
+          "closesMinutes": "passtype.closesMinutes",
+          "opensDays": "passtype.opensDays"
+        }
       }
     },
     "customer": {
@@ -12170,6 +12309,30 @@
           {
             "label": "Outside what they can book",
             "value": "person_limited"
+          },
+          {
+            "label": "Booking had not opened",
+            "value": "not_open"
+          },
+          {
+            "label": "Booking had closed",
+            "value": "closed"
+          },
+          {
+            "label": "Another class at the same time",
+            "value": "overlap"
+          },
+          {
+            "label": "Two classes in a row",
+            "value": "in_row"
+          },
+          {
+            "label": "The most in a day",
+            "value": "most_in_day"
+          },
+          {
+            "label": "The most at once",
+            "value": "most_at_once"
           }
         ],
         "readOnly": true,

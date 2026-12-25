@@ -93,7 +93,13 @@ the sidebar with its settings link, then the places across the business. The own
   week's days over one day's hours; a change that touches booked classes says how many bookings
   move or are cancelled first), Bookings, Appointments, Weekly
   classes ("New weekly class" takes a row for each time, each with its own days), Equipment (the
-  register and faults); Class settings.
+  register and faults); Class settings (Settings → Your business → Classes): the gym's usual rules as
+  sentences in the order Booking, Cancelling, Waitlist, On the day, with what a member sees beside
+  them. Booking opens a number of days before, at the class's time or a time of day; a plan, a pass
+  type or people paying per class may have their own days; limits (at once, in a day, at the same
+  time, in a row) are off until set. A new gym starts with two classes at the same time not allowed
+  (`products/gym/setup.ts`); one running before stage 153 keeps them allowed. A class type's page
+  shows only the rules that differ. Staff are told what a booking passes and may book anyway.
 - **Programs**: Programs (the Programs pack's builder, `programs/builder`: the list, and a
   program opens in it to be edited where it stands; there is no generic list of programs), the
   Plan (`programs/plan`, stage 100: the classes' programs along the weeks, with "Next program" where

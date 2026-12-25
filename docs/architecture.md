@@ -806,7 +806,8 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   categories) as entries of kind `core`, each gated by the operations its page reads and writes
   with and suggesting a neutral place (General, the first group, for the business as a whole);
   a pack's settings route to its place's page,
-  `/settings/business/<place>`. Settings itself is listed only for an admin or a person who may
+  `/settings/business/<place>`, which draws the pack's own settings page when it has one
+  (`onSettings`, ADR 2132) and the host's form when not. Settings itself is listed only for an admin or a person who may
   change something there (U15). Two statements whatever is installed, as `screens.mine`;
   every pack role reaches it (`PACK_ROLE_CORE_READS`).
 - **Settings** (stage 79 step 11, ADR 1000 decision 7; `apps/app/src/routes/_app/settings/`): three
@@ -2221,6 +2222,13 @@ a path may pass through two relations, every field on the way the declaring exte
 it adds to another pack's object counts, as Leads' fields on `deals.deal`), a number may
 be `{ field, setting }` (the field, else the extension's setting), read in the write; and
 `staffOnly` may list several booleans, a boolean formula among them.
+Since stage 153 ([ADR 2130](adr/2130-a-window-reads-a-clock-time-and-the-plan-someone-holds.md)) an
+end may name a time of day (`atMinute`), and a number what the person holds (`held`: a plan's own
+days, `allowance.holds.windows`, read by `allowance/held.ts`), the longest window winning.
+An object's `limits` ([ADR 2131](adr/2131-limits-on-how-much-one-person-books.md),
+`records/limits.ts`) refuse a customer's record past the most at once, the most in a day, two at the
+same time or two in a row, counted in the write's own batch (`core_limit_guard`); staff are not
+bound. `capacity.entry` answers both for a screen, `capacity.clashes` who a moved class puts in two.
 `states.create.in` lists states a record may be created in, with who may (a booking created
 `waiting` by a member, `pending` only by the host), not judged as moves from `initial`.
 

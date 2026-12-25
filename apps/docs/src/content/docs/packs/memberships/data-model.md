@@ -40,6 +40,8 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7` | Empty: every day. |
 | `fromMinute` | `number` | Classes from |   | min 0; max 1440 | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
 | `untilMinute` | `number` | Classes before |   | min 1; max 1440 | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
+| `opensDays` | `number` | Booking opens (days before) |   | min 0; max 56; a person's to change | People on it may book this many days before a class. Empty: the usual number. Someone holding more than one gets the longest. |
+| `closesMinutes` | `number` | Booking closes (minutes before) |   | min 0; max 10080; a person's to change | People on it may book until this many minutes before a class (0: until it starts). Empty: the usual time. |
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
 | `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
@@ -94,7 +96,9 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
       "agesFrom",
       "agesTo",
       "agesIn",
-      "trialDays"
+      "trialDays",
+      "opensDays",
+      "closesMinutes"
     ],
     "when": {
       "field": "status",
@@ -493,7 +497,11 @@ A member's membership: granted by the host when their subscription to a plan sta
             }
           ]
         }
-      ]
+      ],
+      "windows": {
+        "opensDays": "plan.opensDays",
+        "closesMinutes": "plan.closesMinutes"
+      }
     }
   }
 }
@@ -529,6 +537,8 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7` | Empty: every day. |
 | `fromMinute` | `number` | Classes from |   | min 0; max 1440 | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
 | `untilMinute` | `number` | Classes before |   | min 1; max 1440 | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
+| `opensDays` | `number` | Booking opens (days before) |   | min 0; max 56; a person's to change | People on it may book this many days before a class. Empty: the usual number. Someone holding more than one gets the longest. |
+| `closesMinutes` | `number` | Booking closes (minutes before) |   | min 0; max 10080; a person's to change | People on it may book until this many minutes before a class (0: until it starts). Empty: the usual time. |
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
 | `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
@@ -576,7 +586,9 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
       "agesFrom",
       "agesTo",
       "agesIn",
-      "onePerPerson"
+      "onePerPerson",
+      "opensDays",
+      "closesMinutes"
     ],
     "when": {
       "field": "status",
@@ -669,7 +681,7 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
 | `until` | `datetime` | Expires |   | read-only |   |
 | `source` | `select` | Where it came from |   | one of `purchase`, `staff`; default `"purchase"`; read-only |   |
 | `reason` | `text` | Why it was given or voided |   | read-only |   |
-| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `person_on_hold`, `person_limited`; read-only | What staff let them past when they were booked. |
+| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `person_on_hold`, `person_limited`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
 | `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
 | `status` | `select` | Status |   | one of `active`, `void` |   |
 
@@ -808,7 +820,11 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
             }
           ]
         }
-      ]
+      ],
+      "windows": {
+        "opensDays": "passtype.opensDays",
+        "closesMinutes": "passtype.closesMinutes"
+      }
     }
   }
 }

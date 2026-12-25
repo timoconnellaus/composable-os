@@ -1,6 +1,7 @@
 // The front desk, for staff (stage 31a): one day's classes, and booking someone into one, a
-// member on file or a walk-in. Staff are not bound by the booking windows or by "booked by staff
-// only"; a class that was cancelled or is over, the places, one booking per person per class,
+// member on file or a walk-in. Staff are not bound by the booking windows and limits or by "booked
+// by staff only": the host says which of the business's rules a booking passes, and staff go on
+// with "Book anyway". A class that was cancelled or is over, the places, one booking per person per class,
 // what a booking spends and whether a walk-in is already on file are the host's, and this shows
 // its answers.
 //
@@ -48,7 +49,7 @@ export function FrontDesk({ bookings, basicsOnly }: { bookings: Hooks; basicsOnl
   const timeZone = viewerTimeZone();
   const [date, setDate] = useState(() => todayIn(timeZone));
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <Field className="max-w-xs gap-1">
         <FieldLabel htmlFor="desk-date">Day</FieldLabel>
         <Input
@@ -89,13 +90,13 @@ export function Desk({
   const [paidAtDesk, setPaidAtDesk] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [matches, setMatches] = useState<NonNullable<Refused["people"]>>([]);
-  // Refused for their age, for want of a date of birth, or on hold: what staff may go past, and
-  // for whom.
+  // Refused for their age, for want of a date of birth or on hold, or past the gym's booking
+  // rules: what staff may go past, and for whom.
   const [aged, setAged] = useState<{
     message: string;
     ages: Refused["ages"] | null;
-    /** The rule in the way now, and the call it refused: with the rules staff already passed. */
-    rule: AnywayRule;
+    /** The rules in the way now, and the call they stopped: with the rules staff already passed. */
+    rules: AnywayRule[];
     tried: AnywayCall | undefined;
     confirmNew: boolean;
     chosen: string | null;
@@ -128,6 +129,18 @@ export function Desk({
         paidAtDesk,
         ...(anyway ? { anyway } : {}),
       });
+      if (done.result === "confirm") {
+        // The gym's own rules (stage 153): the host says which this booking passes.
+        setAged({
+          message: done.rules.map((rule) => rule.message).join(" "),
+          ages: null,
+          rules: done.rules.map((rule) => rule.code),
+          tried: anyway,
+          confirmNew,
+          chosen,
+        });
+        return;
+      }
       setAged(null);
       if (done.result === "booked") {
         setMessage("Booked in.");
@@ -150,7 +163,7 @@ export function Desk({
         setAged({
           message: done.message,
           ages: done.ages ?? null,
-          rule,
+          rules: [rule],
           tried: anyway,
           confirmNew,
           chosen,
@@ -176,8 +189,8 @@ export function Desk({
     await submit(who.confirmNew, who.chosen, who.tried);
   };
   return (
-    <section className="grid gap-4" aria-label="Front desk">
-      <ul className="grid gap-2">
+    <section className="grid grid-cols-1 gap-4" aria-label="Front desk">
+      <ul className="grid grid-cols-1 gap-2">
         {day.data.classes.map((klass) => (
           <li key={klass.id} className="flex justify-between gap-4 rounded-md border p-2">
             <span className="min-w-0">
@@ -193,7 +206,7 @@ export function Desk({
         ))}
       </ul>
       <Form
-        className="grid gap-3"
+        className="grid grid-cols-1 gap-3"
         aria-label="Book someone in"
         onSubmit={async (event) => {
           event.preventDefault();
@@ -298,7 +311,7 @@ export function Desk({
         )}
         {message ? <p role="status">{message}</p> : null}
         {matches.length ? (
-          <section className="grid gap-2" aria-label="Already on file">
+          <section className="grid grid-cols-1 gap-2" aria-label="Already on file">
             {matches.map((person) => (
               <Button
                 key={person.id}
@@ -325,7 +338,7 @@ export function Desk({
         <LetPast
           message={aged.message}
           birthDate={
-            aged.rule === "birth_date_needed" && aged.ages?.personId && !basicsOnly
+            aged.rules.includes("birth_date_needed") && aged.ages?.personId && !basicsOnly
               ? {
                   name: aged.ages.name,
                   action: "Add and book",
@@ -333,11 +346,11 @@ export function Desk({
                 }
               : null
           }
-          reasonNeeded={anywayNeedsReason(aged.tried, aged.rule)}
+          reasonNeeded={anywayNeedsReason(aged.tried, aged.rules)}
           problem={ageProblem}
           busy={bookFor.isPending || addBirthDate.isPending}
           onLetPast={(reason) =>
-            void submit(aged.confirmNew, aged.chosen, passAlso(aged.tried, aged.rule, reason))
+            void submit(aged.confirmNew, aged.chosen, passAlso(aged.tried, aged.rules, reason))
           }
         />
       ) : null}

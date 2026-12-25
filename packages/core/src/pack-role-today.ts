@@ -215,8 +215,11 @@ export async function holdRoleToday(
     );
   if (!plan) throw refuse();
   if (changesOnly(limits[object] as TodayLimit)) {
-    // Reads and new records are open; a change only to a record on today.
-    if (["record.get", "record.list", "record.create"].includes(operation)) return input;
+    // Reads and new records are open; a change only to a record on today. `capacity.entry` reads
+    // when the person being booked in may take a place (ADR 2131).
+    if (["record.get", "record.list", "record.create", "capacity.entry"].includes(operation)) {
+      return input;
+    }
     if (operation === "record.update") {
       const id = String(record.id ?? "");
       if (!(await reachable(db, object, plan, id, now))) {

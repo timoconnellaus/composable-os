@@ -315,6 +315,8 @@ export interface ObjectDefinition {
   claims?: ClaimsDefinition;
   /** Extension objects: uniqueness among live records in some states (ADR 0502). */
   unique?: readonly UniqueDefinition[];
+  /** Limits on how many one Person holds (ADR 2131). */
+  limits?: LimitsDefinition;
   /** Extension objects: a weekly schedule generating records of another object (ADR 0500). */
   recurring?: RecurringDefinition;
   /** Extension objects: a shift, who works it, when and on what (stage 45, ADR 0621). */
@@ -608,6 +610,8 @@ export type AllowanceDefinition =
       readonly zone?: string | undefined;
       /** An empty `uses` is unlimited (declared); otherwise it is none. */
       readonly emptyIsUnlimited: boolean;
+      /** Numbers it gives a window of what it pays for: a name and a path (ADR 2130). */
+      readonly windows?: Readonly<Record<string, string>> | undefined;
     }
   | {
       readonly kind: "spender";
@@ -915,7 +919,14 @@ export interface StatesDefinition {
 export type WindowNumberDefinition =
   | number
   | string
-  | { field?: string | undefined; setting?: string | undefined };
+  | {
+      field?: string | undefined;
+      setting?: string | undefined;
+      /** A number the Person's holders give (`allowance.holds.windows`, ADR 2130). */
+      held?: string | undefined;
+      /** The setting for someone holding nothing that covers it. */
+      unheld?: string | undefined;
+    };
 
 /** One end of a window (the SDK's WindowBound): field paths, numbers in days and minutes. */
 export type WindowBoundDefinition =
@@ -923,6 +934,8 @@ export type WindowBoundDefinition =
   | {
       at: string;
       daysBefore?: WindowNumberDefinition | undefined;
+      /** The local time of that day, minutes from midnight; empty, the same time (ADR 2130). */
+      atMinute?: WindowNumberDefinition | undefined;
       minutesBefore?: WindowNumberDefinition | undefined;
       zone?: string | undefined;
     };
@@ -953,6 +966,19 @@ export interface WaitlistDefinition {
   promotedAt?: string | undefined;
   passedOverAt?: string | undefined;
   passedOverReason?: string | undefined;
+}
+
+/** The limits behaviour as the host enforces it (the SDK's LimitsSpec, validated, ADR 2131). */
+export interface LimitsDefinition {
+  person: string;
+  states: readonly string[];
+  starts: string;
+  ends: string;
+  zone?: string | undefined;
+  atOnce?: string | undefined;
+  inDay?: string | undefined;
+  inRow?: string | undefined;
+  overlap?: string | undefined;
 }
 
 /** The SDK's UniqueSpec: fields and states by name. */

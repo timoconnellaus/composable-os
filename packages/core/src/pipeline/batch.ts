@@ -139,6 +139,14 @@ export function isMovedMeanwhile(error: unknown): boolean {
   return (details as { reason?: unknown } | undefined)?.reason === "moved_meanwhile";
 }
 
+/**
+ * The database refused a booking past one of a Person's limits (migration 2330, ADR 2131): another
+ * of theirs committed a moment before. Read again, the refusal says which and how many they have.
+ */
+export function isLimitPassed(error: unknown): boolean {
+  return ruleCode(error)?.startsWith("core_limit_") ?? false;
+}
+
 /** A recorded change as its marks need it: each field's value after it. */
 export function markedChange(change: RecordChange, diff: FieldDiff): MarkedChange {
   const after = Object.fromEntries(Object.entries(diff).map(([k, v]) => [k, v.after]));

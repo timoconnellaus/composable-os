@@ -10,8 +10,15 @@ Settings are typed, edited in Settings → Extensions. They are about the place 
 
 | Setting | Type | Label | Default | Limits | Description |
 | --- | --- | --- | --- | --- | --- |
-| `opensDays` | `number` | Booking opens (days before) | `7` | min 0; max 56; a person's to change | Customers may book a class this many days before it, at the same time of day. At most 56, the timetable's horizon; a class type may open further ahead. |
+| `opensDays` | `number` | Booking opens (days before) | `7` | min 0; max 56; a person's to change | Customers may book a class this many days before it. At most 56, the timetable's horizon; a class type may open further ahead. |
+| `opensMinute` | `number` | Booking opens at (minutes after midnight) |   | min 0; max 1439; a person's to change | The time of day booking opens, by the class's own clock (480 is 8:00 am). Empty: the time the class starts. |
+| `payPerClassOpensDays` | `number` | Paying per class: booking opens (days before) |   | min 0; max 56; a person's to change | For customers with no membership or pass. Empty: the same as everyone. A plan or a pass type has its own days, on itself. |
 | `closesMinutes` | `number` | Booking closes (minutes before) | `0` | min 0; max 10080; a person's to change | Customers may book until this many minutes before a class (0: until it starts). |
+| `payPerClassClosesMinutes` | `number` | Paying per class: booking closes (minutes before) |   | min 0; max 10080; a person's to change | For customers with no membership or pass. Empty: the same as everyone. |
+| `mostAtOnce` | `number` | Most classes booked at once |   | min 1; max 100; a person's to change | A customer may hold this many classes not over yet, waitlists included. Empty: no limit. |
+| `mostInDay` | `number` | Most classes in a day |   | min 1; max 20; a person's to change | A customer may book this many classes on one day, waitlists included. Empty: no limit. |
+| `inRowMinutes` | `number` | Two classes in a row: minutes between |   | min 1; max 720; a person's to change | A customer may not book a class starting within this many minutes of another ending. Empty: two in a row are allowed. |
+| `overlapAllowed` | `boolean` | Two classes at the same time | `true` | a person's to change | Whether a customer may book two classes at the same time. |
 | `lateMinutes` | `number` | Late cancel from (minutes before) | `60` | min 0; max 10080; a person's to change | A cancel this close to the start is late: it keeps the class it used. |
 | `promotionMinutes` | `number` | Waitlist stops (minutes before) | `120` | min 0; max 10080; a person's to change | Nobody is moved in from the waitlist after this: a place freed later goes to whoever books first. |
 | `dropInPrice` | `number` | Drop-in price |   | min 0; max 100000; a person's to change | What one class costs someone paying for it on the website, in the organisation's currency, unless its class type sets its own. Empty: no drop-ins. |

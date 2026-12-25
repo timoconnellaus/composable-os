@@ -52,6 +52,8 @@ const screenOut = z.object({
    * which parts Today has for this person).
    */
   onToday: z.object({ lead: z.boolean(), order: z.number().int() }).nullable(),
+  /** The pack's own settings page, shown in Settings in place of its list of settings (ADR 2132). */
+  onSettings: z.boolean(),
   /** The screen's page in the admin: `/s/<pack>/<key>`. */
   route: z.string(),
   /**
@@ -59,7 +61,13 @@ const screenOut = z.object({
    * is in a tab or in the page's header beside the record's name (ADR 1880).
    */
   record: z
-    .object({ object: z.string(), as: z.string(), at: z.enum(["tab", "header"]) })
+    .object({
+      object: z.string(),
+      as: z.string(),
+      at: z.enum(["tab", "header"]),
+      /** Fields the screen shows itself: the page's Details leaves them out (ADR 2132). */
+      covers: z.array(z.string()),
+    })
     .nullable(),
   /** The objects it edits (its `writes`): a record page of one links to it (U14). */
   writes: z.array(z.string()),
@@ -179,6 +187,7 @@ export function myScreens(
       label: screen.label,
       ...placed(screen.place),
       onToday: null,
+      onSettings: false,
       route: screenRoute(CORE_SCREEN_PACK, key),
       record: null,
       writes: [],
@@ -206,9 +215,15 @@ export function myScreens(
           onToday: screen.onToday
             ? { lead: screen.onToday.lead === true, order: screen.onToday.order ?? 100 }
             : null,
+          onSettings: screen.onSettings === true,
           route: screenRoute(row.id, key),
           record: screen.record
-            ? { object: screen.record.object, as: screen.record.as, at: screen.record.at ?? "tab" }
+            ? {
+                object: screen.record.object,
+                as: screen.record.as,
+                at: screen.record.at ?? "tab",
+                covers: [...(screen.record.covers ?? [])],
+              }
             : null,
           writes: [...(screen.writes ?? [])],
           page: screen.page ? { object: screen.page.object } : null,

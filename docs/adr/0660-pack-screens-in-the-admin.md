@@ -245,3 +245,7 @@ are gone.
 record's page, and a way to go to one. A generated view's back link, a timetable's class and a
 button to the desk need somewhere to go; the addresses stay the admin's, and what each shows is
 still the host's.
+
+**Amended 2026-12-25 (stage 153, ADR 2132):** a screen may be its pack's own settings page
+(`onSettings`), drawn in the pack's part of Settings in place of the host's form; and a record
+screen may name the fields it shows (`record.covers`), which Details then leaves out.
