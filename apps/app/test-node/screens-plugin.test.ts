@@ -150,8 +150,8 @@ describe("the screens registry (ADR 0660)", () => {
       "programs/online",
       "programs/plan",
       // Certificates: what is asked for, who holds what, and a person's own (stage 186).
-      "rostering/certificateSetup",
       "rostering/certificates",
+      "rostering/certificateSetup",
       "rostering/checklists",
       "rostering/home",
       "rostering/hours",

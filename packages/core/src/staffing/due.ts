@@ -338,8 +338,13 @@ async function ranToday(db: Kysely<CoreDatabase>, name: string, today: string): 
   return Boolean(ran && ran.last_date >= today);
 }
 
-/** Whether the certificates' reminders are due: none written while nobody holds one that ends. */
+/**
+ * Whether the certificates' reminders are due: none written while nobody holds one that ends. A
+ * daily notice need not be asked about every minute, so only an hour's first five are (more than
+ * one, for a tick that is missed): an idle host's minutes cost a read less.
+ */
 async function certificatesDue(db: Kysely<CoreDatabase>, nowIso: string): Promise<boolean> {
+  if (new Date(nowIso).getUTCMinutes() >= 5) return false;
   const any = await db
     .selectFrom("core_staff_certificate")
     .select("id")
