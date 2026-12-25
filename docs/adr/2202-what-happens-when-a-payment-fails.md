@@ -34,7 +34,7 @@ worked out from a failed payment, without the invoice, the amount or a way to pa
    off by default and the settings card warns that a business should check that it may charge one. A
    lawyer has not looked at it.
 7. **In a family, what the payer owes holds the payer.** A child whose own plan was not paid for is
-   held only when the business has turned on "Hold children too".
+   held only when the business has turned on "Hold their children too".
 8. **Staff can stop asking** (`owing.writeOff`, with a reason). The host then counts it as not owed.
    The provider may still try the card, and the dialog says so.
 

@@ -12,7 +12,8 @@ Read first: [`AGENTS.md`](../../AGENTS.md), [`CONTEXT.md`](../../CONTEXT.md),
 
 Status: **spec agreed (owner, 2026-12-25)**. The owner agreed the gym app's pieces and their drawings;
 this is piece 20. The agreed screens are in `.kim/mockups/gym/plan-prices/`. The card for a failed payment in
-Settings was not drawn, so the owner agrees its picture before this merges.
+Settings was not drawn, so the owner agrees its picture
+(`.kim/mockups/gym/plan-prices/built/settings-computer.png`) before this merges.
 
 ## Goal
 
