@@ -34,7 +34,7 @@ export const BASE_PORTAL_SECTIONS = [
   { key: "family", label: "Family", order: 80 },
   { key: "payment", label: "Payment method", order: 85 },
   { key: "details", label: "Your details", order: 90 },
-  { key: "calendarLink", label: "Phone calendar", order: 91 },
+  { key: "calendarLink", label: "Keep my phone calendar up to date", order: 91 },
   { key: "contact", label: "Contact preferences", order: 92 },
   { key: "devices", label: "Sign-in and devices", order: 95 },
   // Last, for every customer: deleting the account from their own side (stage 48 step 7).

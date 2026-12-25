@@ -47,14 +47,54 @@ export function CalendarLink({ calendar, hostUrl }: { calendar: Hooks; hostUrl: 
       setSaid(CALENDAR_LINK_SAYS.isOff);
     });
 
+  if (link.isPending) return <Text tone="muted">{CALENDAR_LINK_SAYS.loading}</Text>;
+  if (!link.data) return <Text tone="danger">{CALENDAR_LINK_SAYS.failed}</Text>;
+  return (
+    <CalendarLinkView
+      url={url}
+      active={link.data.active}
+      said={said}
+      problem={problem}
+      making={make.isPending}
+      turningOff={turnOff.isPending}
+      onMake={() => void newLink()}
+      onTurnOff={() => void off()}
+      onOpen={(made) => void act(async () => void (await Linking.openURL(calendarLinkOpen(made))))}
+      onShare={(made) => void act(async () => void (await Share.share({ message: made })))}
+    />
+  );
+}
+
+/** The link's part of the account as it is drawn: none yet, one just made, or one already going. */
+export function CalendarLinkView({
+  url,
+  active,
+  said,
+  problem,
+  making,
+  turningOff,
+  onMake,
+  onTurnOff,
+  onOpen,
+  onShare,
+}: {
+  /** The link just made, which the host shows once. */
+  url: string | null;
+  active: boolean;
+  said: string | null;
+  problem: boolean;
+  making: boolean;
+  turningOff: boolean;
+  onMake: () => void;
+  onTurnOff: () => void;
+  onOpen: (url: string) => void;
+  onShare: (url: string) => void;
+}) {
   const trouble = problem ? (
     <Text tone="danger" accessibilityRole="alert">
       {CALENDAR_LINK_SAYS.failed}
     </Text>
   ) : null;
-
-  if (link.isPending) return <Text tone="muted">{CALENDAR_LINK_SAYS.loading}</Text>;
-  if (!link.data) return <Text tone="danger">{CALENDAR_LINK_SAYS.failed}</Text>;
 
   if (url) {
     return (
@@ -62,47 +102,27 @@ export function CalendarLink({ calendar, hostUrl }: { calendar: Hooks; hostUrl: 
         <Text>{CALENDAR_LINK_SAYS.secret}</Text>
         {/* An iPhone's calendar follows a webcal link it is asked to open; Android's does not. */}
         {Platform.OS === "ios" ? (
-          <Button
-            label={CALENDAR_LINK_SAYS.open}
-            onPress={() =>
-              void act(async () => void (await Linking.openURL(calendarLinkOpen(url))))
-            }
-          />
+          <Button label={CALENDAR_LINK_SAYS.open} onPress={() => onOpen(url)} />
         ) : null}
         <Button
           quiet={Platform.OS === "ios"}
           label={CALENDAR_LINK_SAYS.share}
-          onPress={() => void act(async () => void (await Share.share({ message: url })))}
+          onPress={() => onShare(url)}
         />
         {trouble}
-        <Button
-          destructive
-          busy={turnOff.isPending}
-          label={CALENDAR_LINK_SAYS.off}
-          onPress={() => void off()}
-        />
+        <Button destructive busy={turningOff} label={CALENDAR_LINK_SAYS.off} onPress={onTurnOff} />
       </>
     );
   }
-  if (link.data.active) {
+  if (active) {
     return (
       <>
         <Text>{CALENDAR_LINK_SAYS.on}</Text>
         <Text tone="muted">{CALENDAR_LINK_SAYS.replaceAbout}</Text>
-        <Button
-          quiet
-          busy={make.isPending}
-          label={CALENDAR_LINK_SAYS.replace}
-          onPress={() => void newLink()}
-        />
+        <Button quiet busy={making} label={CALENDAR_LINK_SAYS.replace} onPress={onMake} />
         <Text tone="muted">{CALENDAR_LINK_SAYS.offAbout}</Text>
         {trouble}
-        <Button
-          destructive
-          busy={turnOff.isPending}
-          label={CALENDAR_LINK_SAYS.off}
-          onPress={() => void off()}
-        />
+        <Button destructive busy={turningOff} label={CALENDAR_LINK_SAYS.off} onPress={onTurnOff} />
       </>
     );
   }
@@ -111,11 +131,7 @@ export function CalendarLink({ calendar, hostUrl }: { calendar: Hooks; hostUrl: 
       {said ? <Text accessibilityLiveRegion="polite">{said}</Text> : null}
       <Text>{CALENDAR_LINK_SAYS.about}</Text>
       {trouble}
-      <Button
-        busy={make.isPending}
-        label={CALENDAR_LINK_SAYS.make}
-        onPress={() => void newLink()}
-      />
+      <Button busy={making} label={CALENDAR_LINK_SAYS.make} onPress={onMake} />
     </>
   );
 }

@@ -434,7 +434,6 @@ export function calendarLinkOpen(url: string): string {
 
 /** The words of "Keep my phone calendar up to date". */
 export const CALENDAR_LINK_SAYS = {
-  title: "Keep my phone calendar up to date",
   about:
     "Get a private link for your phone's calendar app. What you and your children have booked then shows there, and stays right when it changes.",
   loading: "Loading…",
@@ -445,11 +444,12 @@ export const CALENDAR_LINK_SAYS = {
   share: "Send the link",
   secret:
     "Anyone with this link can see what you have booked, so keep it to yourself. We show it once.",
-  on: "Your calendar app is following your bookings.",
+  on: "Your private link is on.",
   replace: "Get a new link",
   replaceAbout: "A new link stops the old one working.",
   off: "Turn it off",
-  offAbout: "Your calendar app stops getting changes. What it has already may stay there.",
+  offAbout:
+    "Turned off, your calendar app gets no more changes. What it has already may stay there.",
   isOff: "Turned off.",
   failed: "That did not work. Check the connection and try again.",
 } as const;

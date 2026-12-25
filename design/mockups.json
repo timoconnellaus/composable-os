@@ -12109,6 +12109,164 @@
       "theme": "dark",
       "brand": "Gym",
       "native": true
+    },
+    {
+      "folder": "gym/one-calendar",
+      "name": "website",
+      "title": "Website, the calendar",
+      "view": "blocks/web-calendar/calendar-view.tsx#CalendarView",
+      "fixture": "apps/screens/previews/frames/web-calendar.ts#main",
+      "width": 1280,
+      "height": 1400,
+      "theme": "light"
+    },
+    {
+      "folder": "gym/one-calendar",
+      "name": "website-390",
+      "title": "Website, the calendar · 390",
+      "view": "blocks/web-calendar/calendar-view.tsx#CalendarView",
+      "fixture": "apps/screens/previews/frames/web-calendar.ts#main",
+      "width": 390,
+      "height": 1700,
+      "theme": "light"
+    },
+    {
+      "folder": "gym/one-calendar",
+      "name": "website-320-dark",
+      "title": "Website, the calendar · 320, dark",
+      "view": "blocks/web-calendar/calendar-view.tsx#CalendarView",
+      "fixture": "apps/screens/previews/frames/web-calendar.ts#main",
+      "width": 320,
+      "height": 1900,
+      "theme": "dark"
+    },
+    {
+      "folder": "gym/one-calendar",
+      "name": "website-a-day-pressed",
+      "title": "Website, a day pressed",
+      "view": "blocks/web-calendar/calendar-view.tsx#CalendarView",
+      "fixture": "apps/screens/previews/frames/web-calendar.ts#aDayPressed",
+      "width": 390,
+      "height": 900,
+      "theme": "light"
+    },
+    {
+      "folder": "gym/one-calendar",
+      "name": "website-last-month",
+      "title": "Website, last month",
+      "view": "blocks/web-calendar/calendar-view.tsx#CalendarView",
+      "fixture": "apps/screens/previews/frames/web-calendar.ts#february",
+      "width": 390,
+      "height": 1000,
+      "theme": "light"
+    },
+    {
+      "folder": "gym/one-calendar",
+      "name": "website-nothing-booked",
+      "title": "Website, nothing booked",
+      "view": "blocks/web-calendar/calendar-view.tsx#CalendarView",
+      "fixture": "apps/screens/previews/frames/web-calendar.ts#nothingBooked",
+      "width": 390,
+      "height": 700,
+      "theme": "light"
+    },
+    {
+      "folder": "gym/one-calendar",
+      "name": "website-not-read",
+      "title": "Website, not read",
+      "view": "blocks/web-calendar/calendar-view.tsx#CalendarView",
+      "fixture": "apps/screens/previews/frames/web-calendar.ts#notRead",
+      "width": 390,
+      "height": 700,
+      "theme": "light"
+    },
+    {
+      "folder": "gym/one-calendar",
+      "name": "link-none",
+      "title": "Phone calendar link, none yet",
+      "view": "blocks/native-calendar/calendar-link.tsx#CalendarLinkView",
+      "fixture": "apps/screens/previews/frames/calendar-link.ts#none",
+      "width": 390,
+      "height": 560,
+      "theme": "dark",
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/one-calendar",
+      "name": "website-link-none",
+      "title": "Website, phone calendar link, none yet",
+      "view": "blocks/web-calendar/calendar-link.tsx#CalendarLinkView",
+      "fixture": "apps/screens/previews/frames/calendar-link.ts#none",
+      "width": 390,
+      "height": 420,
+      "theme": "light"
+    },
+    {
+      "folder": "gym/one-calendar",
+      "name": "link-made",
+      "title": "Phone calendar link, just made",
+      "view": "blocks/native-calendar/calendar-link.tsx#CalendarLinkView",
+      "fixture": "apps/screens/previews/frames/calendar-link.ts#made",
+      "width": 390,
+      "height": 560,
+      "theme": "dark",
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/one-calendar",
+      "name": "website-link-made",
+      "title": "Website, phone calendar link, just made",
+      "view": "blocks/web-calendar/calendar-link.tsx#CalendarLinkView",
+      "fixture": "apps/screens/previews/frames/calendar-link.ts#made",
+      "width": 390,
+      "height": 420,
+      "theme": "light"
+    },
+    {
+      "folder": "gym/one-calendar",
+      "name": "link-on",
+      "title": "Phone calendar link, on",
+      "view": "blocks/native-calendar/calendar-link.tsx#CalendarLinkView",
+      "fixture": "apps/screens/previews/frames/calendar-link.ts#on",
+      "width": 390,
+      "height": 560,
+      "theme": "dark",
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/one-calendar",
+      "name": "website-link-on",
+      "title": "Website, phone calendar link, on",
+      "view": "blocks/web-calendar/calendar-link.tsx#CalendarLinkView",
+      "fixture": "apps/screens/previews/frames/calendar-link.ts#on",
+      "width": 390,
+      "height": 420,
+      "theme": "light"
+    },
+    {
+      "folder": "gym/one-calendar",
+      "name": "link-failed",
+      "title": "Phone calendar link, did not work",
+      "view": "blocks/native-calendar/calendar-link.tsx#CalendarLinkView",
+      "fixture": "apps/screens/previews/frames/calendar-link.ts#failed",
+      "width": 390,
+      "height": 560,
+      "theme": "dark",
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/one-calendar",
+      "name": "website-link-failed",
+      "title": "Website, phone calendar link, did not work",
+      "view": "blocks/web-calendar/calendar-link.tsx#CalendarLinkView",
+      "fixture": "apps/screens/previews/frames/calendar-link.ts#failed",
+      "width": 390,
+      "height": 420,
+      "theme": "light"
     }
   ]
 }

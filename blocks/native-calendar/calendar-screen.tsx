@@ -227,8 +227,7 @@ export function useAddToPhone(entry: CalendarEntry | null, addToPhone: AddToPhon
     const timer = setTimeout(() => setSaid(null), NOTICE_MS);
     return () => clearTimeout(timer);
   }, [said]);
-  const live = entry && (entry.state === "booked" || entry.state === "waiting");
-  if (!entry || !addToPhone || !live || Date.parse(entry.endsAt) < Date.now()) {
+  if (!entry || !addToPhone || entry.state !== "booked" || Date.parse(entry.endsAt) < Date.now()) {
     return { rows: [], said: null };
   }
   async function add(to: CalendarEntry, save: AddToPhone) {

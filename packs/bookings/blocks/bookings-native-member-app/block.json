@@ -5,6 +5,7 @@
   "operations": [],
   "files": ["member-app.tsx", "home-screen.tsx", "book-tab.tsx", "LICENSE"],
   "dependsOn": [
+    "bookings-native-calendar",
     "bookings-native-check-in",
     "bookings-native-parts",
     "bookings-native-timetable",

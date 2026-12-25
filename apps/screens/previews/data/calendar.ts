@@ -1,8 +1,14 @@
 // A made-up family's calendar: Priya's own class and one to one, an event ticket, and what her
 // children Leo and Ava are booked into. On the preview's day (a Monday) and around it.
-import type { CalendarAnswer, CalendarEntry, CalendarOperations } from "@composable-os/client";
+import {
+  CALENDAR_HOOKS_CALL,
+  type CalendarAnswer,
+  type CalendarEntry,
+  type CalendarOperations,
+  createCalendarHooks,
+} from "@composable-os/client";
 import type { BookingsOperations, MyBooking } from "@composable-os/pack-bookings/client";
-import { at, dayAfter, TIME_ZONE } from "../../src/fake.ts";
+import { at, dayAfter, fakeClient, react, TIME_ZONE } from "../../src/fake.ts";
 
 const LEO = { id: "per_leo", self: false, name: "Leo" };
 const AVA = { id: "per_ava", self: false, name: "Ava" };
@@ -43,6 +49,8 @@ const ENTRIES: CalendarEntry[] = [
   klass("apt_1", "Personal training", dayAfter(3), "07:00", "08:00", {
     kind: "bookings.appointment",
     label: "Appointment",
+    // Bookings has no section of the account for a one to one.
+    section: null,
     place: "Studio 2",
     who: "Alex Chen",
   }),
@@ -87,6 +95,16 @@ export const familyCalendar = ({
 
 /** Someone with nothing booked. */
 export const emptyCalendar = (): CalendarAnswer => ({ ...answer([]), children: [] });
+
+/** The calendar's hooks for a family with a link their phone's calendar already follows. */
+export const calendarHooks = () =>
+  createCalendarHooks(
+    react,
+    fakeClient<CalendarOperations>(CALENDAR_HOOKS_CALL, {
+      "me.calendar": familyCalendar,
+      "me.calendarFeed.status": { active: true, createdAt: at("09:00", dayAfter(-20)) },
+    }),
+  );
 
 /** The same family's class bookings, as the Bookings pack reads them for one person. */
 export const familyBookings = ({

@@ -55,14 +55,51 @@ export function CalendarLink({
       setSaid(CALENDAR_LINK_SAYS.isOff);
       link.refetch?.();
     });
+  const copy = (made: string) =>
+    act(async () => {
+      await navigator.clipboard.writeText(made);
+      setSaid(CALENDAR_LINK_SAYS.copied);
+    });
+  return (
+    <CalendarLinkView
+      url={url}
+      active={link.data.active}
+      said={said}
+      problem={problem}
+      making={make.isPending}
+      turningOff={turnOff.isPending}
+      onMake={() => void newLink()}
+      onTurnOff={() => void off()}
+      onCopy={(made) => void copy(made)}
+    />
+  );
+}
+
+/** The link's part of the account as it is drawn: none yet, one just made, or one already going. */
+export function CalendarLinkView({
+  url,
+  active,
+  said,
+  problem,
+  making,
+  turningOff,
+  onMake,
+  onTurnOff,
+  onCopy,
+}: {
+  /** The link just made, which the host shows once. */
+  url: string | null;
+  active: boolean;
+  said: string | null;
+  problem: boolean;
+  making: boolean;
+  turningOff: boolean;
+  onMake: () => void;
+  onTurnOff: () => void;
+  onCopy: (url: string) => void;
+}) {
   const offButton = (
-    <Button
-      type="button"
-      variant="outline"
-      size="touch"
-      disabled={turnOff.isPending}
-      onClick={() => void off()}
-    >
+    <Button type="button" variant="outline" size="touch" disabled={turningOff} onClick={onTurnOff}>
       {CALENDAR_LINK_SAYS.off}
     </Button>
   );
@@ -77,36 +114,20 @@ export function CalendarLink({
             <Button asChild size="touch">
               <a href={calendarLinkOpen(url)}>{CALENDAR_LINK_SAYS.open}</a>
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="touch"
-              onClick={() =>
-                void act(async () => {
-                  await navigator.clipboard.writeText(url);
-                  setSaid(CALENDAR_LINK_SAYS.copied);
-                })
-              }
-            >
+            <Button type="button" variant="outline" size="touch" onClick={() => onCopy(url)}>
               {CALENDAR_LINK_SAYS.copy}
             </Button>
             {offButton}
           </div>
         </>
-      ) : link.data.active ? (
+      ) : active ? (
         <>
           <p>{CALENDAR_LINK_SAYS.on}</p>
           <p className="text-muted-foreground text-sm">
             {CALENDAR_LINK_SAYS.replaceAbout} {CALENDAR_LINK_SAYS.offAbout}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="touch"
-              disabled={make.isPending}
-              onClick={() => void newLink()}
-            >
+            <Button type="button" variant="outline" size="touch" disabled={making} onClick={onMake}>
               {CALENDAR_LINK_SAYS.replace}
             </Button>
             {offButton}
@@ -115,12 +136,7 @@ export function CalendarLink({
       ) : (
         <>
           <p>{CALENDAR_LINK_SAYS.about}</p>
-          <Button
-            type="button"
-            size="touch"
-            disabled={make.isPending}
-            onClick={() => void newLink()}
-          >
+          <Button type="button" size="touch" disabled={making} onClick={onMake}>
             {CALENDAR_LINK_SAYS.make}
           </Button>
         </>
