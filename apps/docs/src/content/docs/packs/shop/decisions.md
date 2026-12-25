@@ -20,5 +20,6 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 0685](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0685-postage-priced-by-the-host.md) | Postage priced by the host: fixed, and free over an amount |
 | [ADR 0689](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0689-the-shop-pack-and-public-reads-through-a-public-record.md) | The Shop pack, and public reads through a public record |
 | [ADR 1042](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1042-the-shops-public-half-two-reads-and-one-shaping-function.md) | The shop's public half: two reads, one shaping function, the host's own buying |
+| [ADR 1930](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1930-a-thing-sold-is-counted-as-one-of-stocks-parts.md) | A thing sold is counted as one of Stock's parts |
 
 The specification is stage 37's, [37-shop.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/37-shop.md).

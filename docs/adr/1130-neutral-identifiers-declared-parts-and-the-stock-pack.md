@@ -207,3 +207,10 @@ every word a person reads, is still "Stock". The `stockroom` role is the pack's
 Rejected: letting a shipped pack take a reserved namespace when none of its permissions collides
 (it weakens a rule a security review asked for, to save a name); `inventory` (the glossary keeps
 that word out).
+
+## Note, 2026-12-25 (decision 6: how a variant is counted with Stock)
+
+A variant is not itself kept at Stock's places. A person ties it to a part, and there is one number,
+the part's ([ADR 1930](1930-a-thing-sold-is-counted-as-one-of-stocks-parts.md)). It is done record by
+record, not by installing both packs, and Shop's own part for it is not needed. Neither pack requires
+the other, as decided here. Purchase orders, receipts and the suppliers' fields have not moved.

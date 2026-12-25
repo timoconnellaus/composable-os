@@ -184,7 +184,10 @@ const AFTER_ROSTER: readonly Rule[] = [
   // An AI's opening stock or correction (stage 37, ADR 0680): approved only by a person who may
   // change stock themselves, so stock is never changed by an AI alone.
   personHolding(
-    (t) => t.operation === "stock.adjust" || t.operation === "stock.opening",
+    (t) =>
+      t.operation === "stock.adjust" ||
+      t.operation === "stock.opening" ||
+      t.operation === "stock.countAs",
     "A stock change is approved by a person",
     "stock:adjust",
     "Approving a stock change needs the stock permission (stock:adjust)",

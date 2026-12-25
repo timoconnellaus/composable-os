@@ -532,6 +532,7 @@ export {
   readStaffFeed,
 } from "./staffing/feed.ts";
 export * from "./staffing/index.ts";
+export * from "./stock/counted-as.ts";
 export * from "./stock/index.ts";
 export * from "./stock/low.ts";
 export * from "./stock/moves.ts";

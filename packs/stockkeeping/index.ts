@@ -3,6 +3,9 @@
 // trade, and it requires no other pack. Its id is `stockkeeping`, not `stock`: the host's own
 // permission `stock:adjust` reserves that namespace, so no pack may mint permissions in it.
 //
+// What another pack sells may be counted as a part (the host's `stock.countAs`, ADR 1930): nothing
+// here knows of it, and the part's numbers are then the thing sold's too.
+//
 // What is the host's and not this pack's (ADRs 0680, 0681, 1387): how many of a part a place
 // holds (a ledger nobody edits and a level for each place the database keeps), opening stock and
 // corrections (`stock.opening`, `stock.adjust`, a person's with stock:adjust), that finishing
@@ -134,8 +137,7 @@ export default defineExtension({
       icon: "package",
       titleField: "name",
       byHand: { label: "New part", fields: ["name", "code", "unit"] },
-      description:
-        "Something kept and used, never sold here. The host keeps how many each place holds.",
+      description: "Something kept and used. The host keeps how many each place holds.",
       place: { key: "stock", order: 10 },
       fields: {
         name: { type: "text", label: "Name", required: true },

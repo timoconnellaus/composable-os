@@ -124,6 +124,7 @@ import { taxCodeOf } from "../orders/tax.ts";
 import { placedAs } from "../principals.ts";
 import { callerMover } from "../records/lifecycle.ts";
 import { callerOf } from "../records/transitions.ts";
+import { readStockNumbersOf } from "../stock/index.ts";
 import type { VisibleRecord } from "../visibility/records.ts";
 import { outsideStockView, stockStatus } from "../visibility/stock.ts";
 
@@ -667,29 +668,25 @@ export const orderQuote = defineOperation({
     const things = outcome.lines.filter((line) => line !== deliveryLine && !line.delivery);
     // Stock, read once for every counted line: what an order would hold now. Nothing is held.
     const counted = things.filter((line) => getObject(line.object)?.stock);
-    const counters = counted.length
-      ? await ctx.db
-          .selectFrom("core_capacity")
-          .select(["object_type", "record_id", "places", "held", "taken"])
-          .where(
-            "record_id",
-            "in",
-            counted.map((line) => line.recordId),
-          )
-          .execute()
-      : [];
+    const numbersOf = await readStockNumbersOf(
+      ctx.db,
+      counted.map((line) => ({ object: line.object, id: line.recordId })),
+    );
     const problems: z.infer<typeof quoteProblemSchema>[] = [...outcome.problems];
     const staff = isStaff(ctx);
+    // Two things counted as one part (ADR 1930) draw on one number: what the lines so far ask of it.
+    const asked = new Map<string, { quantity: number; titles: string[] }>();
     const lines = things.map((line) => {
       const object = getObject(line.object);
       let availability: z.infer<typeof availabilitySchema> | null = null;
       if (object?.stock) {
-        const row = counters.find(
-          (c) => c.object_type === line.object && c.record_id === line.recordId,
-        );
-        const onHand = Number(row?.places ?? 0) - Number(row?.taken ?? 0);
-        const held = Number(row?.held ?? 0);
-        const available = Math.max(onHand - held, 0);
+        const { onHand, held, available, counter } = numbersOf(line.object, line.recordId);
+        const before = asked.get(counter) ?? { quantity: 0, titles: [] };
+        const all = {
+          quantity: before.quantity + line.quantity,
+          titles: [...before.titles, line.title],
+        };
+        asked.set(counter, all);
         const withStock = object as ObjectDefinition & { stock: StockDefinition };
         const view = staff
           ? { status: stockStatus(withStock.stock, available), available, onHand, held }
@@ -705,13 +702,16 @@ export const orderQuote = defineOperation({
             message: `${line.title} is sold out`,
             line: line.position,
           });
-        } else if (line.quantity > available && view.available !== undefined) {
+        } else if (all.quantity > available && view.available !== undefined) {
           // Only a caller who is shown the count is told a quantity is too many: for anyone
           // else each answer would narrow the count down (ADR 0683). order.start still
           // refuses at the database.
           problems.push({
             rule: "not_enough",
-            message: `Only ${available} of ${line.title} left`,
+            message:
+              all.titles.length > 1
+                ? `Only ${available} left between ${all.titles.join(" and ")}`
+                : `Only ${available} of ${line.title} left`,
             line: line.position,
           });
         }

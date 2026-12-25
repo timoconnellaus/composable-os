@@ -14,18 +14,19 @@
 //                                             declares `releaseOnRefund: false` or `stock`
 //
 // Stock (stage 37, ADR 0680) holds and confirms through the same claims. When they are confirmed
-// the order's stock lines write their `sold` movements in the paid batch (one statement before
-// the confirm); confirmed stock is never given back by an order's move (a refund, or a cancel
+// the order's stock lines write their `sold` movements in the paid batch (before the
+// confirm); confirmed stock is never given back by an order's move (a refund, or a cancel
 // after a deposit): only a return puts goods back on the shelf.
 //
 // A hold has no clock of its own (ADR 0432): nothing here reads a time. A part-paid order keeps
 // its places until it is paid or staff cancel it, however long that is.
+import { sql } from "kysely";
 import { confirmStatements, releaseStatements } from "../capacity/holds.ts";
 import { queueClaim } from "../capacity/records.ts";
 import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { type MoveHook, onRecordMove } from "../records/lifecycle.ts";
-import { soldStatement } from "../stock/index.ts";
+import { soldStatements } from "../stock/index.ts";
 
 export const ORDER_CLAIM_TYPE = "order";
 
@@ -35,15 +36,27 @@ const counted = (object: string) => {
   return Boolean(definition?.capacity || definition?.stock);
 };
 
-/** The order's lines whose records have a capacity or stock: what it claims on. */
+/**
+ * The order's lines whose records have a capacity or stock: what it claims on. Whether a line is
+ * `stock` is also read from what it is counted on, for a line whose own pack is hidden by now: a
+ * thing sold counted as a part (ADR 1930), or one that has written its sale already.
+ */
 async function linesWithCapacity(ctx: HandlerContext, orderId: string) {
-  const lines = await ctx.db
-    .selectFrom("core_order_line")
-    .select(["object_type", "record_id", "quantity"])
-    .where("order_id", "=", orderId)
-    .orderBy("position")
-    .execute();
-  return lines.filter((line) => counted(line.object_type));
+  const { rows } = await sql<{
+    object_type: string;
+    record_id: string;
+    quantity: number;
+    stock: boolean;
+  }>`SELECT l.object_type, l.record_id, l.quantity,
+      (EXISTS (SELECT 1 FROM core_capacity c WHERE c.object_type = l.object_type AND c.record_id = l.record_id AND c.sold_from IS NOT NULL)
+        OR EXISTS (SELECT 1 FROM core_stock_movement m WHERE m.source_type = 'order_line' AND m.source_id = l.id)) AS stock
+    FROM core_order_line l WHERE l.order_id = ${orderId} ORDER BY l.position`.execute(ctx.db);
+  return rows
+    .map((line) => ({
+      ...line,
+      stock: line.stock || Boolean(getObject(line.object_type)?.stock),
+    }))
+    .filter((line) => line.stock || counted(line.object_type));
 }
 
 /**
@@ -67,21 +80,16 @@ export async function claimOrderPlaces(
 }
 
 /**
- * Confirms the order's held claims, writing the `sold` movements of its stock lines first (one
- * statement, ADR 0680): what was held is sold.
+ * Confirms the order's held claims, writing the `sold` movements of its stock lines first
+ * (ADR 0680): what was held is sold.
  */
 function confirmOrder(
   ctx: HandlerContext,
   orderId: string,
-  lines: readonly { object_type: string }[],
+  lines: readonly { object_type: string; stock: boolean }[],
 ): void {
-  const sold = soldStatement(
-    ctx.db,
-    orderId,
-    lines.map((l) => l.object_type),
-    ctx.now,
-  );
-  if (sold) ctx.write(sold);
+  const objects = lines.filter((l) => l.stock).map((l) => l.object_type);
+  ctx.write(...soldStatements(ctx.db, orderId, objects, ctx.now));
   ctx.write(...confirmStatements({ for: { type: ORDER_CLAIM_TYPE, id: orderId } }, ctx.now));
 }
 
@@ -92,8 +100,8 @@ function confirmOrder(
 async function releaseConfirmedExcept(
   ctx: HandlerContext,
   orderId: string,
-  lines: readonly { object_type: string; record_id: string }[],
-  keeps: (line: { object_type: string }) => boolean,
+  lines: readonly { object_type: string; record_id: string; stock: boolean }[],
+  keeps: (line: { object_type: string; stock: boolean }) => boolean,
 ): Promise<void> {
   const target = { for: { type: ORDER_CLAIM_TYPE, id: orderId } };
   if (!lines.some(keeps)) {
@@ -118,7 +126,7 @@ async function releaseConfirmedExcept(
 }
 
 /** Sold stock stays sold: only a return puts it back (ADR 0680). */
-const isStock = (line: { object_type: string }) => Boolean(getObject(line.object_type)?.stock);
+const isStock = (line: { stock: boolean }) => line.stock;
 
 const orderHolds: MoveHook = async (ctx, move) => {
   const from = move.from?.id ?? null;
@@ -155,7 +163,7 @@ const orderHolds: MoveHook = async (ctx, move) => {
   }
   if (to === "refunded") {
     // A refund gives places back unless a line's object says otherwise, and never stock.
-    const keeps = (line: { object_type: string }) =>
+    const keeps = (line: { object_type: string; stock: boolean }) =>
       isStock(line) || getObject(line.object_type)?.capacity?.releaseOnRefund === false;
     await releaseConfirmedExcept(ctx, move.id, await linesWithCapacity(ctx, move.id), keeps);
   }

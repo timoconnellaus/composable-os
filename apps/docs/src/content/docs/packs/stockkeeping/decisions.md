@@ -17,5 +17,6 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 0681](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0681-stock-moves-a-record-s-state-moves-stock.md) | `stockMoves`: a record's state moves stock in its batch, and low stock is the host's notice |
 | [ADR 1130](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1130-neutral-identifiers-declared-parts-and-the-stock-pack.md) | Neutral identifiers, declared parts, and the Stock pack |
 | [ADR 1387](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1387-stock-kept-in-several-places.md) | Stock kept in several places |
+| [ADR 1930](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1930-a-thing-sold-is-counted-as-one-of-stocks-parts.md) | A thing sold is counted as one of Stock's parts |
 
 The specification is stage 105's, [105-stock-and-stocktakes.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/105-stock-and-stocktakes.md).

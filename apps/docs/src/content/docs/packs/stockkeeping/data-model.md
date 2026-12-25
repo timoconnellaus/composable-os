@@ -103,7 +103,7 @@ A staff account that holds a place (a staff member and their van): they read its
 
 ## Part (`stockkeeping.part`)
 
-Something kept and used, never sold here. The host keeps how many each place holds.
+Something kept and used. The host keeps how many each place holds.
 
 |  |  |
 | --- | --- |

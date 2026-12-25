@@ -3830,6 +3830,13 @@ gives confirmed stock back but a return. `stock.opening` and `stock.adjust` need
 what `show` allows; `stock.movements` and `rec_stock_movement` read the ledger. The reconciler
 refuses adding `stock` to an object that has records, or taking it off one, so every stock counter
 started with nothing on hand.
+A record sold from one place may be **counted as** a record kept at places
+([ADR 1930](adr/1930-a-thing-sold-is-counted-as-one-of-stocks-parts.md),
+`packages/core/src/stock/counted-as.ts`): `stock.countAs` points its counter at the other's through the
+pool columns and names in `core_capacity.sold_from` the place its sales come off first. Every read
+(`stock.get`, a quote, the view's values, the low-stock check) then answers with the other's
+numbers, a paid order's movements are written there, split over places when one is short, after a
+statement that locks the counters, and a CHECK refuses any movement on the record itself.
 
 **`stockMoves`** (stage 37 step 2, [ADR 0681](adr/0681-stock-moves-a-record-s-state-moves-stock.md),
 `packages/core/src/stock/moves.ts`). A record's state moves stock:

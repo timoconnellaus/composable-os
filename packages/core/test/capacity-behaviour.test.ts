@@ -14,6 +14,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
   type ActingUser,
+  applyPlan,
   CLAIM_STATEMENTS,
   CONFIRM_STATEMENTS,
   claimStatements,
@@ -25,8 +26,10 @@ import {
   type InvocationContext,
   newId,
   PendingApprovalError,
+  planDropHidden,
   queueClaim,
   RELEASE_STATEMENTS,
+  refreshSchemaRegistry,
   releaseStatements,
   ValidationError,
 } from "../src/index.ts";
@@ -868,5 +871,48 @@ describe("with states", () => {
     );
     const after = await invoke("record.get", { object, id: session }, staff());
     expect(after.values).toMatchObject({ state: "open", seats: 2, held: 2, available: 0 });
+  });
+});
+
+describe("a ticket type dropped for good while its event stays", () => {
+  it("gives back what unpaid orders held of the event, and keeps what was paid for", async () => {
+    const id = extId("drp");
+    const name = { type: "text" as const, label: "Name", required: true };
+    const places = { type: "number" as const, label: "Places" };
+    const event = {
+      label: "Event",
+      plural: "Events",
+      titleField: "name",
+      fields: { name, places },
+      capacity: { places: "places" },
+    };
+    const kind = {
+      label: "Ticket type",
+      plural: "Ticket types",
+      titleField: "name",
+      fields: {
+        name,
+        places,
+        event: { type: "relation" as const, label: "Event", to: `${id}.event` },
+      },
+      capacity: { places: "places", pool: "event" },
+    };
+    await reconcile(manifest(id, { objects: { event, kind } }));
+    const e = await create(`${id}.event`, { name: "Gala", places: 5 });
+    const t = await create(`${id}.kind`, { name: "Standard", event: e });
+    const paid = unique("paid");
+    await hold(paid, [{ object: `${id}.kind`, record: t, quantity: 3 }]);
+    await invoke("fixture.pay", { order: paid }, staff());
+    await hold(unique("unpaid"), [{ object: `${id}.kind`, record: t, quantity: 1 }]);
+    expect(await counter(`${id}.event`, e)).toMatchObject({ held: 1, taken: 3 });
+
+    await reconcile(manifest(id, { version: "1.1.0", objects: { event } }));
+    const drop = await planDropHidden(db.query, id, {
+      now: new Date().toISOString(),
+      minAgeDays: 0,
+    });
+    await applyPlan((statements) => db.batch(statements), drop);
+    await refreshSchemaRegistry(db.query);
+    expect(await counter(`${id}.event`, e)).toMatchObject({ places: 5, held: 0, taken: 3 });
   });
 });

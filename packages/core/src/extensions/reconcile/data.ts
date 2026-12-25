@@ -237,6 +237,21 @@ export async function dataIssues(
         });
       }
     }
+    // Places added to or taken from an object with a record something is counted as, or counted as
+    // something (ADR 1930): the tie would stand on a record that can no longer hold it.
+    if (Boolean(before.definition.stock?.places) !== Boolean(object.definition.stock?.places)) {
+      const tied =
+        await sql`SELECT 1 FROM core_capacity WHERE sold_from IS NOT NULL AND (object_type = ${object.name} OR pool_object_type = ${object.name}) LIMIT 1`.execute(
+          db,
+        );
+      if (tied.rows.length) {
+        issues.push({
+          code: "stock_change",
+          path: `objects.${object.localName}.stock.places`,
+          message: `${object.name} has stock counted with another record's (stock.countAs): end that first, then change where it is kept.`,
+        });
+      }
+    }
     // A shift declaration over records that already put one person on two overlapping shifts
     // (imported data) is refused before its triggers are built, naming them (ADR 0621).
     // Shifts that clash and have both ended are not refused: the claim is not made for the later

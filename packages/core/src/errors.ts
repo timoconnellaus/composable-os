@@ -306,10 +306,25 @@ function refusalOf(failure: DatabaseFailure, error: unknown): OperationError {
         { rule: "location_closed", reason: "closed_meanwhile" },
       );
     }
+    // Stock written on a record counted as another, or that other taken away (migration 2090).
+    const counted = COUNTED_AS_CHECKS.get(failure.constraint ?? "");
+    if (counted) return new ValidationError(counted, { rule: "stock", reason: "counted_as" });
     return new ValidationError("A value is not allowed", { reason: messageOf(error) });
   }
   return new OperationError("internal", "Internal error", { reason: messageOf(error) });
 }
+
+/** core_capacity's checks on a thing sold counted as another record (ADR 1930), by name. */
+const COUNTED_AS_CHECKS: ReadonlyMap<string, string> = new Map([
+  [
+    "core_capacity_sold_from_uncounted",
+    "This is counted as another record: change the stock on that one",
+  ],
+  [
+    "core_capacity_sold_from_tied",
+    "Something sold is counted as this record: stop that before removing it",
+  ],
+]);
 
 /** A payment or refund guard's codes (migration 0952): `core_order_payment_…`, `core_order_refund_…`. */
 const PAYMENT_GUARD = /^core_order_(?:payment|refund)_[a-z]+$/;

@@ -706,6 +706,7 @@ core_capacity	taken	INTEGER	bigint	kysely-number
 core_capacity	pool_object_type	TEXT	text	kysely-text	
 core_capacity	pool_record_id	TEXT	text	kysely-text	
 core_capacity	updated_at	TEXT	timestamptz	name-instant	
+core_capacity	sold_from	-	text	judgment	migration 2090 (ADR 1930): no SQLite column
 core_capacity_claim	id	TEXT	text	kysely-text	
 core_capacity_claim	object_type	TEXT	text	kysely-text	
 core_capacity_claim	record_id	TEXT	text	kysely-text	

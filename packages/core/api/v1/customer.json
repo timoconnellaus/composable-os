@@ -8098,7 +8098,7 @@
     },
     {
       "name": "stock.get",
-      "description": "How many of a thing in stock there are (a variant of an item in a shop). Staff get on hand (sold ones gone), held (by orders being paid for), available (on hand less held) and the reorder level, and the last five movements. Customers and the public get only what the object shows: in stock or sold out, a low-stock warning, or the number available. Read-only; holds nothing.",
+      "description": "How many of a thing in stock there are (a variant of an item in a shop). Staff get on hand (sold ones gone), held (by orders being paid for), available (on hand less held) and the reorder level, and the last five movements. A thing counted as another record (stock.countAs) has that record's numbers, and countedAs names it. Customers and the public get only what the object shows: in stock or sold out, a low-stock warning, or the number available. Read-only; holds nothing.",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -8206,6 +8206,23 @@
               "required": ["id", "kind", "quantity", "place", "at", "note"],
               "additionalProperties": false
             }
+          },
+          "countedAs": {
+            "description": "Staff only, for a thing sold that is counted as another record (stock.countAs): that record, whose numbers, places and movements these are, and the place sales come off first",
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "soldFrom": {
+                "type": "string"
+              }
+            },
+            "required": ["object", "id", "soldFrom"],
+            "additionalProperties": false
           }
         },
         "required": ["object", "id", "status"],

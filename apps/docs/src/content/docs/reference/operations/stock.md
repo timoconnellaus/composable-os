@@ -38,9 +38,44 @@ Corrects how many of a record there are, by a signed quantity with a reason (fou
 | `movementId` | string | yes |   |   |
 | `onHand` | number | yes |   | On hand once the movement is written |
 
+## stock.countAs
+
+Counts a thing sold as a record kept in several places, so there is one number for both: a shop's variant that is also a part in the store and on the vans. Its sales then come off that record, first at the place named, then wherever most is held, and buyers are told of the total. What it has on hand moves there, to the place named. Its own opening stock and corrections are refused from then on: they are made on that record. Several things may be counted as one record. Called again with another place, only the place sales come off first changes. With `as: null` it is counted by itself again, starting at none: what was there stays with the other record. Refused while an unpaid order holds any. Needs stock:adjust. An assistant's or MCP client's call always waits for a person who holds it too.
+
+|  |  |
+| --- | --- |
+| Permission | `stock:adjust` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human`, `assistant`, `mcp` |
+| Also | always reviewed when called by `assistant`, `mcp` (`alwaysReview`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 80 | An extension object that declares stock |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `as` | object or null | yes |   | The record it is counted as; null to count it by itself again |
+| `as.object` | string | yes | min length 1, max length 80 | An object whose stock is kept in places |
+| `as.id` | string | yes | min length 1, max length 63 |   |
+| `place` | string |   | min length 1, max length 63 | The id of the place's record its sales come off first (the shop's own shelf), and where what it has on hand goes. Needed with `as` |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes |   |   |
+| `id` | string | yes |   |   |
+| `countedAs` | object or null | yes |   | What it is counted as now |
+| `countedAs.object` | string | yes |   |   |
+| `countedAs.id` | string | yes |   |   |
+| `countedAs.soldFrom` | string | yes |   |   |
+| `moved` | number | yes |   | How many moved to the record it is counted as |
+
 ## stock.get
 
-How many of a thing in stock there are (a variant of an item in a shop). Staff get on hand (sold ones gone), held (by orders being paid for), available (on hand less held) and the reorder level, and the last five movements. Customers and the public get only what the object shows: in stock or sold out, a low-stock warning, or the number available. Read-only; holds nothing.
+How many of a thing in stock there are (a variant of an item in a shop). Staff get on hand (sold ones gone), held (by orders being paid for), available (on hand less held) and the reorder level, and the last five movements. A thing counted as another record (stock.countAs) has that record's numbers, and countedAs names it. Customers and the public get only what the object shows: in stock or sold out, a low-stock warning, or the number available. Read-only; holds nothing.
 
 |  |  |
 | --- | --- |
@@ -80,6 +115,10 @@ How many of a thing in stock there are (a variant of an item in a shop). Staff g
 | `recent[].place` | string | yes |   |   |
 | `recent[].at` | string | yes |   |   |
 | `recent[].note` | string or null | yes |   |   |
+| `countedAs` | object |   |   | Staff only, for a thing sold that is counted as another record (stock.countAs): that record, whose numbers, places and movements these are, and the place sales come off first |
+| `countedAs.object` | string | yes |   |   |
+| `countedAs.id` | string | yes |   |   |
+| `countedAs.soldFrom` | string | yes |   |   |
 
 ## stock.levels
 
@@ -114,7 +153,7 @@ What one place holds of a thing kept in several places (a van's parts): each rec
 
 ## stock.movements
 
-The stock ledger of one record, newest first: every movement with its kind (opening, received, sold, returned, written_off, counted, adjusted, used, moved_out, moved_in), signed quantity, place, what made it (an order line, a record or a person), who and when. With place, only that place's movements. Movements are never changed or deleted. Staff only.
+The stock ledger of one record, newest first: every movement with its kind (opening, received, sold, returned, written_off, counted, adjusted, used, moved_out, moved_in), signed quantity, place, what made it (an order line, a record or a person), who and when. With place, only that place's movements. Movements are never changed or deleted. A thing counted as another record (stock.countAs) keeps only those from before: read that record's for the rest. Staff only.
 
 |  |  |
 | --- | --- |

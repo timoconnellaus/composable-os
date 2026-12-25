@@ -1392,6 +1392,11 @@ export interface CoreCapacityTable {
   pool_object_type: Defaulted<string | null>;
   pool_record_id: Defaulted<string | null>;
   updated_at: string;
+  /**
+   * Migration 2090 (ADR 1930): set on a thing sold that is counted as the record its pool names, to
+   * the place its sales come off first.
+   */
+  sold_from: Defaulted<string | null>;
 }
 
 /** Migration 0440: places claimed from a counter (and its pool) for an order line or booking. */

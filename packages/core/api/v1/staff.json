@@ -107522,8 +107522,127 @@
       ]
     },
     {
+      "name": "stock.countAs",
+      "description": "Counts a thing sold as a record kept in several places, so there is one number for both: a shop's variant that is also a part in the store and on the vans. Its sales then come off that record, first at the place named, then wherever most is held, and buyers are told of the total. What it has on hand moves there, to the place named. Its own opening stock and corrections are refused from then on: they are made on that record. Several things may be counted as one record. Called again with another place, only the place sales come off first changes. With `as: null` it is counted by itself again, starting at none: what was there stays with the other record. Refused while an unpaid order holds any. Needs stock:adjust. An assistant's or MCP client's call always waits for a person who holds it too.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "An extension object that declares stock"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "as": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "An object whose stock is kept in places"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 63
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The record it is counted as; null to count it by itself again"
+          },
+          "place": {
+            "description": "The id of the place's record its sales come off first (the shop's own shelf), and where what it has on hand goes. Needed with `as`",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "as"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "countedAs": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "soldFrom": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "soldFrom"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is counted as now"
+          },
+          "moved": {
+            "type": "number",
+            "description": "How many moved to the record it is counted as"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "countedAs",
+          "moved"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "stock.get",
+        "stock.levels",
+        "stock.movements"
+      ]
+    },
+    {
       "name": "stock.get",
-      "description": "How many of a thing in stock there are (a variant of an item in a shop). Staff get on hand (sold ones gone), held (by orders being paid for), available (on hand less held) and the reorder level, and the last five movements. Customers and the public get only what the object shows: in stock or sold out, a low-stock warning, or the number available. Read-only; holds nothing.",
+      "description": "How many of a thing in stock there are (a variant of an item in a shop). Staff get on hand (sold ones gone), held (by orders being paid for), available (on hand less held) and the reorder level, and the last five movements. A thing counted as another record (stock.countAs) has that record's numbers, and countedAs names it. Customers and the public get only what the object shows: in stock or sold out, a low-stock warning, or the number available. Read-only; holds nothing.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -107666,6 +107785,27 @@
               ],
               "additionalProperties": false
             }
+          },
+          "countedAs": {
+            "description": "Staff only, for a thing sold that is counted as another record (stock.countAs): that record, whose numbers, places and movements these are, and the place sales come off first",
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "soldFrom": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "soldFrom"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -107774,7 +107914,7 @@
     },
     {
       "name": "stock.movements",
-      "description": "The stock ledger of one record, newest first: every movement with its kind (opening, received, sold, returned, written_off, counted, adjusted, used, moved_out, moved_in), signed quantity, place, what made it (an order line, a record or a person), who and when. With place, only that place's movements. Movements are never changed or deleted. Staff only.",
+      "description": "The stock ledger of one record, newest first: every movement with its kind (opening, received, sold, returned, written_off, counted, adjusted, used, moved_out, moved_in), signed quantity, place, what made it (an order line, a record or a person), who and when. With place, only that place's movements. Movements are never changed or deleted. A thing counted as another record (stock.countAs) keeps only those from before: read that record's for the rest. Staff only.",
       "risk": "read",
       "audiences": [
         "staff"

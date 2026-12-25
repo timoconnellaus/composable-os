@@ -30,6 +30,7 @@ import { occupiesIndexColumns } from "../occupies/sql.ts";
 import { partiesCarries } from "../records/parties.ts";
 import { dropRecurringStatements } from "../recurring/bookkeeping.ts";
 import { loadGeneralSettings, ORG_TIMEZONE_SETTING } from "../settings.ts";
+import { untieAllStatement } from "../stock/counted-as.ts";
 import {
   columnName,
   fitName,
@@ -1001,7 +1002,9 @@ export async function planDropHidden(
   const capacityDrops = droppedObjects
     .filter((o) => o.definition.capacity || o.definition.stock)
     .flatMap((o) => [
-      ...dropCapacityStatements(o.name),
+      // What was counted as its records counts for itself again (ADR 1930).
+      ...(o.definition.stock?.places ? [untieAllStatement(o.name, options.now)] : []),
+      ...dropCapacityStatements(o.name, options.now),
       // And whether its records were low (ADR 0681).
       ...(o.definition.stock
         ? [CompiledQuery.raw("DELETE FROM core_stock_low WHERE object_type = ?", [o.name])]

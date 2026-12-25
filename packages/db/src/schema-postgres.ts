@@ -1174,6 +1174,7 @@ export interface CoreCapacityTable {
   pool_object_type: ColumnType<string | null, string | null | undefined, string | null>;
   pool_record_id: ColumnType<string | null, string | null | undefined, string | null>;
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  sold_from: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface CoreCapacityClaimTable {
