@@ -167,6 +167,11 @@ export async function readEntries(
   }));
 }
 
+/** A clash with whose it is, as the caller may read them. */
+export interface NamedClash extends Omit<TimeClash, "person"> {
+  person: { id: string; name: string };
+}
+
 /**
  * Who on the records has another at the same time (staff only, by the operation): where one is
  * being moved to when `times` says so, else where each is now.
@@ -176,11 +181,22 @@ export async function readClashes(
   object: string,
   ids: readonly string[],
   times?: { startsAt: string; endsAt: string },
-): Promise<TimeClash[]> {
-  const claimant = claimantOf(object);
-  if (!times) return clashesOn(ctx, claimant, ids);
-  const starts = instantSeconds(times.startsAt);
-  const ends = instantSeconds(times.endsAt);
-  if (starts === null || ends === null) return [];
-  return clashesOn(ctx, claimant, ids, { starts, ends });
+): Promise<NamedClash[]> {
+  const starts = times ? instantSeconds(times.startsAt) : null;
+  const ends = times ? instantSeconds(times.endsAt) : null;
+  if (times && (starts === null || ends === null)) return [];
+  const at = starts === null || ends === null ? undefined : { starts, ends };
+  const found = await clashesOn(ctx, claimantOf(object), ids, at);
+  if (!found.length) return [];
+  const people = await ctx.db
+    .selectFrom(visibleSource(ctx, "person", "p"))
+    .select(["p.id", "p.display_name"])
+    .where("p.id", "in", [...new Set(found.map((clash) => clash.person))])
+    .execute();
+  const names = new Map(people.map((p) => [p.id, p.display_name]));
+  // Someone deleted, or not theirs to read, is not named.
+  return found.flatMap(({ person, ...clash }) => {
+    const name = names.get(person);
+    return name === undefined ? [] : [{ ...clash, person: { id: person, name } }];
+  });
 }

@@ -434,7 +434,8 @@ export async function limitsReader(
 export interface TimeClash {
   /** The record they are on (the class moved). */
   on: string;
-  person: { id: string; name: string };
+  /** The Person's id; whoever shows it reads the name as its caller may (visibility/entry.ts). */
+  person: string;
   other: HeldRecord;
 }
 
@@ -462,27 +463,25 @@ export async function clashesOn(
   const { rows } = await ctx.db.executeQuery<{
     on_id: string;
     person_id: string;
-    name: string;
     id: string;
     title: string | null;
     starts: number | string;
     ends: number | string;
   }>(
     CompiledQuery.raw(
-      `SELECT ${mine(t.on)} AS on_id, p.id AS person_id, p.display_name AS name, b.id AS id, ${t.title} AS title, ` +
+      `SELECT ${mine(t.on)} AS on_id, ${mine(t.person)} AS person_id, b.id AS id, ${t.title} AS title, ` +
         `${t.starts} AS starts, ${t.ends} AS ends FROM ${from} ` +
-        `JOIN core_person p ON p.id = ${mine(t.person)} AND p.deleted_at IS NULL ` +
-        `JOIN (${t.from}) ON ${t.person} = p.id AND ${t.on} <> ${mine(t.on)} ` +
+        `JOIN (${t.from}) ON ${t.person} = ${mine(t.person)} AND ${t.on} <> ${mine(t.on)} ` +
         `AND ${t.starts} < ${times ? "?" : mine(t.ends)} AND ${t.ends} > ${times ? "?" : mine(t.starts)} ` +
         `WHERE ${mine(t.on)} IN (${on.map(() => "?").join(", ")}) AND m.deleted_at IS NULL ` +
         `AND ${mine(t.state)} ${inStates} AND b.deleted_at IS NULL AND ${t.state} ${inStates} ` +
-        `ORDER BY ${mine(t.starts)}, p.display_name, p.id, ${t.starts} LIMIT ${CLASHES_MAX}`,
+        `ORDER BY ${mine(t.starts)}, person_id, ${t.starts} LIMIT ${CLASHES_MAX}`,
       [...(times ? [times.ends, times.starts] : []), ...on, ...def.states, ...def.states],
     ),
   );
   return rows.map((r) => ({
     on: r.on_id,
-    person: { id: r.person_id, name: r.name },
+    person: r.person_id,
     other: {
       id: r.id,
       title: r.title,
