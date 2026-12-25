@@ -169,7 +169,7 @@ function SubscriptionsTable({ view }: { view: ListView }) {
                   ) : null}
                 </TableCell>
                 <TableCell>
-                  <SubscriptionStateBadge state={s.state} />
+                  <SubscriptionStateBadge subscription={s} />
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {`${formatMoney(s.amount, s.currency)} ${paidEvery(s.interval, s.intervalCount)}`}

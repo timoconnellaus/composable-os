@@ -90,7 +90,7 @@ export function memberTabs({
   hours?: ComponentProps<typeof OpeningHoursScreen>["hours"];
   /** `createDoorHooks`. With it, every tab has Get in while the gym lets people in by the app. */
   door?: ComponentProps<typeof GetInButton>["door"];
-} & Omit<AccountProps, "title" | "onSignOut" | "childAgreed">): readonly [
+} & Omit<AccountProps, "title" | "onBook" | "onSignOut" | "childAgreed">): readonly [
   AppTab<MemberTab>,
   ...AppTab<MemberTab>[],
 ] {
@@ -196,9 +196,10 @@ export function memberTabs({
       label: t("gym.app.tab.account"),
       icon: UserRound,
       ownScreen: true,
-      render: ({ signOut }) => (
+      render: ({ signOut, open }) => (
         <AccountScreen
           {...account}
+          onBook={{ label: bookLabel, onPress: () => open("book") }}
           title={t("gym.app.titleAccount")}
           sections={sections.filter((s) => !ARE_TABS.has(s.key))}
           rows={[...checkIn, ...opening, ...rows]}

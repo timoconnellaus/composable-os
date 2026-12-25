@@ -45,7 +45,7 @@ import { toast } from "sonner";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { OrderStateBadge } from "#/components/orders/order-state-badge";
-import { SubscriptionStateBadge } from "#/components/subscriptions/subscription-state-badge";
+import { notStarted, SubscriptionStateBadge } from "#/components/subscriptions/subscription-state-badge";
 import { formatDate, formatDateTime } from "#/lib/format";
 import { formatMoney, paidEvery } from "#/lib/money";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
@@ -86,7 +86,7 @@ function SubscriptionPage() {
   return (
     <PageLayout
       title={s.planTitle}
-      titleAddon={<SubscriptionStateBadge state={s.state} testId="subscription-state" />}
+      titleAddon={<SubscriptionStateBadge subscription={s} testId="subscription-state" />}
       back={back}
       actions={<SubscriptionActions subscription={s} />}
     >
@@ -115,9 +115,15 @@ function SubscriptionPage() {
                 <PersonLink id={s.holderPersonId} fallback="" />
               </Detail>
               {s.trialEnd && <Detail label="Trial ends">{formatDateTime(s.trialEnd)}</Detail>}
-              <Detail label="Period">
-                {`${formatDate(s.currentPeriodStart)} to ${formatDate(s.currentPeriodEnd)}`}
-              </Detail>
+              {notStarted(s) ? (
+                <Detail label="First payment">
+                  No day yet. It starts once their hold is lifted.
+                </Detail>
+              ) : (
+                <Detail label="Period">
+                  {`${formatDate(s.currentPeriodStart)} to ${formatDate(s.currentPeriodEnd)}`}
+                </Detail>
+              )}
               {s.cancelAtPeriodEnd && (
                 <Detail label="Ends">
                   {`When this period does (${formatDateTime(s.currentPeriodEnd)})`}
