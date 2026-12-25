@@ -26,6 +26,7 @@ export function SearchField({
         accessibilityLabel={label}
         placeholder={label}
         placeholderTextColor={theme.color.muted}
+        keyboardAppearance={theme.dark ? "dark" : "light"}
         returnKeyType="search"
         autoCorrect={false}
         style={styles.input}

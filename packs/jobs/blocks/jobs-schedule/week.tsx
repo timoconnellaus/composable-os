@@ -332,7 +332,12 @@ export function ScheduleWeek({
           visit={moving}
           open={moving !== null}
           onOpenChange={(o) => !o && setMoving(null)}
-          onMoved={onMoved}
+          onMoved={(to) => {
+            // The visit's sheet, opened at the old time, closes with the move: the page's note of
+            // the move, with its Undo, is behind it.
+            setOpened(null);
+            onMoved?.(to);
+          }}
         />
       )}
       {refusal && <FieldError>{refusal}</FieldError>}

@@ -16,6 +16,12 @@ This pack declares no staff screens.
 
 Each drawn with dummy data.
 
+### content-native-news
+
+Native. The newest posts of one category, as a section of a phone app's tab (a gym's Home): its heading and up to three rows, each opening the post to read over the tab. [The block](/reference/blocks/content-native-news/).
+
+<img class="cos-screen cos-screen-native" src="/screens/content-native-news.png" alt="content-native-news, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
 ### content-native-post
 
 Native. One post, for the mobile app (stage 28): its title, date, cover and body as the public reads it (`usePost`: the published version only). [The block](/reference/blocks/content-native-post/).
