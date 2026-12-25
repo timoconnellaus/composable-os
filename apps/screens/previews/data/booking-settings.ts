@@ -8,8 +8,6 @@ export const bookingSettings: Out<"extensionSettings.list"> = {
   items: [
     {
       extension: "bookings",
-      label: "Bookings",
-      settings: {},
       values: {
         opensDays: 7,
         opensMinute: 480,
@@ -27,7 +25,6 @@ export const bookingSettings: Out<"extensionSettings.list"> = {
         appointmentLateMinutes: 1440,
         feedbackMinutes: 180,
       },
-      updatedAt: "2026-02-20T10:00:00.000Z",
     },
   ],
 };

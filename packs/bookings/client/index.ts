@@ -12,7 +12,6 @@ import {
   addDays,
   type ClientHolding,
   dateIn,
-  type ExtensionSettings,
   formatClock,
   formatClockRange,
   formatDay,
@@ -53,7 +52,7 @@ import type {
   timetable,
   undoAttended,
 } from "../tools.ts";
-import type { SettingChanges } from "./settings.ts";
+import type { ExtensionSettings, SettingChanges } from "./settings.ts";
 
 export * from "./settings.ts";
 

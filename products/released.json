@@ -24,6 +24,7 @@
     ],
     "features": {},
     "setup": {
+      "bookings:settings:overlap": { "kind": "settings", "hash": "pds61q3801t3vrqr" },
       "knowledge:section:safety": {
         "kind": "record",
         "hash": "neq9pjjyba1dw0nh"

@@ -38,6 +38,8 @@ A membership paid every month: unlimited classes, or a number a week or a month,
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7` | Empty: every day. |
 | `fromMinute` | `number` | Classes from |   | min 0; max 1440 | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
 | `untilMinute` | `number` | Classes before |   | min 1; max 1440 | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
+| `opensDays` | `number` | Booking opens (days before) |   | min 0; max 56; a person's to change | People on it may book this many days before a class. Empty: the usual number. Someone holding more than one gets the longest. |
+| `closesMinutes` | `number` | Booking closes (minutes before) |   | min 0; max 10080; a person's to change | People on it may book until this many minutes before a class (0: until it starts). Empty: the usual time. |
 | `trialDays` | `number` | Free trial (days) |   | min 0; max 90 | Empty or 0: charged from the start. A person gets one trial on any plan. |
 | `includesOnline` | `boolean` | Includes online courses |   |   | Members on this plan get every online course, online programs included, at no extra cost. |
 | `pauseMinDays` | `number` | Shortest pause (days) |   | min 1; max 366 | Staff pause a membership for at least this long. Empty: 1 day. |
@@ -73,11 +75,14 @@ A membership paid every month: unlimited classes, or a number a week or a month,
       "price",
       "uses",
       "per",
+      "covers",
       "classTypes",
       "weekdays",
       "fromMinute",
       "untilMinute",
-      "trialDays"
+      "trialDays",
+      "opensDays",
+      "closesMinutes"
     ],
     "when": {
       "field": "status",
@@ -369,7 +374,11 @@ A member's membership: granted by the host when their subscription to a plan sta
             }
           ]
         }
-      ]
+      ],
+      "windows": {
+        "opensDays": "plan.opensDays",
+        "closesMinutes": "plan.closesMinutes"
+      }
     }
   }
 }
@@ -405,6 +414,8 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7` | Empty: every day. |
 | `fromMinute` | `number` | Classes from |   | min 0; max 1440 | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
 | `untilMinute` | `number` | Classes before |   | min 1; max 1440 | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
+| `opensDays` | `number` | Booking opens (days before) |   | min 0; max 56; a person's to change | People on it may book this many days before a class. Empty: the usual number. Someone holding more than one gets the longest. |
+| `closesMinutes` | `number` | Booking closes (minutes before) |   | min 0; max 10080; a person's to change | People on it may book until this many minutes before a class (0: until it starts). Empty: the usual time. |
 | `onePerPerson` | `boolean` | Intro offer: one per person |   |   | A person buys one of these once, across every pass type marked so, signed in. |
 | `status` | `select` | Status |   | one of `draft`, `on_sale`, `retired`; default `"draft"` |   |
 
@@ -441,7 +452,9 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
       "weekdays",
       "fromMinute",
       "untilMinute",
-      "onePerPerson"
+      "onePerPerson",
+      "opensDays",
+      "closesMinutes"
     ],
     "when": {
       "field": "status",
@@ -663,7 +676,11 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
             }
           ]
         }
-      ]
+      ],
+      "windows": {
+        "opensDays": "passtype.opensDays",
+        "closesMinutes": "passtype.closesMinutes"
+      }
     }
   }
 }

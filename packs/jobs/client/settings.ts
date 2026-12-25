@@ -4,7 +4,6 @@
 // value is allowed: the host checks each setting, and a screen shows its refusal. The words a
 // business has for its people and its accounts are not worked out here: they reach every screen
 // one way (stage 104, "The words a business chooses").
-import type { ExtensionSettings, SettingValue } from "@composable-os/client";
 import { ORDER_KINDS, STATES } from "../settings.ts";
 import type { Pricing } from "../trades.ts";
 
@@ -19,10 +18,29 @@ export {
 } from "../settings.ts";
 export { type Pricing, TRADES, type Trade, tradeOf } from "../trades.ts";
 
-export type { SettingValue };
+/** A setting's value as core's extensionSettings answers it. */
+export type SettingValue = string | number | boolean | null;
 
 /** Jobs' settings as core's extensionSettings.list and update answer them. */
-export type JobsSettings = ExtensionSettings;
+export interface JobsSettings {
+  extension: string;
+  label: string;
+  settings: Record<
+    string,
+    {
+      type: "text" | "number" | "boolean" | "select";
+      label: string;
+      description: string | null;
+      required: boolean;
+      default: SettingValue;
+      min: number | null;
+      max: number | null;
+      options: { value: string; label: string }[] | null;
+    }
+  >;
+  values: Record<string, SettingValue>;
+  updatedAt: string | null;
+}
 
 type Values = Record<string, SettingValue | undefined>;
 

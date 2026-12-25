@@ -275,6 +275,139 @@
       "invalidates": []
     },
     {
+      "name": "capacity.entry",
+      "description": "When a person may take a place on each of some records (classes), and which booking limits taking one would pass: opensAt and closesAt (ISO 8601) by the class's own rules, the organisation's, and the plan or pass the person holds; limits as the most at once, the most in a day, two at the same time, two in a row. Staff may name any person, and are not bound by either; a signed-in customer asks about themselves or a child they act for; the public get the times for someone holding nothing. Read-only.",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The object whose places are taken (a class)"
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "person": {
+            "description": "Left out: the customer asking",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "leaving": {
+            "description": "A record of theirs given up for the new one (a booking being moved): not counted",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["object", "ids"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "opensAt": {
+                  "type": ["string", "null"]
+                },
+                "closesAt": {
+                  "type": ["string", "null"]
+                },
+                "opens": {
+                  "type": "object",
+                  "properties": {
+                    "holds": {
+                      "type": "boolean",
+                      "description": "Whether a plan or pass they hold covers it"
+                    },
+                    "days": {
+                      "description": "Days ahead it opens for them",
+                      "type": ["number", "null"]
+                    },
+                    "holderDays": {
+                      "description": "Days ahead it opens for someone whose plan or pass has no number of its own",
+                      "type": ["number", "null"]
+                    }
+                  },
+                  "required": ["holds", "days", "holderDays"],
+                  "additionalProperties": false
+                },
+                "limits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "rule": {
+                        "type": "string",
+                        "enum": ["overlap", "in_row", "in_day", "at_once"],
+                        "description": "overlap: another at the same time; in_row: straight after or before another; in_day: the most in a day; at_once: the most at once"
+                      },
+                      "most": {
+                        "type": "number",
+                        "description": "The limit's number; minutes for in_row"
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "How many of theirs count towards it now"
+                      },
+                      "other": {
+                        "description": "The one it is at the same time as, or next to",
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "description": "What it is of (the class)",
+                            "type": ["string", "null"]
+                          },
+                          "startsAt": {
+                            "type": "string"
+                          },
+                          "endsAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["id", "title", "startsAt", "endsAt"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["rule", "most", "count"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["id", "opensAt", "closesAt", "opens", "limits"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["entries"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "capacity.get",
       "description": "How many places a record of an object with a capacity has left (a ticket type, a class). Staff get places, held (while someone pays), taken (paid), available, and the pool's numbers when the record draws on a parent's places. Customers and the public get only what the object shows: the number left, a low-stock warning, or available / sold out. A record something can wait for (a class) also says how many wait, never who, and when its waitlist stops moving people in, and until when a place taken now may be cancelled in time. With show exact, outsiders are also told how many places it has. Read-only; claims nothing.",
       "risk": "read",
@@ -4386,9 +4519,14 @@
                   "waitlist_closed",
                   "no_drop_in",
                   "ask_desk",
-                  "try_later"
+                  "try_later",
+                  "used_up",
+                  "overlap",
+                  "in_row",
+                  "most_in_day",
+                  "most_at_once"
                 ],
-                "description": "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -4425,6 +4563,20 @@
                   "additionalProperties": false
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["planId", "title"],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
               }
             },
             "required": ["result", "reason", "message", "detail", "opensAt", "closesAt"],
@@ -4619,6 +4771,10 @@
               "cancelBy": {
                 "description": "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late.",
                 "type": ["string", "null"]
+              },
+              "opensAt": {
+                "description": "When booking opens for the person asking, by the class's rules and the plan or pass they hold (ISO 8601); in the past once it is open, null when not known.",
+                "type": ["string", "null"]
               }
             },
             "required": [
@@ -4634,7 +4790,8 @@
               "notes",
               "places",
               "waitlist",
-              "cancelBy"
+              "cancelBy",
+              "opensAt"
             ],
             "additionalProperties": false
           }
@@ -4647,7 +4804,7 @@
     },
     {
       "name": "x.bookings.timetable",
-      "description": "The business's timetable: its scheduled classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Filter by class type or staff member. Only what the public may read: never who is booked. Booking rules (when booking opens, whether the business books it) are the host's: book answers with them. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "The business's timetable: its scheduled classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Filter by class type or staff member. Only what the public may read: never who is booked. Each class says when booking opens for the person asking, or for the child they book for (forPersonId). The other booking rules are the host's: book answers with them. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",
@@ -4693,6 +4850,12 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 100
+          },
+          "forPersonId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's."
           }
         },
         "additionalProperties": {}
@@ -4865,6 +5028,10 @@
                 "cancelBy": {
                   "description": "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late.",
                   "type": ["string", "null"]
+                },
+                "opensAt": {
+                  "description": "When booking opens for the person asking, by the class's rules and the plan or pass they hold (ISO 8601); in the past once it is open, null when not known.",
+                  "type": ["string", "null"]
                 }
               },
               "required": [
@@ -4880,7 +5047,8 @@
                 "notes",
                 "places",
                 "waitlist",
-                "cancelBy"
+                "cancelBy",
+                "opensAt"
               ],
               "additionalProperties": false
             }

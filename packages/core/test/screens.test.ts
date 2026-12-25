@@ -278,7 +278,7 @@ describe("screens.mine (ADR 0660)", () => {
     await install("programs", "disabled");
     try {
       // Without Programs: the class list and the desk, their shifts, nothing of Programs.
-      expect(await mine(coach)).toEqual([...BOOKINGS, ...TEAM].sort());
+      expect(await mine(coach)).toEqual([...CLASSES, ...TEAM].sort());
     } finally {
       await install("programs");
     }

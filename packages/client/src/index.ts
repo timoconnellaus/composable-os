@@ -17,6 +17,5 @@ export * from "./outbox.ts";
 export * from "./owner.ts";
 export * from "./screens.ts";
 export * from "./session.ts";
-export type * from "./settings.ts";
 export * from "./texts.ts";
 export type * from "./types.ts";

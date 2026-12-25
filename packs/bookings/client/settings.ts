@@ -1,15 +1,18 @@
 // Class settings, in words (stage 153, ADR 2132): the choices a sentence offers, what a value is
 // called, and what a member sees with the settings as they are. Display only: the host checks each
 // value as it is saved, and works out every window and limit itself.
-import {
-  addDays,
-  type ExtensionSettings,
-  formatClockValue,
-  formatDay,
-  type SettingValue,
-} from "@composable-os/client";
+import { addDays, formatClockValue, formatDay } from "@composable-os/client";
 
-/** What a pack's settings hold, by name. */
+/** A setting's value as core's extensionSettings answers it. */
+type SettingValue = string | number | boolean | null;
+
+/** What this page reads of an extension's settings, as extensionSettings.list and update answer. */
+export interface ExtensionSettings {
+  extension: string;
+  values: Record<string, SettingValue>;
+}
+
+/** What the settings hold, by name. */
 export type BookingSettings = ExtensionSettings["values"];
 /** Settings to save: null goes back to the setting's own start value. */
 export type SettingChanges = Record<string, SettingValue>;

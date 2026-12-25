@@ -3117,7 +3117,8 @@ A kind of class (Strength, Yoga, Kids): Bookings' own `bookings.classtype` (Prog
 78, ADR 0980), with its **booking rules** (when booking opens and closes, when a cancel is late,
 when the waitlist stops, the reminder, and whether only staff book it). Each rule left empty is the
 organisation's setting (Settings → Your business → Classes in the gym preset): 7 days, at the start, 60 minutes, 120
-minutes, 180 minutes, off (stage 31, ADRs 0504 and 0505). Programs assigns class programs to it
+minutes, 180 minutes, off (stage 31, ADRs 0504 and 0505). Its page shows only the rules that differ
+from **Class settings**, the page of the usual ones (ADR 2132). Programs assigns class programs to it
 (a queue of programs, each from a start week, ADR 1290).
 
 ### Class
@@ -3142,6 +3143,25 @@ book anyone, into any class, and mark a walk-in **paid at the desk** (it spends 
 (stage 31, ADRs 0503 to 0506). A class the gym cancels cancels its live bookings with it, their
 uses given back (**cancelled by the gym**, ADR 0507).
 _Avoid_: reservation, appointment (31b's one-to-one), ticket
+
+### Booking window
+
+(Bookings)
+
+From when booking opens until it closes, for one person on one class: the usual days, their plan's
+or pass's own days, or the days set for people paying per class. The longest of what they hold wins
+(stage 153, ADR 2130). Staff are not bound by it.
+_Avoid_: booking period, release time
+
+### Booking limit
+
+(Bookings)
+
+The most one person may hold: classes at once, classes in a day, two at the same time, two in a row.
+Off until a gym sets it, except that a new gym starts with two at the same time not allowed.
+Waitlist places count. Staff read the rule and may **book anyway**, with a reason; the booking keeps
+both (stage 153, ADR 2131).
+_Avoid_: quota, cap; allowance (what a membership pays for)
 
 ### Waitlist
 

@@ -55,8 +55,11 @@ const afterPipeline = (...entries: SetupEntry[]): SetupEntry[] => [firstEntry, .
 
 describe("setup in the product (stage 91 step 1)", () => {
   it("lets gym and crm pass (the gym with its set-up records), and the fixture with every kind of entry", () => {
-    // The gym's records, and the upgrade that carries an item's place into its Location.
-    expect(new Set((gym as Product).setup?.map(setupKind))).toEqual(new Set(["record", "call"]));
+    // The gym's records, the upgrade that carries an item's place into its Location, and a new
+    // gym's booking rules.
+    expect(new Set((gym as Product).setup?.map(setupKind))).toEqual(
+      new Set(["record", "call", "settings"]),
+    );
     expect((crm as Product).setup ?? []).toEqual([]);
     expect(messages(gym)).toEqual([]);
     expect(messages(crm)).toEqual([]);
@@ -493,7 +496,7 @@ describe("the packs a setup entry needs (setupPacks)", () => {
       setupPacks({ key: "g", call: { op: "fieldOptions.add", input: { object: "person" } } }),
     ).toEqual([]);
     expect(new Set(gym.setup?.flatMap(setupPacks))).toEqual(
-      new Set(["knowledge", "equipment", "content", "pipelines"]),
+      new Set(["knowledge", "equipment", "bookings", "content", "pipelines"]),
     );
   });
 });

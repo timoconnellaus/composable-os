@@ -24,6 +24,8 @@ export const PLANS = [
     price: 69,
     uses: null,
     per: "week",
+    // Books two weeks ahead; the other plans have the gym's usual week.
+    opensDays: 14,
   },
   {
     key: "three",
@@ -192,6 +194,7 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
           price: p.price,
           uses: p.uses ?? undefined,
           per: p.per,
+          opensDays: "opensDays" in p ? p.opensDays : undefined,
           covers: ["classes"],
           pauseMinDays: 7,
           pauseMaxDays: 60,

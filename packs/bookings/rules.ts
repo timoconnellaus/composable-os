@@ -68,7 +68,7 @@ export const anywayInput = z
 /** Staff are told what a booking passes before it is made. */
 export const passesRules = z.object({
   result: z.literal("confirm"),
-  rules: z.array(rulePassed).describe("What stops a member booking this; staff may go on"),
+  rules: z.array(rulePassed).describe("What stops a customer booking this; staff may go on"),
 });
 
 /** The plan that covers more than theirs, offered when its visits are used up. */

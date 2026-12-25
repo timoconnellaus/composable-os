@@ -49,6 +49,7 @@ export function attendanceSteps(r: Random, list: Member[], classes: PlannedClass
     const booked = want.slice(0, c.series.places);
     if (!booked.length) continue;
     const cls = classRef(c);
+    // The desk goes on past a rule for members (a class not open to them yet): `anyway`.
     // Booked by the desk the day before (now, for a class still to come): Bookings' own tool, on
     // that day's clock, spends what the member held then, or is paid at the desk.
     for (const m of booked) {
@@ -59,6 +60,7 @@ export function attendanceSteps(r: Random, list: Member[], classes: PlannedClass
           classId: cls,
           personId: ref(m.key),
           ...(paysAtDesk(m) ? { paidAtDesk: true } : {}),
+          anyway: {},
         },
         ...(past ? { at: addMinutes(c.startsAt, -r.int(18 * 60, 40 * 60)) } : {}),
         makes: { object: "bookings.booking", idField: "bookingId" },
@@ -104,8 +106,8 @@ export function waitlistSteps(list: Member[], classes: PlannedClass[]): DemoStep
     op: "x.bookings.bookFor",
     input:
       i < target.series.places
-        ? { classId: cls, personId: ref(m.key), paidAtDesk: true }
-        : { classId: cls, personId: ref(m.key), waitlist: true },
+        ? { classId: cls, personId: ref(m.key), paidAtDesk: true, anyway: {} }
+        : { classId: cls, personId: ref(m.key), waitlist: true, anyway: {} },
     makes: { object: "bookings.booking", idField: "bookingId" },
     tolerate: ["refused"],
   }));

@@ -203,7 +203,7 @@ export function timetableSteps(o: DemoOptions): DemoStep[] {
       "bookings.classtype",
       CLASS_TYPES.map((t, i) => ({
         key: `classtype:${t.key}`,
-        values: { name: t.name, order: i + 1, colour: t.colour, opensDays: 14, closesMinutes: 30 },
+        values: { name: t.name, order: i + 1, colour: t.colour, closesMinutes: 30 },
       })),
       { at: startedAt },
     ),

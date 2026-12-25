@@ -30,7 +30,8 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | `order` | `number` | Order |   |   |   |
 | `stream` | `relation` | Stream |   | to `bookings.stream` |   |
 | `colour` | `text` | Colour |   |   | How its classes show on the timetable, e.g. #2f6fed. |
-| `opensDays` | `number` | Booking opens (days before) |   | min 0; max 365; a person's to change | Customers may book this many days before a class, at the same time of day. Empty: the organisation's setting. |
+| `opensDays` | `number` | Booking opens (days before) |   | min 0; max 365; a person's to change | Customers may book this many days before a class. Empty: the organisation's setting. |
+| `opensMinute` | `number` | Booking opens at |   | min 0; max 1439; a person's to change | The time of day booking opens, in minutes after local midnight (480 is 8:00 am). Empty: the organisation's setting; empty there too, the time the class starts. |
 | `closesMinutes` | `number` | Booking closes (minutes before) |   | min 0; max 10080; a person's to change | Customers may book until this many minutes before a class starts (0: until it starts). Empty: the organisation's setting. |
 | `lateMinutes` | `number` | Late cancel from (minutes before) |   | min 0; max 10080; a person's to change | A cancel this close to the start or closer is late and keeps the class it used. Empty: the organisation's setting. |
 | `promotionMinutes` | `number` | Waitlist stops (minutes before) |   | min 0; max 10080; a person's to change | Nobody is moved in from the waitlist after this: a place freed later goes to whoever books first. Empty: the organisation's setting. |
@@ -351,7 +352,7 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
       "from": "fromDate",
       "until": "untilDate"
     },
-    "horizonDays": 57,
+    "horizonDays": 58,
     "horizonAtLeast": {
       "object": "classtype",
       "field": "opensDays"
@@ -595,7 +596,7 @@ One person's place in one class.
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 32 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`agreements`](/reference/behaviours/#agreements), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry) |
+| Behaviours | [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`agreements`](/reference/behaviours/#agreements), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`limits`](/reference/behaviours/#limits), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry) |
 | Indexes | `class, state`; `person, state`; `state` |
 
 ### Fields
@@ -617,6 +618,8 @@ One person's place in one class.
 | `madeBy` | `relation` | Booked by (customer) |   | to `person`; read-only | The customer who made it, set by the host: the person themselves, or the parent or guardian who booked for them. Empty when staff booked. Nobody edits it. |
 | `movedFrom` | `relation` | Moved from |   | to `bookings.booking`; read-only | The booking this one replaced when staff moved it to this class. |
 | `note` | `longText` | Staff note |   |   |   |
+| `anywayReason` | `text` | Why booked anyway |   | read-only | The reason staff gave for booking past a rule, when they gave one. |
+| `anywayRules` | `multiSelect` | Rules it passed |   | one of `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | The rules staff booked past, set when it is made. |
 | `markedAt` | `datetime` | Attendance marked |   | read-only | When a staff member ticked them as come, or marked them as not come. |
 | `markedBy` | `user` | Marked by |   | read-only | The staff account that marked their attendance. |
 | `markedByName` | `text` | Marked by |   | read-only | That staff member's name as it was then. |
@@ -658,7 +661,13 @@ One person's place in one class.
           "at": "class.startsAt",
           "daysBefore": {
             "field": "class.classType.opensDays",
-            "setting": "opensDays"
+            "setting": "opensDays",
+            "held": "opensDays",
+            "unheld": "payPerClassOpensDays"
+          },
+          "atMinute": {
+            "field": "class.classType.opensMinute",
+            "setting": "opensMinute"
           },
           "zone": "class.timezone"
         },
@@ -666,7 +675,9 @@ One person's place in one class.
           "at": "class.startsAt",
           "minutesBefore": {
             "field": "class.classType.closesMinutes",
-            "setting": "closesMinutes"
+            "setting": "closesMinutes",
+            "held": "closesMinutes",
+            "unheld": "payPerClassClosesMinutes"
           }
         }
       },
@@ -721,7 +732,13 @@ One person's place in one class.
             "at": "class.startsAt",
             "daysBefore": {
               "field": "class.classType.opensDays",
-              "setting": "opensDays"
+              "setting": "opensDays",
+              "held": "opensDays",
+              "unheld": "payPerClassOpensDays"
+            },
+            "atMinute": {
+              "field": "class.classType.opensMinute",
+              "setting": "opensMinute"
             },
             "zone": "class.timezone"
           },
@@ -729,7 +746,9 @@ One person's place in one class.
             "at": "class.startsAt",
             "minutesBefore": {
               "field": "class.classType.closesMinutes",
-              "setting": "closesMinutes"
+              "setting": "closesMinutes",
+              "held": "closesMinutes",
+              "unheld": "payPerClassClosesMinutes"
             }
           }
         },
@@ -932,6 +951,23 @@ One person's place in one class.
       ]
     }
   ],
+  "limits": {
+    "person": "person",
+    "states": [
+      "pending",
+      "booked",
+      "waiting",
+      "attended",
+      "no_show"
+    ],
+    "starts": "class.startsAt",
+    "ends": "class.endsAt",
+    "zone": "class.timezone",
+    "atOnce": "mostAtOnce",
+    "inDay": "mostInDay",
+    "inRow": "inRowMinutes",
+    "overlap": "overlapAllowed"
+  },
   "sellable": {
     "price": "dropInPrice",
     "tax": {

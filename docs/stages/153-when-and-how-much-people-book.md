@@ -83,8 +83,18 @@ limits for one person (06).
 
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-0xrq2u` — The host: windows, limits and the two reads
+- **Step 1** — in progress — branch `claude/project-thread-0xrq2u` — The host: windows with a time of
+  day and a plan's days, limits held in the database, `capacity.entry` and `capacity.clashes`
 
-- **Step 2** — in progress — branch `claude/project-thread-0xrq2u` — Bookings and Memberships
+- **Step 2** — in progress — branch `claude/project-thread-0xrq2u` — Bookings and Memberships: the
+  settings, a plan's and a pass type's own days, each refusal's code and sentence, and staff booking
+  anyway
 
-- **Step 3** — in progress — branch `claude/project-thread-0xrq2u` — The screens
+- **Step 3** — in progress — branch `claude/project-thread-0xrq2u` — The screens: Class settings, a
+  class type's own rules, when booking opens on the web and phone timetables and the drop-in page,
+  and what staff read at the desk and on the timetable
+
+Not built, and where it goes: "Tell me when it opens" on a class (its mock-up shows it; it needs a
+message of its own), a plan's days in the plan editor (piece 11; until then they are fields on the
+plan and lines in Class settings), and "Usual rules" beside each row of the class types list, which
+is the host's generic list.
