@@ -2968,6 +2968,23 @@ export default defineExtension({
       opens: ["roster", "markAttended"],
       record: { object: "bookings.class", as: "classId", tab: "bookings" },
     },
+    // Who has a class every week (stage 166), beside its list, for the desk.
+    classWeekly: {
+      label: "Every week",
+      block: "bookings-weekly",
+      export: "ClassWeekly",
+      width: "narrow",
+      opens: ["repeatsFor", "repeatSetFor"],
+      record: { object: "bookings.class", as: "classId", tab: "bookings" },
+    },
+    personWeekly: {
+      label: "Every week",
+      block: "bookings-weekly",
+      export: "PersonWeekly",
+      width: "narrow",
+      opens: ["repeatsFor"],
+      record: { object: "person", as: "personId", tab: "overview" },
+    },
     // Today's classes on Today (stage 96 step 7): still to run and done, from the day view. Placed
     // in no menu: it leads Today's page (ADR 1410) for whoever reads the day.
     today: {

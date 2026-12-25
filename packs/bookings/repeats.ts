@@ -1108,6 +1108,7 @@ export const repeatsFor = defineTool({
     "everything one person repeats. Read-only.",
   input: z.object({ classId: id.optional(), personId: id.optional() }),
   output: z.object({
+    at: slot.nullable().describe("With classId: the class's day and time, while it can repeat"),
     repeats: z.array(
       slot.extend({
         id: z.string(),
@@ -1129,12 +1130,16 @@ export const repeatsFor = defineTool({
   permission: DESK,
   async handler(input, ctx) {
     const by: { field: string; op: string; value: unknown }[] = [];
+    let slotAt: { weekday: number; minute: number } | null = null;
     if (input.classId) {
       const klass = await ctx.ops.call<RecordShape>("record.get", {
         object: CLASS,
         id: input.classId,
       });
       const at = slotOf(klass.values);
+      if (at && text(klass.values.classType) && text(klass.values.state) === "scheduled") {
+        slotAt = { weekday: at.weekday, minute: at.minute };
+      }
       by.push(
         { field: "classType", op: "eq", value: text(klass.values.classType) },
         { field: "weekday", op: "eq", value: at?.weekday ?? 0 },
@@ -1167,6 +1172,7 @@ export const repeatsFor = defineTool({
       ),
     ]);
     return {
+      at: slotAt,
       repeats: items.map((one, i) => {
         const v = one.values;
         const reason = text(v.lastReason);

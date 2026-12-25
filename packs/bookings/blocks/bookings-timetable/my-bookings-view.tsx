@@ -31,6 +31,8 @@ export interface MyBookingsViewWorkRow2 {
   status: string;
   title: string;
   divider: boolean;
+  /** A second press beside it: "Change booking". */
+  more?: { label: string; rowActionPress?: Partial<ComponentProps<typeof RowAction>> };
 }
 
 export interface MyBookingsViewQueueGroup {
@@ -146,12 +148,22 @@ export function MyBookingsView({
                     className="self-stretch"
                     state="default"
                     action={
-                      <RowAction
-                        touch={false}
-                        state="ready"
-                        label={workRow.label}
-                        {...workRow.rowActionPress}
-                      />
+                      <>
+                        {workRow.more ? (
+                          <RowAction
+                            touch={false}
+                            state="ready"
+                            label={workRow.more.label}
+                            {...workRow.more.rowActionPress}
+                          />
+                        ) : null}
+                        <RowAction
+                          touch={false}
+                          state="ready"
+                          label={workRow.label}
+                          {...workRow.rowActionPress}
+                        />
+                      </>
                     }
                     divider={workRow.divider}
                     fact1={workRow.lengthAndCoach}
@@ -186,13 +198,24 @@ export function MyBookingsView({
                   className="self-stretch"
                   state="default"
                   action={
-                    <RowAction
-                      className="self-stretch"
-                      touch
-                      state="ready"
-                      label={workRow.label}
-                      {...workRow.rowActionPress}
-                    />
+                    <>
+                      {workRow.more ? (
+                        <RowAction
+                          className="self-stretch"
+                          touch
+                          state="ready"
+                          label={workRow.more.label}
+                          {...workRow.more.rowActionPress}
+                        />
+                      ) : null}
+                      <RowAction
+                        className="self-stretch"
+                        touch
+                        state="ready"
+                        label={workRow.label}
+                        {...workRow.rowActionPress}
+                      />
+                    </>
                   }
                   divider={workRow.divider}
                   fact1={workRow.lengthAndCoach}

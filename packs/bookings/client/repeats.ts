@@ -85,6 +85,26 @@ export function datesSaid(dates: readonly OneDate[], zone: string | null): strin
     .join(" ");
 }
 
+/** Why the last week was not booked, as staff read it: the host's reason, in words. */
+export function notBookedWords(reason: string): string {
+  const why = /^limit_/.test(reason) ? "limit" : reason;
+  const words: Record<string, string> = {
+    limit: "gym.repeat.why.limit",
+    no_uses_left: "gym.repeat.why.noUses",
+    no_holder: "gym.repeat.why.notCovered",
+    not_covered: "gym.repeat.why.notCovered",
+    ended: "gym.repeat.why.notCovered",
+    not_live: "gym.repeat.why.paused",
+    person_on_hold: "gym.repeat.why.onHold",
+    capacity: "gym.repeat.why.full",
+    kept_taken: "gym.repeat.why.full",
+    closed: "gym.repeat.why.full",
+    class_moved: "gym.repeat.why.moved",
+    agreements_due: "gym.repeat.why.agreement",
+  };
+  return t("gym.repeat.why", { why: t(words[why] ?? "gym.repeat.why.other") });
+}
+
 /** The week of a weekly booking a booking is, with the weekly booking it belongs to. */
 export function weekOf(
   repeats: readonly WeeklyBooking[] | undefined,
