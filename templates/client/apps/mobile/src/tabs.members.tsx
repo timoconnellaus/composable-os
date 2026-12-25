@@ -6,7 +6,7 @@
 // Give the app what only a phone has here: `Qr` draws the check-in code in Account (for example
 // react-native-qrcode-svg), and TrainingTab's `DemoVideo`, `onRestDone` and `onHoldDone` play an
 // exercise's video and buzz.
-import { createOpeningHoursHooks } from "@composable-os/client";
+import { createLocationHooks, createOpeningHoursHooks } from "@composable-os/client";
 import { createBookingsHooks } from "@composable-os/pack-bookings/client";
 import { createContentHooks } from "@composable-os/pack-content/client";
 import { createProgramsHooks } from "@composable-os/pack-programs/client";
@@ -20,6 +20,7 @@ import { newsPart } from "./blocks/content-native-news/news-part.tsx";
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
 import { addToPhone } from "./calendar.ts";
+import { lastLocation } from "./last-location.ts";
 
 export type TabKey = MemberTab;
 
@@ -38,6 +39,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
       content: createContentHooks(react, session.api),
       programs: createProgramsHooks(react, session.api),
       hours: createOpeningHoursHooks(react, session.api),
+      locations: createLocationHooks(react, session.api),
     }),
     [session],
   );
@@ -60,6 +62,12 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         training: <TrainingTab programs={hooks.programs} />,
         bookings: hooks.bookings,
         hours: hooks.hours,
+        // Shown once the business has more than one location.
+        locations: {
+          locations: hooks.locations,
+          kept: lastLocation,
+          openUrl: (url) => void Linking.openURL(url),
+        },
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},
       }),

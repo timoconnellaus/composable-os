@@ -11,6 +11,7 @@
     "native-account",
     "native-app",
     "native-base",
+    "native-locations",
     "native-opening-hours"
   ],
   "packages": {

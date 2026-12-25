@@ -65,6 +65,7 @@ export const WORDS: Record<string, string> = {
   "gym.app.titleClasses": "Classes",
   "gym.app.titleHome": "Home",
   "gym.app.undo": "Undo",
+  "gym.app.yourLocation": "Your location",
   "gym.bookings.aPlaceThatComesFreeBefore":
     "A place that comes free before {time} is booked for you, and you get an email.",
   "gym.bookings.ages": "Ages",
@@ -93,6 +94,8 @@ export const WORDS: Record<string, string> = {
   "gym.bookings.moveToAnotherClass": "Move {name} to another class",
   "gym.bookings.noSignalClassesAsTheyWere":
     "No signal. Classes as they were at {time}. Booking needs signal.",
+  "gym.bookings.notInPlan": "Not in your plan.",
+  "gym.bookings.notInPlanSee": "Not in your plan. See {plans}.",
   "gym.bookings.nothingBooked": "Nothing booked",
   "gym.bookings.placeCancelled": "{name}'s place is cancelled",
   "gym.bookings.placesLeft": "Places left",

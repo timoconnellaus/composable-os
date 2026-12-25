@@ -13658,6 +13658,27 @@
                 "room": {
                   "type": ["string", "null"]
                 },
+                "location": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["id", "name"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The location it is at; null when the business has one"
+                },
                 "stream": {
                   "anyOf": [
                     {
@@ -13705,6 +13726,7 @@
                 "classState",
                 "staffMember",
                 "room",
+                "location",
                 "stream"
               ],
               "additionalProperties": false

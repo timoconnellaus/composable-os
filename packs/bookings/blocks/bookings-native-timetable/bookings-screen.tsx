@@ -13,6 +13,7 @@ import {
   lengthAndCoach,
   timeAndTitle,
   waitlistPlace,
+  whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useState } from "react";
@@ -62,7 +63,7 @@ export function bookingDays(
     (isToday ? today : later).push({
       id: b.id,
       title: isToday ? timeAndTitle(b) : `${dayOf(b)}, ${timeAndTitle(b)}`,
-      detail: lengthAndCoach(b, b.staffMember, b.stream?.name),
+      detail: lengthAndCoach(b, b.staffMember, b.stream?.name, b.location?.name),
       status: statusOf(b),
       mine: b.classState !== "cancelled" && b.state !== "pending",
       onPress: () => open(b),
@@ -81,7 +82,7 @@ export function bookingFacts(booking: MyBooking): ClassViewFact[] {
     if (value) facts.push({ label, value });
   };
   add(t("gym.bookings.coach"), booking.staffMember);
-  add(t("gym.bookings.where"), booking.room);
+  add(t("gym.bookings.where"), whereLabel(booking));
   if (booking.state === "waiting") {
     add(t("gym.bookings.yourPlace"), waitlistPlace(booking.position));
     return facts;

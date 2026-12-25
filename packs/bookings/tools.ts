@@ -1200,6 +1200,7 @@ export const mine = defineTool({
         classState: z.string().nullable().describe("scheduled, cancelled or done"),
         staffMember: z.string().nullable(),
         room: z.string().nullable(),
+        location: named.describe("The location it is at; null when the business has one"),
         stream: streamOf,
       }),
     ),
@@ -1219,7 +1220,14 @@ export const mine = defineTool({
       CLASS_TYPE,
       [...classes.values()].map((c) => text(c.classType)),
     );
-    const streams = await streamsOf(ctx, "public.list", types);
+    const [streams, locations] = await Promise.all([
+      streamsOf(ctx, "public.list", types),
+      locationsOf(
+        ctx,
+        "public.list",
+        [...classes].map(([id, values]) => ({ id, values })),
+      ),
+    ]);
     const [staffMembers, rooms, waitingAt, inTimeUntil] = await Promise.all([
       byIds(
         ctx,
@@ -1262,6 +1270,7 @@ export const mine = defineTool({
           classState: text(klass.state),
           staffMember: staffMemberId ? text(staffMembers.get(staffMemberId)?.name) : null,
           room: roomId ? text(rooms.get(roomId)?.name) : null,
+          location: placeIn(locations, klass.location),
           stream: streams.get(text(klass.classType) ?? "") ?? null,
         };
       })
@@ -1760,8 +1769,8 @@ export const streams = defineTool({
     "classes (class types) in it, each with its ages and the weekly times it is on (days, start, minutes, " +
     "room, class capacity); then the classes in no stream; and the rooms a new class can be put " +
     "in. A class whose stream was deleted is among those in no stream. A weekly time whose last " +
-    "date has passed is left out. Read-only.",
-  input: z.object({}),
+    "date has passed is left out. With a location, only the weekly times and rooms there. Read-only.",
+  input: z.object({ location: locationInput }),
   output: z.object({
     streams: z.array(
       z.object({
@@ -1777,14 +1786,22 @@ export const streams = defineTool({
   }),
   risk: "read",
   permission: TIMETABLE,
-  async handler(_input, ctx) {
+  async handler(input, ctx) {
+    const here = input.location
+      ? [{ field: "location", op: "eq", value: input.location } as const]
+      : [];
     const list = (object: string, extra: Record<string, unknown> = {}) =>
       ctx.ops.call<ListShape>("record.list", { object, limit: 200, ...extra });
     const [found, types, series, rooms] = await Promise.all([
       list(STREAM, { sort: { field: "name", direction: "asc" } }),
       list(CLASS_TYPE, { sort: { field: "name", direction: "asc" } }),
-      list(SERIES, { filter: { field: "state", op: "eq", value: "active" } }),
-      list(ROOM, { sort: { field: "name", direction: "asc" } }),
+      list(SERIES, {
+        filter: { and: [{ field: "state", op: "eq", value: "active" }, ...here] },
+      }),
+      list(ROOM, {
+        sort: { field: "name", direction: "asc" },
+        ...(here[0] ? { filter: here[0] } : {}),
+      }),
     ]);
     const byName = (a: RecordShape, b: RecordShape) =>
       (text(a.values.name) ?? "").localeCompare(text(b.values.name) ?? "");
@@ -1841,7 +1858,7 @@ export const classAdd = defineTool({
     "Add a class to the timetable: makes the class (a class type of this name, in the stream " +
     "given, or in none) and one weekly class for each time, each time with its own days, start " +
     "and minutes; all the times or none. The host then makes its dated classes ahead. Refused, " +
-    "with nothing made, when a class of that name is already on (name_taken) or when two of the " +
+    "with nothing made, when a class of that name is already on there (name_taken) or when two of the " +
     "times are the same day and start (same_time). No staff member is set here: each dated class gets " +
     "its staff member on the timetable.",
   input: z.object({
@@ -1862,6 +1879,12 @@ export const classAdd = defineTool({
       .max(14)
       .describe("One for each time of day it is on, with the days of that time"),
     roomId: z.string().min(1).max(64).optional().describe("Where it is on"),
+    location: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("The location (loc_…) it is on at; left out, its room's, else the main one"),
     places: z.number().int().min(0).max(10_000).describe("Its class capacity"),
     ages: classAges.optional().describe("Who it is for; leave out for everyone"),
     firstDate: z
@@ -1902,6 +1925,10 @@ export const classAdd = defineTool({
           and: [
             { field: "classType", op: "eq", value: type.id },
             { field: "state", op: "eq", value: "active" },
+            // The same class may be on at another location, with times of its own.
+            ...(input.location
+              ? [{ field: "location", op: "eq", value: input.location } as const]
+              : []),
           ],
         },
         limit: 1,
@@ -1941,6 +1968,7 @@ export const classAdd = defineTool({
         places: input.places,
         firstDate: input.firstDate,
         ...(input.roomId ? { room: input.roomId } : {}),
+        ...(input.location ? { location: input.location } : {}),
       })),
     });
     return { result: "added" as const, classTypeId: classTypeId as string, seriesIds: ids };
@@ -2080,7 +2108,8 @@ export const classTimes = defineTool({
     "the answer is confirm with how many classes and bookings move and how many are cancelled: " +
     "call again with confirm set to that total of classes. The people booked are then emailed " +
     "the new time, or that their class is cancelled, as when one class is changed. A person's " +
-    "act: called by anyone else it waits for a person to approve it. Refused " +
+    "act: called by anyone else it waits for a person to approve it. With a location, only the " +
+    "times there are changed; those at other locations stay as they are. Refused " +
     "when two times share a day and start (same_time) or a time is not this class's (not_found).",
   input: z.object({
     classTypeId: z.string().min(1).max(64).describe("The class"),
@@ -2110,6 +2139,7 @@ export const classTimes = defineTool({
       .optional()
       .describe("Where it is on; null: nowhere"),
     places: z.number().int().min(0).max(10_000).optional().describe("Its class capacity"),
+    location: locationInput,
     confirm: z
       .number()
       .int()
@@ -2167,6 +2197,9 @@ export const classTimes = defineTool({
           and: [
             { field: "classType", op: "eq", value: input.classTypeId },
             { field: "state", op: "eq", value: "active" },
+            ...(input.location
+              ? [{ field: "location", op: "eq", value: input.location } as const]
+              : []),
           ],
         },
         limit: 200,
@@ -2234,6 +2267,7 @@ export const classTimes = defineTool({
       places,
       firstDate: input.from,
       ...(room ? { room } : {}),
+      ...(input.location ? { location: input.location } : {}),
     });
     // Days taken off one time and given a time of their own (Monday off the 6 am row, a new row
     // for Monday at 7): those days' classes go to the new time with their bookings, when the

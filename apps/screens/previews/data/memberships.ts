@@ -9,7 +9,14 @@ import { at, dayAfter, TODAY } from "../../src/fake.ts";
 type Out<K extends keyof MembershipsOperations> = MembershipsOperations[K]["output"];
 type Holding = Out<"x.memberships.mine">["holdings"][number];
 
-const anyDay = { classTypes: [], weekdays: [], fromMinute: null, untilMinute: null };
+const anyDay = {
+  classTypes: [],
+  weekdays: [],
+  fromMinute: null,
+  untilMinute: null,
+  worksAt: "every" as const,
+  locations: [],
+};
 
 export const plans: Out<"x.memberships.plans"> = {
   currency: "GBP",
@@ -43,6 +50,8 @@ export const plans: Out<"x.memberships.plans"> = {
       weekdays: ["1", "2", "3", "4", "5"],
       fromMinute: 600,
       untilMinute: 960,
+      worksAt: "every",
+      locations: [],
     },
     {
       id: "plan_three",

@@ -135,6 +135,7 @@ export const familyBookings = ({
       classState: "scheduled",
       staffMember: e.who,
       room: e.place,
+      location: null,
       stream: null,
     }),
   ),

@@ -136912,7 +136912,7 @@
     },
     {
       "name": "x.bookings.classAdd",
-      "description": "Add a class to the timetable: makes the class (a class type of this name, in the stream given, or in none) and one weekly class for each time, each time with its own days, start and minutes; all the times or none. The host then makes its dated classes ahead. Refused, with nothing made, when a class of that name is already on (name_taken) or when two of the times are the same day and start (same_time). No staff member is set here: each dated class gets its staff member on the timetable. (Extension tool from Bookings 0.1.0.)",
+      "description": "Add a class to the timetable: makes the class (a class type of this name, in the stream given, or in none) and one weekly class for each time, each time with its own days, start and minutes; all the times or none. The host then makes its dated classes ahead. Refused, with nothing made, when a class of that name is already on there (name_taken) or when two of the times are the same day and start (same_time). No staff member is set here: each dated class gets its staff member on the timetable. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -136982,6 +136982,12 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "Where it is on"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The location (loc_…) it is on at; left out, its room's, else the main one"
           },
           "places": {
             "type": "integer",
@@ -137616,7 +137622,7 @@
     },
     {
       "name": "x.bookings.classTimes",
-      "description": "Change when a class is on, from a date: give every weekly time it is to have from then (each with its days, start and minutes; one it has now by its id, a new one without). A time left out ends the day before the date; a time changed moves its classes from the date, a day swapped for another moves each week's class to the new day with its bookings, and days taken off one time and given as a new time of their own take their classes and bookings to it; earlier classes stay as they were. roomId and places, when given, are set on every time. When classes with people booked or waiting would move or be cancelled, nothing is changed and the answer is confirm with how many classes and bookings move and how many are cancelled: call again with confirm set to that total of classes. The people booked are then emailed the new time, or that their class is cancelled, as when one class is changed. A person's act: called by anyone else it waits for a person to approve it. Refused when two times share a day and start (same_time) or a time is not this class's (not_found). (Extension tool from Bookings 0.1.0.)",
+      "description": "Change when a class is on, from a date: give every weekly time it is to have from then (each with its days, start and minutes; one it has now by its id, a new one without). A time left out ends the day before the date; a time changed moves its classes from the date, a day swapped for another moves each week's class to the new day with its bookings, and days taken off one time and given as a new time of their own take their classes and bookings to it; earlier classes stay as they were. roomId and places, when given, are set on every time. When classes with people booked or waiting would move or be cancelled, nothing is changed and the answer is confirm with how many classes and bookings move and how many are cancelled: call again with confirm set to that total of classes. The people booked are then emailed the new time, or that their class is cancelled, as when one class is changed. A person's act: called by anyone else it waits for a person to approve it. With a location, only the times there are changed; those at other locations stay as they are. Refused when two times share a day and start (same_time) or a time is not this class's (not_found). (Extension tool from Bookings 0.1.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -137703,6 +137709,12 @@
             "minimum": 0,
             "maximum": 10000,
             "description": "Its class capacity"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Only what is at this location; left out, every location's"
           },
           "confirm": {
             "type": "integer",
@@ -141018,7 +141030,7 @@
     },
     {
       "name": "x.bookings.streams",
-      "description": "Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with its ages and the weekly times it is on (days, start, minutes, room, class capacity); then the classes in no stream; and the rooms a new class can be put in. A class whose stream was deleted is among those in no stream. A weekly time whose last date has passed is left out. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with its ages and the weekly times it is on (days, start, minutes, room, class capacity); then the classes in no stream; and the rooms a new class can be put in. A class whose stream was deleted is among those in no stream. A weekly time whose last date has passed is left out. With a location, only the weekly times and rooms there. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -141026,7 +141038,14 @@
       "kind": "query",
       "input": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Only what is at this location; left out, every location's"
+          }
+        },
         "additionalProperties": {}
       },
       "output": {
@@ -156811,6 +156830,32 @@
                 "shown": {
                   "default": true,
                   "type": "boolean"
+                },
+                "at": {
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "location": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "amount": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000000,
+                        "description": "In the major unit"
+                      }
+                    },
+                    "required": [
+                      "location",
+                      "amount"
+                    ],
+                    "additionalProperties": {}
+                  },
+                  "description": "The locations where it is another amount; left out, those stay as they are. People pay the price of their home location"
                 }
               },
               "required": [
@@ -157082,6 +157127,31 @@
                       "id": {
                         "type": "string"
                       },
+                      "at": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "location": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "amount": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1000000,
+                              "description": "In the major unit"
+                            }
+                          },
+                          "required": [
+                            "location",
+                            "amount"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "The locations where it is not the usual amount"
+                      },
                       "nextId": {
                         "description": "The plan's price it moves to after its length",
                         "type": [
@@ -157113,6 +157183,7 @@
                       "lengthUnit",
                       "length",
                       "id",
+                      "at",
                       "nextId",
                       "shown",
                       "saleFrom",
@@ -157152,6 +157223,26 @@
               "additionalProperties": false
             }
           },
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Where a plan can work; empty while the business has one location"
+          },
           "currency": {
             "description": "The currency prices are in (ISO 4217), the deployment's one; null until it is set",
             "type": [
@@ -157162,6 +157253,7 @@
         },
         "required": [
           "plans",
+          "locations",
           "currency"
         ],
         "additionalProperties": false

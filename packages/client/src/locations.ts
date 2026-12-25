@@ -1,7 +1,13 @@
 // More than one location (stage 168), as a client app says it: the locations to choose between,
 // one location's page, the member's home, and when a time needs its zone said. With one location
 // nothing here is shown. What works where, and what it costs there, is the host's.
-import { formatClock, sameWallClock, viewerTimeZone } from "@composable-os/sdk/display";
+import {
+  formatClock,
+  formatDay,
+  formatMinor,
+  sameWallClock,
+  viewerTimeZone,
+} from "@composable-os/sdk/display";
 import {
   type ClientHolding,
   type PackClient,
@@ -9,6 +15,7 @@ import {
   type UseMutation,
   type UseQuery,
 } from "./hooks.ts";
+import { type OpeningNow, openLine, openNowWord, staffedLine } from "./hours.ts";
 
 /** A location to choose. */
 export interface ShownLocation {
@@ -46,6 +53,19 @@ export interface HomeLocation {
   from: string | null;
 }
 
+/** "$32 a week now, $27 a week from 3 Mar 2027": one payment, before moving home. */
+export function homePriceLine(p: HomePrice): string {
+  const { interval, count } = p.every;
+  const every = count === 1 ? `a ${interval}` : `every ${count} ${interval}s`;
+  return (
+    `${formatMinor(p.was, p.currency)} ${every} now, ` +
+    `${formatMinor(p.amount, p.currency)} ${every} from ${formatDay(p.from)}`
+  );
+}
+
+/** A phone number as a link a phone can call. */
+export const callUrl = (phone: string): string => `tel:${phone.replace(/[^\d+]/g, "")}`;
+
 /** The locations worth showing: none while there is one, so nothing needs to ask again. */
 export const locationsToPick = (items: readonly ShownLocation[] | undefined): ShownLocation[] =>
   items && items.length > 1 ? [...items] : [];
@@ -78,6 +98,49 @@ export function zoneWord(iso: string, zone: string, locale = "en-AU"): string {
 export function clockAt(iso: string, zone: string, viewer: string = viewerTimeZone()): string {
   const clock = formatClock(iso, zone);
   return sameWallClock(iso, zone, viewer) ? clock : `${clock} ${zoneWord(iso, zone)}`;
+}
+
+/**
+ * The location a member last looked at, kept on their phone and the same on every tab. The app
+ * gives it where to keep it: `read` as the app opens, `write` when they pick another.
+ */
+export interface KeptLocation {
+  get: () => string | null;
+  set: (id: string) => void;
+  subscribe: (changed: () => void) => () => void;
+}
+export function keptLocation(store: {
+  read: () => string | null;
+  write: (id: string) => void;
+}): KeptLocation {
+  let id: string | null | undefined;
+  const heard = new Set<() => void>();
+  return {
+    get: () => {
+      if (id === undefined) id = store.read();
+      return id;
+    },
+    set: (next) => {
+      if (next === id) return;
+      id = next;
+      store.write(next);
+      for (const changed of heard) changed();
+    },
+    subscribe: (changed) => {
+      heard.add(changed);
+      return () => heard.delete(changed);
+    },
+  };
+}
+
+/** "Harbour Road is open now, staffed until 7:30 pm" without its name: the line under it. */
+export function locationNowLine(now: OpeningNow | undefined): string {
+  if (!now) return "";
+  const zone = now.location.timezone;
+  const open = now.open.now ? openNowWord(now.open) : openLine(now.open, now.at, zone);
+  const staffed = now.open.now === false ? "" : staffedLine(now.staffed, now.at, zone);
+  if (!open || !staffed) return open || staffed;
+  return `${open}, ${staffed.charAt(0).toLowerCase()}${staffed.slice(1)}`;
 }
 
 /** The operations this entry calls, as the generated client types them. */

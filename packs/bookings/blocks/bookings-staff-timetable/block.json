@@ -4,6 +4,7 @@
   "skin": "web",
   "operations": [
     "x.bookings.day",
+    "location.shown",
     "x.bookings.classList",
     "x.bookings.cancelFor",
     "x.bookings.move",

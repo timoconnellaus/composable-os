@@ -23,6 +23,8 @@ import {
   ageRefusal,
   asksBirthDate,
   forgetAfter,
+  locationOn,
+  locationsToPick,
   type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
@@ -48,6 +50,7 @@ import {
   waitingFor,
   waitlistCloses,
   waitlistPlace,
+  whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { useId, useState } from "react";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
@@ -81,6 +84,7 @@ type Hooks = Pick<
   | "useFamily"
   | "useBuy"
   | "useGiveBirthDate"
+  | "useLocations"
 >;
 
 /** A cancel the host has answered "in time" or "late" for, waiting for the member to confirm. */
@@ -117,7 +121,7 @@ export function timetableProps(
   // Full is the host's answer (its places); joining its waitlist is the host's too (x.bookings.book).
   const full = opened?.places.status === "sold_out";
   const coach = opened?.staffMember?.name;
-  const room = opened?.room?.name;
+  const room = opened && whereLabel(opened);
   const where = [coach ? `with ${coach}` : "", room ? `in ${room}` : ""].filter(Boolean).join(", ");
   const said = opened ? [classTime(opened), where].filter(Boolean).join(" ") : "";
   // How many wait and the waitlist's cut-off are the host's (capacity.get), never who waits.
@@ -258,7 +262,17 @@ export function Timetable({
   /** Where the payment provider sends a member back after paying for a class (a drop-in). */
   payReturnUrl?: string;
 }) {
-  const timetable = bookings.useTimetable({ ...(from ? { from } : {}), ...(to ? { to } : {}) });
+  // Which location's classes: the one picked, else the member's home. Nothing with one location.
+  const places = bookings.useLocations();
+  const [picked, setPicked] = useState<string | null>(null);
+  const locations = locationsToPick(places.data?.items);
+  const location = locationOn(places.data?.items, picked, places.data?.home);
+  const placeId = useId();
+  const timetable = bookings.useTimetable({
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
+    ...(location ? { location } : {}),
+  });
   const family = bookings.useFamily();
   const people = family.data?.people ?? [];
   // Whose bookings are shown and made: the member's own unless they pick a child.
@@ -456,6 +470,31 @@ export function Timetable({
 
   return (
     <section className="grid gap-4" aria-label="Timetable">
+      {location ? (
+        <Field className="gap-1 text-sm">
+          <FieldLabel htmlFor={placeId}>Location</FieldLabel>
+          <Select
+            value={location}
+            onValueChange={(value) => {
+              setPicked(value);
+              setMessage(null);
+              setPreview(null);
+              setOpened(null);
+            }}
+          >
+            <SelectTrigger id={placeId}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {locations.map((l) => (
+                <SelectItem key={l.id} value={l.id}>
+                  {l.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+      ) : null}
       {/* Not designed yet: booking for a child (ADR 0540). */}
       {people.length > 1 ? (
         <Field className="gap-1 text-sm">

@@ -22,6 +22,7 @@ import {
   birthDateErrorWords,
   clockIn,
   formatDay,
+  locationsToPick,
   plural,
   say,
   todayIn,
@@ -64,7 +65,7 @@ import {
 import { SideDock } from "../ui-side-dock/side-dock.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { type CardHooks, ClassCard } from "./class-card.tsx";
-import { AddAtSlot, ClassesSetup, type SetupHooks, type Slot } from "./classes.tsx";
+import { AddAtSlot, ClassesSetup, type SetupHooks, type Slot, setupAt } from "./classes.tsx";
 import { type Closed, CloseGym, type CloseHooks, stillOnLine } from "./close-gym.tsx";
 import { StaffTimetableView, type StaffTimetableViewProps } from "./timetable-view.tsx";
 import { type MoveHooks, WeekCalendar, WeekStrip, weekDays } from "./week-calendar.tsx";
@@ -73,7 +74,7 @@ type Day = NonNullable<ReturnType<BookingsHooks["useDay"]>["data"]>;
 type Klass = Day["classes"][number];
 type Chip = StaffTimetableViewProps["crewWeeks2"][number]["visitChips"][number];
 
-/** The location filter's choice of every location. */
+/** The choice of every location, or every room. */
 const EVERYWHERE = "all";
 
 /** The bands of a day, by when a class starts in its own zone: before noon, then the rest. */
@@ -732,7 +733,7 @@ export function StaffTimetable({
   viewer,
   basicsOnly,
 }: {
-  bookings: Pick<BookingsHooks, "useDay"> &
+  bookings: Pick<BookingsHooks, "useDay" | "useLocations"> &
     Partial<SheetHooks & CardHooks & SetupHooks & MoveHooks & CloseHooks>;
   links?: ScreenLinks;
   /** Who reads it: a coach's chip opens its class list, the check-in, as on a phone. */
@@ -740,7 +741,12 @@ export function StaffTimetable({
   /** The reader sees a person's basics only (a fixed-role account). */
   basicsOnly?: boolean;
 }) {
-  const timeZone = viewerTimeZone();
+  // One location's timetable, or every one's; with one location there is nothing to pick.
+  const places = locationsToPick(bookings.useLocations().data?.items);
+  const [place, setPlace] = useState<string | null>(null);
+  const at = places.find((l) => l.id === place) ?? null;
+  // A location's days are its own; every one's together are this browser's.
+  const timeZone = at?.timezone ?? viewerTimeZone();
   const today = todayIn(timeZone);
   const phone = useIsMobile();
   const [monday, setMonday] = useState(() => weekOf(today));
@@ -750,21 +756,22 @@ export function StaffTimetable({
   // The panel reads its class again when the card has changed it.
   const [changes, setChanges] = useState(0);
   const [view, setView] = useState<"calendar" | "classes">("calendar");
-  // One location's classes alone; none chosen is every location.
+  // One room's classes alone; none chosen is every room.
   const [room, setRoom] = useState(EVERYWHERE);
   // The day the gym is being closed from, or a closed day that was pressed.
   const [closing, setClosing] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   // An empty time pressed on the week, and where: a class is added there.
   const [slot, setSlot] = useState<(Slot & { x: number; y: number }) | null>(null);
+  const here = at ? { location: at.id } : {};
   // A day each, Monday to Sunday: seven reads, always in this order.
-  const d0 = bookings.useDay({ date: monday, timeZone });
-  const d1 = bookings.useDay({ date: addDays(monday, 1), timeZone });
-  const d2 = bookings.useDay({ date: addDays(monday, 2), timeZone });
-  const d3 = bookings.useDay({ date: addDays(monday, 3), timeZone });
-  const d4 = bookings.useDay({ date: addDays(monday, 4), timeZone });
-  const d5 = bookings.useDay({ date: addDays(monday, 5), timeZone });
-  const d6 = bookings.useDay({ date: addDays(monday, 6), timeZone });
+  const d0 = bookings.useDay({ date: monday, timeZone, ...here });
+  const d1 = bookings.useDay({ date: addDays(monday, 1), timeZone, ...here });
+  const d2 = bookings.useDay({ date: addDays(monday, 2), timeZone, ...here });
+  const d3 = bookings.useDay({ date: addDays(monday, 3), timeZone, ...here });
+  const d4 = bookings.useDay({ date: addDays(monday, 4), timeZone, ...here });
+  const d5 = bookings.useDay({ date: addDays(monday, 5), timeZone, ...here });
+  const d6 = bookings.useDay({ date: addDays(monday, 6), timeZone, ...here });
   const reads = [d0, d1, d2, d3, d4, d5, d6];
   // Setting classes up is for staff who hold its hooks, never a coach.
   const setup = Boolean(
@@ -775,6 +782,32 @@ export function StaffTimetable({
       bookings.useRemoveStream &&
       bookings.useChangeClass,
   );
+  const pickPlace = (value: string) => {
+    setPlace(value === EVERYWHERE ? null : value);
+    setRoom(EVERYWHERE);
+    setOpened(null);
+    setPressed(null);
+    setSlot(null);
+  };
+  /** `all`: every location can be picked, not only one. */
+  const placePick = (all: boolean) =>
+    places.length ? (
+      <Select value={at?.id ?? (all ? EVERYWHERE : places[0]?.id)} onValueChange={pickPlace}>
+        <SelectTrigger aria-label="Location" size="sm" className="max-md:min-h-11">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {all ? <SelectItem value={EVERYWHERE}>All locations</SelectItem> : null}
+          {places.map((l) => (
+            <SelectItem key={l.id} value={l.id}>
+              {l.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    ) : null;
+  // A class is set up at one location: its days and rooms there are not another's.
+  const setUpAt = (at ?? places[0])?.id;
   const views = setup ? (
     <ToggleGroup
       type="single"
@@ -803,9 +836,15 @@ export function StaffTimetable({
       <section aria-label="Classes">
         <SideDock scrolls>
           <ClassesSetup
-            bookings={bookings as SetupHooks}
+            key={setUpAt}
+            bookings={setupAt(bookings as SetupHooks, setUpAt)}
             today={today}
-            toolbar={views}
+            toolbar={
+              <div className="flex flex-wrap items-center gap-2">
+                {views}
+                {placePick(false)}
+              </div>
+            }
             onChanged={() => {
               for (const r of reads) void r.refetch?.();
             }}
@@ -866,16 +905,18 @@ export function StaffTimetable({
     r.data?.special ? [{ date: addDays(monday, i), ...r.data.special }] : [],
   );
   const closes = Boolean(hours && bookings.useCloseGym && bookings.useOpenGym);
+  const pick = placePick(true);
   const tools =
-    hours && (rooms.length > 1 || closes) ? (
-      <div className="flex items-center gap-2">
-        {rooms.length > 1 ? (
+    pick || (hours && (rooms.length > 1 || closes)) ? (
+      <div className="flex flex-wrap items-center gap-2">
+        {pick}
+        {hours && rooms.length > 1 ? (
           <Select value={rooms.includes(room) ? room : EVERYWHERE} onValueChange={setRoom}>
-            <SelectTrigger aria-label="Location" size="sm" className="max-md:min-h-11">
+            <SelectTrigger aria-label="Room" size="sm" className="max-md:min-h-11">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={EVERYWHERE}>All locations</SelectItem>
+              <SelectItem value={EVERYWHERE}>All rooms</SelectItem>
               {rooms.map((name) => (
                 <SelectItem key={name} value={name}>
                   {name}
@@ -963,7 +1004,7 @@ export function StaffTimetable({
   return (
     <section aria-label="Timetable">
       <SideDock scrolls>
-        {views ? (
+        {views || tools ? (
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 sm:px-6">
             {views}
             {tools}
@@ -991,7 +1032,7 @@ export function StaffTimetable({
         )}
         {slot && hours ? (
           <AddAtSlot
-            bookings={bookings as SetupHooks}
+            bookings={setupAt(bookings as SetupHooks, setUpAt)}
             today={today}
             slot={slot}
             at={slot}
@@ -1010,6 +1051,8 @@ export function StaffTimetable({
           today={today}
           date={closing}
           closed={closedDays[closing] ?? null}
+          locations={places}
+          location={at?.id ?? null}
           onDone={(words) => {
             setClosing(null);
             setSaid(words);

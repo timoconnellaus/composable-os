@@ -27,6 +27,8 @@ import { TimetableScreen } from "../bookings-native-timetable/timetable-screen.t
 import { type AccountRow, AccountScreen } from "../native-account/account-screen.tsx";
 import type { AppTab, AppTabContext } from "../native-app/app-shell.tsx";
 import type { TabPart } from "../native-base/tab-parts.tsx";
+import { type AppLocations, AtLocation, IfMoreThanOne } from "../native-locations/at-location.tsx";
+import { HomeLocationScreen } from "../native-locations/home-location-screen.tsx";
 import { OpeningHoursScreen } from "../native-opening-hours/opening-hours-screen.tsx";
 import { type BookPart, BookTab } from "./book-tab.tsx";
 import { HomeScreen } from "./home-screen.tsx";
@@ -59,6 +61,7 @@ export function memberTabs({
   bookings,
   Qr,
   hours,
+  locations,
   sections = [],
   rows = [],
   ...account
@@ -83,6 +86,12 @@ export function memberTabs({
   Qr?: QrCode;
   /** `createOpeningHoursHooks`. With it, Account has when the gym is open and staffed. */
   hours?: ComponentProps<typeof OpeningHoursScreen>["hours"];
+  /**
+   * `createLocationHooks`, and `keptLocation` with the phone's store. With it and `hours`, a gym
+   * with more than one location shows which one Home and Book are about, and Account has the
+   * member's own. A gym with one shows nothing of it.
+   */
+  locations?: Omit<AppLocations, "hours">;
 } & Omit<AccountProps, "title" | "onSignOut" | "childAgreed">): readonly [
   AppTab<MemberTab>,
   ...AppTab<MemberTab>[],
@@ -96,6 +105,21 @@ export function memberTabs({
         },
       ]
     : [];
+  const places: AppLocations | null = locations && hours ? { ...locations, hours } : null;
+  /** What a tab draws, once with the location it is about. */
+  const at = (from: string, render: (location: string | null) => ReactNode) =>
+    places ? (
+      <AtLocation app={places} from={from}>
+        {render}
+      </AtLocation>
+    ) : (
+      render(null)
+    );
+  const ownLocation = (app: AppLocations): AccountRow => ({
+    key: "location",
+    label: t("gym.app.yourLocation"),
+    render: ({ onBack }) => <HomeLocationScreen locations={app.locations} onBack={onBack} />,
+  });
   const opening: AccountRow[] = hours
     ? [
         {
@@ -112,41 +136,50 @@ export function memberTabs({
       icon: House,
       ownScreen: true,
       parts: home,
-      render: ({ open }) => (
-        <HomeScreen
-          bookings={bookings}
-          onOpenBooking={(id) => open("calendar", id)}
-          onBook={() => open("book")}
-        />
-      ),
+      render: ({ open }) =>
+        at(t("gym.app.titleHome"), () => (
+          <HomeScreen
+            bookings={bookings}
+            onOpenBooking={(id) => open("calendar", id)}
+            onBook={() => open("book")}
+          />
+        )),
     },
     {
       key: "book",
       label: t("gym.app.tab.book"),
       icon: CirclePlus,
       ownScreen: true,
-      render: ({ at, show, open }) => (
-        <BookTab
-          at={at}
-          context={{
-            from: t("gym.app.titleBook"),
-            show,
-            open: (tab, id) => {
-              if (isMemberTab(tab)) open(tab, id);
-            },
-          }}
-          parts={[
-            {
-              key: "classes",
-              label: t("gym.app.titleClasses"),
-              render: ({ from }) => (
-                <TimetableScreen title={from} bookings={bookings} agreements={account.agreements} />
-              ),
-            },
-            ...book,
-          ]}
-        />
-      ),
+      render: ({ at: part, show, open }) =>
+        at(t("gym.app.titleBook"), (location) => (
+          <BookTab
+            at={part}
+            context={{
+              from: t("gym.app.titleBook"),
+              location,
+              show,
+              open: (tab, id) => {
+                if (isMemberTab(tab)) open(tab, id);
+              },
+            }}
+            parts={[
+              {
+                key: "classes",
+                label: t("gym.app.titleClasses"),
+                render: ({ from }) => (
+                  <TimetableScreen
+                    key={location}
+                    title={from}
+                    location={location}
+                    bookings={bookings}
+                    agreements={account.agreements}
+                  />
+                ),
+              },
+              ...book,
+            ]}
+          />
+        )),
     },
     {
       key: "calendar",
@@ -177,21 +210,29 @@ export function memberTabs({
       label: t("gym.app.tab.account"),
       icon: UserRound,
       ownScreen: true,
-      render: ({ signOut }) => (
-        <AccountScreen
-          {...account}
-          title={t("gym.app.titleAccount")}
-          sections={sections.filter((s) => !ARE_TABS.has(s.key))}
-          rows={[...checkIn, ...opening, ...rows]}
-          childAgreed={(name) => t("gym.app.agree.childDone", { name })}
-          onSignOut={signOut}
-          // The account is gone and its tokens with it: the shell goes back to signing in.
-          onDeleted={() => {
-            account.onDeleted();
-            void signOut().catch(() => undefined);
-          }}
-        />
-      ),
+      render: ({ signOut }) => {
+        const screen = (own: AccountRow[]) => (
+          <AccountScreen
+            {...account}
+            title={t("gym.app.titleAccount")}
+            sections={sections.filter((s) => !ARE_TABS.has(s.key))}
+            rows={[...checkIn, ...own, ...opening, ...rows]}
+            childAgreed={(name) => t("gym.app.agree.childDone", { name })}
+            onSignOut={signOut}
+            // The account is gone and its tokens with it: the shell goes back to signing in.
+            onDeleted={() => {
+              account.onDeleted();
+              void signOut().catch(() => undefined);
+            }}
+          />
+        );
+        if (!places) return screen([]);
+        return (
+          <IfMoreThanOne app={places}>
+            {(more) => screen(more ? [ownLocation(places)] : [])}
+          </IfMoreThanOne>
+        );
+      },
     },
   ];
 }

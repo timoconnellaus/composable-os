@@ -57,6 +57,7 @@ import {
   waitlistCloses,
   waitlistOpen,
   waitlistPlace,
+  whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useRef, useState } from "react";
@@ -181,7 +182,7 @@ export function classFacts(
     if (value) facts.push({ label, value });
   };
   add(t("gym.bookings.coach"), klass.staffMember?.name);
-  add(t("gym.bookings.where"), klass.room?.name);
+  add(t("gym.bookings.where"), whereLabel(klass));
   add(t("gym.bookings.ages"), klass.ages);
   if (booking) {
     add(t("gym.bookings.yourPlace"), t("gym.bookings.booked"));
@@ -219,16 +220,19 @@ type Who = { id: string; name: string } | null;
 
 export function TimetableScreen({
   title = t("gym.app.titleClasses"),
+  location = null,
   bookings,
   agreements,
 }: {
   /** The screen's title, which an opened class's way back names. */
   title?: string;
+  /** Only this location's classes (stage 168); null: every class. */
+  location?: string | null;
   bookings: Hooks;
   /** For what must be agreed to first, shown inline. Without it, the refusal is only named. */
   agreements?: TimetableAgreements;
 }) {
-  const timetable = bookings.useTimetable({});
+  const timetable = bookings.useTimetable(location ? { location } : {});
   const family = bookings.useFamily();
   const people = family.data?.people ?? [];
   const [personId, setPersonId] = useState<string | null>(null);

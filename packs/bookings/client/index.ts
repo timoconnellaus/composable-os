@@ -17,11 +17,16 @@ import {
   formatClockRange,
   formatDay,
   formatMinutes,
+  type LocationOperations,
+  namesInWords,
   type PackClient,
   packHooks,
+  sameWallClock,
   todayIn,
   type UseMutation,
   type UseQuery,
+  viewerTimeZone,
+  zoneWord,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import { t } from "../messages/en.ts";
@@ -67,6 +72,7 @@ export type BookingsOperations = {
   "x.bookings.mine": { kind: "query" } & Io<typeof mine>;
   // Kept for the API contract; the blocks read the host's own family (ADR 0540, as amended).
   "x.bookings.family": { kind: "query" } & Io<typeof family>;
+  "location.shown": LocationOperations["location.shown"];
   "me.family": {
     kind: "query";
     input: Record<string, never>;
@@ -218,15 +224,36 @@ export {
   streamInk,
 } from "../streams.ts";
 
+/** A class as the host says where it is: the location is null while the business has one. */
+type Somewhere = { location?: { name: string | null } | null };
+/**
+ * The zone's name after a time ("AEDT"), when the class is at one of several locations and this
+ * device's clock says another time there (stage 168); else empty.
+ */
+function zoneAfter(iso: string, klass: Somewhere & { timeZone: string | null }): string {
+  const zone = klass.timeZone;
+  if (!klass.location || !zone || sameWallClock(iso, zone, viewerTimeZone())) return "";
+  return ` ${zoneWord(iso, zone)}`;
+}
+
+/** Where a class is: "Studio 2, Harbour Road"; the room alone while there is one location. */
+export function whereLabel(
+  klass: Somewhere & { room?: { name: string | null } | string | null },
+): string {
+  const room = typeof klass.room === "string" ? klass.room : klass.room?.name;
+  return [room, klass.location?.name].filter(Boolean).join(", ");
+}
+
 /** A class's start and end in its own zone ("Tue 3 Mar, 6:00 am–7:00 am"), for display. */
 export function classTime(
-  klass: { startsAt: string | null; endsAt: string | null; timeZone: string | null },
+  klass: Somewhere & { startsAt: string | null; endsAt: string | null; timeZone: string | null },
   locale?: string,
 ): string {
   if (!klass.startsAt) return "";
   const zone = klass.timeZone;
   const day = formatDay(klass.startsAt, { zone, weekday: "short", year: false, locale });
-  return `${day}, ${formatClockRange(klass.startsAt, klass.endsAt, zone)}`;
+  const range = formatClockRange(klass.startsAt, klass.endsAt, zone);
+  return `${day}, ${range}${zoneAfter(klass.startsAt, klass)}`;
 }
 
 /** How full a class is, for staff: "7 of 12" (places taken of its places), "7 booked" when unlimited. */
@@ -322,13 +349,24 @@ export function waitlistCloses(
 
 /** The message to show for a refusal the host gave (with when booking opens, if it said). */
 export function refusalMessage(
-  result: { message: string; opensAt: string | null; reason: string },
+  result: {
+    message: string;
+    opensAt: string | null;
+    reason: string;
+    plans?: { name: string | null }[] | undefined;
+  },
   zone: string | null,
   locale?: string,
 ): string {
   if (result.reason === "not_open" && result.opensAt) {
     const day = formatDay(result.opensAt, { zone, weekday: "short", year: false, locale });
     return `Booking opens ${day}, ${formatClock(result.opensAt, zone)}.`;
+  }
+  if (result.reason === "not_in_plan") {
+    const plans = (result.plans ?? []).flatMap((p) => p.name ?? []);
+    return plans.length
+      ? t("gym.bookings.notInPlanSee", { plans: namesInWords(plans, "or") })
+      : t("gym.bookings.notInPlan");
   }
   return result.message;
 }
@@ -384,12 +422,12 @@ export function nearDay(iso: string, zone: string | null, locale?: string): stri
 
 /** When a class starts, as a sentence says it: "today 6:30 pm", "Thu 10 Dec, 6:00 am". */
 export function startsLabel(
-  klass: { startsAt: string | null; timeZone: string | null },
+  klass: Somewhere & { startsAt: string | null; timeZone: string | null },
   locale?: string,
 ): string {
   if (!klass.startsAt) return "";
   const day = nearDay(klass.startsAt, klass.timeZone, locale);
-  const clock = formatClock(klass.startsAt, klass.timeZone);
+  const clock = `${formatClock(klass.startsAt, klass.timeZone)}${zoneAfter(klass.startsAt, klass)}`;
   return day === "Today" || day === "Tomorrow"
     ? `${day.toLowerCase()} ${clock}`
     : `${day}, ${clock}`;
@@ -462,23 +500,24 @@ export function lengthAndCoach(
   klass: { startsAt: string | null; endsAt: string | null },
   coach: string | null | undefined,
   stream?: string | null,
+  /** Said where a list holds more than one location's. */
+  location?: string | null,
 ): string {
   const minutes =
     klass.startsAt && klass.endsAt
       ? (Date.parse(klass.endsAt) - Date.parse(klass.startsAt)) / 60_000
       : null;
-  return [stream, formatMinutes(minutes), coach].filter(Boolean).join(" · ");
+  return [stream, formatMinutes(minutes), coach, location].filter(Boolean).join(" · ");
 }
 
 /** "6:30 pm · Lift & Build": when a class starts, in its own zone, and what it is. */
-export function timeAndTitle(klass: {
-  startsAt: string | null;
-  timeZone: string | null;
-  title: string | null;
-}): string {
-  return [formatClock(klass.startsAt, klass.timeZone), klass.title ?? "Class"]
-    .filter(Boolean)
-    .join(" · ");
+export function timeAndTitle(
+  klass: Somewhere & { startsAt: string | null; timeZone: string | null; title: string | null },
+): string {
+  const clock = klass.startsAt
+    ? `${formatClock(klass.startsAt, klass.timeZone)}${zoneAfter(klass.startsAt, klass)}`
+    : "";
+  return [clock, klass.title ?? "Class"].filter(Boolean).join(" · ");
 }
 
 /** Classes (or bookings) by the day they are on, in their own zone, in the order given. */
@@ -533,6 +572,7 @@ export const BOOKINGS_HOOKS_CALL = {
   useCoaches: ["record.list"],
   useChangeClass: ["record.update"],
   useStreams: ["x.bookings.streams"],
+  useLocations: ["location.shown"],
   useAddClass: ["x.bookings.classAdd"],
   useChangeTimes: ["x.bookings.classTimes"],
   useMoveClass: ["x.bookings.classMove"],
@@ -693,9 +733,13 @@ function allBookingsHooks(
     useChangeClass() {
       return useMutation(api.mutation("record.update"));
     },
+    /** The business's locations, to pick one of; with one, there is nothing to pick. */
+    useLocations() {
+      return useQuery(api.query("location.shown", {}));
+    },
     /** Staff: every stream with the classes in it and their weekly times (stage 102). */
-    useStreams() {
-      return useQuery(api.query("x.bookings.streams", {}));
+    useStreams(location?: string) {
+      return useQuery(api.query("x.bookings.streams", location ? { location } : {}));
     },
     /** Staff: add a class in a stream, a weekly class for each of its times; all or none. */
     useAddClass() {

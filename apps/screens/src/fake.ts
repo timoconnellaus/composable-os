@@ -14,6 +14,7 @@ import type { HookCalls } from "@composable-os/client";
 import { hooksOperations } from "@composable-os/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { oneLocation } from "../previews/data/locations.ts";
 
 /** What a pack's `*Operations` type looks like: each operation's kind, input and output. */
 type Ops = Record<string, { kind: "query" | "mutation"; input: unknown; output: unknown }>;
@@ -80,7 +81,8 @@ export function fakeClient<T extends Ops>(
     mutationFn: (input: unknown) => Promise<never>;
   };
 } {
-  const held = answers as Record<string, unknown>;
+  // A preview's business has one location unless it says otherwise, so nothing names it.
+  const held = { "location.shown": oneLocation, ...answers } as Record<string, unknown>;
   const operations = Object.fromEntries(
     hooksOperations(calls).map((name) => [name, { kind: "query" }]),
   ) as { [K in keyof T]: { kind: T[K]["kind"] } };

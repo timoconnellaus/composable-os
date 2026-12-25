@@ -61,7 +61,7 @@ export function myBookingsProps(
         : formatClock(b.startsAt, b.timeZone),
       b.title ?? "Class",
     ].join(" · "),
-    lengthAndCoach: lengthAndCoach(b, b.staffMember, b.stream?.name),
+    lengthAndCoach: lengthAndCoach(b, b.staffMember, b.stream?.name, b.location?.name),
     status: statusOf(b),
     label: b.state === "waiting" ? "Leave the waitlist" : "Cancel booking",
     rowActionPress: {

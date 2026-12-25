@@ -4,6 +4,7 @@
   "skin": "web",
   "operations": [
     "x.bookings.timetable",
+    "location.shown",
     "x.bookings.mine",
     "me.family",
     "x.bookings.book",

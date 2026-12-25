@@ -12,6 +12,7 @@ import {
   refusalMessage,
   startsLabel,
   waitlistPlace,
+  whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect } from "react";
@@ -30,7 +31,7 @@ function factsOf(entry: CalendarEntry | null, booking: MyBooking | undefined): E
   const facts: { label: string; value: string | null | undefined }[] = [
     { label: CALENDAR_SAYS.whose, value: entry && (entry.person.name ?? CALENDAR_SAYS.you) },
     { label: t("gym.bookings.coach"), value: booking?.staffMember ?? entry?.who },
-    { label: t("gym.bookings.where"), value: booking?.room ?? entry?.place },
+    { label: t("gym.bookings.where"), value: (booking && whereLabel(booking)) || entry?.place },
     {
       label: t("gym.bookings.yourPlace"),
       value: waiting ? waitlistPlace(booking.position) : null,

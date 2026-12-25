@@ -524,7 +524,7 @@ function NewClassPanel({
           <WeeklyTimes value={rows} onChange={setRows} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Labelled id={`${id}-room`} label="Location" need="optional">
+          <Labelled id={`${id}-room`} label="Room" need="optional">
             <Select value={room} onValueChange={setRoom}>
               <SelectTrigger id={`${id}-room`} className="w-full">
                 <SelectValue />
@@ -818,7 +818,7 @@ function ClassPanel({
           <WeeklyTimes value={rows} onChange={setRows} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Labelled id={`${id}-room`} label="Location" need="optional">
+          <Labelled id={`${id}-room`} label="Room" need="optional">
             <Select value={room} onValueChange={setRoom}>
               <SelectTrigger id={`${id}-room`} className="w-full">
                 <SelectValue />
@@ -913,6 +913,34 @@ function ClassRow({ klass, onOpen }: { klass: StreamClass; onOpen: () => void })
       </Button>
     </li>
   );
+}
+
+/**
+ * The set-up hooks for one location (stage 168): what they read is on there, and what they save
+ * is there alone. With no location, as they are.
+ */
+export function setupAt(bookings: SetupHooks, location: string | undefined): SetupHooks {
+  if (!location) return bookings;
+  /** A mutation whose input always names the location. */
+  const there = <I extends { location?: string | undefined }, O>(m: {
+    mutate: (input: I) => void;
+    mutateAsync: (input: I) => Promise<O>;
+  }) => ({
+    mutate: (input: I) => m.mutate({ ...input, location }),
+    mutateAsync: (input: I) => m.mutateAsync({ ...input, location }),
+  });
+  return {
+    ...bookings,
+    useStreams: () => bookings.useStreams(location),
+    useAddClass: () => {
+      const add = bookings.useAddClass();
+      return { ...add, ...there(add) };
+    },
+    useChangeTimes: () => {
+      const change = bookings.useChangeTimes();
+      return { ...change, ...there(change) };
+    },
+  };
 }
 
 /** Classes in their streams, with the panel that is open beside them. Inside a SideDock. */
