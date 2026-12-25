@@ -393,6 +393,21 @@ describe("what counts", () => {
     ).rejects.toMatchObject({ code: "forbidden" });
   });
 
+  it("a business starts with some that nobody needs, and starting again adds nothing", async () => {
+    const names = [`First aid ${ext}`, `CPR ${ext}`];
+    expect((await invoke("staffing.certificates.start", { names }, as(admin))).added).toEqual(names);
+    expect((await invoke("staffing.certificates.start", { names }, as(admin))).added).toEqual([]);
+    const { certificates, maySet } = await invoke("staffing.certificates.asked", {}, tool(admin));
+    expect(maySet).toBe(true);
+    expect(certificates.filter((c) => names.includes(c.name))).toMatchObject([
+      { needed: false, lastsMonths: null, needs: [] },
+      { needed: false, lastsMonths: null, needs: [] },
+    ]);
+    await expect(
+      invoke("staffing.certificates.start", { names }, as(manager)),
+    ).rejects.toMatchObject({ code: "forbidden" });
+  });
+
   it("can be asked of a role, whatever the class", async () => {
     await settings({ rule: "block" });
     const k = await kind("Yoga");

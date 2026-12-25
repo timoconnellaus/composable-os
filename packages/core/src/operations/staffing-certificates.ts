@@ -138,6 +138,7 @@ export const staffingCertificatesAsked = defineOperation({
   output: z.object({
     certificates: z.array(askedSchema),
     rosters: z.boolean(),
+    maySet: z.boolean().describe("The reader may change what one that has run out does (an admin)"),
     rule: z.enum(["warn", "block"]).describe("What one that has run out does"),
     remindDays: z.array(z.number().int()),
     kinds: z.array(
@@ -160,7 +161,8 @@ export const staffingCertificatesAsked = defineOperation({
     const rosters = await mayRoster(ctx);
     const { rule, remindDays } = await certificateSettings(ctx.db);
     const certificates = (await askedCertificates(ctx.db)).map(askedOut);
-    if (!rosters) return { certificates, rosters, rule, remindDays, kinds: [], roles: [] };
+    const base = { certificates, rosters, maySet: await isAdmin(ctx), rule, remindDays };
+    if (!rosters) return { ...base, kinds: [], roles: [] };
     const { kinds } = await workKinds(ctx);
     const children = new Set<string>();
     for (const name of new Set(kinds.map((k) => k.object))) {
@@ -174,10 +176,7 @@ export const staffingCertificatesAsked = defineOperation({
       }
     }
     return {
-      certificates,
-      rosters,
-      rule,
-      remindDays,
+      ...base,
       kinds: kinds.map((k) => ({ ...k, children: children.has(`${k.object}\u0000${k.id}`) })),
       roles: await staffRoles(ctx),
     };
@@ -318,6 +317,48 @@ export const staffingCertificatesRemove = defineOperation({
       before: askedOut(before),
     });
     return { id: input.id };
+  },
+});
+
+export const staffingCertificatesStart = defineOperation({
+  name: "staffing.certificates.start",
+  description:
+    "Ask staff for some certificates by name (First aid, CPR), none of them needed yet, so nobody " +
+    "is warned about or stopped by one. A name already asked for is left as it is. What a new " +
+    "business starts with; who needs each is said afterwards. Admins only.",
+  input: z.object({ names: z.array(z.string().trim().min(1).max(80)).min(1).max(10) }),
+  output: z.object({ added: z.array(z.string()) }),
+  permission: "settings:manage",
+  risk: "write",
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    const asked = await askedCertificates(ctx.db);
+    const taken = new Set(asked.map((c) => c.name.toLowerCase()));
+    const added: string[] = [];
+    for (const name of input.names) {
+      if (taken.has(name.toLowerCase()) || asked.length + added.length >= ASKED_MAX) continue;
+      taken.add(name.toLowerCase());
+      added.push(name);
+      const id = newId("certificate");
+      ctx.write(
+        ctx.db.insertInto("core_certificate").values({
+          id,
+          name,
+          needed: false,
+          lasts_months: null,
+          created_at: ctx.now,
+          updated_at: ctx.now,
+          updated_by: ctx.user.id,
+        }),
+      );
+      ctx.recordChange({
+        object: "certificate",
+        id,
+        action: "create",
+        after: { id, name, needed: false, lastsMonths: null, needs: [] },
+      });
+    }
+    return { added };
   },
 });
 
@@ -466,6 +507,7 @@ export const staffingCertificatesTeam = defineOperation({
   mcp: { expose: false },
   async handler(_input, ctx) {
     await assertShippedToolRun(ctx, "staffing.certificates.team");
+    assertPerson(ctx, "reads when somebody's certificates end");
     await assertRosterer(ctx, "read the staff's certificates");
     const asked = await askedCertificates(ctx.db);
     if (!asked.length) return { people: [], standIns: [], truncated: false };
@@ -975,6 +1017,7 @@ export const staffingCertificateOperations = [
   staffingCertificatesAsked,
   staffingCertificatesSave,
   staffingCertificatesRemove,
+  staffingCertificatesStart,
   staffingCertificatesTeam,
   staffingCertificatesPerson,
   staffingCertificatesHold,
