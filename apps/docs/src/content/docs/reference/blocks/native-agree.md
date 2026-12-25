@@ -27,6 +27,6 @@ Through its hooks; the host decides what each caller may do.
 - [`me.agreements.accept`](/reference/operations/me/#meagreementsaccept)
 - [`me.agreements.asked`](/reference/operations/me/#meagreementsasked)
 - [`me.agreements.ask`](/reference/operations/me/#meagreementsask)
-- [`me.agreements.askGym`](/reference/operations/me/#meagreementsaskgym)
+- [`me.agreements.askBusiness`](/reference/operations/me/#meagreementsaskbusiness)
 
 Source: [blocks/native-agree](https://github.com/timoconnellaus/composable-os/tree/main/blocks/native-agree).

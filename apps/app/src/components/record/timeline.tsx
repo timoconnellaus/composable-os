@@ -593,7 +593,7 @@ export interface ActivityComposerProps {
   isPending?: boolean;
   /**
    * The record whose timeline this is. A note on anything but a Person is kept to the staff: the
-   * host refuses a client's coaches or sensitive on it (`note_one_person`), so they are not offered.
+   * host refuses `carers` or sensitive on it (`note_one_person`), so they are not offered.
    */
   on: RecordRef;
   /**

@@ -130,15 +130,15 @@ export type Operations = {
   "me.agreements.ask": {
     kind: "mutation";
     input: { documentIds?: string[]; about?: { object: string; id: string } };
-    output: { needsGuardian: boolean; guardians: { name: string; reachable: boolean; asked: boolean }[]; ask: ({ documentIds: string[]; about: ({ object: string; id: string }) | (null); askedAt: string; againAt: (string) | (null); askAgainFrom: string }) | (null); gymAskedAt: (string) | (null); agreed: ({ about: { object: string; id: string }; at: string }) | (null) };
+    output: { needsGuardian: boolean; guardians: { name: string; reachable: boolean; asked: boolean }[]; ask: ({ documentIds: string[]; about: ({ object: string; id: string }) | (null); askedAt: string; againAt: (string) | (null); askAgainFrom: string }) | (null); businessAskedAt: (string) | (null); agreed: ({ about: { object: string; id: string }; at: string }) | (null) };
   };
   /**
    * As a signed-in customer a parent or guardian agrees for, with nobody linked to you: tell the staff who can link one. Again at most once a day; a repeat sooner tells nobody.
    */
-  "me.agreements.askGym": {
+  "me.agreements.askBusiness": {
     kind: "mutation";
     input: Record<string, never>;
-    output: { needsGuardian: boolean; guardians: { name: string; reachable: boolean; asked: boolean }[]; ask: ({ documentIds: string[]; about: ({ object: string; id: string }) | (null); askedAt: string; againAt: (string) | (null); askAgainFrom: string }) | (null); gymAskedAt: (string) | (null); agreed: ({ about: { object: string; id: string }; at: string }) | (null) };
+    output: { needsGuardian: boolean; guardians: { name: string; reachable: boolean; asked: boolean }[]; ask: ({ documentIds: string[]; about: ({ object: string; id: string }) | (null); askedAt: string; againAt: (string) | (null); askAgainFrom: string }) | (null); businessAskedAt: (string) | (null); agreed: ({ about: { object: string; id: string }; at: string }) | (null) };
   };
   /**
    * For a signed-in customer a parent or guardian agrees for: the parents and guardians linked to you, whether each can be asked by email, and what you asked already with me.agreements.ask. Names only, never an address. Read-only.
@@ -146,7 +146,7 @@ export type Operations = {
   "me.agreements.asked": {
     kind: "query";
     input: Record<string, never>;
-    output: { needsGuardian: boolean; guardians: { name: string; reachable: boolean; asked: boolean }[]; ask: ({ documentIds: string[]; about: ({ object: string; id: string }) | (null); askedAt: string; againAt: (string) | (null); askAgainFrom: string }) | (null); gymAskedAt: (string) | (null); agreed: ({ about: { object: string; id: string }; at: string }) | (null) };
+    output: { needsGuardian: boolean; guardians: { name: string; reachable: boolean; asked: boolean }[]; ask: ({ documentIds: string[]; about: ({ object: string; id: string }) | (null); askedAt: string; againAt: (string) | (null); askAgainFrom: string }) | (null); businessAskedAt: (string) | (null); agreed: ({ about: { object: string; id: string }; at: string }) | (null) };
   };
   /**
    * What you, as a signed-in customer, and each child linked to you still have to agree to: each due document's version in effect, to read and agree to with me.agreements.accept. canAgree is false for someone a parent or guardian agrees for. Read-only.
@@ -640,7 +640,7 @@ export const operations = {
   "invoice.view": { kind: "query", invalidates: [] },
   "me.agreements.accept": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
   "me.agreements.ask": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
-  "me.agreements.askGym": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
+  "me.agreements.askBusiness": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
   "me.agreements.asked": { kind: "query", invalidates: [] },
   "me.agreements.due": { kind: "query", invalidates: [] },
   "me.agreements.get": { kind: "query", invalidates: [] },

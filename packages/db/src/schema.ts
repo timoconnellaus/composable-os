@@ -280,7 +280,7 @@ export interface CoreActivityTable extends RecordColumns {
   disclosure: Defaulted<"full" | "metadata" | null>;
   /** Migration 1430: the conversation (core_conversation) a message or a staff note belongs to. */
   conversation_id: Defaulted<string | null>;
-  /** Migration 1230 (stage 56, ADR 0830): who may read a note. Only a note is not `staff`. */
+  /** Migration 1230 (stage 56, ADR 0830), its words from 2100 (ADR 1940): who may read a note. Only a note is not `staff`. */
   level: Defaulted<NoteLevel>;
   /** Migration 1230: the note's kind (core_note_kind, migration 1232). Every note has one. */
   kind_id: Defaulted<string | null>;
@@ -295,8 +295,8 @@ export interface CoreActivityTable extends RecordColumns {
   sections: Defaulted<JsonText | null>;
 }
 
-/** Migration 1230 (stage 56, ADR 0830): who may read a note. */
-export type NoteLevel = "staff" | "coaches" | "sensitive";
+/** Migration 1230 (stage 56, ADR 0830), its words from 2100 (ADR 1940): who may read a note. */
+export type NoteLevel = "staff" | "carers" | "sensitive";
 
 export interface CoreActivityLinksTable {
   activity_id: string;
@@ -2124,12 +2124,12 @@ export interface CoreScreenPairLockTable {
 
 /**
  * Migration 2080 (stage 44, ADR 1900): one time a person under 18 asked their parents or guardians
- * to agree (`guardian`), or asked staff to link one (`gym`). At most one of each kind is open.
+ * to agree (`guardian`), or asked staff to link one (`business`, migration 2100). At most one of each kind is open.
  */
 export interface CoreAgreementAskTable {
   id: string;
   person_id: string;
-  kind: "guardian" | "gym";
+  kind: "guardian" | "business";
   /** A JSON list: the ids of the documents that stopped them. Done when none of these is due. */
   documents: Defaulted<string>;
   /** The record they were on when they asked: it words the message once nothing is due. */

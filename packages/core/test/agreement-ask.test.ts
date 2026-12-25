@@ -30,7 +30,7 @@ interface Asked {
     againAt: string | null;
     askAgainFrom: string;
   } | null;
-  gymAskedAt: string | null;
+  businessAskedAt: string | null;
   agreed: { about: { object: string; id: string }; at: string } | null;
 }
 
@@ -489,7 +489,7 @@ describe("what it was about", () => {
 });
 
 describe("nobody linked", () => {
-  it("a guardian under 18 cannot agree, so is not asked, and the gym can be", async () => {
+  it("a guardian under 18 cannot agree, so is not asked, and the business can be", async () => {
     const { parent, child } = await family("young");
     await run("agreement.setMinor", { personId: parent.principal.personId, minor: true }, staff());
     expect((await asked(child)).guardians).toEqual([]);
@@ -497,10 +497,10 @@ describe("nobody linked", () => {
       details: { rule: "agreement_nobody_to_ask" },
     });
     expect(to(parent)).toHaveLength(0);
-    await run("me.agreements.askGym", {}, as(child.principal));
+    await run("me.agreements.askBusiness", {}, as(child.principal));
     // Not closed by a link that lets nobody agree.
     await sweep();
-    expect((await asked(child)).gymAskedAt).not.toBeNull();
+    expect((await asked(child)).businessAskedAt).not.toBeNull();
   });
 
   it("tells the staff who may link one, once a day, and closes when one is linked", async () => {
@@ -510,17 +510,20 @@ describe("nobody linked", () => {
         "SELECT user_id FROM core_notifications WHERE dedupe_key LIKE ?",
         `agreement-link:${child.principal.personId}:%`,
       );
-    const gym = () => run<Asked>("me.agreements.askGym", {}, as(child.principal));
-    expect((await gym()).gymAskedAt).not.toBeNull();
-    await gym();
+    const business = () => run<Asked>("me.agreements.askBusiness", {}, as(child.principal));
+    expect((await business()).businessAskedAt).not.toBeNull();
+    await business();
     const told = (await notices()).map((n) => n.user_id);
     expect(told.filter((id) => id === admin.id)).toHaveLength(1);
     expect(told).not.toContain(member.id);
 
     const parent = await createBuyer(admin, "nolinkparent");
     await link(parent, child);
-    expect(await asked(child)).toMatchObject({ gymAskedAt: null, guardians: [{ asked: false }] });
-    expect(await refusal(gym())).toMatchObject({
+    expect(await asked(child)).toMatchObject({
+      businessAskedAt: null,
+      guardians: [{ asked: false }],
+    });
+    expect(await refusal(business())).toMatchObject({
       details: { rule: "agreement_guardian_linked" },
     });
   });

@@ -66,3 +66,8 @@ member told once they can book. They also found that a parent answering for a ch
 - An email the provider already holds may keep the child's first name after an erase, as any sent
   email does.
 - A question with no words for a parent reads a little stiffly until the business writes them.
+
+## Amended 2026-12-25: the business is asked
+
+Decision 5's `me.agreements.askGym` is `me.agreements.askBusiness`, and the ask is stored as made to the
+`business` ([ADR 1940](1940-the-platforms-stored-words-name-no-industry.md)).

@@ -62,7 +62,7 @@ function overOf({ person }: Step, at: number, of: number): string | null {
 }
 
 const canAsk = (agreements: Partial<AskHooks>): agreements is AskHooks =>
-  Boolean(agreements.useAsked && agreements.useAsk && agreements.useAskGym);
+  Boolean(agreements.useAsked && agreements.useAsk && agreements.useAskBusiness);
 
 export function AgreementStep({
   agreements,

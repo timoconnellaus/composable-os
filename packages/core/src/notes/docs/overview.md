@@ -23,15 +23,15 @@ meetings, and on the timeline of anything else it is linked to (a class, a deal)
 
 ## Concepts
 
-- **Level**: who may read a note. `staff` (every staff account), `coaches` (its author, the staff
+- **Level**: who may read a note. `staff` (every staff account), `carers` (its author, the staff
   who look after its one person, admins and holders of `notes:clients`) or `sensitive` (its
   author, admins and holders of `notes:sensitive`; listed without its text and opened with
   `note.open`, each opening audited). A note above `staff` is about exactly one person.
 - **Kind**: the business's kinds of note (Note, Session note, Sensitive, From the client and its
   own). A kind has a template of labelled sections, the level a note of it starts at and the lowest
   level one may ever have. A retired kind is no longer offered and keeps its notes.
-- **Looks after**: a staff account set on a person's page as one of their coaches. It reads the
-  person's `coaches` notes while the row is live.
+- **Looks after**: a staff account set on a person's page as one who looks after them. It reads the
+  person's `carers` notes while the row is live.
 - **Record file**: a photo (JPEG, PNG or WebP, at most 10 MB) or a PDF (at most 20 MB) attached
   to a note of a kind that takes files, at most 20 a note. Its type is read from its bytes and a
   picture's location, camera and other metadata are removed before it is kept. It is served only
@@ -70,9 +70,9 @@ meetings, and on the timeline of anything else it is linked to (a class, a deal)
 
 ## Main flows
 
-- **A session note.** A coach opens the composer on a member, picks Session note, fills in Worked
+- **A session note.** A staff member opens the composer on a person's page, picks Session note, fills in Worked
   on, How it went and Next time, and saves. The host makes the note's body from the sections, keeps
-  it at the kind's level (`coaches`) and audits each later read of its text with the note's id.
+  it at the kind's level (`carers`) and audits each later read of its text with the note's id.
 - **A sensitive note.** Any staff writer picks Sensitive and writes it; it can never be lowered
   below sensitive. Others who may read it see a locked row and open it one at a time.
 - **Keeping the kinds.** In Settings → Your business → Notes a person holding `notes:manage` adds a kind, sets its

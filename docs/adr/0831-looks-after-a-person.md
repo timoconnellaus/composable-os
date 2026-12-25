@@ -41,3 +41,8 @@ otherwise open a member's notes to a casual coach (decision 3).
 `packages/core/test/note-levels.test.ts`: a coach set to look after a member reads their
 `coaches` notes, stops on the next read after `carer.end` and keeps their own; `carer.set` is
 refused to AI actors.
+
+## Amended 2026-12-25: the word is `carers`
+
+The level this ADR calls `coaches` is stored, sent and answered as `carers`
+([ADR 1940](1940-the-platforms-stored-words-name-no-industry.md)). The rule is the same.

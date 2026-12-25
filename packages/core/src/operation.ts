@@ -80,7 +80,7 @@ export interface RecordChange {
    */
   warnings?: readonly { code: string; account: string | null; message: string }[] | undefined;
   /**
-   * A change to a row kept from the whole staff (stage 56, ADR 0830: a note at level `coaches` or
+   * A change to a row kept from the whole staff (stage 56, ADR 0830: a note at level `carers` or
    * `sensitive`, before or after): it is no automation event, and no AI actor lists its audit
    * rows. Its diff names fields, never their text (the handler redacts it).
    */
@@ -234,7 +234,7 @@ export interface HandlerContext {
    */
   readonly signIn?: (() => Promise<CustomerSignIn | null>) | undefined;
   /**
-   * A read that returned text kept from the whole staff (stage 56, ADR 0830: a `coaches` note):
+   * A read that returned text kept from the whole staff (stage 56, ADR 0830: a `carers` note):
    * this call writes an audit row, a person's included, holding `summary` (ids, never the text),
    * as `auditReads` does for every call of an operation. Absent on a call that is not a staff read.
    */

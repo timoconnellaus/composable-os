@@ -56,9 +56,9 @@ describe("the kinds that ship", () => {
     const shipped = items.filter((k) => k.key !== null);
     expect(shipped.map((k) => [k.key, k.name, k.defaultLevel, k.lowestLevel])).toEqual([
       ["note", "Note", "staff", "staff"],
-      ["session", "Session note", "coaches", "staff"],
+      ["session", "Session note", "carers", "staff"],
       ["sensitive", "Sensitive", "sensitive", "sensitive"],
-      ["from_client", "From the client", "coaches", "staff"],
+      ["from_client", "From the client", "carers", "staff"],
     ]);
     const session = shipped.find((k) => k.key === "session");
     expect(session?.sections.map((s) => [s.key, s.label, s.required])).toEqual([
@@ -66,7 +66,7 @@ describe("the kinds that ship", () => {
       ["how_it_went", "How it went", false],
       ["next_time", "Next time", false],
     ]);
-    expect(session?.levels).toEqual(["staff", "coaches", "sensitive"]);
+    expect(session?.levels).toEqual(["staff", "carers", "sensitive"]);
     expect(shipped.find((k) => k.key === "sensitive")?.levels).toEqual(["sensitive"]);
     expect(shipped.find((k) => k.key === "from_client")?.filesAllowed).toBe(true);
   });
@@ -77,7 +77,7 @@ describe("the kinds that ship", () => {
         await refusal(
           invoke(
             "note.kinds.save",
-            { id: "nkd_note", name: "Note", defaultLevel: "coaches" },
+            { id: "nkd_note", name: "Note", defaultLevel: "carers" },
             as(admin),
           ),
         )
@@ -88,7 +88,7 @@ describe("the kinds that ship", () => {
     ).toBe("note_kind_default");
     // The database holds it too, whatever writes.
     await expect(
-      rawSql.run("UPDATE core_note_kind SET lowest_level = 'coaches' WHERE id = 'nkd_note'"),
+      rawSql.run("UPDATE core_note_kind SET lowest_level = 'carers' WHERE id = 'nkd_note'"),
     ).rejects.toThrow();
   });
 });
@@ -110,7 +110,7 @@ describe("a note written from a kind", () => {
       as(member),
     );
     expect(note).toMatchObject({
-      level: "coaches",
+      level: "carers",
       kind: { id: "nkd_session", name: "Session note" },
       sections: [
         { key: "worked_on", label: "Worked on", text: `Front ${word}` },
@@ -118,7 +118,7 @@ describe("a note written from a kind", () => {
       ],
     });
     expect(note.body).toBe(`**Worked on**\n\nFront ${word}\n\n**Next time**\n\nHeavier`);
-    // The template's text is in no audit row: the note is kept to the client's coaches.
+    // The template's text is in no audit row: the note is kept to those who look after the client.
     const held = await rawSql.first<{ n: number }>(
       // strpos; the JSON columns as their text.
       `SELECT COUNT(*) AS n FROM core_audit
@@ -186,7 +186,7 @@ describe("a note written from a kind", () => {
         {
           type: "note",
           kindId: "nkd_sensitive",
-          level: "coaches",
+          level: "carers",
           body: "Knee",
           links: [{ object: "person", id: person }],
         },
@@ -207,7 +207,7 @@ describe("a note written from a kind", () => {
     expect(note.level).toBe("sensitive");
     // Lowering it below the kind's lowest is refused even to an admin, who may lower levels.
     expect(
-      (await refusal(invoke("activity.update", { id: note.id, level: "coaches" }, as(admin))))
+      (await refusal(invoke("activity.update", { id: note.id, level: "carers" }, as(admin))))
         .details?.rule,
     ).toBe("note_below_kind");
     // And the database holds it against any writer.
@@ -241,14 +241,14 @@ describe("a note written from a kind", () => {
       {
         id: note.id,
         kindId: "nkd_session",
-        level: "coaches",
+        level: "carers",
         sections: [{ key: "worked_on", text: "Rows" }],
       },
       as(member),
     );
     expect(moved).toMatchObject({
       kind: { id: "nkd_session" },
-      level: "coaches",
+      level: "carers",
       body: "**Worked on**\n\nRows",
     });
     // A body written over it is the note now.
@@ -307,12 +307,12 @@ describe("keeping the kinds", () => {
       "note.kinds.save",
       {
         name: unique("Review"),
-        defaultLevel: "coaches",
+        defaultLevel: "carers",
         sections: [{ label: "How it went" }, { label: "How it went!", hint: "Again" }],
       },
       as(kindKeeper),
     );
-    expect(kind.defaultLevel).toBe("coaches");
+    expect(kind.defaultLevel).toBe("carers");
     expect(kind.sections.map((s) => s.key)).toEqual(["how_it_went", "how_it_went_2"]);
     // A label changed keeps the section's key, so notes and the template still match.
     const renamed = await invoke(
@@ -327,7 +327,7 @@ describe("keeping the kinds", () => {
     expect(renamed.sections).toEqual([
       { key: "how_it_went", label: "How did it go", hint: null, required: false },
     ]);
-    expect(renamed.defaultLevel).toBe("coaches");
+    expect(renamed.defaultLevel).toBe("carers");
   });
 
   it("refuses a kind starting below its lowest and a second kind of one name", async () => {
@@ -336,7 +336,7 @@ describe("keeping the kinds", () => {
         await refusal(
           invoke(
             "note.kinds.save",
-            { name: unique("Low"), defaultLevel: "staff", lowestLevel: "coaches" },
+            { name: unique("Low"), defaultLevel: "staff", lowestLevel: "carers" },
             as(admin),
           ),
         )
@@ -393,7 +393,7 @@ describe("an AI and the kinds", () => {
       const refused = await refusal(
         invoke(
           "note.kinds.save",
-          { id: kind.id, name: kind.name, defaultLevel: "coaches" },
+          { id: kind.id, name: kind.name, defaultLevel: "carers" },
           as(admin, actor),
         ),
       );
@@ -403,7 +403,7 @@ describe("an AI and the kinds", () => {
           await refusal(
             invoke(
               "note.kinds.save",
-              { name: unique("Tight"), lowestLevel: "coaches", defaultLevel: "coaches" },
+              { name: unique("Tight"), lowestLevel: "carers", defaultLevel: "carers" },
               as(admin, actor),
             ),
           )

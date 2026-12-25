@@ -73,7 +73,7 @@ Get one activity by id with its payload, author and linked records. Deleted acti
 | `hasFullBody` | boolean |   |   |   |
 | `threadKey` | string or null |   |   |   |
 | `conversationId` | string or null |   |   |   |
-| `level` | `"coaches"`, `"sensitive"` |   |   |   |
+| `level` | `"carers"`, `"sensitive"` |   |   |   |
 | `locked` | boolean |   |   |   |
 | `kind` | object |   |   |   |
 | `kind.id` | string | yes |   |   |
@@ -165,7 +165,7 @@ List live activities across all records (the Activity feed), newest first by def
 | `items[].hasFullBody` | boolean |   |   |   |
 | `items[].threadKey` | string or null |   |   |   |
 | `items[].conversationId` | string or null |   |   |   |
-| `items[].level` | `"coaches"`, `"sensitive"` |   |   |   |
+| `items[].level` | `"carers"`, `"sensitive"` |   |   |   |
 | `items[].locked` | boolean |   |   |   |
 | `items[].kind` | object |   |   |   |
 | `items[].kind.id` | string | yes |   |   |
@@ -232,7 +232,7 @@ A record's timeline: live activities linked to the record, newest first (by occu
 | `items[].hasFullBody` | boolean |   |   |   |
 | `items[].threadKey` | string or null |   |   |   |
 | `items[].conversationId` | string or null |   |   |   |
-| `items[].level` | `"coaches"`, `"sensitive"` |   |   |   |
+| `items[].level` | `"carers"`, `"sensitive"` |   |   |   |
 | `items[].locked` | boolean |   |   |   |
 | `items[].kind` | object |   |   |   |
 | `items[].kind.id` | string | yes |   |   |
@@ -292,7 +292,7 @@ No fields.
 | `hasFullBody` | boolean |   |   |   |
 | `threadKey` | string or null |   |   |   |
 | `conversationId` | string or null |   |   |   |
-| `level` | `"coaches"`, `"sensitive"` |   |   |   |
+| `level` | `"carers"`, `"sensitive"` |   |   |   |
 | `locked` | boolean |   |   |   |
 | `kind` | object |   |   |   |
 | `kind.id` | string | yes |   |   |
@@ -357,7 +357,7 @@ Propose a note on a record for the person to OK, instead of adding it straight a
 | `hasFullBody` | boolean |   |   |   |
 | `threadKey` | string or null |   |   |   |
 | `conversationId` | string or null |   |   |   |
-| `level` | `"coaches"`, `"sensitive"` |   |   |   |
+| `level` | `"carers"`, `"sensitive"` |   |   |   |
 | `locked` | boolean |   |   |   |
 | `kind` | object |   |   |   |
 | `kind.id` | string | yes |   |   |
@@ -418,7 +418,7 @@ Restore an activity from Trash, putting it back on its linked records' timelines
 | `hasFullBody` | boolean |   |   |   |
 | `threadKey` | string or null |   |   |   |
 | `conversationId` | string or null |   |   |   |
-| `level` | `"coaches"`, `"sensitive"` |   |   |   |
+| `level` | `"carers"`, `"sensitive"` |   |   |   |
 | `locked` | boolean |   |   |   |
 | `kind` | object |   |   |   |
 | `kind.id` | string | yes |   |   |
@@ -482,7 +482,7 @@ Mark a synced email or meeting private (only you see it: it leaves everyone else
 | `hasFullBody` | boolean |   |   |   |
 | `threadKey` | string or null |   |   |   |
 | `conversationId` | string or null |   |   |   |
-| `level` | `"coaches"`, `"sensitive"` |   |   |   |
+| `level` | `"carers"`, `"sensitive"` |   |   |   |
 | `locked` | boolean |   |   |   |
 | `kind` | object |   |   |   |
 | `kind.id` | string | yes |   |   |
@@ -523,7 +523,7 @@ Edit a note, email, call or meeting: subject, body, occurredAt, payload (validat
 | `links` | array of object |   | at least 1, at most 50 | Records whose timelines show this activity (people, organisations, tasks) |
 | `links[].object` | string | yes | max length 64, pattern `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9]*)?$` | Object type: person, organisation, task or an extension object (&lt;ext&gt;.&lt;object&gt;) |
 | `links[].id` | string | yes | min length 1, max length 64 | Record id, e.g. per_… |
-| `level` | `"staff"`, `"coaches"`, `"sensitive"` |   |   | Who may read the note: staff (every staff account, the default), coaches (its author, the staff who look after the one Person it is about, and managers) or sensitive (its author and the people the business named one by one; every opening is recorded). A note at coaches or sensitive is about exactly one Person. Notes only. |
+| `level` | `"staff"`, `"carers"`, `"sensitive"` |   |   | Who may read the note: staff (every staff account, the default), carers (its author, the staff who look after the one Person it is about, and managers) or sensitive (its author and the people the business named one by one; every opening is recorded). A note at carers or sensitive is about exactly one Person. Notes only. |
 | `kindId` | string (starts_with) |   | max length 64, pattern `^nkd_.*` | The kind of note (note.kinds.list). Default: Note |
 | `sections` | array of object |   | at most 12 | A note from its kind's template: each section's key and text. The body is made from them; give one or the other. A kind with a required section takes its sections. |
 | `sections[].key` | string | yes | min length 1, max length 40 | The template section's key |
@@ -555,7 +555,7 @@ Edit a note, email, call or meeting: subject, body, occurredAt, payload (validat
 | `hasFullBody` | boolean |   |   |   |
 | `threadKey` | string or null |   |   |   |
 | `conversationId` | string or null |   |   |   |
-| `level` | `"coaches"`, `"sensitive"` |   |   |   |
+| `level` | `"carers"`, `"sensitive"` |   |   |   |
 | `locked` | boolean |   |   |   |
 | `kind` | object |   |   |   |
 | `kind.id` | string | yes |   |   |

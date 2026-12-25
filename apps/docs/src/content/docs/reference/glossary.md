@@ -472,7 +472,7 @@ _Avoid_: tag (that is a record's), note kind, label
 ### Note level
 
 Who may read a note (stage 56, ADR 0830): `staff` (every staff account, the default and every
-note before stage 56), `coaches` (its author, the staff who look after its one Person, admins and
+note before stage 56), `carers` (its author, the staff who look after its one Person, admins and
 holders of `notes:clients`) or `sensitive` (its author, admins and holders of `notes:sensitive`;
 listed locked, each opening with `note.open` audited). Levels 2 and 3 are in no `rec_*` view, no
 search, embedding or summary, and no AI actor reads them with any grant. Only a note has one.
@@ -503,7 +503,7 @@ lists shared notes and their files)
 
 ### Looks after
 
-A staff account that looks after a Person (stage 56, ADR 0831): it reads their `coaches` notes
+A staff account that looks after a Person (stage 56, ADR 0831): it reads their `carers` notes
 while the row is live. Set on the Person's page with `carer.set` by a person with `people:link`,
 never worked out from bookings; ended with `carer.end`, effective on the next read.
 _Avoid_: assigned, owner (a record's owner field), coach (the fixed role)
@@ -3508,7 +3508,7 @@ acceptance or a paper form counts for them, never their own, and the database re
 A minor's own request, from the agreement step, that whoever is linked to them agrees to what is due
 (`me.agreements.ask`). The host emails every linked parent or guardian and tells the minor once,
 when none of it is due any more. It agrees to nothing and holds no place. With nobody linked they
-ask the business to link one (`me.agreements.askGym`).
+ask the business to link one (`me.agreements.askBusiness`).
 _Avoid_: invitation, request for consent
 
 ### Words for a parent

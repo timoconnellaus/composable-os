@@ -113,7 +113,7 @@ describe("default closed (criterion 1)", () => {
       "me.agreements.accept",
       // ADR 1900: a child asks a parent, or the gym, and sees whether they were asked.
       "me.agreements.ask",
-      "me.agreements.askGym",
+      "me.agreements.askBusiness",
       "me.agreements.asked",
       "me.agreements.due",
       "me.agreements.get",
@@ -565,8 +565,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "me.agreements.accept",
       // ADR 1900: the host reads the caller's guardians and queues its own email to them.
       "me.agreements.ask",
+      "me.agreements.askBusiness",
       "me.agreements.asked",
-      "me.agreements.askGym",
       "me.agreements.due",
       "me.agreements.get",
       "me.agreements.list",

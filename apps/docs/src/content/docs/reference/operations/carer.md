@@ -8,7 +8,7 @@ editUrl: false
 
 ## carer.end
 
-End a looks-after row (carer.list gives its id): from the next read the account no longer reads the person's notes kept to their coaches, except the ones it wrote. The row is kept, ended, with who ended it. Only a person on the staff with people:link can do this. Audited.
+End a looks-after row (carer.list gives its id): from the next read the account no longer reads the person's notes kept to the staff who do, except the ones it wrote. The row is kept, ended, with who ended it. Only a person on the staff with people:link can do this. Audited.
 
 |  |  |
 | --- | --- |
@@ -40,7 +40,7 @@ End a looks-after row (carer.list gives its id): from the next read the account 
 
 ## carer.list
 
-Who looks after a person (their coaches): the staff accounts that read the person's notes kept to their coaches, with who set each and when, live ones first, and (with ended) the rows that have ended. Read-only.
+Who looks after a person: the staff accounts that read the person's notes kept to those who look after them, with who set each and when, live ones first, and (with ended) the rows that have ended. Read-only.
 
 |  |  |
 | --- | --- |
@@ -72,7 +72,7 @@ Who looks after a person (their coaches): the staff accounts that read the perso
 
 ## carer.set
 
-Say that a staff account looks after a person (their coach): from then on it reads the person's notes kept to their coaches, and stops when the row is ended with carer.end. Choose it on the person's page; it is never worked out from bookings. Refused when the account already looks after them. Only a person on the staff with people:link can do this: never the assistant, an MCP client or code. Audited.
+Say that a staff account looks after a person (their coach): from then on it reads the person's notes kept to the staff who do, and stops when the row is ended with carer.end. Choose it on the person's page; it is never worked out from bookings. Refused when the account already looks after them. Only a person on the staff with people:link can do this: never the assistant, an MCP client or code. Audited.
 
 |  |  |
 | --- | --- |

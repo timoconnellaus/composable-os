@@ -2,7 +2,7 @@
 //
 //   me.agreements.asked     whom they can ask, and what they asked already
 //   me.agreements.ask       emails every parent or guardian linked to them
-//   me.agreements.askGym    nobody is linked: tells the staff who may link one
+//   me.agreements.askBusiness    nobody is linked: tells the staff who may link one
 //
 // For a signed-in customer about themselves only. No input names a guardian or an address, nobody
 // is given a guardian's address, and asking agrees to nothing: a guardian still agrees through
@@ -27,6 +27,7 @@ import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import type { CustomerPrincipal } from "../principals.ts";
+import { inProductWords } from "../product.ts";
 
 function customerOf(ctx: HandlerContext): CustomerPrincipal {
   if (ctx.principal.kind !== "customer") {
@@ -61,7 +62,7 @@ const askedOut = z.object({
     })
     .nullable()
     .describe("Your open ask, until someone has agreed to all of it"),
-  gymAskedAt: z
+  businessAskedAt: z
     .string()
     .nullable()
     .describe("When you last asked the business to link a parent or guardian, while nobody is"),
@@ -72,7 +73,7 @@ const askedOut = z.object({
 });
 type Asked = z.infer<typeof askedOut>;
 
-const openAsk = (ctx: HandlerContext, personId: string, kind: "guardian" | "gym") =>
+const openAsk = (ctx: HandlerContext, personId: string, kind: "guardian" | "business") =>
   ctx.db
     .selectFrom("core_agreement_ask")
     .selectAll()
@@ -136,12 +137,12 @@ async function askedPeople(ctx: HandlerContext, askId: string) {
 async function askedState(ctx: HandlerContext, personId: string): Promise<Asked> {
   const needsGuardian = isMinor(await personFacts(ctx.db, personId));
   if (!needsGuardian) {
-    return { needsGuardian, guardians: [], ask: null, gymAskedAt: null, agreed: null };
+    return { needsGuardian, guardians: [], ask: null, businessAskedAt: null, agreed: null };
   }
-  const [guardians, ask, gym, agreed] = await Promise.all([
+  const [guardians, ask, business, agreed] = await Promise.all([
     guardiansToAsk(ctx.db, personId),
     openAsk(ctx, personId, "guardian"),
-    openAsk(ctx, personId, "gym"),
+    openAsk(ctx, personId, "business"),
     lastAgreed(ctx, personId),
   ]);
   const people = ask ? (await askedPeople(ctx, ask.id)).asked : new Set<string>();
@@ -164,7 +165,8 @@ async function askedState(ctx: HandlerContext, personId: string): Promise<Asked>
           askAgainFrom: askAgainFrom(ask),
         }
       : null,
-    gymAskedAt: gym && !guardians.length ? (gym.again_at ?? gym.asked_at) : null,
+    businessAskedAt:
+      business && !guardians.length ? (business.again_at ?? business.asked_at) : null,
     agreed: ask ? null : agreed,
   };
 }
@@ -311,9 +313,9 @@ export const meAgreementsAsk = defineOperation({
   },
 });
 
-export const meAgreementsAskGym = defineOperation({
+export const meAgreementsAskBusiness = defineOperation({
   ...mine,
-  name: "me.agreements.askGym",
+  name: "me.agreements.askBusiness",
   description:
     "As a signed-in customer a parent or guardian agrees for, with nobody linked to you: tell " +
     "the staff who can link one. Again at most once a day; a repeat sooner tells nobody.",
@@ -332,7 +334,7 @@ export const meAgreementsAskGym = defineOperation({
         rule: "agreement_guardian_linked",
       });
     }
-    const open = await openAsk(ctx, me, "gym");
+    const open = await openAsk(ctx, me, "business");
     if (open && ctx.now < later(new Date(open.again_at ?? open.asked_at), ASK_DAILY_MS)) {
       return state;
     }
@@ -344,7 +346,7 @@ export const meAgreementsAskGym = defineOperation({
             .set({ again_at: ctx.now })
             .where("id", "=", open.id)
         : sql`INSERT INTO core_agreement_ask (id, person_id, kind, asked_at, checked_at)
-            VALUES (${askId}, ${me}, 'gym', ${ctx.now}, ${ctx.now})
+            VALUES (${askId}, ${me}, 'business', ${ctx.now}, ${ctx.now})
             ON CONFLICT DO NOTHING`.compile(ctx.db),
     );
     const { rows: staff } = await sql<{ id: string }>`SELECT id FROM core_user
@@ -362,10 +364,11 @@ export const meAgreementsAskGym = defineOperation({
         {
           to: staff.map((s) => ({ userId: s.id })),
           type: "system.message",
-          title: `${person?.display_name ?? "A member"} needs a parent or guardian linked`.slice(
-            0,
-            200,
-          ),
+          title:
+            `${person?.display_name ?? inProductWords("A {term:customer}")} needs a parent or guardian linked`.slice(
+              0,
+              200,
+            ),
           body: "A parent or guardian has to agree for them before they can book. Link one on their page, or record a signed paper form.",
           link: { kind: "record", object: "person", id: me },
           dedupeKey: `agreement-link:${me}:${ctx.now.slice(0, 10)}`,
@@ -375,12 +378,12 @@ export const meAgreementsAskGym = defineOperation({
       );
       ctx.write(...plan.statements);
     }
-    return { ...state, gymAskedAt: ctx.now };
+    return { ...state, businessAskedAt: ctx.now };
   },
 });
 
 export const agreementAskOperations = [
   meAgreementsAsked,
   meAgreementsAsk,
-  meAgreementsAskGym,
+  meAgreementsAskBusiness,
 ] as const;

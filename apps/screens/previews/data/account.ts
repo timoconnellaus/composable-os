@@ -737,7 +737,7 @@ export function agreementsHooks() {
         needsGuardian: false,
         guardians: [],
         ask: null,
-        gymAskedAt: null,
+        businessAskedAt: null,
         agreed: null,
       },
     }),

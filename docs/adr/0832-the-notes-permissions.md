@@ -57,3 +57,8 @@ approves it, and `approval.approve` applies it only for a person who holds `note
 themselves. It never sets or changes a kind's levels (`note_kind_level_person`), never retires one,
 and gains nothing else: it still reads no `coaches` or `sensitive` note, and moving a note to
 another kind is a person's act (`note_kind_person`), as changing its level is.
+
+## Amended 2026-12-25: the word is `carers`
+
+The level this ADR calls `coaches` is stored, sent and answered as `carers`
+([ADR 1940](1940-the-platforms-stored-words-name-no-industry.md)). The rule is the same.

@@ -135,7 +135,7 @@ export function AccountScreen({
   title?: string;
   account: Hooks;
   agreements: Pick<AgreementsHooks, "useDue" | "useMine" | "useAcceptance" | "useAccept"> &
-    Partial<Pick<AgreementsHooks, "useAsked" | "useAsk" | "useAskGym">>;
+    Partial<Pick<AgreementsHooks, "useAsked" | "useAsk" | "useAskBusiness">>;
   /** The packs' sections the app has (`usePackSections`); the host says which of them show. */
   sections?: readonly PackSection[];
   /** The app's own rows, after the sections. */

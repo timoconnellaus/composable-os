@@ -316,7 +316,7 @@ describe("the gym's phone app", () => {
         needsGuardian: !canAgree,
         guardians: canAgree ? [] : [{ name: "Hannah Okafor", reachable: true, asked: false }],
         ask: null,
-        gymAskedAt: null,
+        businessAskedAt: null,
         agreed: null,
         ...asked,
       };
@@ -352,9 +352,9 @@ describe("the gym's phone app", () => {
             };
             return { ...guardian };
           }) as never,
-          "me.agreements.askGym": (() => {
-            asks.push("gym");
-            guardian.gymAskedAt = new Date().toISOString();
+          "me.agreements.askBusiness": (() => {
+            asks.push("business");
+            guardian.businessAskedAt = new Date().toISOString();
             return { ...guardian };
           }) as never,
         }),
@@ -538,7 +538,7 @@ describe("the gym's phone app", () => {
       await toClass(host);
       says("Nobody is linked to your account yet.");
       await press("Ask the gym to link them");
-      expect(host.asks).toEqual(["gym"]);
+      expect(host.asks).toEqual(["business"]);
       says("We asked the gym");
       await press("Back to class");
       says("Book class");
