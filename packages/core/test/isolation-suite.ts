@@ -110,7 +110,11 @@ export function isolationSuite(how: string, call: CallFn): void {
     ] as const) {
       const people = [customer.principal.personId, customer.dependants[0] as string];
       for (const [i, personId] of people.entries()) {
-        await invoke("person.birthDate.set", { personId, birthDate: dates[i] as string }, context(admin));
+        await invoke(
+          "person.birthDate.set",
+          { personId, birthDate: dates[i] as string },
+          context(admin),
+        );
       }
     }
     b.secrets.push("1971-08-23", "2016-11-05");
