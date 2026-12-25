@@ -40,6 +40,7 @@ import {
   pastRules,
   planOffer,
   readClass,
+  readsOf,
   usedUp,
 } from "./rules.ts";
 
@@ -625,8 +626,9 @@ async function whoRefusal(ctx: Ctx, error: unknown, classId: string): Promise<Re
   if (needs) return { ...refuse(needs.reason, needs.message), needs: needs.needs };
   const details = detailsOf(error);
   if (details.rule === "state_staff_only") {
-    const klass = await readClass(ctx, "public.get", classId);
-    const types = await byIds(ctx, "public.list", CLASS_TYPE, [text(klass?.classType)]);
+    const reads = readsOf(ctx);
+    const klass = await readClass(ctx, reads.get, classId);
+    const types = await byIds(ctx, reads.list, CLASS_TYPE, [text(klass?.classType)]);
     return [...types.values()].some((type) => flag(type.askFirst))
       ? refuse("ask_first", "Ask for a place in this one. The {term:business} says yes or no.")
       : null;

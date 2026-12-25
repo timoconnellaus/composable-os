@@ -339,6 +339,27 @@ describe("with levels", () => {
     expect(await buy()).toBeTruthy();
   });
 
+  it("staff booking somebody with nothing that pays, or nothing left, are told why", async () => {
+    const open = await create("bookings.classtype", { name: "Open floor" });
+    const first = await klass(open);
+    const nobody = await person("Tomas", 40);
+    const told = await bookFor({ classId: first, personId: nobody });
+    expect(told).toMatchObject({ result: "refused", reason: "no_use" });
+    expect(told.message).toBeTruthy();
+    const one = await create("memberships.passtype", {
+      title: "One class",
+      price: 10,
+      uses: 1,
+      validDays: 30,
+      status: "on_sale",
+    });
+    await give(nobody, one);
+    expect(await bookFor({ classId: first, personId: nobody })).toMatchObject({ result: "booked" });
+    const second = await bookFor({ classId: await klass(open), personId: nobody });
+    expect(second).toMatchObject({ result: "refused" });
+    expect(second.message).toBeTruthy();
+  });
+
   it("a class staff answer for: nobody books it, they ask, and yes books them", async () => {
     const [mia, finn] = [await member("mia"), await member("finn")];
     const id = await klass(invited);

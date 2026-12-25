@@ -79,6 +79,8 @@ opening and closing times for asking; an alert to staff's phones when someone as
   own induction (ADR 2173).
 - **Turning the Levels pack off opens nothing.** What needed a level still does, because its records are
   still there. Staff take the need off the class.
+- **Only a member's own refusal names the plans.** Staff read why nothing pays: Bookings reads no plans or
+  passes for staff.
 
 ## Status
 

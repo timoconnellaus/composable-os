@@ -125,6 +125,15 @@ function limitSentence(passed: LimitPassed, told: Told, next: boolean): string {
 const opensSentence = (at: string, zone: string | null) => `Booking opens ${moment(at, zone)}.`;
 const closedSentence = (at: string, zone: string | null) => `Booking closed ${moment(at, zone)}.`;
 
+/**
+ * How the caller reads records: the public's reading is for customers and visitors only, and a
+ * refusal is worded for staff too.
+ */
+export const readsOf = (ctx: Ctx) =>
+  ctx.caller?.kind === "staff"
+    ? ({ get: "record.get", list: "record.list" } as const)
+    : ({ get: "public.get", list: "public.list" } as const);
+
 /** A class as the caller may read it; null when it is not theirs to read. */
 export async function readClass(
   ctx: Ctx,
@@ -284,7 +293,8 @@ export async function plansFor(
       limit: 100,
     }));
   } catch (error) {
-    // A product without Memberships has no plans to offer.
+    // A product without Memberships has no plans to offer, and Bookings reads none for staff: the
+    // refusal says why, without naming them.
     if (error instanceof OpsCallError && error.code !== "internal") return [];
     throw error;
   }
@@ -343,7 +353,7 @@ export async function notOpen(
   opensAt: string,
   person: string | undefined,
 ): Promise<MemberRefusal> {
-  const klass = await readClass(ctx, "public.get", classId);
+  const klass = await readClass(ctx, readsOf(ctx).get, classId);
   const zone = typeof klass?.timezone === "string" ? klass.timezone : null;
   const said = opensSentence(opensAt, zone);
   const entry = (await entriesOf(ctx, [classId], { person })).get(classId);
@@ -381,7 +391,7 @@ export async function usedUp(
     };
   }
   const said = `${your} plan covers ${uses} a ${per}. ${you} used ${uses === 1 ? "it" : "them"}.`;
-  const more = (await plansFor(ctx, await readClass(ctx, "public.get", classId)))
+  const more = (await plansFor(ctx, await readClass(ctx, readsOf(ctx).get, classId)))
     .filter((p) => p.uses === null || (p.per === per && p.uses > uses))
     .sort((a, b) => (a.uses ?? Number.POSITIVE_INFINITY) - (b.uses ?? Number.POSITIVE_INFINITY));
   const next = more[0];

@@ -14,7 +14,7 @@ import {
   OpsCallError,
   z,
 } from "@composable-os/sdk";
-import { plansFor, readClass } from "./rules.ts";
+import { plansFor, readClass, readsOf } from "./rules.ts";
 
 type Ctx = ExtensionContext;
 
@@ -233,7 +233,7 @@ export async function notCovered(
   classId: string,
   details: Record<string, unknown>,
 ): Promise<{ message: string; offers: Covering[] } | null> {
-  const klass = await readClass(ctx, "public.get", classId);
+  const klass = await readClass(ctx, readsOf(ctx).get, classId);
   if (!klass) return null;
   const [plans, passes] = await Promise.all([
     plansFor(ctx, klass),
