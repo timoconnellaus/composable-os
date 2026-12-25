@@ -46,6 +46,12 @@ export const setup = [
     key: "content:category:news",
     record: { object: "content.category", values: { name: "News" } },
   },
+  // Bookings: a member is not booked into two classes at the same time (stage 153, ADR 2131). New
+  // gyms only: one already running keeps what it had, and changes it in Class settings.
+  {
+    key: "bookings:settings:overlap",
+    settings: { pack: "bookings", values: { overlapAllowed: false } },
+  },
   // Pipelines (stage 103, ADR 1370 as amended 2026-12-22): what a gym's boards start from. Each
   // is an ordinary record the gym changes or removes in Pipeline settings; none is made again.
   // What moves a card by itself, in a gym's words, and the signals of Bookings and Memberships

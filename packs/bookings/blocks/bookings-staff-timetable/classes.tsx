@@ -4,7 +4,7 @@
 // a class and a new class each open in the panel beside the page, which narrows to make room (a
 // sheet on a phone). One row per time with its days as buttons: a class at 6 am and 6 pm is two
 // rows. Every field says whether it is required or optional.
-import type { BookingsHooks, StreamsView } from "@composable-os/pack-bookings/client";
+import type { BookingsHooks, Clash, StreamsView } from "@composable-os/pack-bookings/client";
 import {
   clockLine,
   daysLine,
@@ -40,6 +40,7 @@ import {
   ZapIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { TwoAtOnce } from "../bookings-parts/staff-lines.tsx";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -621,7 +622,7 @@ function ClassPanel({
   taken: string[];
   today: string;
   /** Saved: what to say, and how it is put back where that leaves everything as it was. */
-  onDone: (message: string, undo?: () => Promise<void>) => void;
+  onDone: (message: string, undo?: () => Promise<void>, twice?: readonly Clash[]) => void;
   onClose: () => void;
 }) {
   const change = bookings.useChangeClass();
@@ -664,6 +665,8 @@ function ClassPanel({
     if (!ends && wrong) return;
     setProblem(null);
     let exact = !ends;
+    // Who the new times put in two classes at once: every booking is kept, and staff are told.
+    let twice: readonly Clash[] = [];
     try {
       if (!ends && renamed) {
         await change.mutateAsync({
@@ -692,6 +695,7 @@ function ClassPanel({
           return;
         }
         // A time ended or added, or a class cancelled, is not put back as it was: no Undo then.
+        twice = out.clashes;
         exact = !ends && !out.ended && !out.added.length && !out.cancelled.classes;
       }
       setAsk(null);
@@ -722,7 +726,11 @@ function ClassPanel({
         const out = await retime.mutateAsync(input);
         if (out.result === "confirm") await retime.mutateAsync({ ...input, confirm: out.classes });
       };
-      onDone(ends ? `${name.trim()} ended` : `${name.trim()} saved`, exact ? back : undefined);
+      onDone(
+        ends ? `${name.trim()} ended` : `${name.trim()} saved`,
+        exact ? back : undefined,
+        twice,
+      );
     } catch (error) {
       setAsk(null);
       setProblem(said(error, "The class was not saved. Try again."));
@@ -911,6 +919,7 @@ export function ClassesSetup({
   const read = bookings.useStreams();
   const [open, setOpen] = useState<Open>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [twice, setTwice] = useState<readonly Clash[]>([]);
   // A class's change that can be put back as it was, for a few seconds after it.
   const [undo, setUndo] = useState<{ words: string; run: () => Promise<void> } | null>(null);
   useEffect(() => {
@@ -922,8 +931,9 @@ export function ClassesSetup({
   if (read.error || !read.data) return <FieldError>We could not load the classes.</FieldError>;
   const { streams, unstreamed, rooms } = read.data;
   const classes = [...streams.flatMap((s) => s.classes), ...unstreamed];
-  const done = (said: string, back?: () => Promise<void>) => {
+  const done = (said: string, back?: () => Promise<void>, both: readonly Clash[] = []) => {
     setMessage(said);
+    setTwice(both);
     setUndo(back ? { words: said, run: back } : null);
     setOpen(null);
     void read.refetch?.();
@@ -931,6 +941,7 @@ export function ClassesSetup({
   };
   const begin = (next: Open) => {
     setMessage(null);
+    setTwice([]);
     setUndo(null);
     setOpen(next);
   };
@@ -938,6 +949,7 @@ export function ClassesSetup({
     if (!undo) return;
     const { run } = undo;
     setUndo(null);
+    setTwice([]);
     try {
       await run();
       setMessage("Change undone");
@@ -1004,6 +1016,7 @@ export function ClassesSetup({
         </div>
       ) : (
         <div className="flex flex-col gap-6 px-4 py-4 sm:px-6">
+          <TwoAtOnce clashes={twice} onClose={() => setTwice([])} />
           {streams.map((stream) => (
             <section key={stream.id} aria-label={stream.name ?? "Stream"}>
               <div className="flex items-center gap-1 border-b pb-1">

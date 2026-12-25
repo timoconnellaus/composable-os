@@ -24,6 +24,7 @@ import type { BookingsHooks, TimetableClass } from "@composable-os/pack-bookings
 import {
   classTime,
   formatAmount,
+  opensLabel,
   placesLabel,
   refusalMessage,
 } from "@composable-os/pack-bookings/client";
@@ -105,14 +106,22 @@ export function DropIn({
               <strong>{klass.title ?? "Class"}</strong>
               <span>{classTime(klass)}</span>
               <span className="text-muted-foreground text-sm">
-                {[klass.staffMember?.name, klass.room?.name, placesLabel(klass.places)]
+                {[
+                  opensLabel(klass),
+                  klass.staffMember?.name,
+                  klass.room?.name,
+                  placesLabel(klass.places),
+                ]
                   .filter(Boolean)
                   .join(" · ")}
               </span>
             </div>
-            <Button variant="outline" onClick={() => setChosen(klass)}>
-              Pay for {klass.title ?? "this class"}
-            </Button>
+            {/* Nothing to pay for until it opens. */}
+            {opensLabel(klass) ? null : (
+              <Button variant="outline" className="max-md:h-11" onClick={() => setChosen(klass)}>
+                Pay for {klass.title ?? "this class"}
+              </Button>
+            )}
           </li>
         ))}
       </ul>

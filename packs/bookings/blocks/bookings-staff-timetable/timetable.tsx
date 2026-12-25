@@ -16,7 +16,7 @@
 // does it, as before), who came to a done class ("13 of 14 came"), the gym's closed weeks.
 import type { ScreenLinks } from "@composable-os/client";
 import { addDays, clockIn, formatDay, plural, say, todayIn, weekOf } from "@composable-os/client";
-import type { BookingsHooks } from "@composable-os/pack-bookings/client";
+import type { BookingsHooks, RulePassed } from "@composable-os/pack-bookings/client";
 import {
   classTime,
   ordinal,
@@ -26,7 +26,9 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useEffect, useState } from "react";
+import { BookAnyway } from "../bookings-parts/staff-lines.tsx";
 import { Button } from "../ui-button/button.tsx";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui-dialog/dialog.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -493,6 +495,12 @@ function WeekWithSheet({
   const [member, setMember] = useState<string | null>(null);
   const [moveTo, setMoveTo] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // The business's rules the last booking or move would pass, and how it goes on past them.
+  const [passing, setPassing] = useState<{
+    rules: RulePassed[];
+    action: string;
+    send: (reason: string | undefined) => void;
+  } | null>(null);
   const found = bookings.useFindPeople({ query });
   const refused = Boolean(list.error) && Boolean(onRefused);
   useEffect(() => {
@@ -512,9 +520,20 @@ function WeekWithSheet({
     setSheet(next);
   };
   // What the host said, then the list as it is now.
-  const done = async (answer: Promise<{ result: string; message?: string }>, said: string) => {
+  const done = async (
+    answer: Promise<{ result: string; message?: string; rules?: RulePassed[] }>,
+    said: string,
+    /** Sends it again past the rules the host named. */
+    again?: { action: string; send: (reason: string | undefined) => void },
+  ) => {
     try {
       const out = await answer;
+      if (out.result === "confirm" && again) {
+        setSheet({ dialog: null });
+        setPassing({ rules: out.rules ?? [], ...again });
+        return;
+      }
+      setPassing(null);
       setMessage("message" in out && out.message ? out.message : said);
       setSheet({ dialog: null });
     } catch {
@@ -522,6 +541,24 @@ function WeekWithSheet({
     }
     await list.refetch?.();
   };
+  const moveBooking = (b: Booking, toClassId: string, anyway?: { reason?: string | undefined }) =>
+    void done(
+      move.mutateAsync({ bookingId: b.id, toClassId, ...(anyway ? { anyway } : {}) }),
+      `${nameOf(b)} is moved.`,
+      {
+        action: t("gym.bookings.moveAnyway"),
+        send: (reason) => moveBooking(b, toClassId, { reason }),
+      },
+    );
+  const addToWaitlist = (personId: string, anyway?: { reason?: string | undefined }) =>
+    void done(
+      bookFor.mutateAsync({ classId, personId, waitlist: true, ...(anyway ? { anyway } : {}) }),
+      "On the waitlist.",
+      {
+        action: t("gym.bookings.bookAnyway"),
+        send: (reason) => addToWaitlist(personId, { reason }),
+      },
+    );
   const busy = cancelFor.isPending || move.isPending || bookFor.isPending || cancelClass.isPending;
   const others = classesThisWeek.filter(
     // Whether it has a place is the host's: a move to a full class is refused, and said so.
@@ -537,18 +574,8 @@ function WeekWithSheet({
       ...(onDesk ? { bookSomeoneIn: onDesk } : {}),
       cancelPlace: (b) =>
         void done(cancelFor.mutateAsync({ bookingId: b.id }), `${nameOf(b)}'s place is cancelled.`),
-      move: (b) =>
-        moveTo &&
-        void done(
-          move.mutateAsync({ bookingId: b.id, toClassId: moveTo }),
-          `${nameOf(b)} is moved.`,
-        ),
-      book: () =>
-        member &&
-        void done(
-          bookFor.mutateAsync({ classId, personId: member, waitlist: true }),
-          "On the waitlist.",
-        ),
+      move: (b) => moveTo && moveBooking(b, moveTo),
+      book: () => member && addToWaitlist(member),
       cancelClass: () =>
         void done(
           cancelClass.mutateAsync({ classId, reason: reason.trim() }),
@@ -593,6 +620,22 @@ function WeekWithSheet({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+      ) : null}
+      {passing ? (
+        <Dialog open onOpenChange={(open) => (open ? undefined : setPassing(null))}>
+          <DialogContent aria-describedby={undefined}>
+            <DialogHeader>
+              <DialogTitle>{`${passing.action}?`}</DialogTitle>
+            </DialogHeader>
+            <BookAnyway
+              rules={passing.rules}
+              action={passing.action}
+              busy={busy}
+              onAnyway={passing.send}
+              onBack={() => setPassing(null)}
+            />
+          </DialogContent>
+        </Dialog>
       ) : null}
       {/* Not designed yet: the host's answer (the design's undo toast waits for an undo). */}
       {message ? (

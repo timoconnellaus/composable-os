@@ -1,11 +1,13 @@
 // The front desk, for staff (stage 31a): one day's classes, and booking someone into one, a
-// member on file or a walk-in. Staff are not bound by the booking windows or by "booked by staff
-// only"; a class that was cancelled or is over, the places, one booking per person per class,
+// member on file or a walk-in. Staff are not bound by the booking windows and limits or by "booked
+// by staff only": the host says which of the business's rules a booking passes, and staff go on
+// with "Book anyway". A class that was cancelled or is over, the places, one booking per person per class,
 // what a booking spends and whether a walk-in is already on file are the host's, and this shows
 // its answers.
-import type { BookForResult, BookingsHooks } from "@composable-os/pack-bookings/client";
+import type { BookForResult, BookingsHooks, RulePassed } from "@composable-os/pack-bookings/client";
 import { classTime, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
 import { useState } from "react";
+import { BookAnyway } from "../bookings-parts/staff-lines.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
@@ -69,13 +71,20 @@ export function Desk({
   const [matches, setMatches] = useState<
     NonNullable<Extract<BookForResult, { result: "refused" }>["people"]>
   >([]);
+  // The rules the last press would pass: shown by the button until staff go on, or change it.
+  const [passing, setPassing] = useState<{ rules: RulePassed[]; chosen: string } | null>(null);
   const found = bookings.useFindPeople({ query });
   if (day.isPending) return <p aria-busy="true">Loading the day…</p>;
   if (day.error || !day.data) return <FieldError>We could not load the day.</FieldError>;
   // Only a scheduled class can be booked; the host refuses the others anyway.
   const open = day.data.classes.filter((klass) => klass.state === "scheduled");
-  const submit = async (confirmNew = false, chosen = personId) => {
+  const submit = async (
+    confirmNew = false,
+    chosen = personId,
+    anyway?: { reason?: string | undefined },
+  ) => {
     setMessage(null);
+    setPassing(null);
     try {
       const done = await bookFor.mutateAsync({
         classId,
@@ -83,7 +92,13 @@ export function Desk({
           ? { personId: chosen }
           : { newPerson: { givenName, ...(familyName ? { familyName } : {}) }, confirmNew }),
         paidAtDesk,
+        ...(anyway ? { anyway } : {}),
       });
+      if (done.result === "confirm") {
+        // Only someone on file has bookings and a plan for a rule to count.
+        if (chosen) setPassing({ rules: done.rules, chosen });
+        return;
+      }
       if (done.result === "booked") {
         setMessage("Booked in.");
         setMatches([]);
@@ -129,7 +144,13 @@ export function Desk({
       >
         <Field need="required" missing="Choose a class" className="gap-3">
           <FieldLabel htmlFor="desk-class">Class</FieldLabel>
-          <Select value={classId} onValueChange={setClassId}>
+          <Select
+            value={classId}
+            onValueChange={(id) => {
+              setClassId(id);
+              setPassing(null);
+            }}
+          >
             <SelectTrigger id="desk-class">
               <SelectValue placeholder="Choose a class" />
             </SelectTrigger>
@@ -150,6 +171,7 @@ export function Desk({
             onChange={(event) => {
               setQuery(event.target.value);
               setPersonId(null);
+              setPassing(null);
             }}
           />
         </Field>
@@ -158,7 +180,10 @@ export function Desk({
             className="gap-1"
             aria-label="People on file"
             value={personId ?? ""}
-            onValueChange={setPersonId}
+            onValueChange={(id) => {
+              setPersonId(id);
+              setPassing(null);
+            }}
           >
             {found.data.people.map((person) => (
               <Field key={person.id} orientation="horizontal" className="min-h-11">
@@ -206,9 +231,18 @@ export function Desk({
           </FieldLabel>
         </Field>
         {/* 44 high on a phone (U10): the desk books people in standing up. */}
-        <Button type="submit" className="max-md:h-11" disabled={bookFor.isPending}>
-          {personId ? "Book them in" : "Book walk-in"}
-        </Button>
+        {passing ? (
+          <BookAnyway
+            rules={passing.rules}
+            busy={bookFor.isPending}
+            onAnyway={(reason) => submit(false, passing.chosen, { reason })}
+            onBack={() => setPassing(null)}
+          />
+        ) : (
+          <Button type="submit" className="max-md:h-11" disabled={bookFor.isPending}>
+            {personId ? "Book them in" : "Book walk-in"}
+          </Button>
+        )}
         {message ? <p role="status">{message}</p> : null}
         {matches.length ? (
           <section className="grid gap-2" aria-label="Already on file">

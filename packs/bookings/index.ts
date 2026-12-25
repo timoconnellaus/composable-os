@@ -2317,6 +2317,38 @@ export default defineExtension({
       onToday: { lead: true, order: 10 },
       opens: ["day"],
     },
+    // Class settings (stage 153, ADR 2132): every setting of this pack as sentences, in Settings in
+    // place of the host's list of them, for whoever sets the classes up and may change settings.
+    settings: {
+      label: "Class settings",
+      block: "bookings-settings",
+      export: "ClassSettings",
+      width: "standard",
+      onSettings: true,
+      writes: ["bookings.classtype"],
+    },
+    // A class type's own rules, on its page: only what differs from Class settings.
+    classTypeRules: {
+      label: "Its own rules",
+      block: "bookings-settings",
+      export: "ClassTypeRules",
+      width: "narrow",
+      writes: ["bookings.classtype"],
+      record: {
+        object: "bookings.classtype",
+        as: "classTypeId",
+        tab: "overview",
+        covers: [
+          "opensDays",
+          "opensMinute",
+          "closesMinutes",
+          "lateMinutes",
+          "promotionMinutes",
+          "reminderMinutes",
+          "dropInPrice",
+        ],
+      },
+    },
   },
   // Today's classes on a screen on the wall (stage 83 step 5; decision 17): from the booking
   // system's loaded timetable, about no one person, so the TV's remote may choose it.

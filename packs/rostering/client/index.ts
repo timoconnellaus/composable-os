@@ -23,6 +23,7 @@ import {
   addDays,
   type ClientHolding,
   dateIn,
+  type ExtensionSettings,
   forgetAfter,
   formatClock,
   formatClockValue,
@@ -30,6 +31,7 @@ import {
   formatMinutes,
   type PackClient,
   packHooks,
+  type SettingValue,
   say,
   type UseMutation,
   type UseQuery,
@@ -96,29 +98,7 @@ type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   output: z.output<T["output"]>;
 };
 
-/** A setting's value as core's extensionSettings answers it. */
-export type SettingValue = string | number | boolean | null;
-
-/** An extension's settings as core's extensionSettings.list and update answer them. */
-export interface ExtensionSettings {
-  extension: string;
-  label: string;
-  settings: Record<
-    string,
-    {
-      type: "text" | "number" | "boolean" | "select";
-      label: string;
-      description: string | null;
-      required: boolean;
-      default: SettingValue;
-      min: number | null;
-      max: number | null;
-      options: { value: string; label: string }[] | null;
-    }
-  >;
-  values: Record<string, SettingValue>;
-  updatedAt: string | null;
-}
+export type { ExtensionSettings, SettingValue };
 
 /** A record as core's record.list answers it. */
 export interface ListedRecord {

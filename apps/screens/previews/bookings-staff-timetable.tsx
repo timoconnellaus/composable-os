@@ -62,12 +62,14 @@ const bookings = createBookingsHooks(
             added: [],
             moved: { classes: 1, bookings: 6 },
             cancelled: { classes: 0, bookings: 0 },
+            clashes: [],
           }
         : {
             result: "confirm",
             classes: 1,
             moved: { classes: 1, bookings: 6 },
             cancelled: { classes: 0, bookings: 0 },
+            clashes: [],
           },
     // People are booked: it asks first, and is done once told the count.
     "x.bookings.classTimes": (input) =>
@@ -79,12 +81,14 @@ const bookings = createBookingsHooks(
             added: [],
             moved: { classes: 3, bookings: 9 },
             cancelled: { classes: 1, bookings: 2 },
+            clashes: [],
           }
         : {
             result: "confirm",
             classes: 4,
             moved: { classes: 3, bookings: 9 },
             cancelled: { classes: 1, bookings: 2 },
+            clashes: [],
           },
   }),
 );

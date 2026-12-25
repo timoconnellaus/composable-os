@@ -93,6 +93,14 @@ function limitSentence(passed: LimitPassed, told: Told, next: boolean): string {
   const [who, are] = told === "you" ? ["You", "You're"] : ["They", "They're"];
   const other = passed.other?.title ?? null;
   const full = (said: string) => (next ? `${said} Cancel one to book this.` : said);
+  // Refused at the last moment with no numbers read: said without them.
+  if (!passed.count && (passed.rule === "in_day" || passed.rule === "at_once")) {
+    return full(
+      passed.rule === "in_day"
+        ? `${who} have the most classes booked in a day.`
+        : `${who} have the most classes booked at once.`,
+    );
+  }
   switch (passed.rule) {
     case "overlap":
       return other ? `${are} in ${other} at the same time.` : `${are} in a class at the same time.`;
@@ -212,7 +220,7 @@ export function limitRefusal(details: Record<string, unknown>, told: Told): Memb
   const passed: LimitPassed = {
     rule,
     most: Number(details.most ?? 1),
-    count: Number(details.count ?? 1),
+    count: Number(details.count ?? 0),
     other: details.other as LimitPassed["other"],
   };
   return { reason: LIMIT_CODES[rule], message: limitSentence(passed, told, true) };

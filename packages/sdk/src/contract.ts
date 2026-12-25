@@ -2006,6 +2006,12 @@ export interface ScreenSpec {
    */
   onToday?: TodayPartSuggestion;
   /**
+   * The screen is the pack's own settings page (ADR 2132): the pack's part of Settings shows it to
+   * whoever may change the pack's settings, in place of the list of every setting the host draws.
+   * It covers all of them. One of a pack's screens at most.
+   */
+  onSettings?: boolean;
+  /**
    * The tools that decide who may open the screen: this pack's own, every one of which the viewer
    * must be able to call. Name those that decide (the screen's main read and the write its main
    * action makes), not every tool it calls: the host refuses the rest, and the block shows its own
@@ -2052,6 +2058,11 @@ export interface ScreenSpec {
      * the record for.
      */
     order?: number;
+    /**
+     * Fields of the object (one of this pack's) the screen shows and changes itself (ADR 2132):
+     * the page's Details leaves them out for whoever is given the screen, so each is in one place.
+     */
+    covers?: readonly string[];
   };
   /**
    * The screen is the page of this object's records (ADR 1260): a link to one of them, from
