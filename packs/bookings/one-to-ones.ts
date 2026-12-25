@@ -15,6 +15,7 @@ import {
   OpsCallError,
   z,
 } from "@composable-os/sdk";
+import { gearIn, gearValues } from "./gear-said.ts";
 import { byIds, detailsOf, familyOf, flag, num, personRuleOf, text } from "./tools.ts";
 
 export const APPOINTMENT = "bookings.appointment";
@@ -307,10 +308,13 @@ export const refused = z.object({
       ...AGE_RULES,
       "on_hold",
       "limited",
+      "gear",
       "other",
     ])
     .describe(
-      "taken: someone else has that time now; `times` are what is left that day. nobody_free: " +
+      "gear: it needs something they have not said how they have (see whatToBring): ask again " +
+        "with gear. " +
+        "taken: someone else has that time now; `times` are what is left that day. nobody_free: " +
         "nobody who gives it is free then. not_open, closed: outside when it may be booked. " +
         "nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs " +
         "something else now. too_late: past when it is free to cancel or move, or started. " +
@@ -410,6 +414,7 @@ export function refusalOf(error: unknown, what: "book" | "move" | "cancel" | "ma
       { code, detail: reason },
     );
   }
+  if (code === "gear") return no("gear", error.message, { code });
   if (code === "state_final" || (!code && error.code === "conflict")) {
     return no("changed", "It has changed since you opened it. Go back and look again.", { code });
   }
@@ -661,6 +666,7 @@ export const bookOneToOne = defineTool({
       .min(0)
       .optional()
       .describe("With payThere: what they were told it costs; refused when it has changed"),
+    gear: gearIn,
   }),
   output: z.union([booked, refused]),
   risk: "write",
@@ -711,6 +717,7 @@ export const bookOneToOne = defineTool({
               staffMember: staffMemberId,
               startsAt: starts,
               endsAt: ends,
+              ...gearValues(input.gear),
               ...(input.payThere
                 ? { owes: true, amount }
                 : input.holderId

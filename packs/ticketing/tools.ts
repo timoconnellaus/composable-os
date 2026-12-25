@@ -2,7 +2,15 @@
 // the host only through ctx.ops. None of them holds a rule: prices, the sale window, the most per
 // order, places, who may see a ticket and that a ticket is used once are all the host's. A tool
 // asks, and reports what the host answered.
-import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
+import {
+  defineTool,
+  type ExtensionContext,
+  knowWords,
+  OpsCallError,
+  type SaidNumber,
+  statedInDocument,
+  z,
+} from "@composable-os/sdk";
 
 export const EVENT = "ticketing.event";
 export const TICKET_TYPE = "ticketing.tickettype";
@@ -58,6 +66,18 @@ const timeZone = z
       "in this zone. Null only for an event made before events had one.",
   );
 
+const know = z
+  .array(z.string())
+  .describe("Good to know before it, each a line as people read it (Bring water and a towel)");
+
+/** Events' "Good to know" lines as people read them, the business's own numbers put in. */
+async function goodToKnow(ctx: ExtensionContext, values: readonly unknown[]): Promise<string[][]> {
+  const { numbers } = values.some((v) => statedInDocument(v).length)
+    ? await ctx.ops.call<{ numbers: SaidNumber[] }>("wording.numbers", {})
+    : { numbers: [] };
+  return values.map((v) => knowWords([v], numbers));
+}
+
 export const eventsOnSale = defineTool({
   description:
     "The events on sale now, soonest first, each with its ticket types (name, price and its " +
@@ -80,6 +100,7 @@ export const eventsOnSale = defineTool({
         venue: z.string().nullable(),
         description: z.string().nullable(),
         image: z.string().nullable(),
+        know,
         availability,
         ticketTypes: z.array(
           z.object({
@@ -117,8 +138,12 @@ export const eventsOnSale = defineTool({
       );
       return available === undefined ? { status } : { status, available };
     };
+    const lines = await goodToKnow(
+      ctx,
+      events.items.map((e) => e.values.goodToKnow),
+    );
     const out = [];
-    for (const event of events.items) {
+    for (const [i, event] of events.items.entries()) {
       // The event's ticket types and its own places, asked together.
       const [types, eventPlaces] = await Promise.all([
         ctx.ops.call<HostPage>("public.list", {
@@ -138,6 +163,7 @@ export const eventsOnSale = defineTool({
         venue: text(v.venue),
         description: text(v.description),
         image: text(v.image),
+        know: lines[i] ?? [],
         availability: eventPlaces,
         ticketTypes: await Promise.all(
           types.items.map(async (type) => ({
@@ -319,6 +345,7 @@ export const myTickets = defineTool({
           .nullable()
           .describe("The event's state now: draft, on_sale, ended or cancelled"),
         ticketTypeName: z.string().nullable(),
+        know,
       }),
     ),
     nextCursor: z.string().nullable(),
@@ -362,6 +389,11 @@ export const myTickets = defineTool({
       pointed(EVENT, "event"),
       pointed(TICKET_TYPE, "tickettype"),
     ]);
+    const eventIds = [...events.keys()];
+    const lines = await goodToKnow(
+      ctx,
+      eventIds.map((eventId) => events.get(eventId)?.goodToKnow),
+    );
     return {
       items: page.items.map((ticket) => {
         const eventId = text(ticket.values.event);
@@ -381,6 +413,7 @@ export const myTickets = defineTool({
           venue: text(event.venue),
           eventStatus: text(event.status),
           ticketTypeName: text(type.name),
+          know: lines[eventIds.indexOf(eventId ?? "")] ?? [],
         };
       }),
       nextCursor: page.nextCursor ?? null,

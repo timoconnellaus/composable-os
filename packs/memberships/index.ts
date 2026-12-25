@@ -1098,6 +1098,8 @@ export default defineExtension({
         "whether a law asks for one, and how long, is for your lawyer. Shortening it never " +
         "shortens the period of someone who joined before.",
       default: 0,
+      // A paper states it as {cooling off time} (stage 179, ADR 2392).
+      says: { name: "cooling off time", as: "days" },
       min: 0,
       max: 30,
       personApproves: true,

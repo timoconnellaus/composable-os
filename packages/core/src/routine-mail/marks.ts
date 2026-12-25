@@ -85,7 +85,15 @@ export function normalForm(value: unknown): string {
       return JSON.stringify((emails as string[]).map((e) => e.trim().toLowerCase()).sort());
     }
   }
-  return JSON.stringify(value);
+  return JSON.stringify(asRead(value));
+}
+
+/** A document with its keys in the order the database gives them back: the shorter, then by name. */
+function asRead(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(asRead);
+  if (!value || typeof value !== "object") return value;
+  const keys = Object.keys(value).sort((a, b) => a.length - b.length || (a < b ? -1 : 1));
+  return Object.fromEntries(keys.map((k) => [k, asRead((value as Record<string, unknown>)[k])]));
 }
 
 export async function valueHash(value: unknown): Promise<string> {
@@ -412,7 +420,7 @@ export async function markStatements(
   return out;
 }
 
-/** The normal forms of the leaf values a person gave a tool, for `markStatements`' `given`. */
+/** The normal forms of the values a person gave a tool, for `markStatements`' `given`. */
 export function givenValues(input: unknown): Set<string> {
   const out = new Set<string>();
   const visit = (v: unknown, depth: number) => {
@@ -422,6 +430,8 @@ export function givenValues(input: unknown): Set<string> {
       if (form) out.add(form);
       for (const item of v) visit(item, depth + 1);
     } else if (v && typeof v === "object") {
+      // A whole document given as one value ("Good to know" lines) is written as it was given.
+      if (depth > 0) out.add(normalForm(v));
       for (const item of Object.values(v)) visit(item, depth + 1);
     } else {
       const form = normalForm(v);

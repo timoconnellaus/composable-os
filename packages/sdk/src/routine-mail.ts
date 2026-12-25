@@ -140,9 +140,10 @@ export type RoutineSlotSpec =
    * What the record's person should bring (ADR 2391), which the host words from its `bringOf`:
    * `gear`, only what they still need, never what they said they have; `know`, the "Good to know"
    * lines. Nothing to say, or `setting` (a true or false one of this extension) off: its optional
-   * part is left out.
+   * part is left out. `of` names, for `know` on an object with no `bringOf`, the relation to the
+   * record that has the lines (a ticket's `event`).
    */
-  | { bring: "gear" | "know"; setting?: string }
+  | { bring: "gear" | "know"; of?: string; setting?: string }
   /** One line per record of `object` whose `via` is this record (a buyer's tickets). */
   | {
       each: {
@@ -307,7 +308,9 @@ const slotSchema = z.union([
   z.object({ count: z.object({ max: z.number().int().min(1).max(1000) }).strict() }).strict(),
   z.object({ flag: z.literal(true) }).strict(),
   z.object({ business: z.literal(true) }).strict(),
-  z.object({ bring: z.enum(["gear", "know"]), setting: name.optional() }).strict(),
+  z
+    .object({ bring: z.enum(["gear", "know"]), of: name.optional(), setting: name.optional() })
+    .strict(),
   z
     .object({
       formLink: z
@@ -776,6 +779,7 @@ interface CheckManifest {
       customer?: { field: string } | undefined;
       intake?: { role: string; form?: string } | undefined;
       bringOf?: object | undefined;
+      bring?: { know?: string | undefined } | undefined;
     }
   >;
   settings: Record<string, { type: string; personApproves?: boolean | undefined }>;
@@ -921,7 +925,17 @@ export function routineMailIssues(manifest: CheckManifest): { path: string; mess
           );
         }
       } else if ("bring" in slot) {
-        if (!manifest.objects[about]?.bringOf) {
+        if (slot.of !== undefined) {
+          const fields = manifest.objects[about]?.fields ?? {};
+          const to = Object.hasOwn(fields, slot.of) ? fields[slot.of]?.to : undefined;
+          const own = to?.startsWith(`${manifest.id}.`) ? to.slice(manifest.id.length + 1) : "";
+          if (slot.bring !== "know" || !manifest.objects[own]?.bring?.know) {
+            contract(
+              `${at}.of`,
+              `"${slot.of}" must be a relation to one of this extension's objects with "Good to know" lines, for bring: "know"`,
+            );
+          }
+        } else if (!manifest.objects[about]?.bringOf) {
           contract(`${at}.bring`, `"${about}" keeps nothing to bring (bringOf)`);
         }
         if (slot.setting !== undefined && manifest.settings[slot.setting]?.type !== "boolean") {

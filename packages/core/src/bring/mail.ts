@@ -51,18 +51,19 @@ export async function bringSlot(
   object: string,
   record: Values,
   name: string,
-  part: "gear" | "know",
+  slot: { bring: "gear" | "know"; of?: string | undefined },
   fill: Fill,
 ): Promise<void> {
   fill.values[name] = null;
   const spec = getObject(object)?.bringOf;
-  if (!spec) return;
+  const paths = slot.of === undefined ? spec?.of : [slot.of];
+  if (!paths) return;
   const sources: Reached[] = [];
-  for (const path of spec.of) {
+  for (const path of paths) {
     const found = await reached(records, object, record, path);
     if (found && getObject(found.object)?.bring) sources.push(found);
   }
-  if (part === "know") {
+  if (slot.bring === "know") {
     const lines: unknown[] = [];
     for (const source of sources) {
       const field = getObject(source.object)?.bring?.know;
@@ -82,6 +83,7 @@ export async function bringSlot(
     if (words.length) say(words.join(" "), KNOW_WORDS_MAX);
     return;
   }
+  if (!spec) return;
   // What they were asked, and anything added since: that is not said yet either.
   const kept = new Map(
     gearChoicesOf(documentIn(record[spec.choices])).map((c) => [c.item, c] as const),

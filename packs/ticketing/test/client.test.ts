@@ -48,6 +48,7 @@ const event = (types: EventOnSale["ticketTypes"]): EventOnSale => ({
   venue: null,
   description: null,
   image: null,
+  know: [],
   availability: { status: "available" },
   ticketTypes: types,
 });
