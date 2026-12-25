@@ -267,10 +267,10 @@ describe("what is on the list", () => {
 
   it("who somebody is standing in for, and nobody when nobody is", async () => {
     const h = host([
-      klass("cls_sam", inSydney(1, 9), { staffMember: "stf_sam" }),
-      klass("cls_mia", inSydney(1, 10)),
-      klass("cls_none", inSydney(1, 11), { staffMember: null }),
-      klass("cls_once", inSydney(1, 12), { usualStaffMember: null }),
+      klass("cls_sam", inSydney(2, 9), { staffMember: "stf_sam" }),
+      klass("cls_mia", inSydney(2, 10)),
+      klass("cls_none", inSydney(2, 11), { staffMember: null }),
+      klass("cls_once", inSydney(2, 12), { usualStaffMember: null }),
     ]);
     const out = await timetable(h);
     expect(out.classes.map((c) => c.standsInFor?.name ?? null)).toEqual([
@@ -283,9 +283,9 @@ describe("what is on the list", () => {
 
   it("an online class says when its link opens, and never the link", async () => {
     const h = host([
-      klass("cls_both", inSydney(1, 9), { classType: "ct_yoga", onlineLink: "https://secret" }),
-      klass("cls_only", inSydney(1, 10), { online: "only" }),
-      klass("cls_here", inSydney(1, 11)),
+      klass("cls_both", inSydney(2, 9), { classType: "ct_yoga", onlineLink: "https://secret" }),
+      klass("cls_only", inSydney(2, 10), { online: "only" }),
+      klass("cls_here", inSydney(2, 11)),
     ]);
     const out = await timetable(h);
     expect(out.classes.map((c) => c.online)).toEqual([
