@@ -2,7 +2,7 @@
 
 Status: accepted, 2026-12-25 (stage 161; [the spec](../stages/161-contracts-notice-and-leaving.md)).
 Builds on ADRs [0485](0485-recurring-billing-the-provider-runs-the-schedule.md) and
-[2201](2201-an-amount-waits-for-the-persons-next-payment.md). Amends
+[2201](2201-an-amount-waits-for-the-next-payment.md). Amends
 [1750](1750-a-members-own-payments-and-notice-on-cancel.md).
 
 ## Context

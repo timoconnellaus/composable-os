@@ -7,7 +7,7 @@ Read first: [`AGENTS.md`](../../AGENTS.md), [`CONTEXT.md`](../../CONTEXT.md),
 [0647](../adr/0647-cooling-off-a-new-member-ends-it-for-a-full-refund-a-person-approves.md),
 [1750](../adr/1750-a-members-own-payments-and-notice-on-cancel.md),
 [2110](../adr/2110-a-plans-prices-are-records.md), [2111](../adr/2111-what-a-member-agreed-is-kept-on-their-subscription.md),
-[2201](../adr/2201-an-amount-waits-for-the-persons-next-payment.md), the skills `product-gym` and
+[2201](../adr/2201-an-amount-waits-for-the-next-payment.md), the skills `product-gym` and
 `write-extension`; code: `packages/core/src/subscriptions/`, `packages/gatekeeper-payments/`,
 `packs/memberships/`.
 
