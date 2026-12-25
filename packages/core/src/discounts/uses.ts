@@ -14,9 +14,10 @@ import type { CoreDatabase } from "@composable-os/db";
 import type { Selectable } from "kysely";
 import { samePeople } from "../customers/accounts.ts";
 import { ConflictError } from "../errors.ts";
+import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
-import { grantItem } from "../orders/grants.ts";
+import { grantItem, voidGranted } from "../orders/grants.ts";
 import { type MoveHook, onRecordMove } from "../records/lifecycle.ts";
 import { type Deal, type DealBuyer, TAKEN } from "./deal.ts";
 
@@ -35,7 +36,7 @@ export function holdDealUse(
       code_object: deal.codeObject,
       code_id: deal.codeId,
       kind: deal.kind,
-      person_id: buyer.personId,
+      person_id: buyer.holderId ?? buyer.personId,
       order_id: orderId,
       state: "held",
       amount: deal.amount,
@@ -110,7 +111,8 @@ async function pastLimit(ctx: HandlerContext, use: UseRow): Promise<boolean> {
 
 /** What something free is given to: whoever the use is for, by the order or the plan it came with. */
 export async function giveGift(ctx: HandlerContext, use: UseRow): Promise<void> {
-  if (!use.gift || !use.gift_object || !use.gift_id || use.gift_given_at) return;
+  // An order that belongs to nobody yet: given once staff say whose it is (`giftsFollowPerson`).
+  if (!use.gift || !use.gift_object || !use.gift_id || use.gift_given_at || !use.person_id) return;
   const given = await grantItem(
     ctx,
     { object: use.gift_object, id: use.gift_id, title: use.gift },
@@ -120,9 +122,73 @@ export async function giveGift(ctx: HandlerContext, use: UseRow): Promise<void> 
   ctx.write(
     ctx.db
       .updateTable("core_discount_use")
-      .set({ gift_given_at: ctx.now })
+      .set({ gift_given_at: ctx.now, gift_record_id: given })
       .where("id", "=", use.id),
   );
+}
+
+/** An order that belonged to no one has its Person now: what came free with it is given to them. */
+export async function giftsFollowPerson(
+  ctx: HandlerContext,
+  order: { id: string; state: string },
+  personId: string,
+): Promise<void> {
+  const uses = await ctx.db
+    .selectFrom("core_discount_use")
+    .selectAll()
+    .where("order_id", "=", order.id)
+    .where("person_id", "is", null)
+    .where("state", "in", ["held", "used"])
+    .execute();
+  for (const use of uses) {
+    ctx.write(
+      ctx.db
+        .updateTable("core_discount_use")
+        .set({ person_id: personId, updated_at: ctx.now })
+        .where("id", "=", use.id),
+    );
+    if (order.state === "paid" || order.state === "part_paid") {
+      await giveGift(ctx, { ...use, person_id: personId });
+    }
+  }
+}
+
+/**
+ * An order refunded in full, or cancelled after it was paid: what came free with it is void, as what
+ * it bought is. A membership's gift came with its first payment, so only that one's refund counts.
+ */
+async function voidGifts(
+  ctx: HandlerContext,
+  order: { id: string; subscriptionId: string | null },
+) {
+  const first = order.subscriptionId
+    ? await ctx.db
+        .selectFrom("core_order")
+        .select("id")
+        .where("subscription_id", "=", order.subscriptionId)
+        .where("paid_at", "is not", null)
+        .orderBy("paid_at")
+        .orderBy("created_at")
+        .limit(1)
+        .executeTakeFirst()
+    : undefined;
+  const uses = await ctx.db
+    .selectFrom("core_discount_use")
+    .select(["gift_object", "gift_record_id"])
+    .where((eb) =>
+      eb.or([
+        eb("order_id", "=", order.id),
+        ...(order.subscriptionId && first?.id === order.id
+          ? [eb("subscription_id", "=", order.subscriptionId)]
+          : []),
+      ]),
+    )
+    .where("gift_record_id", "is not", null)
+    .execute();
+  for (const { gift_object: item, gift_record_id: id } of uses) {
+    const granted = item ? getObject(item)?.sellable?.grants?.object : undefined;
+    if (granted && id) await voidGranted(ctx, granted, [id]);
+  }
 }
 
 const orderUses: MoveHook = async (ctx, move) => {
@@ -191,6 +257,14 @@ const orderUses: MoveHook = async (ctx, move) => {
   }
   if ((to === "expired" || to === "cancelled") && from === "pending") {
     releaseDealUses(ctx, move.id);
+    return;
+  }
+  if (to === "refunded" || to === "cancelled") {
+    const { subscriptionId } = move.after;
+    await voidGifts(ctx, {
+      id: move.id,
+      subscriptionId: typeof subscriptionId === "string" ? subscriptionId : null,
+    });
   }
 };
 

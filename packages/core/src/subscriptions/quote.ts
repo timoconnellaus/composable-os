@@ -9,7 +9,14 @@ import { loadOrderCurrency, noOrderCurrency } from "../orders/settings.ts";
 import { callerOf } from "../records/transitions.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { PersonFacts } from "../who-can/facts.ts";
-import { dealTerms, freeByOffer, type JoiningDeal, joiningDeal, openHolds } from "./deals.ts";
+import {
+  dealTerms,
+  freeByOffer,
+  type JoiningDeal,
+  joiningDeal,
+  openHolds,
+  standing,
+} from "./deals.ts";
 import type { PlanPrice, PriceInterval } from "./prices.ts";
 import { addLocalLength, addPeriods, type JoiningTerms } from "./terms.ts";
 import { hasContinuation, trialUsed } from "./trial.ts";
@@ -191,10 +198,11 @@ export async function quotePlan(
 /** What the member is told about the offer, or about a price that is only for some people. */
 async function offerOf(
   ctx: Pick<HandlerContext, "db" | "now">,
-  { deal, forSome, usual }: JoiningDeal,
+  joined: JoiningDeal,
   personId: string | null,
 ): Promise<PlanQuote["offer"]> {
-  const holds = deal ? deal.holds : (forSome?.holds ?? null);
+  const { deal, forSome, usual } = joined;
+  const holds = deal ? deal.holds : standing(joined);
   const after = deal ? usual : (forSome?.after ?? null);
   if (!deal && !forSome) return null;
   let until: string | null = null;

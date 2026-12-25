@@ -20,6 +20,7 @@ import type { HandlerContext } from "../operation.ts";
 import { planLine } from "../subscriptions/prices.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 import { type AdjustmentShare, applyAdjustments } from "./adjustments.ts";
+import { grantFieldValue, readGrantItem } from "./grants.ts";
 import {
   changeOrderPrice,
   dealShares,
@@ -120,6 +121,24 @@ function sameDeal(live: readonly AdjustmentRow[], deal: Deal | null): boolean {
   );
 }
 
+/** Who the order is for, as it was started: the person a held record on it is, or the order's own. */
+async function orderHolder(ctx: HandlerContext, row: OrderRow): Promise<string | null> {
+  const lines = await ctx.db
+    .selectFrom("core_order_line")
+    .select(["object_type", "record_id"])
+    .where("order_id", "=", row.id)
+    .execute();
+  for (const line of lines) {
+    const object = getObject(line.object_type);
+    const person = object?.sellable?.moves ? object.customer?.field : undefined;
+    if (!object || !person) continue;
+    const record = await readGrantItem(ctx, object, line.record_id);
+    const holder = grantFieldValue(object, record, person);
+    if (typeof holder === "string" && holder) return holder;
+  }
+  return row.person_id;
+}
+
 /** What the order holds free is what this deal gives: the same offer's, or nothing in both. */
 async function sameGift(ctx: HandlerContext, orderId: string, deal: Deal | null) {
   const held = await ctx.db
@@ -157,7 +176,11 @@ export async function changeOrderCode(
     throw new ConflictError("There is no code on this order", { rule: "no_code", order: row.id });
   }
   const lines = await storedLines(ctx, row.id, delivery?.line_id ?? null, row.currency);
-  const buyer: DealBuyer = { personId: row.person_id, placedAs: row.placed_as };
+  const buyer: DealBuyer = {
+    personId: row.person_id,
+    holderId: await orderHolder(ctx, row),
+    placedAs: row.placed_as,
+  };
   const worked = await workOutDeal(ctx.db, lines, buyer, code ?? undefined, ctx.now, row.currency, {
     excludeOrderId: row.id,
     // Wrong codes per client address (ADR 0940): checked first, a wrong one counted.

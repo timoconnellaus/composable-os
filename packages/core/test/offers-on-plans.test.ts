@@ -329,6 +329,14 @@ describe("a price that needs proof (criterion 2)", () => {
     const cheap = await price(id, 38, { whoCan: ["proof"], whoProofs: [student], after: usual });
     return { id, usual, cheap };
   }
+  const give = async (goodUntil: string) =>
+    (
+      await run<{ id: string }>(
+        "proof.give",
+        { personId: idOf(ana), kindId: student, goodUntil },
+        staff(),
+      )
+    ).id;
   const send = (buyer: Buyer) =>
     run<{ id: string }>("me.proof.send", { kindId: student }, as(buyer));
 
@@ -409,12 +417,94 @@ describe("a price that needs proof (criterion 2)", () => {
     await minutes(schedule);
     await schedule.renew();
     now = plusDays(now, 1);
+    // Two looks at once write it once: the one from an older read is refused whole.
+    await Promise.allSettled([time.minute(), time.minute()]);
     await minutes(schedule);
     expect(await mailOf(idOf(ana), "price_changing")).toHaveLength(1);
     now = "2027-02-28T00:00:00.000Z";
     await minutes(schedule);
     await schedule.renew();
     expect(await paid(started.subscriptionId)).toEqual([3800, 3800, 5000]);
+  });
+
+  it("leaves a price that moves by itself to move as agreed", async () => {
+    const { id, price: usual } = await plan("Unlimited", 50);
+    const cheap = await price(id, 38, {
+      whoCan: ["proof"],
+      whoProofs: [student],
+      after: usual,
+      lengthUnit: "payments",
+      length: 2,
+      next: usual,
+    });
+    await give("2027-02-20");
+    expect(await quote(ana, id, cheap)).toMatchObject({
+      payments: [
+        { amount: 3800, times: 2 },
+        { amount: 5000, times: null },
+      ],
+      offer: { standing: null },
+    });
+    const { started, schedule } = await join(ana, id, cheap);
+    await schedule.run(4);
+    expect(await paid(started.subscriptionId)).toEqual([3800, 3800, 5000, 5000, 5000]);
+    expect(await mailOf(idOf(ana), "price_changing")).toHaveLength(0);
+  });
+
+  it("says a price stays when a new card comes after they were told, or says nothing", async () => {
+    const { id, cheap } = await studentPlan();
+    const changes = async () =>
+      (await mailOf(idOf(ana), "price_changing")).map((m) => [
+        m.state,
+        (m.detail as { to: { amount: number } }).to.amount,
+      ]);
+    await give("2027-02-20");
+    const { started, schedule } = await join(ana, id, cheap);
+    now = "2027-02-05T00:00:00.000Z";
+    await minutes(schedule);
+    await schedule.renew();
+    now = plusDays(now, 1);
+    await minutes(schedule);
+    // Written, and not sent yet: it is not true any more, so nothing goes.
+    expect(await changes()).toEqual([["queued", 5000]]);
+    await give("2027-03-10");
+    await minutes(schedule);
+    expect(await changes()).toEqual([["cancelled", 5000]]);
+    await schedule.renew();
+    now = plusDays(now, 1);
+    await minutes(schedule);
+    expect(await changes()).toEqual([
+      ["cancelled", 5000],
+      ["queued", 5000],
+    ]);
+    // This one went: they are told it stays, and charged that.
+    await rawSql.run(
+      "UPDATE core_offer_mail SET state = 'sent', next_at = NULL WHERE person_id = ? AND state = 'queued'",
+      idOf(ana),
+    );
+    await give("2028-02-01");
+    await minutes(schedule);
+    expect((await changes()).at(-1)).toEqual(["queued", 3800]);
+    await schedule.renew();
+    expect(await paid(started.subscriptionId)).toEqual([3800, 3800, 3800, 3800]);
+  });
+
+  it("does not take last year's notice for this year's", async () => {
+    const { id, cheap } = await studentPlan();
+    await rawSql.run(
+      `INSERT INTO core_person_proof (id, person_id, kind_id, state, sent_by, sent_at, good_until, decided_at, told_at)
+       VALUES (?, ?, ?, 'ended', 'staff', '2026-01-10T00:00:00.000Z', '2027-01-10', '2026-01-10T00:00:00.000Z', '2026-12-13T00:00:00.000Z')`,
+      unique("ppf_"),
+      idOf(ana),
+      student,
+    );
+    const proof = await give("2028-01-31");
+    const { started, schedule } = await join(ana, id, cheap);
+    now = "2027-02-14T00:00:00.000Z";
+    await run("proof.end", { id: proof }, staff());
+    await minutes(schedule);
+    await schedule.renew();
+    expect(await paid(started.subscriptionId)).toEqual([3800, 3800]);
   });
 });
 
@@ -526,6 +616,81 @@ describe("an offer on a plan (criteria 3 and 5)", () => {
     expect(await paid(started.subscriptionId)).toEqual([9000]);
   });
 
+  it("leaves someone else's open page alone, whoever they share a mobile with", async () => {
+    const { id, price: usual } = await plan("Open", 50);
+    await offer("Half", { kind: "percent", percent: 50, payments: 2, plans: [id] });
+    const ben = await createBuyer(admin, unique("ben"));
+    const number = `+614${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+    for (const buyer of [ana, ben]) {
+      await run("person.update", { id: idOf(buyer), phones: [{ number }] }, staff());
+    }
+    const state = async (subscriptionId: string) =>
+      (
+        await rawSql.first<{ state: string }>(
+          "SELECT state FROM core_discount_use WHERE subscription_id = ?",
+          subscriptionId,
+        )
+      )?.state;
+    const hers = await start(as(ana), id, usual);
+    const his = await start(as(ben), id, usual);
+    expect(await state(hers.subscriptionId)).toBe("held");
+    // Their own is closed when they start again.
+    await start(as(ben), id, usual);
+    expect(await state(his.subscriptionId)).toBe("released");
+    expect(await state(hers.subscriptionId)).toBe("held");
+  });
+
+  it("takes back what came free when the order is refunded in full", async () => {
+    const pack = await create(PASS_TYPE, { title: "Ten classes", price: 200, uses: 10 });
+    const guest = await create(PASS_TYPE, { title: "Guest pass", price: 25, uses: 1 });
+    const code = unique("FREE").toUpperCase();
+    await offer("A guest pass free", {
+      kind: "free",
+      automatic: false,
+      code,
+      giftPass: guest,
+      on: [PASS_TYPE],
+    });
+    const order = await buyPass(as(ana), pack, { code });
+    await payFor(order, as(ana));
+    const states = async (buyer: Buyer) =>
+      (await passesOf(buyer)).map((p) => [p.title, p.status]).sort();
+    expect(await states(ana)).toEqual([
+      ["Guest pass", "active"],
+      ["Ten classes", "active"],
+    ]);
+    await run("order.refund", { id: order.id, reason: "Moving away" }, staff());
+    await payments.providerRefunds(payments.gw.action);
+    expect(await states(ana)).toEqual([
+      ["Guest pass", "void"],
+      ["Ten classes", "void"],
+    ]);
+
+    // An order of nobody's: given once staff say whose it is.
+    const ben = await createBuyer(admin, unique("ben"));
+    const visitor = outside({ kind: "public" }, { integrations: runtime, events, clock });
+    const theirs = await run<{ id: string; token: string }>(
+      "order.start",
+      { lines: [{ object: PASS_TYPE, id: pack, quantity: 1 }], email: ben.email, code },
+      visitor,
+    );
+    await rawSql.run("UPDATE core_order SET person_id = NULL WHERE id = ?", theirs.id);
+    await rawSql.run("UPDATE core_discount_use SET person_id = NULL WHERE order_id = ?", theirs.id);
+    await run("order.checkout", { id: theirs.id, returnUrl: RETURN, token: theirs.token }, visitor);
+    await payments.providerPays(theirs.id);
+    const given = () =>
+      rawSql.first<{ gift_record_id: string | null }>(
+        "SELECT gift_record_id FROM core_discount_use WHERE order_id = ?",
+        theirs.id,
+      );
+    expect(await given()).toEqual({ gift_record_id: null });
+    await run("order.setPerson", { id: theirs.id, personId: idOf(ben) }, staff());
+    expect(await states(ben)).toEqual([
+      ["Guest pass", "active"],
+      ["Ten classes", "active"],
+    ]);
+  });
+
   it("sells only so many", async () => {
     const { id, price: usual } = await plan("Founders", 50);
     await offer("First in", {
@@ -575,6 +740,41 @@ describe("a family (criterion 4)", () => {
     await minutes(second.schedule);
     await second.schedule.renew();
     expect(await paid(second.started.subscriptionId)).toEqual([2800, 2800, 4000]);
+  });
+
+  it("says so first when the third child becomes the second", async () => {
+    const { id, price: usual } = await plan("Kids", 40);
+    await offer("Family", { kind: "percent", second: 30, third: 50, later: 50, plans: [id] });
+    const parent = await createBuyer(admin, unique("priya"));
+    const joined: Awaited<ReturnType<typeof buyFor>>[] = [];
+    for (const [n, name] of ["leo", "ava", "sam"].entries()) {
+      now = plusDays(START, n);
+      joined.push(await buyFor(parent, await child(parent, name, `201${n + 5}-06-01`), id, usual));
+    }
+    const [first, , third] = joined as [(typeof joined)[0], unknown, (typeof joined)[0]];
+    expect(third.started.amount).toBe(2000);
+    await minutes(third.schedule);
+    await run(
+      "subscription.cancel",
+      { id: first.started.subscriptionId, when: "period_end", reason: "Moving to football" },
+      staff(),
+    );
+    // Two days before the third child's payment: too late to say so for that one.
+    await endSchedule(first.schedule);
+    await minutes(third.schedule);
+    await third.schedule.renew();
+    now = plusDays(now, 1);
+    await minutes(third.schedule);
+    expect((await mailOf(idOf(parent), "price_changing")).map((m) => m.detail)).toContainEqual(
+      expect.objectContaining({
+        from: expect.objectContaining({ amount: 2000 }),
+        to: expect.objectContaining({ amount: 2800 }),
+      }),
+    );
+    now = plusDays(now, 11.5);
+    await minutes(third.schedule);
+    await third.schedule.renew();
+    expect(await paid(third.started.subscriptionId)).toEqual([2000, 2000, 2800]);
   });
 
   async function endSchedule(schedule: Schedule) {

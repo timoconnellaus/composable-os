@@ -162,6 +162,36 @@ describe("checking a card", () => {
   });
 });
 
+it("says a price stays, when the last email said it would change", async () => {
+  const buyer = await createBuyer(admin, unique("stays"));
+  const price = { amount: 3800, interval: "week", count: 2 };
+  const id = newId("offerMail");
+  await rawSql.run(
+    `INSERT INTO core_offer_mail (id, person_id, what, about_id, detail, to_address, state, send_key, next_at, created_at)
+     VALUES (?, ?, 'price_changing', 'sub_x', ?, ?, 'queued', ?, ?, ?)`,
+    id,
+    idOf(buyer),
+    JSON.stringify({
+      from: price,
+      to: price,
+      on: "2027-03-01T00:00:00.000Z",
+      title: "Student",
+      currency: "AUD",
+      plan: "Unlimited",
+      holderId: null,
+    }),
+    buyer.email,
+    `offer:${id}`,
+    NOW,
+    NOW,
+  );
+  await sweep();
+  expect(mailTo(buyer).at(-1)).toMatchObject({
+    subject: "Your Unlimited price isn't changing",
+    text: expect.stringContaining("It stays at $38.00 every 2 weeks, the Student price."),
+  });
+});
+
 describe("a child", () => {
   it("has theirs sent by a parent, who gets the emails; nobody else's parent can", async () => {
     const [parent, other, kid] = [

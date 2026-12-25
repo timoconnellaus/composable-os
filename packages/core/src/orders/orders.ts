@@ -683,7 +683,13 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
   // priced itself for a record made in this batch: the goods rules hold for them too), the deal,
   // the delivery. Staff take money off a pending order afterwards (orders/staff-discounts.ts),
   // through the same adjustment stage.
-  const dealBuyer: DealBuyer = { personId: input.personId, placedAs: input.placedAs };
+  // Who it is for, when a guardian buys: an offer and once each are asked of them, not the payer.
+  const participant = input.participantId === undefined ? input.personId : input.participantId;
+  const dealBuyer: DealBuyer = {
+    personId: input.personId,
+    holderId: participant,
+    placedAs: input.placedAs,
+  };
   const goods = await priceOrder(
     ctx.db,
     input.lines,
@@ -770,7 +776,6 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
   }
 
   const id = input.id ?? newId("order");
-  const participant = input.participantId === undefined ? input.personId : input.participantId;
   // Nobody buys what is not for their age (stage 144, ADR 2041), before anything they must agree
   // to. A visitor is nobody the host knows, whoever the address matches: they sign in first.
   await enforceAgesPurchase(
@@ -953,7 +958,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
         quantity: line.quantity,
         position: line.position,
       })),
-    { personId: input.personId, placedAs: input.placedAs },
+    { personId: participant, placedAs: input.placedAs },
   );
   recordHostChange(ctx, { object: "order", id, action: "create", after: orderSnapshot(row) });
   postOrderMove(ctx, row, null);

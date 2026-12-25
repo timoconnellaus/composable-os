@@ -46,6 +46,7 @@ import { isMinor, personFacts } from "../agreements/due.ts";
 import { enforcePurchase, guestAcceptancesSchema, pointsOfObjects } from "../agreements/enforce.ts";
 import { sameEmailPeople } from "../customers/accounts.ts";
 import { CODE_MAX_LENGTH, type Deal } from "../discounts/deal.ts";
+import { giftsFollowPerson } from "../discounts/uses.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import { ORDER_STATES } from "../fields/order.ts";
@@ -1102,6 +1103,7 @@ export const orderSetPerson = defineOperation({
     // What the order already granted to its buyer (a ticket's holder) follows, in this batch; so
     // does a paid guest drop-in still held for it (ADR 0560).
     await grantsFollowPerson(ctx, row.id, input.personId);
+    await giftsFollowPerson(ctx, row, input.personId);
     await movesFollowPerson(ctx, row.id, input.personId);
     return fromRow(next, await linesOf(ctx, row.id), true);
   },

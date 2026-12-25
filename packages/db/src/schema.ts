@@ -4439,6 +4439,8 @@ export interface CoreDiscountUseTable {
   gift_object: Defaulted<string | null>;
   gift_id: Defaulted<string | null>;
   gift_given_at: Defaulted<string | null>;
+  /** The record made for it, void when the order is refunded in full. */
+  gift_record_id: Defaulted<string | null>;
 }
 
 /** A record a paid order line granted (stage 27, ADR 0435, migration 0450). */

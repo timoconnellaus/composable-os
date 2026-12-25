@@ -19,17 +19,21 @@ price the host only expects, and could not follow a family whose first child lea
    the first payment.
 3. **An offer that stands on something** (a family, proof, another plan) lasts as long as that does. It is
    looked at once a day for the next payment. This is what changes stage 34's decision 6: a standing
-   discount on a membership, for these only.
+   discount on a membership, for these only. A price for some people that moves by itself after so many
+   payments is not looked at again: it was agreed whole, and moves on its own day.
 4. **Families.** The second, third and later child on a plan get the percentages the business sets. The
    first to join pays the usual price. When one leaves, the others move up and are worked out again
    from their next payment.
 5. **Nobody is charged more without being told.** A higher price is emailed to whoever pays, with the date
-   and both amounts. With under three days to go it waits for the payment after.
+   and both amounts. With under three days to go it waits for the payment after, unless they were told
+   in time that the proof it stands on would end by then. If it then stays after all, they are told that.
 6. **One deal.** Of the code and every offer that fits, the one that saves most over the first year wins;
    a tie goes to the one with no code. A price for some people takes no offer on top. The receipt
    names the one used.
 7. **Something free** is given when they pay: a pass is granted by the host, anything else is written on
-   the sale for staff to hand over.
+   the sale for staff to hand over. On an order that belongs to nobody yet it is given once staff say
+   whose it is. It is void when the order it came with, or a membership's first payment, is refunded
+   in full.
 8. **What they are shown is what they pay.** `subscription.quote` and starting use the same function, and
    every payment after is that row's. Screens show the usual price crossed out and what follows:
    "$14.00 every 2 weeks for 2 payments, then $50.00".

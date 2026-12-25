@@ -15,7 +15,6 @@ import type { CoreDatabase } from "@composable-os/db";
 import { jsonColumn } from "@composable-os/db";
 import { type Kysely, type Selectable, sql } from "kysely";
 import { businessDayAt } from "../ages/store.ts";
-import { samePeople } from "../customers/accounts.ts";
 import { CODE_NOT_VALID, type DealBuyer, type FamilySteps, stepFor } from "../discounts/deal.ts";
 import {
   amountWith,
@@ -64,6 +63,10 @@ export interface JoiningDeal {
   forSome: (PriceForSome & { holds: DealHolds | null }) | null;
   code: PlanCodeOutcome;
 }
+
+/** What a price for some people goes on standing on; null when it stays theirs, or ends by itself. */
+export const standing = ({ usual, forSome }: JoiningDeal): DealHolds | null =>
+  usual.next ? null : (forSome?.holds ?? null);
 
 /** The price an offer makes of `price`. Free payments are free time instead (`dealTerms`). */
 function priceWith(price: PlanPrice, deal: PlanDeal | null): PlanPrice {
@@ -181,13 +184,16 @@ export function refuseCode(ctx: HandlerContext, { code }: JoiningDeal): void {
 
 // --- Starting ----------------------------------------------------------------------------------
 
-/** Checkouts of this holder that hold an offer and were never confirmed. */
+/**
+ * Checkouts of this holder that hold an offer and were never confirmed. Only their own: someone
+ * counted as the same person (a shared mobile) may have a page open that is not theirs to close.
+ */
 export async function openHolds(db: Db, holderId: string): Promise<{ id: string; ref: string }[]> {
   const rows = await db
     .selectFrom("core_discount_use as u")
     .innerJoin("core_subscription_checkout as c", "c.id", "u.subscription_id")
     .select(["c.id", "c.ref"])
-    .where("u.person_id", "in", samePeople(db, holderId))
+    .where("u.person_id", "=", holderId)
     .where("u.state", "=", "held")
     .where("c.subscription_ref", "is", null)
     .execute();
@@ -250,8 +256,9 @@ function dealColumns(planId: string, joined: JoiningDeal) {
       child: deal.child,
     };
   }
-  // A price only some people can have, that they may stop being able to: with one to go to.
-  if (forSome?.holds && forSome.after?.every) {
+  // A price only some people can have, that they may stop being able to: with one to go to. One that
+  // moves by itself was agreed whole, as an offer on the first payments is: nothing else moves it.
+  if (standing(joined) && forSome?.after?.every) {
     const { after } = forSome;
     return {
       ...base,
@@ -268,7 +275,7 @@ function dealColumns(planId: string, joined: JoiningDeal) {
       usual_interval: forSome.after.every.interval,
       usual_interval_count: forSome.after.every.count,
       payments: null,
-      holds: JSON.stringify(forSome.holds),
+      holds: JSON.stringify(standing(joined)),
       steps: null,
       child: null,
     };
@@ -500,6 +507,10 @@ async function priceOn(db: Db, deal: DealRow, sub: SubscriptionRow, at: string, 
     child,
   };
 }
+
+/** More to pay, or paid at other times: said before it is charged. */
+const needsNotice = (from: DealPrice, to: DealPrice) =>
+  to.amount > from.amount || to.interval !== from.interval || to.count !== from.count;
 
 const samePrice = (a: DealPrice, b: DealPrice) =>
   a.amount === b.amount && a.interval === b.interval && a.count === b.count;
@@ -738,10 +749,14 @@ export async function sweepDeals(
       save({ check_at: tomorrow, child: child ?? deal.child });
       continue;
     }
-    const told = await toldOfProof(ctx.db, sub, deal);
     const soon = Date.parse(end) - Date.parse(ctx.now) < DEAL_NOTICE_MS;
-    // Dearer, and too late to say so before it is charged: from the payment after.
-    if (!stands && want.amount > paid.amount && soon && !told) {
+    // Dearer, and too late to say so before it is charged: from the payment after. A deal that still
+    // stands may be dearer too (the third child is the second now).
+    if (
+      soon &&
+      needsNotice(paid, want) &&
+      (stands || !(await toldOfProof(ctx.db, sub, deal, end)))
+    ) {
       save({ check_at: new Date(Date.parse(end) + 3_600_000).toISOString() });
       continue;
     }
@@ -755,11 +770,13 @@ export async function sweepDeals(
           then_amount: stays ? null : want.amount,
           then_interval: stays ? null : want.interval,
           then_interval_count: stays ? null : want.count,
+          // One written from an older read is refused, with everything here (core_subscription_stale):
+          // the next tick looks again.
+          state: sub.state,
           updated_at: ctx.now,
-          version: sql<number>`version + 1`,
+          version: sub.version + 1,
         })
-        .where("id", "=", sub.id)
-        .where("version", "=", sub.version),
+        .where("id", "=", sub.id),
     );
     save({
       check_at: tomorrow,
@@ -773,15 +790,34 @@ export async function sweepDeals(
   return { looked: due.length, changed };
 }
 
-/** Whether they were already told that the proof this stands on is ending. */
-async function toldOfProof(db: Db, sub: SubscriptionRow, deal: DealRow): Promise<boolean> {
+/**
+ * Whether they were told, in time for the payment on `at`, that the proof this stands on ends before
+ * it: of the last to run out, so a notice of last year's says nothing of this year's, and one that
+ * staff ended early was never told of.
+ */
+async function toldOfProof(
+  db: Db,
+  sub: SubscriptionRow,
+  deal: DealRow,
+  at: string,
+): Promise<boolean> {
   const holds = holdsIn(deal);
   if (!holds?.proofs || !sub.holder_person_id) return false;
   let query = db
     .selectFrom("core_person_proof")
-    .select("id")
+    .select(["good_until", "told_at"])
     .where("person_id", "=", sub.holder_person_id)
-    .where("told_at", "is not", null);
+    .where("state", "in", ["approved", "ended"])
+    .where("good_until", "is not", null);
   if (holds.proofs.length) query = query.where("kind_id", "in", holds.proofs);
-  return (await query.limit(1).executeTakeFirst()) !== undefined;
+  const last = await query
+    .orderBy("good_until", "desc")
+    .orderBy("decided_at", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  return (
+    last?.told_at != null &&
+    String(last.good_until) < (await businessDayAt(db, at)) &&
+    Date.parse(at) - Date.parse(last.told_at) >= DEAL_NOTICE_MS
+  );
 }

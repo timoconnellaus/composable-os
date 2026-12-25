@@ -20,6 +20,8 @@ An intro is once each. A past member with a second email address could take it a
 4. The records are not merged, and nobody is told another record exists. The refusal says
    "This one is for new people" and shows what they can have.
 5. Staff may go past it with a reason (ADR 2300). Merging two people keeps one use counted.
+6. It only counts uses. A payment page left open is closed for its own person alone, never for someone
+   who only counts as them. What a parent buys for a child is asked of, and counted for, the child.
 
 ## Consequences
 

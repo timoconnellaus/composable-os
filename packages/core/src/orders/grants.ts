@@ -293,20 +293,20 @@ async function makeGranted(
 }
 
 /**
- * Gives one of `item` free (an offer's gift: a pass, a one to one), as buying it would have. False
- * when the item gives nothing the host can make: staff hand it over.
+ * Gives one of `item` free (an offer's gift: a pass, a one to one), as buying it would have, and
+ * returns the record's id. Null when the item gives nothing the host can make: staff hand it over.
  */
 export async function grantItem(
   ctx: HandlerContext,
   gift: { object: string; id: string; title: string },
   to: { personId: string | null; email: string | null; orderId?: string | null | undefined },
-): Promise<boolean> {
+): Promise<string | null> {
   const item = getObject(gift.object);
   const grants = item?.sellable?.grants;
   const granted = grants ? getObject(grants.object) : undefined;
-  if (!item || !grants || !granted?.states || item.sellable?.delivery) return false;
-  if (!(await readGrantItem(ctx, item, gift.id))) return false;
-  await makeGranted(
+  if (!item || !grants || !granted?.states || item.sellable?.delivery) return null;
+  if (!(await readGrantItem(ctx, item, gift.id))) return null;
+  const [made] = await makeGranted(
     ctx,
     item,
     grants,
@@ -321,7 +321,7 @@ export async function grantItem(
     },
     { id: to.orderId ?? null, personId: to.personId, email: to.email, currency: "" },
   );
-  return true;
+  return made?.id ?? null;
 }
 
 async function grant(
@@ -415,7 +415,6 @@ async function voidGrants(ctx: HandlerContext, orderId: string) {
   const byObject = idsByObject(rows);
   for (const [name, ids] of byObject) {
     const object = getObject(name);
-    const states = object?.states;
     // A plan paid upfront, refunded in full: what it gave ends now (ADR 2113).
     const plan = grantFor(name) ? undefined : planGrantFor(name);
     if (object && plan) {
@@ -433,32 +432,37 @@ async function voidGrants(ctx: HandlerContext, orderId: string) {
       );
       continue;
     }
-    const voidState = grantFor(name)?.void;
-    const field = states ? object.fields.find((f) => f.name === states.field) : undefined;
-    const column = field ? viewColumnOf(field) : null;
-    if (!object || !states || !voidState || !column) continue;
-    const finals = new Set(states.moves.filter((m) => m.final).map((m) => m.to));
-    // One read for the object's records: their state now. One in the Trash is left alone.
-    const current = await ctx.db
-      .selectFrom(visibleSource(orgReader(ctx.db), object))
-      .select(["id", column])
-      .where("id", "in", jsonList(ids))
-      .execute();
-    for (const row of current) {
-      const state = row[column];
-      if (typeof state !== "string" || state === voidState || finals.has(state)) continue;
-      const allowed = states.moves.some(
-        (m) => m.to === voidState && moveOrigins(m).includes(state) && m.by.includes("host"),
-      );
-      if (!allowed) continue;
-      await updateRecord(
-        ctx,
-        object,
-        String(row.id),
-        { [states.field]: voidState },
-        { by: "host" },
-      );
-    }
+    await voidGranted(ctx, name, ids);
+  }
+}
+
+/** Moves records an order granted, or gave free, to the state that says they no longer count. */
+export async function voidGranted(
+  ctx: HandlerContext,
+  name: string,
+  ids: readonly string[],
+): Promise<void> {
+  const object = getObject(name);
+  const states = object?.states;
+  const voidState = grantFor(name)?.void;
+  const field = states ? object.fields.find((f) => f.name === states.field) : undefined;
+  const column = field ? viewColumnOf(field) : null;
+  if (!object || !states || !voidState || !column) return;
+  const finals = new Set(states.moves.filter((m) => m.final).map((m) => m.to));
+  // One read for the object's records: their state now. One in the Trash is left alone.
+  const current = await ctx.db
+    .selectFrom(visibleSource(orgReader(ctx.db), object))
+    .select(["id", column])
+    .where("id", "in", jsonList(ids))
+    .execute();
+  for (const row of current) {
+    const state = row[column];
+    if (typeof state !== "string" || state === voidState || finals.has(state)) continue;
+    const allowed = states.moves.some(
+      (m) => m.to === voidState && moveOrigins(m).includes(state) && m.by.includes("host"),
+    );
+    if (!allowed) continue;
+    await updateRecord(ctx, object, String(row.id), { [states.field]: voidState }, { by: "host" });
   }
 }
 

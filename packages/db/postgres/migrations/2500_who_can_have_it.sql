@@ -152,6 +152,7 @@ ALTER TABLE core_discount_use
   ADD COLUMN gift_object text COLLATE "C",
   ADD COLUMN gift_id text COLLATE "C",
   ADD COLUMN gift_given_at timestamptz,
+  ADD COLUMN gift_record_id text COLLATE "C",
   ADD CONSTRAINT core_discount_use_for_check CHECK ((order_id IS NULL) <> (subscription_id IS NULL));
 ALTER TABLE core_discount_use DROP CONSTRAINT core_discount_use_amount_check;
 ALTER TABLE core_discount_use ADD CONSTRAINT core_discount_use_amount_check CHECK (amount > 0 OR gift IS NOT NULL AND amount = 0);

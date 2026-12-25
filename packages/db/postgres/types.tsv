@@ -1049,6 +1049,7 @@ core_discount_use	gift	-	text	judgment	migration 2500 (ADR 2302): no SQLite colu
 core_discount_use	gift_object	-	text	judgment	migration 2500 (ADR 2302): no SQLite column
 core_discount_use	gift_id	-	text	judgment	migration 2500 (ADR 2302): no SQLite column
 core_discount_use	gift_given_at	-	timestamptz	judgment	migration 2500 (ADR 2302): no SQLite column
+core_discount_use	gift_record_id	-	text	judgment	migration 2500 (ADR 2302): no SQLite column
 core_document_counter	series	TEXT	text	kysely-text	
 core_document_counter	prefix	TEXT	text	kysely-text	
 core_document_counter	next_number	INTEGER	bigint	kysely-number	

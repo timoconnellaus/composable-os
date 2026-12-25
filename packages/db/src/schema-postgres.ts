@@ -1836,6 +1836,7 @@ export interface CoreDiscountUseTable {
     Instant | Date | null | undefined,
     Instant | Date | null
   >;
+  gift_record_id: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface CoreDocumentCounterTable {

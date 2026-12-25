@@ -98,6 +98,22 @@ export async function queuePriceMail(
   change: Pick<PriceChange, "from" | "to" | "on" | "title">,
 ): Promise<void> {
   if (!sub.email || !sub.payer_person_id) return;
+  const stays =
+    change.from.amount === change.to.amount &&
+    change.from.interval === change.to.interval &&
+    change.from.count === change.to.count;
+  const last = stays
+    ? await ctx.db
+        .selectFrom("core_offer_mail")
+        .select("state")
+        .where("about_id", "=", sub.id)
+        .where("what", "=", "price_changing")
+        .where("state", "!=", "cancelled")
+        .orderBy("created_at", "desc")
+        .orderBy("id", "desc")
+        .limit(1)
+        .executeTakeFirst()
+    : undefined;
   // One still waiting to go says an older price: this one says it now.
   ctx.write(
     ctx.db
@@ -107,6 +123,8 @@ export async function queuePriceMail(
       .where("what", "=", "price_changing")
       .where("state", "=", "queued"),
   );
+  // It stays as it was. Where no email said otherwise, there is nothing to put right.
+  if (stays && (!last || last.state === "queued")) return;
   queue(ctx, {
     personId: sub.payer_person_id,
     what: "price_changing",
@@ -195,6 +213,16 @@ async function messageOf(
     const change = jsonColumn(mail.detail) as PriceChange;
     const holder = change.holderId ? await firstNameOf(db, change.holderId) : "";
     const whose = holder ? `${holder}'s` : "Your";
+    const { from, to } = change;
+    if (from.amount === to.amount && from.interval === to.interval && from.count === to.count) {
+      return {
+        subject: `${whose} ${change.plan} price isn't changing`,
+        text: [
+          `We wrote to say the price of ${whose === "Your" ? "your" : whose} ${change.plan} at ${business.name} would change on ${day(change.on)}. It won't.`,
+          `It stays at ${priceWords(to, change.currency)}, the ${change.title} price.`,
+        ].join("\n\n"),
+      };
+    }
     return {
       subject: `${whose} ${change.plan} price changes on ${formatDay(change.on, { zone: timezone })}`,
       text: [
@@ -224,7 +252,7 @@ async function messageOf(
       text: [
         `We checked the card sent for ${proof.name} prices at ${business.name} and couldn't accept it.`,
         proof.words ?? "",
-        "You can send another photo from your account, or show the card at the desk.",
+        "You can show us another card at the desk, or ask us to check it from your account.",
       ]
         .filter(Boolean)
         .join("\n\n"),
@@ -243,7 +271,7 @@ async function messageOf(
     subject: `${whose} ${proof.name} prices end on ${until}`,
     text: [
       `${whose} card for ${proof.name} prices at ${business.name} is good until ${until}.`,
-      "To keep the price, send a photo of the new card from your account before then, or show it at the desk.",
+      "To keep the price, show us the new card at the desk before then.",
       ...plans,
     ].join("\n\n"),
   };
