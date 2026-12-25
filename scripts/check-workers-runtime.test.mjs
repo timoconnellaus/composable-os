@@ -1,6 +1,6 @@
 // Proves the check that the packages moved to Node stay off the Workers runtime (stage 68 step 2,
-// part of criteria 1 and 14): every way to import `cloudflare:workers`, `cloudflare:workflows` or
-// `cloudflare:test` is caught, the same words in a string are not, a vitest config on the Workers
+// part of criteria 1 and 14): every way to import a `cloudflare:` module is
+// caught, the same words in a string are not, a vitest config on the Workers
 // pool is caught, a kept file names the step that removes it and goes from the list with it, and
 // the real repository passes. Run by `pnpm lint` with `node --test`.
 import assert from "node:assert/strict";
@@ -34,7 +34,7 @@ test("every kept file says the step or stage that removes it", () => {
   }
 });
 
-test("each import form of the three modules is caught", () => {
+test("each import form is caught, of any of the runtime's modules", () => {
   for (const text of [
     'import { env } from "cloudflare:workers";',
     "import { env as e } from 'cloudflare:workers';",
@@ -47,6 +47,8 @@ test("each import form of the three modules is caught", () => {
     'import { NonRetryableError } from "cloudflare:workflows";',
     'import { env, SELF } from "cloudflare:test";',
     'import {\n  env,\n} from "cloudflare:test";',
+    'import { connect } from "cloudflare:sockets";',
+    'import { EmailMessage } from "cloudflare:email";',
   ]) {
     assert.equal(workersImports(text).length, 1, text);
   }

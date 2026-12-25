@@ -43,7 +43,6 @@ product skill (`product-gym`, `product-tradies`). A change to `products/<id>/` u
   and the visibility seam, never a block or client app (ADRs 0401, 0404). Client code reaches the
   host only through the typed client, never the database (ADR 0403). A new behaviour is platform
   work; a pack composes behaviours and does not hook writes.
-- **Web and native share logic, not screens.**
 - **Screens** follow [`docs/ui-rules.md`](docs/ui-rules.md) and
   [`docs/screen-standards.md`](docs/screen-standards.md): a PR names the rules it applies and each
   screen's kind; a screen is drawn as a mock-up from the shared parts and the owner agrees it
