@@ -80,5 +80,5 @@ export const memberships: Journey = async (host) => {
     early: { how: "amount", amount: 20_000 },
     reasons: ["Moving away"],
   });
-  expect(await host.staff.call("subscription.leavingRequests")).toEqual({ items: [] });
+  expect(await host.admin.call("subscription.leavingRequests")).toEqual({ items: [] });
 };
