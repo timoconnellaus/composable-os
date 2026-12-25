@@ -283,6 +283,8 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
   const rostering = packFiles("rostering");
   // And Daily checklists (ADR 0651), which requires nothing, the same way, for its e2e spec.
   const dailychecks = packFiles("dailychecks");
+  // And Community (stage 149), which requires nothing, the same way: posts and reports.
+  const community = packFiles("community");
   // And Levels (stage 147), which requires nothing, the same way: levels and skills.
   const levels = packFiles("levels");
   // And Invoicing (stage 35 step 10), which requires nothing, the same way: the invoice screens.
@@ -329,6 +331,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
     "memberships",
     "rostering",
     "dailychecks",
+    "community",
     "levels",
     "invoicing",
     "signage",
@@ -399,6 +402,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
       { id: "memberships", version: "0.1.0", optional: true, files: memberships },
       { id: "rostering", version: "0.1.0", optional: true, files: rostering },
       { id: "dailychecks", version: "0.1.0", optional: true, files: dailychecks },
+      { id: "community", version: "0.1.0", optional: true, files: community },
       { id: "levels", version: "0.1.0", optional: true, files: levels },
       { id: "invoicing", version: "0.1.0", optional: true, files: invoicing },
       { id: "signage", version: "0.1.0", optional: true, files: signage },

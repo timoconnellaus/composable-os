@@ -15,6 +15,7 @@ import { checkObjectCalendarEntry } from "../calendar-entry.ts";
 import { checkObjectCancelRule } from "../cancel-rule.ts";
 import { checkObjectCapacity, checkObjectClaims } from "../capacity.ts";
 import { checkObjectChecklists } from "../checklists.ts";
+import { checkObjectCircle } from "../circle.ts";
 import { type HostModuleName, SUPPORTED_CONTRACT_VERSIONS } from "../contract.ts";
 import { checkObjectDiscount } from "../discount.ts";
 import {
@@ -635,6 +636,7 @@ function validateWhole(
     checkObjectKeepsHours(m, name, object, contract);
     checkObjectLocated(m, name, object, contract);
     checkObjectCalendarEntry(m, name, object, contract);
+    checkObjectCircle(m, name, object, contract);
     checkObjectGives(m, name, object, contract);
     checkObjectIntake(m, name, object, contract);
     checkObjectChecklists(m, name, object, contract);

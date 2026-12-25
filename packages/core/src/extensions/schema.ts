@@ -13,6 +13,7 @@ import {
   type CancelRuleManifest,
   type CapacityManifest,
   type ChecklistsManifest,
+  type CircleManifest,
   type ClaimsManifest,
   type DiscountManifest,
   type DocumentRuleSpec,
@@ -160,6 +161,8 @@ export interface ObjectDefinitionJson {
   agree?: AgreeManifest;
   /** Events in a customer's calendar feed (stage 62, ADR 0891), as declared. */
   calendarEntry?: CalendarEntryManifest;
+  /** Its part in the extension's circle (ADR 2090), as declared. */
+  circle?: CircleManifest;
   /** Values given to its customer while live (ADR 2141), as declared. */
   gives?: GivesManifest;
   /** The public-write door (stage 29, ADR 0720), as declared. */
@@ -1835,6 +1838,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
             },
           }
         : {}),
+      ...(object.definition.circle ? { circle: object.definition.circle } : {}),
       ...(object.definition.access ? { access: object.definition.access } : {}),
       ...(publishable
         ? {

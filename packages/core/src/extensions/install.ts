@@ -827,6 +827,15 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
         message: `A runtime extension cannot put ${name} in customers' calendar feeds. ${why}`,
       });
     }
+    // What people read of each other's (ADR 2090): a reviewed change, as what a customer reads is.
+    if (object.circle) {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `objects.${name}.circle`,
+        message: `A runtime extension cannot let customers read each other's ${name} records. ${why}`,
+      });
+    }
     // What a customer is given of a record they may not read (ADR 2141): a reviewed change too.
     if (object.gives) {
       issues.push({

@@ -305,6 +305,7 @@ interface OpensOutside {
         };
       };
       publishable?: { content: string[]; slug?: string };
+      circle?: { role: string; read?: string[] };
     }
   >;
   tools: Record<
@@ -368,6 +369,12 @@ export function outsideSummary(manifest: OpensOutside | null | undefined): strin
       const while_ = s.when ? ` while ${whileText(s.when)}` : ", every record";
       lines.push(
         `  every signed-in customer sees ${manifest.id}.${name}${while_}: read ${s.read.join(", ")}`,
+      );
+    }
+    const circle = object.circle;
+    if (circle?.read) {
+      lines.push(
+        `  people who take part see each other's ${manifest.id}.${name} (its circle's ${circle.role}): read ${circle.read.join(", ")}`,
       );
     }
     const v = object.customerVia;

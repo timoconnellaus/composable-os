@@ -520,6 +520,21 @@
       ]
     },
     {
+      "permission": "community:check",
+      "pack": "community",
+      "label": "Community: look at what was reported, remove it or put it back",
+      "restricted": true,
+      "operations": [
+        "x.community.checkItem",
+        "x.community.endPause",
+        "x.community.putBack",
+        "x.community.removeAndPause",
+        "x.community.removeIt",
+        "x.community.starterWords",
+        "x.community.toCheck"
+      ]
+    },
+    {
       "permission": "courses:enrol",
       "pack": "courses",
       "label": "courses:enrol",
@@ -801,6 +816,7 @@
   },
   "tiers": {
     "bookings": "general",
+    "community": "general",
     "content": "general",
     "courses": "general",
     "dailychecks": "general",
@@ -840,6 +856,12 @@
     ]
   },
   "parts": {
+    "community": {
+      "classGroups": {
+        "label": "Groups for a class type",
+        "needs": ["bookings"]
+      }
+    },
     "courses": {
       "sessionLesson": {
         "label": "Training sessions as lessons",

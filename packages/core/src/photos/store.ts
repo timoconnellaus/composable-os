@@ -23,7 +23,7 @@ import { loadRecord } from "../operations/record-shape.ts";
 import { jsonList } from "../records/common.ts";
 import { FILE_PURGE_BATCH, FILE_PURGE_ROUNDS, STAGED_FILE_HOURS } from "../records/files.ts";
 import { isLiveDependant } from "../visibility/guardians.ts";
-import { orgReader } from "../visibility/index.ts";
+import { orgReader, readyCircle } from "../visibility/index.ts";
 
 export const MEMBER_FILE_USES = ["shared", "private", "profile"] as const;
 export type MemberFileUse = (typeof MEMBER_FILE_USES)[number];
@@ -116,6 +116,9 @@ export async function mayOpen(
     record?.values[at.field.name] === row.id;
   if (row.use === "shared") {
     if (row.hidden_at !== null && !(checking && caller.kind === "staff")) return false;
+    // A post somebody else made (ADR 2090) is read by whoever takes part in its circle, so ask that
+    // first: unasked, only the post's own author would be shown its picture.
+    await readyCircle(ctx, at.object);
     return holds(await loadRecord(ctx, at.object, row.record_id));
   }
   if (caller.kind === "customer") {

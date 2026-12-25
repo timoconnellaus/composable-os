@@ -4431,6 +4431,790 @@
     },
     "titleField": "title"
   },
+  "community.group": {
+    "byHand": {
+      "fields": [
+        "name",
+        "lead",
+        "people",
+        "posts"
+      ],
+      "label": "New group"
+    },
+    "circle": {
+      "everyone": {
+        "field": "people",
+        "in": [
+          "everyone"
+        ]
+      },
+      "open": {
+        "field": "people",
+        "in": [
+          "join"
+        ]
+      },
+      "posting": "posts",
+      "read": [
+        "name",
+        "lead",
+        "people",
+        "posts"
+      ],
+      "role": "group",
+      "when": {
+        "field": "state",
+        "in": [
+          "active"
+        ]
+      }
+    },
+    "description": "People who read and post to each other: everyone, the people who book a class type, or whoever joins.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "lead": {
+        "description": "A first name people know, such as the {term:staffmember} who runs it.",
+        "label": "Who runs it",
+        "type": "text"
+      },
+      "people": {
+        "default": "join",
+        "label": "Who is in it",
+        "options": [
+          {
+            "label": "Everyone",
+            "value": "everyone"
+          },
+          {
+            "label": "People you add, or who book a class type",
+            "value": "rule"
+          },
+          {
+            "label": "Anyone who joins",
+            "value": "join"
+          }
+        ],
+        "type": "select"
+      },
+      "posts": {
+        "default": true,
+        "description": "Off, only the {term:business} posts and people comment.",
+        "label": "{Term:customers} post in it",
+        "type": "boolean"
+      },
+      "state": {
+        "default": "active",
+        "label": "State",
+        "options": [
+          {
+            "color": "green",
+            "label": "Open",
+            "value": "active"
+          },
+          {
+            "color": "gray",
+            "label": "Closed",
+            "value": "archived"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "users",
+    "indexes": [
+      [
+        "state"
+      ],
+      [
+        "people"
+      ]
+    ],
+    "label": "Community group",
+    "place": {
+      "key": "community",
+      "order": 30
+    },
+    "plural": "Community groups",
+    "titleField": "name"
+  },
+  "community.member": {
+    "byHand": {
+      "fields": [
+        "group",
+        "person"
+      ],
+      "label": "Add someone"
+    },
+    "circle": {
+      "in": {
+        "field": "state",
+        "in": [
+          "in"
+        ]
+      },
+      "of": "group",
+      "role": "member"
+    },
+    "customer": {
+      "field": "person",
+      "read": [
+        "group",
+        "state"
+      ],
+      "write": []
+    },
+    "description": "One person's place in one group, kept when they leave so nothing adds them back.",
+    "fields": {
+      "group": {
+        "label": "Group",
+        "required": true,
+        "to": "community.group",
+        "type": "relation"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "state": {
+        "default": "in",
+        "label": "State",
+        "options": [
+          {
+            "label": "In it",
+            "value": "in"
+          },
+          {
+            "label": "Left",
+            "value": "left"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "user",
+    "indexes": [
+      [
+        "person"
+      ],
+      [
+        "group"
+      ]
+    ],
+    "label": "Person in a group",
+    "plural": "People in groups",
+    "titleField": "state",
+    "unique": [
+      {
+        "fields": [
+          "group",
+          "person"
+        ]
+      }
+    ]
+  },
+  "community.post": {
+    "circle": {
+      "group": {
+        "everyone": "postToHome",
+        "field": "group"
+      },
+      "name": "shownName",
+      "read": [
+        "words",
+        "shownName",
+        "group",
+        "kind",
+        "state",
+        "createdAt"
+      ],
+      "role": "post",
+      "rules": {
+        "always": {
+          "field": "kind",
+          "in": [
+            "business"
+          ]
+        },
+        "hideAfter": "hideAfter",
+        "holders": "holders",
+        "on": "on",
+        "tell": [
+          "houseRules",
+          "blockedWords",
+          "allowedWords",
+          "contact"
+        ]
+      },
+      "when": {
+        "field": "state",
+        "in": [
+          "shown"
+        ]
+      }
+    },
+    "customer": {
+      "delete": true,
+      "field": "author",
+      "read": [
+        "words",
+        "author",
+        "shownName",
+        "group",
+        "kind",
+        "state",
+        "askedAgainAt",
+        "lookedAgainAt",
+        "createdAt"
+      ],
+      "write": []
+    },
+    "description": "What someone, or the {term:business}, posted to everyone or a group.",
+    "fields": {
+      "words": {
+        "label": "Words",
+        "readOnly": true,
+        "type": "longText"
+      },
+      "author": {
+        "description": "Never shown to other {term:customers}. Empty on the {term:business}'s own.",
+        "label": "Written by",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "shownName": {
+        "description": "First name and last initial, as others see them, set when it was posted.",
+        "label": "Name shown",
+        "readOnly": true,
+        "type": "text"
+      },
+      "state": {
+        "default": "shown",
+        "label": "State",
+        "options": [
+          {
+            "color": "green",
+            "label": "Shown",
+            "value": "shown"
+          },
+          {
+            "color": "red",
+            "label": "Removed",
+            "value": "removed"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "askedAgainAt": {
+        "description": "When its author asked the {term:business} to look again after it was removed.",
+        "label": "Asked for another look",
+        "type": "datetime"
+      },
+      "lookedAgainAt": {
+        "label": "Looked at again",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "group": {
+        "description": "Empty: everyone.",
+        "label": "Group",
+        "readOnly": true,
+        "to": "community.group",
+        "type": "relation"
+      },
+      "kind": {
+        "default": "member",
+        "label": "Posted by",
+        "options": [
+          {
+            "label": "{Term:customer}",
+            "value": "member"
+          },
+          {
+            "label": "The {term:business}",
+            "value": "business"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      }
+    },
+    "icon": "message-circle",
+    "indexes": [
+      [
+        "author"
+      ],
+      [
+        "group"
+      ],
+      [
+        "state"
+      ]
+    ],
+    "label": "Community post",
+    "place": {
+      "key": "community",
+      "order": 20
+    },
+    "plural": "Community posts",
+    "titleField": "shownName"
+  },
+  "community.comment": {
+    "circle": {
+      "name": "shownName",
+      "on": "likeAndComment",
+      "read": [
+        "words",
+        "shownName",
+        "post",
+        "state",
+        "createdAt"
+      ],
+      "role": "reply",
+      "to": "post",
+      "when": {
+        "field": "state",
+        "in": [
+          "shown"
+        ]
+      }
+    },
+    "customer": {
+      "delete": true,
+      "field": "author",
+      "read": [
+        "words",
+        "author",
+        "shownName",
+        "post",
+        "state",
+        "askedAgainAt",
+        "lookedAgainAt",
+        "createdAt"
+      ],
+      "write": []
+    },
+    "description": "What someone wrote under a post.",
+    "fields": {
+      "words": {
+        "label": "Words",
+        "readOnly": true,
+        "type": "longText"
+      },
+      "author": {
+        "description": "Never shown to other {term:customers}. Empty on the {term:business}'s own.",
+        "label": "Written by",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "shownName": {
+        "description": "First name and last initial, as others see them, set when it was posted.",
+        "label": "Name shown",
+        "readOnly": true,
+        "type": "text"
+      },
+      "state": {
+        "default": "shown",
+        "label": "State",
+        "options": [
+          {
+            "color": "green",
+            "label": "Shown",
+            "value": "shown"
+          },
+          {
+            "color": "red",
+            "label": "Removed",
+            "value": "removed"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "askedAgainAt": {
+        "description": "When its author asked the {term:business} to look again after it was removed.",
+        "label": "Asked for another look",
+        "type": "datetime"
+      },
+      "lookedAgainAt": {
+        "label": "Looked at again",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "post": {
+        "label": "Post",
+        "readOnly": true,
+        "to": "community.post",
+        "type": "relation"
+      }
+    },
+    "icon": "message-square",
+    "indexes": [
+      [
+        "post"
+      ],
+      [
+        "author"
+      ],
+      [
+        "state"
+      ]
+    ],
+    "label": "Community comment",
+    "plural": "Community comments",
+    "titleField": "shownName"
+  },
+  "community.like": {
+    "circle": {
+      "on": "likeAndComment",
+      "role": "reply",
+      "to": "post"
+    },
+    "customer": {
+      "delete": true,
+      "field": "person",
+      "read": [
+        "post"
+      ],
+      "write": []
+    },
+    "description": "One person's like of one post.",
+    "fields": {
+      "kind": {
+        "default": "like",
+        "label": "Kind",
+        "options": [
+          {
+            "label": "Like",
+            "value": "like"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "post": {
+        "label": "Post",
+        "readOnly": true,
+        "to": "community.post",
+        "type": "relation"
+      },
+      "person": {
+        "label": "Liked by",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      }
+    },
+    "icon": "heart",
+    "indexes": [
+      [
+        "post"
+      ],
+      [
+        "person"
+      ]
+    ],
+    "label": "Community like",
+    "plural": "Community likes",
+    "titleField": "kind",
+    "unique": [
+      {
+        "fields": [
+          "post",
+          "person"
+        ]
+      }
+    ]
+  },
+  "community.report": {
+    "circle": {
+      "of": [
+        "post",
+        "comment"
+      ],
+      "open": {
+        "field": "state",
+        "in": [
+          "open"
+        ]
+      },
+      "role": "report",
+      "who": "who"
+    },
+    "customer": {
+      "field": "person",
+      "read": [
+        "reason",
+        "post",
+        "comment",
+        "createdAt"
+      ],
+      "write": []
+    },
+    "description": "One person's report of one post or comment, open until someone answers it.",
+    "fields": {
+      "reason": {
+        "label": "Why",
+        "options": [
+          {
+            "label": "Unkind or bullying",
+            "value": "unkind"
+          },
+          {
+            "label": "A photo of someone who didn't agree",
+            "value": "no_consent"
+          },
+          {
+            "label": "Selling or spam",
+            "value": "spam"
+          },
+          {
+            "label": "Something unsafe",
+            "value": "unsafe"
+          },
+          {
+            "label": "Something else",
+            "value": "other"
+          },
+          {
+            "label": "I'm in this photo, take it down",
+            "value": "in_photo"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "post": {
+        "label": "Post",
+        "readOnly": true,
+        "to": "community.post",
+        "type": "relation"
+      },
+      "comment": {
+        "label": "Comment",
+        "readOnly": true,
+        "to": "community.comment",
+        "type": "relation"
+      },
+      "person": {
+        "label": "Reported by",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "who": {
+        "label": "Written by",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "state": {
+        "default": "open",
+        "label": "State",
+        "options": [
+          {
+            "color": "orange",
+            "label": "To check",
+            "value": "open"
+          },
+          {
+            "color": "green",
+            "label": "Put back",
+            "value": "kept"
+          },
+          {
+            "color": "red",
+            "label": "Removed",
+            "value": "removed"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      }
+    },
+    "icon": "flag",
+    "indexes": [
+      [
+        "state"
+      ],
+      [
+        "post"
+      ],
+      [
+        "comment"
+      ],
+      [
+        "person"
+      ]
+    ],
+    "label": "Community report",
+    "plural": "Community reports",
+    "titleField": "reason",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "post"
+        ]
+      },
+      {
+        "fields": [
+          "person",
+          "comment"
+        ]
+      }
+    ]
+  },
+  "community.block": {
+    "circle": {
+      "name": "shownName",
+      "of": [
+        "post",
+        "comment",
+        "report"
+      ],
+      "role": "block",
+      "who": "who"
+    },
+    "customer": {
+      "delete": true,
+      "field": "person",
+      "read": [
+        "shownName",
+        "post",
+        "comment",
+        "report"
+      ],
+      "write": []
+    },
+    "description": "One person who chose not to see another, or be seen by them, in Community.",
+    "fields": {
+      "person": {
+        "label": "Blocked by",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "who": {
+        "label": "Blocked",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "shownName": {
+        "label": "Name shown",
+        "readOnly": true,
+        "type": "text"
+      },
+      "post": {
+        "label": "From a post",
+        "readOnly": true,
+        "to": "community.post",
+        "type": "relation"
+      },
+      "comment": {
+        "label": "From a comment",
+        "readOnly": true,
+        "to": "community.comment",
+        "type": "relation"
+      },
+      "report": {
+        "label": "From a report",
+        "readOnly": true,
+        "to": "community.report",
+        "type": "relation"
+      }
+    },
+    "icon": "user-x",
+    "indexes": [
+      [
+        "person"
+      ],
+      [
+        "who"
+      ]
+    ],
+    "label": "Community block",
+    "plural": "Community blocks",
+    "titleField": "shownName",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "who"
+        ]
+      }
+    ]
+  },
+  "community.profile": {
+    "circle": {
+      "role": "pause",
+      "until": "pausedUntil"
+    },
+    "customer": {
+      "field": "person",
+      "read": [
+        "rulesSeenAt",
+        "pausedUntil"
+      ],
+      "write": []
+    },
+    "description": "That a person read the house rules, and until when they are paused.",
+    "fields": {
+      "state": {
+        "default": "in",
+        "label": "State",
+        "options": [
+          {
+            "label": "Takes part",
+            "value": "in"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "person": {
+        "label": "Person",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "rulesSeenAt": {
+        "label": "Read the house rules",
+        "type": "datetime"
+      },
+      "pausedUntil": {
+        "description": "Until then they read, and can't post or comment.",
+        "label": "Paused until",
+        "readOnly": true,
+        "type": "datetime"
+      }
+    },
+    "icon": "user-check",
+    "indexes": [
+      [
+        "person"
+      ]
+    ],
+    "label": "Community standing",
+    "plural": "Community standings",
+    "titleField": "state",
+    "unique": [
+      {
+        "fields": [
+          "person"
+        ]
+      }
+    ]
+  },
   "content.post": {
     "byHand": {
       "fields": [

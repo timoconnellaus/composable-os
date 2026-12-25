@@ -10,6 +10,7 @@
       "../../packs/bookings/blocks",
       "../../packs/content/blocks",
       "../../packs/courses/blocks",
+      "../../packs/community/blocks",
       "../../packs/dailychecks/blocks",
       "../../packs/signage/blocks",
       "../../packs/forms/blocks",

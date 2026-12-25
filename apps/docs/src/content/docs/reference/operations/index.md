@@ -33,6 +33,7 @@ Every operation in the core registry, grouped by the first part of its name. Any
 - [`changeset`](/reference/operations/changeset/)
 - [`charge`](/reference/operations/charge/)
 - [`checklist`](/reference/operations/checklist/)
+- [`circle`](/reference/operations/circle/)
 - [`code`](/reference/operations/code/)
 - [`connectedApp`](/reference/operations/connectedapp/)
 - [`connection`](/reference/operations/connection/)

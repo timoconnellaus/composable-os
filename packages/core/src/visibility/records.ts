@@ -15,6 +15,7 @@ import { loadOrderCurrency } from "../orders/settings.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { holdsAccess } from "./access.ts";
 import { type CapacityView, readCapacity } from "./capacity.ts";
+import { readyCircle } from "./circle.ts";
 import { type EntryOptions, type EntryView, readEntries } from "./entry.ts";
 import { type GivenView, readGiven } from "./gives.ts";
 import { type Family, familyOf } from "./guardians.ts";
@@ -163,6 +164,7 @@ export async function listVisible(
   input: Pick<ListInput, "filter" | "sort" | "cursor" | "limit">,
 ): Promise<{ items: VisibleRecord[]; nextCursor: string | null; currency?: string | null }> {
   const visible = visibleObject(ctx, object);
+  await readyCircle(ctx, visible);
   const page = await runListQuery<AnyRow & { id: string }>(ctx, visible, input);
   const held = await heldOf(ctx, visible, page.rows);
   return {
@@ -183,6 +185,7 @@ export async function getVisible(
   id: string,
 ): Promise<VisibleRecord> {
   const visible = visibleObject(ctx, object);
+  await readyCircle(ctx, visible);
   // biome-ignore lint/suspicious/noExplicitAny: the source is a registry-driven view, not a key of the typed schema.
   const row = await (ctx.db as any)
     .selectFrom(visibleSource(ctx, visible))
@@ -229,6 +232,7 @@ export async function countVisible(
   filter?: Filter,
 ): Promise<{ count: number; capped: boolean }> {
   const visible = visibleObject(ctx, object);
+  await readyCircle(ctx, visible);
   // biome-ignore lint/suspicious/noExplicitAny: the source is a registry-driven view, not a key of the typed schema.
   const db = ctx.db as any;
   let matching = db.selectFrom(visibleSource(ctx, visible)).select(sql<number>`1`.as("one"));

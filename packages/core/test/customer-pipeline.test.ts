@@ -579,6 +579,9 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 152 (ADR 2122): the counters of what a person holds, before a booking is made; the
       // person is the caller or their child, and the seam decides which holders are shown.
       "allowance.options",
+      // Stage 149 (ADR 2090): plans, the child mark and replies nobody lists.
+      "circle.replies",
+      "circle.standing",
       // Stage 30 step 5 (ADR 0675): the consent register is a core table, written for the Person
       // the token names only.
       "contact.stop",
