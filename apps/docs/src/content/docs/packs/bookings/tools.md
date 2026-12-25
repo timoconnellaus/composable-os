@@ -1885,7 +1885,7 @@ The signed-in customer's own room bookings, soonest first (or, with upcoming fal
 
 ### cancelRoom
 
-Cancel one of the signed-in customer's own room bookings, or a child's of theirs, while it is free to (myRooms' freeUntil): the time is open again, a plan's booking goes back, and there is nothing to pay; what was paid by card goes back to it once a member of staff approves the refund. After that it is refused, and they can still come.
+Cancel one of the signed-in customer's own room bookings, or a child's of theirs, while it is free to (myRooms' freeUntil): the time is open again, a plan's booking goes back, and there is nothing to pay; what was paid by card goes back to it once a staff member approves the refund. After that it is refused, and they can still come.
 
 |  |  |
 | --- | --- |

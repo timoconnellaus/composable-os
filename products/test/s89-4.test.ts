@@ -1257,6 +1257,14 @@ describe("adopted by Bookings and Jobs", () => {
     for (const [name, before] of Object.entries(BEFORE)) {
       const after = await packObject(name);
       if (name !== "jobs.assignment") expect(after.archetype?.name, name).toBe("scheduled");
+      if (name === "bookings.appointment") {
+        // Paid for by card in the app, and held while it is, since stage 171 (ADRs 2310, 2311).
+        expect(after.sellable.moves).toMatchObject({ held: "pending", order: "paidOrder" });
+        expect(after.agesOf.enter).toEqual(["pending", "booked"]);
+        after.agesOf.enter = ["booked"];
+        delete after.sellable;
+        delete after.fields.paidOrder;
+      }
       expect(Object.keys(after.fields), `${name}: fields and their order`).toEqual(
         Object.keys(before.fields as Obj),
       );

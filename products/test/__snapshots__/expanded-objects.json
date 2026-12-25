@@ -894,6 +894,7 @@
     "agesOf": {
       "anyway": "anywayRules",
       "enter": [
+        "pending",
         "booked"
       ],
       "of": "room",
@@ -933,11 +934,14 @@
         "returnIn": [
           "cancelled",
           "cancelled_by_us",
-          "moved"
+          "moved",
+          "expired"
         ],
         "spendIn": [
+          "pending",
           "booked"
-        ]
+        ],
+        "waived": "paidOtherwise"
       }
     },
     "calendarEntry": {
@@ -949,7 +953,8 @@
       "says": {
         "attended": "came",
         "cancelled": "cancelled",
-        "cancelled_by_us": "called_off"
+        "cancelled_by_us": "called_off",
+        "pending": "to_pay"
       },
       "starts": "startsAt",
       "title": "room.name",
@@ -981,7 +986,9 @@
         "holder",
         "owes",
         "amount",
-        "paidAt"
+        "paidAt",
+        "paidOtherwise",
+        "paidOrder"
       ],
       "write": [
         "room",
@@ -1044,6 +1051,10 @@
         "label": "State",
         "options": [
           {
+            "label": "Held while paying",
+            "value": "pending"
+          },
+          {
             "label": "Booked",
             "value": "booked"
           },
@@ -1062,6 +1073,10 @@
           {
             "label": "Moved",
             "value": "moved"
+          },
+          {
+            "label": "Not paid in time",
+            "value": "expired"
           }
         ],
         "track": "timeline",
@@ -1096,10 +1111,24 @@
         "type": "currency"
       },
       "paidAt": {
-        "description": "When the desk took the money for it.",
+        "description": "When it was paid, at the desk or by card in the app.",
         "label": "Paid on",
         "readOnly": true,
         "type": "datetime"
+      },
+      "paidOtherwise": {
+        "description": "Paid by card in the app, all of it: it uses nothing of a plan.",
+        "internal": true,
+        "label": "Paid on its own",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "paidOrder": {
+        "description": "The order that pays for it, when it is paid by card in the app.",
+        "format": "order",
+        "label": "Order",
+        "readOnly": true,
+        "type": "text"
       },
       "bookedBy": {
         "description": "The staff account that booked it.",
@@ -1217,6 +1246,7 @@
       },
       "ends": "endsAt",
       "live": [
+        "pending",
         "booked",
         "attended"
       ],
@@ -1255,6 +1285,7 @@
       },
       "cancel": "cancelled_by_us",
       "enter": [
+        "pending",
         "booked"
       ],
       "person": "person",
@@ -1268,8 +1299,46 @@
       "order": 34
     },
     "plural": "Room bookings",
+    "sellable": {
+      "finance": {
+        "at": "startsAt",
+        "category": {
+          "key": "rooms",
+          "label": "Rooms"
+        },
+        "earned": "at_date"
+      },
+      "moves": {
+        "expired": "expired",
+        "held": "pending",
+        "hold": {
+          "setting": "payHoldMinutes"
+        },
+        "order": "paidOrder",
+        "paid": "booked",
+        "paidAt": "paidAt",
+        "refund": [
+          "cancelled",
+          "cancelled_by_us"
+        ],
+        "title": "room.name",
+        "tool": {
+          "price": true
+        }
+      },
+      "price": "amount",
+      "tax": {
+        "code": "txcd_20030000"
+      },
+      "usedIn": "in_person"
+    },
     "states": {
       "create": {
+        "in": {
+          "pending": [
+            "host"
+          ]
+        },
         "requires": [
           "person"
         ]
@@ -1277,6 +1346,21 @@
       "field": "state",
       "initial": "booked",
       "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "from": "pending",
+          "to": "booked"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "pending",
+          "to": "expired"
+        },
         {
           "by": [
             "staff",
@@ -1314,6 +1398,14 @@
           "window": {
             "until": "startsAt"
           }
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "pending",
+          "to": "cancelled_by_us"
         },
         {
           "by": [
@@ -2625,6 +2717,9 @@
         "expired": "expired",
         "guest": true,
         "held": "pending",
+        "hold": {
+          "setting": "payHoldMinutes"
+        },
         "holdCap": {
           "setting": "dropInHoldPercent"
         },
@@ -2644,6 +2739,27 @@
       "price": "dropInPrice",
       "tax": {
         "code": "txcd_50021003"
+      },
+      "usedIn": {
+        "online": [
+          {
+            "first": [
+              "online"
+            ],
+            "in": [
+              true
+            ]
+          },
+          {
+            "first": [
+              "class.online",
+              "class.classType.online"
+            ],
+            "in": [
+              "only"
+            ]
+          }
+        ]
       }
     },
     "states": {
@@ -3349,6 +3465,7 @@
     "agesOf": {
       "anyway": "anywayRules",
       "enter": [
+        "pending",
         "booked"
       ],
       "of": "service",
@@ -3527,7 +3644,8 @@
         "paidOtherwise",
         "owes",
         "amount",
-        "paidAt"
+        "paidAt",
+        "paidOrder"
       ],
       "write": [
         "service",
@@ -3702,10 +3820,17 @@
         "type": "currency"
       },
       "paidAt": {
-        "description": "When the desk took the money for it.",
+        "description": "When it was paid, at the desk or by card in the app.",
         "label": "Paid on",
         "readOnly": true,
         "type": "datetime"
+      },
+      "paidOrder": {
+        "description": "The order that pays for it, when it is paid by card in the app.",
+        "format": "order",
+        "label": "Order",
+        "readOnly": true,
+        "type": "text"
       },
       "bookedBy": {
         "description": "The staff account that booked it.",
@@ -3885,6 +4010,54 @@
       "order": 33
     },
     "plural": "Appointments",
+    "sellable": {
+      "finance": {
+        "at": "startsAt",
+        "category": {
+          "key": "one_to_ones",
+          "label": "One to ones"
+        },
+        "earned": "at_date"
+      },
+      "moves": {
+        "expired": "expired",
+        "held": "pending",
+        "hold": {
+          "setting": "payHoldMinutes"
+        },
+        "order": "paidOrder",
+        "paid": "booked",
+        "paidAt": "paidAt",
+        "refund": [
+          "cancelled",
+          "excused",
+          "cancelled_by_us"
+        ],
+        "title": "service.title",
+        "tool": {
+          "price": true,
+          "sets": [
+            "lengthOption"
+          ]
+        }
+      },
+      "price": "amount",
+      "tax": {
+        "code": "txcd_50021003"
+      },
+      "usedIn": {
+        "online": [
+          {
+            "first": [
+              "service.video"
+            ],
+            "in": [
+              true
+            ]
+          }
+        ]
+      }
+    },
     "staffed": {
       "account": "required",
       "claimAfter": {
@@ -5076,7 +5249,8 @@
       },
       "tax": {
         "code": "txcd_20060158"
-      }
+      },
+      "usedIn": "online"
     },
     "titleField": "title"
   },
@@ -5195,7 +5369,8 @@
       "price": "price",
       "tax": {
         "code": "txcd_20060158"
-      }
+      },
+      "usedIn": "online"
     },
     "titleField": "title"
   },
@@ -5270,7 +5445,8 @@
       },
       "tax": {
         "code": "txcd_20060158"
-      }
+      },
+      "usedIn": "online"
     },
     "titleField": "title"
   },
@@ -13126,6 +13302,7 @@
         "agesTo",
         "agesIn",
         "trialDays",
+        "includesOnline",
         "opensDays",
         "closesMinutes"
       ],
@@ -13216,6 +13393,18 @@
       },
       "tax": {
         "code": "txcd_50021001"
+      },
+      "usedIn": {
+        "online": [
+          {
+            "first": [
+              "includesOnline"
+            ],
+            "in": [
+              true
+            ]
+          }
+        ]
       }
     },
     "titleField": "title"
@@ -14061,7 +14250,8 @@
       "price": "price",
       "tax": {
         "code": "txcd_50021001"
-      }
+      },
+      "usedIn": "in_person"
     },
     "titleField": "title"
   },
@@ -21714,7 +21904,8 @@
       "price": "price",
       "tax": {
         "code": "txcd_99999999"
-      }
+      },
+      "usedIn": "in_person"
     },
     "states": {
       "field": "state",
@@ -21885,7 +22076,8 @@
       "price": "price",
       "tax": {
         "code": "txcd_92010001"
-      }
+      },
+      "usedIn": "in_person"
     },
     "titleField": "name"
   },
@@ -23883,7 +24075,8 @@
           "region": "taxRegion",
           "via": "event"
         }
-      }
+      },
+      "usedIn": "in_person"
     },
     "titleField": "name"
   },

@@ -1,6 +1,6 @@
 // The app's tabs, on the shared phone shell (the native-app block): Home, and Account (src/account.tsx).
 // The file is yours: give each tab its screen. `cos add bookings-native-member-app`, with Bookings,
-// Programs, Content and Levels in product.ts, writes a gym's five here in its place (Home, Book, Calendar,
+// Memberships, Programs, Content and Levels in product.ts, writes a gym's five here in its place (Home, Book, Calendar,
 // Training, Account) while it is as cos wrote it.
 import { House, UserRound } from "lucide-react-native";
 import { useMemo } from "react";

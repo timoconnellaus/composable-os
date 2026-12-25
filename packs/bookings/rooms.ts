@@ -1068,8 +1068,8 @@ export const cancelRoom = defineTool({
   description:
     "Cancel one of the signed-in {term:customer}'s own room bookings, or a child's of theirs, " +
     "while it is free to (myRooms' freeUntil): the time is open again, a plan's booking goes " +
-    "back, and there is nothing to pay; what was paid by card goes back to it once a member of " +
-    "staff approves the refund. After that it is refused, and they can still come.",
+    "back, and there is nothing to pay; what was paid by card goes back to it once a " +
+    "{term:staffmember} approves the refund. After that it is refused, and they can still come.",
   input: z.object({ roomBookingId: id }),
   output: z.union([
     z.object({ result: z.literal("cancelled"), roomBookingId: z.string(), message: z.string() }),

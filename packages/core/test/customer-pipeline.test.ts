@@ -185,14 +185,20 @@ describe("default closed (criterion 1)", () => {
       "order.applyGiftCard",
       // Stage 25 (ADR 0428): a customer starts, reads and cancels their own orders.
       "order.cancel",
+      "order.chargeSavedCard",
       "order.checkout",
       // Stage 37 step 3 (ADRs 0682, 0683): a buyer's own delivery address, and a basket's quote.
       "order.delivery.get",
       "order.get",
+      "order.inApp",
+      "order.inAppState",
+      "order.letGo",
+      "order.payInApp",
       "order.quote",
       "order.removeCode",
       "order.removeGiftCard",
       "order.start",
+      "order.startInApp",
       // Stage 155 (ADR 2151): what a checkout would charge, before it opens.
       "order.toPay",
       "order.view",
@@ -219,6 +225,7 @@ describe("default closed (criterion 1)", () => {
       "subscription.coolOff",
       "subscription.coolingOff",
       "subscription.get",
+      "subscription.inAppState",
       "subscription.list",
       // Stage 32a step 4 (ADR 0491): a customer's own continuation offers.
       "subscription.offer.mine",
@@ -229,6 +236,7 @@ describe("default closed (criterion 1)", () => {
       "subscription.quote",
       "subscription.resume",
       "subscription.start",
+      "subscription.startInApp",
       // Stage 31a step 5 (ADR 0520): a waiter's own place in the queue.
       "waitlist.position",
     ]);
@@ -675,16 +683,22 @@ describe("the closed handler context (ADR 0413)", () => {
       "order.applyGiftCard",
       // Stage 25 (ADR 0428): the host itself starts and changes an order for the caller.
       "order.cancel",
+      "order.chargeSavedCard",
       "order.checkout",
       // Stage 37 step 3 (ADRs 0682, 0683): the delivery's core table, and a quote priced as the
       // host prices an order (records read org-wide, the stock counters).
       "order.delivery.get",
+      "order.inApp",
+      "order.inAppState",
+      "order.letGo",
+      "order.payInApp",
       "order.quote",
       "order.removeCode",
       "order.removeGiftCard",
       "order.start",
       // Stage 31a step 8 (ADR 0560): the host makes a drop-in booking held with its order.
       "order.startHeld",
+      "order.startInApp",
       // Stage 155 (ADR 2151): what a checkout would charge, before it opens.
       "order.toPay",
       "order.view",
@@ -726,6 +740,7 @@ describe("the closed handler context (ADR 0413)", () => {
       // calls the payments gatekeeper to end it.
       "subscription.coolingOff",
       "subscription.coolOff",
+      "subscription.inAppState",
       "subscription.offer.mine",
       // ADR 1750: a payer reads their own paid periods and a failing payment.
       "subscription.payments",
@@ -734,6 +749,7 @@ describe("the closed handler context (ADR 0413)", () => {
       "subscription.quote",
       "subscription.resume",
       "subscription.start",
+      "subscription.startInApp",
       // The check-in tablet (stage 169, ADR 2293): who a code is, their visit and their booking.
       "visit.arrive",
       // Stage 31a step 5 (ADR 0520): counts the class's waiters after the seam shows the booking.

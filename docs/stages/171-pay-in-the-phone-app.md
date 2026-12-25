@@ -84,11 +84,11 @@ screen of ours shows them yet.
 
 ## Status
 
-- **Step 1** — built — PR #PRNUM — What may be sold in the app, one payment open at a time, the saved card,
+- **Step 1** — built — PR #1342 — What may be sold in the app, one payment open at a time, the saved card,
   and holding a room or a one to one while it is paid for. ADRs 2310 to 2312. No migration.
 
-- **Step 2** — built — PR #PRNUM — The `native-pay` block, and paying for a room, a one to one, a class, a
+- **Step 2** — built — PR #1342 — The `native-pay` block, and paying for a room, a one to one, a class, a
   pass and a plan. Not tried on a real phone or with a real card.
 
-- **Step 3** — built — PR #PRNUM — "People can pay in the app" and the minutes a place is kept, the store
+- **Step 3** — built — PR #1342 — "People can pay in the app" and the minutes a place is kept, the store
   notes in `docs/app-publishing.md`, and what Stripe's webhook must send.

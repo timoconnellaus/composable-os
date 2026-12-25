@@ -416,9 +416,9 @@ describe("the app's tabs (stage 141)", () => {
     list("bookings");
     const early = await cos(["add", "bookings-native-member-app"]);
     expect(early.code, early.output).toBe(0);
-    expect(early.output).toContain("product.ts does not list programs, content, levels");
+    expect(early.output).toContain("product.ts does not list programs, content, levels, memberships");
     expect(read(TABS)).toContain('["home", "account"]');
-    list("bookings", "programs", "content", "levels");
+    list("bookings", "memberships", "programs", "content", "levels");
     const added = await cos(["add", "bookings-native-member-app"]);
     expect(added.code, added.output).toBe(0);
     expect(added.output).toContain(`${TABS} now has the app's tabs`);
@@ -428,13 +428,16 @@ describe("the app's tabs (stage 141)", () => {
     expect(read("blocks.lock.json")).toContain('"levels-native-mine"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-one-to-ones"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-rooms"');
+    // Paying by card in the app (stage 171).
+    expect(read("blocks.lock.json")).toContain('"native-pay"');
+    expect(read("blocks.lock.json")).toContain('"memberships-native-plans"');
     expect((await cos(["client", "generate"])).code).toBe(0);
     expect(typeErrors()).toEqual([]);
   }, 120_000);
 
   it("tabs the client has changed are never written over", async () => {
     await gym();
-    list("bookings", "programs", "content", "levels");
+    list("bookings", "memberships", "programs", "content", "levels");
     write(TABS, `${read(TABS)}\n// ours\n`);
     const added = await cos(["add", "bookings-native-member-app"]);
     expect(added.code, added.output).toBe(0);
