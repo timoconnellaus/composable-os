@@ -43,3 +43,9 @@ one answer, and the person must be told what to do about it.
 - An induction, a photo and what one person may do at the door are not reasons yet: the records they
   need were not on main when this was built.
 - A business with no door settings goes on as it did: staff let people in.
+
+## Amended 2026-12-25 (stage 157, ADR 2173)
+
+A location may ask for a level or a skill before somebody gets in: an induction. It is the reason `needs`,
+said after what their plan says and before a time with nobody on. It is not asked of somebody booked in
+now. A photo of the member is still not a reason.

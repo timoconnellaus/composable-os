@@ -77,7 +77,7 @@ calendar day.
   `levels.standing` has `state: "given"`. They have a skill while a live `levels.done` has
   `state: "done"` and `runsOut` is empty or after today.
 - A customer cannot ask it. A rule that stops a booking (piece 17) is the host's, read in the
-  booking's own transaction from those two objects, whatever the parent may see. "Parents see it"
+  booking's own transaction from those two objects (built in [stage 157](157-needs.md), ADR 2170), whatever the parent may see. "Parents see it"
   hides the level on a screen and never decides whether a child may book.
 
 ## Settings (Class settings, Levels and skills)
@@ -94,7 +94,7 @@ The first three belong to a level, the fourth to a skill and the last to a set.
 
 ## Not here
 
-Stopping a booking by level (piece 17); grading days, certificates and telling the parent (piece
+Stopping a booking by level ([stage 157](157-needs.md)); grading days, certificates and telling the parent (piece
 35); a member ticking their own skill.
 
 ## Done when

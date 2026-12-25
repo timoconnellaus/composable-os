@@ -12,6 +12,7 @@ import { releasePackExtensions } from "./release-packs.ts";
 const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "bookings.appointment":
     "Book an appointment | person, service, startsAt, staffMember, room, paidOtherwise, note",
+  "bookings.ask": { none: "asked by the member on the class, answered on Today" },
   "bookings.booking": { none: "booked on the desk or by the member, within the class's rules" },
   "bookings.class": "Add a one-off class | classType, startsAt, endsAt, room, staffMember, places",
   "bookings.classtype": "New class type | name, colour",

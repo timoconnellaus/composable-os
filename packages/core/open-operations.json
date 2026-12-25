@@ -614,6 +614,15 @@
       "toolOnly": true
     },
     {
+      "name": "needs.check",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "openingHours.now",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",
@@ -982,6 +991,12 @@
       "hostInternal": true
     },
     {
+      "name": "x.bookings.askPlace",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.book",
       "audiences": ["customer"],
       "risk": "write",
@@ -1087,6 +1102,12 @@
       "name": "x.bookings.screenClasses",
       "audiences": ["device"],
       "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.takeBackAsk",
+      "audiences": ["customer"],
+      "risk": "write",
       "pack": "bookings"
     },
     {

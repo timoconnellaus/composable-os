@@ -4112,6 +4112,17 @@ _Avoid_: competency, requirement, certificate
 Said of a person who has done everything their next level takes. Someone is never ready for a level
 that asks for nothing: staff give it.
 
+**Needs** (stage 157, ADR 2170)
+What somebody must have before they book, join, buy or get in: a level or higher, or a skill. All of a
+list or any one, for everyone or for people under an age. Set on a class type, a one to one, a plan, a pass
+type or a location's door, and asked by the host. Shown as "Needs Reformer Intro".
+_Avoid_: prerequisite, requirement, eligibility
+
+**Ask first** and **ask for a place** (the Bookings pack; stage 157, ADR 2172)
+A class type nobody books themselves, where a person asks for a place and staff say yes or no on Today. The
+ask (`bookings.ask`) holds no place and spends nothing. Yes books them as the desk would.
+_Avoid_: request, application, approval (a held call an AI made)
+
 **Item** (the Equipment pack; stage 59, ADR 0862)
 One thing a business owns and looks after (`equipment.item`): a treadmill, a rack, the sauna, a
 drill, a van. It has a **tag**, the code on its sticker, which no other item in or out of service

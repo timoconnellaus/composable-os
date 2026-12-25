@@ -320,6 +320,12 @@ extension declares it; it never implements it. Each behaviour the platform has i
   `anyway: "anywayRules"`, and take `anyway: anywaySchema` in your staff tool
   (it names the rules staff were shown; any other rule still refuses). See
   `packages/sdk/src/ages.ts` and `packages/sdk/src/anyway.ts`.
+- **`needs`** on what somebody must have a level or a skill for first (ADR 2170): spread `needsField()`
+  into its `fields`, declare `needs: NEEDS`, and put `needs.check` and `needs.choices` in `operations` when
+  a tool or screen reads them. Where a record declares `agesOf`, the host asks it at the same moments, so
+  declare `agesOf` on the booking and nothing more. In a tool, turn the refusal into an answer with
+  `needsRefusalOf(error)`. Never check a level in a tool. **`needed`** on your own object makes its records
+  something other packs can need. See `packages/sdk/src/needs.ts`.
 - **`stock`** on a sellable object: its records are things counted on a shelf (a variant of an
   item), and the host keeps how many there are from a ledger nobody edits. Declare
   `stock: { reorderAt?: "<number field>", reorderQty?: "<number field>", show?, lowAt? }`; not

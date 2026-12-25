@@ -47,3 +47,10 @@ seams).
 - Changing a class's ages does not touch bookings already made.
 - `person.agesFit` says which plans or classes fit someone, for a screen that shows only those.
 - Rooms, events and ages by location declare the same behaviour when they are built.
+
+## Amended 2026-12-25 (stage 157, ADR 2171)
+
+What a thing needs first (a level, a skill) is asked at the same two seams, right after the ages. Whether
+a write is asking about a person at all is one function now, `records/entry-asked.ts`, used by both.
+`agesOf` is the declaration for both: a record that has it is asked for the ages and the needs of the same
+thing. The order of refusals is: on hold, the object's own windows, ages, needs, agreements, limits.

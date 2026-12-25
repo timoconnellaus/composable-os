@@ -25,6 +25,7 @@ import { doorSteps } from "./door.ts";
 import { familySteps } from "./family.ts";
 import { levelSteps } from "./levels.ts";
 import { holdSteps, memberSteps, members } from "./members.ts";
+import { needSteps } from "./needs.ts";
 import { paymentSteps } from "./payments.ts";
 import { calledOff, plannedClasses, thisWeekSteps, timetableSteps } from "./timetable.ts";
 import { courseSteps, trainingSteps } from "./training.ts";
@@ -57,6 +58,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...appointmentSteps(o, r, people),
     ...familySteps(o, classes),
     ...levelSteps(o),
+    ...needSteps(o, people),
     ...duplicateSteps(o),
     ...waitingSteps(),
     ...paymentSteps(random(o.seed + 1), people),
@@ -69,7 +71,8 @@ export const gym: DemoDataset = {
   summary:
     "About 180 members with memberships and passes, a weekly timetable with eight weeks of " +
     "classes and attendance and two weeks booked ahead, a parent with two children, children " +
-    "working through their belts, programs, courses, an event, a shop, " +
+    "working through their belts, a class that needs Barbell Basics first and one that is asked " +
+    "for, programs, courses, an event, a shop, " +
     "the team's roster, equipment, procedures, a form and tasks; and memberships, orders and " +
     "tickets paid through a pretend payment provider when no real one is connected.",
   gaps: ["The Inbox is empty: it fills from email the business receives."],

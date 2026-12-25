@@ -340,6 +340,8 @@ export const gym = defineProduct({
     leaves: [
       // Plans and passes is the way in to plans, which only its editor makes (ADR 2110).
       "memberships.plan",
+      // Who asked for a place is answered on Today (stage 157).
+      "bookings.ask",
       // The builder is the way in to programs (its list, and a program opens in it, ADR 1260), the
       // bank screen to exercises, the roster to duty shifts, Patterns to duty series, a person's
       // training to logged sets, the timetable to classes.

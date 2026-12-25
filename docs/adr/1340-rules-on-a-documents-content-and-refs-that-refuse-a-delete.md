@@ -244,3 +244,9 @@ version and a person's running version each refuse the delete, and history does 
   version naming one does not hold the restore and is read as published, as before.
 - **Not changed.** A version that a class or person still runs, of a program in the Trash, does
   not hold its phase's delete: the guard reads the versions of live programs only.
+
+## Amended 2026-12-25 (stage 157, ADR 2170)
+
+A record that something needs first (a level or a skill, `needed`) is held out of the Trash as a ref with
+`refuseDelete` holds one, with the same refusal: by a class type, a one to one, a plan, a pass type, or a
+location's door. A set is held by what needs one of its levels or skills.
