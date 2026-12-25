@@ -10806,7 +10806,7 @@
     },
     {
       "name": "agreement.desk.start",
-      "description": "Start a desk signing session: the named Person signs what they have due on the enrolled tablet chosen, and for a parent, for the live children listed. Answers an 8-character code, single use, good for 2 minutes, to type on that tablet. Refused for a Person in the Trash, a minor for themselves (start it for their parent or guardian), a signer with no email address (the copy goes there every time), a child not linked to them now, and a revoked device. Records no acceptance: the member signs. A person on the staff with agreements:desk.",
+      "description": "Start a desk signing session: the named Person signs what they have due on the enrolled tablet chosen, and for a parent, for the live children listed. Answers an 8-character code, single use, good for 2 minutes, to type on that tablet. Refused for a Person in the Trash, a minor for themselves (start it for their parent or guardian), a signer with no email address (the copy goes there every time), a child not linked to them now, and a revoked device. Records no acceptance: the signer signs. A person on the staff with agreements:desk.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -12310,7 +12310,7 @@
     },
     {
       "name": "agreement.list",
-      "description": "List the business's agreement documents (terms, waivers, health forms, a parent's consent): each with its kind, state (draft, live or retired), the version in effect now and any scheduled one, and the agreement points it is attached to. Titles and the business's own text only: nothing here names a member. Read-only.",
+      "description": "List the business's agreement documents (terms, waivers, health forms, a parent's consent): each with its kind, state (draft, live or retired), the version in effect now and any scheduled one, and the agreement points it is attached to. Titles and the business's own text only: nothing here names a customer. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -17949,7 +17949,7 @@
     },
     {
       "name": "allowance.list",
-      "description": "allowance.get for up to 50 holders of one object at once (a member's passes): each one's numbers in the period containing `at` (default now), and whether it can pay then. Staff any; a signed-in customer their own only: an id they cannot see is left out. Read-only.",
+      "description": "allowance.get for up to 50 holders of one object at once (a customer's passes): each one's numbers in the period containing `at` (default now), and whether it can pay then. Staff any; a signed-in customer their own only: an id they cannot see is left out. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -26894,7 +26894,7 @@
     },
     {
       "name": "carer.set",
-      "description": "Say that a staff account looks after a person (their coach): from then on it reads the person's notes kept to the staff who do, and stops when the row is ended with carer.end. Choose it on the person's page; it is never worked out from bookings. Refused when the account already looks after them. Only a person on the staff with people:link can do this: never the assistant, an MCP client or code. Audited.",
+      "description": "Say that a staff account looks after a person: from then on it reads the person's notes kept to the staff who do, and stops when the row is ended with carer.end. Choose it on the person's page; it is never worked out from bookings. Refused when the account already looks after them. Only a person on the staff with people:link can do this: never the assistant, an MCP client or code. Audited.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -27728,7 +27728,7 @@
     },
     {
       "name": "checklist.whoChoices",
-      "description": "Who a checklist done on its own can be for (ADR 0651), for the form that writes one: the roles (admins, members, and the fixed roles installed packs give, such as a cleaner's or a coach's) and the permissions an admin can grant one by one, each with its label. Names no account. For those who write checklists, a person's own read (the grantable permissions are otherwise an admin's to read). Read-only.",
+      "description": "Who a checklist done on its own can be for (ADR 0651), for the form that writes one: the roles (admins, members, and the fixed roles installed packs give, such as a cleaner's) and the permissions an admin can grant one by one, each with its label. Names no account. For those who write checklists, a person's own read (the grantable permissions are otherwise an admin's to read). Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -28902,7 +28902,7 @@
     },
     {
       "name": "connection.configure",
-      "description": "Resource picker plumbing: call a method of the gatekeeper's resource configurator capability for a resource type, one that may save something (a connection's keys, an endpoint's signing secret). Never waits for approval: where it would, it is refused. People only, from Settings → Integrations.",
+      "description": "For the resource picker: call a method of the gatekeeper's resource configurator capability for a resource type, one that may save something (a connection's keys, an endpoint's signing secret). Never waits for approval: where it would, it is refused. People only, from Settings → Integrations.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -28960,7 +28960,7 @@
     },
     {
       "name": "connection.configureRead",
-      "description": "Resource picker plumbing: call a method of the gatekeeper's resource configurator capability that only reads (listing calendars, drives, labels, channels …) for a resource type. A method that saves something is refused: that is connection.configure. People only, from Settings → Integrations.",
+      "description": "For the resource picker: call a method of the gatekeeper's resource configurator capability that only reads (listing calendars, drives, labels, channels …) for a resource type. A method that saves something is refused: that is connection.configure. People only, from Settings → Integrations.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -36337,7 +36337,7 @@
     },
     {
       "name": "customer.cancelEmailChange",
-      "description": "Cancel a change of a customer account's sign-in address that waits for the member's code: the code stops working and the address stays as it is. Admins only, humans only.",
+      "description": "Cancel a change of a customer account's sign-in address that waits for the customer's code: the code stops working and the address stays as it is. Admins only, humans only.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -36380,7 +36380,7 @@
     },
     {
       "name": "customer.changeEmail",
-      "description": "Start changing a customer account's sign-in address, for a member who asks (by phone, at the desk). A code is emailed to the new address; nothing changes until the member, signed in to their account within the last 15 minutes, enters it on the website or in the app within 15 minutes. You never see the code. Replaces a change already waiting. Admins only, humans only.",
+      "description": "Start changing a customer account's sign-in address, for a customer who asks (by phone, at the desk). A code is emailed to the new address; nothing changes until the customer, signed in to their account within the last 15 minutes, enters it on the website or in the app within 15 minutes. You never see the code. Replaces a change already waiting. Admins only, humans only.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -36399,7 +36399,7 @@
             "type": "string",
             "minLength": 3,
             "maxLength": 320,
-            "description": "The member's new sign-in address"
+            "description": "The customer's new sign-in address"
           }
         },
         "required": [
@@ -36770,7 +36770,7 @@
     },
     {
       "name": "customer.list",
-      "description": "List the org's customer accounts (people outside the org who can sign in to a client app), newest first: address, linked Person, status, when they last signed in, how many sessions are open, a change of the sign-in address waiting for the member's code (the new address shown only in part) and an open erase request. Filter by personId (a Person's account) or status. Admins only. Read-only.",
+      "description": "List the org's customer accounts (people outside the org who can sign in to a client app), newest first: address, linked Person, status, when they last signed in, how many sessions are open, a change of the sign-in address waiting for the customer's code (the new address shown only in part) and an open erase request. Filter by personId (a Person's account) or status. Admins only. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -37369,7 +37369,7 @@
     },
     {
       "name": "dashboard.create",
-      "description": "Create a dashboard: a title, filters and widgets. Each data widget has read-only SQL over the rec_* views (checked like query.sql) using named params from the filters (:date_from, :date_to, :owner, …) and :now, :today, :me; a chart mapping; and optionally a click-through { object, filter } whose filter values may be { $row } or { $param } placeholders. Personal by default; shared: true makes it visible to every member. copyFrom copies another dashboard's filters and widgets (e.g. the Overview). Try widgets with widget.preview first. Returns the dashboard.",
+      "description": "Create a dashboard: a title, filters and widgets. Each data widget has read-only SQL over the rec_* views (checked like query.sql) using named params from the filters (:date_from, :date_to, :owner, …) and :now, :today, :me; a chart mapping; and optionally a click-through { object, filter } whose filter values may be { $row } or { $param } placeholders. Personal by default; shared: true makes it visible to every staff account. copyFrom copies another dashboard's filters and widgets (e.g. the Overview). Try widgets with widget.preview first. Returns the dashboard.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -41321,7 +41321,7 @@
     },
     {
       "name": "demo.status",
-      "description": "The demo dataset this client can load (its product's demo, such as the demo gym; none for a product without one) and how far it has got: none, loading (steps done of the total) or loaded, with how many records it made, and any other product's demo still loaded here (to clear). Also whether this client may load one: never on a live client, and only with confirm on a client that already holds more than a handful of people, and whether a load's paid parts go through a pretend payment provider (connected by the demo when none is and the host has one) or are skipped (a real one is connected, or the host has no pretend one). Read-only.",
+      "description": "The demo dataset this client can load (its product's demo business; none for a product without one) and how far it has got: none, loading (steps done of the total) or loaded, with how many records it made, and any other product's demo still loaded here (to clear). Also whether this client may load one: never on a live client, and only with confirm on a client that already holds more than a handful of people, and whether a load's paid parts go through a pretend payment provider (connected by the demo when none is and the host has one) or are skipped (a real one is connected, or the host has no pretend one). Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -41448,7 +41448,7 @@
     },
     {
       "name": "demo.step",
-      "description": "Load this client's product's demo dataset (the demo gym for a gym) a part at a time, on top of the product's setup: runs its next steps through the host's own operations, as you, for up to about 15 seconds, and says how far it has got; call again until it says loaded. Every record it makes is kept so Clear removes exactly those. Refused on a live client, and on a client already holding more than a handful of people unless confirm. Human admins only.",
+      "description": "Load this client's product's demo dataset (its demo business) a part at a time, on top of the product's setup: runs its next steps through the host's own operations, as you, for up to about 15 seconds, and says how far it has got; call again until it says loaded. Every record it makes is kept so Clear removes exactly those. Refused on a live client, and on a client already holding more than a handful of people unless confirm. Human admins only.",
       "risk": "bulk-write",
       "audiences": [
         "staff"
@@ -42634,7 +42634,7 @@
     },
     {
       "name": "discount.check",
-      "description": "Check a promo code against a basket before an order is started: whether it applies to these lines for this caller, and what it would take off each. Nothing is held: the code's uses are kept only once an order is started (order.start, order.applyCode). A code that does not apply gets one answer, whatever the reason (unknown, ended, used up, not for this buyer, not for these items): valid false and the same message. `better` says that a price applying by itself (a member's) takes more off, so the code would not be the order's deal. A guest is nobody proved: a code for members, new customers or one per person is not valid for them. Amounts are in the currency's minor unit. Read-only.",
+      "description": "Check a promo code against a basket before an order is started: whether it applies to these lines for this caller, and what it would take off each. Nothing is held: the code's uses are kept only once an order is started (order.start, order.applyCode). A code that does not apply gets one answer, whatever the reason (unknown, ended, used up, not for this buyer, not for these items): valid false and the same message. `better` says that a price applying by itself (a membership's) takes more off, so the code would not be the order's deal. A guest is nobody proved: a code for membership holders, new customers or one per person is not valid for them. Amounts are in the currency's minor unit. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -42647,7 +42647,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any member's price applies. One answer for a code that does not apply, whatever the reason."
+            "description": "A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason."
           },
           "lines": {
             "minItems": 1,
@@ -43099,7 +43099,7 @@
     },
     {
       "name": "duplicate.list",
-      "description": "List likely duplicate people or organisations found by the scan, for review, grouped (A, B and C sharing a name and organisation are one group). Each group has its members side by side, the rules matched with a plain reason per pair, the proposed survivor (more linked activities, then the older record) and the fields that differ. Groups that share only a name come last (kind nameOnly) and are never pre-selected. Filter by rule. Dismissed pairs are not listed. Merge with duplicate.mergeMany. Read-only.",
+      "description": "List likely duplicate people or organisations found by the scan, for review, grouped (A, B and C sharing a name and organisation are one group). Each group has its records side by side, the rules matched with a plain reason per pair, the proposed survivor (more linked activities, then the older record) and the fields that differ. Groups that share only a name come last (kind nameOnly) and are never pre-selected. Filter by rule. Dismissed pairs are not listed. Merge with duplicate.mergeMany. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -43157,7 +43157,7 @@
               "properties": {
                 "id": {
                   "type": "string",
-                  "description": "Stable for these members: the kind and the first member id"
+                  "description": "Stable for these records: the kind and the first record's id"
                 },
                 "kind": {
                   "type": "string",
@@ -43297,7 +43297,7 @@
                   "items": {
                     "type": "string"
                   },
-                  "description": "Fields whose values differ between members"
+                  "description": "Fields whose values differ between the records"
                 },
                 "preselected": {
                   "type": "boolean",
@@ -45489,7 +45489,7 @@
     },
     {
       "name": "extension.install",
-      "description": "Install or upgrade an extension, admin and human only: commits the files (or a shipped extension's bundled source) to the extension workspace, checks it, reconciles its schema (x_* tables and rec_* views) and makes the commit the live version, all or nothing. Fails with the check's issues if it does not pass. Installing the current version again changes nothing. A shipped pack that adds its part to a role accounts already hold (the coach: ADR 0990) is refused (conflict, details.rule role_join, details.joins) until it is called again with those roles' keys in `joins`: their holders get the pack's part at once.",
+      "description": "Install or upgrade an extension, admin and human only: commits the files (or a shipped extension's bundled source) to the extension workspace, checks it, reconciles its schema (x_* tables and rec_* views) and makes the commit the live version, all or nothing. Fails with the check's issues if it does not pass. Installing the current version again changes nothing. A shipped pack that adds its part to a role accounts already hold (staff who take classes: ADR 0990) is refused (conflict, details.rule role_join, details.joins) until it is called again with those roles' keys in `joins`: their holders get the pack's part at once.",
       "risk": "extension",
       "audiences": [
         "staff"
@@ -61232,7 +61232,7 @@
     },
     {
       "name": "journey.create",
-      "description": "Start a new journey as a draft: its name, kind (service: about something the member has or did; promotional: needs the Person's recorded yes, never about a child; fixed once made), and optionally its owner and a first working copy. Nothing is sent and nobody enters until a person publishes it and sets it live. The reply-to must be an address a human admin allowed. The assistant may create one for someone who holds journeys:manage.",
+      "description": "Start a new journey as a draft: its name, kind (service: about something the person has or did; promotional: needs the Person's recorded yes, never about a child; fixed once made), and optionally its owner and a first working copy. Nothing is sent and nobody enters until a person publishes it and sets it live. The reply-to must be an address a human admin allowed. The assistant may create one for someone who holds journeys:manage.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -64392,7 +64392,7 @@
     },
     {
       "name": "location.close",
-      "description": "Close a location: it takes no new classes, appointments or shifts. Classes already made there are not cancelled (cancel them with the closure or cancel tools, which tell members). The last open location cannot be closed. A person only, never an AI. Returns the location.",
+      "description": "Close a location: it takes no new classes, appointments or shifts. Classes already made there are not cancelled (cancel them with the closure or cancel tools, which tell customers). The last open location cannot be closed. A person only, never an AI. Returns the location.",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -71153,7 +71153,7 @@
     },
     {
       "name": "order.applyCode",
-      "description": "Put a promo code on a pending order whose payment page has not opened. The host works out what it takes off from the discount it names, for the order's own buyer and lines: the better for the buyer of the code and any price that applies by itself (a member's) is the deal, and only one deal is on an order (a staff discount may be added on top). A code that does not apply is refused with one answer, rule code_not_valid, whatever the reason (unknown, ended, used up, not for this buyer or these items), and nothing changes. A code never makes an order free. A signed-in customer changes their own orders; a guest passes the order's token. Returns the order, its deal and whether the code is it.",
+      "description": "Put a promo code on a pending order whose payment page has not opened. The host works out what it takes off from the discount it names, for the order's own buyer and lines: the better for the buyer of the code and any price that applies by itself (a membership's) is the deal, and only one deal is on an order (a staff discount may be added on top). A code that does not apply is refused with one answer, rule code_not_valid, whatever the reason (unknown, ended, used up, not for this buyer or these items), and nothing changes. A code never makes an order free. A signed-in customer changes their own orders; a guest passes the order's token. Returns the order, its deal and whether the code is it.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -71178,7 +71178,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any member's price applies. One answer for a code that does not apply, whatever the reason."
+            "description": "A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason."
           }
         },
         "required": [
@@ -71430,7 +71430,7 @@
                       "code",
                       "automatic"
                     ],
-                    "description": "code: a promo code; automatic: e.g. a member's price"
+                    "description": "code: a promo code; automatic: e.g. a membership's price"
                   },
                   "title": {
                     "type": "string",
@@ -71455,7 +71455,7 @@
             "description": "The order's one deal: a promo code or a price that applied by itself; null: none"
           },
           "codeApplied": {
-            "description": "Whether the code given is the deal: false when a better one applied instead (a member's price); null when no code was given",
+            "description": "Whether the code given is the deal: false when a better one applied instead (a membership's price); null when no code was given",
             "type": [
               "boolean",
               "null"
@@ -73998,7 +73998,7 @@
     },
     {
       "name": "order.quote",
-      "description": "Price a basket without starting an order: the host's price of each line, the delivery (its postage, nothing when the goods reach the option's free-over amount), the total and what is available, exactly as order.start would charge. Holds nothing and writes nothing: stock is held only once an order is started. Refuses what order.start refuses (not for sale, not sold that way, an address outside the option's countries) and reports, in `problems`, what the buyer still has to do (choose a delivery, give an address) and what is sold out or short; `ready` is true when none is left. Money off is worked out as order.start would: a member's price by itself, and `code` (the better of the two), without holding a use of it; a code that does not apply is reported as code_not_valid. Amounts are in the currency's minor unit. Read-only.",
+      "description": "Price a basket without starting an order: the host's price of each line, the delivery (its postage, nothing when the goods reach the option's free-over amount), the total and what is available, exactly as order.start would charge. Holds nothing and writes nothing: stock is held only once an order is started. Refuses what order.start refuses (not for sale, not sold that way, an address outside the option's countries) and reports, in `problems`, what the buyer still has to do (choose a delivery, give an address) and what is sold out or short; `ready` is true when none is left. Money off is worked out as order.start would: a membership's price by itself, and `code` (the better of the two), without holding a use of it; a code that does not apply is reported as code_not_valid. Amounts are in the currency's minor unit. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -74111,7 +74111,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any member's price applies. One answer for a code that does not apply, whatever the reason."
+            "description": "A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason."
           }
         },
         "required": [
@@ -74303,7 +74303,7 @@
                       "code",
                       "automatic"
                     ],
-                    "description": "code: a promo code; automatic: e.g. a member's price"
+                    "description": "code: a promo code; automatic: e.g. a membership's price"
                   },
                   "title": {
                     "type": "string",
@@ -74328,7 +74328,7 @@
             "description": "The order's one deal: a promo code or a price that applied by itself; null: none"
           },
           "codeApplied": {
-            "description": "Whether the code given is the deal: false when a better one applied instead (a member's price); null when no code was given",
+            "description": "Whether the code given is the deal: false when a better one applied instead (a membership's price); null when no code was given",
             "type": [
               "boolean",
               "null"
@@ -75168,7 +75168,7 @@
     },
     {
       "name": "order.refundDue",
-      "description": "Platform use only (the minute cron): ask for a refund the host owes, recorded when a record bought with its order (a drop-in booking) was cancelled in time or by the gym. Asks as order.refund does: nothing is sent; each refund waits in the Approvals inbox for a person with the refund permission (an AI can never approve one).",
+      "description": "Platform use only (the minute cron): ask for a refund the host owes, recorded when a record bought with its order (a drop-in booking) was cancelled in time or by the business. Asks as order.refund does: nothing is sent; each refund waits in the Approvals inbox for a person with the refund permission (an AI can never approve one).",
       "risk": "outbound",
       "audiences": [
         "staff"
@@ -75306,7 +75306,7 @@
     },
     {
       "name": "order.removeCode",
-      "description": "Take the promo code off a pending order whose payment page has not opened: the order is priced again without it (a price that applies by itself, such as a member's, still does). Refused (rule no_code) when the order has no code. A signed-in customer changes their own orders; a guest passes the order's token. Returns the order and its deal.",
+      "description": "Take the promo code off a pending order whose payment page has not opened: the order is priced again without it (a price that applies by itself, such as a membership's, still does). Refused (rule no_code) when the order has no code. A signed-in customer changes their own orders; a guest passes the order's token. Returns the order and its deal.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -75576,7 +75576,7 @@
                       "code",
                       "automatic"
                     ],
-                    "description": "code: a promo code; automatic: e.g. a member's price"
+                    "description": "code: a promo code; automatic: e.g. a membership's price"
                   },
                   "title": {
                     "type": "string",
@@ -75601,7 +75601,7 @@
             "description": "The order's one deal: a promo code or a price that applied by itself; null: none"
           },
           "codeApplied": {
-            "description": "Whether the code given is the deal: false when a better one applied instead (a member's price); null when no code was given",
+            "description": "Whether the code given is the deal: false when a better one applied instead (a membership's price); null when no code was given",
             "type": [
               "boolean",
               "null"
@@ -76653,7 +76653,7 @@
     },
     {
       "name": "order.start",
-      "description": "Start an order for one or more records that are for sale, as a signed-in customer, a guest (with an email address) or staff. The host prices it from the records: a caller never sends a price or a total. The order starts pending and is not paid: paying happens on the payment provider's page (order.checkout), and only the provider's confirmation marks it paid. An unpaid order expires after a few minutes. Nobody buys without the agreements the business needs for what is bought: refused with rule agreements_due and the documents while any is due (a guest passes their acceptances in `agreements`; a signed-in customer agrees first; staff send a link, sign at the desk or record paper). Goods (things posted, collected or taken now) need a `delivery`: the host adds it as the last line, priced by the host, and refuses goods not sold that way (rule not_sold_here), a post delivery with no address or one outside the option's countries, and what is sold out. order.quote gives the same prices without starting anything. Money off is the host's: a member's price applies by itself, and `code` is a promo code the buyer typed; the one that takes more off applies (rule code_not_valid, one answer whatever the reason, when the code does not). Returns the order with its lines and amounts in the currency's minor unit; a guest also gets `token`, shown once, which is the only way back to the order (order.view).",
+      "description": "Start an order for one or more records that are for sale, as a signed-in customer, a guest (with an email address) or staff. The host prices it from the records: a caller never sends a price or a total. The order starts pending and is not paid: paying happens on the payment provider's page (order.checkout), and only the provider's confirmation marks it paid. An unpaid order expires after a few minutes. Nobody buys without the agreements the business needs for what is bought: refused with rule agreements_due and the documents while any is due (a guest passes their acceptances in `agreements`; a signed-in customer agrees first; staff send a link, sign at the desk or record paper). Goods (things posted, collected or taken now) need a `delivery`: the host adds it as the last line, priced by the host, and refuses goods not sold that way (rule not_sold_here), a post delivery with no address or one outside the option's countries, and what is sold out. order.quote gives the same prices without starting anything. Money off is the host's: a membership's price applies by itself, and `code` is a promo code the buyer typed; the one that takes more off applies (rule code_not_valid, one answer whatever the reason, when the code does not). Returns the order with its lines and amounts in the currency's minor unit; a guest also gets `token`, shown once, which is the only way back to the order (order.view).",
       "risk": "write",
       "audiences": [
         "staff"
@@ -76816,7 +76816,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any member's price applies. One answer for a code that does not apply, whatever the reason."
+            "description": "A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason."
           },
           "delivery": {
             "description": "How the goods get to the buyer, when the order has goods (records sold as goods): one delivery option (posted, collected, or taken now in person) and, to post, the address. Required with goods, refused without. The host prices it (free over an amount when the option says so) and works out from it whether the order is online or in person; each goods line must be sold there.",
@@ -77141,7 +77141,7 @@
                       "code",
                       "automatic"
                     ],
-                    "description": "code: a promo code; automatic: e.g. a member's price"
+                    "description": "code: a promo code; automatic: e.g. a membership's price"
                   },
                   "title": {
                     "type": "string",
@@ -77166,7 +77166,7 @@
             "description": "The order's one deal: a promo code or a price that applied by itself; null: none"
           },
           "codeApplied": {
-            "description": "Whether the code given is the deal: false when a better one applied instead (a member's price); null when no code was given",
+            "description": "Whether the code given is the deal: false when a better one applied instead (a membership's price); null when no code was given",
             "type": [
               "boolean",
               "null"
@@ -82300,7 +82300,7 @@
     },
     {
       "name": "person.basics",
-      "description": "One person's basics, as a coach sees them under Members: their name, email and primary phone, what they hold (each pass or membership with its state and the uses left, never a price), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their other phones, address, payments, orders, agreements or history. Read-only.",
+      "description": "One person's basics, as the staff who look after customers see them: their name, email and primary phone, what they hold (each pass or membership with its state and the uses left, never a price), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their other phones, address, payments, orders, agreements or history. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -83014,7 +83014,7 @@
     },
     {
       "name": "person.contact.record",
-      "description": "Records a member's contact choice they gave by phone or on paper: a kind of message, a channel and on or off (news_and_offers: yes or no, with the words they agreed to). Says why. A person only, never an AI. It cannot turn back on what the member stopped themselves.",
+      "description": "Records a contact choice a customer gave by phone or on paper: a kind of message, a channel and on or off (news_and_offers: yes or no, with the words they agreed to). Says why. A person only, never an AI. It cannot turn back on what the customer stopped themselves.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -84025,7 +84025,7 @@
     },
     {
       "name": "person.erase",
-      "description": "Permanently delete a person now, for GDPR erasure requests (admins only). Works on live people and people in Trash, and also erases anyone merged into them. Emails, phones, affiliations and tags go; activities and tasks linked only to them are deleted; system activities about them (field changes, job changes, merges) are removed from every timeline. Audit-log content that mentions them (their id, emails or phone numbers) is replaced with \"[erased]\"; who did what and when is kept. In-app assistant conversations that referenced them are redacted the same way (tool calls and results that mention them lose their content; their ids, emails, phone numbers and names in text become \"[erased]\"). Former emails and phones count too. Synced email bodies, suggested contacts, signatures, extension data related to them, automation run history and notifications about them are deleted or redacted, and their addresses are added to the erased-address list so mail sync does not collect them again. Their customer account, its sessions and sign-in codes, invites for their addresses and their erase requests are deleted (an open request is closed as erased). Their birthday, health answers and minor mark are deleted; what they agreed to is kept, no longer theirs, as the business's evidence until the retention period ends (agreement.retention, counted from the erase), then deleted: agreementsKept says how many and until when. Every subscription they pay for or hold that still runs is asked at the payment provider to end when the period already paid for ends (one paused, unpaid or waiting for its first payment ends at once): nothing is refunded and nothing more is charged; admins are told of one that could not be asked, and of one another person is still on. In the booking system's copy, the outside people linked to them, those linked to nobody on an address only they hold, and coaches on it with no staff account go, with their memberships, passes, bookings and To match; their addresses (but one someone else holds) and the linked rows' refs are suppressed, so no later list brings them back. A row linked to anyone else, or waiting because another Person holds the address, stays. bookingSystem says what happened, and that a copy remains in the booking system itself. Cannot be undone; use person.delete for a reversible delete.",
+      "description": "Permanently delete a person now, for GDPR erasure requests (admins only). Works on live people and people in Trash, and also erases anyone merged into them. Emails, phones, affiliations and tags go; activities and tasks linked only to them are deleted; system activities about them (field changes, job changes, merges) are removed from every timeline. Audit-log content that mentions them (their id, emails or phone numbers) is replaced with \"[erased]\"; who did what and when is kept. In-app assistant conversations that referenced them are redacted the same way (tool calls and results that mention them lose their content; their ids, emails, phone numbers and names in text become \"[erased]\"). Former emails and phones count too. Synced email bodies, suggested contacts, signatures, extension data related to them, automation run history and notifications about them are deleted or redacted, and their addresses are added to the erased-address list so mail sync does not collect them again. Their customer account, its sessions and sign-in codes, invites for their addresses and their erase requests are deleted (an open request is closed as erased). Their birthday, health answers and minor mark are deleted; what they agreed to is kept, no longer theirs, as the business's evidence until the retention period ends (agreement.retention, counted from the erase), then deleted: agreementsKept says how many and until when. Every subscription they pay for or hold that still runs is asked at the payment provider to end when the period already paid for ends (one paused, unpaid or waiting for its first payment ends at once): nothing is refunded and nothing more is charged; admins are told of one that could not be asked, and of one another person is still on. In the booking system's copy, the outside people linked to them, those linked to nobody on an address only they hold, and staff on it with no staff account go, with their memberships, passes, bookings and To match; their addresses (but one someone else holds) and the linked rows' refs are suppressed, so no later list brings them back. A row linked to anyone else, or waiting because another Person holds the address, stays. bookingSystem says what happened, and that a copy remains in the booking system itself. Cannot be undone; use person.delete for a reversible delete.",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -84249,7 +84249,7 @@
     },
     {
       "name": "person.find",
-      "description": "Look people on file up by name or email: at most 20 live People whose name or an email contains the text, with their name and email only. For a coach finding a member under Members, or booking someone in. Read-only.",
+      "description": "Look people on file up by name or email: at most 20 live People whose name or an email contains the text, with their name and email only. For a staff member finding a customer, or booking someone in. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -84806,7 +84806,7 @@
     },
     {
       "name": "person.link.add",
-      "description": "Link a guardian (a parent) to a dependant (a child) they may act for: while the link is live the guardian, signed in on the gym's site or app, books, cancels and joins waitlists for the dependant, and reads the dependant's bookings and what their memberships and passes have left, and nothing else of theirs. The dependant may have no email and no account. A dependant may have several guardians, a guardian several dependants. Refused when the two are already linked either way. Only a person on the staff with people:link can do this: never the assistant, an MCP client or code. Audited.",
+      "description": "Link a guardian (a parent) to a dependant (a child) they may act for: while the link is live the guardian, signed in on the business's site or app, books, cancels and joins waitlists for the dependant, and reads the dependant's bookings and what their memberships and passes have left, and nothing else of theirs. The dependant may have no email and no account. A dependant may have several guardians, a guardian several dependants. Refused when the two are already linked either way. Only a person on the staff with people:link can do this: never the assistant, an MCP client or code. Audited.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -86240,7 +86240,7 @@
     },
     {
       "name": "person.setBirthday",
-      "description": "Record a person's birthday: day and month only, never a year (null removes it). A birthday journey starts on it, in the business's time zone. Only a person on the staff may change a birthday the member gave themselves. Returns the person.",
+      "description": "Record a person's birthday: day and month only, never a year (null removes it). A birthday journey starts on it, in the business's time zone. Only a person on the staff may change a birthday the customer gave themselves. Returns the person.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -97765,7 +97765,7 @@
     },
     {
       "name": "recurring.exceptions",
-      "description": "Read what a record made by a recurring schedule (a class from its timetable line) keeps as its own instead of following its series: the fields changed by hand on it (a coach swapped for that date), with who changed each and when, and whether it is detached from its series whole (its time or state was changed by hand). A later change to the series still reaches every other field of it. A one-off record answers generated false.",
+      "description": "Read what a record made by a recurring schedule (a class from its timetable line) keeps as its own instead of following its series: the fields changed by hand on it (a staff member swapped for that date), with who changed each and when, and whether it is detached from its series whole (its time or state was changed by hand). A later change to the series still reaches every other field of it. A one-off record answers generated false.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -97862,7 +97862,7 @@
     },
     {
       "name": "recurring.follow",
-      "description": "Make fields of a record made by a recurring schedule (a class) follow its series again: each named field (default every field the series sets: its coach, room, places) takes the series' value now and follows later changes to it. A record detached from its series whole follows it again too, provided its time is still the series' for its date (refused with rule recurring_moved otherwise); the fields not named that differ from the series stay its own. Refused for a past, cancelled or finished record. Returns the fields that follow the series and those kept.",
+      "description": "Make fields of a record made by a recurring schedule (a class) follow its series again: each named field (default every field the series sets: its staff member, room, places) takes the series' value now and follows later changes to it. A record detached from its series whole follows it again too, provided its time is still the series' for its date (refused with rule recurring_moved otherwise); the fields not named that differ from the series stay its own. Refused for a past, cancelled or finished record. Returns the fields that follow the series and those kept.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -102338,7 +102338,7 @@
           },
           "textOnlyWithoutApp": {
             "type": "boolean",
-            "description": "A member reached by a push on the business's app is not also texted"
+            "description": "A customer reached by a push on the business's app is not also texted"
           },
           "quietHours": {
             "type": "object",
@@ -102666,7 +102666,7 @@
     },
     {
       "name": "routineMail.settings.update",
-      "description": "Turn a pack's routine email on (packs: { bookings: true }: its kinds then send without approval; off, each is an ordinary send the policy decides), turn one kind on or off (kinds: { 'bookings.reminder': false }: off sends nothing and queues nothing), or set the business's own site, the only place routine email links to (siteOrigin, an https origin; null removes the links), the page on it where a customer books (bookingPage, a path such as /book: what {booking link} says in a text; null: none), the business's own reply address routine email carries as its Reply-To (replyTo; null: none), the organisation's daily limit (orgDailyCap), the receipts' own daily limit (receiptDailyCap) or how long the log is kept (retentionMonths). Switch a kind's text or push on (channels: { 'bookings.reminder': { push: true } }, only channels the kind declares), whether a member reached by push is also texted (textOnlyWithoutApp), or quiet hours, when texts and pushes wait (quietHours: { start: '21:00', end: '07:00' }; the same start and end: none) and the time zone they are read in (quietZone, e.g. 'Europe/London'), or the name every text begins with (senderName, at most 30 characters). A text or push cannot be switched on until quietZone is set, nor a text until senderName is. Texts: the month's limit (textLimitMinor, in minor units of the business's currency; 0 sends none), what one segment costs (textSegmentPriceMinor, from the provider's price list), and the countries texts may go to (textCountries, ISO codes, the business's own first). Only what you pass changes. Admins only, and only a human can call it: AI assistants, MCP clients, automations and extensions are refused.",
+      "description": "Turn a pack's routine email on (packs: { bookings: true }: its kinds then send without approval; off, each is an ordinary send the policy decides), turn one kind on or off (kinds: { 'bookings.reminder': false }: off sends nothing and queues nothing), or set the business's own site, the only place routine email links to (siteOrigin, an https origin; null removes the links), the page on it where a customer books (bookingPage, a path such as /book: what {booking link} says in a text; null: none), the business's own reply address routine email carries as its Reply-To (replyTo; null: none), the organisation's daily limit (orgDailyCap), the receipts' own daily limit (receiptDailyCap) or how long the log is kept (retentionMonths). Switch a kind's text or push on (channels: { 'bookings.reminder': { push: true } }, only channels the kind declares), whether a customer reached by push is also texted (textOnlyWithoutApp), or quiet hours, when texts and pushes wait (quietHours: { start: '21:00', end: '07:00' }; the same start and end: none) and the time zone they are read in (quietZone, e.g. 'Europe/London'), or the name every text begins with (senderName, at most 30 characters). A text or push cannot be switched on until quietZone is set, nor a text until senderName is. Texts: the month's limit (textLimitMinor, in minor units of the business's currency; 0 sends none), what one segment costs (textSegmentPriceMinor, from the provider's price list), and the countries texts may go to (textCountries, ISO codes, the business's own first). Only what you pass changes. Admins only, and only a human can call it: AI assistants, MCP clients, automations and extensions are refused.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -104907,7 +104907,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 80,
-            "description": "What the screen is called (\"Gym floor TV\")"
+            "description": "What the screen is called (\"Front desk TV\")"
           }
         },
         "required": [
@@ -108379,7 +108379,7 @@
     },
     {
       "name": "subscription.change",
-      "description": "Move a subscription to another plan of the same kind (a membership from 3 a week to unlimited). A dearer plan is an upgrade: it takes effect now, and the payment provider charges the rest of the current period at once, prorated; the new plan applies only once that charge is paid, so nothing is given that was not paid for. A cheaper (or same-priced) plan is a downgrade: nothing is refunded or prorated, the member keeps the current plan until its period ends, and the new price is charged from the next period. What the subscription grants (a membership's classes) follows the plan when it takes effect. Only an active subscription not set to end, with no other change waiting. A signed-in customer changes their own, to a plan on sale; staff any, with subscriptions:manage. Asked of the payment provider: the subscription shows the change once the provider confirms it. A person decides, not an AI assistant.",
+      "description": "Move a subscription to another plan of the same kind (a membership from 3 a week to unlimited). A dearer plan is an upgrade: it takes effect now, and the payment provider charges the rest of the current period at once, prorated; the new plan applies only once that charge is paid, so nothing is given that was not paid for. A cheaper (or same-priced) plan is a downgrade: nothing is refunded or prorated, the customer keeps the current plan until its period ends, and the new price is charged from the next period. What the subscription grants (a membership's classes) follows the plan when it takes effect. Only an active subscription not set to end, with no other change waiting. A signed-in customer changes their own, to a plan on sale; staff any, with subscriptions:manage. Asked of the payment provider: the subscription shows the change once the provider confirms it. A person decides, not an AI assistant.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -108545,7 +108545,7 @@
     },
     {
       "name": "subscription.coolOff",
-      "description": "End a subscription in its cooling-off period, for a full refund of what was paid in it (subscription.coolingOff says whether it may be, and what it owes). Ended at the payment provider now: nothing more is charged, and what it gives stops once the provider confirms. Then each order paid up to the end of the period, and between the ask and the end, is owed back in full, whatever was used; each waits for a person with orders:refund to approve it. The bookings ahead the membership paid for are cancelled as the business's. Refused for a plan with no cooling off, a membership moved over with a continuation offer, a member who has cooled off before, while nothing has been paid (a free trial: cancel instead), and after the period unless one was asked in it. An ask inside the period opens it for 7 days; any end in that time is the cooling off's, and at its deadline it lapses (the ordinary cancel works again). A signed-in customer ends their own (the one they pay for, a child's included) and asks again only inside the period; staff any, with subscriptions:manage, ask again until the deadline, and finish a lapsed one (only what was paid in the period is owed, once the provider confirms the membership ended). Each ask reads the provider first and is a new request to it; nothing is done twice. Refused while a cancel of it waits for a person at the payments gatekeeper. A person decides, never an AI assistant.",
+      "description": "End a subscription in its cooling-off period, for a full refund of what was paid in it (subscription.coolingOff says whether it may be, and what it owes). Ended at the payment provider now: nothing more is charged, and what it gives stops once the provider confirms. Then each order paid up to the end of the period, and between the ask and the end, is owed back in full, whatever was used; each waits for a person with orders:refund to approve it. The bookings ahead the membership paid for are cancelled as the business's. Refused for a plan with no cooling off, a membership moved over with a continuation offer, a customer who has cooled off before, while nothing has been paid (a free trial: cancel instead), and after the period unless one was asked in it. An ask inside the period opens it for 7 days; any end in that time is the cooling off's, and at its deadline it lapses (the ordinary cancel works again). A signed-in customer ends their own (the one they pay for, a child's included) and asks again only inside the period; staff any, with subscriptions:manage, ask again until the deadline, and finish a lapsed one (only what was paid in the period is owed, once the provider confirms the membership ended). Each ask reads the provider first and is a new request to it; nothing is done twice. Refused while a cancel of it waits for a person at the payments gatekeeper. A person decides, never an AI assistant.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -108724,7 +108724,7 @@
     },
     {
       "name": "subscription.coolingOff",
-      "description": "Whether each subscription may be ended in its cooling-off period for a full refund: the business's setting (whole days, 0 off), counted from when the payment provider confirmed it to the end of the last day in the business's time zone, for a new member's membership only (not a pass, not one moved over with a continuation offer), once per member. Also says how far a cooling off asked for has got and where its refunds are. The host decides; an app shows the button only when `offered`. A signed-in customer asks about the subscriptions they pay for only; another's is not found. Read-only.",
+      "description": "Whether each subscription may be ended in its cooling-off period for a full refund: the business's setting (whole days, 0 off), counted from when the payment provider confirmed it to the end of the last day in the business's time zone, for a membership started as new only (not a pass, not one moved over with a continuation offer), once per person. Also says how far a cooling off asked for has got and where its refunds are. The host decides; an app shows the button only when `offered`. A signed-in customer asks about the subscriptions they pay for only; another's is not found. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -108783,7 +108783,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Why not: not_covered (the plan has no cooling off), off (the business set none), continuation (not started here as a new member), ended, window_passed, used (once per member), nothing_paid (a free trial: an ordinary cancel ends it at no charge)"
+                  "description": "Why not: not_covered (the plan has no cooling off), off (the business set none), continuation (not started here as a new one), ended, window_passed, used (once per person), nothing_paid (a free trial: an ordinary cancel ends it at no charge)"
                 },
                 "days": {
                   "type": "number",
@@ -108905,7 +108905,7 @@
                         },
                         "askAgain": {
                           "type": "boolean",
-                          "description": "The caller may ask the provider again now (the member inside the period, staff before the deadline), or (staff) finish a lapsed one"
+                          "description": "The caller may ask the provider again now (the customer inside the period, staff before the deadline), or (staff) finish a lapsed one"
                         },
                         "open": {
                           "type": "boolean",
@@ -110252,7 +110252,7 @@
     },
     {
       "name": "subscription.pause",
-      "description": "Pause a subscription for a set time (a membership frozen for an injury or travel): from now or a later moment until a moment, within the plan's shortest and longest pause. While it is paused the payment provider charges nothing, and what the subscription gives stops (no classes, no access); on the end date the provider resumes it and charges a new period, less the unused time of the period it was paused in. Only an active subscription not set to end, on a plan that allows pauses, with no other change waiting. Staff only, with subscriptions:manage; a member asks staff. Asked of the payment provider: the subscription shows it paused once the provider confirms. A person decides, not an AI assistant.",
+      "description": "Pause a subscription for a set time (a membership frozen for an injury or travel): from now or a later moment until a moment, within the plan's shortest and longest pause. While it is paused the payment provider charges nothing, and what the subscription gives stops (no classes, no access); on the end date the provider resumes it and charges a new period, less the unused time of the period it was paused in. Only an active subscription not set to end, on a plan that allows pauses, with no other change waiting. Staff only, with subscriptions:manage; a customer asks staff. Asked of the payment provider: the subscription shows it paused once the provider confirms. A person decides, not an AI assistant.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -116328,7 +116328,7 @@
     },
     {
       "name": "text.thread",
-      "description": "Every text to and from one person, oldest first: the business's texts (each with what sent it: a staff member, a campaign, a follow-up or an automatic message) and the person's replies, with where each stands (scheduled, sent, delivered, failed and why). Returns the latest page; pass earlierCursor back as cursor for the texts before it. People only. An account with a pack role (a coach) reads only the people it looks after, and never writes one (writer is null). Read-only.",
+      "description": "Every text to and from one person, oldest first: the business's texts (each with what sent it: a staff member, a campaign, a follow-up or an automatic message) and the person's replies, with where each stands (scheduled, sent, delivered, failed and why). Returns the latest page; pass earlierCursor back as cursor for the texts before it. People only. An account with a pack role reads only the people it looks after, and never writes one (writer is null). Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -119415,7 +119415,7 @@
     },
     {
       "name": "user.packRoles",
-      "description": "List the fixed staff roles the installed packs declare that an admin can give to a staff account (for example Ticketing's door role: check tickets in and read events, ticket types and tickets, nothing else), with what each holds. A role several packs declare (the coach: Bookings' class list and Programs' clients) is listed once, with every pack giving it. Read-only.",
+      "description": "List the fixed staff roles the installed packs declare that an admin can give to a staff account (for example Ticketing's door role: check tickets in and read events, ticket types and tickets, nothing else), with what each holds. A role several packs declare (such as one Bookings gives the class list and Programs gives its clients) is listed once, with every pack giving it. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -119754,7 +119754,7 @@
     },
     {
       "name": "user.setPermissions",
-      "description": "Set the permissions a staff account is granted one by one, on top of its role (user.grantablePermissions lists them; an empty list takes them all away). A member granted records:publish publishes programs; one granted orders:refund approves refunds. A grant never lets an AI assistant or MCP client do what only a person may. An account with a pack's fixed role may be granted the packs' permissions (a coach given the Bookings desk) and agreements:desk only, which add up with the role. Admins only, and only a human can call it. Returns the user.",
+      "description": "Set the permissions a staff account is granted one by one, on top of its role (user.grantablePermissions lists them; an empty list takes them all away). A member granted records:publish publishes programs; one granted orders:refund approves refunds. A grant never lets an AI assistant or MCP client do what only a person may. An account with a pack's fixed role may be granted the packs' permissions (someone on Bookings' role given its desk) and agreements:desk only, which add up with the role. Admins only, and only a human can call it. Returns the user.",
       "risk": "write",
       "audiences": [
         "staff"

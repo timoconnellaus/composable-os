@@ -720,7 +720,7 @@ async function send(
           : signIn
             ? { tag: "fake.signin", label: "Send sign-in codes" }
             : routine
-              ? { tag: "fake.routine", label: "Send members' routine email" }
+              ? { tag: "fake.routine", label: "Send routine email" }
               : internal
                 ? { tag: "fake.internal", label: "Send internal mail" }
                 : { tag: "fake.send", label: "Send mail" },

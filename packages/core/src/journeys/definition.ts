@@ -442,7 +442,7 @@ export function journeySummary(
   const out: string[] = [
     kind === "promotional"
       ? "A promotional journey: it sends only to people who said yes to promotional messages, and never about a child."
-      : "A service journey: about something the member has or did; a child's messages go to their parents.",
+      : "A service journey: about something the person has or did; a child's messages go to their parents.",
     entry.type === "signal"
       ? `Starts when a Person gets ${entry.signal}.`
       : entry.type === "quiet"

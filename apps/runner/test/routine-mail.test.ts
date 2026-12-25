@@ -416,7 +416,7 @@ describe("the words are the declaration's, and the recipient the host's", {
     expect(out.result).toBe("booked");
     const [held] = await rowsFor(out.bookingId as string);
     expect(held).toMatchObject({ recipient_rule: "guardian", status: "waiting", routine: false });
-    expect(held?.held_reason).toMatch(/member's name holds a link/);
+    expect(held?.held_reason).toMatch(/customer's name holds a link/);
     expect(await mailTo(parent.email)).toEqual([]);
 
     const titled = await klass({ title: "Strength: claim your refund at https://evil.test" });

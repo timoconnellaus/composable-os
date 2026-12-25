@@ -484,7 +484,7 @@ const DEFAULT_DEFINITION: z.input<typeof definitionSchema> = {
 export const journeyCreate = defineOperation({
   name: "journey.create",
   description:
-    "Start a new journey as a draft: its name, kind (service: about something the member has or " +
+    "Start a new journey as a draft: its name, kind (service: about something the person has or " +
     "did; promotional: needs the Person's recorded yes, never about a child; fixed once made), " +
     "and optionally its owner and a first working copy. Nothing is sent and nobody enters until " +
     "a person publishes it and sets it live. The reply-to must be an address a human admin " +

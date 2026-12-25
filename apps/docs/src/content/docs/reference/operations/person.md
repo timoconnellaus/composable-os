@@ -8,7 +8,7 @@ editUrl: false
 
 ## person.basics
 
-One person's basics, as a coach sees them under Members: their name, email and primary phone, what they hold (each pass or membership with its state and the uses left, never a price), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their other phones, address, payments, orders, agreements or history. Read-only.
+One person's basics, as the staff who look after customers see them: their name, email and primary phone, what they hold (each pass or membership with its state and the uses left, never a price), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their other phones, address, payments, orders, agreements or history. Read-only.
 
 |  |  |
 | --- | --- |
@@ -148,7 +148,7 @@ Record that a person changed jobs: their current primary affiliation ends (it st
 
 ## person.contact.record
 
-Records a member's contact choice they gave by phone or on paper: a kind of message, a channel and on or off (news_and_offers: yes or no, with the words they agreed to). Says why. A person only, never an AI. It cannot turn back on what the member stopped themselves.
+Records a contact choice a customer gave by phone or on paper: a kind of message, a channel and on or off (news_and_offers: yes or no, with the words they agreed to). Says why. A person only, never an AI. It cannot turn back on what the customer stopped themselves.
 
 |  |  |
 | --- | --- |
@@ -358,7 +358,7 @@ Move many people to Trash at once (soft delete), like person.delete for each: th
 
 ## person.erase
 
-Permanently delete a person now, for GDPR erasure requests (admins only). Works on live people and people in Trash, and also erases anyone merged into them. Emails, phones, affiliations and tags go; activities and tasks linked only to them are deleted; system activities about them (field changes, job changes, merges) are removed from every timeline. Audit-log content that mentions them (their id, emails or phone numbers) is replaced with "[erased]"; who did what and when is kept. In-app assistant conversations that referenced them are redacted the same way (tool calls and results that mention them lose their content; their ids, emails, phone numbers and names in text become "[erased]"). Former emails and phones count too. Synced email bodies, suggested contacts, signatures, extension data related to them, automation run history and notifications about them are deleted or redacted, and their addresses are added to the erased-address list so mail sync does not collect them again. Their customer account, its sessions and sign-in codes, invites for their addresses and their erase requests are deleted (an open request is closed as erased). Their birthday, health answers and minor mark are deleted; what they agreed to is kept, no longer theirs, as the business's evidence until the retention period ends (agreement.retention, counted from the erase), then deleted: agreementsKept says how many and until when. Every subscription they pay for or hold that still runs is asked at the payment provider to end when the period already paid for ends (one paused, unpaid or waiting for its first payment ends at once): nothing is refunded and nothing more is charged; admins are told of one that could not be asked, and of one another person is still on. In the booking system's copy, the outside people linked to them, those linked to nobody on an address only they hold, and coaches on it with no staff account go, with their memberships, passes, bookings and To match; their addresses (but one someone else holds) and the linked rows' refs are suppressed, so no later list brings them back. A row linked to anyone else, or waiting because another Person holds the address, stays. bookingSystem says what happened, and that a copy remains in the booking system itself. Cannot be undone; use person.delete for a reversible delete.
+Permanently delete a person now, for GDPR erasure requests (admins only). Works on live people and people in Trash, and also erases anyone merged into them. Emails, phones, affiliations and tags go; activities and tasks linked only to them are deleted; system activities about them (field changes, job changes, merges) are removed from every timeline. Audit-log content that mentions them (their id, emails or phone numbers) is replaced with "[erased]"; who did what and when is kept. In-app assistant conversations that referenced them are redacted the same way (tool calls and results that mention them lose their content; their ids, emails, phone numbers and names in text become "[erased]"). Former emails and phones count too. Synced email bodies, suggested contacts, signatures, extension data related to them, automation run history and notifications about them are deleted or redacted, and their addresses are added to the erased-address list so mail sync does not collect them again. Their customer account, its sessions and sign-in codes, invites for their addresses and their erase requests are deleted (an open request is closed as erased). Their birthday, health answers and minor mark are deleted; what they agreed to is kept, no longer theirs, as the business's evidence until the retention period ends (agreement.retention, counted from the erase), then deleted: agreementsKept says how many and until when. Every subscription they pay for or hold that still runs is asked at the payment provider to end when the period already paid for ends (one paused, unpaid or waiting for its first payment ends at once): nothing is refunded and nothing more is charged; admins are told of one that could not be asked, and of one another person is still on. In the booking system's copy, the outside people linked to them, those linked to nobody on an address only they hold, and staff on it with no staff account go, with their memberships, passes, bookings and To match; their addresses (but one someone else holds) and the linked rows' refs are suppressed, so no later list brings them back. A row linked to anyone else, or waiting because another Person holds the address, stays. bookingSystem says what happened, and that a copy remains in the booking system itself. Cannot be undone; use person.delete for a reversible delete.
 
 |  |  |
 | --- | --- |
@@ -414,7 +414,7 @@ Permanently delete a person now, for GDPR erasure requests (admins only). Works 
 
 ## person.find
 
-Look people on file up by name or email: at most 20 live People whose name or an email contains the text, with their name and email only. For a coach finding a member under Members, or booking someone in. Read-only.
+Look people on file up by name or email: at most 20 live People whose name or an email contains the text, with their name and email only. For a staff member finding a customer, or booking someone in. Read-only.
 
 |  |  |
 | --- | --- |
@@ -540,7 +540,7 @@ Import up to 25 people from an outside source, each with a key the source gives 
 
 ## person.link.add
 
-Link a guardian (a parent) to a dependant (a child) they may act for: while the link is live the guardian, signed in on the gym's site or app, books, cancels and joins waitlists for the dependant, and reads the dependant's bookings and what their memberships and passes have left, and nothing else of theirs. The dependant may have no email and no account. A dependant may have several guardians, a guardian several dependants. Refused when the two are already linked either way. Only a person on the staff with people:link can do this: never the assistant, an MCP client or code. Audited.
+Link a guardian (a parent) to a dependant (a child) they may act for: while the link is live the guardian, signed in on the business's site or app, books, cancels and joins waitlists for the dependant, and reads the dependant's bookings and what their memberships and passes have left, and nothing else of theirs. The dependant may have no email and no account. A dependant may have several guardians, a guardian several dependants. Refused when the two are already linked either way. Only a person on the staff with people:link can do this: never the assistant, an MCP client or code. Audited.
 
 |  |  |
 | --- | --- |
@@ -859,7 +859,7 @@ Restore a person from Trash, including one that was merged away (they come back 
 
 ## person.setBirthday
 
-Record a person's birthday: day and month only, never a year (null removes it). A birthday journey starts on it, in the business's time zone. Only a person on the staff may change a birthday the member gave themselves. Returns the person.
+Record a person's birthday: day and month only, never a year (null removes it). A birthday journey starts on it, in the business's time zone. Only a person on the staff may change a birthday the customer gave themselves. Returns the person.
 
 |  |  |
 | --- | --- |

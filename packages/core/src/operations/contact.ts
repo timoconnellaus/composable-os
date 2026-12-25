@@ -427,9 +427,9 @@ export const meContactSetChoices = defineOperation({
 export const personContactRecord = defineOperation({
   name: "person.contact.record",
   description:
-    "Records a member's contact choice they gave by phone or on paper: a kind of message, a " +
+    "Records a contact choice a customer gave by phone or on paper: a kind of message, a " +
     "channel and on or off (news_and_offers: yes or no, with the words they agreed to). Says why. " +
-    "A person only, never an AI. It cannot turn back on what the member stopped themselves.",
+    "A person only, never an AI. It cannot turn back on what the customer stopped themselves.",
   input: z
     .object({
       personId: z.string().min(1).max(64),

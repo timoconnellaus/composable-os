@@ -112,7 +112,7 @@ const settingsOutput = z.object({
     .describe("The business's own reply address: routine email's Reply-To; none, no Reply-To"),
   textOnlyWithoutApp: z
     .boolean()
-    .describe("A member reached by a push on the business's app is not also texted"),
+    .describe("A customer reached by a push on the business's app is not also texted"),
   quietHours: quietHoursSchema.describe(
     "When texts and pushes wait, in quietZone; emails always go at once",
   ),
@@ -379,7 +379,7 @@ export const routineMailSettingsUpdate = defineOperation({
     "address routine email carries as its Reply-To (replyTo; null: none), the organisation's daily " +
     "limit (orgDailyCap), the receipts' own daily limit (receiptDailyCap) or how long the log is kept (retentionMonths). Switch a kind's text or push " +
     "on (channels: { 'bookings.reminder': { push: true } }, only channels the kind declares), " +
-    "whether a member reached by push is also texted (textOnlyWithoutApp), or quiet hours, when " +
+    "whether a customer reached by push is also texted (textOnlyWithoutApp), or quiet hours, when " +
     "texts and pushes wait (quietHours: { start: '21:00', end: '07:00' }; the same start and end: " +
     "none) and the time zone they are read in (quietZone, e.g. 'Europe/London'), or the name every " +
     "text begins with (senderName, at most 30 characters). A text or push cannot be switched on " +

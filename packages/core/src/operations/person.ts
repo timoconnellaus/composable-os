@@ -1462,7 +1462,7 @@ export const personSetBirthday = defineOperation({
   description:
     "Record a person's birthday: day and month only, never a year (null removes it). A " +
     "birthday journey starts on it, in the business's time zone. Only a person on the staff may " +
-    "change a birthday the member gave themselves. Returns the person.",
+    "change a birthday the customer gave themselves. Returns the person.",
   input: z.object({
     id: personId,
     birthday: birthdaySchema.nullable().describe("Day and month, or null to remove it"),
@@ -1504,7 +1504,7 @@ export const personErase = defineOperation({
     "waiting for its first payment ends at once): nothing is refunded and nothing more is " +
     "charged; admins are told of one that could not be asked, and of one another person is " +
     "still on. In the booking system's copy, the outside people linked to them, those linked to " +
-    "nobody on an address only they hold, and coaches on it with no staff account go, with their " +
+    "nobody on an address only they hold, and staff on it with no staff account go, with their " +
     "memberships, passes, bookings and To match; their addresses (but one someone else holds) " +
     "and the linked rows' refs are suppressed, so no later list brings them back. A row linked " +
     "to anyone else, or waiting because another Person holds the address, stays. bookingSystem " +

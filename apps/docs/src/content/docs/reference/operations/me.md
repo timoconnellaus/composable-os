@@ -517,7 +517,7 @@ No fields.
 
 ## me.code
 
-Your check-in code, as a signed-in customer: the code to hold up at the gym's check-in tablet, and one for each child linked to you (by their given name), each changing every 30 seconds. It works only while this sign-in lasts. In the native app it also carries the secret the app makes the code from offline. Made the first time it is asked for on a sign-in.
+Your check-in code, as a signed-in customer: the code to hold up at the business's check-in tablet, and one for each child linked to you (by their given name), each changing every 30 seconds. It works only while this sign-in lasts. In the native app it also carries the secret the app makes the code from offline. Made the first time it is asked for on a sign-in.
 
 |  |  |
 | --- | --- |
@@ -767,7 +767,7 @@ Finish changing your sign-in address with the code emailed to the new address, a
 
 ## me.family
 
-Your family, as a signed-in customer: yourself, the dependants (children) the gym has linked to you, whom you may book for, and the guardians linked to you, each with their name and id. Only live links; the gym's staff make and end them. Read-only.
+Your family, as a signed-in customer: yourself, the dependants (children) the business has linked to you, whom you may book for, and the guardians linked to you, each with their name and id. Only live links; the business's staff make and end them. Read-only.
 
 |  |  |
 | --- | --- |
@@ -894,7 +894,7 @@ No fields.
 
 ## me.pin.set
 
-Choose your 4-digit PIN, as a signed-in customer, to check in at the gym's tablet by typing your full name and the PIN when you do not have your phone. The most common PINs (1234, 0000 and the like) are refused. Setting it again replaces it, and turns it back on after too many wrong tries turned it off.
+Choose your 4-digit PIN, as a signed-in customer, to check in at the business's tablet by typing your full name and the PIN when you do not have your phone. The most common PINs (1234, 0000 and the like) are refused. Setting it again replaces it, and turns it back on after too many wrong tries turned it off.
 
 |  |  |
 | --- | --- |

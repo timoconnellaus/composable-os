@@ -85,7 +85,7 @@ async function requireLivePerson(ctx: HandlerContext, id: string): Promise<void>
 export const carerSet = defineOperation({
   name: "carer.set",
   description:
-    "Say that a staff account looks after a person (their coach): from then on it reads the " +
+    "Say that a staff account looks after a person: from then on it reads the " +
     "person's notes kept to the staff who do, and stops when the row is ended with carer.end. " +
     "Choose it on the person's page; it is never worked out from bookings. Refused when the " +
     "account already looks after them. Only a person on the staff with people:link can do " +

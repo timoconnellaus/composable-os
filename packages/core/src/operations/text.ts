@@ -242,7 +242,7 @@ export const textThread = defineOperation({
     "it: a staff member, a campaign, a follow-up or an automatic message) and the person's " +
     "replies, with where each stands (scheduled, sent, delivered, failed and why). Returns the " +
     "latest page; pass earlierCursor back as cursor for the texts before it. People only. " +
-    "An account with a pack role (a coach) reads only the people it looks after, and never " +
+    "An account with a pack role reads only the people it looks after, and never " +
     "writes one (writer is null). Read-only.",
   input: z
     .object({

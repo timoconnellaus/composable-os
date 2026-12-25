@@ -50,4 +50,44 @@ export const ALLOWED = {
     words: ["coach", "gym"],
     why: "A developer's own sign-in to the demo gym, never in a deployed host.",
   },
+  "packages/core/src/operations/outside.ts": {
+    words: ["member", "coach"],
+    why: "The booking system's file format (stage 65): its lists are called members and timetable, and a class in it has a coach. Only a business with such a system sees them.",
+  },
+  "packages/core/src/outside/file.ts": {
+    words: ["member", "coach"],
+    why: "The booking system's file format, as above.",
+  },
+  "packages/core/src/outside/ingest.ts": {
+    words: ["member", "coach"],
+    why: "The booking system's file format, as above.",
+  },
+  "packages/core/src/outside/notices.ts": {
+    words: ["member", "coach"],
+    why: "The booking system's file format, as above.",
+  },
+  "packages/core/src/records/erase.ts": {
+    words: ["member", "coach"],
+    why: "What an erase did to the booking system's copy, in that format's words.",
+  },
+  "packages/core/src/operations/checklist.ts": {
+    words: ["member"],
+    why: "The account role `member`, one of who a checklist is for.",
+  },
+  "packages/core/src/operations/user.ts": {
+    words: ["member"],
+    why: "The account role `member`.",
+  },
+  "packages/core/src/operations/invite.ts": {
+    words: ["member"],
+    why: "The account role `member`.",
+  },
+  "packages/core/src/operations/inbox.ts": {
+    words: ["member"],
+    why: "The account role `member`, who may work the inbox.",
+  },
+  "packages/core/src/operations/build-preview.ts": {
+    words: ["member"],
+    why: "A staff member, broken over two lines.",
+  },
 };

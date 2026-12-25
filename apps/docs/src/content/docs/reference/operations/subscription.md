@@ -36,7 +36,7 @@ End a subscription when its current paid period (or trial) ends: nothing more is
 
 ## subscription.change
 
-Move a subscription to another plan of the same kind (a membership from 3 a week to unlimited). A dearer plan is an upgrade: it takes effect now, and the payment provider charges the rest of the current period at once, prorated; the new plan applies only once that charge is paid, so nothing is given that was not paid for. A cheaper (or same-priced) plan is a downgrade: nothing is refunded or prorated, the member keeps the current plan until its period ends, and the new price is charged from the next period. What the subscription grants (a membership's classes) follows the plan when it takes effect. Only an active subscription not set to end, with no other change waiting. A signed-in customer changes their own, to a plan on sale; staff any, with subscriptions:manage. Asked of the payment provider: the subscription shows the change once the provider confirms it. A person decides, not an AI assistant.
+Move a subscription to another plan of the same kind (a membership from 3 a week to unlimited). A dearer plan is an upgrade: it takes effect now, and the payment provider charges the rest of the current period at once, prorated; the new plan applies only once that charge is paid, so nothing is given that was not paid for. A cheaper (or same-priced) plan is a downgrade: nothing is refunded or prorated, the customer keeps the current plan until its period ends, and the new price is charged from the next period. What the subscription grants (a membership's classes) follows the plan when it takes effect. Only an active subscription not set to end, with no other change waiting. A signed-in customer changes their own, to a plan on sale; staff any, with subscriptions:manage. Asked of the payment provider: the subscription shows the change once the provider confirms it. A person decides, not an AI assistant.
 
 |  |  |
 | --- | --- |
@@ -96,7 +96,7 @@ Withdraw a subscription's plan change that has not taken effect: one stuck waiti
 
 ## subscription.coolingOff
 
-Whether each subscription may be ended in its cooling-off period for a full refund: the business's setting (whole days, 0 off), counted from when the payment provider confirmed it to the end of the last day in the business's time zone, for a new member's membership only (not a pass, not one moved over with a continuation offer), once per member. Also says how far a cooling off asked for has got and where its refunds are. The host decides; an app shows the button only when `offered`. A signed-in customer asks about the subscriptions they pay for only; another's is not found. Read-only.
+Whether each subscription may be ended in its cooling-off period for a full refund: the business's setting (whole days, 0 off), counted from when the payment provider confirmed it to the end of the last day in the business's time zone, for a membership started as new only (not a pass, not one moved over with a continuation offer), once per person. Also says how far a cooling off asked for has got and where its refunds are. The host decides; an app shows the button only when `offered`. A signed-in customer asks about the subscriptions they pay for only; another's is not found. Read-only.
 
 |  |  |
 | --- | --- |
@@ -118,7 +118,7 @@ Whether each subscription may be ended in its cooling-off period for a full refu
 | `items` | array of object | yes |   |   |
 | `items[].subscriptionId` | string | yes |   |   |
 | `items[].offered` | boolean | yes |   | The payer may end it now for a full refund (cooling off) |
-| `items[].why` | `"not_covered"`, `"off"`, `"continuation"`, `"ended"`, `"window_passed"`, `"used"`, `"nothing_paid"` or null | yes |   | Why not: not_covered (the plan has no cooling off), off (the business set none), continuation (not started here as a new member), ended, window_passed, used (once per member), nothing_paid (a free trial: an ordinary cancel ends it at no charge) |
+| `items[].why` | `"not_covered"`, `"off"`, `"continuation"`, `"ended"`, `"window_passed"`, `"used"`, `"nothing_paid"` or null | yes |   | Why not: not_covered (the plan has no cooling off), off (the business set none), continuation (not started here as a new one), ended, window_passed, used (once per person), nothing_paid (a free trial: an ordinary cancel ends it at no charge) |
 | `items[].days` | number | yes |   | The cooling-off days that apply; 0 when none |
 | `items[].until` | string or null | yes |   | The last day of the window (YYYY-MM-DD, the business's time zone) |
 | `items[].endsAt` | string or null | yes |   | The moment the window closes |
@@ -135,7 +135,7 @@ Whether each subscription may be ended in its cooling-off period for a full refu
 | `items[].coolOff.finishing` | `"asked"`, `"sent"`, `"pending"`, `"unknown"`, `"stuck"` or null | yes |   | Staff asked to finish a lapsed one, not yet confirmed: asked or unknown (the host asks the provider again), sent (waiting for the provider's end), pending (waiting for a person at the payments gatekeeper), stuck (it could not be done; admins were told) |
 | `items[].coolOff.waiting` | boolean | yes |   | A cancel of it waits for a person at the payments gatekeeper: nobody may ask again until it is approved or turned down |
 | `items[].coolOff.lapsedBecause` | `"deadline"`, `"action"`, `"end_time"`, `"used"` or null | yes |   |   |
-| `items[].coolOff.askAgain` | boolean | yes |   | The caller may ask the provider again now (the member inside the period, staff before the deadline), or (staff) finish a lapsed one |
+| `items[].coolOff.askAgain` | boolean | yes |   | The caller may ask the provider again now (the customer inside the period, staff before the deadline), or (staff) finish a lapsed one |
 | `items[].coolOff.open` | boolean | yes |   | Open, before its deadline: the ordinary cancel waits |
 | `items[].coolOff.staffTold` | boolean | yes |   | Admins were told it is stuck or lapsed |
 | `items[].coolOff.paid` | number | yes |   | What it owes (or would, if it ended now): paid on or before the end of the period, plus paid after the ask and by the end, in minor units |
@@ -144,7 +144,7 @@ Whether each subscription may be ended in its cooling-off period for a full refu
 
 ## subscription.coolOff
 
-End a subscription in its cooling-off period, for a full refund of what was paid in it (subscription.coolingOff says whether it may be, and what it owes). Ended at the payment provider now: nothing more is charged, and what it gives stops once the provider confirms. Then each order paid up to the end of the period, and between the ask and the end, is owed back in full, whatever was used; each waits for a person with orders:refund to approve it. The bookings ahead the membership paid for are cancelled as the business's. Refused for a plan with no cooling off, a membership moved over with a continuation offer, a member who has cooled off before, while nothing has been paid (a free trial: cancel instead), and after the period unless one was asked in it. An ask inside the period opens it for 7 days; any end in that time is the cooling off's, and at its deadline it lapses (the ordinary cancel works again). A signed-in customer ends their own (the one they pay for, a child's included) and asks again only inside the period; staff any, with subscriptions:manage, ask again until the deadline, and finish a lapsed one (only what was paid in the period is owed, once the provider confirms the membership ended). Each ask reads the provider first and is a new request to it; nothing is done twice. Refused while a cancel of it waits for a person at the payments gatekeeper. A person decides, never an AI assistant.
+End a subscription in its cooling-off period, for a full refund of what was paid in it (subscription.coolingOff says whether it may be, and what it owes). Ended at the payment provider now: nothing more is charged, and what it gives stops once the provider confirms. Then each order paid up to the end of the period, and between the ask and the end, is owed back in full, whatever was used; each waits for a person with orders:refund to approve it. The bookings ahead the membership paid for are cancelled as the business's. Refused for a plan with no cooling off, a membership moved over with a continuation offer, a customer who has cooled off before, while nothing has been paid (a free trial: cancel instead), and after the period unless one was asked in it. An ask inside the period opens it for 7 days; any end in that time is the cooling off's, and at its deadline it lapses (the ordinary cancel works again). A signed-in customer ends their own (the one they pay for, a child's included) and asks again only inside the period; staff any, with subscriptions:manage, ask again until the deadline, and finish a lapsed one (only what was paid in the period is owed, once the provider confirms the membership ended). Each ask reads the provider first and is a new request to it; nothing is done twice. Refused while a cancel of it waits for a person at the payments gatekeeper. A person decides, never an AI assistant.
 
 |  |  |
 | --- | --- |
@@ -470,7 +470,7 @@ The continuation offers report, by address: who has taken their offer (with the 
 
 ## subscription.offer.mine
 
-The signed-in customer's own continuation offers they can still take: a plan, free until the date they have paid up to on another platform, then charged. Take one with subscription.start { offerId }. chargedNow: under 48 hours are left, so taking it now is charged at once. askUs: its plan is no longer on sale and there is no single other to follow to; the member asks the company. Read-only.
+The signed-in customer's own continuation offers they can still take: a plan, free until the date they have paid up to on another platform, then charged. Take one with subscription.start { offerId }. chargedNow: under 48 hours are left, so taking it now is charged at once. askUs: its plan is no longer on sale and there is no single other to follow to; the customer asks the business. Read-only.
 
 |  |  |
 | --- | --- |
@@ -523,7 +523,7 @@ Withdraw a continuation offer that has not been taken, with a reason: it can no 
 
 ## subscription.pause
 
-Pause a subscription for a set time (a membership frozen for an injury or travel): from now or a later moment until a moment, within the plan's shortest and longest pause. While it is paused the payment provider charges nothing, and what the subscription gives stops (no classes, no access); on the end date the provider resumes it and charges a new period, less the unused time of the period it was paused in. Only an active subscription not set to end, on a plan that allows pauses, with no other change waiting. Staff only, with subscriptions:manage; a member asks staff. Asked of the payment provider: the subscription shows it paused once the provider confirms. A person decides, not an AI assistant.
+Pause a subscription for a set time (a membership frozen for an injury or travel): from now or a later moment until a moment, within the plan's shortest and longest pause. While it is paused the payment provider charges nothing, and what the subscription gives stops (no classes, no access); on the end date the provider resumes it and charges a new period, less the unused time of the period it was paused in. Only an active subscription not set to end, on a plan that allows pauses, with no other change waiting. Staff only, with subscriptions:manage; a customer asks staff. Asked of the payment provider: the subscription shows it paused once the provider confirms. A person decides, not an AI assistant.
 
 |  |  |
 | --- | --- |

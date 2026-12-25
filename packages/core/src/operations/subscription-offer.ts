@@ -240,7 +240,7 @@ export const subscriptionOfferMine = defineOperation({
     "the date they have paid up to on another platform, then charged. Take one with " +
     "subscription.start { offerId }. chargedNow: under 48 hours are left, so taking it now is " +
     "charged at once. askUs: its plan is no longer on sale and there is no single other to " +
-    "follow to; the member asks the company. Read-only.",
+    "follow to; the customer asks the business. Read-only.",
   input: z.object({}),
   output: z.object({
     offers: z.array(

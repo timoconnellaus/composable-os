@@ -364,7 +364,7 @@ export const agreementList = defineOperation({
     "List the business's agreement documents (terms, waivers, health forms, a parent's consent): " +
     "each with its kind, state (draft, live or retired), the version in effect now and any " +
     "scheduled one, and the agreement points it is attached to. Titles and the business's own " +
-    "text only: nothing here names a member. Read-only.",
+    "text only: nothing here names a customer. Read-only.",
   input: z.object({ retired: z.boolean().default(false).describe("Include retired documents") }),
   output: z.object({ items: z.array(documentSummary) }),
   permission: "records:read",

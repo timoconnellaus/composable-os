@@ -72,7 +72,7 @@ Who looks after a person: the staff accounts that read the person's notes kept t
 
 ## carer.set
 
-Say that a staff account looks after a person (their coach): from then on it reads the person's notes kept to the staff who do, and stops when the row is ended with carer.end. Choose it on the person's page; it is never worked out from bookings. Refused when the account already looks after them. Only a person on the staff with people:link can do this: never the assistant, an MCP client or code. Audited.
+Say that a staff account looks after a person: from then on it reads the person's notes kept to the staff who do, and stops when the row is ended with carer.end. Choose it on the person's page; it is never worked out from bookings. Refused when the account already looks after them. Only a person on the staff with people:link can do this: never the assistant, an MCP client or code. Audited.
 
 |  |  |
 | --- | --- |

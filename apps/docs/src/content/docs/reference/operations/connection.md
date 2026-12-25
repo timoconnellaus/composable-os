@@ -128,7 +128,7 @@ Finish a connect flow: redeem the ticket the gatekeeper's final page handed to /
 
 ## connection.configure
 
-Resource picker plumbing: call a method of the gatekeeper's resource configurator capability for a resource type, one that may save something (a connection's keys, an endpoint's signing secret). Never waits for approval: where it would, it is refused. People only, from Settings → Integrations.
+For the resource picker: call a method of the gatekeeper's resource configurator capability for a resource type, one that may save something (a connection's keys, an endpoint's signing secret). Never waits for approval: where it would, it is refused. People only, from Settings → Integrations.
 
 |  |  |
 | --- | --- |
@@ -155,7 +155,7 @@ Resource picker plumbing: call a method of the gatekeeper's resource configurato
 
 ## connection.configureRead
 
-Resource picker plumbing: call a method of the gatekeeper's resource configurator capability that only reads (listing calendars, drives, labels, channels …) for a resource type. A method that saves something is refused: that is connection.configure. People only, from Settings → Integrations.
+For the resource picker: call a method of the gatekeeper's resource configurator capability that only reads (listing calendars, drives, labels, channels …) for a resource type. A method that saves something is refused: that is connection.configure. People only, from Settings → Integrations.
 
 |  |  |
 | --- | --- |

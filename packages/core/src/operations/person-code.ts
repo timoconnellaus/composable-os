@@ -97,7 +97,7 @@ function signInOf(ctx: HandlerContext): { device: string } | { browser: string }
 export const meCode = defineOperation({
   name: "me.code",
   description:
-    "Your check-in code, as a signed-in customer: the code to hold up at the gym's check-in " +
+    "Your check-in code, as a signed-in customer: the code to hold up at the business's check-in " +
     "tablet, and one for each child linked to you (by their given name), each changing every " +
     "30 seconds. It works only while this sign-in lasts. In the native app it also carries the " +
     "secret the app makes the code from offline. Made the first time it is asked for on a sign-in.",
@@ -218,7 +218,7 @@ export const meCode = defineOperation({
 export const mePinSet = defineOperation({
   name: "me.pin.set",
   description:
-    "Choose your 4-digit PIN, as a signed-in customer, to check in at the gym's tablet by typing " +
+    "Choose your 4-digit PIN, as a signed-in customer, to check in at the business's tablet by typing " +
     "your full name and the PIN when you do not have your phone. The most common PINs (1234, " +
     "0000 and the like) are refused. Setting it again replaces it, and turns it back on after " +
     "too many wrong tries turned it off.",

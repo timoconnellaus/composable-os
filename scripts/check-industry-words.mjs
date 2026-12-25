@@ -49,6 +49,15 @@ const SHARED = [
   "packages/client/src",
   "packages/product/src",
   "apps/runner/src",
+  "packages/gatekeeper-accounting/src",
+  "packages/gatekeeper-configurator-ui/src",
+  "packages/gatekeeper-email-send/src",
+  "packages/gatekeeper-email/src",
+  "packages/gatekeeper-google/src",
+  "packages/gatekeeper-microsoft/src",
+  "packages/gatekeeper-payments/src",
+  "packages/gatekeeper-text/src",
+  "packages/gatekeeper-webhook/src",
 ];
 
 const SKIPPED = new Set(["node_modules", "dist", "generated", "test", "tests", "testing", "demo"]);

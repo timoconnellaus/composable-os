@@ -2,6 +2,7 @@ import { jsonColumnOf } from "@composable-os/db";
 import { TEXT_SENDER_MAX } from "@composable-os/sdk";
 import { z } from "zod";
 import { notifyStatements } from "../notifications/send.ts";
+import { inProductWords } from "../product.ts";
 import { TEXT_COUNTRY_CODES } from "./numbers.ts";
 import { DEFAULT_QUIET_HOURS, quietHoursSchema } from "./quiet.ts";
 import type { Db } from "./records.ts";
@@ -151,7 +152,7 @@ export async function routineMailAvailableNotice(
       type: "system.message",
       title: `Routine email for ${label} is available, and off`,
       body:
-        `${label} can send its members' fixed emails (confirmations, changes, cancellations, ` +
+        `${label} can send its ${inProductWords("{term:customers}")}' fixed emails (confirmations, changes, cancellations, ` +
         "reminders) without approval once a human admin turns it on in Settings → Routine " +
         "email. Until then each one waits for approval, as before.",
       dedupeKey: `routine-mail.available:${extensionId}`,
