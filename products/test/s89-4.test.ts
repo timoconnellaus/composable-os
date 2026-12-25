@@ -475,6 +475,16 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         readOnly: true,
         type: "longText",
       },
+      // Whoever books past a rule about the person says why (stage 146, ADR 2060).
+      anywayReason: {
+        readOnly: true,
+        type: "longText",
+      },
+      anywayRules: {
+        internal: true,
+        readOnly: true,
+        type: "text",
+      },
     },
     icon: "calendar-heart",
     indexes: [
@@ -498,6 +508,16 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       only: "exclusive",
       starts: "startsAt",
       thing: "room",
+    },
+    // Whether the person may book at all (stage 146, ADR 2060).
+    personRules: {
+      anyway: { reason: "anywayReason", rules: "anywayRules" },
+      at: "startsAt",
+      cancel: "cancelled_by_us",
+      enter: ["pending", "unpaid", "booked"],
+      person: "person",
+      what: ["service"],
+      zone: "timezone",
     },
     place: {
       key: "bookings",

@@ -1244,9 +1244,22 @@
         "type": "datetime"
       },
       "passedOverReason": {
-        "description": "The host's reason (no_uses_left, ended, not_live, not_covered…), shown in words.",
+        "description": "The host's reason (no_uses_left, ended, not_live, not_covered, on_hold…), shown in words.",
         "format": "reason",
         "label": "Why passed over",
+        "readOnly": true,
+        "type": "text"
+      },
+      "anywayReason": {
+        "description": "What staff said when they booked someone a rule about them would refuse.",
+        "label": "Why they were booked anyway",
+        "readOnly": true,
+        "type": "longText"
+      },
+      "anywayRules": {
+        "description": "The codes of the rules staff booked them past (person_on_hold…).",
+        "internal": true,
+        "label": "Rules passed",
         "readOnly": true,
         "type": "text"
       }
@@ -1273,6 +1286,24 @@
     "live": [
       "class"
     ],
+    "personRules": {
+      "anyway": {
+        "reason": "anywayReason",
+        "rules": "anywayRules"
+      },
+      "at": "class.startsAt",
+      "cancel": "cancelled_by_us",
+      "enter": [
+        "pending",
+        "waiting",
+        "booked"
+      ],
+      "person": "person",
+      "what": [
+        "class.classType"
+      ],
+      "zone": "class.timezone"
+    },
     "place": {
       "key": "bookings",
       "order": 32
@@ -2001,6 +2032,19 @@
         "label": "Why it was cancelled or given back",
         "readOnly": true,
         "type": "longText"
+      },
+      "anywayReason": {
+        "description": "What staff said when they booked someone a rule about them would refuse.",
+        "label": "Why they were booked anyway",
+        "readOnly": true,
+        "type": "longText"
+      },
+      "anywayRules": {
+        "description": "The codes of the rules staff booked them past (person_on_hold…).",
+        "internal": true,
+        "label": "Rules passed",
+        "readOnly": true,
+        "type": "text"
       }
     },
     "icon": "calendar-heart",
@@ -2049,6 +2093,24 @@
       "only": "exclusive",
       "starts": "startsAt",
       "thing": "room"
+    },
+    "personRules": {
+      "anyway": {
+        "reason": "anywayReason",
+        "rules": "anywayRules"
+      },
+      "at": "startsAt",
+      "cancel": "cancelled_by_us",
+      "enter": [
+        "pending",
+        "unpaid",
+        "booked"
+      ],
+      "person": "person",
+      "what": [
+        "service"
+      ],
+      "zone": "timezone"
     },
     "place": {
       "key": "bookings",

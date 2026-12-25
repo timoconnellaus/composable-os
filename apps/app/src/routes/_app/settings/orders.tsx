@@ -23,6 +23,7 @@ import { SettingSentence } from "@composable-os/ui/components/setting-sentence";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Switch } from "@composable-os/ui/components/switch";
 import { Textarea } from "@composable-os/ui/components/textarea";
+import { named } from "@composable-os/ui/lib/cos-name";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LockIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
@@ -109,7 +110,7 @@ function MoneyOwedSettings() {
           They can still open their account and pay, and can book again as soon as they have.
         </CardDescription>
       </CardHeader>
-      <CardContent data-testid="money-owed-settings">
+      <CardContent {...named("part", "money-owed-settings")}>
         <SettingSentence
           control="switch"
           before="Money owed stops bookings"

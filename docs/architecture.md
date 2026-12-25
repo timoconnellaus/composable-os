@@ -2248,6 +2248,18 @@ claim made, whatever the move spends spent), passes over a waiter whose spend is
 its batch; an erase hands on the places it gives back; a waiter cannot change its record, and may
 take a free place itself where its object declares that customer move (never a hold). `waitlist.position` reads a waiter's place (a customer's own only).
 
+**Whether a person may book** ([ADRs 2060](adr/2060-one-place-that-says-whether-a-person-may-book.md)
+to 2063, `packages/core/src/person-stops/`). An object whose records book a Person declares
+`personRules: { person, enter, at, zone?, what?, cancel?, anyway? }` (a shipped pack's only). Before
+such a record is made, promoted or given to another Person, the engine asks `personMay`: the live
+holds (`core_person_stop`), the reasons the host works out (money owed, off until
+`person_stop_owing_days` is set) and the limit on that one person (`core_person_limit`). It refuses with
+`person_on_hold` or `person_limited` and one sentence, before the agreements and the object's own
+windows, and the batch guards what it read. A person on the staff passes with `anyway: { reason }`,
+kept on the record. `person.hold.*` and `person.limit.*` need `people:hold` and a person;
+`person.may` answers other staff, packs and an AI without why; `me.may` answers a customer. The
+runner's minute step sends the emails of a hold, and nothing else waits for it.
+
 **Timed moves** ([ADR 0550](adr/0550-timed-moves-and-a-cancel-that-races-a-booking.md),
 `packages/core/src/operations/timed-moves.ts`). `states.after: [{ from, to, at, minutesAfter?,
 ifAnyIn? }]`: once `at` (a datetime of the record or one relation away) plus `minutesAfter` has

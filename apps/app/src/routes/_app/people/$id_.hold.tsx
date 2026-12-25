@@ -11,6 +11,7 @@ import { SelectItem } from "@composable-os/ui/components/select";
 import { SettingSentence } from "@composable-os/ui/components/setting-sentence";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Textarea } from "@composable-os/ui/components/textarea";
+import { named } from "@composable-os/ui/lib/cos-name";
 import { keepPreviousData } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
@@ -252,7 +253,7 @@ function HoldForm({ personId, name, zone }: { personId: string; name: string; zo
         ) : !shown ? (
           <Skeleton className="h-40" aria-busy="true" />
         ) : (
-          <div className="divide-y rounded-lg border" data-testid="hold-does">
+          <div className="divide-y rounded-lg border" {...named("part", "hold-does")}>
             <Row title={`${name} can't ${COVERS[covers]}`}>
               {day ? `From now until ${day}, then it ends by itself` : "From now until you end it"}
             </Row>

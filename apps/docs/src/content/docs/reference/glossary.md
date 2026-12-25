@@ -3281,6 +3281,25 @@ link stops it at once; a merge re-points links, an erase deletes them. Decided a
 seam alone.
 _Avoid_: parent account, family account, sub-account, linked member
 
+### On hold
+
+(stage 146)
+
+A person who can't book, or can't come in, or neither, until a day or until staff end it. A **hold**
+(`core_person_stop`, ADR 2060) has the words the person reads, a private note only staff with
+`people:hold` read, what it covers, and who set and ended it. Several can be live, and the latest end
+wins. Money owed is the same thing worked out by the host, with no row. A held person can still open
+their account, pay and read messages. Staff may **book anyway**, with a reason kept on the booking.
+_Avoid_: blocked, banned, stopped, suspended, frozen (a membership is paused, which is about money)
+
+### Booking limit
+
+(stage 146)
+
+What one person can book, when it is not everything their membership covers: only some things, only
+some hours, until a day (`core_person_limit`, ADR 2063). Set on their page as "What they can book".
+_Avoid_: restriction (a practitioner's, below), quota, cap
+
 ### Practitioner
 
 (stage 43, proposed)

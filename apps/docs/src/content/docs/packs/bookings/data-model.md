@@ -595,7 +595,7 @@ One person's place in one class.
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 32 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`agreements`](/reference/behaviours/#agreements), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry) |
+| Behaviours | [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`agreements`](/reference/behaviours/#agreements), [`personRules`](/reference/behaviours/#personrules), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry) |
 | Indexes | `class, state`; `person, state`; `state` |
 
 ### Fields
@@ -622,7 +622,9 @@ One person's place in one class.
 | `markedByName` | `text` | Marked by |   | read-only | That staff member's name as it was then. |
 | `promotedAt` | `datetime` | Moved in from the waitlist |   | read-only | When the host moved them in from the waitlist. |
 | `passedOverAt` | `datetime` | Passed over |   | read-only | When a place was free but nothing they hold could pay for it: they stay waiting. |
-| `passedOverReason` | `text` | Why passed over |   | read-only | The host's reason (no_uses_left, ended, not_live, not_covered…), shown in words. |
+| `passedOverReason` | `text` | Why passed over |   | read-only | The host's reason (no_uses_left, ended, not_live, not_covered, on_hold…), shown in words. |
+| `anywayReason` | `longText` | Why they were booked anyway |   | read-only | What staff said when they booked someone a rule about them would refuse. |
+| `anywayRules` | `text` | Rules passed |   | read-only | The codes of the rules staff booked them past (person_on_hold…). |
 
 ### Relations
 
@@ -892,6 +894,24 @@ One person's place in one class.
     "person": "person",
     "inlineStep": true
   },
+  "personRules": {
+    "person": "person",
+    "enter": [
+      "pending",
+      "waiting",
+      "booked"
+    ],
+    "at": "class.startsAt",
+    "zone": "class.timezone",
+    "what": [
+      "class.classType"
+    ],
+    "cancel": "cancelled_by_us",
+    "anyway": {
+      "reason": "anywayReason",
+      "rules": "anywayRules"
+    }
+  },
   "claims": {
     "on": "class",
     "held": [
@@ -1111,7 +1131,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 33 |
-| Behaviours | [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`byHand`](/reference/behaviours/#byhand), [`allowance`](/reference/behaviours/#allowance), [`agreements`](/reference/behaviours/#agreements), [`states`](/reference/behaviours/#states) |
+| Behaviours | [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`byHand`](/reference/behaviours/#byhand), [`allowance`](/reference/behaviours/#allowance), [`personRules`](/reference/behaviours/#personrules), [`agreements`](/reference/behaviours/#agreements), [`states`](/reference/behaviours/#states) |
 | Indexes | `startsAt`; `staffMember, startsAt`; `person, startsAt`; `state, startsAt`; `service`; `endsAt` |
 
 ### Fields
@@ -1140,6 +1160,8 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 | `markedBy` | `user` | Marked by |   | read-only | The staff account that marked it. Empty when the host marked it attended. |
 | `markedByName` | `text` | Marked by |   | read-only | That staff member's name as it was then. |
 | `cancelledReason` | `longText` | Why it was cancelled or given back |   | read-only |   |
+| `anywayReason` | `longText` | Why they were booked anyway |   | read-only | What staff said when they booked someone a rule about them would refuse. |
+| `anywayRules` | `text` | Rules passed |   | read-only | The codes of the rules staff booked them past (person_on_hold…). |
 
 ### Relations
 
@@ -1286,6 +1308,24 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
       ],
       "waived": "paidOtherwise",
       "released": "cancelled_by_us"
+    }
+  },
+  "personRules": {
+    "person": "person",
+    "enter": [
+      "pending",
+      "unpaid",
+      "booked"
+    ],
+    "at": "startsAt",
+    "zone": "timezone",
+    "what": [
+      "service"
+    ],
+    "cancel": "cancelled_by_us",
+    "anyway": {
+      "reason": "anywayReason",
+      "rules": "anywayRules"
     }
   },
   "agreements": {

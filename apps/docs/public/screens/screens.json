@@ -9,19 +9,19 @@
     "skin": "web",
     "width": 390,
     "height": 551,
-    "fingerprint": "76b6bf175e7ac93e"
+    "fingerprint": "f50088c16a5b9335"
   },
   "bookings-desk": {
     "skin": "web",
     "width": 720,
     "height": 782,
-    "fingerprint": "08d7adfc4b7cd696"
+    "fingerprint": "62490218b0d72533"
   },
   "bookings-drop-in": {
     "skin": "web",
     "width": 720,
     "height": 700,
-    "fingerprint": "befed1ee565d9812"
+    "fingerprint": "c199f1f0b22fdab4"
   },
   "bookings-native-check-in": {
     "skin": "native",
@@ -33,13 +33,13 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "a6a31ac76003226d"
+    "fingerprint": "21edc451a99e8d87"
   },
   "bookings-native-member-app": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "3c3aab84610ddf38"
+    "fingerprint": "e142cb15cc760324"
   },
   "bookings-native-parts": {
     "skin": "native",
@@ -51,13 +51,13 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "1d21984664bfdd84"
+    "fingerprint": "32780243dd93e015"
   },
   "bookings-parts": {
     "skin": "web",
     "width": 1024,
     "height": 1319,
-    "fingerprint": "d332593fbd5b0b04"
+    "fingerprint": "bfc27767c447d57d"
   },
   "bookings-screen-classes": {
     "skin": "web",
@@ -69,19 +69,19 @@
     "skin": "web",
     "width": 1280,
     "height": 808,
-    "fingerprint": "bb1038ec6aeb2f2a"
+    "fingerprint": "c87cae96bd049690"
   },
   "bookings-timetable": {
     "skin": "web",
     "width": 1280,
     "height": 840,
-    "fingerprint": "acdb270f26e383eb"
+    "fingerprint": "7e9a2666df1e19c7"
   },
   "bookings-today": {
     "skin": "web",
     "width": 1024,
     "height": 426,
-    "fingerprint": "e676a731fa8e34af"
+    "fingerprint": "6364069fdbc776d2"
   },
   "content-native-post": {
     "skin": "native",

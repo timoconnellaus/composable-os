@@ -77,7 +77,7 @@ Native. The timetable in the gym's app (stage 31a, decision 9; drawn by ClassesV
 
 ### bookings-parts
 
-Web. The parts the bookings screens share: the sheet a class opens in, and the website's page, timetable and bookings at phone and desktop widths. [The block](/reference/blocks/bookings-parts/).
+Web. Booking someone the host warned about (stage 146, ADR 2060): they are on hold, or it is outside what they can book. [The block](/reference/blocks/bookings-parts/).
 
 <img class="cos-screen" src="/screens/bookings-parts.png" alt="bookings-parts, drawn with dummy data" width="1024" height="1319" loading="lazy" decoding="async" />
 

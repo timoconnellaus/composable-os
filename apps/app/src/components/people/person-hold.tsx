@@ -14,6 +14,7 @@ import {
 } from "@composable-os/ui/components/alert";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
+import { named } from "@composable-os/ui/lib/cos-name";
 import { CirclePauseIcon } from "lucide-react";
 import { toast } from "sonner";
 import { formatDate, holdDay } from "#/lib/format";
@@ -53,7 +54,7 @@ export function PersonOnHoldLine({ personId }: { personId: string }) {
   const until = answer.book ? answer.comeInFrom : answer.bookFrom;
   const start = answer.book ? "Can't come in" : "On hold";
   return (
-    <Alert variant="warning" role="status" data-testid="person-on-hold">
+    <Alert variant="warning" role="status" {...named("part", "person-on-hold")}>
       <CirclePauseIcon aria-hidden />
       <AlertTitle className="line-clamp-none">
         {until ? `${start} until ${holdDay(until, zone)}` : `${start} for now`}
@@ -83,14 +84,16 @@ function HoldsWithWhy({ personId, name }: { personId: string; name: string }) {
   }
 
   return (
-    <div className="grid gap-2" data-testid="person-holds">
+    <div className="grid gap-2" {...named("part", "person-holds")}>
       {live.map((hold) => (
         <Alert key={hold.id} variant="warning" role="status">
           <CirclePauseIcon aria-hidden />
           <AlertTitle className="line-clamp-none">{holdTitle(hold, zone)}</AlertTitle>
           <AlertDescription className="text-warning-foreground">
             {hold.words ? <p>{`${name} reads: ${hold.words}`}</p> : null}
-            {hold.note ? <p data-testid="hold-note">{`Private note: ${hold.note}`}</p> : null}
+            {hold.note ? (
+              <p {...named("part", "hold-note")}>{`Private note: ${hold.note}`}</p>
+            ) : null}
             <p className="text-xs">
               {[
                 hold.setBy?.name ? `Set by ${hold.setBy.name}` : "Set",

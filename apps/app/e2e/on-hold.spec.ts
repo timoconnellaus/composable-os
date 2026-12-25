@@ -5,6 +5,7 @@
 // apps/runner/test/bookings-hold.test.ts); this is the staff's screens over it.
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { choose, open, openScreen, unique } from "./helpers.ts";
+import { byName } from "./names.ts";
 
 async function op<T>(request: APIRequestContext, name: string, input: unknown): Promise<T> {
   const response = await request.post(`/api/v1/op/${name}`, {
@@ -58,7 +59,7 @@ test("staff put a member on hold, book them anyway, and end it", async ({ page }
   await open(page, `/people/${person.id}?tab=bookings`);
   await page.getByRole("link", { name: "Put on hold" }).click();
   await expect(page.getByRole("heading", { name: `Put ${name} on hold` })).toBeVisible();
-  const does = page.getByTestId("hold-does");
+  const does = byName(page, "part:hold-does");
   await expect(does).toContainText("1 booking is");
   await expect(does).toContainText(booked.title);
   await page.getByLabel(`Why, as ${name} reads it`).fill("See the front desk first.");
@@ -66,10 +67,10 @@ test("staff put a member on hold, book them anyway, and end it", async ({ page }
   await page.getByLabel(/^Private note, for staff/).fill("Spoke on the phone");
   await page.getByRole("button", { name: `Put ${name} on hold` }).click();
 
-  const holds = page.getByTestId("person-holds");
+  const holds = byName(page, "part:person-holds");
   await expect(holds).toContainText("On hold until you end it");
   await expect(holds).toContainText("See the front desk first.");
-  await expect(holds.getByTestId("hold-note")).toContainText("Spoke on the phone");
+  await expect(byName(holds, "part:hold-note")).toContainText("Spoke on the phone");
 
   // The front desk: warned, and booked anyway with a reason.
   await openScreen(page, "bookings", "Book someone in");

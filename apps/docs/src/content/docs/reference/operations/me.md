@@ -822,6 +822,37 @@ No fields.
 | `signInEmail` | string | yes |   | The address you sign in with: the one the emailed code verified, lower-cased. Not the Person's contact email (primaryEmail), which staff can change. The only address to trust when linking records kept elsewhere to this customer. |
 | `signInEmailVerified` | boolean | yes |   | Whether signInEmail was verified by an emailed code. True for every signed-in customer. |
 
+## me.may
+
+Whether you may book and come in right now, as a signed-in customer, or a child linked to you may (forPersonId): when your bookings are on hold, until when, why and what to do. Your account, what you owe and your messages stay open either way. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `forPersonId` | string |   | min length 1, max length 64 | A child linked to you; left out: yourself |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `book` | boolean | yes |   | They may book now |
+| `comeIn` | boolean | yes |   | They may come in now |
+| `bookFrom` | string or null | yes |   | When they may book again, when a date is known |
+| `comeInFrom` | string or null | yes |   |   |
+| `limited` | boolean | yes |   | They can book only some things, or only at some hours |
+| `message` | string or null | yes |   | What stops them from booking, in a sentence; null when nothing does |
+| `doorMessage` | string or null | yes |   | What stops them from coming in, in a sentence |
+| `steps` | array of `"message"`, `"pay"` | yes |   | What to do about it |
+| `limitMessage` | string or null | yes |   | Said of what a limit keeps from them |
+
 ## me.phone.check
 
 Checks the code a text sent to one of your own numbers (me.phone.startCheck). A match marks the number as checked: your routine texts may go to it.

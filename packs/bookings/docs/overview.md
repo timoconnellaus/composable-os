@@ -3,7 +3,7 @@ title: Bookings
 summary: A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; and one-to-one appointments staff book.
 stage: 31
 spec: docs/stages/31-bookings.md
-adrs: [0404, 0500, 0501, 0502, 0503, 0504, 0505, 0506, 0507, 0520, 0550, 0551, 0552, 0553, 0560, 0570, 0571, 0572, 0600, 0620, 0621, 0723, 0724, 0760, 0761, 0762, 0763, 0764, 0765, 0980, 1350]
+adrs: [0404, 0500, 0501, 0502, 0503, 0504, 0505, 0506, 0507, 0520, 0550, 0551, 0552, 0553, 0560, 0570, 0571, 0572, 0600, 0620, 0621, 0723, 0724, 0760, 0761, 0762, 0763, 0764, 0765, 0980, 1350, 2060, 2061, 2063]
 ---
 
 ## What it is for
@@ -90,6 +90,12 @@ the host's operations and add no rules of their own.
 - A booking declares [`agreements`](/reference/behaviours/#agreements): when the business has
   attached a document (a waiver, a health form) to the booking point, nobody books without having
   agreed to it. See [Agreements](/capabilities/agreements/).
+- A booking and an appointment declare
+  [`personRules`](/reference/behaviours/#personrules): the host refuses someone who is on hold, or
+  whom staff limited to other class types or hours, with one sentence wherever they are booked. The
+  front desk, a move and the waitlist show staff the same sentence in orange, and "Book anyway" books
+  them with a reason kept on the booking. Class lists say "On hold" beside a name, never why. A
+  waiter on hold when a place comes free is passed over and stays on the list.
 - A class declares [`staffed`](/reference/behaviours/#staffed) (its coach's shift, shared with
   [Rostering](/packs/rostering/)) and [`occupies`](/reference/behaviours/#occupies) (a room that
   takes one class at a time is never double booked).

@@ -49,6 +49,11 @@ export interface CoreRecordSection {
   label: string;
   /** Its place among the tab's sections (lower first); a pack's default is 100. */
   order: number;
+  /**
+   * Only on a host where some object books a person (`personRules`, ADR 2060). Its tab is the
+   * packs' own, so a product with no bookings has no tab to order for it.
+   */
+  needs?: "bookings";
 }
 
 /**
@@ -61,7 +66,13 @@ export const CORE_RECORD_SECTIONS = {
   person: [
     { id: "summary", tab: "overview", label: "Summary", order: 0 },
     { id: "attention", tab: "overview", label: "Needs attention", order: 80 },
-    { id: "booking-rules", tab: "bookings", label: "What they can book", order: 5 },
+    {
+      id: "booking-rules",
+      tab: "bookings",
+      label: "What they can book",
+      order: 5,
+      needs: "bookings",
+    },
     { id: "timeline", tab: "messages", label: "Notes and calls", order: 10 },
     { id: "conversations", tab: "messages", label: "Conversations", order: 20 },
     { id: "subscriptions", tab: "payments", label: "Recurring payments", order: 90 },

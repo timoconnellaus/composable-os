@@ -143,6 +143,14 @@ procedures they must read). My shifts and To read are in no owner's menu.
 A member's page has six tabs: **Overview**, **Bookings**, **Training**, **Payments**, **Messages**,
 **Paperwork**. A supplier's page has its own five.
 
+**On hold** (stage 146, ADRs 2060 to 2063): from a member's Bookings tab, staff with `people:hold`
+put them on hold (a page that shows what it does first, with the email they get) or limit what they
+can book. An orange line at the top of their page says until when. The desk, a move and the waitlist
+warn staff and offer "Book anyway" with a reason, and class lists say "On hold" beside a name. Every
+later rule that stops a member (health, suspension, missed classes, the door) adds a reason to the
+same answer, never its own refusal. Money owed can stop bookings (Settings → Orders, off to start).
+Say "on hold", never blocked, stopped or suspended.
+
 The members' phone app has four tabs along the foot, on the platform's app shell (ADR 1790):
 **Training** (today's session, then the session, History and Progress over it), **Classes**,
 **Bookings** (with a way to Classes when nothing is booked) and **Account** (the shared account,

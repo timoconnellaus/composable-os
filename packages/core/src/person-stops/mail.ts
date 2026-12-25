@@ -85,7 +85,7 @@ export function startMessage(hold: {
         : first,
     reason ? (/[.!?]$/.test(reason) ? reason : `${reason}.`) : "",
     hold.cancelled
-      ? `We've cancelled ${hold.cancelled === 1 ? "the booking" : `the ${hold.cancelled} bookings`} ${hold.child ?? "you"} had in that time.`
+      ? `We've cancelled ${hold.cancelled > 1 ? `the ${hold.cancelled} bookings` : "the booking"} ${hold.child ?? "you"} had in that time.`
       : "",
     hold.until ? "Everything comes back by itself." : "",
     "Message us if you'd like to talk about it.",
