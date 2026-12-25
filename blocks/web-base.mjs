@@ -45,6 +45,7 @@ export const COMPONENTS = [
   "label",
   "let-past",
   "messages",
+  "needs-pick",
   "page-layout",
   "paper",
   "party-card",

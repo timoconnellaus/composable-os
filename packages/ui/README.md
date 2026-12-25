@@ -33,6 +33,7 @@ What a screen is built from, and the hand-written element each replaces:
 | `weekly-times` (`WeeklyTimes`, ours: one row per time with its days as buttons; `WeekdayButtons` for the days alone) | a select of days, or a list of days with a time each |
 | `birth-date` (`BirthDate`, ours: Day, Month and Year) | a date input for a date of birth |
 | `ages-pick` (`AgesPick`, ours: "+ Ages", then "For ages 6 to 12") | two number inputs for a youngest and an oldest age |
+| `needs-pick` (`NeedsPick`, ours: "+ Needs", then "Needs Green belt or higher, for people under 17") | a list of levels or skills to tick for what something needs first |
 | `let-past` (`LetPast`, ours: what the host refused in orange, an optional reason and "Book anyway") | a warning of its own that staff may go past |
 | `side-dock` (`SideDock` around the page, `DockPanel` in it, ours; an `item-sheet` inside one docks too) | a sheet that hides the list, week or plan it is about: the page narrows instead, and a page under 960px wide gets the sheet |
 | `toggle-group` (`type="single"` or `"multiple"`), `toggle` | a row of buttons whose variant follows what is chosen |
