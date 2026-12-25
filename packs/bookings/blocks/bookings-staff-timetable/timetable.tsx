@@ -22,7 +22,6 @@ import {
   birthDateErrorWords,
   clockIn,
   formatDay,
-  locationsToPick,
   plural,
   say,
   todayIn,
@@ -733,7 +732,7 @@ export function StaffTimetable({
   viewer,
   basicsOnly,
 }: {
-  bookings: Pick<BookingsHooks, "useDay" | "useLocations"> &
+  bookings: Pick<BookingsHooks, "useDay" | "useDayLocations"> &
     Partial<SheetHooks & CardHooks & SetupHooks & MoveHooks & CloseHooks>;
   links?: ScreenLinks;
   /** Who reads it: a coach's chip opens its class list, the check-in, as on a phone. */
@@ -742,7 +741,7 @@ export function StaffTimetable({
   basicsOnly?: boolean;
 }) {
   // One location's timetable, or every one's; with one location there is nothing to pick.
-  const places = locationsToPick(bookings.useLocations().data?.items);
+  const places = bookings.useDayLocations().data?.items ?? [];
   const [place, setPlace] = useState<string | null>(null);
   const at = places.find((l) => l.id === place) ?? null;
   // A location's days are its own; every one's together are this browser's.

@@ -82,7 +82,11 @@ export function fakeClient<T extends Ops>(
   };
 } {
   // A preview's business has one location unless it says otherwise, so nothing names it.
-  const held = { "location.shown": oneLocation, ...answers } as Record<string, unknown>;
+  const held = {
+    "location.shown": oneLocation,
+    "x.bookings.dayLocations": { items: [] },
+    ...answers,
+  } as Record<string, unknown>;
   const operations = Object.fromEntries(
     hooksOperations(calls).map((name) => [name, { kind: "query" }]),
   ) as { [K in keyof T]: { kind: T[K]["kind"] } };

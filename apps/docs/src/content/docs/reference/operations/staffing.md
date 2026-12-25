@@ -425,6 +425,7 @@ Tool-only (a shipped pack's tool): the free start times of one kind of booked wo
 | `to` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
 | `providers` | array of string |   | at least 1, at most 20 |   |
 | `client` | string |   | min length 1, max length 64 | A Person id |
+| `location` | string |   | min length 1, max length 64 | Only at this location (loc_…) |
 
 ### Output
 
@@ -499,6 +500,7 @@ Tool-only (a shipped pack's tool): open hours (weekly, extra, and a day's own), 
 | `items[].onlyFor[].object` | string | yes |   |   |
 | `items[].onlyFor[].id` | string | yes |   |   |
 | `items[].breakMinutes` | number | yes |   |   |
+| `items[].location` | string or null | yes |   |   |
 
 ## staffing.hours.set
 
@@ -529,7 +531,8 @@ Tool-only (a shipped pack's tool): say when someone takes appointments. Weekly o
 | `onlyFor[].object` | string | yes | min length 1, max length 81 |   |
 | `onlyFor[].id` | string | yes | min length 1, max length 64 |   |
 | `breakMinutes` | integer |   | ≥ 0, ≤ 600 | Unpaid; none if left out |
-| `zone` | string |   | min length 1, max length 64 | IANA zone; the organisation's if left out |
+| `zone` | string |   | min length 1, max length 64 | IANA zone; the location's, or the organisation's, if left out |
+| `location` | string or null |   |   | At this location only (loc_…); null or left out: wherever they work |
 
 ### Output
 
@@ -553,6 +556,7 @@ Tool-only (a shipped pack's tool): say when someone takes appointments. Weekly o
 | `item.onlyFor[].object` | string | yes |   |   |
 | `item.onlyFor[].id` | string | yes |   |   |
 | `item.breakMinutes` | number | yes |   |   |
+| `item.location` | string or null | yes |   |   |
 
 ## staffing.leave.adjust
 

@@ -73,7 +73,6 @@ export function TodayClassesView({
 // run; the front desk sees still to run and done. A coach's Today (their own classes, today's and
 // tomorrow's) is the view's coach state, waiting for the host to say which classes are a coach's:
 // meanwhile a coach sees the desk's.
-import { locationsToPick } from "@composable-os/client";
 import { type BookingsHooks, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
 import { useState } from "react";
 import { FieldError } from "../ui-field/field.tsx";
@@ -97,10 +96,10 @@ export function TodayClasses({
   bookings,
   viewer,
 }: {
-  bookings: Pick<BookingsHooks, "useDay" | "useLocations">;
+  bookings: Pick<BookingsHooks, "useDay" | "useDayLocations">;
   viewer?: TodayViewer;
 }) {
-  const places = locationsToPick(bookings.useLocations().data?.items);
+  const places = bookings.useDayLocations().data?.items ?? [];
   const [picked, setPicked] = useState(EVERYWHERE);
   const at = places.find((l) => l.id === picked);
   // A location's day is its own; every one's together is this browser's.

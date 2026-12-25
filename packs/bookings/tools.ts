@@ -1761,6 +1761,31 @@ const streamClass = z.object({
   times: z.array(weeklyTime).describe("Its weekly classes that are still on, earliest first"),
 });
 
+export const dayLocations = defineTool({
+  description:
+    "The open locations a timetable or a day's classes can be narrowed to (day's `location`), each " +
+    "with its name and time zone. Empty while the business has one: there is nothing to pick. " +
+    "Read-only.",
+  input: z.object({}),
+  output: z.object({
+    items: z.array(z.object({ id: z.string(), name: z.string(), timezone: z.string() })),
+  }),
+  risk: "read",
+  // Whoever reads a day's classes, which name their location: a coach's account included.
+  permission: ["bookings:staffmember", "bookings:desk"],
+  // The names of the business's own locations: a coach granted the desk reads no more than a coach.
+  grantLiftsRoleLimits: true,
+  async handler(_input, ctx) {
+    const { items } = await ctx.ops.call<{
+      items: { id: string; name: string; timezone: string; state: string }[];
+    }>("location.list", {});
+    const open = items.filter((l) => l.state === "open");
+    return {
+      items: open.length > 1 ? open.map(({ id, name, timezone }) => ({ id, name, timezone })) : [],
+    };
+  },
+});
+
 const WEEKDAY_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
 export const streams = defineTool({

@@ -20,7 +20,7 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `people`, position 30 |
-| Behaviours | [`ages`](/reference/behaviours/#ages), [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
+| Behaviours | [`ages`](/reference/behaviours/#ages), [`worksAt`](/reference/behaviours/#worksat), [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
 
 ### Fields
 
@@ -40,6 +40,8 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7` | Empty: every day. |
 | `fromMinute` | `number` | Classes from |   | min 0; max 1440 | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
 | `untilMinute` | `number` | Classes before |   | min 1; max 1440 | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
+| `worksAt` | `select` | Where it works |   | one of `every`, `home`, `chosen`; a person's to change | Every location, the location the person calls home, or the ones chosen. Empty: every location. |
+| `locations` | `relation` | Locations |   | to `location`, many; a person's to change | The locations it works at, when they are chosen. |
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
 | `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
@@ -58,6 +60,7 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 
 - `services` → `bookings.service` (many)
 - `classTypes` → `bookings.classtype` (many)
+- `locations` → `location` (many)
 
 ### Behaviour declarations
 
@@ -70,6 +73,10 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
     "from": "agesFrom",
     "to": "agesTo",
     "in": "agesIn"
+  },
+  "worksAt": {
+    "field": "worksAt",
+    "locations": "locations"
   },
   "public": {
     "read": [
@@ -86,6 +93,8 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
       "weekdays",
       "fromMinute",
       "untilMinute",
+      "worksAt",
+      "locations",
       "agesFrom",
       "agesTo",
       "agesIn",
@@ -165,7 +174,9 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
           "classTypes": "item.classTypes",
           "weekdays": "item.weekdays",
           "fromMinute": "item.fromMinute",
-          "untilMinute": "item.untilMinute"
+          "untilMinute": "item.untilMinute",
+          "worksAt": "item.worksAt",
+          "locations": "item.locations"
         },
         "from": "from",
         "until": "until",
@@ -278,7 +289,7 @@ A member's membership: granted by the host when their subscription to a plan sta
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `people`, position 31 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`customer`](/reference/behaviours/#customer), [`allowance`](/reference/behaviours/#allowance) |
+| Behaviours | [`worksAt`](/reference/behaviours/#worksat), [`states`](/reference/behaviours/#states), [`customer`](/reference/behaviours/#customer), [`allowance`](/reference/behaviours/#allowance) |
 | Indexes | `person`; `plan`; `subscription`; `status` |
 
 ### Fields
@@ -298,6 +309,8 @@ A member's membership: granted by the host when their subscription to a plan sta
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7`; read-only | Empty: every day. |
 | `fromMinute` | `number` | Classes from |   | min 0; max 1440; read-only | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
 | `untilMinute` | `number` | Classes before |   | min 0; max 1440; read-only | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
+| `worksAt` | `select` | Where it works |   | one of `every`, `home`, `chosen`; read-only | Every location, the location the person calls home, or the ones chosen. Empty: every location. |
+| `locations` | `relation` | Locations |   | to `location`, many; read-only | The locations it works at, when they are chosen. |
 | `from` | `datetime` | From |   | read-only |   |
 | `until` | `datetime` | Until |   | read-only | When it stops: set when it is ending, has ended, or a payment is failing. |
 | `status` | `select` | Status |   | one of `trialing`, `active`, `past_due`, `unpaid`, `paused`, `ended` |   |
@@ -309,6 +322,7 @@ A member's membership: granted by the host when their subscription to a plan sta
 - `plan` → `memberships.plan`
 - `services` → `bookings.service` (many)
 - `classTypes` → `bookings.classtype` (many)
+- `locations` → `location` (many)
 
 ### Behaviour declarations
 
@@ -317,6 +331,11 @@ A member's membership: granted by the host when their subscription to a plan sta
 
 ```json
 {
+  "worksAt": {
+    "field": "worksAt",
+    "locations": "locations",
+    "follows": "plan"
+  },
   "states": {
     "field": "status",
     "initial": "active",
@@ -410,6 +429,8 @@ A member's membership: granted by the host when their subscription to a plan sta
       "weekdays",
       "fromMinute",
       "untilMinute",
+      "worksAt",
+      "locations",
       "from",
       "until",
       "status"
@@ -440,6 +461,10 @@ A member's membership: granted by the host when their subscription to a plan sta
               "in": "covers"
             },
             {
+              "field": "location",
+              "worksAt": true
+            },
+            {
               "field": "classType",
               "in": "classTypes"
             },
@@ -464,6 +489,10 @@ A member's membership: granted by the host when their subscription to a plan sta
               "value": "sessions",
               "in": "covers",
               "empty": "none"
+            },
+            {
+              "field": "placeId",
+              "worksAt": true
             },
             {
               "field": "serviceId",
@@ -501,7 +530,7 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `people`, position 32 |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`ages`](/reference/behaviours/#ages), [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`ages`](/reference/behaviours/#ages), [`worksAt`](/reference/behaviours/#worksat), [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
 
 ### Fields
 
@@ -519,6 +548,8 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7` | Empty: every day. |
 | `fromMinute` | `number` | Classes from |   | min 0; max 1440 | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
 | `untilMinute` | `number` | Classes before |   | min 1; max 1440 | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
+| `worksAt` | `select` | Where it works |   | one of `every`, `home`, `chosen`; a person's to change | Every location, the location the person calls home, or the ones chosen. Empty: every location. |
+| `locations` | `relation` | Locations |   | to `location`, many; a person's to change | The locations it works at, when they are chosen. |
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
 | `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
@@ -529,6 +560,7 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
 
 - `services` → `bookings.service` (many)
 - `classTypes` → `bookings.classtype` (many)
+- `locations` → `location` (many)
 
 ### Behaviour declarations
 
@@ -551,6 +583,10 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
     "to": "agesTo",
     "in": "agesIn"
   },
+  "worksAt": {
+    "field": "worksAt",
+    "locations": "locations"
+  },
   "public": {
     "read": [
       "title",
@@ -563,6 +599,8 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
       "weekdays",
       "fromMinute",
       "untilMinute",
+      "worksAt",
+      "locations",
       "agesFrom",
       "agesTo",
       "agesIn",
@@ -593,7 +631,9 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
         "classTypes": "item.classTypes",
         "weekdays": "item.weekdays",
         "fromMinute": "item.fromMinute",
-        "untilMinute": "item.untilMinute"
+        "untilMinute": "item.untilMinute",
+        "worksAt": "item.worksAt",
+        "locations": "item.locations"
       },
       "void": "void",
       "valid": {
@@ -637,7 +677,7 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `people`, position 33 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer), [`allowance`](/reference/behaviours/#allowance) |
+| Behaviours | [`worksAt`](/reference/behaviours/#worksat), [`states`](/reference/behaviours/#states), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer), [`allowance`](/reference/behaviours/#allowance) |
 | Indexes | `person`; `passtype`; `order`; `status` |
 
 ### Fields
@@ -655,6 +695,8 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7`; read-only | Empty: every day. |
 | `fromMinute` | `number` | Classes from |   | min 0; max 1440; read-only | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
 | `untilMinute` | `number` | Classes before |   | min 0; max 1440; read-only | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
+| `worksAt` | `select` | Where it works |   | one of `every`, `home`, `chosen`; read-only | Every location, the location the person calls home, or the ones chosen. Empty: every location. |
+| `locations` | `relation` | Locations |   | to `location`, many; read-only | The locations it works at, when they are chosen. |
 | `from` | `datetime` | From |   | read-only |   |
 | `until` | `datetime` | Expires |   | read-only |   |
 | `source` | `select` | Where it came from |   | one of `purchase`, `staff`; default `"purchase"`; read-only |   |
@@ -669,6 +711,7 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
 - `passtype` → `memberships.passtype`
 - `services` → `bookings.service` (many)
 - `classTypes` → `bookings.classtype` (many)
+- `locations` → `location` (many)
 
 ### Behaviour declarations
 
@@ -677,6 +720,11 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
 
 ```json
 {
+  "worksAt": {
+    "field": "worksAt",
+    "locations": "locations",
+    "follows": "passtype"
+  },
   "states": {
     "field": "status",
     "initial": "active",
@@ -729,6 +777,8 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
       "weekdays",
       "fromMinute",
       "untilMinute",
+      "worksAt",
+      "locations",
       "from",
       "until",
       "source",
@@ -755,6 +805,10 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
               "in": "covers"
             },
             {
+              "field": "location",
+              "worksAt": true
+            },
+            {
               "field": "classType",
               "in": "classTypes"
             },
@@ -779,6 +833,10 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
               "value": "sessions",
               "in": "covers",
               "empty": "none"
+            },
+            {
+              "field": "placeId",
+              "worksAt": true
             },
             {
               "field": "serviceId",

@@ -2,7 +2,7 @@
   "name": "bookings-today",
   "pack": "bookings",
   "skin": "web",
-  "operations": ["x.bookings.day", "location.shown"],
+  "operations": ["x.bookings.day", "x.bookings.dayLocations"],
   "files": ["today-classes.tsx", "today-groups.ts", "LICENSE"],
   "dependsOn": ["ui-field", "ui-queue", "ui-select"],
   "packages": {

@@ -46,5 +46,8 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2060](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2060-one-place-that-says-whether-a-person-may-book.md) | One place that says whether a person may book |
 | [ADR 2061](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2061-a-hold-cancels-only-what-was-shown.md) | A hold cancels only the bookings it showed |
 | [ADR 2063](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2063-what-one-person-can-book.md) | What one person can book |
+| [ADR 2280](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2280-a-value-of-its-own-at-a-location.md) | A value of its own at a location |
+| [ADR 2285](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2285-classes-closures-and-reports-by-location.md) | Classes, closures and reports by location |
+| [ADR 2286](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2286-a-locations-own-page.md) | A location's own page |
 
 The specification is stage 31's, [31-bookings.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/31-bookings.md).

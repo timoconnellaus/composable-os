@@ -33,6 +33,10 @@ Bookings'. It needs no Programs.
   so many weeks, months or years, or once, upfront), how long it lasts (no contract, or a number of
   weeks, months or payments), and the price it moves to afterwards. A hidden price is read and sold by
   staff only. Changing one changes nothing for people who have joined.
+- **Where it works**: a plan or a pass type works at every location, at the member's home location,
+  or at the ones chosen, and what it grants keeps the same. A class somewhere else is refused as "Not
+  in your plan", with what covers it. A price may differ at a location: a member pays the one at their
+  home location.
 - **Payment day**: the day each member joined, or one day for everybody, set for the business and
   replaced on a plan that differs. The days until the first shared day are charged by the day or as
   a full payment.
@@ -114,9 +118,10 @@ subscriptions through My account's one subscriptions part (cancel, keep it going
 cool off); the card is My account's Payment method section, not this one. Since stage 49's step 5, plans and pass types say
 whether they pay for classes, one-to-one sessions or both, and which services, and Bookings'
 appointments spend them. Stage 151 adds plan prices, the plan editor and
-the phone app's plans screen, which sends the member to the website to join. Not in the code: showing members
+the phone app's plans screen, which sends the member to the website to join. Stage 168 adds where a
+plan and a pass work, and prices by location. Not in the code: showing members
 what a pass pays for in sessions (stage 49's step 6), the memberships import, joining fees, notice to
-leave, and prices for some people or locations. The prices have run on the pretend payment provider
+leave, and prices for some people. The prices have run on the pretend payment provider
 only, never on a real Stripe account.
 
 

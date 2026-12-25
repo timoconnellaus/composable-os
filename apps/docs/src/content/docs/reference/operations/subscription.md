@@ -680,6 +680,7 @@ What a plan costs at one of its prices, before anyone pays: what is taken today,
 | `plan.object` | string | yes | min length 1, max length 80 | The plan's object |
 | `plan.id` | string | yes | min length 1, max length 64 | The plan |
 | `priceId` | string |   | min length 1, max length 64 | Which of the plan's prices; needed when it has several |
+| `location` | string |   | min length 1, max length 64 | The home location to price it at; left out, the caller's own, else the main one |
 | `once` | boolean |   | default `false` | The price is one paid once, upfront |
 
 ### Output
@@ -753,6 +754,7 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `plan.object` | string | yes | min length 1, max length 80 | The plan's object |
 | `plan.id` | string | yes | min length 1, max length 64 | The plan |
 | `priceId` | string |   | min length 1, max length 64 | The plan's price to join on; needed when the plan has several |
+| `location` | string |   | min length 1, max length 64 | The home location of someone who has none yet: whose price they pay. Kept as theirs. Refused when it is not the home location they have |
 | `returnUrl` | string | yes | min length 1, max length 2000 | Where the payer comes back to |
 | `email` | string |   | max length 320 | The payer's email. Required unless the caller is a signed-in customer. |
 | `offerId` | string |   | min length 1, max length 64 | Take your continuation offer (subscription.offer.mine): free until its date, then charged. A signed-in customer's own offer only. |

@@ -1133,6 +1133,76 @@ List live people, one page at a time. Filter with structured filter JSON over pe
 | `items[].updatedAt` | string |   |   |   |
 | `nextCursor` | string or null | yes |   |   |
 
+## person.location.get
+
+A person's home location, and, with `to`, what they would pay with it there. Staff only. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The Person (per_…) |
+| `to` | string |   | min length 1, max length 64 | A location's id (loc_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | string or null | yes |   | The home location; the main one until they choose |
+| `chosen` | boolean | yes |   | Whether anyone has said it for them, or it is only the main one |
+| `prices` | array of object | yes |   | What they pay that changes with it; empty: nothing does |
+| `prices[].subscriptionId` | string | yes |   |   |
+| `prices[].title` | string | yes |   | The plan |
+| `prices[].was` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | One payment now, in minor units |
+| `prices[].amount` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | One payment there, in minor units |
+| `prices[].currency` | string | yes |   |   |
+| `prices[].every` | object | yes |   |   |
+| `prices[].every.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `prices[].every.count` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `prices[].from` | string | yes |   | The first payment at the new price |
+
+## person.location.set
+
+Change a person's home location for them, whatever the business lets customers do. What they pay moves to the new location's price when the business says (person.location.get with `to` shows it first). An AI's request waits for a person.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human`, `assistant`, `mcp` |
+| Also | always reviewed when called by `assistant`, `mcp` (`alwaysReview`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The Person (per_…) |
+| `location` | string | yes | min length 1, max length 64 | A location's id (loc_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | string or null | yes |   | The home location; the main one until they choose |
+| `chosen` | boolean | yes |   | Whether anyone has said it for them, or it is only the main one |
+| `prices` | array of object | yes |   | What they pay that changes with it; empty: nothing does |
+| `prices[].subscriptionId` | string | yes |   |   |
+| `prices[].title` | string | yes |   | The plan |
+| `prices[].was` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | One payment now, in minor units |
+| `prices[].amount` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | One payment there, in minor units |
+| `prices[].currency` | string | yes |   |   |
+| `prices[].every` | object | yes |   |   |
+| `prices[].every.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `prices[].every.count` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `prices[].from` | string | yes |   | The first payment at the new price |
+
 ## person.may
 
 Whether these people may book, and come in, right now: a hold staff set, or a reason the host works out (money owed), stops them until it ends. Says that someone is on hold and until when. Why is said only to a person on the staff with people:hold, never to an AI, and nobody is given the private note here. Read-only.

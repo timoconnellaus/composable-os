@@ -24,6 +24,7 @@ Drawn with dummy data.
 Through its hooks; the host decides what each caller may do.
 
 - [`x.bookings.timetable`](/packs/bookings/tools/#timetable)
+- [`location.shown`](/reference/operations/location/#locationshown)
 - [`x.bookings.mine`](/packs/bookings/tools/#mine)
 - [`me.family`](/reference/operations/me/#mefamily)
 - [`x.bookings.book`](/packs/bookings/tools/#book)

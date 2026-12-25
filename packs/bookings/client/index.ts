@@ -44,6 +44,7 @@ import type {
   classTimes,
   closeGym,
   day,
+  dayLocations,
   family,
   findPeople,
   leaveWaitlist,
@@ -86,6 +87,7 @@ export type BookingsOperations = {
   "x.bookings.cancel": { kind: "mutation" } & Io<typeof cancel>;
   "x.bookings.leaveWaitlist": { kind: "mutation" } & Io<typeof leaveWaitlist>;
   "x.bookings.day": { kind: "query" } & Io<typeof day>;
+  "x.bookings.dayLocations": { kind: "query" } & Io<typeof dayLocations>;
   "x.bookings.classList": { kind: "query" } & Io<typeof classList>;
   "x.bookings.bookFor": { kind: "mutation" } & Io<typeof bookFor>;
   "x.bookings.cancelFor": { kind: "mutation" } & Io<typeof cancelFor>;
@@ -555,6 +557,7 @@ export const BOOKINGS_HOOKS_CALL = {
   useCancel: ["x.bookings.cancel"],
   useLeaveWaitlist: ["x.bookings.leaveWaitlist"],
   useDay: ["x.bookings.day"],
+  useDayLocations: ["x.bookings.dayLocations"],
   useClassList: ["x.bookings.classList"],
   useBookFor: ["x.bookings.bookFor"],
   useCancelFor: ["x.bookings.cancelFor"],
@@ -654,6 +657,10 @@ function allBookingsHooks(
     /** Staff: one local date's classes. */
     useDay(input: In<"x.bookings.day">) {
       return useQuery(api.query("x.bookings.day", input));
+    },
+    /** Staff: the locations a day can be narrowed to; none while the business has one. */
+    useDayLocations() {
+      return useQuery(api.query("x.bookings.dayLocations", {}));
     },
     /** Staff: a class's list. */
     useClassList(input: In<"x.bookings.classList">) {

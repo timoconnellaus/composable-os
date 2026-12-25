@@ -16,7 +16,7 @@ import {
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { setPreset } from "./automation-fixture.ts";
-import { createAdmin, db, host, newCustomer, run, unique } from "./helpers.ts";
+import { createAdmin, createMember, db, host, newCustomer, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
 const files: Record<string, Record<string, string>> = {
@@ -449,6 +449,22 @@ describe("reports for one location", () => {
           staff(),
         );
       }
+    }
+  });
+
+  it("a coach picks between the open locations for the day's classes, and reads nothing else of them", async () => {
+    const other = await createMember();
+    await run("user.setPackRole", { id: other.id, role: "bookings.staffmember" }, staff());
+    const coach = staff({ user: { ...other, role: "viewer" } });
+    const { items } = await run<{ items: Record<string, unknown>[] }>(
+      "x.bookings.dayLocations",
+      {},
+      coach,
+    );
+    expect(items.map((l) => l.id)).toEqual(expect.arrayContaining([MAIN_LOCATION_ID, harbour]));
+    expect(Object.keys(items[0] ?? {}).sort()).toEqual(["id", "name", "timezone"]);
+    for (const name of ["location.list", "location.shown"]) {
+      expect((await refusal(run(name, {}, coach))).code).toBe("forbidden");
     }
   });
 

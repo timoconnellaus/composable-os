@@ -53,7 +53,12 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
 - **Booking** (`bookings.booking`): one Person's place in one class. Its state says where it is:
   booked, waiting, held while paying, cancelled, cancelled late, attended, no-show, moved and the
   rest.
-- **Closure** (`bookings.closure`): dates on which a series makes no classes.
+- **Closure** (`bookings.closure`): dates on which a series makes no classes, at the locations it
+  names or, naming none, at every one.
+- **Location**: with more than one, each room, class, weekly class and appointment is at one, and a
+  class's room is at the same one. The class rules, the ages, the drop-in price and the price of a
+  service may differ at a location, and a service may not be offered at one. A business with one
+  location never sees any of it.
 - **Room** and **coach** (`bookings.room`, `bookings.staffmember`): where a class is and who coaches it.
   A coach is a staff account with a coach profile.
 - **The coach role** (`bookings.staffmember`): a staff role that sees the whole timetable and every
@@ -237,6 +242,10 @@ Stage 31a's steps 3 to 9, as the code has them:
   (`classMove`, this week or every week), the gym is closed for a day or more and opened again
   (`closeGym`, `openGym`), and each asks first with the classes and bookings it moves or cancels.
   A member's bookings and the timetable say the stream a class is in.
+- more than one location (stage 168): the timetable, today's classes and the dashboard for one
+  location or all; in the member's app, Book names the location and lets them pick another, a
+  location's page has its hours and how to get there, and Account has "Your location"; a class in
+  another time zone says which zone its time is in;
 - live staff screens (stage 74): a booking's class and an appointment's coach are live fields,
   and the day view, a class's lists and the coaches' day are live reads, so the Front desk and a
   class's list show a booking made anywhere else within a couple of seconds, with no reload.

@@ -136147,6 +136147,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -136534,6 +136535,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -136739,6 +136741,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -136794,6 +136797,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -136854,6 +136858,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -137107,6 +137112,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -137283,6 +137289,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -137817,6 +137824,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -138066,6 +138074,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -138228,6 +138237,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -138569,6 +138579,54 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.dayLocations",
+      "description": "The open locations a timetable or a day's classes can be narrowed to (day's `location`), each with its name and time zone. Empty while the business has one: there is nothing to pick. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "timezone": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "timezone"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.excuseAppointment",
       "description": "A person on the staff gives the session back for a late cancel or a no-show (a client who was ill): it becomes excused and the pass or membership gets its session back. A person's own act: the assistant, MCP clients, automations and other code cannot call it. The reason is kept on the appointment and in the audit log. (Extension tool from Bookings 0.1.0.)",
       "risk": "destructive",
@@ -138743,6 +138801,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -138917,6 +138976,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -139108,6 +139168,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -139256,6 +139317,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -139404,6 +139466,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -139864,6 +139927,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -140160,6 +140224,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -140228,6 +140293,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -140473,6 +140539,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -140721,6 +140788,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
@@ -141763,6 +141831,7 @@
       "invalidates": [
         "x.bookings.classList",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",

@@ -162,17 +162,22 @@ Where classes are held.
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `bookings` |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`keepsHours`](/reference/behaviours/#keepshours), [`public`](/reference/behaviours/#public) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`keepsHours`](/reference/behaviours/#keepshours), [`located`](/reference/behaviours/#located), [`public`](/reference/behaviours/#public) |
 
 ### Fields
 
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
 | `name` | `text` | Name | yes |   |   |
+| `location` | `relation` | Location | yes | to `location` | The location it is at. |
 | `places` | `number` | Places |   | min 0 | The most the room holds: a guide for staff, not a limit on a class. |
 | `exclusive` | `boolean` | One booking at a time |   | default `false` | Nothing else can be booked in this room while a class is in it. Turning it on is refused while two classes still to come overlap in it. |
 | `hours` | `select` | Open |   | one of `business`, `staffed`, `own` | When people can use the room. Set hours of its own on Settings, Opening hours. |
 | `notes` | `longText` | Notes |   |   |   |
+
+### Relations
+
+- `location` → `location`
 
 ### Behaviour declarations
 
@@ -185,6 +190,7 @@ Where classes are held.
     "label": "New room",
     "fields": [
       "name",
+      "location",
       "places",
       "exclusive",
       "hours"
@@ -193,10 +199,15 @@ Where classes are held.
   "keepsHours": {
     "field": "hours"
   },
+  "located": {
+    "field": "location",
+    "copied": true
+  },
   "public": {
     "read": [
       "name",
-      "hours"
+      "hours",
+      "location"
     ]
   }
 }
@@ -269,7 +280,7 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 31 |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`recurring`](/reference/behaviours/#recurring), [`signedIn`](/reference/behaviours/#signedin) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`located`](/reference/behaviours/#located), [`agree`](/reference/behaviours/#agree), [`recurring`](/reference/behaviours/#recurring), [`signedIn`](/reference/behaviours/#signedin) |
 | Indexes | `state`; `classType` |
 
 ### Fields
@@ -281,6 +292,7 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
 | `weekdays` | `multiSelect` | Weekdays | yes | one of `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun` |   |
 | `time` | `text` | Starts at (local time) | yes |   | In the series' time zone. |
 | `length` | `number` | Length (minutes) | yes | min 5; max 1440 |   |
+| `location` | `relation` | Location | yes | to `location` | Where it is held. The room's, when it has one. |
 | `room` | `relation` | Room |   | to `bookings.room` |   |
 | `staffMember` | `relation` | Staff member |   | to `bookings.staffmember`; a person's to change |   |
 | `places` | `number` | Places | yes | min 0 |   |
@@ -292,6 +304,7 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
 ### Relations
 
 - `classType` → `bookings.classtype`
+- `location` → `location`
 - `room` → `bookings.room`
 - `staffMember` → `bookings.staffmember`
 
@@ -316,6 +329,7 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
       "time",
       "length",
       "firstDate",
+      "location",
       "room",
       "staffMember",
       "places"
@@ -335,6 +349,15 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
       }
     ]
   },
+  "located": {
+    "field": "location"
+  },
+  "agree": [
+    {
+      "a": "location",
+      "b": "room.location"
+    }
+  ],
   "recurring": {
     "generates": "class",
     "link": "series",
@@ -355,6 +378,7 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
     "copy": {
       "title": "title",
       "classType": "classType",
+      "location": "location",
       "room": "room",
       "staffMember": "staffMember",
       "places": "places"
@@ -369,7 +393,8 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
     "closures": {
       "object": "closure",
       "from": "fromDate",
-      "until": "untilDate"
+      "until": "untilDate",
+      "at": "locations"
     },
     "horizonDays": 57,
     "horizonAtLeast": {
@@ -401,8 +426,8 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 30 |
-| Behaviours | [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`byHand`](/reference/behaviours/#byhand), [`capacity`](/reference/behaviours/#capacity), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia), [`states`](/reference/behaviours/#states) |
-| Indexes | `startsAt`; `state, startsAt`; `series`; `classType, startsAt`; `endsAt` |
+| Behaviours | [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`byHand`](/reference/behaviours/#byhand), [`located`](/reference/behaviours/#located), [`agree`](/reference/behaviours/#agree), [`capacity`](/reference/behaviours/#capacity), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia), [`states`](/reference/behaviours/#states) |
+| Indexes | `startsAt`; `state, startsAt`; `series`; `classType, startsAt`; `endsAt`; `location, startsAt` |
 
 ### Fields
 
@@ -414,6 +439,7 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
 | `startsAt` | `datetime` | Starts | yes |   |   |
 | `endsAt` | `datetime` | Ends | yes |   |   |
 | `timezone` | `timezone` | Time zone | yes |   |   |
+| `location` | `relation` | Location | yes | to `location` | Where it is held. The room's, when it has one. |
 | `room` | `relation` | Room |   | to `bookings.room` |   |
 | `staffMember` | `relation` | Staff member |   | to `bookings.staffmember`; a person's to change |   |
 | `places` | `number` | Places | yes | min 0 |   |
@@ -427,6 +453,7 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
 
 - `series` → `bookings.series`
 - `classType` → `bookings.classtype`
+- `location` → `location`
 - `room` → `bookings.room`
 - `staffMember` → `bookings.staffmember`
 
@@ -485,11 +512,21 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
       "classType",
       "startsAt",
       "endsAt",
+      "location",
       "room",
       "staffMember",
       "places"
     ]
   },
+  "located": {
+    "field": "location"
+  },
+  "agree": [
+    {
+      "a": "location",
+      "b": "room.location"
+    }
+  ],
   "capacity": {
     "places": "places",
     "show": "exact"
@@ -504,7 +541,8 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
       "room",
       "staffMember",
       "notes",
-      "state"
+      "state",
+      "location"
     ],
     "when": {
       "field": "state",
@@ -526,6 +564,7 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
       "staffMember",
       "notes",
       "state",
+      "location",
       "series"
     ]
   },
@@ -583,6 +622,11 @@ Dates the business is closed (holidays): no classes are made on them, and classe
 | `name` | `text` | Reason | yes |   |   |
 | `fromDate` | `date` | From | yes |   |   |
 | `untilDate` | `date` | Until | yes |   |   |
+| `locations` | `relation` | Locations |   | to `location`, many | Only these are closed. Empty: every location. |
+
+### Relations
+
+- `locations` → `location` (many)
 
 ### Behaviour declarations
 
@@ -597,7 +641,8 @@ Dates the business is closed (holidays): no classes are made on them, and classe
     "fields": [
       "name",
       "fromDate",
-      "untilDate"
+      "untilDate",
+      "locations"
     ]
   }
 }
@@ -615,7 +660,7 @@ One person's place in one class.
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 32 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`personRules`](/reference/behaviours/#personrules), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry) |
+| Behaviours | [`located`](/reference/behaviours/#located), [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`personRules`](/reference/behaviours/#personrules), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry) |
 | Indexes | `class, state`; `person, state`; `state` |
 
 ### Fields
@@ -628,6 +673,7 @@ One person's place in one class.
 | `state` | `select` | State |   | one of `booked`, `pending`, `waiting`, `left`, `cancelled`, `late_cancelled`, `excused`, `attended`, `no_show`, `cancelled_by_us`, `moved`, `expired` |   |
 | `holder` | `text` | Paid from |   |   | The membership or pass the booking spent a use of (its id). Left empty, the host chooses the one whose use would lapse first. |
 | `classType` | `relation` | Class type |   | to `bookings.classtype`; read-only | The class's type, copied by the host: what a membership's limits read. |
+| `location` | `relation` | Location |   | to `location`; read-only | Where the class is, copied by the host: what a plan's locations read. |
 | `weekday` | `number` | Weekday |   | read-only | The class's local weekday (1 Monday to 7 Sunday), set by the host. |
 | `minute` | `number` | Local start time |   | read-only | The class's local start, in minutes after midnight, set by the host. |
 | `paidOtherwise` | `boolean` | Paid another way |   | read-only | Paid at the desk (a walk-in staff booked) or as a drop-in on the website: it spends no use. Set when it is made. |
@@ -651,6 +697,7 @@ One person's place in one class.
 - `class` → `bookings.class`
 - `person` → `person`
 - `classType` → `bookings.classtype`
+- `location` → `location`
 - `madeBy` → `person`
 - `movedFrom` → `bookings.booking`
 
@@ -661,6 +708,9 @@ One person's place in one class.
 
 ```json
 {
+  "located": {
+    "path": "class.location"
+  },
   "states": {
     "field": "state",
     "initial": "booked",
@@ -1029,7 +1079,8 @@ One person's place in one class.
       ],
       "at": "class.startsAt",
       "copy": {
-        "classType": "class.classType"
+        "classType": "class.classType",
+        "location": "class.location"
       },
       "local": {
         "weekday": "weekday",
@@ -1137,6 +1188,7 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
 | `whoBooks` | `select` | Who books it |   | one of `members_visitors`, `members`, `staff`; default `"members_visitors"`; a person's to change |   |
 | `active` | `boolean` | Offered |   | default `true` |   |
+| `notHere` | `boolean` | Not offered at a location |   |   | Set for one location: nobody books it there, staff included. |
 | `staffOnly` | `formula` | Booked by staff only |   |   |   |
 | `closed` | `formula` | Not offered |   |   |   |
 
@@ -1198,7 +1250,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 33 |
-| Behaviours | [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`byHand`](/reference/behaviours/#byhand), [`allowance`](/reference/behaviours/#allowance), [`personRules`](/reference/behaviours/#personrules), [`agesOf`](/reference/behaviours/#agesof), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry), [`agreements`](/reference/behaviours/#agreements), [`states`](/reference/behaviours/#states) |
+| Behaviours | [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`byHand`](/reference/behaviours/#byhand), [`located`](/reference/behaviours/#located), [`agree`](/reference/behaviours/#agree), [`allowance`](/reference/behaviours/#allowance), [`personRules`](/reference/behaviours/#personrules), [`agesOf`](/reference/behaviours/#agesof), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry), [`agreements`](/reference/behaviours/#agreements), [`states`](/reference/behaviours/#states) |
 | Indexes | `startsAt`; `staffMember, startsAt`; `person, startsAt`; `state, startsAt`; `service`; `endsAt` |
 
 ### Fields
@@ -1209,6 +1261,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 | `service` | `relation` | Service | yes | to `bookings.service` |   |
 | `person` | `relation` | Client |   | to `person` |   |
 | `staffMember` | `relation` | Staff member |   | to `bookings.staffmember` |   |
+| `location` | `relation` | Location | yes | to `location` | Where it is held. The room's, when it has one. |
 | `room` | `relation` | Room |   | to `bookings.room` | Left empty, the host gives it the first of the service's rooms free then. |
 | `startsAt` | `datetime` | Starts | yes |   |   |
 | `endsAt` | `datetime` | Ends | yes |   |   |
@@ -1217,6 +1270,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 | `state` | `select` | State |   | one of `booked`, `pending`, `unpaid`, `cancelled`, `late_cancelled`, `excused`, `attended`, `no_show`, `cancelled_by_us`, `moved`, `expired` |   |
 | `holder` | `text` | Paid from |   |   | The pass or membership the appointment spent a session of (its id). Left empty, the host chooses the one whose session would lapse first. |
 | `serviceId` | `text` | Service (for passes) |   | read-only | The service, copied by the host: what a pass's services are compared with. |
+| `placeId` | `text` | Location (for passes) |   | read-only | The location, copied by the host. |
 | `weekday` | `number` | Weekday |   | read-only | The local weekday (1 Monday to 7 Sunday), set by the host. |
 | `minute` | `number` | Local start time |   | read-only | The local start, in minutes after midnight, set by the host. |
 | `paidOtherwise` | `boolean` | Paid at the desk |   | read-only | Paid at the desk or another way: it spends no session. Set when it is made. |
@@ -1235,6 +1289,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 - `service` → `bookings.service`
 - `person` → `person`
 - `staffMember` → `bookings.staffmember`
+- `location` → `location`
 - `room` → `bookings.room`
 - `movedFrom` → `bookings.appointment`
 
@@ -1284,7 +1339,8 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
       "closedBy": {
         "object": "closure",
         "from": "fromDate",
-        "until": "untilDate"
+        "until": "untilDate",
+        "at": "locations"
       },
       "customer": true
     }
@@ -1334,6 +1390,15 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
       "made": "appointmentId"
     }
   },
+  "located": {
+    "field": "location"
+  },
+  "agree": [
+    {
+      "a": "location",
+      "b": "room.location"
+    }
+  ],
   "allowance": {
     "spends": {
       "person": "person",
@@ -1349,7 +1414,8 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
       ],
       "at": "startsAt",
       "copy": {
-        "serviceId": "service.id"
+        "serviceId": "service.id",
+        "placeId": "location.id"
       },
       "local": {
         "weekday": "weekday",
@@ -1408,6 +1474,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
       "person",
       "service",
       "staffMember",
+      "location",
       "room",
       "startsAt",
       "endsAt",
@@ -1483,7 +1550,10 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
         }
       },
       "staffOnly": "service.staffOnly",
-      "closed": "service.closed",
+      "closed": [
+        "service.closed",
+        "service.notHere"
+      ],
       "requires": [
         "person"
       ]

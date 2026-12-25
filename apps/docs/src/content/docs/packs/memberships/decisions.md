@@ -31,5 +31,8 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2111](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2111-what-a-member-agreed-is-kept-on-their-subscription.md) | What a member agreed is kept on their subscription, and the host makes the move |
 | [ADR 2112](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2112-one-payment-day.md) | One payment day for everybody, by holding the first charge |
 | [ADR 2113](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2113-a-plan-paid-once-upfront-is-an-order.md) | A plan paid once, upfront, is an order |
+| [ADR 2281](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2281-where-a-plan-works.md) | Where a plan works |
+| [ADR 2282](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2282-a-persons-home-location.md) | A Person's home location |
+| [ADR 2283](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2283-a-price-of-its-own-at-a-location.md) | A price of its own at a location |
 
 The specification is stage 32's, [32-memberships.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/32-memberships.md).
