@@ -125,7 +125,8 @@ export const SOLD_STATEMENTS = 2;
 /**
  * The statements that write a paid order's `sold` movements, sourced to its order lines, with no
  * read before them. Queue them before the order's claims are confirmed, in the paid batch; a claim
- * already confirmed writes nothing again. None when none of `objects` has stock.
+ * already confirmed writes nothing again. `objects` are those of the order's stock lines: none, no
+ * statement.
  *
  * A held claim on a stock record writes one row named after it (stm_ + its ULID), at the one
  * default place. A claim on a record counted as another (ADR 1930) is written on that one: off the
@@ -140,7 +141,7 @@ export function soldStatements(
   objects: readonly string[],
   now: string,
 ): CompiledQuery[] {
-  const stocked = [...new Set(objects)].filter((o) => getObject(o)?.stock);
+  const stocked = [...new Set(objects)];
   if (!stocked.length) return [];
   const held = sql`c.for_type = 'order' AND c.for_id = ${orderId} AND c.state = 'held' AND c.object_type IN ${jsonList(stocked)}`;
   return [

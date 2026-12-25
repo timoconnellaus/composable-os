@@ -45,7 +45,7 @@ record, and a tap both sold and fitted would still be two records with a number 
    object cannot stop keeping stock in places. When Stock is dropped for good, a tied variant has its
    own count again, holding only what unpaid orders already had, written on its ledger. When Shop is
    dropped for good, what its unpaid orders held goes back to the part. While Shop is only hidden, a
-   tie can still be ended.
+   tie can still be ended, and an order paid then still takes its units off the part.
 
 ## What stays apart, and why
 

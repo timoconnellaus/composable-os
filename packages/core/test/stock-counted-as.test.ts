@@ -624,6 +624,39 @@ describe("changing and ending it", () => {
   });
 });
 
+describe("an order whose shop is hidden by the time it is paid", () => {
+  it("still takes its units off the part, and a refund puts none back", async () => {
+    const id = extId("hid");
+    const sold = `${id}.variant`;
+    await reconcile({ ...shopManifest, id });
+    const p = await part({ [shelf]: 1, [warehouse]: 4 });
+    const v = await create(sold, { name: "Tap", price: 60 });
+    await run(
+      "stock.countAs",
+      { object: sold, id: v, as: { object: PART, id: p }, place: shelf },
+      context(admin),
+    );
+    const order = await run<OrderOut>(
+      "order.start",
+      {
+        lines: [{ object: sold, id: v, quantity: 2 }],
+        email: `${unique("guest")}@buyers.example`,
+        delivery: here,
+      },
+      outside(PUBLIC),
+    );
+    await reconcile(manifest(id, { version: "1.1.0" }));
+    await pay(order);
+    const left = { onHand: 3, held: 0, available: 3 };
+    expect(await stockOf(PART, p)).toMatchObject(left);
+    expect(await ledgerSum(PART, p)).toBe(3);
+    expect(await levels(p)).toEqual({ [warehouse]: 3 });
+    await run("fixture.moveOrderAs", { id: order.id, to: "refunded", by: "host" }, context(admin));
+    expect(await stockOf(PART, p)).toMatchObject(left);
+    expect(await ledgerSum(PART, p)).toBe(3);
+  });
+});
+
 describe("low stock", () => {
   const told = async (object: string, id: string) =>
     Number(
