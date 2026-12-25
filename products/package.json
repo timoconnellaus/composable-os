@@ -10,6 +10,7 @@
     "./built": "./src/built.ts",
     "./catalogue": "./catalogue.ts",
     "./testing": "./src/testing/index.ts",
+    "./testing/modules": "./src/testing/modules.ts",
     "./testing/suite": "./src/testing/suite.ts"
   },
   "scripts": {

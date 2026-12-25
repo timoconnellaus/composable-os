@@ -39,7 +39,7 @@ export const SOLD_OBJECTS = [
 export const DISCOUNT_WHO_OPTIONS = [
   { value: "anyone", label: "Anyone, guests included" },
   { value: "signed_in", label: "Signed-in customers" },
-  { value: "members", label: "Members (a live membership)" },
+  { value: "members", label: "{Term:customers} (a live membership)" },
   { value: "new_customers", label: "New customers" },
   { value: "organisation", label: "People of an organisation" },
   { value: "tag", label: "People with a tag" },

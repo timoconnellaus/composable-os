@@ -45,6 +45,9 @@ no live screens until stages 71 to 74 bring them to Node: those say they are not
   still need the Workers pool (they test what stages 69 to 74 and 97 replace) are each app's
   `test/on-workers.ts`, each with its stage, and run on the Workers config until that stage moves
   them; the gatekeepers' suites too. Prefer integration tests against real bindings over mocks.
+- A change to a shared pack is tried in two kinds of business, a gym and a trades business (ADR
+  1910): `pnpm --filter @composable-os/runner test:products modules-`. A new general pack adds its
+  journey in `products/src/testing/modules/`.
 - Only the entries (`apps/app/node/main.mjs`, `node/dev.mjs`) read `process.env`; everything else
   reads the `Env` the host builds from it (`scripts/check-module-env.mjs`, in `pnpm lint`).
 - Biome formats and lints (`pnpm format`). TypeScript is strict.

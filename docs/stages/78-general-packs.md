@@ -378,6 +378,7 @@ none (pack tables come from the reconciler). Stock per place is stage 37 step 14
 | 15 | Shop's stock moves to Stock; stage 37 step 6 built in Stock | pack |
 | 16 | Jobs takes a part off the crew member's van, with Stock | pack |
 | 17 | Rostering names no other pack's role | pack |
+| 18 | Every general pack tried on a gym and a trades business (ADR 1910) | tests |
 
 ## Decided by this spec, open to override
 
@@ -491,3 +492,10 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 - **Step 16** — not built — needs: step 5, step 14 — Jobs takes a part off the crew member's van
 
 - **Step 17** — not built — needs: step 3, step 5 — Rostering names no other pack's role
+
+- **Step 18** — built — PR #1145 — Every general pack tried on a gym and a trades business (ADR
+  1910): a journey for each (`products/src/testing/modules/`), run on both hosts in the products'
+  suite with every answer read for its words (`modulesTest`), and a check that a new general pack
+  has one. It found two faults, fixed with it: the core permissions' labels said "members" and
+  "coaches" to every product, and Content's `categories` tool failed for staff. Not done: the real
+  Tradies product, whose repository pins an earlier release

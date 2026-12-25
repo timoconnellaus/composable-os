@@ -733,7 +733,9 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   `test:products`), whose setup file gives the harness its runtime (the
   runner's host, install, setup runner and pipeline; `apps/runner/test/products/`), since core
   depends on the products package. `checkProduct` fails a product with no scenario unless it is on
-  `SCENARIOS_PENDING` (empty; only shrinks). **The catalogue is a build input** (stage 92 Part A, ADR 1180): `products/catalogue.ts` exports
+  `SCENARIOS_PENDING` (empty; only shrinks). `modulesTest`
+  (`@composable-os/products/testing/modules`, ADR 1910) tries every general pack on a gym and on a
+  trades business there, and reads each answer for another trade's words. **The catalogue is a build input** (stage 92 Part A, ADR 1180): `products/catalogue.ts` exports
   the build's `products` and `demos`, and `COS_PRODUCTS` names another `catalogue.ts` as
   `COS_HOST` names another host (`productsAlias()` in `packages/product/src/node.ts`, used by the
   runner's build, the app's Vite config, the shared vitest preset and `build-release.ts`, which

@@ -51,6 +51,10 @@ export default repository
             replacement: resolve(platform, "products/src/testing/index.ts"),
           },
           {
+            find: /^@composable-os\/products\/testing\/modules$/,
+            replacement: resolve(platform, "products/src/testing/modules.ts"),
+          },
+          {
             find: /^@composable-os\/products\/testing\/suite$/,
             replacement: resolve(platform, "products/src/testing/suite.ts"),
           },

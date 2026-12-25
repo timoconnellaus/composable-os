@@ -406,17 +406,17 @@ export async function grantable(
     });
   });
   const labels: Record<(typeof GRANTABLE_PERMISSIONS)[number], string> = {
-    "records:publish": "Publish versions of publishable records (programs)",
+    "records:publish": "Publish versions of records that are published",
     "orders:refund": "Refund orders and keep late payments",
-    "subscriptions:manage": "End or keep going customers' subscriptions",
+    "subscriptions:manage": "End or keep going {term:customers}' subscriptions",
     "people:link": "Link a parent or guardian to a child, and end the link",
     "practitioners:manage": "Invite outside practitioners and end their accounts",
     "screens:upload": "Upload and seal versions of the screens, and see them (publishing is apart)",
     "screens:control": "Put a view on the business's screens (the TVs on the wall)",
     "agreements:manage": "Write agreement documents, and publish, attach and retire them",
     "agreements:paper": "Record that someone signed an agreement on paper",
-    "agreements:health": "Read members' health form answers (every read is logged)",
-    "agreements:desk": "Start a desk signing session for a member on an enrolled tablet",
+    "agreements:health": "Read {term:customers}' health form answers (every read is logged)",
+    "agreements:desk": "Start a desk signing session for a {term:customer} on an enrolled tablet",
     "checklists:write": "Write the checklists staff tick off (their steps, and which are in use)",
     "invoices:write": "Draft quotes, invoices and credit notes",
     "invoices:send": "Send quotes, and issue and send invoices",
@@ -425,23 +425,25 @@ export async function grantable(
       "Record payments taken another way (transfer, cash, card machine), and read the invoice log",
     "accounting:manage":
       "Run the accounting sync: map the books' accounts, approve days, fix what is held",
-    "notes:clients": "Read every client's notes kept to their coaches (every read is logged)",
+    "notes:clients":
+      "Read every {term:customer}'s notes kept to their {term:staffmembers} (every read is logged)",
     "notes:sensitive": "Read sensitive notes (every opening is logged)",
     "notes:manage": "Change and delete others' notes, and lower a note's level",
     "journeys:manage": "Write journeys, set them live, pause them and add people to them",
     "journeys:publish": "Approve a journey's wording by publishing it",
     "orders:discount": "Give money off an order at the desk, with a reason (up to the set limit)",
     "orders:payments": "Record a payment taken another way (transfer, cash), and reverse one",
-    "people:cards": "Issue and revoke members' check-in cards",
+    "people:cards": "Issue and revoke {term:customers}' check-in cards",
     "stock:adjust": "Record opening stock and correct how many are on hand",
     "finance:read": "See the finance reports and download their files",
     "finance:close": "Close and reopen a month's finance figures",
-    "bookingSystem:manage": "Load the booking system's lists and link its people and coaches",
+    "bookingSystem:manage":
+      "Load the booking system's lists and link its people and {term:staffmembers}",
   };
   return [
     ...GRANTABLE_PERMISSIONS.map((permission) => ({
       permission,
-      label: labels[permission],
+      label: inProductWords(labels[permission]),
       from: "core",
       // A few core permissions open person-scoped operations a desk account needs (ADR 0783).
       forFixedRole: FIXED_ROLE_CORE_GRANTS.includes(permission),

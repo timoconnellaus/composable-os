@@ -42,7 +42,7 @@
   "packages/core/src/operations/subscription-offer.ts": 1,
   "packages/core/src/operations/subscription.ts": 8,
   "packages/core/src/operations/text.ts": 1,
-  "packages/core/src/operations/user.ts": 12,
+  "packages/core/src/operations/user.ts": 7,
   "packages/core/src/outside/file.ts": 3,
   "packages/core/src/outside/ingest.ts": 1,
   "packages/core/src/outside/notices.ts": 4,

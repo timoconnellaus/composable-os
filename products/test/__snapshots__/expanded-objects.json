@@ -11720,7 +11720,7 @@
             "value": "signed_in"
           },
           {
-            "label": "Members (a live membership)",
+            "label": "{Term:customers} (a live membership)",
             "value": "members"
           },
           {

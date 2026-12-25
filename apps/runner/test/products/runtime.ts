@@ -6,6 +6,7 @@
 // registers it itself: there the suite's setup has started the runner already, and `env` is the
 // file's own (`@composable-os/db/testing/env`, the pool's `env` in workerd).
 import { exports as workerExports } from "cloudflare:workers";
+import { createHash } from "node:crypto";
 import {
   type ActingUser,
   beginProductSetup,
@@ -16,12 +17,15 @@ import {
   installShippedExtensions,
   invokeByName,
   newId,
+  productDefinitionKey,
   refreshSchemaRegistry,
   runProductSetup,
   setDeployedProduct,
   setDeployedTestEnvironment,
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
+import type { Product } from "@composable-os/products";
+import { productById } from "@composable-os/products/built";
 import type {
   CustomerHandle,
   HarnessRuntime,
@@ -49,6 +53,23 @@ function deployment(packs: readonly string[]): ExtensionHost {
         message: `Shipped ${id} ${pack.version}`,
         author: { name: "Composable OS", email: "release@composableos.dev" },
       });
+    },
+  };
+}
+
+/**
+ * What a deployment of `product` sets: the id of a product this release carries as it is, or a
+ * product written in a test pinned by its hash, as `cos deploy` pins a client repository's own.
+ */
+async function deployedAs(product: Product): Promise<object> {
+  if (productById(product.id)) return { COS_PRODUCT: product.id };
+  const bytes = new TextEncoder().encode(JSON.stringify(product));
+  const hash = createHash("sha256").update(bytes).digest("hex");
+  return {
+    COS_PRODUCT_DEFINITION: hash,
+    BLOBS: {
+      get: async (key: string) =>
+        key === productDefinitionKey(hash) ? { arrayBuffer: async () => bytes.buffer } : null,
     },
   };
 }
@@ -83,7 +104,7 @@ export function harnessRuntime(): HarnessRuntime {
       const main = (workerExports as { default?: { ping(): Promise<unknown> } }).default;
       if (main) await main.ping();
       extensionHost = deployment(product.packs);
-      setDeployedProduct({ COS_PRODUCT: product.id });
+      await setDeployedProduct(await deployedAs(product));
       setDeployedTestEnvironment({ COS_TEST_ENVIRONMENT: "true" });
       await refreshSchemaRegistry(db.query);
       const installed = await installShippedExtensions({ db, host: extensionHost });
