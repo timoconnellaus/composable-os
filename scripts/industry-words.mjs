@@ -62,6 +62,10 @@ export const ALLOWED = {
     words: ["member", "coach"],
     why: "The booking system's file format, as above.",
   },
+  "packages/product/src/themes.ts": {
+    words: ["gym", "tradie"],
+    why: "The names of the looks a product may name, written from design/tokens/tokens.css.",
+  },
   "packages/core/src/outside/notices.ts": {
     words: ["member", "coach"],
     why: "The booking system's file format, as above.",

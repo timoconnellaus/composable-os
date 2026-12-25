@@ -142,8 +142,10 @@ the default.
 
 - **A new brand:** copy the `[data-brand="…"]` block of the nearest one in `tokens/tokens.css`, name
   it, and change what the brand changes, each value naming a raw one (add the raw one first if it is
-  new). Add its name to `PRODUCT_THEMES` (`products/src/product.ts`) if a product uses it, then run
-  `node design/tools/native-brands.mjs`. No part or screen is coloured by hand for a
+  new). Say whose it is with `--brand-of`: `"product"` when a product may name it as its `theme`,
+  `"client"` when it is one client's own. Then run `node design/tools/native-brands.mjs`, which
+  writes the phone's colours and the list of themes a product may name
+  (`packages/product/src/themes.ts`). No part or screen is coloured by hand for a
   theme.
 - **Text on the brand colour** is `primary-foreground` (`onPrimary` in the phone apps) and must
   reach 4.5 to 1 on `primary`. A brand colour too light for words on white (the Tradies yellow is

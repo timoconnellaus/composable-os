@@ -121,6 +121,6 @@ Shop dashboard, and the tools `stockLevels`, `shipmentsToSend`, `markPacked`, `m
 `shop-checkout`.
 
 Not in the code yet: purchase orders, receipts, quick stock-in, counts and write-offs; returns
-recorded by staff and the buyer's emails; the native blocks, the "At the gym" page, my orders and
+recorded by staff and the buyer's emails; the native blocks, the page for buying on the spot (in a gym, "At the gym"), my orders and
 the staff screens; the item editor; the import from a spreadsheet; postage by weight; a tax
 setting per item; carriers.
