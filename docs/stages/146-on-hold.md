@@ -12,7 +12,7 @@ stage [31](31-bookings.md), stage [44](44-agreements.md), ADRs
 **Spec agreed (owner, 2026-12-25).** Piece 06 of the gym app plan. Numbers: migrations 2260 to 2269,
 ADRs 2060 to 2069.
 
-- **All steps** — in progress — branch `claude/project-thread-95t0no` — On hold
+- **All steps** — built — PR #1318 — On hold: one question that says whether a person may book, holds and their emails, booking anyway, what one person can book, money owed, the staff's screens; migration 2260, ADRs 2060-2063
 
 ## Goal
 
