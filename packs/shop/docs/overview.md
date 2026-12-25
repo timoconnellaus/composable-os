@@ -3,7 +3,7 @@ title: Shop
 summary: One list of what a business sells, in its versions, sold online, in person or both, with stock the host keeps, ways to get an order to its buyer, and the shipments staff pack and send.
 stage: 37
 spec: docs/stages/37-shop.md
-adrs: [0435, 0438, 0480, 0680, 0681, 0682, 0683, 0685, 0689, 1042]
+adrs: [0435, 0438, 0480, 0680, 0681, 0682, 0683, 0685, 0689, 1042, 1930]
 ---
 
 ## What it is for
@@ -26,7 +26,7 @@ It requires no other pack.
   quantity, and usual supplier. Active or retired. An item with one version has one variant. Its
   name is what the buyer's order shows, so it is the whole name ("Club hoodie, Large / Black").
 - **Stock**: on hand, held by orders being paid for, and available, kept by the host from a ledger
-  nobody edits.
+  nobody edits. A variant is counted in one place, or as one of Stock's parts.
 - **Delivery option** (`shop.delivery`): a way an order reaches its buyer, of a kind: post (to an
   address in its countries, or `*` for everywhere else), collect (where to collect it), or take it
   now (bought in person). Each has a price, which may be 0, and may be free over an amount.
@@ -49,6 +49,11 @@ It requires no other pack.
   what is available. Staff enter opening stock and corrections with `stock.opening` and
   `stock.adjust`. When on hand falls to the reorder level, the staff who hold `shop:stock` are told
   once.
+- **One count with Stock (ADR 1930).** A business that also has the [Stock](/packs/stockkeeping/) pack
+  can count a variant as one of its parts with `stock.countAs`, naming the place its sales come off
+  first. What the variant has moves to the part, and from then on both show the part's numbers
+  across every place. Opening stock and corrections are made on the part. `as: null` ends it: the
+  count stays with the part and the variant starts at none. Without Stock nothing changes.
 - **Postage is the host's.** The buyer chooses a delivery option in `order.start`; the host adds it
   to the order, needs an address for post in one of its countries, and prices it, nothing at or
   over its free over. `order.quote` gives the same numbers for a basket without holding anything.

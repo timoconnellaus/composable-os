@@ -62,6 +62,10 @@ would write a tied variant's sale on the variant's own ledger, and the part's le
 up to its total. So untie everything first. Untying does not move the count back: the variant's number is
 then set with a correction and the part's taken down by one. Movements are never removed.
 
+A tied variant's list columns come from its object's view, which is made again when its pack is
+installed again. A pack is installed again when its code has changed, so Shop's and Stock's change in
+the same release as this. Reverting both makes the old views again.
+
 ## Not built here
 
 - **A screen to tie a variant to a part.** It needs a drawing the owner agrees. Until then it is an

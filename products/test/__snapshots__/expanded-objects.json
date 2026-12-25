@@ -19432,7 +19432,7 @@
       ],
       "label": "New part"
     },
-    "description": "Something kept and used, never sold here. The host keeps how many each place holds.",
+    "description": "Something kept and used. The host keeps how many each place holds.",
     "fields": {
       "name": {
         "label": "Name",

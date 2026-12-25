@@ -2117,8 +2117,8 @@ and **stock place** (stage 78 steps 14 to 16, ADR 1130; stage 105 builds its fir
 
 A general pack, out of Shop, for stock that is kept and used, not only sold: **stock places**
 (the warehouse, each van, a second site; a place names who holds it), parts, transfers, counts,
-receipts, purchase orders and suppliers. It counts any object that declares `stock` per place:
-its own parts, and Shop's variants when both are installed. Neither requires the other. Built in
+receipts, purchase orders and suppliers. It counts its own parts, and a variant Shop sells may be
+**counted as** one of them (below). Neither requires the other. Built in
 stage 105: places and their holders, parts and **stocktakes** (`packs/stockkeeping`). Its id is
 `stockkeeping`, since `stock` is the namespace of the host's own permission (`stock:adjust`) and
 no pack may take it; people read "Stock".
@@ -2991,6 +2991,16 @@ line holds while unpaid and sells when paid, refused by the database past what i
 hand is what came in less what went out; available is on hand less what unpaid orders hold. A
 refund changes nothing in stock; a return does. What customers and the public are told is the
 object's `show` (stage 37, ADR 0680).
+
+### Counted as
+
+(`stock.countAs`, ADR 1930)
+
+A record sold from one place (Shop's variant) whose stock is that of a record kept at places (Stock's
+part). There is one number, the part's: a sale is written on the part, off the place named for it
+first (**sold from**) and then off the place that holds most, and opening stock and corrections are
+made on the part. Tying moves what the variant has to the part; ending it leaves the count there.
+_Avoid_: linked stock, synced stock (nothing is copied)
 
 ### Stock movement
 

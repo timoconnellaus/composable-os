@@ -3,7 +3,7 @@ title: Stock
 summary: Parts, the places that hold them (a warehouse, each van) and stocktakes. Count a place, see what is short or over, and set its stock to what was counted.
 stage: 105
 spec: docs/stages/105-stock-and-stocktakes.md
-adrs: [0436, 0552, 0652, 0680, 0681, 1130, 1387]
+adrs: [0436, 0552, 0652, 0680, 0681, 1130, 1387, 1930]
 ---
 
 ## What it is for
@@ -22,8 +22,9 @@ It requires no other pack, and nothing in it knows a trade. Its id is `stockkeep
   or other) and whether it is in use.
 - **Place holder** (`stockkeeping.holder`): a staff account that holds a place, such as a tradie and
   their van. A place has any number of holders.
-- **Part** (`stockkeeping.part`): something kept and used, never sold here, with a name, a code, what
-  it is counted in ("Rolls", "Boxes of 50") and notes. The host keeps how many each place holds.
+- **Part** (`stockkeeping.part`): something kept and used, with a name, a code, what it is counted
+  in ("Rolls", "Boxes of 50") and notes. The host keeps how many each place holds. Another pack may
+  sell it: a [Shop](/packs/shop/) variant can be counted as a part.
 - **Stocktake** (`stockkeeping.stocktake`): one count of one place. It is being counted, then
   finished. It keeps who started and finished it, and when.
 - **Count** (`stockkeeping.countline`): one part counted in one stocktake. It keeps what was counted,
@@ -38,6 +39,11 @@ It requires no other pack, and nothing in it knows a trade. Its id is `stockkeep
   `stock.adjust`, at a place, for whoever holds `stock:adjust`. The Stock screen sends each with
   the number it was typed over (`expected`), and the host refuses it when that number has moved.
   No tool of the pack writes a number of stock.
+- **A thing sold can be counted as a part (ADR 1930).** With Shop installed too, `stock.countAs` ties a
+  variant to a part, so there is one number: the part's. A sale comes off the place named for it
+  first, then off whichever place holds most, with a `sold` row for each. What an unpaid order
+  holds cannot be used, moved or counted away. A part that a variant is counted as cannot go to
+  the Trash until that is ended.
 - **Finishing is a stock move.** A count declares
   [stockMoves](/reference/behaviours/#stockmoves): when its stocktake becomes finished, the host
   sets the place's level of each counted part, in the same batch, and writes one `counted` row for

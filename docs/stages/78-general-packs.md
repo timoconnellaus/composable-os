@@ -319,6 +319,10 @@ are as broad today. A test per pack shows a record tied only by another relation
    its step 6 is superseded.
 4. It lands before the gym holds Shop stock (stage 66 step 9).
 
+*2026-12-25 (ADR 1930):* point 2 is met by counting a variant as one of Stock's parts, tied one at a
+time, not by keeping variants at places. Shop's `stock` view and its `stockroom` role stay Shop's. Points
+1 (the suppliers' fields) and 3 are step 20.
+
 **Step 16 (Jobs takes parts off the van).** With Stock installed, a Jobs material line names a part
 and takes it off the place held by the crew member on the visit (a Jobs part that
 `needs: ["stock"]`, a `stockMoves` remove). Voiding the line puts it back. A line with no van
@@ -486,9 +490,12 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 13** — not built — needs: step 2 — Routine mail's tie declared by the kind
 
-- **Step 14** — not built — needs: step 4, step 5, stage 37 step 14 — The Stock pack
+- **Step 14** — built — PR #1033 — The Stock pack: built as stage 105 (`packs/stockkeeping`): parts,
+  stock places, stocktakes, minimums and transfers. Receipts, purchase orders and suppliers are step 15's
 
-- **Step 15** — not built — needs: step 14 — Shop's stock moves to Stock; before the first client
+- **Step 15** — built — PR #NNNN — One count for a thing sold and used: a variant can be counted as one
+  of Stock's parts (`stock.countAs`, ADR 1930, migration 2090), and a sale comes off a stock place.
+  Not built: a screen for it, which needs a drawing the owner agrees. The rest is step 20
 
 - **Step 16** — not built — needs: step 5, step 14 — Jobs takes a part off the crew member's van
 
@@ -505,3 +512,6 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
   lost reason, the default pipeline and what a stage requires, a Pipelines card takes it, and a
   shipped object with stages written by hand fails `products/test/staged-objects.test.ts`. No
   migration; no screen changes
+
+- **Step 20** — not built — needs: step 15 — Purchase orders, receipts, quick stock-in and write-offs in
+  Stock, and the suppliers' fields with them (step 15's points 1 and 3)

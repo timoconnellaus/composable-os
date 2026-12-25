@@ -16,7 +16,9 @@
 //     held while an order is paid for, sold in the paid batch, never sold past what is there; a
 //     refund does not restock. Staff record opening stock and corrections with the host's
 //     `stock.opening` and `stock.adjust`; receipts, counts and write-offs (step 6) move it through
-//     `stockMoves`. Falling to the reorder level tells the holders of `shop:stock` once (ADR 0681);
+//     `stockMoves`. Falling to the reorder level tells the holders of `shop:stock` once (ADR 0681).
+//     A variant may instead be counted as a record another pack keeps at places (Stock's part), so a
+//     thing both sold and used has one number: the host's `stock.countAs` (ADR 1930);
 //   - a delivery option is `sellable.delivery` (ADRs 0682, 0685): post (an address in its
 //     countries), collect, or take it now; the host prices it, free over an amount, and a paid post
 //     or collect line grants a shipment; take it now grants nothing;
