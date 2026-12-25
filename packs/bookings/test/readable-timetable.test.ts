@@ -137,6 +137,9 @@ interface Answer {
   choices: Record<string, unknown>;
 }
 
+const sydneyDate = (at: string) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(at));
+
 const timetable = (h: ReturnType<typeof host>, input: Record<string, unknown> = {}) =>
   h.runTool<Answer>("timetable", input, { caller: PUBLIC });
 const found = (answer: Answer) => answer.classes.map((c) => c.id);
@@ -211,6 +214,30 @@ describe("what is on the list", () => {
       ["cls_now", true],
       ["cls_next", false],
     ]);
+  });
+
+  it("asked by date, answers that day's classes by the class's own clock", async () => {
+    const [early, late] = [inSydney(3, 6), inSydney(3, 21)];
+    const h = host([
+      klass("cls_before", inSydney(2, 21)),
+      // Six in the morning in Sydney is still the day before in UTC.
+      klass("cls_early", early),
+      klass("cls_late", late),
+      klass("cls_after", inSydney(4, 6)),
+    ]);
+    const day = sydneyDate(early);
+    expect(sydneyDate(late)).toBe(day);
+    expect(found(await timetable(h, { day }))).toEqual(["cls_early", "cls_late"]);
+    expect(found(await timetable(h, { day, days: 2 }))).toEqual([
+      "cls_early",
+      "cls_late",
+      "cls_after",
+    ]);
+    // One on now is on today's list, though it began before midnight.
+    const now = klass("cls_now", new Date(Date.now() - HOUR / 2).toISOString());
+    expect(
+      found(await timetable(host([now]), { day: sydneyDate(new Date().toISOString()) })),
+    ).toEqual(["cls_now"]);
   });
 
   it("a cancelled class, with what members read and the next of its kind", async () => {

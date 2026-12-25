@@ -34,11 +34,13 @@ import type {
   classGet,
   classList,
   classMove,
+  classOnce,
   classTimes,
   closeGym,
   day,
   family,
   findPeople,
+  joinLink,
   leaveWaitlist,
   markAll,
   markAttended,
@@ -76,6 +78,8 @@ export type BookingsOperations = {
   };
   "x.bookings.book": { kind: "mutation" } & Io<typeof book>;
   "x.bookings.cancel": { kind: "mutation" } & Io<typeof cancel>;
+  // Read again each time it is asked for: the link is given only while it is open (stage 154).
+  "x.bookings.joinLink": { kind: "query" } & Io<typeof joinLink>;
   "x.bookings.leaveWaitlist": { kind: "mutation" } & Io<typeof leaveWaitlist>;
   "x.bookings.day": { kind: "query" } & Io<typeof day>;
   "x.bookings.classList": { kind: "query" } & Io<typeof classList>;
@@ -112,6 +116,7 @@ export type BookingsOperations = {
   // as a record; a class is added by the pack's tool, with its weekly times.
   "x.bookings.streams": { kind: "query" } & Io<typeof streams>;
   "x.bookings.classAdd": { kind: "mutation" } & Io<typeof classAdd>;
+  "x.bookings.classOnce": { kind: "mutation" } & Io<typeof classOnce>;
   "x.bookings.classTimes": { kind: "mutation" } & Io<typeof classTimes>;
   "x.bookings.classMove": { kind: "mutation" } & Io<typeof classMove>;
   "x.bookings.closeGym": { kind: "mutation" } & Io<typeof closeGym>;
@@ -198,6 +203,7 @@ export {
   streamHex,
   streamInk,
 } from "../streams.ts";
+export * from "./timetable.ts";
 
 /** A class's start and end in its own zone ("Tue 3 Mar, 6:00 am–7:00 am"), for display. */
 export function classTime(
@@ -466,6 +472,7 @@ export const BOOKINGS_HOOKS_CALL = {
   useBook: ["x.bookings.book"],
   useCancel: ["x.bookings.cancel"],
   useLeaveWaitlist: ["x.bookings.leaveWaitlist"],
+  useJoinLink: ["x.bookings.joinLink"],
   useDay: ["x.bookings.day"],
   useClassList: ["x.bookings.classList"],
   useBookFor: ["x.bookings.bookFor"],
@@ -485,6 +492,8 @@ export const BOOKINGS_HOOKS_CALL = {
   useChangeClass: ["record.update"],
   useStreams: ["x.bookings.streams"],
   useAddClass: ["x.bookings.classAdd"],
+  useAddOneOff: ["x.bookings.classOnce"],
+  useAddLabel: ["record.create"],
   useChangeTimes: ["x.bookings.classTimes"],
   useMoveClass: ["x.bookings.classMove"],
   useCloseGym: ["x.bookings.closeGym"],
@@ -558,6 +567,17 @@ function allBookingsHooks(
     /** Takes the member off a class's waitlist (a booking that is waiting). */
     useLeaveWaitlist() {
       return useMutation(api.mutation("x.bookings.leaveWaitlist"));
+    },
+    /**
+     * The online link of the member's own booking, asked for once the host's times say it is open
+     * (`open`). Not kept once the screen is gone: it is given only to whoever is booked.
+     */
+    useJoinLink(input: In<"x.bookings.joinLink">, open: boolean) {
+      return useQuery({
+        ...api.query("x.bookings.joinLink", input),
+        enabled: open,
+        gcTime: 0,
+      });
     },
     /** Staff: one local date's classes. */
     useDay(input: In<"x.bookings.day">) {
@@ -648,6 +668,14 @@ function allBookingsHooks(
     /** Staff: add a class in a stream, a weekly class for each of its times; all or none. */
     useAddClass() {
       return useMutation(api.mutation("x.bookings.classAdd"));
+    },
+    /** Staff: add one class outside the weekly timetable, on its own date. */
+    useAddOneOff() {
+      return useMutation(api.mutation("x.bookings.classOnce"));
+    },
+    /** Staff: add one of the business's own words, `{ object: "bookings.label", values }`. */
+    useAddLabel() {
+      return useMutation(api.mutation("record.create"));
     },
     /**
      * Staff: change when a class is on, from a date. It answers `confirm` with what would move and

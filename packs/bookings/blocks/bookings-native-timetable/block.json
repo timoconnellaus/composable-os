@@ -10,6 +10,7 @@
     "x.bookings.book",
     "x.bookings.cancel",
     "x.bookings.leaveWaitlist",
+    "x.bookings.joinLink",
     "me.agreements.due",
     "me.agreements.accept",
     "me.agreements.asked",
@@ -18,6 +19,9 @@
   ],
   "files": [
     "timetable-screen.tsx",
+    "timetable-view.tsx",
+    "filter-sheet.tsx",
+    "class-link.tsx",
     "bookings-screen.tsx",
     "classes-view.tsx",
     "class-view.tsx",
@@ -26,7 +30,8 @@
   "dependsOn": ["native-agree", "native-base"],
   "packages": {
     "@composable-os/client": "*",
-    "@composable-os/pack-bookings": "*"
+    "@composable-os/pack-bookings": "*",
+    "lucide-react-native": "1.67.0"
   },
   "noPurchase": true
 }

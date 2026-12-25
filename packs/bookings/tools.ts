@@ -557,6 +557,19 @@ function dayPartOf(startsAt: string | null, zone: string | null): DayPart | null
   return hour < 11 ? "morning" : hour < 16 ? "midday" : "evening";
 }
 
+/** The date a moment falls on by a zone's clock: "2026-02-03". */
+const localDateOf = (at: string, zone: string | null): string =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: zone ?? "UTC",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(at));
+
+/** A date some days on: dates are counted, never clocks. */
+const daysOn = (date: string, days: number): string =>
+  new Date(Date.parse(`${date}T00:00:00.000Z`) + days * DAY).toISOString().slice(0, 10);
+
 /** Everything a read answers, page by page: a filter is of the whole window, never of one page. */
 async function everyPage(ctx: Ctx, operation: "public.list", input: Record<string, unknown>) {
   const items: RecordShape[] = [];
@@ -625,11 +638,20 @@ export const timetable = defineTool({
       .max(2_000)
       .default(0)
       .describe("Matching classes to pass over: the last answer's next, for the rest"),
+    day: z
+      .string()
+      .date()
+      .optional()
+      .describe("From this date (YYYY-MM-DD) by each class's own clock, in place of from and to"),
+    days: z.number().int().min(1).max(62).optional().describe("With day: how many days. Default 1"),
   }),
   output: z.object({
     classes: z.array(classOutput),
     total: z.number().describe("Classes in the window that match, cancelled ones too"),
     next: z.number().nullable().describe("Pass back as skip for the rest; null: that is all"),
+    dates: z
+      .array(z.object({ date: z.string(), classes: z.number() }))
+      .describe("Each date (YYYY-MM-DD) in the window with a class that matches, and how many"),
     choices: z
       .object({
         classTypes: z.array(choice),
@@ -643,16 +665,31 @@ export const timetable = defineTool({
   audiences: ["customer", "public"],
   async handler(input, ctx) {
     const now = new Date().toISOString();
-    const from = input.from ?? now;
-    const to = input.to ?? new Date(Date.parse(from) + 7 * DAY).toISOString();
+    // Dates are the class's own, so a window of them is read a zone's width wider each way (no
+    // clock is more than 14 hours from UTC) and each class is then asked its date.
+    const until = input.day ? daysOn(input.day, input.days ?? 1) : null;
+    const from = input.day
+      ? new Date(Date.parse(`${input.day}T00:00:00.000Z`) - DAY).toISOString()
+      : (input.from ?? now);
+    const to = until
+      ? new Date(Date.parse(`${until}T00:00:00.000Z`) + DAY).toISOString()
+      : (input.to ?? new Date(Date.parse(from) + 7 * DAY).toISOString());
+    const onDays = (c: RecordShape): boolean => {
+      const [startsAt, zone] = [text(c.values.startsAt), text(c.values.timezone)];
+      if (!input.day || !until || !startsAt) return true;
+      const date = localDateOf(startsAt, zone);
+      // One that began before midnight and is still on is on today's list.
+      const on = startsAt <= now && localDateOf(now, zone) === input.day ? input.day : date;
+      return on >= input.day && on < until;
+    };
     // The seam decides which classes: a visitor reads none kept off the website, and none at all
     // of a timetable that is for members.
-    const inWindow = await everyPage(ctx, "public.list", {
+    const found = await everyPage(ctx, "public.list", {
       object: CLASS,
       filter: {
         and: [
           // Asked from now, one on now is on the list until it ends; one that is over never is.
-          ...(input.from ? [{ field: "startsAt", op: "gte", value: from }] : []),
+          ...(input.day || input.from ? [{ field: "startsAt", op: "gte", value: from }] : []),
           { field: "startsAt", op: "lt", value: to },
           {
             or: [
@@ -669,6 +706,7 @@ export const timetable = defineTool({
       },
       sort: { field: "startsAt", direction: "asc" },
     });
+    const inWindow = found.filter(onDays);
     const types = await manyByIds(
       ctx,
       CLASS_TYPE,
@@ -692,6 +730,13 @@ export const timetable = defineTool({
         any(input.times, [dayPartOf(text(c.values.startsAt), text(c.values.timezone))]) &&
         (!input.online || isOnline(c)),
     );
+    const dates = new Map<string, number>();
+    for (const c of matching) {
+      const startsAt = text(c.values.startsAt);
+      if (!startsAt) continue;
+      const date = localDateOf(startsAt, text(c.values.timezone));
+      dates.set(date, (dates.get(date) ?? 0) + 1);
+    }
     const page = matching.slice(input.skip, input.skip + input.limit);
     const reached = input.skip + page.length;
     const [staffMembers, labels] = await Promise.all([
@@ -714,6 +759,7 @@ export const timetable = defineTool({
       classes: await describeClasses(ctx, page),
       total: matching.length,
       next: reached < matching.length ? reached : null,
+      dates: [...dates].map(([date, classes]) => ({ date, classes })),
       choices: {
         classTypes: chosen(types),
         staffMembers: chosen(staffMembers),

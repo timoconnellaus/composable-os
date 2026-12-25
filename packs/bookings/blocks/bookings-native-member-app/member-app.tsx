@@ -33,6 +33,7 @@ export function memberTabs({
   training,
   bookings,
   Qr,
+  storage,
   sections = [],
   rows = [],
   ...account
@@ -44,6 +45,8 @@ export function memberTabs({
     CheckInHooks;
   /** Draws a QR code. With it, Account has the member's check-in code. */
   Qr?: QrCode;
+  /** Keeps what they filter classes by on this phone. Without it the filter lasts while the app is open. */
+  storage?: ComponentProps<typeof TimetableScreen>["storage"];
 } & Omit<AccountProps, "title" | "onSignOut" | "childAgreed">): readonly [
   AppTab<MemberTab>,
   ...AppTab<MemberTab>[],
@@ -70,7 +73,9 @@ export function memberTabs({
       label: t("gym.app.tab.classes"),
       icon: CalendarDays,
       ownScreen: true,
-      render: () => <TimetableScreen bookings={bookings} agreements={account.agreements} />,
+      render: () => (
+        <TimetableScreen bookings={bookings} agreements={account.agreements} storage={storage} />
+      ),
     },
     {
       key: "bookings",
