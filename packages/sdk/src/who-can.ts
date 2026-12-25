@@ -12,36 +12,14 @@
 // pass, a class attended. That is what "new" and "coming back" are read from.
 //
 // Its declarations, manifest schemas and contract checks live here; the host's side is
-// packages/core/src/who-can/.
+// packages/core/src/who-can/; the words, with no schema, are in who-words.ts.
 import { z } from "zod";
 import type { FieldSpec } from "./contract.ts";
 import type { ExtensionManifest, FieldManifest, ObjectManifest } from "./manifest.ts";
-
-/** Who something may be for. Nothing ticked: anyone. */
-export const WHO_CAN = ["new", "returning", "locals", "proof", "families", "members"] as const;
-export type WhoCan = (typeof WHO_CAN)[number];
-
-/** The ones about someone's past here; the others are about who they are. */
-export const WHO_CAN_PAST = ["new", "returning"] as const satisfies readonly WhoCan[];
-
-export const WHO_CAN_LABELS: Record<WhoCan, string> = {
-  new: "New people",
-  returning: "Coming back",
-  locals: "Locals",
-  proof: "People with proof",
-  families: "Families",
-  members: "People on a plan",
-};
+import { WHO_AWAY_MAX, WHO_CAN, WHO_CAN_LABELS, type WhoCan } from "./who-words.ts";
 
 /** The registry name of the kinds of proof a business takes (Student, Senior). */
 export const PROOF_OBJECT = "proof";
-
-/** The rule the host refuses with, in `details.rule`; staff may let someone past it. */
-export const WHO_RULE = "who_can";
-
-/** What someone could do about not fitting; null: nothing, it is for other people. */
-export const WHO_NEEDS = ["sign_in", "proof", "proof_waiting", "postcode"] as const;
-export type WhoNeeds = (typeof WHO_NEEDS)[number];
 
 /**
  * Who a record is for (ADR 2300): fields of the object. `whoFields` gives them.
@@ -50,7 +28,8 @@ export type WhoNeeds = (typeof WHO_NEEDS)[number];
  * - `away`: a whole number, for `returning`: months with no plan and no pass. Empty: 1.
  * - `postcodes`: a text field, for `locals`: postcodes with commas or spaces between.
  * - `proofs`: a relation (many) to `proof`, for `proof`: any one of them. Empty: any kind.
- * - `plans`: a relation (many) to a plan object, for `members`. Empty: any plan.
+ * - `plans`: a relation (many) to a plan object, for `members`. Empty: any plan. It may be a field a
+ *   part adds: while the part is off, `members` is anyone on a plan.
  */
 export interface WhoCanSpec {
   who: string;
@@ -102,20 +81,38 @@ export const joinedManifestSchema = z
   .strict();
 export type JoinedManifest = z.infer<typeof joinedManifestSchema>;
 
-/** The longest "coming back" asks for. */
-export const WHO_AWAY_MAX = 120;
+/** The options of `whoCan`. */
+const whoOptions = (values: readonly WhoCan[]) =>
+  values.map((value) => ({ value, label: WHO_CAN_LABELS[value] })) as {
+    value: string;
+    label: string;
+  }[];
 
-/** The fields an object with `whoCan` has, spread into its `fields`. `plans`: the plan object. */
-export function whoFields<const P extends string>(plans: P) {
+/**
+ * The field naming the plans something is for, for an object with `whoCan`. A pack that may run
+ * without the pack whose plans they are declares it in a part that needs that pack (ADR 1130).
+ */
+export function whoPlansField<const P extends string>(plans: P) {
+  return {
+    whoPlans: {
+      type: "relation",
+      label: "On these plans",
+      to: plans,
+      many: true,
+      description: "For People on a plan. Empty: any plan.",
+      personApproves: true,
+    },
+  } as const satisfies Record<string, FieldSpec>;
+}
+
+/** The fields an object with `whoCan` has, spread into its `fields`; `whoPlansField` goes with them. */
+export function whoFields() {
   return {
     whoCan: {
       type: "multiSelect",
       label: "Who can have it",
       description: "Empty: anyone. The host asks when someone buys, wherever they buy.",
-      options: WHO_CAN.map((value) => ({ value, label: WHO_CAN_LABELS[value] })) as {
-        value: string;
-        label: string;
-      }[],
+      options: whoOptions(WHO_CAN),
       personApproves: true,
     },
     whoAway: {
@@ -141,14 +138,6 @@ export function whoFields<const P extends string>(plans: P) {
       description: "For People with proof: any one of these. Empty: any kind.",
       personApproves: true,
     },
-    whoPlans: {
-      type: "relation",
-      label: "On these plans",
-      to: plans,
-      many: true,
-      description: "For People on a plan. Empty: any plan.",
-      personApproves: true,
-    },
   } as const satisfies Record<string, FieldSpec>;
 }
 
@@ -161,64 +150,25 @@ export const WHO_CAN_FIELDS: WhoCanSpec = {
   plans: "whoPlans",
 };
 
-/** A postcode as compared: no spaces, capitals. */
-export const foldPostcode = (value: string): string => value.replace(/\s+/g, "").toUpperCase();
-
-/**
- * A list of postcodes as typed. Commas, semicolons and new lines come between them; spaces do too
- * when every part has a digit (`2261 2260`, but `SW1A 1AA` with commas around it is one).
- */
-export function postcodesIn(value: string | null | undefined): string[] {
-  const parts = (value ?? "").split(/[,;\n]+/).flatMap((part) => {
-    const words = part.trim().split(/\s+/);
-    return words.every((word) => /^\d{3,}$/.test(word)) ? words : [part];
-  });
-  return [...new Set(parts.map(foldPostcode).filter(Boolean))];
-}
-
-const orWords = (parts: readonly string[]): string =>
-  parts.length < 2 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} or ${parts.at(-1)}`;
-
-/** What `whoWords` reads: the ticks, with the names of the proofs and plans they mention. */
-export interface WhoValues {
-  who: readonly WhoCan[];
-  away: number | null;
-  proofs: readonly string[];
-  plans: readonly string[];
-}
-
-/**
- * Who it is for, to go after "for": "new people", "students and locals". Null: anyone.
- * One function for the host's refusals, the tools and the screens.
- */
-export function whoWords({ who, away, proofs, plans }: WhoValues): string | null {
-  const months = away ?? 1;
-  const past = [
-    ...(who.includes("new") ? ["new people"] : []),
-    ...(who.includes("returning")
-      ? [`people back after ${months === 1 ? "a month" : `${months} months`} or more away`]
-      : []),
-  ];
-  const are = [
-    ...(who.includes("locals") ? ["locals"] : []),
-    ...(who.includes("proof")
-      ? [proofs.length ? `people with proof (${orWords(proofs)})` : "people with proof"]
-      : []),
-    ...(who.includes("families") ? ["families"] : []),
-    ...(who.includes("members")
-      ? [plans.length ? `people on ${orWords(plans)}` : "people on a plan"]
-      : []),
-  ];
-  const halves = [orWords(past), orWords(are)].filter(Boolean);
-  return halves.length ? halves.join(", and only ") : null;
-}
-
 const own = (o: ObjectManifest, local: string): FieldManifest | undefined =>
   Object.hasOwn(o.fields, local) ? o.fields[local] : undefined;
 
+/** The field a declared part of the pack adds to one of its own objects (ADR 1130), or undefined. */
+export function fieldInPart(
+  m: ExtensionManifest,
+  object: string,
+  local: string,
+): FieldManifest | undefined {
+  for (const part of Object.values(m.parts ?? {})) {
+    const fields = part.fields?.[`${m.id}.${object}`] ?? part.fields?.[object];
+    if (fields && Object.hasOwn(fields, local)) return fields[local];
+  }
+  return undefined;
+}
+
 /** Reports problems with `objects.<name>.whoCan` and `objects.<name>.joined` through `contract`. */
 export function checkObjectWhoCan(
-  _m: ExtensionManifest,
+  m: ExtensionManifest,
   name: string,
   object: ObjectManifest,
   contract: (path: string, message: string) => void,
@@ -246,7 +196,7 @@ export function checkObjectWhoCan(
       contract(`${at}.proofs`, `"${spec.proofs}" must be a relation field (many) to proof`);
     }
     if (spec.plans !== undefined) {
-      const plans = own(object, spec.plans);
+      const plans = own(object, spec.plans) ?? fieldInPart(m, name, spec.plans);
       if (plans?.type !== "relation" || !plans.many) {
         contract(`${at}.plans`, `"${spec.plans}" must be a relation field (many) to a plan object`);
       }

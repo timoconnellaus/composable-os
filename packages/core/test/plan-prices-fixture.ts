@@ -1,7 +1,7 @@
 // The fixture extension of the plan prices tests (stage 151): a plan with prices of their own
 // records, one payment day for everybody, and the membership a plan grants.
 import type { ExtensionManifest } from "@composable-os/sdk";
-import { AGES, ageFields, WHO_CAN_FIELDS, whoFields } from "@composable-os/sdk";
+import { AGES, ageFields, WHO_CAN_FIELDS, whoFields, whoPlansField } from "@composable-os/sdk";
 import { manifest } from "./extension-helpers.ts";
 import { CURRENCY } from "./order-fixtures.ts";
 
@@ -30,7 +30,8 @@ const offersFixture = (id: string): Partial<ExtensionManifest["objects"]> => ({
       price: { type: "currency", label: "Price", currency: CURRENCY },
       uses: { type: "number", label: "Uses" },
       days: { type: "number", label: "Days" },
-      ...whoFields(`${id}.plan`),
+      ...whoFields(),
+      ...whoPlansField(`${id}.plan`),
     },
     whoCan: WHO_CAN_FIELDS,
     public: { read: ["title", "price"] },
@@ -90,7 +91,8 @@ const offersFixture = (id: string): Partial<ExtensionManifest["objects"]> => ({
       totalUses: { type: "number", label: "In all" },
       perPerson: { type: "number", label: "Each" },
       state: { ...select("State", ["draft", "active", "ended"]), personApproves: true },
-      ...whoFields(`${id}.plan`),
+      ...whoFields(),
+      ...whoPlansField(`${id}.plan`),
       ...ageFields(),
     },
     states: {
@@ -131,7 +133,7 @@ export function planPricesFixture(
   { prices = true, who = false } = {},
 ): ExtensionManifest {
   const forWhom = who ? { whoCan: WHO_CAN_FIELDS } : {};
-  const whoCanFields = who ? whoFields(`${id}.plan`) : {};
+  const whoCanFields = who ? { ...whoFields(), ...whoPlansField(`${id}.plan`) } : {};
   return manifest(id, {
     ...(prices ? { settings: PAY_DAY } : {}),
     objects: {

@@ -76,6 +76,9 @@ function hostWith(prices: Values[], plans: Values[] = []): TestHost {
     },
     operations: {
       // As the host's visibility seam answers the public: a hidden price is not there at all.
+      // Nobody is told apart and nothing is on offer (stage 170).
+      "person.whoFits": () => ({ personId: null, items: [] }),
+      "discount.onSale": () => ({ items: [] }),
       "public.list": (input) =>
         items(
           all(String(input.object)).filter((v) => v.shown !== "hidden" && v.status !== "draft"),
@@ -93,6 +96,15 @@ function hostWith(prices: Values[], plans: Values[] = []): TestHost {
   });
   return host;
 }
+
+const ANYONE = {
+  whoCan: [],
+  whoAway: null,
+  whoPostcodes: null,
+  whoProofs: [],
+  whoPlans: [],
+};
+const HIDDEN = { ...ANYONE, whoAfterId: null, shown: false, saleFrom: null, saleTo: null };
 
 interface Shown {
   plans: { id: string; prices: { id: string; next: PriceLike | null }[] }[];
@@ -476,17 +488,19 @@ describe("what the editor holds", () => {
       agesFrom: 6,
       agesTo: 12,
       agesIn: "years",
+      ...ANYONE,
       prices: [
-        { id: "a", nextId: "b", shown: false, saleFrom: null, saleTo: null, ...like(14.5) },
-        { id: "b", nextId: null, shown: false, saleFrom: null, saleTo: null, ...like(0) },
+        { id: "a", nextId: "b", ...HIDDEN, ...like(14.5) },
+        { id: "b", nextId: null, ...HIDDEN, ...like(0) },
       ],
     };
     const { id, members: _m, prices, ...fields } = plan;
     expect(inputOf(formOf(plan), "on_sale")).toEqual({
       ...fields,
       planId: id,
-      prices: prices.map(({ nextId, saleFrom: _f, saleTo: _t, ...p }) => ({
+      prices: prices.map(({ nextId, whoAfterId, saleFrom: _f, saleTo: _t, ...p }) => ({
         ...p,
+        whoAfter: whoAfterId,
         next: nextId ? 1 : null,
       })),
     });

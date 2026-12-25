@@ -29,7 +29,7 @@ import { goodUntil, type ProofKindRow, type ProofRow, queueProofYes } from "../p
 import { lookAgain } from "../subscriptions/deals.ts";
 import { rowUserId } from "../users.ts";
 import { visibleSource } from "../visibility/index.ts";
-import { whoCanOfRecords, whoFits, whoNames, wordsOf } from "../who-can/enforce.ts";
+import { proofsTaken, whoCanOfRecords, whoFits, whoNames, wordsOf } from "../who-can/enforce.ts";
 import { PersonFacts } from "../who-can/facts.ts";
 import { ownOrDependant, requireSeen } from "./ages.ts";
 
@@ -684,19 +684,21 @@ export const personWhoFits = defineOperation({
     "Which of some records that say who can have them (plans, prices, passes, tickets, offers) are " +
     "for a person today. fits says so; words says who each is for, null when anyone; needs says " +
     "what would open one that is not: a proof to send, one being checked, or a postcode. Staff ask " +
-    "about anyone they see; a customer about themselves or someone they act for. Read-only.",
+    "about anyone they see; a customer about themselves or someone they act for; a visitor is told " +
+    "who each is for. Read-only.",
   input: z.object({
     object: z.string().min(1).max(81).describe("The object, e.g. x.memberships.plan"),
     ids: z.array(z.string().min(1).max(64)).min(1).max(200),
     personId: personId.optional().describe("Who; a customer may leave it out for themselves"),
   }),
   output: z.object({
-    personId: z.string(),
+    personId: z.string().nullable().describe("Who it is about; null for a visitor"),
     items: z.array(fitOut),
   }),
   permission: "records:read",
   risk: "read",
-  audiences: ["staff", "customer"],
+  audiences: ["staff", "customer", "public"],
+  publicLimit: { tier: "read" },
   hostInternal: true,
   mcp: { idempotent: true },
   async handler(input, ctx) {
@@ -706,10 +708,11 @@ export const personWhoFits = defineOperation({
         object: input.object,
       });
     }
-    let id: string;
+    let id: string | null;
     if (ctx.principal.kind === "customer") {
       id = (await ownOrDependant(ctx, input.personId)).personId;
-    } else {
+    } else if (ctx.principal.kind === "public") id = null;
+    else {
       if (!input.personId) throw new ValidationError("personId is required", { field: "personId" });
       await requireSeen(ctx, input.personId);
       id = input.personId;
@@ -727,7 +730,7 @@ export const personWhoFits = defineOperation({
       seen.map((row) => row.id),
     );
     const names = await whoNames(ctx.db, [...found.values()]);
-    const facts = new PersonFacts(ctx.db, id, ctx.now);
+    const facts = id ? new PersonFacts(ctx.db, id, ctx.now) : null;
     const items: z.infer<typeof fitOut>[] = [];
     for (const record of [...new Set(input.ids)]) {
       const values = found.get(record);
@@ -738,13 +741,7 @@ export const personWhoFits = defineOperation({
         words: wordsOf(values, names),
         fits: answer.fits,
         needs: answer.fits ? null : answer.needs,
-        proofs:
-          answer.fits || !values.who.includes("proof")
-            ? []
-            : (values.proofs.length ? values.proofs : [...names.proofs.keys()]).flatMap((kind) => {
-                const name = names.proofs.get(kind);
-                return name ? [{ id: kind, name }] : [];
-              }),
+        proofs: answer.fits ? [] : proofsTaken(values, names),
       });
     }
     return { personId: id, items };

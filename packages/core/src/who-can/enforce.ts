@@ -172,11 +172,16 @@ export async function whoFits(values: WhoCanValues, facts: PersonFacts | null): 
   return { fits: true, by, proofs };
 }
 
+/** The names behind the ids rules mention, and the kinds of proof taken now. */
+export interface WhoNames {
+  proofs: Map<string, string>;
+  /** What "any kind" is: read only when a rule takes any. */
+  taken: { id: string; name: string }[];
+  plans: Map<string, string>;
+}
+
 /** The names behind the ids a rule mentions, for its sentence. */
-export async function whoNames(
-  db: Db,
-  all: readonly WhoCanValues[],
-): Promise<{ proofs: Map<string, string>; plans: Map<string, string> }> {
+export async function whoNames(db: Db, all: readonly WhoCanValues[]): Promise<WhoNames> {
   const proofIds = [...new Set(all.flatMap((v) => (v.who.includes("proof") ? v.proofs : [])))];
   const planIds = [...new Set(all.flatMap((v) => (v.who.includes("members") ? v.plans : [])))];
   const proofs = proofIds.length
@@ -186,6 +191,15 @@ export async function whoNames(
         .where("id", "in", proofIds)
         .execute()
     : [];
+  const taken = all.some((v) => v.who.includes("proof") && !v.proofs.length)
+    ? await db
+        .selectFrom("core_proof_kind")
+        .select(["id", "name"])
+        .where("state", "=", "open")
+        .orderBy("name")
+        .limit(200)
+        .execute()
+    : [];
   const plans = new Map<string, string>();
   if (planIds.length) {
     for (const object of planObjects()) {
@@ -193,7 +207,17 @@ export async function whoNames(
       for (const [id, title] of found) plans.set(id, title);
     }
   }
-  return { proofs: new Map(proofs.map((row) => [row.id, row.name])), plans };
+  return { proofs: new Map(proofs.map((row) => [row.id, row.name])), taken, plans };
+}
+
+/** The kinds of proof that would open a record: the ones it names, or any the business takes. */
+export function proofsTaken(values: WhoCanValues, names: WhoNames): { id: string; name: string }[] {
+  if (!values.who.includes("proof")) return [];
+  if (!values.proofs.length) return names.taken;
+  return values.proofs.flatMap((id) => {
+    const name = names.proofs.get(id);
+    return name ? [{ id, name }] : [];
+  });
 }
 
 /** The plan objects any `whoCan` points at. */
@@ -224,7 +248,7 @@ async function titlesOf(db: Db, object: ObjectDefinition, ids: readonly string[]
 /** Who a record is for in words, after "for"; null: anyone. */
 export function wordsOf(
   values: WhoCanValues,
-  names: { proofs: Map<string, string>; plans: Map<string, string> },
+  names: Pick<WhoNames, "proofs" | "plans">,
 ): string | null {
   const known = (ids: readonly string[], from: Map<string, string>) =>
     ids.flatMap((id) => from.get(id) ?? []);
@@ -287,7 +311,7 @@ async function refuse(
       caller.kind === "public"
         ? "Sign in to carry on."
         : "That address belongs to more than one person: merge them first.",
-    proof: self ? "Add a photo of your card to carry on." : `Add ${theirs} proof to carry on.`,
+    proof: self ? "Ask us to check your card to carry on." : `Add ${theirs} proof to carry on.`,
     proof_waiting: `We are still checking ${theirs} card.`,
     postcode: self ? "Add your postcode to carry on." : `Add ${theirs} postcode to carry on.`,
     none: self
@@ -302,12 +326,6 @@ async function refuse(
     title: values.title,
     words,
     needs,
-    proofs:
-      needs === "proof" || needs === "proof_waiting"
-        ? values.proofs.flatMap((id) => {
-            const found = names.proofs.get(id);
-            return found ? [{ id, name: found }] : [];
-          })
-        : [],
+    proofs: needs === "proof" || needs === "proof_waiting" ? proofsTaken(values, names) : [],
   });
 }

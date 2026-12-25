@@ -78,4 +78,5 @@ export * from "./tier.ts";
 export * from "./unique.ts";
 export * from "./who-can.ts";
 export * from "./who-refusal.ts";
+export * from "./who-words.ts";
 export * from "./worked-on.ts";

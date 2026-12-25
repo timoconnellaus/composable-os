@@ -1096,6 +1096,8 @@ export default defineExtension({
       // A class's bookings are the list its coach reads (stage 44, ADR 0643): the host may mark a
       // health note beside each Person on it, asked for by the class's id only.
       healthNotes: { list: "class", person: "person" },
+      // Someone who came to a class has been here (stage 170, ADR 2300).
+      joined: { person: "person", states: ["attended"] },
       // The class type's ages (stage 144, ADR 2041): how old they are on the day of the class.
       agesOf: {
         person: "person",
@@ -1710,6 +1712,7 @@ export default defineExtension({
         cancel: "cancelled_by_us",
         anyway: "anywayRules",
       },
+      joined: { person: "person", states: ["attended"] },
       // The service's ages (stage 144, ADR 2041), on the day of the appointment.
       agesOf: {
         person: "person",

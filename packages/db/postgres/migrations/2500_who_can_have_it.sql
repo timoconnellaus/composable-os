@@ -120,7 +120,8 @@ CREATE TABLE core_subscription_deal (
   -- What must stay true, any one of them: {"proofs": ["prf_…"], "families": true, "plans": ["…"]}.
   -- Null: nothing, it never changes by itself.
   holds jsonb,
-  -- For a second, third and later child: {"2": 30, "3": 40, "4": 50}, and which child this is.
+  -- For a second, third and later child, what comes off for each and the plans it counts:
+  -- {"second": 30, "third": 40, "later": 50, "plans": ["…"]}, and which child this is.
   steps jsonb,
   child bigint,
   -- The plan they asked to change to, with this deal worked out on it: adopted when it applies.

@@ -261,9 +261,7 @@ export async function decideTrial(
     // Their own page, for another price of this plan or another offer: closed, and the trial is
     // this start's.
     const same =
-      terms !== null &&
-      terms.price_id === start.priceId &&
-      terms.discount_id === start.discountId;
+      terms !== null && terms.price_id === start.priceId && terms.discount_id === start.discountId;
     if (terms && !same) {
       status = await closePage(ctx, start.target, row.checkout_ref);
     }

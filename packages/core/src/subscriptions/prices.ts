@@ -235,19 +235,19 @@ function withNext(price: PlanPrice, next: PlanPrice | null): PlanPrice | { probl
 /** Whether a sale window's ends (a record's own values) let it be sold now. */
 export type PriceWindow = (from: unknown, until: unknown) => boolean;
 
-/** The prices of a plan `buyer` may choose now, in the order the business set. */
+/** The prices of a plan `buyer` may choose now, in the order the business set; `forSome`: not anybody's. */
 export async function planPrices(
   db: Kysely<CoreDatabase>,
   plan: ObjectDefinition,
   planId: string,
   options: { currency: string; buyer?: Principal | undefined; onSale: PriceWindow },
-): Promise<PlanPrice[]> {
+): Promise<(PlanPrice & { forSome: boolean })[]> {
   const { rows, buyable } = await readRows(db, plan, planId, options.currency, options.buyer);
   return [...rows.values()]
     .flatMap((r) =>
       "problem" in r.price || !buyable.has(r.id) || !options.onSale(r.window.from, r.window.until)
         ? []
-        : [r.price],
+        : [{ ...r.price, forSome: r.who !== null }],
     )
     .sort((a, b) => a.position - b.position || a.amount - b.amount);
 }

@@ -8,6 +8,7 @@
 import { z } from "zod";
 import type { ExtensionManifest, FieldManifest, ObjectManifest } from "./manifest.ts";
 import { moveOrigins } from "./states.ts";
+import { fieldInPart } from "./who-can.ts";
 
 /**
  * What a discount takes off: `percent` of each line it applies to (rounded down per line);
@@ -174,6 +175,8 @@ export interface DiscountCodesSpec {
  *   worked out again as children join and leave. A percentage of each payment, or money off each.
  * - `gift`, a text field naming what is given at the desk, and `giftRecord`, a relation (one record)
  *   to something the host grants when it is paid for (a pass type): for the kind `free`.
+ * - `records`, `plans` and `giftRecord` may be fields a part of the pack adds (ADR 1130): while the part
+ *   is off they are empty.
  * - Who can have it: declare `whoCan` (ADR 2300) and `ages` (ADR 2041) on the object. They hold
  *   beside `who`, for the person who will hold what is bought.
  *
@@ -384,8 +387,9 @@ export function checkObjectDiscount(
       }
     }
   }
+  // A relation to what another pack sells may be one a part adds while that pack is there.
   const relation = (local: string | undefined) =>
-    local === undefined ? undefined : fieldOf(object, local);
+    local === undefined ? undefined : (fieldOf(object, local) ?? fieldInPart(m, name, local));
   if (discount.plans !== undefined) {
     const field = relation(discount.plans);
     if (field?.type !== "relation") {

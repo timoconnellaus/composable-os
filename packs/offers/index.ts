@@ -22,7 +22,16 @@
 //     learns of a discount only through the host's `discount.check`, `order.quote` and the order's
 //     deal.
 // The tools in tools.ts compose the host's operations and hold no rule of their own.
-import { defineExtension } from "@composable-os/sdk";
+import {
+  AGES,
+  ageFields,
+  DISCOUNT_PAYMENTS_MAX,
+  defineExtension,
+  type FieldSpec,
+  WHO_CAN_FIELDS,
+  whoFields,
+  whoPlansField,
+} from "@composable-os/sdk";
 import { offersDashboards } from "./dashboards.ts";
 import {
   activateDiscount,
@@ -36,9 +45,23 @@ import {
   generateCodes,
   pauseDiscount,
   SOLD_OBJECTS,
+  saveOffer,
   voidBatch,
   voidCodes,
 } from "./tools.ts";
+
+/**
+ * Who an offer is for, without the person each field asks for elsewhere: a draft applies to nobody,
+ * and any change to one past its draft already waits for a person (ADR 0693).
+ */
+const drafted = <T extends Record<string, FieldSpec>>(fields: T): T =>
+  Object.fromEntries(
+    Object.entries(fields).map(([name, field]) => [name, { ...field, personApproves: false }]),
+  ) as T;
+
+/** A percentage off for one of a family's children. */
+const childPercent = (label: string, description: string) =>
+  ({ type: "number", label, description, min: 1, max: 100 }) as const;
 
 export default defineExtension({
   id: "offers",
@@ -47,9 +70,9 @@ export default defineExtension({
   tier: "general",
   label: "Offers",
   description:
-    "Discounts the host applies when it prices an order: promo codes for a campaign, batches of " +
-    "single-use codes, members' prices and customer rates, each with its dates, limits and who " +
-    "it is for, made live by a person.",
+    "Offers the host applies when it prices an order or a membership: money off or something free, " +
+    "for new people, locals, families or people with proof, by itself or with a promo code, each " +
+    "with its dates and limits, made live by a person.",
   permissions: {
     // query.sql: the discounts' uses and what they gave (rec_discount_use, rec_order_adjustment)
     // for the staff lists and the dashboard.
@@ -58,16 +81,14 @@ export default defineExtension({
   },
   objects: {
     discount: {
-      label: "Discount",
-      plural: "Discounts",
+      label: "Offer",
+      plural: "Offers",
       icon: "percent",
       titleField: "name",
-      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
-      byHand: { label: "New discount", fields: ["name", "kind", "percent", "amount"] },
+      // Made in the offer editor (the `offers` screen, stage 170).
       description:
-        "Money off: a percentage, an amount or a set price, on what it covers, for whom, when " +
-        "and how often. Applied by a promo code or by itself (a member's price). Made as a draft " +
-        "and made live by a person.",
+        "Money off or something free: on what it covers, for whom, when and how often. Taken by " +
+        "itself or with a promo code. Made as a draft and made live by a person.",
       place: { key: "payments", order: 30 },
       fields: {
         name: {
@@ -86,6 +107,7 @@ export default defineExtension({
             { value: "percent", label: "A percentage off" },
             { value: "amount", label: "An amount off the order" },
             { value: "price", label: "A set price for each" },
+            { value: "free", label: "Something free" },
           ],
         },
         percent: {
@@ -99,9 +121,32 @@ export default defineExtension({
           type: "currency",
           label: "Amount",
           description:
-            "For an amount off: the money off the order, spread over what it covers. For a set " +
-            "price: what each one costs (never more than its own price).",
+            "For an amount off: the money off the order, spread over what it covers, or off each " +
+            "payment of a membership. For a set price: what each one costs (never more than its " +
+            "own price).",
           min: 0,
+        },
+        payments: {
+          type: "number",
+          label: "First payments",
+          description:
+            "On a membership: it is off this many first payments, then the usual price. Empty: " +
+            "every payment, for as long as it is theirs; with a code, the first.",
+          min: 1,
+          max: DISCOUNT_PAYMENTS_MAX,
+          step: 1,
+        },
+        second: childPercent(
+          "Second child, % off",
+          "For families: worked out again when a child joins or leaves.",
+        ),
+        third: childPercent("Third child, % off", "Empty: as the second."),
+        later: childPercent("Each child after, % off", "Empty: as the third."),
+        gift: {
+          type: "text",
+          label: "What they get free",
+          maxLength: 120,
+          description: "As they read it: A gym towel. Staff hand it over at the desk.",
         },
         automatic: {
           type: "boolean",
@@ -120,13 +165,15 @@ export default defineExtension({
         },
         who: {
           type: "select",
-          label: "Who it is for",
+          label: "Who it is for, more",
           default: "anyone",
           options: DISCOUNT_WHO_OPTIONS,
           description:
             "Anyone includes a guest. Every other choice needs a buyer who signed in (or staff " +
             "buying for a person): a guest never gets it.",
         },
+        ...drafted(whoFields()),
+        ...drafted(ageFields()),
         organisations: {
           type: "relation",
           label: "Organisations",
@@ -162,8 +209,8 @@ export default defineExtension({
           type: "number",
           label: "Uses per person",
           description:
-            "The most orders one person may use it on (addresses with a +tag count as one). A " +
-            "guest never gets a discount with this limit. Empty: no limit.",
+            "The most times one person may use it: the same address, mobile, or name and birthday " +
+            "is one person. A guest never gets an offer with this limit. Empty: no limit.",
           min: 1,
           step: 1,
         },
@@ -192,7 +239,7 @@ export default defineExtension({
             from: ["draft", "paused"],
             to: "active",
             by: ["host"],
-            tools: ["activateDiscount"],
+            tools: ["activateDiscount", "saveOffer"],
           },
           { from: "active", to: "paused", by: ["host"], tools: ["pauseDiscount"] },
           {
@@ -228,7 +275,15 @@ export default defineExtension({
         totalUses: "totalUses",
         perPerson: "perPerson",
         minSpend: "minSpend",
+        // On a membership (ADR 2302): the plans named come with Memberships (the part below).
+        payments: "payments",
+        steps: { second: "second", third: "third", later: "later" },
+        gift: "gift",
+        giftRecord: "giftPass",
+        records: ["plans"],
       },
+      whoCan: WHO_CAN_FIELDS,
+      ages: AGES,
       indexes: [["state"], ["automatic", "state"]],
     },
     code: {
@@ -237,7 +292,7 @@ export default defineExtension({
       icon: "ticket",
       titleField: "label",
       description:
-        "One of a batch of codes made for a discount, each good for a set number of orders (one, " +
+        "One of a batch of codes made for an offer, each good for a set number of orders (one, " +
         "by default). Kept as its hash: the codes are shown once, to the person who makes them.",
       navigation: "none",
       fields: {
@@ -249,7 +304,7 @@ export default defineExtension({
         },
         discount: {
           type: "relation",
-          label: "Discount",
+          label: "Offer",
           to: "offers.discount",
           readOnly: true,
         },
@@ -341,11 +396,42 @@ export default defineExtension({
     codeBatches,
     draftDiscount,
     changeDiscount,
+    saveOffer,
     activateDiscount,
     pauseDiscount,
     endDiscount,
     generateCodes,
     voidBatch,
     voidCodes,
+  },
+  parts: {
+    // The plans an offer is on, the pass it gives and the plans whose members it is for: there while
+    // Memberships is (ADR 1130), so a shop has offers and none of this.
+    memberships: {
+      label: "Offers on memberships and passes",
+      description:
+        "An offer can be on chosen membership plans, give a pass free, and be for people on chosen " +
+        "plans.",
+      needs: ["memberships"],
+      permissions: { read: ["memberships.plan", "memberships.passtype"] },
+      fields: {
+        "offers.discount": {
+          plans: {
+            type: "relation",
+            label: "Only on these plans",
+            to: "memberships.plan",
+            many: true,
+            description: "Empty: every plan, when it applies to memberships.",
+          },
+          giftPass: {
+            type: "relation",
+            label: "Free pass",
+            to: "memberships.passtype",
+            description: "Theirs once they have paid: classes, or a one to one.",
+          },
+          ...drafted(whoPlansField("memberships.plan")),
+        },
+      },
+    },
   },
 });

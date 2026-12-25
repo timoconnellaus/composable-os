@@ -9,11 +9,14 @@ import {
   OpsCallError,
   type PaidEvery,
   priceWords,
+  WHO_AWAY_MAX,
+  WHO_CAN,
   z,
 } from "@composable-os/sdk";
 import {
   agesFor,
   agesOut,
+  code,
   currency,
   forPersonInput,
   forWhom,
@@ -23,10 +26,14 @@ import {
   limitsOut,
   list,
   num,
+  offerOut,
+  offersOn,
   onSale,
   PLAN,
   type RecordShape,
   text,
+  whoFor,
+  whoOut,
 } from "./tools.ts";
 
 const PRICE = "memberships.price";
@@ -57,6 +64,8 @@ const priceOut = priceTerms.extend({
   next: priceTerms
     .nullable()
     .describe("The price it moves to by itself after its length; null: it keeps going at this one"),
+  who: whoOut.describe("Who this price is for, beside who the plan is for"),
+  offer: offerOut,
 });
 
 const oneOf = <T extends string>(value: unknown, of: readonly T[], or: T): T =>
@@ -134,7 +143,8 @@ export const plans = defineTool({
     "it is paid, how long its contract is and the price it moves to after), classes per week or " +
     "month (null: unlimited), the class types, days and times it allows, and the days of its free " +
     "trial. Each says who it is for by age, and whether it is for the signed-in customer, or the " +
-    "child of theirs named by personId. A plan with no price here has one only the business can give: say to contact them. " +
+    "child of theirs named by personId; a plan and each price say who else they are for (`who`: " +
+    "new people, people with proof), and a price the offer on it. A plan with no price here has one only the business can give: say to contact them. " +
     "What a price comes to for one person, today and after, is subscription.quote's; whether they " +
     "get the trial is the host's, when they subscribe (subscription.start). Read-only.",
   input: forPersonInput,
@@ -153,6 +163,7 @@ export const plans = defineTool({
         showAs: showAs.describe("When to show a price as a week's worth"),
         prices: z.array(priceOut).describe("Empty: contact the business for the price"),
         ...agesOut,
+        who: whoOut,
       }),
     ),
     for: forWhom,
@@ -165,7 +176,14 @@ export const plans = defineTool({
       ctx.ops.call<ListShape>("public.list", { object: PLAN, limit: PLANS_MAX }),
       pricesByPlan(ctx, "public.list"),
     ]);
-    const ages = await agesFor(ctx, PLAN, page.items, input.personId);
+    const ids = page.items.map((p) => p.id);
+    const priceIds = ids.flatMap((of) => (prices.get(of) ?? []).map((p) => p.id));
+    const [ages, who, whoPrice, offer] = await Promise.all([
+      agesFor(ctx, PLAN, page.items, input.personId),
+      whoFor(ctx, PLAN, ids, input.personId),
+      whoFor(ctx, PRICE, priceIds, input.personId),
+      offersOn(ctx, PLAN, ids, input.personId),
+    ]);
     const now = Date.now();
     // Outside its dates a price is not shown; the host refuses it too.
     const onNow = (p: RecordShape) => {
@@ -190,9 +208,16 @@ export const plans = defineTool({
             .filter((p) => onNow(p) && (!moves(p) || byId.has(moves(p) ?? "")))
             .map((p) => {
               const next = byId.get(moves(p) ?? "");
-              return { id: p.id, ...termsOf(p), next: next ? termsOf(next) : null };
+              return {
+                id: p.id,
+                ...termsOf(p),
+                next: next ? termsOf(next) : null,
+                who: whoPrice(p.id),
+                offer: offer(p.id),
+              };
             }),
           ...ages.of(plan),
+          who: who(plan.id),
         };
       }),
       for: ages.person,
@@ -212,6 +237,7 @@ export const buyPlan = defineTool({
   input: z.object({
     planId: id,
     priceId: id,
+    code,
     email: z.string().trim().max(320).optional().describe("A guest's email address"),
     agreements: z
       .array(z.record(z.string(), z.unknown()))
@@ -240,6 +266,7 @@ export const buyPlan = defineTool({
     }>("order.start", {
       lines: [{ object: PLAN, id: input.planId, quantity: 1, priceId: input.priceId }],
       pay: "full",
+      ...(input.code === undefined ? {} : { code: input.code }),
       ...(input.email === undefined ? {} : { email: input.email }),
       ...(input.agreements === undefined ? {} : { agreements: input.agreements }),
     });
@@ -261,6 +288,39 @@ const payFirst = z.enum(["days", "full"]);
 
 const age = z.number().int().min(0).max(120);
 const agesIn = z.enum(["years", "months"]);
+
+/** Who can have a plan or a price, as the editor saves it (ADR 2300). */
+const whoTerms = {
+  whoCan: z
+    .array(z.enum(WHO_CAN))
+    .max(WHO_CAN.length)
+    .default([])
+    .describe(
+      "Who can have it, more than one: new (never a plan, a pass or a class), returning (away " +
+        "whoAway months), locals (whoPostcodes), proof (whoProofs), families, members (whoPlans). " +
+        "Empty: anyone",
+    ),
+  whoAway: z.number().int().min(1).max(WHO_AWAY_MAX).nullable().default(null),
+  whoPostcodes: z.string().trim().max(2000).nullable().default(null),
+  whoProofs: z.array(id).max(50).default([]).describe("The kinds of proof taken; empty: any"),
+  whoPlans: z.array(id).max(50).default([]).describe("On these plans; empty: any"),
+};
+const whoRead = {
+  whoCan: z.array(z.enum(WHO_CAN)),
+  whoAway: z.number().nullable(),
+  whoPostcodes: z.string().nullable(),
+  whoProofs: z.array(z.string()),
+  whoPlans: z.array(z.string()),
+};
+const whoOf = (v: Record<string, unknown>) => ({
+  whoCan: list(v.whoCan).filter((w): w is (typeof WHO_CAN)[number] =>
+    (WHO_CAN as readonly string[]).includes(w),
+  ),
+  whoAway: num(v.whoAway),
+  whoPostcodes: text(v.whoPostcodes),
+  whoProofs: list(v.whoProofs),
+  whoPlans: list(v.whoPlans),
+});
 
 /** What a plan is, beside its prices: as the editor reads it and saves it. */
 const planFields = {
@@ -305,12 +365,18 @@ const planFields = {
   agesFrom: age.nullable().default(null).describe("The youngest it is for; null: no youngest"),
   agesTo: age.nullable().default(null).describe("The oldest it is for, included; null: no oldest"),
   agesIn: agesIn.default("years").describe("What both ages are in; months for little ones"),
+  ...whoTerms,
 };
 
 const staffPrice = priceTerms.extend({
   id: z.string(),
   nextId: z.string().nullable().describe("The plan's price it moves to after its length"),
   shown: z.boolean().describe("Members see it; false: only staff"),
+  ...whoRead,
+  whoAfterId: z
+    .string()
+    .nullable()
+    .describe("The plan's price they move to once it is not theirs; null: the usual one"),
   saleFrom: z.string().nullable(),
   saleTo: z.string().nullable(),
 });
@@ -346,6 +412,7 @@ export const staffPlans = defineTool({
         agesFrom: z.number().nullable(),
         agesTo: z.number().nullable(),
         agesIn,
+        ...whoRead,
         prices: z.array(staffPrice),
       }),
     ),
@@ -390,11 +457,14 @@ export const staffPlans = defineTool({
           agesFrom: num(v.agesFrom),
           agesTo: num(v.agesTo),
           agesIn: oneOf(v.agesIn, agesIn.options, "years"),
+          ...whoOf(v),
           prices: (prices.get(plan.id) ?? []).map((p) => ({
             id: p.id,
             ...termsOf(p),
             nextId: text(p.values.next),
             shown: p.values.shown !== "hidden",
+            ...whoOf(p.values),
+            whoAfterId: text(p.values.whoAfter),
             saleFrom: text(p.values.saleFrom),
             saleTo: text(p.values.saleTo),
           })),
@@ -441,6 +511,17 @@ export const savePlan = defineTool({
             .default(null)
             .describe("The place in this list (from 0) of the price it moves to; null: none"),
           shown: z.boolean().default(true),
+          ...whoTerms,
+          whoAfter: z
+            .number()
+            .int()
+            .min(0)
+            .nullable()
+            .default(null)
+            .describe(
+              "The place in this list of the price they move to once this one is not theirs; " +
+                "null: the plan's usual one",
+            ),
         }),
       )
       .max(PRICES_MAX),
@@ -454,7 +535,23 @@ export const savePlan = defineTool({
   async handler(input, ctx) {
     const { planId, status: wanted, prices, ...fields } = input;
     // What the editor shows beside the price; the host holds the same when someone joins.
+    const nobody = (who: { whoCan: string[]; whoPostcodes: string | null }, more: object) => {
+      if (who.whoCan.includes("locals") && !who.whoPostcodes) {
+        refuse("Say which postcodes are local", { rule: "postcodes", ...more });
+      }
+    };
+    nobody(fields, { field: "whoPostcodes" });
     prices.forEach((price, at) => {
+      nobody(price, { price: at });
+      if (price.whoAfter !== null) {
+        const after = prices[price.whoAfter];
+        if (!after || price.whoAfter === at || after.whoCan.length || after.unit === "once") {
+          refuse("They move to one of the plan's prices that is for anyone and goes on", {
+            rule: "who_after",
+            price: at,
+          });
+        }
+      }
       if (price.lengthUnit !== "none" && !price.length) {
         refuse("Say how long this price lasts", { rule: "length", price: at });
       }
@@ -531,11 +628,12 @@ export const savePlan = defineTool({
       });
       savedId = made.id;
     }
-    // A price another moves to is saved before the one that moves to it.
+    // A price another moves to is saved before the one that moves to it: first those that move to
+    // none, then those for anyone, then those only for some people.
     const priceIds: string[] = prices.map(() => "");
-    const order = prices
-      .map((_, at) => at)
-      .sort((a, b) => Number(prices[a]?.next !== null) - Number(prices[b]?.next !== null));
+    const turn = (at: number) =>
+      Number((prices[at]?.whoCan.length ?? 0) > 0) * 2 + Number(prices[at]?.next !== null);
+    const order = prices.map((_, at) => at).sort((a, b) => turn(a) - turn(b));
     for (const at of order) {
       const price = prices[at];
       if (!price) continue;
@@ -552,6 +650,12 @@ export const savePlan = defineTool({
         next: price.next === null ? null : priceIds[price.next],
         position: at,
         shown: price.shown ? "shown" : "hidden",
+        whoCan: price.whoCan,
+        whoAway: price.whoAway,
+        whoPostcodes: price.whoPostcodes,
+        whoProofs: price.whoProofs,
+        whoPlans: price.whoPlans,
+        whoAfter: price.whoAfter === null ? null : priceIds[price.whoAfter],
       };
       if (price.id) {
         await ctx.ops.call("record.update", { object: PRICE, id: price.id, values: row });

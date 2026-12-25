@@ -34,6 +34,9 @@ import {
   ageFields,
   anywayFields,
   defineExtension,
+  WHO_CAN_FIELDS,
+  whoFields,
+  whoPlansField,
 } from "@composable-os/sdk";
 import { membershipsDashboards } from "./dashboards.ts";
 import { buyPlan, plans, savePlan, staffPlans } from "./plan-tools.ts";
@@ -41,6 +44,9 @@ import { buy, givePass, holdings, mine, passTypes, voidPass } from "./tools.ts";
 
 /** Who a plan or pass is for by age, which anyone deciding on one reads (ADR 2041). */
 const AGE_READS = [AGES.from, AGES.to, AGES.in];
+
+/** Who can have a plan, one of its prices or a pass (stage 170, ADR 2300). */
+const whoCanFields = () => ({ ...whoFields(), ...whoPlansField("memberships.plan") });
 
 /** Weekdays as the host's local time numbers them (ISO: 1 is Monday), for an off-peak limit. */
 const WEEKDAYS = [
@@ -252,6 +258,9 @@ export default defineExtension({
       "allowance.list",
       // Which plans and passes are for someone's age: the member's, or their child's (ADR 2041).
       "person.agesFit",
+      // Who else each is for, and the offers on it (stage 170, ADRs 2300 and 2302).
+      "person.whoFits",
+      "discount.onSale",
       "order.start",
       // The member's own id and the children staff linked to them (ADR 0540).
       "me.family",
@@ -272,6 +281,8 @@ export default defineExtension({
       place: { key: "people", order: 30 },
       // Who may hold it, by age (stage 144, ADR 2041): the member's, never the payer's.
       ages: AGES,
+      // And by who they are: new here, with proof, a local, a family (stage 170, ADR 2300).
+      whoCan: WHO_CAN_FIELDS,
       fields: {
         title: { type: "text", label: "Title", required: true },
         summary: {
@@ -314,6 +325,7 @@ export default defineExtension({
         },
         ...limits(false),
         ...ageFields(),
+        ...whoCanFields(),
         trialDays: {
           type: "number",
           label: "Free trial (days)",
@@ -413,6 +425,8 @@ export default defineExtension({
             length: "length",
             next: "next",
             shown: "shown",
+            // Where a price for some people goes once someone stops being one of them (ADR 2302).
+            after: "whoAfter",
             order: "position",
             saleWindow: { from: "saleFrom", until: "saleTo" },
           },
@@ -469,6 +483,8 @@ export default defineExtension({
       description:
         "One price of a membership plan: how much, how often it is paid, how long it lasts and " +
         "the price it moves to after. A plan can have several, for the {term:customer} to choose from.",
+      // A price of its own for some people: $98, $88 with proof.
+      whoCan: WHO_CAN_FIELDS,
       fields: {
         title: {
           type: "text",
@@ -527,6 +543,15 @@ export default defineExtension({
             { value: "shown", label: "Yes" },
             { value: "hidden", label: "No, staff only" },
           ],
+        },
+        ...whoCanFields(),
+        whoAfter: {
+          type: "relation",
+          label: "If it stops being theirs",
+          to: "memberships.price",
+          description:
+            "The price they move to when their proof ends, or they stop being who it is for; they " +
+            "are told first. Empty: the plan's usual one.",
         },
         saleFrom: { type: "datetime", label: "On sale from" },
         saleTo: { type: "datetime", label: "On sale until" },
@@ -601,6 +626,8 @@ export default defineExtension({
         },
       },
       states: { field: "status", initial: "active", moves: followMoves },
+      // Holding one is having been here, and being on its plan (stage 170, ADR 2300).
+      joined: { person: "person", live: RUNNING, until: "until", plan: "plan" },
       // A member reads their own; a parent or guardian staff linked to a child reads the child's
       // too, read only (ADR 0540): what the child has left to book with.
       customer: {
@@ -651,6 +678,8 @@ export default defineExtension({
         "intro offer, one per person.",
       place: { key: "people", order: 32 },
       ages: AGES,
+      // And by who they are: new here, with proof, a local, a family (stage 170, ADR 2300).
+      whoCan: WHO_CAN_FIELDS,
       fields: {
         title: { type: "text", label: "Title", required: true },
         summary: { type: "text", label: "What it gives, in a line" },
@@ -674,6 +703,7 @@ export default defineExtension({
         },
         ...limits(false),
         ...ageFields(),
+        ...whoCanFields(),
         onePerPerson: {
           type: "boolean",
           label: "Intro offer: one per person",
@@ -781,6 +811,8 @@ export default defineExtension({
           { from: "active", to: "void", by: ["host"], tools: ["voidPass"], final: true },
         ],
       },
+      // So is a pass, but one refunded or given in error (stage 170, ADR 2300).
+      joined: { person: "person", states: ["active"], live: ["active"], until: "until" },
       // The pass type's ages (stage 144, ADR 2041), today, for a pass staff give by hand; a bought
       // one was asked when its order started.
       agesOf: { person: "person", of: "passtype", enter: ["active"], anyway: "anywayRules" },

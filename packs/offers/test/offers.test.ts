@@ -63,13 +63,23 @@ describe("the Offers pack (test host)", () => {
       totalUses: "totalUses",
       perPerson: "perPerson",
       minSpend: "minSpend",
+      payments: "payments",
+      steps: { second: "second", third: "third", later: "later" },
+      gift: "gift",
+      giftRecord: "giftPass",
+      records: ["plans"],
     });
+    // Who can have it is the host's rule (ADR 2300); the plans come with Memberships (ADR 1130).
+    expect(discount?.whoCan).toMatchObject({ who: "whoCan", plans: "whoPlans" });
+    expect(host.manifest.parts?.memberships?.needs).toEqual(["memberships"]);
     // Made a draft; every move is the host's through a person's tool (ADR 0693).
     expect(discount?.states?.initial).toBe("draft");
     expect(discount?.states?.create).toBeUndefined();
     for (const move of discount?.states?.moves ?? []) {
       expect(move.by).toEqual(["host"]);
-      expect(move.tools?.length).toBe(1);
+      expect(move.tools).toEqual(
+        move.to === "active" ? ["activateDiscount", "saveOffer"] : [expect.any(String)],
+      );
     }
     // The codes' terms are the pack's tools' only: nobody types a code or its uses on the page.
     for (const field of ["word", "uses", "discount", "batch", "label"]) {
@@ -98,6 +108,7 @@ describe("the Offers pack (test host)", () => {
       "pauseDiscount",
       "endDiscount",
       "changeDiscount",
+      "saveOffer",
       "voidBatch",
     ]) {
       expect(tools[name]?.personApproves, name).toBe(true);
@@ -386,30 +397,26 @@ describe("the Offers pack (test host)", () => {
   });
 
   it("lists discounts and code batches from the host's records of their uses", async () => {
-    const { host, queries } = hostWith({}, (input) =>
-      String(input.sql).includes("rec_x_offers_code")
+    const members = {
+      id: "dis_1",
+      name: "Members",
+      state: "active",
+      kind: "price",
+      amount: 15,
+      automatic: true,
+      who: "members",
+      appliesTo: ["bookings.booking"],
+    };
+    const { host, queries } = hostWith({ [DISCOUNT]: [members] }, ({ sql }) =>
+      String(sql).includes("rec_x_offers_code")
         ? {
             rows: [
               { batch: "A", made: 50, working: 49, used: 3, uses: 1, made_by: "Ada", made_at: "x" },
             ],
           }
-        : {
-            rows: [
-              {
-                id: "dis_1",
-                name: "Members",
-                state: "active",
-                kind: "price",
-                amount: 15,
-                automatic: 1,
-                who: "members",
-                applies_to: '["bookings.booking"]',
-                used: 4,
-                held: 1,
-                given: 2000,
-              },
-            ],
-          },
+        : String(sql).includes("rec_order o")
+          ? { rows: [{ id: "dis_1", paid: 91000 }] }
+          : { rows: [{ id: "dis_1", used: 4, held: 1, given: 2000 }] },
     );
     const list = await host.runTool<{ discounts: Record<string, unknown>[] }>("discounts", {
       state: "active",
@@ -421,8 +428,8 @@ describe("the Offers pack (test host)", () => {
       used: 4,
       held: 1,
       given: 2000,
+      paidAfter: 91000,
     });
-    expect(queries[0]?.params).toEqual(["active"]);
     const batches = await host.runTool<{ batches: Record<string, unknown>[] }>("codeBatches", {
       discountId: "dis_1",
     });
@@ -430,7 +437,56 @@ describe("the Offers pack (test host)", () => {
       { batch: "A", made: 50, working: 49, used: 3, usesPerCode: 1, madeBy: "Ada", madeAt: "x" },
     ]);
     // Never the codes: the query reads no word.
-    expect(String(queries[1]?.sql)).not.toMatch(/\bword\b/);
+    expect(String(queries.at(-1)?.sql)).not.toMatch(/\bword\b/);
+  });
+
+  it("saves a whole offer, on sale or as a draft", async () => {
+    const { host } = hostWith();
+    const offer = {
+      name: "First two for new people",
+      kind: "percent",
+      percent: 50,
+      payments: 2,
+      appliesTo: ["memberships.plan"],
+      whoCan: ["new"],
+      perPerson: 1,
+    };
+    const draft = await host.runTool<Record<string, unknown>>("saveOffer", offer);
+    expect(draft).toMatchObject({ state: "draft", automatic: true, payments: 2, whoCan: ["new"] });
+    // Without Memberships' part there is no plans field to write.
+    const made = host.calls.find((c) => c.operation === "record.create");
+    expect(made?.input).not.toHaveProperty("values.plans");
+
+    const live = await host.runTool<Record<string, unknown>>("saveOffer", {
+      ...offer,
+      offerId: draft.id,
+      payments: undefined,
+      live: true,
+    });
+    // A term left out is emptied.
+    expect(live).toMatchObject({ id: draft.id, state: "active", payments: null });
+  });
+
+  it("does not put an offer on sale that nobody could have", async () => {
+    const { host } = hostWith();
+    const plans = { appliesTo: ["memberships.plan"], live: true };
+    for (const [offer, field] of [
+      [{ kind: "free" }, "gift"],
+      [{ kind: "percent" }, "percent"],
+      [{ kind: "percent", percent: 100 }, "payments"],
+      [{ kind: "percent", percent: 10, whoCan: ["locals"] }, "whoPostcodes"],
+      [{ kind: "percent", second: 20, appliesTo: ["shop.variant"] }, "appliesTo"],
+    ] as const) {
+      await expect(
+        host.runTool("saveOffer", { name: "Offer", ...plans, ...offer }),
+        field,
+      ).rejects.toMatchObject({ details: { field, reason: "never_applies" } });
+    }
+    expect(host.calls.some((c) => c.operation === "record.create")).toBe(false);
+    // A family's percentages are enough by themselves.
+    await expect(
+      host.runTool("saveOffer", { name: "Family", kind: "percent", second: 20, ...plans }),
+    ).resolves.toMatchObject({ state: "active", second: 20 });
   });
 
   it("declares its dashboard over the rec_* views only", () => {

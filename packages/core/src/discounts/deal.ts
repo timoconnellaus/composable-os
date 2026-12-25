@@ -815,6 +815,25 @@ export async function workOutDeal(
   return outcome;
 }
 
+/** Money off and a gift are compared by what they are worth to the buyer. */
+const worth = (deal: Deal) => deal.gift?.worth ?? deal.amount;
+
+export type Gathered = Awaited<ReturnType<typeof gather>>;
+
+/** The best of the offers that apply by themselves to these lines. */
+export async function bestByItself(
+  db: Kysely<CoreDatabase>,
+  { automatic, weighing }: Pick<Gathered, "automatic" | "weighing">,
+  lines: readonly DealLine[],
+): Promise<Deal | null> {
+  let best: Deal | null = null;
+  for (const record of automatic) {
+    const weighed = await weigh(db, record, "automatic", null, lines, weighing);
+    if (weighed.ok && (!best || worth(weighed.deal) > worth(best))) best = weighed.deal;
+  }
+  return best;
+}
+
 async function dealFor(
   db: Kysely<CoreDatabase>,
   lines: readonly DealLine[],
@@ -831,16 +850,10 @@ async function dealFor(
         code === undefined ? { given: false } : { given: true, valid: false, reason: "unknown" },
     };
   }
-  const { automatic, matches, weighing } = await gather(db, buyer, code, now, currency, options);
-
-  let best: Deal | null = null;
-  // Money off and a gift are compared by what they are worth to the buyer.
-  const worth = (deal: Deal) => deal.gift?.worth ?? deal.amount;
+  const offers = await gather(db, buyer, code, now, currency, options);
+  const { matches, weighing } = offers;
+  const best = await bestByItself(db, offers, lines);
   const better = (deal: Deal) => !best || worth(deal) > worth(best);
-  for (const record of automatic) {
-    const weighed = await weigh(db, record, "automatic", null, lines, weighing);
-    if (weighed.ok && better(weighed.deal)) best = weighed.deal;
-  }
   if (code === undefined) return { deal: best, code: { given: false } };
 
   // The code: the best of what it names (one word may name a discount and a code record).

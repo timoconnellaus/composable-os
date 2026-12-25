@@ -2,7 +2,7 @@
 // answers it.
 import { z } from "zod";
 import { OpsCallError } from "./runtime.ts";
-import { WHO_NEEDS, WHO_RULE } from "./who-can.ts";
+import { WHO_NEEDS, WHO_RULE } from "./who-words.ts";
 
 /** What a tool answers beside a "who can have it" refusal, for a screen to act on. */
 export const whoRefusal = z

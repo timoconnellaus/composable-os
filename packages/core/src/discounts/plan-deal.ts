@@ -29,6 +29,7 @@ import {
   discountObjects,
   discountTitle,
   type FamilySteps,
+  type Gathered,
   gather,
   giftOf,
   mayHave,
@@ -211,6 +212,31 @@ async function weighPlan(
 export const takesOffers = (price: PlanPrice, onlyForSome: boolean): boolean =>
   price.every !== null && price.amount > 0 && !price.next && !onlyForSome;
 
+const betterThan = (deal: PlanDeal, best: PlanDeal | null): boolean =>
+  !best ||
+  deal.saves > best.saves ||
+  // The same saving: the one that goes on, then the one that spends no code.
+  (deal.saves === best.saves && deal.payments === null && best.payments !== null);
+
+/** The best of the offers that apply by themselves to a plan's price (`takesOffers`). */
+export async function bestOnPlan(
+  db: Kysely<CoreDatabase>,
+  { automatic, weighing }: Pick<Gathered, "automatic" | "weighing">,
+  plan: { object: string; id: string },
+  price: PlanPrice,
+  options: { standing?: boolean | undefined; only?: string | undefined } = {},
+): Promise<PlanDeal | null> {
+  let best: PlanDeal | null = null;
+  for (const record of automatic) {
+    if (options.only && record.id !== options.only) continue;
+    const weighed = await weighPlan(db, record, "automatic", null, plan, price, weighing);
+    if (!weighed.ok || (options.standing && (weighed.deal.payments !== null || weighed.deal.gift)))
+      continue;
+    if (betterThan(weighed.deal, best)) best = weighed.deal;
+  }
+  return best;
+}
+
 /**
  * The one offer on a plan's price for this buyer now: the automatic ones and the code given, the
  * one that saves most over the first year. Reads only. `standing`: only offers on every payment
@@ -263,22 +289,11 @@ async function planDealFor(
   if (!takesOffers(price, options.onlyForSome === true)) {
     return { deal: null, code: none("nothing_here") };
   }
-  const { automatic, matches, weighing } = await gather(db, buyer, code, now, currency, {
+  const offers = await gather(db, buyer, code, now, currency, {
     excludeSubscriptions: options.ownSubscriptions ?? [],
   });
-  let best: PlanDeal | null = null;
-  const better = (deal: PlanDeal) =>
-    !best ||
-    deal.saves > best.saves ||
-    // The same saving: the one that goes on, then the one that spends no code.
-    (deal.saves === best.saves && deal.payments === null && best.payments !== null);
-  for (const record of automatic) {
-    if (options.only && record.id !== options.only) continue;
-    const weighed = await weighPlan(db, record, "automatic", null, plan, price, weighing);
-    if (!weighed.ok || (options.standing && (weighed.deal.payments !== null || weighed.deal.gift)))
-      continue;
-    if (better(weighed.deal)) best = weighed.deal;
-  }
+  const { matches, weighing } = offers;
+  const best = await bestOnPlan(db, offers, plan, price, options);
   if (code === undefined) return { deal: best, code: { given: false } };
   let codeDeal: PlanDeal | null = null;
   let refusal: CodeRefusal = "unknown";
@@ -289,6 +304,6 @@ async function planDealFor(
     } else if (refusal === "unknown") refusal = weighed.reason;
   }
   if (!codeDeal) return { deal: best, code: none(refusal) };
-  const applied = better(codeDeal);
+  const applied = betterThan(codeDeal, best);
   return { deal: applied ? codeDeal : best, code: { given: true, valid: true, applied } };
 }
