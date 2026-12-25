@@ -91,10 +91,11 @@ function TodayClasses({
 const ON_LIST = new Set(["booked", "attended", "no_show"]);
 
 /** What a row says of a booking beside the name: came, did not come; nothing while booked. */
-function stateWords(state: string | null): string {
+function stateWords({ state, online }: { state: string | null; online: boolean }): string {
   if (state === "attended") return "Came";
   if (state === "no_show") return "Did not come";
-  return "";
+  // They are not in the room: nobody waits for them there (stage 154).
+  return online ? t("gym.classes.joiningOnline") : "";
 }
 
 /** The view's props from the host's list: the check-in on the class's own day, else the list. */
@@ -127,7 +128,7 @@ export function classListProps(
         workRows: booked.map((b, i) => ({
           id: b.id,
           title: name(b),
-          fact1: stateWords(b.state),
+          fact1: stateWords(b),
           divider: i > 0,
           onHold: b.onHold === true,
         })),
@@ -153,8 +154,7 @@ export function classListProps(
       id: b.id,
       name: name(b),
       // When they were ticked, in the class's zone.
-      line:
-        b.state === "attended" && b.markedAt ? formatClock(b.markedAt, zone) : stateWords(b.state),
+      line: b.state === "attended" && b.markedAt ? formatClock(b.markedAt, zone) : stateWords(b),
       checked: b.state === "attended",
       onHold: b.onHold === true,
       checkboxCheckbox: {

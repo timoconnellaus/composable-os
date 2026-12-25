@@ -487,6 +487,7 @@ describe("the product check (stage 81 step 2)", () => {
       ...[
         "bookings.classtype",
         "bookings.stream",
+        "bookings.label",
         "bookings.room",
         "bookings.staffmember",
         "bookings.closure",

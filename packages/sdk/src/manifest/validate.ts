@@ -27,6 +27,7 @@ import { checkDocumentRules } from "../document-rules.ts";
 import type { FieldTypeName } from "../field-types.ts";
 import { checkFileFields } from "../file-fields.ts";
 import { checkFormula, type FormulaFieldRef } from "../formula/compile.ts";
+import { checkObjectGives } from "../gives.ts";
 import { checkObjectIntake } from "../intake.ts";
 import { journeySignalIssues } from "../journey-signals.ts";
 import { checkObjectKeepsHours } from "../keeps-hours.ts";
@@ -634,6 +635,7 @@ function validateWhole(
     checkObjectKeepsHours(m, name, object, contract);
     checkObjectLocated(m, name, object, contract);
     checkObjectCalendarEntry(m, name, object, contract);
+    checkObjectGives(m, name, object, contract);
     checkObjectIntake(m, name, object, contract);
     checkObjectChecklists(m, name, object, contract);
     object.requireOneOf?.forEach((group, i) => {
@@ -752,13 +754,48 @@ function validateWhole(
     const list = Array.isArray(declared);
     whenConditions(declared).forEach((when, i) => {
       const at = list ? `${path}.when.${i}` : `${path}.when`;
+      if (when.visitorsOnly !== undefined && key !== "public") {
+        contract(`${at}.visitorsOnly`, "visitorsOnly is the public's: signedIn has no visitors");
+      }
+      if (when.setting !== undefined) {
+        // A setting of this extension, picked from its options (ADR 2140).
+        const setting = Object.hasOwn(m.settings ?? {}, when.setting)
+          ? m.settings?.[when.setting]
+          : undefined;
+        if (when.via !== undefined || when.field !== undefined || when.is !== undefined) {
+          contract(at, `${key}.when.setting stands with its values (in) alone`);
+        }
+        if (setting?.type !== "select" || !when.in) {
+          contract(`${at}.setting`, `${key}.when.setting must name a select setting, with in`);
+          return;
+        }
+        const values = new Set(
+          (setting.options ?? []).map((o) => (typeof o === "string" ? o : o.value)),
+        );
+        for (const value of when.in) {
+          if (!values.has(value)) {
+            contract(`${at}.in`, `"${value}" is not an option of the setting ${when.setting}`);
+          }
+        }
+        return;
+      }
       let target = object;
       let targetName = name;
       if (when.is !== undefined) {
-        // A tick box of the record itself: ticked, or not (empty included).
-        const box = when.field === undefined ? undefined : object.fields[when.field];
-        if (when.via !== undefined || when.in !== undefined || box?.type !== "boolean") {
-          contract(at, `${key}.when.is names a boolean field of ${name}, with no via and no in`);
+        // A tick box of the record itself, or (ADR 2140) of the one a relation points to:
+        // ticked, or not (empty included).
+        const via = when.via === undefined ? undefined : object.fields[when.via];
+        const local =
+          via?.type === "relation" && !via.many && via.to?.startsWith(`${m.id}.`)
+            ? via.to.slice(m.id.length + 1)
+            : null;
+        const on = when.via === undefined ? object : local ? m.objects[local] : undefined;
+        const box = when.field === undefined ? undefined : on?.fields[when.field];
+        if (when.in !== undefined || box?.type !== "boolean") {
+          contract(
+            at,
+            `${key}.when.is names a boolean field of ${name}, or of the record via points to, with no in`,
+          );
         }
         return;
       }

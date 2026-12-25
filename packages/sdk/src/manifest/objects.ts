@@ -15,6 +15,7 @@ import { capacityManifestSchema, claimsManifestSchema } from "../capacity.ts";
 import { checklistsManifestSchema } from "../checklists.ts";
 import { STAGE_TYPES } from "../contract.ts";
 import { discountManifestSchema } from "../discount.ts";
+import { givesManifestSchema } from "../gives.ts";
 import { intakeManifestSchema } from "../intake.ts";
 import { keepsHoursManifestSchema } from "../keeps-hours.ts";
 import { limitsManifestSchema } from "../limits.ts";
@@ -43,6 +44,8 @@ const readConditionSchema = z
     field: z.string().max(40).optional(),
     in: z.array(z.string().max(100)).min(1).max(20).optional(),
     is: z.boolean().optional(),
+    setting: z.string().max(64).optional(),
+    visitorsOnly: z.literal(true).optional(),
   })
   .strict();
 
@@ -207,6 +210,7 @@ export const objectManifestSchema = z.object({
   located: locatedManifestSchema.optional(),
   agree: agreeManifestSchema.optional(),
   calendarEntry: calendarEntryManifestSchema.optional(),
+  gives: givesManifestSchema.optional(),
   intake: intakeManifestSchema.optional(),
   checklists: checklistsManifestSchema.optional(),
   /** The roles parties can have on its records (stage 89 step 5, ADR 1141). */

@@ -138,3 +138,9 @@ A condition may be `{ field, is }`: a boolean field of the record and the value 
 no `via` and no `in`. `is: false` holds for a record whose box is unticked or was never set;
 `is: true` only for a ticked one. Bookings' class type is public while it is not booked by staff
 only. See [ADR 1350](1350-streams-group-classes.md).
+
+## Amendment, 2026-12-25 (stage 154, ADR 2140)
+A condition may also test a select setting of the pack (`setting` with `in`), a tick box on the record
+`via` points to (`is` with `via`), and may bind only people who are not signed in (`visitorsOnly`).
+See [ADR 2140](2140-what-the-public-reads-can-follow-a-setting.md). A list of conditions still holds
+only when all of them do.

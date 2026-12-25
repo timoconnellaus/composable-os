@@ -239,6 +239,7 @@ export function planFromState(
       ...(object.located ? { located: object.located } : {}),
       ...(object.agree?.length ? { agree: object.agree } : {}),
       ...(object.calendarEntry ? { calendarEntry: object.calendarEntry } : {}),
+      ...(object.gives ? { gives: object.gives } : {}),
       ...(object.intake ? { intake: object.intake } : {}),
       ...(object.checklists ? { checklists: object.checklists } : {}),
       ...(object.owner ? { owner: object.owner } : {}),

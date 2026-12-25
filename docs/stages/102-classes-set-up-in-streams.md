@@ -264,6 +264,12 @@ on the public timetable under its own title, with no stream.
 **Next, in the order the click-through gives.** The list under "Not built" above: the filter by
 coach, dragging on a phone, the plan's bars and its link to the calendar, Undo after adding.
 
+## Changed since
+
+- **2026-12-25, stage 154** ([spec](154-a-timetable-members-can-read.md)). The panel that adds a class
+  offers "One day" beside "Every week". A class and each date of it have labels, an online link and a
+  note. Cancelling a class and closing the gym also ask what members read.
+
 ## Status
 
 Built on the owner's instruction of 2026-12-22, on branch `timoconnellaus/class-setup-build`; not

@@ -32,7 +32,8 @@ import {
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
+import { SelectItem } from "../ui-select/select.tsx";
+import { SettingChoice, SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
 import { RulePick } from "./rule-choice.tsx";
 import {
   BeforePick,
@@ -382,6 +383,87 @@ function OnTheDay({ values, save }: SectionProps) {
   );
 }
 
+/** A choice of words inside a sentence, for a setting that holds one of a few. */
+function WordPick({
+  label,
+  value,
+  choices,
+  onPick,
+}: {
+  label: string;
+  value: string;
+  choices: readonly { value: string; label: string }[];
+  onPick: (value: string) => void;
+}) {
+  return (
+    <SettingChoice aria-label={label} value={value} onValueChange={onPick}>
+      {choices.map((choice) => (
+        <SelectItem key={choice.value} value={choice.value}>
+          {choice.label}
+        </SelectItem>
+      ))}
+    </SettingChoice>
+  );
+}
+
+/** What the timetable shows, and to whom (stage 154). */
+function TimetableShows({ values, save }: SectionProps) {
+  const opens = numberOf(values.onlineOpensMinutes) ?? 0;
+  return (
+    <Section label={t("gym.classSettings.section.timetable")}>
+      <SettingLine>
+        <span>{t("gym.classSettings.timetable.for")}</span>
+        <WordPick
+          label={t("gym.classSettings.timetable.for")}
+          value={textOf(values.timetableFor) || "everyone"}
+          choices={[
+            { value: "everyone", label: t("gym.classSettings.timetable.everyone") },
+            { value: "members", label: t("gym.classSettings.timetable.members") },
+          ]}
+          onPick={(value) => save({ timetableFor: value })}
+        />
+      </SettingLine>
+      <SettingLine>
+        <span>{t("gym.classSettings.timetable.places")}</span>
+        <WordPick
+          label={t("gym.classSettings.timetable.places")}
+          value={textOf(values.placesLeft) || "exact"}
+          choices={[
+            { value: "exact", label: t("gym.classSettings.timetable.always") },
+            { value: "low", label: t("gym.classSettings.timetable.nearlyFull") },
+            { value: "availability", label: t("gym.classSettings.timetable.never") },
+          ]}
+          onPick={(value) => save({ placesLeft: value })}
+        />
+      </SettingLine>
+      <SettingLine>
+        <span>{t("gym.classSettings.timetable.link")}</span>
+        <BeforePick
+          label={t("gym.classSettings.timetable.link")}
+          title={t("gym.classSettings.timetable.linkTitle")}
+          start={t("gym.classSettings.whenStarts")}
+          usual={[5, 10, 15, 30, 60]}
+          most={1440}
+          rule={{ value: opens, onPick: (value) => save({ onlineOpensMinutes: value }) }}
+        />
+        {beforeWord(opens)}
+      </SettingLine>
+      <SettingLine>
+        <span>{t("gym.classSettings.timetable.standIn")}</span>
+        <WordPick
+          label={t("gym.classSettings.timetable.standIn")}
+          value={values.tellCoachChange === true ? "yes" : "no"}
+          choices={[
+            { value: "yes", label: t("gym.classSettings.timetable.told") },
+            { value: "no", label: t("gym.classSettings.timetable.notTold") },
+          ]}
+          onPick={(value) => save({ tellCoachChange: value === "yes" })}
+        />
+      </SettingLine>
+    </Section>
+  );
+}
+
 function OneClass({ values, save, currency }: SectionProps) {
   const held = numberOf(values.dropInHoldPercent) ?? 0;
   return (
@@ -553,6 +635,7 @@ export const SECTIONS: readonly { key: string; Section: ComponentType<SectionPro
   { key: "cancelling", Section: Cancelling },
   { key: "waitlist", Section: Waitlist },
   { key: "onTheDay", Section: OnTheDay },
+  { key: "timetable", Section: TimetableShows },
   { key: "oneClass", Section: OneClass },
   { key: "oneToOnes", Section: OneToOnes },
   { key: "emails", Section: Emails },

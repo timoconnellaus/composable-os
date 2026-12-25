@@ -598,6 +598,11 @@
       "risk": "read"
     },
     {
+      "name": "my.given",
+      "audiences": ["customer"],
+      "risk": "read"
+    },
+    {
       "name": "my.list",
       "audiences": ["customer"],
       "risk": "read"
@@ -1020,6 +1025,12 @@
     },
     {
       "name": "x.bookings.family",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.joinLink",
       "audiences": ["customer"],
       "risk": "read",
       "pack": "bookings"
