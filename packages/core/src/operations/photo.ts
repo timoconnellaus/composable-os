@@ -295,7 +295,7 @@ async function prepare(bytes: Uint8Array, as: MemberFileUse): Promise<Prepared> 
   try {
     made = await maker.make(whole, type, { square: as === "profile" });
   } catch {
-    throw new OperationError("internal", "Your photo wasn't added. Try again in a moment.", {
+    throw new OperationError("timeout", "Your photo wasn't added. Try again in a moment.", {
       reason: "busy",
       httpStatus: 503,
     });
@@ -402,14 +402,15 @@ export const photoUpload = defineOperation({
         try {
           await store.put(key, main, prepared.type);
           if (small) await store.put(small.key, small.bytes, "image/jpeg");
-        } catch (error) {
+        } catch {
           await ctx.db
             .deleteFrom("core_member_file")
             .where("id", "=", id)
             .execute()
             .catch(() => {});
-          throw new OperationError("internal", "Your photo wasn't added. Try again in a moment.", {
-            cause: error instanceof Error ? error.name : "error",
+          throw new OperationError("timeout", "Your photo wasn't added. Try again in a moment.", {
+            reason: "not_stored",
+            httpStatus: 503,
           });
         }
       }

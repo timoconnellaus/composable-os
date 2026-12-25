@@ -756,6 +756,7 @@ const REFUSALS: Refusal[] = [
     rules: ["core_member_file_day_full"],
     refuse: () =>
       new ValidationError("You've added 30 photos today. You can add more tomorrow.", {
+        rule: "member_file",
         reason: "day_full",
       }),
   },
@@ -763,6 +764,7 @@ const REFUSALS: Refusal[] = [
     rules: ["core_member_file_person_full"],
     refuse: () =>
       new ValidationError("Your photos are using all their space. Delete some to add more.", {
+        rule: "member_file",
         reason: "person_full",
       }),
   },

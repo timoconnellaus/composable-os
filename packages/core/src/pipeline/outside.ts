@@ -295,6 +295,19 @@ function outsideError(error: unknown): OperationError {
   ) {
     return typed;
   }
+  // A member's own day or space for photos, used up by another of their uploads at the same moment
+  // (migration 2300, ADR 2100): told so, as the check before it would have. The business's own
+  // storage full: only that none can be added now.
+  const reason = (typed.details as { reason?: unknown })?.reason;
+  if (
+    typed.code === "invalid_input" &&
+    (typed.details as { rule?: unknown })?.rule === "member_file"
+  ) {
+    return typed;
+  }
+  if (typed.code === "invalid_input" && reason === "storage_full") {
+    return new ValidationError("Photos can't be added right now. Let the staff know.", { reason });
+  }
   // A desk claim that lost a race (ADR 0649): the tablet is told so, and nothing more.
   if (
     typed.code === "conflict" &&

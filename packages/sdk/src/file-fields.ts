@@ -138,13 +138,17 @@ function checkMembersField(
   if (field.agentReads !== undefined) {
     problem("agentReads", "No AI reads a member's file: it takes no agentReads");
   }
-  if (!object.customer?.read.includes(name)) {
-    problem(
-      "members",
-      `A member's file is on an object that declares a customer, who reads the field: name "${name}" in customer.read`,
-    );
+  if (object.public?.read.includes(name)) {
+    problem("members", "A member's file has no public address: public.read may not name it");
   }
   if (field.members === "shared") {
+    const readers = [object.customer, object.signedIn, object.customerVia];
+    if (!readers.some((declared) => declared?.read.includes(name))) {
+      problem(
+        "members",
+        `A shared file is on an object customers read, and its field with it: name "${name}" in customer.read, signedIn.read or customerVia.read`,
+      );
+    }
     if (field.readers !== undefined) {
       problem(
         "readers",
@@ -152,6 +156,17 @@ function checkMembersField(
       );
     }
     return;
+  }
+  if (!object.customer?.read.includes(name)) {
+    problem(
+      "members",
+      `A private file is on an object that declares a customer, whose file it is: name "${name}" in customer.read`,
+    );
+  }
+  for (const key of ["signedIn", "customerVia"] as const) {
+    if (object[key]?.read.includes(name)) {
+      problem("members", `A private file is its person's alone: ${key}.read may not name it`);
+    }
   }
   if (!field.readers || !(m.restricted ?? []).includes(field.readers)) {
     problem(

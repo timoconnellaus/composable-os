@@ -1127,6 +1127,9 @@ importers:
       '@composable-os/pack-ticketing':
         specifier: workspace:*
         version: link:../../packs/ticketing
+      '@composable-os/pictures':
+        specifier: workspace:*
+        version: link:../pictures
       typescript:
         specifier: 6.0.3
         version: 6.0.3
