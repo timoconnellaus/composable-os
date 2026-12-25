@@ -279,7 +279,13 @@ export const gym = defineProduct({
         places: ["timetable", "bookings", "appointments", "weeklyClasses", "equipment"],
         settingsLabel: "Class settings",
       },
-      { key: "programs", label: "Programs", icon: "dumbbell", places: ["programs"] },
+      {
+        key: "programs",
+        label: "Programs",
+        icon: "dumbbell",
+        places: ["programs"],
+        settingsLabel: "Program settings",
+      },
       {
         key: "members",
         label: "Members",
@@ -317,6 +323,7 @@ export const gym = defineProduct({
           "bookings.service",
         ],
       },
+      programs: { packs: ["programs"] },
       members: { packs: ["memberships"], lists: ["memberships.plan", "memberships.passtype"] },
       online: { lists: ["courses.plan", "courses.theme", "courses.progress"] },
       events: { packs: ["ticketing"], lists: ["ticketing.tickettype"] },

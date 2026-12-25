@@ -50,7 +50,8 @@ the reading. What a member keeps to do again, and their goal, are theirs alone.
 
 ## Not here
 
-Challenges that count workouts, tests and scans, and a coach changing a member's own workout.
+Recording on the website (it shows own workouts in History, Progress and the coach's view), made-up
+own workouts in the demo gym (staff cannot make one, ADR 2030), challenges that count workouts, tests and scans, and a coach changing a member's own workout.
 
 ## Acceptance criteria
 
@@ -74,7 +75,7 @@ pack's.
 1. Private records, and a pack's settings in a customer's call (the host)
 2. The pack's fields, objects, settings and tools
 3. The phone's screens
-4. The web's screens, the coach's view, demo data and docs
+4. The web's history, progress and coach's view, and the docs
 
 ## Status
 
@@ -84,4 +85,4 @@ pack's.
 
 - **Step 3** — in progress — branch `claude/project-thread-5sr9qc` — The phone's screens
 
-- **Step 4** — in progress — branch `claude/project-thread-5sr9qc` — The web's screens, the coach's view, demo data and docs
+- **Step 4** — in progress — branch `claude/project-thread-5sr9qc` — The web's history, progress and coach's view, and the docs

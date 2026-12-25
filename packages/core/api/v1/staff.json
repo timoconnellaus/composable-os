@@ -151197,6 +151197,16 @@
                     "null"
                   ]
                 },
+                "own": {
+                  "type": "boolean",
+                  "description": "The person's own workout: no program and no coach set it"
+                },
+                "ownKey": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "plan": {
                   "anyOf": [
                     {
@@ -152876,6 +152886,13 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "metres": {
+                      "description": "A set of a workout of their own",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -152962,6 +152979,13 @@
               },
               "seconds": {
                 "description": "Longest time in one set",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "metres": {
+                "description": "Furthest in one set, when one had a distance",
                 "type": [
                   "number",
                   "null"
@@ -154238,6 +154262,13 @@
                   "number",
                   "null"
                 ]
+              },
+              "metres": {
+                "description": "A set of a workout of their own",
+                "type": [
+                  "number",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -154559,6 +154590,13 @@
                 ]
               },
               "load": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "metres": {
+                "description": "A set of a workout of their own",
                 "type": [
                   "number",
                   "null"
@@ -158968,7 +159006,7 @@
     },
     {
       "name": "x.programs.progress",
-      "description": "A person's training at a glance: for each exercise they logged, how many sets, the first and last date, and their bests; for each of their assignments, sessions planned, done and skipped; and `tally`, the sessions they trained this week (Monday to Sunday, in the business's time zone), the weeks in a row they trained, and their sessions in all. A session counts on the date its sets carry: a planned session's own date, a weekly class's day. Optionally only one assignment (the tally is always all their training). A member reads their own; staff name the person. Worked out over at most 2,000 sets (`capped`). Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "A person's training at a glance: for each exercise they logged, how many sets, the first and last date, and their bests; for each of their assignments, sessions planned, done and skipped; the workouts of their own they finished; and `tally`, the sessions they trained this week (Monday to Sunday, in the business's time zone), the weeks in a row they trained, and their sessions in all. A session counts on the date its sets carry: a planned session's own date, a weekly class's day. Optionally only one assignment (the tally is always all their training). A member reads their own; staff name the person. Worked out over at most 2,000 sets (`capped`). Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -159046,6 +159084,13 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "metres": {
+                      "description": "Furthest in one set, when one had a distance",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -159104,6 +159149,10 @@
               ],
               "additionalProperties": false
             }
+          },
+          "own": {
+            "type": "number",
+            "description": "Workouts of their own they finished"
           },
           "tally": {
             "type": "object",
@@ -159380,6 +159429,16 @@
                   "null"
                 ]
               },
+              "own": {
+                "type": "boolean",
+                "description": "The person's own workout: no program and no coach set it"
+              },
+              "ownKey": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "plan": {
                 "anyOf": [
                   {
@@ -159562,6 +159621,16 @@
                 ]
               },
               "state": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "own": {
+                "type": "boolean",
+                "description": "The person's own workout: no program and no coach set it"
+              },
+              "ownKey": {
                 "type": [
                   "string",
                   "null"
@@ -159791,6 +159860,13 @@
                       ]
                     },
                     "load": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "metres": {
+                      "description": "A set of a workout of their own",
                       "type": [
                         "number",
                         "null"
@@ -160168,7 +160244,7 @@
     },
     {
       "name": "x.programs.today",
-      "description": "A person's own sessions on a date (default today, the gym's day); for an online program, done in order on any day, its next session not yet done and any done that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "A person's own sessions on a date (default today, the gym's day); for an online program, done in order on any day, its next session not yet done and any done that day. A workout of their own is not here (ownTraining). Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -160282,6 +160358,16 @@
                   ]
                 },
                 "state": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "own": {
+                  "type": "boolean",
+                  "description": "The person's own workout: no program and no coach set it"
+                },
+                "ownKey": {
                   "type": [
                     "string",
                     "null"

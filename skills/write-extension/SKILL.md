@@ -613,6 +613,19 @@ extension declares it; it never implements it. Each behaviour the platform has i
   customer's write sets (through your tool) must point at a record they can see: the host
   refuses another customer's as not found, so never check it in a tool. See Programs:
   `objects.session`, `objects.exercise`.
+- **`customer.private`** on an object: records only their customer and the staff who look after that
+  customer now read (ADR 2030; a workout a member recorded themselves), `private: true` for every
+  record, `{ field, in }` for those whose select field holds one of the values, or `"alone"` for
+  every record and not even those staff. Who looks after them is your own `team` declarations. To
+  all other staff, an admin included, such a record does not exist: the host keeps it out of the
+  view, so no list, search, dashboard, `query.sql`, export, automation or history has it, and
+  `record.create` cannot make one. Its customer makes and changes it through your tool; put `field`
+  in `createOnly`, since it never changes after. List in a tool's `redact` the inputs that carry its
+  words, and in `customerFields` the read-only fields it sets. A staff tool of yours reads one with
+  `record.list` and `record.get` as the account that called it. Never beside `public`,
+  `publishable`, `guardians` or a behaviour the host runs for everyone (stock, claims): the check
+  names it. Records of the object that aren't private stay as they were. See Programs:
+  `objects.session`, `objects.log`, `objects.exercise`, `objects.goal`.
 - **`customerVia`** on an object: what a customer reads of a record one of their own records
   points to (ADR 0439), `customerVia: { from: "<id>.<object>", field, read: [fields] }`. `from` is
   another of your objects that declares a `customer` (a ticket), `field` its relation to this one
