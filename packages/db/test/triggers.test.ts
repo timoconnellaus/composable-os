@@ -42,12 +42,14 @@ const REPLACED: Record<string, string> = {
  * rule code, listed here so that nothing else slips in. Migration 1960 (stage 105): a stock
  * level kept by the ledger, and refused to anything else. Migration 2240 (stage 144): a date of
  * birth or the signing age moves the agreements revision, and nobody agrees for an adult. Migration
- * 2350 (stage 155): credit and gift cards, whose balance only their ledger moves.
+ * 2350 (stage 155): credit and gift cards, whose balance only their ledger moves. Migration 2330
+ * (stage 153): how many records one person may hold.
  */
 const ADDED = {
   functions: [
     "core_agreement_rev_birth_date",
     "core_agreement_rev_signing_age",
+    "core_limit_guard_check",
     "core_stock_level_guard",
     "core_stock_level_move",
     "core_stored_value_balance",
@@ -60,6 +62,10 @@ const ADDED = {
   views: ["rec_stored_value", "rec_stored_value_entry"],
   codes: [
     "core_agreement_not_a_minor",
+    "core_limit_at_once",
+    "core_limit_in_day",
+    "core_limit_in_row",
+    "core_limit_overlap",
     "core_stock_level_derived",
     "core_stock_place_short",
     "core_stored_value_fixed",
@@ -203,6 +209,16 @@ describe("the write guards", () => {
       "core_client_busy",
       "INSERT INTO core_client_guard (object_type, record_id, clashes) VALUES ('c', 'r', 1)",
     );
+  });
+
+  it("core_limit_guard refuses at the most, naming the limit, and keeps no row", async () => {
+    const insert = (rule: string, others: number) =>
+      `INSERT INTO core_limit_guard (object_type, record_id, rule, most, others) VALUES ('b', 'r', '${rule}', 2, ${others})`;
+    for (const rule of ["overlap", "in_row", "in_day", "at_once"]) {
+      await run(insert(rule, 1));
+      await raises(`core_limit_${rule}`, insert(rule, 2));
+    }
+    expect(await count("core_limit_guard")).toBe(0);
   });
 
   it("core_record_file_guard raises each rule's code", async () => {

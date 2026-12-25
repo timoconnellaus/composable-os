@@ -45,3 +45,8 @@ back for nothing.
 check), `apps/runner/test/bookings-attendance.test.ts` (a move with its use, full, a use that
 cannot be spent, already booked, a direct write to `moved`, after the class started, desk-paid,
 the hand-on, a held place not taken).
+
+## Amended 2026-12-25 (stage 153, ADR 2131)
+
+`x.bookings.move`, like `bookFor`, answers `confirm` with the rules the new class passes for that
+person, and moves them when called again with `anyway`.

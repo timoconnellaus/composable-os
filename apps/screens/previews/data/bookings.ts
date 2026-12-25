@@ -193,6 +193,8 @@ function memberClass(
     },
     // A cancel is free until four hours before.
     cancelBy: new Date(Date.parse(startsAt) - 4 * 3_600_000).toISOString(),
+    // Booking opens two days before, at 8:00 am, so the last day's class is not open yet.
+    opensAt: c.day > 2 ? at("08:00", dayAfter(c.day - 2)) : null,
   };
 }
 

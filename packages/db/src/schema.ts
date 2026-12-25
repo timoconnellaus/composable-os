@@ -2672,6 +2672,15 @@ export interface CoreClientGuardTable {
   clashes: number;
 }
 
+/** Migration 2330 (ADR 2131): a limit judged in a write's own batch. No row is ever kept. */
+export interface CoreLimitGuardTable {
+  object_type: string;
+  record_id: string;
+  rule: string;
+  most: number;
+  others: number;
+}
+
 /** Migration 0560: one record a series made, keyed on the series and its local date. */
 export interface CoreRecurrenceOccurrenceTable {
   series_object: string;
@@ -6079,6 +6088,7 @@ export interface CoreDatabase {
   core_payout_sync: CorePayoutSyncTable;
   core_write_guard: CoreWriteGuardTable;
   core_client_guard: CoreClientGuardTable;
+  core_limit_guard: CoreLimitGuardTable;
   core_allowance: CoreAllowanceTable;
   core_allowance_period: CoreAllowancePeriodTable;
   core_allowance_use: CoreAllowanceUseTable;

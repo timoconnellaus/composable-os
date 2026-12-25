@@ -1303,6 +1303,15 @@ export interface CoreClientGuardTable {
   clashes: number;
 }
 
+/** Migration 2330 (ADR 2131): a limit judged in a write's own batch. No row is ever kept. */
+export interface CoreLimitGuardTable {
+  object_type: string;
+  record_id: string;
+  rule: string;
+  most: number;
+  others: number;
+}
+
 export interface CoreAssistantMessageTable {
   user_id: string;
   seq: ColumnType<number, number, number>;
@@ -5222,6 +5231,7 @@ export interface PostgresCoreDatabase {
   core_checklist_step: CoreChecklistStepTable;
   core_checklist_tick: CoreChecklistTickTable;
   core_client_guard: CoreClientGuardTable;
+  core_limit_guard: CoreLimitGuardTable;
   core_connected_app: CoreConnectedAppTable;
   core_code_mode_lease: CoreCodeModeLeaseTable;
   core_assistant_message: CoreAssistantMessageTable;

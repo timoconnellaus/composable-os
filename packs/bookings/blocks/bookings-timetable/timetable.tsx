@@ -41,6 +41,8 @@ import {
   cancelFreeLabel,
   classTime,
   lengthAndCoach,
+  nextOpening,
+  opensLabel,
   placesAndWaiting,
   placesOfLabel,
   refusalMessage,
@@ -49,7 +51,7 @@ import {
   waitlistCloses,
   waitlistPlace,
 } from "@composable-os/pack-bookings/client";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import {
@@ -120,19 +122,22 @@ export function timetableProps(
   const room = opened?.room?.name;
   const where = [coach ? `with ${coach}` : "", room ? `in ${room}` : ""].filter(Boolean).join(", ");
   const said = opened ? [classTime(opened), where].filter(Boolean).join(" ") : "";
+  // Not open for them yet: the class says when, and offers nothing to press.
+  const opens = opened ? opensLabel(opened) : "";
   // How many wait and the waitlist's cut-off are the host's (capacity.get), never who waits.
   const waitingNow = opened?.waitlist?.waiting ?? 0;
   const closes = opened ? waitlistCloses(opened) : "";
   return {
     summary: data.who,
     queueGroups: byDay(data.classes).map((day) => timetableGroup(day, data, on)),
-    open: Boolean(opened) && !full,
-    join: Boolean(opened) && full,
+    open: Boolean(opened) && (!full || Boolean(opens)),
+    join: Boolean(opened) && full && !opens,
+    canBook: !opens,
     className: opened?.title ?? "",
     summary2: opened
-      ? full
+      ? full && !opens
         ? `${said}. ${waitingNow ? `${waitingNow} waiting. ` : ""}A place that comes free ${closes ? `before ${closes}` : "in time"} is booked for you, and you get an email.`
-        : [said, opened.ages, placesOfLabel(opened.places), cancelFreeLabel(opened)]
+        : [said, opens, opened.ages, placesOfLabel(opened.places), cancelFreeLabel(opened)]
             .filter(Boolean)
             .map((s) => `${s}.`)
             .join(" ")
@@ -182,6 +187,7 @@ function timetableGroup(
     const name = klass.title ?? "Class";
     const booked = bookingFor(klass.id, data.bookings);
     const waiting = waitingFor(klass.id, data.bookings);
+    const opens = opensLabel(klass);
     const action = (
       id: string,
       label: string,
@@ -203,7 +209,7 @@ function timetableGroup(
       ];
     } else if (booked)
       rowActions = [action("cancel", "Cancel", `Cancel ${name}`, () => on.cancel(klass, booked))];
-    else if (waiting) rowActions = [];
+    else if (waiting || opens) rowActions = [];
     // A full class has no Book: its row opens the waitlist's question (26648).
     else if (klass.places.status === "sold_out") rowActions = [];
     else if (data.canPay && data.payable.has(klass.id))
@@ -223,7 +229,7 @@ function timetableGroup(
         ? "Booked"
         : waiting
           ? `Full · you are ${waitlistPlace(waiting.position)}`
-          : placesAndWaiting(klass),
+          : opens || placesAndWaiting(klass),
       // A status draws quiet or strong, never both.
       hasFact2: !(booked || waiting),
       strongFact2: Boolean(booked || waiting),
@@ -258,7 +264,6 @@ export function Timetable({
   /** Where the payment provider sends a member back after paying for a class (a drop-in). */
   payReturnUrl?: string;
 }) {
-  const timetable = bookings.useTimetable({ ...(from ? { from } : {}), ...(to ? { to } : {}) });
   const family = bookings.useFamily();
   const people = family.data?.people ?? [];
   // Whose bookings are shown and made: the member's own unless they pick a child.
@@ -266,6 +271,12 @@ export function Timetable({
   const forId = useId();
   const chosen = people.find((p) => p.personId === personId && !p.self);
   const self = people.find((p) => p.self);
+  // Read for whoever is booked for: a child's plan opens a class at its own time.
+  const timetable = bookings.useTimetable({
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
+    ...(chosen ? { forPersonId: chosen.personId } : {}),
+  });
   const mine = bookings.useMyBookings(chosen ? { personId: chosen.personId } : {});
   const book = bookings.useBook();
   const cancel = bookings.useCancel();
@@ -281,6 +292,14 @@ export function Timetable({
     documents: RefusedDocument[];
     then: "book" | "pay";
   } | null>(null);
+  // Drawn again as the next class opens: its Book button is there on the minute.
+  const [, redraw] = useState(0);
+  const opensIn = nextOpening(timetable.data?.classes);
+  useEffect(() => {
+    if (opensIn === null) return undefined;
+    const timer = setTimeout(() => redraw((n) => n + 1), opensIn + 250);
+    return () => clearTimeout(timer);
+  }, [opensIn]);
   // The order started, when credit or a gift card may pay some of it first.
   const [paying, setPaying] = useState<PayingOrder | null>(null);
   // Whose date of birth the host needs first, for which class, and whether booking or paying.
@@ -358,7 +377,8 @@ export function Timetable({
     if (agreementsRefused(klass, outcome, "book") || outcome.kind !== "done") return;
     const result = outcome.value;
     if (birthDateAsked(klass, result, "book")) return;
-    const noUse = result.result === "refused" && result.reason === "no_use";
+    const noUse =
+      result.result === "refused" && (result.reason === "no_use" || result.reason === "used_up");
     setPayable((was) => {
       const next = new Set(was);
       if (noUse) next.add(klass.id);
@@ -371,7 +391,7 @@ export function Timetable({
           ? `Booked${forPerson ? ` for ${forPerson.name}` : ""}: ${name}, ${classTime(klass)}.`
           : result.result === "waiting"
             ? `${name}: ${result.message}`
-            : refusalMessage(result, klass.timeZone)),
+            : refusalMessage(result)),
     );
   }
 
@@ -393,7 +413,7 @@ export function Timetable({
     const held = outcome.value;
     if (birthDateAsked(klass, held, "pay")) return;
     if (held.result === "refused") {
-      done(refusalMessage(held, klass.timeZone));
+      done(refusalMessage(held));
       return;
     }
     if (credit) {
@@ -428,7 +448,7 @@ export function Timetable({
       pay: (klass) => void pay(klass),
       async cancel(klass, booking) {
         const asked = await cancel.mutateAsync({ bookingId: booking.id });
-        if (asked.result === "refused") done(refusalMessage(asked, klass.timeZone));
+        if (asked.result === "refused") done(refusalMessage(asked));
         else {
           setPreview({ classId: klass.id, state: asked.state, message: asked.message });
           setMessage(asked.message);
@@ -443,7 +463,7 @@ export function Timetable({
         setPreview(null);
         done(
           result.result === "refused"
-            ? refusalMessage(result, klass.timeZone)
+            ? refusalMessage(result)
             : `${klass.title ?? "Class"}: ${result.message}`,
         );
       },
