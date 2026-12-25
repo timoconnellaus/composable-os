@@ -38,8 +38,9 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
 - **Class type** (`bookings.classtype`): a kind of class (Strength, Yoga, Kids), with its name,
   order and colour, and its own rules when they differ from the organisation's: how many days
   ahead it opens, when booking closes, when a cancel is late, when the waitlist stops, when the
-  reminder goes, whether only staff book it, a drop-in price, and the set-up and pack-down
-  minutes counted in its coach's pay.
+  reminder goes, whether only staff book it, a drop-in price, the set-up and pack-down
+  minutes counted in its coach's pay, and the ages it is for (6 to 12, 16 and over; nobody is
+  left out until some are set).
 - **Series** (`bookings.series`): a class type on chosen weekdays at a local time, with its coach,
   room and places. The host makes its classes ahead of time. "New weekly class" asks the days and
   times as rows, one per time with its own days, and makes a series for each row: a class at 6 am
@@ -94,6 +95,11 @@ the host's operations and add no rules of their own.
 - A booking declares [`agreements`](/reference/behaviours/#agreements): when the business has
   attached a document (a waiver, a health form) to the booking point, nobody books without having
   agreed to it. See [Agreements](/capabilities/agreements/).
+- Class types and services declare [`ages`](/reference/behaviours/#ages), and a booking and an
+  appointment are checked against them ([`agesOf`](/reference/behaviours/#agesof)): the age counts
+  on the class's own day, whoever books, onto the waitlist and off it too. Someone with no date of
+  birth is asked for it once. A person on the staff may let one person past ("Book anyway"), which
+  the booking keeps with the reason; the assistant cannot.
 - A class declares [`staffed`](/reference/behaviours/#staffed) (its coach's shift, shared with
   [Rostering](/packs/rostering/)) and [`occupies`](/reference/behaviours/#occupies) (a room that
   takes one class at a time is never double booked).
@@ -156,7 +162,8 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
    or passes them over when nothing they hold can pay.
 4. **Cancel.** A member's cancel (`cancel`) is resolved by the host's clock to cancelled (use given
    back) or cancelled late (use kept); the preview shows which before it is confirmed.
-5. **Book for a child.** A parent with a family link books their child (`me.family`, `book`).
+5. **Book for a child.** A parent with a family link books their child (`me.family`, `book`). A
+   class for some ages goes by the child's age, not the parent's.
 6. **Drop in.** A visitor, or a member with nothing to spend, pays for one class on the web
    (`buy`); a paid drop-in cancelled in time, or by the business, owes the money back, which a
    person approves.

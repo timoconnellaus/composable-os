@@ -261,6 +261,7 @@ function offersOf(
       });
     }
   }
+  let anyAges = false;
   for (const row of rows) {
     let manifest: ExtensionManifest;
     try {
@@ -271,6 +272,7 @@ function offersOf(
     const mayList = (object: string) => personMayCall(recordList, user, rights, { object });
     for (const [name, object] of Object.entries(manifest.objects ?? {})) {
       const ref = `${row.id}.${name}`;
+      if (object.ages) anyAges = true;
       if (object.navigation === "settings") {
         if (!isPackRole && mayList(ref)) {
           settings.push({
@@ -345,7 +347,11 @@ function offersOf(
       });
     }
   }
-  return { offers, settings };
+  // Ages are for a business with something to set them on (ADR 2041): a trades business has none.
+  return {
+    offers,
+    settings: anyAges ? settings : settings.filter(({ entry }) => entry.ref !== "ages"),
+  };
 }
 
 export const placesMine = defineOperation({

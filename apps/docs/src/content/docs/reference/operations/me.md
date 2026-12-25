@@ -399,6 +399,57 @@ No fields.
 | `items[].usesLeft` | number or null | yes |   | A pass's uses left; null for other kinds |
 | `items[].link` | string or null | yes |   | form_to_fill: the personal link's id, sent back as linkId to open and answer the form (signed in only); null for other kinds |
 
+## me.birthDate.get
+
+Your own date of birth as the business has it, or that of someone you act for, as a signed-in customer. Null when none is held. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Someone you act for (per_…); leave out for yourself |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `birthDate` | string or null | yes |   | YYYY-MM-DD; null when none is held |
+| `age` | integer or null | yes |   | Age today, in whole years |
+
+## me.birthDate.set
+
+Give your date of birth, or that of someone you act for, as a signed-in customer. Given once: the business changes it after that. Your birthday's day and month follow it.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `birthDate` | string | yes |   | A date of birth, YYYY-MM-DD |
+| `personId` | string |   | min length 1, max length 64 | Someone you act for (per_…); leave out for yourself |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `birthDate` | string or null | yes |   | YYYY-MM-DD; null when none is held |
+| `age` | integer or null | yes |   | Age today, in whole years |
+
 ## me.birthday.get
 
 Your birthday as the business has it, as a signed-in customer: day and month only, or null when none is recorded. Read-only.

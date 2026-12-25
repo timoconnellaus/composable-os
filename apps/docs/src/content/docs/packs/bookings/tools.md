@@ -57,6 +57,7 @@ The business's timetable: its scheduled classes between two times (default: the 
 | `classes[].waitlist` | object or null | yes |   | The class's waitlist, as the host tells anyone; null when the host gave none |
 | `classes[].waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
 | `classes[].waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when not known |
+| `classes[].ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "16 and over"; null when for everyone |
 | `classes[].cancelBy` | string or null | yes |   | Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late. |
 
 ### classGet
@@ -102,11 +103,12 @@ One scheduled class of the timetable: its name, class type, start and end in its
 | `class.waitlist` | object or null | yes |   | The class's waitlist, as the host tells anyone; null when the host gave none |
 | `class.waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
 | `class.waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when not known |
+| `class.ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "16 and over"; null when for everyone |
 | `class.cancelBy` | string or null | yes |   | Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late. |
 
 ### streams
 
-Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with the weekly times it is on (days, start, minutes, room, class capacity); then the classes in no stream; and the rooms a new class can be put in. A class whose stream was deleted is among those in no stream. A weekly time whose last date has passed is left out. Read-only.
+Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with its ages and the weekly times it is on (days, start, minutes, room, class capacity); then the classes in no stream; and the rooms a new class can be put in. A class whose stream was deleted is among those in no stream. A weekly time whose last date has passed is left out. Read-only.
 
 |  |  |
 | --- | --- |
@@ -130,6 +132,10 @@ No fields.
 | `streams[].classes` | array of object | yes |   |   |
 | `streams[].classes[].id` | string | yes |   | The class type |
 | `streams[].classes[].name` | string or null | yes |   |   |
+| `streams[].classes[].ages` | object or null | yes |   | Who it is for; null for everyone |
+| `streams[].classes[].ages.from` | integer or null | yes |   |   |
+| `streams[].classes[].ages.to` | integer or null | yes |   |   |
+| `streams[].classes[].ages.in` | `"years"`, `"months"` | yes |   |   |
 | `streams[].classes[].times` | array of object | yes |   | Its weekly classes that are still on, earliest first |
 | `streams[].classes[].times[].id` | string | yes |   | The weekly class (series) this time is |
 | `streams[].classes[].times[].weekdays` | array of string | yes |   | The days it is on: mon to sun |
@@ -142,6 +148,10 @@ No fields.
 | `unstreamed` | array of object | yes |   | The classes in no stream |
 | `unstreamed[].id` | string | yes |   | The class type |
 | `unstreamed[].name` | string or null | yes |   |   |
+| `unstreamed[].ages` | object or null | yes |   | Who it is for; null for everyone |
+| `unstreamed[].ages.from` | integer or null | yes |   |   |
+| `unstreamed[].ages.to` | integer or null | yes |   |   |
+| `unstreamed[].ages.in` | `"years"`, `"months"` | yes |   |   |
 | `unstreamed[].times` | array of object | yes |   | Its weekly classes that are still on, earliest first |
 | `unstreamed[].times[].id` | string | yes |   | The weekly class (series) this time is |
 | `unstreamed[].times[].weekdays` | array of string | yes |   | The days it is on: mon to sun |
@@ -177,6 +187,10 @@ Add a class to the timetable: makes the class (a class type of this name, in the
 | `times[].length` | integer | yes | ≥ 5, ≤ 1440 | In minutes |
 | `roomId` | string |   | min length 1, max length 64 | Where it is on |
 | `places` | integer | yes | ≥ 0, ≤ 10000 | Its class capacity |
+| `ages` | object |   |   | Who it is for; leave out for everyone |
+| `ages.from` | integer or null | yes |   |   |
+| `ages.to` | integer or null | yes |   |   |
+| `ages.in` | `"years"`, `"months"` | yes |   |   |
 | `firstDate` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The local date it is first on, YYYY-MM-DD |
 
 #### Output
@@ -445,7 +459,7 @@ Staff look a person up before booking them: People on file whose name or email c
 
 ### bookFor
 
-Staff book a person into a class: someone on file (`personId`; look them up with findPeople first), or a walk-in not on file yet (`newPerson`). A walk-in and their booking are made in one batch, so a refused booking leaves nobody behind; the platform's duplicate check runs first, and a match is answered (person_exists or possible_duplicates, with who) rather than made twice: book them, or pass confirmNew when you checked it is someone else. Staff are not bound by the booking windows or by 'booked by staff only'; a class that was cancelled or is over, the places, one booking per person per class and the use it spends still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, a person on file is put on a full class's waitlist instead of being refused (it spends nothing until the host moves them in). Audited.
+Staff book a person into a class: someone on file (`personId`; look them up with findPeople first), or a walk-in not on file yet (`newPerson`). A walk-in and their booking are made in one batch, so a refused booking leaves nobody behind; the platform's duplicate check runs first, and a match is answered (person_exists or possible_duplicates, with who) rather than made twice: book them, or pass confirmNew when you checked it is someone else. Staff are not bound by the booking windows or by 'booked by staff only'; a class that was cancelled or is over, the places, one booking per person per class and the use it spends still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, a person on file is put on a full class's waitlist instead of being refused (it spends nothing until the host moves them in). Someone outside the class's ages, or with no date of birth where it has ages, is refused; `anyway` books them all the same, for a person on the staff only, kept on the booking. Audited.
 
 |  |  |
 | --- | --- |
@@ -468,6 +482,8 @@ Staff book a person into a class: someone on file (`personId`; look them up with
 | `paidAtDesk` | boolean |   | default `false` |   |
 | `waitlist` | boolean |   | default `false` | A person on file, a full class: put them on its waitlist instead |
 | `note` | string |   | max length 2000 |   |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason. |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
 
@@ -561,6 +577,7 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | `classes[].held` | number | yes |   |   |
 | `classes[].available` | number or null | yes |   |   |
 | `classes[].state` | string or null | yes |   |   |
+| `classes[].ages` | string or null | yes |   | Who it is for: "Ages 6 to 12"; null for everyone |
 | `classes[].staffOnly` | boolean | yes |   | Its class type is booked by staff only |
 | `classes[].weekly` | boolean | yes |   | Made by a weekly class: it can be moved for every week |
 | `closed` | object or null | yes |   | The closure the date is in, when the business is closed that day |
@@ -611,6 +628,7 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `class.held` | number | yes |   |   |
 | `class.available` | number or null | yes |   |   |
 | `class.state` | string or null | yes |   |   |
+| `class.ages` | string or null | yes |   | Who it is for: "Ages 6 to 12"; null for everyone |
 | `class.staffOnly` | boolean | yes |   | Its class type is booked by staff only |
 | `class.weekly` | boolean | yes |   | Made by a weekly class: it can be moved for every week |
 | `bookings` | array of object | yes |   |   |
@@ -669,6 +687,7 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `class.held` | number | yes |   |   |
 | `class.available` | number or null | yes |   |   |
 | `class.state` | string or null | yes |   |   |
+| `class.ages` | string or null | yes |   | Who it is for: "Ages 6 to 12"; null for everyone |
 | `class.staffOnly` | boolean | yes |   | Its class type is booked by staff only |
 | `class.weekly` | boolean | yes |   | Made by a weekly class: it can be moved for every week |
 | `bookings` | array of object | yes |   |   |
@@ -779,6 +798,8 @@ Staff move a customer's booking to another class, with the use it spent, in one 
 | `bookingId` | string | yes | min length 1, max length 64 |   |
 | `toClassId` | string | yes | min length 1, max length 64 |   |
 | `note` | string |   | max length 2000 |   |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason. |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
 
@@ -854,6 +875,8 @@ Staff book a one-to-one session (an appointment) for a client: a service, a star
 | `holderId` | string |   | min length 1, max length 64 | A pass or membership to spend |
 | `paidAtDesk` | boolean |   | default `false` | Paid at the desk: it spends no session |
 | `note` | string |   | max length 2000 | A staff note, never shown to the client |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason. |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
 
@@ -877,6 +900,8 @@ Staff move a booked appointment to another start time, or another staff member, 
 | `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | The new start (ISO 8601) |
 | `staffMemberId` | string |   | min length 1, max length 64 | Left out: the same staff member |
 | `note` | string |   | max length 2000 |   |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason. |
+| `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
 

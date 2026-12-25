@@ -2952,9 +2952,36 @@ _Avoid_: profile field, persona
 
 A Person's day and month of birth, never a year: optional, given by the member in My account or
 recorded by staff, and the day a birthday journey starts on, in the business's time zone. It says
-nothing of age; a minor is still what the family link or the Minor mark says. In no view or export,
+nothing of age: that is the **date of birth**, which the birthday follows while one is held. In no view or export,
 gone with an erase; a merge keeps the survivor's unless it has none (stage 53, ADR 0803).
-_Avoid_: date of birth, DOB, age
+_Avoid_: DOB, age
+
+### Date of birth
+
+(stage 144, ADR 2040)
+
+A Person's full date of birth, optional, kept apart from the Person: read by them, someone they are
+linked to as a child, and a person on the staff; never in a list, search, export, dashboard or an
+assistant's answer. Everything else is told an **age**, worked out on a day in the business's time
+zone. It decides who is a **child**: under the business's signing age (18, or 16).
+_Avoid_: DOB, birthday (the day and month only)
+
+### Ages
+
+(stage 144, ADR 2041)
+
+Who a class type, a one to one, a plan or a pass is for by age: a youngest, an oldest or both, in
+years, or months for little ones; empty for everyone. The host checks them wherever someone books
+or buys. Shown as "Ages 6 to 12", "16 and over".
+_Avoid_: age restriction, age gate
+
+### Book anyway
+
+(stage 144, ADR 2041)
+
+A person on the staff letting one person past a rule that refused them, with a reason or none, kept
+on the booking with the rules passed. Never an assistant's.
+_Avoid_: override, force
 
 ### Headless entry
 
@@ -3496,8 +3523,8 @@ _Avoid_: checkout gate, consent screen
 
 (for agreements; stage 44, built in step 2)
 
-A Person who is a dependant of a live family link, or whom staff have marked as a minor (the host
-holds no date of birth; `agreement.setMinor`, a person with `people:link`). Only a guardian's
+A Person who is a **child** (by their date of birth where one is held, ADR 2040; else a dependant of
+a live family link), or whom staff have marked as a minor (`agreement.setMinor`, a person with `people:link`). Only a guardian's
 acceptance or a paper form counts for them, never their own, and the database refuses their own.
 
 ### Ask
