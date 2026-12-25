@@ -136,7 +136,7 @@ describe("sellable.recurring.prices", () => {
 
   it("refuses a hidden price the public would read", () => {
     expect(issues({ public: { read: ["amount"], when: { via: "plan" } } })).toEqual([
-      'price is public only while "shown" is shown: a price hidden from members is staff\'s to sell',
+      'price is public only while "shown" is shown: a price hidden from customers is staff\'s to sell',
     ]);
   });
 });
