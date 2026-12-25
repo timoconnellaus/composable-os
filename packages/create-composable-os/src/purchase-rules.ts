@@ -62,6 +62,17 @@ export const BILLING_HOOK =
 const BUY_HOOK =
   /\b(?:useBuy\w*|useCheckout\w*|useOrderStart|useSubscribe|useCancelSubscription|useResumeSubscription|useBillingPortal|useCoolOff)\b/;
 
+/**
+ * Paying by card in the app (stage 171, ADR 2310): for what is used in person only, and the host
+ * refuses the rest by every path. A block that shows what is used online (`noPurchase`) may not name
+ * it, so nobody is offered a button that can only be refused.
+ */
+export const IN_APP_OPERATION =
+  /^(?:order\.(?:startInApp|payInApp|chargeSavedCard)|subscription\.startInApp)$/;
+
+/** The hooks that pay in the app, and the shared screen that does it, as code. */
+export const IN_APP_HOOK = /\b(?:usePayFor|useStartInApp|useJoinInApp|PayStep|createPayInAppHooks)\b/;
+
 /** An operation's name as a string: `"order.start"`, `'x.courses.buy'`. */
 const OPERATION_STRING = /["'`]((?:order|subscription|x\.[a-z0-9]+)\.[a-zA-Z]+)["'`]/g;
 

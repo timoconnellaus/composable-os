@@ -59,6 +59,7 @@ function OrderSettingsPage() {
       {isAdmin ? (
         <div className="grid gap-6">
           <OrderSettingsForm />
+          <PayInAppSettings />
           <MoneyOwedSettings />
           <CreditSettings />
           <TaxSettings />
@@ -73,6 +74,50 @@ function OrderSettingsPage() {
         </p>
       )}
     </PageLayout>
+  );
+}
+
+/**
+ * Whether people pay by card in the phone app (stage 171, ADR 2310): on from the start, and in use
+ * once card payments are connected. What is used online is bought on the website either way: the host
+ * refuses it in the app.
+ */
+function PayInAppSettings() {
+  const settings = useOp("order.settings.get", {});
+  const update = useOpMutation("order.settings.update");
+  if (settings.isPending) return <Skeleton className="h-28" />;
+  if (settings.isError) return null;
+
+  async function save(inApp: boolean) {
+    try {
+      await update.mutateAsync({ inApp });
+      toast.success("Saved");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Paying in the phone app</CardTitle>
+        <CardDescription>
+          For what people use in person, like a class, a room or a pass. It works once card payments
+          are connected. Online courses are still bought on the website.
+        </CardDescription>
+      </CardHeader>
+      <CardContent {...named("part", "pay-in-app-settings")}>
+        <SettingSentence
+          control="switch"
+          before="People can pay in the app"
+          switchProps={{
+            checked: settings.data.inApp,
+            disabled: update.isPending,
+            onCheckedChange: (on) => void save(on),
+          }}
+        />
+      </CardContent>
+    </Card>
   );
 }
 

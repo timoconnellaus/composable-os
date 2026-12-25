@@ -585,6 +585,7 @@ export const memberships: {
         description: null,
         group: null,
         covers: ["classes"],
+        includesOnline: false,
         showAs: "weeks",
         prices: [
           {
@@ -614,6 +615,7 @@ export const memberships: {
         description: null,
         group: null,
         covers: ["classes"],
+        includesOnline: false,
         showAs: "weeks",
         prices: [
           {

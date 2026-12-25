@@ -134,6 +134,8 @@ export const check = (
         : [{ id: "pas_10", title: "10 pack", left: 6, after: long ? 4 : 5 }],
     cannot: [],
     there: { amount: (long ? 85 : minutes === 45 ? 70 : 50) + (who?.extra ?? 0) },
+    // By card in the app: the same price.
+    now: { amount: (long ? 85 : minutes === 45 ? 70 : 50) + (who?.extra ?? 0) },
     currency: "AUD",
     // Free until a day before; tomorrow's early ones are too close already.
     freeUntil:

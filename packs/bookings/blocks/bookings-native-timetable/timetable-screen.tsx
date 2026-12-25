@@ -1,8 +1,9 @@
 // The timetable in the gym's app (stage 31a, decision 9; stage 154: the days, the filter, cancelled
 // classes, stand-ins and joining online; drawn by TimetableView, FilterSheet and ClassView, all
 // written by hand to match the mock-ups the owner agreed, ADR 1770): book and cancel with the
-// membership or pass a member already holds. Nothing is bought here: a member with nothing to
-// spend is told so by the host, and buys on the website. Whether booking is open, the places left
+// membership or pass a member already holds. A member with nothing to spend is told so by the
+// host, and its page then offers that one class by card, at the host's price, where the business
+// takes cards in the app (stage 171, the native-pay block). Whether booking is open, the places left
 // and whether a cancel is in time are the host's answers, shown as they come. A parent the gym
 // linked to a child picks who they are booking for (ADR 0540); the child's own membership or pass
 // pays.
@@ -36,7 +37,10 @@ import {
   asksBirthDate,
   dateIn,
   formatClock,
+  formatMinor,
+  minutesHeld,
   namesInWords,
+  type PayInApp,
   purchaseErrorWords,
   type RefusedDocument,
   withAgreements,
@@ -55,6 +59,7 @@ import {
   classFacts,
   classLength,
   classLine,
+  classPaidWords,
   classTime,
   linkOpen,
   nextOne,
@@ -77,6 +82,7 @@ import { Button } from "../native-base/button.tsx";
 import { Text } from "../native-base/text.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
 import { BirthDateStep } from "../native-birth-date/birth-date-step.tsx";
+import { PayStep, usePayOffer } from "../native-pay/pay-step.tsx";
 import { useClassLink, useClock, withLink } from "./class-link.tsx";
 import { ClassView, type ClassViewAction } from "./class-view.tsx";
 import { FilterSheet } from "./filter-sheet.tsx";
@@ -220,8 +226,11 @@ type Asked = { classId: string; bookingId: string } & (
   | { kind: "leave" }
 );
 
-/** What was pressed on a class: "Book class", "Join the waitlist" or "Join online". */
-type Press = "book" | "join" | "online";
+/** What was pressed on a class: "Book class", "Join the waitlist", "Join online" or "Pay $24". */
+type Press = "book" | "join" | "online" | "pay";
+
+/** The refusals that mean nothing they hold pays for it: paying for the one class is what is left. */
+const NOTHING_PAYS: readonly string[] = ["no_use", "used_up"];
 
 /** The child a class is booked for; null for the member. */
 type Who = { id: string; name: string } | null;
@@ -231,6 +240,7 @@ export function TimetableScreen({
   bookings,
   agreements,
   storage,
+  pay,
 }: {
   /** The screen's title, which an opened class's way back names. */
   title?: string;
@@ -239,6 +249,8 @@ export function TimetableScreen({
   agreements?: TimetableAgreements;
   /** Where the phone keeps what the classes are filtered by. Without it, until the app closes. */
   storage?: DeviceStorage | undefined;
+  /** Paying by card in the app (stage 171). Without it a class is booked with what they hold. */
+  pay?: PayInApp | undefined;
 }) {
   const now = useClock();
   const family = bookings.useFamily();
@@ -282,6 +294,21 @@ export function TimetableScreen({
     press: Press;
     who: Who;
   } | null>(null);
+  // The class nothing they hold pays for, and the one held now while it is paid for.
+  const [uncovered, setUncovered] = useState<{ classId: string; personId: string | null } | null>(
+    null,
+  );
+  const [paying, setPaying] = useState<{
+    klass: TimetableClass;
+    who: Who;
+    orderId: string;
+    minutes: number | null;
+  } | null>(null);
+  const alone = uncovered?.classId === openId && uncovered.personId === personId ? openId : null;
+  const offer = usePayOffer(
+    pay,
+    alone ? { object: "bookings.booking", values: { class: alone } } : null,
+  );
   const forPerson: Who = chosen ? { id: chosen.personId, name: chosen.name } : null;
   const [toast, setToast] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -360,6 +387,7 @@ export function TimetableScreen({
           classId: klass.id,
           ...(who ? { forPersonId: who.id } : {}),
           ...(press === "online" ? { online: true } : {}),
+          ...(press === "pay" ? { payNow: true } : {}),
           ...(agreed && press === "book" ? { waitlist: false } : {}),
         }),
       );
@@ -403,12 +431,21 @@ export function TimetableScreen({
         setNeeds({ klass, asked: age, press, who });
         return;
       }
+      if (pay && press === "book" && here && NOTHING_PAYS.includes(result.reason)) {
+        // Asked from its row: the way to pay for it is on its page.
+        setOpenId(klass.id);
+        setUncovered({ classId: klass.id, personId: who?.id ?? null });
+      }
       await refused(
         agreed && result.reason === "full" ? t("gym.app.agree.nowFull") : refusalMessage(result),
       );
       return;
     }
     setDue(null);
+    if (result.result === "pending") {
+      setPaying({ klass, who, orderId: result.orderId, minutes: minutesHeld(result.expiresAt) });
+      return;
+    }
     if (result.result === "booked") {
       // Back on the list, which says so and takes it back at one press. Joining online with the
       // link open already, the class's page stays: it has the link now.
@@ -593,7 +630,7 @@ export function TimetableScreen({
   useEffect(() => {
     if (passed && now) void fresh.current().catch(() => undefined);
   }, [passed, now]);
-  useWholeScreen(Boolean(opened || due || needs));
+  useWholeScreen(Boolean(opened || due || needs || paying));
 
   /** "Cancel booking", which asks the host what it costs first. */
   const cancelIt = (klass: TimetableClass, bookingId: string): ClassViewAction => ({
@@ -734,6 +771,18 @@ export function TimetableScreen({
         ],
       };
     }
+    if (alone === klass.id && offer?.on && offer.price !== null && offer.currency) {
+      return {
+        actions: [
+          {
+            label: t("gym.app.class.pay", { price: formatMinor(offer.price, offer.currency) }),
+            busy: book.isPending || mine.isPending,
+            onPress: () => void bookIt(klass, "pay", forPerson),
+          },
+          ...joinOnline,
+        ],
+      };
+    }
     return {
       // What would pay for the class is not given by the host before booking: the words name
       // what a member holds.
@@ -760,6 +809,35 @@ export function TimetableScreen({
         ))}
       </View>
     ) : null;
+
+  if (paying && pay) {
+    const { klass, who } = paying;
+    const over = (message: string) => {
+      setPaying(null);
+      setUncovered(null);
+      close(klass.id);
+      setNotice({ message });
+      void reload();
+    };
+    return (
+      <PayStep
+        pay={pay}
+        order={{ id: paying.orderId, minutes: paying.minutes }}
+        what={[
+          { title: klass.title ?? "Class", detail: who?.name ?? "" },
+          { title: classTime(klass) },
+        ]}
+        back={klass.title ?? "Class"}
+        onBack={() => setPaying(null)}
+        onPaid={() => over(classPaidWords(klass, who?.name))}
+        onGone={(words) => {
+          setPaying(null);
+          refuse(klass.id, words);
+        }}
+        onPaying={over}
+      />
+    );
+  }
 
   if (needs)
     return (

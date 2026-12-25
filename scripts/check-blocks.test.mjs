@@ -5,7 +5,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { PURCHASE_OPERATION } from "../packages/create-composable-os/src/purchase-rules.ts";
+import {
+  IN_APP_OPERATION,
+  PURCHASE_OPERATION,
+} from "../packages/create-composable-os/src/purchase-rules.ts";
 import {
   blockFolders,
   lintBillingNames,
@@ -107,18 +110,18 @@ test("a billing operation named as a string, in a subfolder, and unlisted is cau
   assert.deepEqual(lintUnlisted('call("x.courses.buy")', ["x.courses.buy"]), []);
 });
 
-// The one to ones and the rooms say what something given in person costs, paid for at the business
-// (ADRs 2122 and 2183):
-// not marked, so held to buying nothing by its operations here.
-const SAYS_A_PRICE = /bookings-native-(one-to-ones|rooms)$/;
+// What is used in person is paid for by card in the app (stage 171, ADR 2310): these four sell it, so
+// are not marked, and are held here to buying nothing any other way.
+const SELLS_IN_PERSON = /bookings-native-(calendar|one-to-ones|rooms|timetable)$/;
 
-test("every native bookings block is marked noPurchase, and none can buy a drop-in", async () => {
+test("a native bookings block that sells nothing is marked noPurchase, and none can buy a drop-in", async () => {
   const { readFileSync } = await import("node:fs");
   const natives = blockFolders(root).filter((dir) => /bookings-native-/.test(dir));
   assert.ok(natives.length >= 1);
   for (const dir of natives) {
     const spec = JSON.parse(readFileSync(join(dir, "block.json"), "utf8"));
-    if (!SAYS_A_PRICE.test(dir)) assert.equal(spec.noPurchase, true, dir);
+    if (!SELLS_IN_PERSON.test(dir)) assert.equal(spec.noPurchase, true, dir);
+    else assert.ok(spec.operations.some((op) => IN_APP_OPERATION.test(op)), dir);
   }
   // Booking with a use already held is not a purchase; paying for a drop-in (x.bookings.buy, step
   // 8) is, and a noPurchase block may not name it, in its code or its operations.
@@ -136,6 +139,16 @@ test("every native bookings block is marked noPurchase, and none can buy a drop-
       "x.bookings.buy",
     ),
   );
+});
+
+test("a noPurchase block may not pay in the app either: what is used online is bought on the web", () => {
+  const problems = lintBlocks([fixture("native-pay-online")], root);
+  for (const op of ["order.startInApp", "subscription.startInApp"]) {
+    assert.ok(problems.some((p) => p.includes(`no-purchase: the block lists ${op}`)), op);
+  }
+  assert.ok(problems.some((p) => /pay-online-screen\.tsx:\d+: no-purchase/.test(p)));
+  assert.equal(lintNoPurchase("<PayStep pay={pay} />")[0]?.rule, "no-purchase");
+  assert.equal(lintNoPurchase("const run = pay.hooks.useJoinInApp();")[0]?.rule, "no-purchase");
 });
 
 test("every native courses block is marked noPurchase", async () => {

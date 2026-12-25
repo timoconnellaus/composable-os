@@ -463,6 +463,7 @@ export default defineExtension({
           "roomUses",
           ...AGE_READS,
           "trialDays",
+          "includesOnline",
           "opensDays",
           "closesMinutes",
         ],

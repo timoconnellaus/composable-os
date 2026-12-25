@@ -451,7 +451,10 @@ export function Timetable({
           ? `Booked${forPerson ? ` for ${forPerson.name}` : ""}: ${name}, ${classTime(klass)}.`
           : result.result === "waiting"
             ? `${name}: ${result.message}`
-            : refusalMessage(result)),
+            : result.result === "refused"
+              ? refusalMessage(result)
+              : // Held to pay for is the phone app's (stage 171); this never asks for it.
+                ""),
     );
   }
 

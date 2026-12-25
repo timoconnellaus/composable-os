@@ -20,6 +20,7 @@ export * from "./names.ts";
 export * from "./notes.ts";
 export * from "./outbox.ts";
 export * from "./owner.ts";
+export * from "./pay-in-app.ts";
 export * from "./screens.ts";
 export * from "./session.ts";
 export * from "./texts.ts";

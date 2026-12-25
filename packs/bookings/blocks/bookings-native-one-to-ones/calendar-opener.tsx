@@ -1,15 +1,20 @@
 // A one to one opened from the member's Calendar tab (stages 142 and 152): the same page wherever it
 // is opened, with "Add to phone calendar". The app gives it to the calendar:
 //
-//   calendarTab({ …, openers: oneToOneOpener(hooks.bookings) })
-import { entryState } from "@composable-os/client";
+//   calendarTab({ …, openers: oneToOneOpener(hooks.bookings, pay) })
+//
+// One held while it is paid for (stage 171) opens on paying for it: the app may have been closed on
+// the payment page.
+import { entryState, type PayInApp } from "@composable-os/client";
 import type { BookingsHooks } from "@composable-os/pack-bookings/client";
+import { oneToOnePaidWords, oneToOneTime } from "@composable-os/pack-bookings/client";
 import { useEffect } from "react";
 import {
   type EntryOpeners,
   type OpenedEntry,
   useAddToPhone,
 } from "../native-calendar/calendar-screen.tsx";
+import { PayStep, usePayOffer } from "../native-pay/pay-step.tsx";
 import { CouldNotLoad, Loading } from "./book-one-to-one.tsx";
 import { MyOneToOnePage } from "./my-one-to-one.tsx";
 import { Page } from "./page.tsx";
@@ -24,12 +29,13 @@ export type OneToOneEntryHooks = Pick<
 >;
 
 /** The calendar's page for a one to one, by the object it is a record of. */
-export const oneToOneOpener = (bookings: OneToOneEntryHooks): EntryOpeners => ({
-  "bookings.appointment": (opened) => <OneToOneEntry bookings={bookings} {...opened} />,
+export const oneToOneOpener = (bookings: OneToOneEntryHooks, pay?: PayInApp): EntryOpeners => ({
+  "bookings.appointment": (opened) => <OneToOneEntry bookings={bookings} pay={pay} {...opened} />,
 });
 
 function OneToOneEntry({
   bookings,
+  pay,
   id,
   entry,
   back,
@@ -37,11 +43,12 @@ function OneToOneEntry({
   done,
   refresh,
   addToPhone,
-}: OpenedEntry & { bookings: OneToOneEntryHooks }) {
+}: OpenedEntry & { bookings: OneToOneEntryHooks; pay: PayInApp | undefined }) {
   // One gone by opens too, so not only those coming up.
   const mine = bookings.useMyOneToOnes({ appointmentId: id, upcoming: false });
   const phone = useAddToPhone(entry, addToPhone);
   const one = mine.data?.oneToOnes[0];
+  const offer = usePayOffer(pay, one?.orderId ? undefined : null);
   // Not theirs, or no longer there: the calendar, which has what there is.
   const missing = !one && Boolean(mine.data);
   useEffect(() => {
@@ -55,12 +62,34 @@ function OneToOneEntry({
       </Page>
     );
   }
+  const child = entry && !entry.person.self ? entry.person.name : null;
+  if (one.orderId && pay && offer?.on) {
+    return (
+      <PayStep
+        keep
+        pay={pay}
+        order={{ id: one.orderId, minutes: null }}
+        what={[
+          {
+            title: one.title ?? "",
+            detail: [one.staffMember?.name, child].filter(Boolean).join(" · "),
+          },
+          { title: oneToOneTime(one) },
+        ]}
+        back={back}
+        onBack={onBack}
+        onPaid={() => done({ message: oneToOnePaidWords(one, child) })}
+        onGone={(message) => done({ message })}
+        onPaying={(message) => done({ message })}
+      />
+    );
+  }
   const state = entry ? entryState(entry) : null;
   return (
     <MyOneToOnePage
       bookings={bookings}
       one={one}
-      forName={entry && !entry.person.self ? entry.person.name : null}
+      forName={child}
       currency={mine.data?.currency ?? null}
       back={back}
       onBack={onBack}

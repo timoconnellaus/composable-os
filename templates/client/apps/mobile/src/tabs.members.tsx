@@ -7,10 +7,16 @@
 // react-native-qrcode-svg), and TrainingTab's `DemoVideo`, `onRestDone` and `onHoldDone` play an
 // exercise's video and buzz. `storage` (getItem and setItem, for example AsyncStorage) keeps what a
 // member filters classes by; without it the filter lasts while the app is open.
-import { createDoorHooks, createOpeningHoursHooks } from "@composable-os/client";
+import {
+  createDoorHooks,
+  createOpeningHoursHooks,
+  createPayInAppHooks,
+} from "@composable-os/client";
 import { createBookingsHooks } from "@composable-os/pack-bookings/client";
 import { createContentHooks } from "@composable-os/pack-content/client";
 import { createLevelsHooks } from "@composable-os/pack-levels/client";
+import { createMembershipsHooks } from "@composable-os/pack-memberships/client";
+import { t } from "@composable-os/pack-memberships/messages";
 import { createProgramsHooks } from "@composable-os/pack-programs/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -24,14 +30,19 @@ import { roomOpener } from "./blocks/bookings-native-rooms/calendar-opener.tsx";
 import { useRoomsPart } from "./blocks/bookings-native-rooms/rooms-part.tsx";
 import { newsPart } from "./blocks/content-native-news/news-part.tsx";
 import { levelsPart } from "./blocks/levels-native-mine/my-levels.tsx";
+import { PlansScreen } from "./blocks/memberships-native-plans/plans-screen.tsx";
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
 import { addToPhone } from "./calendar.ts";
+import { paySheet } from "./pay-sheet.ts";
 
 export type TabKey = MemberTab;
 
 /** Every tab's key, for a link into the app. */
 export const TAB_KEYS: readonly TabKey[] = ["home", "book", "calendar", "training", "account"];
+
+/** The tab the plans open from, for the way back. */
+const ACCOUNT = "Account";
 
 /** The React functions the packs' hooks are made with: at module level, so they are made once. */
 const react = { useQuery, useMutation, useState, useEffect };
@@ -44,9 +55,13 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
       bookings: createBookingsHooks(react, session.api),
       content: createContentHooks(react, session.api),
       levels: createLevelsHooks(react, session.api),
+      memberships: createMembershipsHooks(react, session.api),
       programs: createProgramsHooks(react, session.api),
       hours: createOpeningHoursHooks(react, session.api),
       door: createDoorHooks(react, session.api),
+      // Paying by card for what is used in person: a room, a class, a session, a pass, a plan. Whether
+      // the business takes cards in the app is its own setting (Settings, Orders).
+      pay: { hooks: createPayInAppHooks(react, session.api), sheet: paySheet },
     }),
     [session],
   );
@@ -55,12 +70,14 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     bookings: hooks.bookings,
     agreements: account.agreements,
     mediaUrl,
+    pay: hooks.pay,
   });
   // A sauna, a studio, a court: beside them once the business opens one to its members.
   const rooms = useRoomsPart({
     bookings: hooks.bookings,
     agreements: account.agreements,
     mediaUrl,
+    pay: hooks.pay,
   });
   return useMemo(
     () =>
@@ -77,8 +94,12 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         calendar: calendarTab({
           calendar: account.calendarLink.calendar,
           bookings: hooks.bookings,
-          openers: { ...oneToOneOpener(hooks.bookings), ...roomOpener(hooks.bookings) },
+          openers: {
+            ...oneToOneOpener(hooks.bookings, hooks.pay),
+            ...roomOpener(hooks.bookings, hooks.pay),
+          },
           addToPhone,
+          pay: hooks.pay,
         }),
         training: <TrainingTab programs={hooks.programs} />,
         // Their level and what is left for the next, and a parent's children's.
@@ -86,9 +107,27 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         bookings: hooks.bookings,
         hours: hooks.hours,
         door: hooks.door,
+        pay: hooks.pay,
+        // What else they can join or buy, under their account.
+        rows: [
+          {
+            key: "plans",
+            label: t("gym.memberships.plans.title"),
+            render: ({ onBack }) => (
+              <PlansScreen
+                memberships={hooks.memberships}
+                pay={hooks.pay}
+                agreements={account.agreements}
+                back={ACCOUNT}
+                onBack={onBack}
+                onJoin={() => void Linking.openURL(app.websiteUrl)}
+              />
+            ),
+          },
+        ],
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},
       }),
-    [account, hooks, mediaUrl, oneToOnes, rooms],
+    [account, hooks, mediaUrl, app.websiteUrl, oneToOnes, rooms],
   );
 }

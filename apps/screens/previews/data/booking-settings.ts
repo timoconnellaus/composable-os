@@ -28,6 +28,7 @@ export const bookingSettings: Out<"extensionSettings.list"> = {
         timetableFor: "everyone",
         placesLeft: "low",
         onlineOpensMinutes: 15,
+        payHoldMinutes: 10,
         tellCoachChange: true,
       },
     },

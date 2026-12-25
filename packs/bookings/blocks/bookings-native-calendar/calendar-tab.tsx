@@ -4,7 +4,7 @@
 // calendar knows of it. The app gives it to the member app's `calendar` slot (ADR 2010):
 //
 //   memberTabs({ …, calendar: calendarTab({ calendar, bookings, addToPhone }) })
-import type { CalendarHooks } from "@composable-os/client";
+import type { CalendarHooks, PayInApp } from "@composable-os/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import type { ReactNode } from "react";
 import {
@@ -22,6 +22,7 @@ export function calendarTab({
   bookings,
   openers = {},
   addToPhone,
+  pay,
 }: {
   calendar: Pick<CalendarHooks, "useCalendar">;
   bookings: BookingPageHooks;
@@ -29,6 +30,8 @@ export function calendarTab({
   openers?: EntryOpeners;
   /** Saves one entry to the phone's own calendar (the app's, with the phone's permission). */
   addToPhone?: AddToPhone;
+  /** Paying by card in the app (stage 171), for a class held and not paid for yet. */
+  pay?: PayInApp;
 }): (context: {
   at?: string | undefined;
   open: (tab: "book") => void;
@@ -36,7 +39,7 @@ export function calendarTab({
   bookLabel?: string;
 }) => ReactNode {
   const pages: EntryOpeners = {
-    [BOOKING]: (opened) => <BookingPage bookings={bookings} {...opened} />,
+    [BOOKING]: (opened) => <BookingPage bookings={bookings} pay={pay} {...opened} />,
     ...openers,
   };
   return ({ at, open, bookLabel = t("gym.app.home.bookAClass") }) => (

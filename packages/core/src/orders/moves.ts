@@ -123,6 +123,67 @@ async function buyerSees(
   }
 }
 
+/** Refuses values that point at a record the buyer cannot see, as one that does not exist. */
+async function assertBuyerSees(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  values: Record<string, unknown>,
+): Promise<void> {
+  for (const [name, value] of Object.entries(values)) {
+    const field = object.fields.find((f) => f.name === name);
+    const to = field?.fieldType === "relation" ? field.options?.to : undefined;
+    if (!to || value === null || value === undefined) continue;
+    const target = getObject(to);
+    if (
+      !target ||
+      typeof value !== "string" ||
+      !(await buyerSees(ctx, ctx.principal, target, value))
+    ) {
+      throw new NotFoundError(to, String(value));
+    }
+  }
+}
+
+/** The price of one in the major unit: the declared path, else the setting (ADR 0505's reader). */
+async function declaredPrice(
+  reader: ReturnType<typeof pathReader>,
+  moves: MovesDefinition,
+): Promise<number | null> {
+  let price: unknown = null;
+  if (moves.price?.field !== undefined) price = await reader.read(moves.price.field);
+  if (price === UNREADABLE) throw notForSale();
+  if ((price === null || price === "") && moves.price?.setting !== undefined) {
+    price = await reader.setting(moves.price.setting);
+  }
+  if (price === null || price === "") return null;
+  return typeof price === "number" ? price : Number(price);
+}
+
+/**
+ * What a customer would pay in the app for a record they have not made yet (one class), in the
+ * currency's minor unit: null when it has no price, or is used online. Nothing is made or held.
+ */
+export async function priceInApp(
+  ctx: HandlerContext,
+  of: { object: string; values: Record<string, unknown> },
+): Promise<number | null> {
+  const object = getObject(of.object);
+  const moves = movesOf(object);
+  if (!object?.customer || !moves?.price) return null;
+  for (const name of Object.keys(of.values)) {
+    if (!object.customer.write.includes(name)) {
+      throw new ValidationError(`${object.name}.${name} cannot be set here`, { field: name });
+    }
+  }
+  await assertBuyerSees(ctx, object, of.values);
+  const currency = await loadOrderCurrency(ctx.db);
+  const host = hostView(ctx);
+  if (!currency || !(await usedInPerson(host, object, of.values))) return null;
+  const price = await declaredPrice(pathReader(host, object, of.values), moves);
+  const minor = toMinorUnits(price, currency);
+  return minor !== null && minor > 0 ? minor : null;
+}
+
 /**
  * A view of the context the host writes the record with: org-wide reads (a class type the public
  * cannot read is still the host's to read for the rules), its change recorded as the host's own
@@ -215,17 +276,7 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
     }
   }
   // A relation may point only at a record the buyer reads (staff read everything).
-  if (caller.kind !== "staff") {
-    for (const [name, value] of Object.entries(input.values)) {
-      const field = object.fields.find((f) => f.name === name);
-      const to = field?.fieldType === "relation" ? field.options?.to : undefined;
-      if (!to || value === null || value === undefined) continue;
-      const target = getObject(to);
-      if (!target || typeof value !== "string" || !(await buyerSees(ctx, caller, target, value))) {
-        throw new NotFoundError(to, String(value));
-      }
-    }
-  }
+  if (caller.kind !== "staff") await assertBuyerSees(ctx, object, input.values);
 
   // Who pays (the order's Person) and who it is for (the record's Person).
   let payer: string | null;
@@ -334,15 +385,9 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
     }
   }
 
-  // The price of one: the declared path, else the setting, read now (ADR 0505's reader).
   const reader = pathReader(host, object, after);
-  let price: unknown = input.price ?? null;
-  if (moves.price?.field !== undefined) price = await reader.read(moves.price.field);
-  if (price === UNREADABLE) throw notForSale();
-  if ((price === null || price === "") && moves.price?.setting !== undefined) {
-    price = await reader.setting(moves.price.setting);
-  }
-  const unitPrice = toMinorUnits(typeof price === "string" ? Number(price) : price, currency);
+  const price = input.price ?? (await declaredPrice(reader, moves));
+  const unitPrice = toMinorUnits(price, currency);
   if (unitPrice === null || unitPrice <= 0) {
     throw new ValidationError("This has no price yet", { rule: "no_price" });
   }
@@ -354,7 +399,7 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
   const titled = moves.title ? await reader.read(moves.title) : null;
   const title = typeof titled === "string" && titled.trim() ? titled.trim() : object.label;
   // The record holds the price in the major unit, as a sellable's price field does.
-  after[sellable.price] = typeof price === "string" ? Number(price) : price;
+  after[sellable.price] = price;
 
   // The record, as the host: its held place is claimed in this batch (the database refuses one
   // past the places, and a second live record where the object declares one per Person).

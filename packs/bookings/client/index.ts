@@ -453,6 +453,18 @@ export function refusalMessage(result: { message: string }): string {
   return result.message;
 }
 
+/** "Paid. Booked: Kettlebells, Thu 5 Feb, 6:00 pm": a class paid for on its own. */
+export const classPaidWords = (
+  klass: { title: string | null; startsAt: string | null; timeZone: string | null },
+  forName?: string | null,
+): string =>
+  t("gym.oneToOne.paidAnd", {
+    booked: t("gym.bookings.bookedNamed", {
+      className: [klass.title ?? "Class", forName].filter(Boolean).join(" for "),
+      when: startsLabel(klass),
+    }),
+  });
+
 /**
  * "Booking opens Thu 8:00 am": on a class nobody can book yet, before anyone presses it; with its
  * date when that is not within the week. Empty once it is open, and when the host did not say.

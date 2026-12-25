@@ -76,7 +76,7 @@ import {
   payInApp,
 } from "../orders/in-app.ts";
 import { EXPIRE_BATCH, expireDueOrders, honourLatePayment, paidLate } from "../orders/late.ts";
-import { movesFollowPerson, releaseUnsettledGuest, startHeld } from "../orders/moves.ts";
+import { movesFollowPerson, priceInApp, releaseUnsettledGuest, startHeld } from "../orders/moves.ts";
 import {
   changeOrder,
   chargeFor,
@@ -1281,10 +1281,21 @@ export const orderInApp = defineOperation({
   description:
     "Whether the signed-in customer can pay in the phone app here, and the card they already have " +
     "with the business (its brand and last four digits), or null. Only a card they gave when they " +
-    "started a plan: nothing is ever saved without being asked. Read-only.",
-  input: z.object({}),
+    "started a plan: nothing is ever saved without being asked. With `of`, also what one would " +
+    "cost them (a class they have not booked). Read-only.",
+  input: z.object({
+    of: z
+      .object({ object: z.string().min(1).max(80), values: z.record(z.string(), z.unknown()) })
+      .optional()
+      .describe("What they would pay for: { object, values } as they would make it"),
+  }),
   output: z.object({
     on: z.boolean().describe("The business takes cards in the app now"),
+    price: z
+      .number()
+      .nullable()
+      .describe("With `of`: what one costs in the app, in the minor unit; null: not sold in it"),
+    currency: z.string().nullable(),
     card: savedCardSchema.nullable(),
   }),
   permission: "records:read",
@@ -1292,8 +1303,12 @@ export const orderInApp = defineOperation({
   ...IN_APP,
   // Asks the payment provider which card it is.
   publicLimit: { tier: "write", perCaller: {}, group: "order.inApp" },
-  async handler(_input, ctx) {
-    return inAppOffer(ctx);
+  async handler(input, ctx) {
+    const [offer, price] = await Promise.all([
+      inAppOffer(ctx),
+      input.of ? priceInApp(ctx, input.of) : null,
+    ]);
+    return { ...offer, price, currency: await loadOrderCurrency(ctx.db) };
   },
 });
 

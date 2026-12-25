@@ -2,9 +2,37 @@
   "name": "memberships-native-plans",
   "pack": "memberships",
   "skin": "native",
-  "operations": ["x.memberships.plans", "subscription.quote"],
-  "files": ["plans-screen.tsx", "LICENSE"],
-  "dependsOn": ["native-base"],
+  "operations": [
+    "x.memberships.plans",
+    "x.memberships.passTypes",
+    "subscription.quote",
+    "me.birthDate.set",
+    "me.agreements.due",
+    "me.agreements.accept",
+    "me.agreements.asked",
+    "me.agreements.ask",
+    "me.agreements.askBusiness",
+    "order.startInApp",
+    "subscription.startInApp",
+    "subscription.inAppState",
+    "order.inApp",
+    "order.inAppState",
+    "order.toPay",
+    "order.payInApp",
+    "order.chargeSavedCard",
+    "order.letGo"
+  ],
+  "files": [
+    "plans-screen.tsx",
+    "sell-in-app.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "native-agree",
+    "native-base",
+    "native-birth-date",
+    "native-pay"
+  ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-memberships": "*"

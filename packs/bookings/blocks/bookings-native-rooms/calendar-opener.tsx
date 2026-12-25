@@ -1,9 +1,13 @@
 // A room booking opened from the member's Calendar tab (stages 142 and 158): the same page wherever it
 // is opened, with "Add to phone calendar". The app gives it to the calendar:
 //
-//   calendarTab({ …, openers: { ...oneToOneOpener(b), ...roomOpener(b) } })
-import { entryState } from "@composable-os/client";
+//   calendarTab({ …, openers: { ...oneToOneOpener(b, pay), ...roomOpener(b, pay) } })
+//
+// One held while it is paid for (stage 171) opens on paying for it: the app may have been closed on
+// the payment page.
+import { entryState, type PayInApp } from "@composable-os/client";
 import type { BookingsHooks } from "@composable-os/pack-bookings/client";
+import { roomPaidWords, roomSpan } from "@composable-os/pack-bookings/client";
 import { useEffect } from "react";
 import { CouldNotLoad, Loading } from "../bookings-native-one-to-ones/book-one-to-one.tsx";
 import { Page } from "../bookings-native-one-to-ones/page.tsx";
@@ -12,6 +16,7 @@ import {
   type OpenedEntry,
   useAddToPhone,
 } from "../native-calendar/calendar-screen.tsx";
+import { PayStep, usePayOffer } from "../native-pay/pay-step.tsx";
 import { MyRoomPage } from "./my-room.tsx";
 
 export type RoomEntryHooks = Pick<
@@ -20,12 +25,13 @@ export type RoomEntryHooks = Pick<
 >;
 
 /** The calendar's page for a room booking, by the object it is a record of. */
-export const roomOpener = (bookings: RoomEntryHooks): EntryOpeners => ({
-  "bookings.roombooking": (opened) => <RoomEntry bookings={bookings} {...opened} />,
+export const roomOpener = (bookings: RoomEntryHooks, pay?: PayInApp): EntryOpeners => ({
+  "bookings.roombooking": (opened) => <RoomEntry bookings={bookings} pay={pay} {...opened} />,
 });
 
 function RoomEntry({
   bookings,
+  pay,
   id,
   entry,
   back,
@@ -33,11 +39,12 @@ function RoomEntry({
   done,
   refresh,
   addToPhone,
-}: OpenedEntry & { bookings: RoomEntryHooks }) {
+}: OpenedEntry & { bookings: RoomEntryHooks; pay: PayInApp | undefined }) {
   // One gone by opens too, so not only those coming up.
   const mine = bookings.useMyRooms({ roomBookingId: id, upcoming: false });
   const phone = useAddToPhone(entry, addToPhone);
   const one = mine.data?.rooms[0];
+  const offer = usePayOffer(pay, one?.orderId ? undefined : null);
   // Not theirs, or no longer there: the calendar, which has what there is.
   const missing = !one && Boolean(mine.data);
   useEffect(() => {
@@ -51,12 +58,31 @@ function RoomEntry({
       </Page>
     );
   }
+  const child = entry && !entry.person.self ? entry.person.name : null;
+  if (one.orderId && pay && offer?.on) {
+    return (
+      <PayStep
+        keep
+        pay={pay}
+        order={{ id: one.orderId, minutes: null }}
+        what={[
+          { title: one.room ?? "", detail: child ?? "" },
+          { title: roomSpan(one, one.timeZone) },
+        ]}
+        back={back}
+        onBack={onBack}
+        onPaid={() => done({ message: roomPaidWords(one, child) })}
+        onGone={(message) => done({ message })}
+        onPaying={(message) => done({ message })}
+      />
+    );
+  }
   const state = entry ? entryState(entry) : null;
   return (
     <MyRoomPage
       bookings={bookings}
       one={one}
-      forName={entry && !entry.person.self ? entry.person.name : null}
+      forName={child}
       currency={mine.data?.currency ?? null}
       back={back}
       onBack={onBack}

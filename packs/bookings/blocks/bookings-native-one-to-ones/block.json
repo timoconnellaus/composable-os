@@ -16,7 +16,13 @@
     "me.agreements.accept",
     "me.agreements.asked",
     "me.agreements.ask",
-    "me.agreements.askBusiness"
+    "me.agreements.askBusiness",
+    "order.inApp",
+    "order.inAppState",
+    "order.toPay",
+    "order.payInApp",
+    "order.chargeSavedCard",
+    "order.letGo"
   ],
   "files": [
     "one-to-ones-part.tsx",
@@ -27,7 +33,13 @@
     "page.tsx",
     "LICENSE"
   ],
-  "dependsOn": ["native-agree", "native-base", "native-birth-date", "native-calendar"],
+  "dependsOn": [
+    "native-agree",
+    "native-base",
+    "native-birth-date",
+    "native-calendar",
+    "native-pay"
+  ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"

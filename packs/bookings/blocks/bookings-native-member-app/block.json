@@ -15,6 +15,7 @@
     "native-opening-hours"
   ],
   "packages": {
+    "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*",
     "lucide-react-native": "*"
   },
@@ -26,7 +27,8 @@
       "content-native-news",
       "levels-native-mine",
       "bookings-native-one-to-ones",
-      "bookings-native-rooms"
+      "bookings-native-rooms",
+      "memberships-native-plans"
     ]
   },
   "noPurchase": true

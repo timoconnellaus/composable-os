@@ -1,10 +1,12 @@
 // Booking a room on the phone: who for, how many, how long, a day and a time on one page, then what
 // pays and until when it can be changed, with one press to book. Follows the owner's drawing
 // (.kim/mockups/gym/plans/member.html, "room"). The run of it is the pack's (useRoomBooking); what
-// is free, covered and charged is the host's. Nothing is paid here: someone who must pay does so at
-// the business, where it allows that.
+// is free, covered and charged is the host's. Someone who must pay does so by card, on the
+// payment provider's page or with the card they have here (stage 171, the native-pay block), or
+// at the business where it allows that.
 //
 // What must be agreed to first (stage 44) is asked for on the way, from "Book".
+import type { PayInApp } from "@composable-os/client";
 import type {
   BookableRoom,
   BookingsHooks,
@@ -12,10 +14,12 @@ import type {
   RoomBooking,
 } from "@composable-os/pack-bookings/client";
 import {
+  cardWayWords,
   dayStrip,
   extrasLine,
   peopleLabel,
   pricesDiffer,
+  readCardWay,
   roomCostLine,
   roomLine,
   roomSpan,
@@ -46,6 +50,7 @@ import { Stepper } from "../native-base/stepper.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import { BirthDateStep } from "../native-birth-date/birth-date-step.tsx";
+import { PayStep, usePayOffer } from "../native-pay/pay-step.tsx";
 import { RoomTimes } from "./room-times.tsx";
 
 export type BookRoomHooks = Pick<
@@ -61,6 +66,8 @@ export function BookRoom({
   back,
   onBack,
   onBooked,
+  pay,
+  onSaid,
 }: {
   bookings: BookRoomHooks;
   /** For what must be agreed to first. Without it, the refusal is only named. */
@@ -71,8 +78,34 @@ export function BookRoom({
   back: string;
   onBack: () => void;
   onBooked: (made: RoomBooked, forName: string | null) => void;
+  /** Paying by card in the app. Without it nothing is paid for here. */
+  pay?: PayInApp | undefined;
+  /** Paid for, or its payment on the way, in words: the list says so. */
+  onSaid?: ((said: string) => void) | undefined;
 }) {
-  const run = useRoomBooking({ useState }, bookings, room, onBooked);
+  const said = (words: string) => onSaid?.(words);
+  const run = useRoomBooking({ useState }, bookings, room, onBooked, {
+    offer: usePayOffer(pay),
+    onPaid: said,
+  });
+  if (run.held && run.told && pay) {
+    return (
+      <PayStep
+        pay={pay}
+        order={{ id: run.held.orderId, minutes: run.held.minutes }}
+        what={[
+          { title: room.name, detail: run.child?.name ?? "" },
+          { title: roomSpan(run.told, run.told.timeZone) },
+        ]}
+        start={run.held.start}
+        back={t("gym.room.checkAndBook")}
+        onBack={run.payBack}
+        onPaid={run.paid}
+        onGone={run.payGone}
+        onPaying={said}
+      />
+    );
+  }
   if (run.due) {
     return agreements ? (
       <AgreementStep
@@ -309,6 +342,32 @@ function CheckAndBook({ run, room }: { run: RoomBooking; room: BookableRoom }) {
     );
   }
   const extras = extrasLine(told.extras, run.people, told.currency);
+  const byCard = readCardWay(pay);
+  const cardPays = (holderId: string | null) =>
+    holderId ? told.extras : (told.alone ?? 0);
+  /** What each way to pay says: a plan, a card with or without one, or at the business. */
+  function wayWords(way: string): { title: string; detail: string } {
+    if (!told) return { title: "", detail: "" };
+    const card = readCardWay(way);
+    const holder = told.holders.find((h) => h.id === (card ? card.holderId : way));
+    const free = holder
+      ? t("gym.room.freeWith", { plan: holder.title ?? t("gym.room.yourPlan") })
+      : "";
+    if (card) {
+      const words = cardWayWords(card.by, run.card, cardPays(card.holderId), told.currency);
+      return holder
+        ? { title: free, detail: [extras, words.detail].filter(Boolean).join(" · ") }
+        : words;
+    }
+    if (holder) {
+      // The extra people are paid for by card on the row above, or when they come on this one.
+      const there = told.extras === 0 ? "" : t("gym.oneToOne.payThere");
+      return { title: free, detail: [roomsLeft(holder), extras, there].filter(Boolean).join(" · ") };
+    }
+    return told.alone === 0
+      ? { title: t("gym.room.noCost"), detail: "" }
+      : { title: t("gym.oneToOne.payThere"), detail: shortPrice(told.alone, told.currency) };
+  }
   return (
     <Page
       {...page}
@@ -317,7 +376,13 @@ function CheckAndBook({ run, room }: { run: RoomBooking; room: BookableRoom }) {
         pay ? (
           <Button
             size="large"
-            label={t("gym.oneToOne.book")}
+            label={
+              byCard
+                ? t("gym.oneToOne.payAndBook", {
+                    price: shortPrice(cardPays(byCard.holderId), told.currency),
+                  })
+                : t("gym.oneToOne.book")
+            }
             busy={run.booking}
             onPress={() => void run.confirm()}
           />
@@ -342,28 +407,20 @@ function CheckAndBook({ run, room }: { run: RoomBooking; room: BookableRoom }) {
         <>
           <GroupHeading label={t("gym.oneToOne.paidWith")} hasCount={false} />
           <List>
-            {told.holders
-              .filter((h) => run.ways.includes(h.id))
-              .map((h, i) => (
+            {run.ways.map((way, i) => {
+              const words = wayWords(way);
+              return (
                 <OptionRow
-                  key={h.id}
+                  key={way}
                   divider={i > 0}
-                  title={t("gym.room.freeWith", { plan: h.title ?? t("gym.room.yourPlan") })}
-                  detail={[roomsLeft(h), extras].filter(Boolean).join(" · ")}
-                  selected={pay === h.id}
-                  onPress={() => run.payWith(h.id)}
+                  title={words.title}
+                  hasDetail={Boolean(words.detail)}
+                  detail={words.detail}
+                  selected={pay === way}
+                  onPress={() => run.payWith(way)}
                 />
-              ))}
-            {run.ways.includes("there") ? (
-              <OptionRow
-                divider={run.ways.length > 1}
-                title={told.alone === 0 ? t("gym.room.noCost") : t("gym.oneToOne.payThere")}
-                hasDetail={told.alone !== 0}
-                detail={shortPrice(told.alone, told.currency)}
-                selected={pay === "there"}
-                onPress={() => run.payWith("there")}
-              />
-            ) : null}
+              );
+            })}
           </List>
           <Text tone="muted">{roomTerms(told)}</Text>
         </>

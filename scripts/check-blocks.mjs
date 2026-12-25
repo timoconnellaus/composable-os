@@ -12,6 +12,8 @@
 // in its `operations`, and no price, buy hook or checkout in its code. Stage 32a adds the
 // subscription's billing operations (start, cancel, resume, the portal) and their hooks, and holds
 // every native block to them whether marked or not: in the app a subscription is read only.
+// Stage 171 lets the app sell what is used in person, by card: a block that does is not marked, and
+// a marked one may not name that either.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,6 +22,8 @@ import {
   BILLING_HOOK,
   BILLING_OPERATION,
   codeOnly,
+  IN_APP_HOOK,
+  IN_APP_OPERATION,
   PURCHASE_OPERATION,
 } from "../packages/create-composable-os/src/purchase-rules.ts";
 
@@ -73,7 +77,7 @@ export function lintNoPurchase(source) {
   codeOnly(source)
     .split("\n")
     .forEach((line, index) => {
-      if (PURCHASE_CODE.test(line))
+      if (PURCHASE_CODE.test(line) || IN_APP_HOOK.test(line))
         problems.push({ line: index + 1, rule: "no-purchase", message: NO_PURCHASE });
     });
   return problems;
@@ -497,7 +501,7 @@ export function lintBlocks(folders, root) {
     }
     if (noPurchase) {
       for (const op of spec.operations ?? []) {
-        if (PURCHASE_OPERATION.test(op)) {
+        if (PURCHASE_OPERATION.test(op) || IN_APP_OPERATION.test(op)) {
           out.push(
             `${relative(root, join(dir, "block.json"))}: no-purchase: the block lists ${op}: ${NO_PURCHASE}`,
           );

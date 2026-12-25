@@ -150,6 +150,9 @@ export const plans = defineTool({
         uses: z.number().nullable().describe("Classes per period; null: unlimited"),
         per: z.enum(["week", "month"]).nullable(),
         trialDays: z.number().nullable(),
+        includesOnline: z
+          .boolean()
+          .describe("Gives the online courses too, so it is bought on the website, not in the app"),
         showAs: showAs.describe("When to show a price as a week's worth"),
         prices: z.array(priceOut).describe("Empty: contact the business for the price"),
         ...agesOut,
@@ -184,6 +187,7 @@ export const plans = defineTool({
           covers: list(plan.values.covers),
           per: perOf(plan.values.per),
           trialDays: num(plan.values.trialDays),
+          includesOnline: plan.values.includesOnline === true,
           showAs: oneOf(plan.values.showAs, showAs.options, "weeks"),
           prices: all
             // One that moves to a price members cannot see is left out: they see both or neither.

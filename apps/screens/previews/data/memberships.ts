@@ -22,6 +22,7 @@ export const plans: Out<"x.memberships.plans"> = {
       description: "For flexible days: any class that starts between ten and four on a weekday.",
       group: null,
       covers: ["classes"],
+      includesOnline: false,
       showAs: "weeks",
       prices: [
         {
@@ -51,6 +52,7 @@ export const plans: Out<"x.memberships.plans"> = {
       description: "Three classes every week, any time, any class on the timetable.",
       group: null,
       covers: ["classes"],
+      includesOnline: false,
       showAs: "weeks",
       prices: [
         {
@@ -77,6 +79,7 @@ export const plans: Out<"x.memberships.plans"> = {
       description: "Book as many classes as you like, plus a free guest pass each month.",
       group: null,
       covers: ["classes"],
+      includesOnline: false,
       showAs: "weeks",
       prices: [
         {

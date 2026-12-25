@@ -16,7 +16,13 @@
     "me.agreements.accept",
     "me.agreements.asked",
     "me.agreements.ask",
-    "me.agreements.askBusiness"
+    "me.agreements.askBusiness",
+    "order.inApp",
+    "order.inAppState",
+    "order.toPay",
+    "order.payInApp",
+    "order.chargeSavedCard",
+    "order.letGo"
   ],
   "files": [
     "rooms-part.tsx",
@@ -32,7 +38,8 @@
     "native-agree",
     "native-base",
     "native-birth-date",
-    "native-calendar"
+    "native-calendar",
+    "native-pay"
   ],
   "packages": {
     "@composable-os/client": "*",
