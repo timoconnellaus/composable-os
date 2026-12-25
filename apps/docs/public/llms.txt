@@ -38,7 +38,7 @@
 - [Content: operations and tools](https://docs.composableos.dev/packs/content/tools/)
 - [Courses: data model](https://docs.composableos.dev/packs/courses/data-model/)
 - [Courses: decisions](https://docs.composableos.dev/packs/courses/decisions/)
-- [Courses](https://docs.composableos.dev/packs/courses/): Video courses sold one at a time or in bundles, watched lesson by lesson, with progress. A lesson can be a training session from Programs.
+- [Courses](https://docs.composableos.dev/packs/courses/): Video courses sold one at a time or in bundles, watched lesson by lesson, with progress.
 - [Courses: messages](https://docs.composableos.dev/packs/courses/messages/)
 - [Courses: permissions and roles](https://docs.composableos.dev/packs/courses/permissions/)
 - [Courses: screens](https://docs.composableos.dev/packs/courses/screens/)

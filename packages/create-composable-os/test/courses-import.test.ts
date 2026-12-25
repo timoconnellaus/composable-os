@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { sendVideo } from "../src/courses-import/engine.ts";
+import { runCoursesImport, sendVideo } from "../src/courses-import/engine.ts";
 import {
   type CoursesFolder,
   parseCsv,
@@ -238,6 +238,61 @@ describe("the courses folder", () => {
     // The dropped chunk (4 to 8) is not sent again: Stream said it had it.
     expect(got).toEqual([0, 1, 2, 3, 8, 9]);
     expect(shares).toEqual([0.4, 1]);
+  });
+
+  it("names the files with session lessons on a host without Programs, and writes nothing", async () => {
+    const plan = readCoursesFolder(
+      folder((f) => {
+        f.access = "email,course,bundle\n";
+        f.progress = "email,course,lesson\n";
+        f.courses.set(
+          "strength.json",
+          course({
+            title: "Strength",
+            outline: {
+              sections: [
+                {
+                  key: "s",
+                  title: "S",
+                  lessons: [
+                    {
+                      kind: "session",
+                      key: "a",
+                      title: "A",
+                      sourceId: "s-1",
+                      program: "Handstand strength",
+                      week: 1,
+                      session: 0,
+                    },
+                  ],
+                },
+              ],
+            },
+          }),
+        );
+      }),
+    );
+    expect(plan.problems).toEqual([]);
+    const called: string[] = [];
+    const host = (details: unknown) => ({
+      call: async (name: string) => {
+        called.push(name);
+        throw Object.assign(new Error("refused"), { code: "invalid_input", details });
+      },
+      upload: async () => ({}) as never,
+    });
+    const report = await runCoursesImport(plan, host({ object: "programs.program" }) as never);
+    expect(report.wroteNothing).toBe(true);
+    expect(report.problems).toEqual([
+      {
+        file: "courses/strength.json",
+        message:
+          "It has training sessions as lessons: they need the Programs pack, which this host does not have on",
+      },
+    ]);
+    expect(called).toEqual(["record.list"]);
+    // Any other refusal still stops the run.
+    await expect(runCoursesImport(plan, host({}) as never)).rejects.toThrow("refused");
   });
 
   it("stops on a bad folder before signing in, and asks for --host", async () => {

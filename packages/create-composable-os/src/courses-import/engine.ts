@@ -71,6 +71,8 @@ export interface CoursesImportReport {
   wroteNothing: boolean;
 }
 
+const PROGRAM = "programs.program";
+
 const placeholder = (i: number) => `med_import${i}`;
 
 /** The one live Person with this address, or why there is not one. */
@@ -123,14 +125,27 @@ export async function runCoursesImport(
   for (const email of emails) people.set(email, await personFor(host, email));
   const programs = new Map<string, string | null>();
   for (const name of new Set(plan.courses.flatMap((c) => c.programs.map((p) => p.name)))) {
-    const page = await host.call<{ items: { id: string; values: Record<string, unknown> }[] }>(
-      "record.list",
-      {
-        object: "programs.program",
+    const page = await host
+      .call<{ items: { id: string; values: Record<string, unknown> }[] }>("record.list", {
+        object: PROGRAM,
         filter: { field: "publishState", op: "eq", value: "published" },
         limit: 200,
-      },
-    );
+      })
+      .catch((error: { details?: { object?: string } }) => {
+        if (error.details?.object === PROGRAM) return null;
+        throw error;
+      });
+    // A session lesson needs the Programs pack (ADR 1130): said by file, not thrown.
+    if (!page) {
+      for (const c of plan.courses.filter((c) => c.programs.length)) {
+        report.problems.push({
+          file: c.file,
+          message:
+            "It has training sessions as lessons: they need the Programs pack, which this host does not have on",
+        });
+      }
+      return report;
+    }
     const hit =
       page.items.find((p) => p.id === name) ?? page.items.filter((p) => p.values.title === name);
     const one = Array.isArray(hit) ? (hit.length === 1 ? hit[0] : undefined) : hit;

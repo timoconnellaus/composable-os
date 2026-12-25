@@ -48,6 +48,8 @@ export function CourseBuilder({
   const [outline, setOutline] = useState<Outline | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [newSection, setNewSection] = useState("");
+  // A training session is a lesson only where Programs is (the pack's `sessionLesson` part).
+  const kinds = KINDS.filter((kind) => kind.value !== "session" || programs.data);
 
   useEffect(() => {
     if (working.data && !outline) setOutline(asOutline(working.data.values.outline));
@@ -233,7 +235,7 @@ export function CourseBuilder({
             ))}
           </ol>
           <div className="flex flex-wrap gap-2">
-            {KINDS.map((kind) => (
+            {kinds.map((kind) => (
               <Button
                 key={kind.value}
                 size="sm"

@@ -3,8 +3,10 @@
 // all stand on, is tried in both kinds of business before it merges. A product repository calls
 // `modulesTest` with its own product in a test file of its own.
 //
-// The host has every pack in the release, whether or not the product lists it: a module must work
-// for a business that adds it later. Each general pack's journey (./modules/<id>.ts) does a small
+// The host has every general pack in the release, whether or not the product lists it: a module must
+// work for a business that adds it later. A pack that is one kind of business's own (Programs is a
+// gym's) is there only when the product lists it, so on a trades business the modules are tried
+// without it. Each general pack's journey (./modules/<id>.ts) does a small
 // piece of its real work through operations, as the people who would do it. Everything the host
 // answers on the way, and what it says of itself (its packs, objects, roles, settings), is read
 // for two faults of wording: a term left unfilled ("{term:customer}"), and a word that belongs to
@@ -14,11 +16,12 @@ import type { Product } from "../product.ts";
 import { type Actor, type ProductHost, productHost } from "./index.ts";
 import { JOURNEYS } from "./modules/index.ts";
 
-/** The packs that are one kind of business's own: installed (Courses needs Programs), not run. */
+/** The packs that are one kind of business's own: installed where the product lists them, not run. */
 export const DOMAIN_PACKS: readonly string[] = ["programs"];
 
-/** Every pack of the release. */
-export const EVERY_PACK: readonly string[] = [...Object.keys(JOURNEYS), ...DOMAIN_PACKS].sort();
+/** What `product`'s host has: every general pack, and the domain packs it lists. */
+export const packsTried = (product: Pick<Product, "packs">): string[] =>
+  [...Object.keys(JOURNEYS), ...DOMAIN_PACKS.filter((id) => product.packs.includes(id))].sort();
 
 /** What the host says of itself, on any screen: read as the admin, each taking no input. */
 const HOST_READS = [
@@ -109,7 +112,7 @@ export function modulesTest(product: Product, foreign: Foreign): void {
     });
 
     beforeAll(async () => {
-      const made = await productHost({ ...product, packs: [...EVERY_PACK] });
+      const made = await productHost({ ...product, packs: packsTried(product) });
       host = {
         ...made,
         admin: read(made.admin),

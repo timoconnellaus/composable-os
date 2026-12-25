@@ -7,7 +7,8 @@
 import { redactDocument } from "@composable-os/sdk";
 import { createTestHost, type TestHost, type TestHostOptions } from "@composable-os/sdk/testing";
 import courses from "../index.ts";
-import { OUTLINE_SCHEMA, type Outline } from "../outline.ts";
+import type { Outline } from "../outline.ts";
+import { OUTLINE_BESIDE_PROGRAMS } from "./outline-schema.ts";
 
 export const STAFF = { kind: "staff", userId: "usr_admin", name: "Sam" } as const;
 export const STUDENT = { kind: "customer", customerId: "cus_1", personId: "per_student" } as const;
@@ -110,7 +111,9 @@ export function seam(options: SeamOptions = {}): TestHost {
           ...row,
           values: {
             ...row.values,
-            outline: redactDocument(OUTLINE_SCHEMA, row.values.outline, { holder: holds(row.id) }),
+            outline: redactDocument(OUTLINE_BESIDE_PROGRAMS, row.values.outline, {
+              holder: holds(row.id),
+            }),
           },
         }
       : row;

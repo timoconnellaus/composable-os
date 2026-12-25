@@ -5,7 +5,8 @@ import { validateDocument } from "@composable-os/sdk";
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import courses from "../index.ts";
-import { OUTLINE_SCHEMA, type Outline } from "../outline.ts";
+import type { Outline } from "../outline.ts";
+import { OUTLINE_BESIDE_PROGRAMS } from "./outline-schema.ts";
 import { COURSE_ROW, called, inputOf, KNOWN, outline, STAFF, seam } from "./seam.ts";
 
 interface Draft {
@@ -136,7 +137,7 @@ describe("the assistant's draft", () => {
     );
     expect(out.sections).toBe(12);
     const made = madeOutline(host, out.courseId);
-    expect(validateDocument(OUTLINE_SCHEMA, made).ok).toBe(true);
+    expect(validateDocument(OUTLINE_BESIDE_PROGRAMS, made).ok).toBe(true);
   });
 
   it("adds a training session from a published program, and only a published one", async () => {
@@ -167,7 +168,7 @@ describe("the assistant's draft", () => {
     expect(out).toMatchObject({ sections: 1, lessons: 0, videos: [], programs: [] });
     const made = madeOutline(host, out.courseId);
     expect(made).toEqual({ sections: [{ key: "part-1", title: "Part 1", lessons: [] }] });
-    expect(validateDocument(OUTLINE_SCHEMA, made).ok).toBe(true);
+    expect(validateDocument(OUTLINE_BESIDE_PROGRAMS, made).ok).toBe(true);
   });
 
   it("every draft is an outline the host accepts, each lesson with its own key", async () => {
@@ -182,7 +183,7 @@ describe("the assistant's draft", () => {
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys).toHaveLength(out.lessons);
     expect(made.sections.every((s) => s.lessons.length > 0)).toBe(true);
-    expect(validateDocument(OUTLINE_SCHEMA, made).ok).toBe(true);
+    expect(validateDocument(OUTLINE_BESIDE_PROGRAMS, made).ok).toBe(true);
   });
 
   it("refuses an empty brief", async () => {
@@ -315,7 +316,7 @@ describe("a student's sessions on first opening a course", () => {
   }
 
   it("runs when a progress row is made, and at no other time", () => {
-    expect(courses.automations?.assignSessions?.trigger).toEqual({
+    expect(courses.parts?.sessionLesson?.automations?.assignSessions?.trigger).toEqual({
       type: "record",
       object: "courses.progress",
       on: ["created"],

@@ -8,11 +8,11 @@
     ".": "./index.ts",
     "./client": "./client/index.ts"
   },
-  "description": "Courses: video courses sold one at a time or in fixed bundles, an outline of lessons (video, text, a Programs session, a download), enrolments granted by a paid order and the access they give, progress, and the Courses dashboard (stage 42). Requires Programs. Installed in every deployment of a product that lists it. Bundled as source into cos-runner.",
+  "description": "Courses: video courses sold one at a time or in fixed bundles, an outline of lessons (video, text, a download and, with Programs, a training session), enrolments granted by a paid order and the access they give, progress, and the Courses dashboard (stage 42). Installed in every deployment of a product that lists it. Bundled as source into cos-runner.",
   "composableOs": {
     "optional": true,
     "label": "Courses",
-    "description": "Video courses sold one at a time or in bundles, watched lesson by lesson on the web and in the app, with progress. Requires Programs."
+    "description": "Video courses sold one at a time or in bundles, watched lesson by lesson on the web and in the app, with progress."
   },
   "scripts": {
     "typecheck": "tsgo --noEmit && tsgo --noEmit -p blocks/tsconfig.web.json && tsgo --noEmit -p blocks/tsconfig.native.json",

@@ -1,8 +1,8 @@
 // Stage 42, build steps 4, 6 and 8 (the assistant's draft): the Courses pack (packs/courses) in
-// the real host, beside Programs, installed as shipped, with real Postgres, the real payments gatekeeper
-// and its fake provider, and the fake Stream (the video host, ADR 0475).
+// the real host, installed as shipped, first alone and then beside Programs, with real Postgres, the
+// real payments gatekeeper and its fake provider, and the fake Stream (the video host, ADR 0475).
 //
-// Acceptance criteria: 1 (without the pack, none of it; it requires Programs), 4 (buying a course
+// Acceptance criteria: 1 (without the pack, none of it; without Programs, no session lessons, ADR 1130), 4 (buying a course
 // grants one enrolment in the paid batch; the buyer reads the holders' parts and plays a lesson's
 // video; a full refund, approved by a person, voids it in the refund's batch and the next lesson
 // read is not found; past its `until` nothing), 5 (a bundle reaches its courses and no other; a
@@ -231,23 +231,33 @@ beforeAll(async () => {
   admin = await createAdmin();
   await setPreset("balanced");
 
-  // Courses requires Programs: installed first, it is refused and says so.
+  // Courses needs no other pack (stage 78 step 6): it is installed first, alone.
   await refreshSchemaRegistry(db.query);
   expect(getObject(COURSE)).toBeUndefined();
+  await run("extension.install", { id: "courses", shipped: true }, staff(admin));
+  await refreshSchemaRegistry(db.query);
+  expect(getObject(COURSE)).toBeDefined();
+  // A lesson that is a training session is a part of it, off until Programs is here: no such
+  // lesson can be saved, and nothing starts one.
+  const session = { kind: "session", key: "day-1", title: "Day one", program: "rec_none" };
   const early = await refusal(
-    run("extension.install", { id: "courses", shipped: true }, staff(admin)),
+    create(COURSE, {
+      title: "Session first",
+      slug: "session-first",
+      outline: {
+        sections: [{ key: "s", title: "S", lessons: [{ ...session, week: 1, session: 0 }] }],
+      },
+    }),
   );
-  expect(JSON.stringify(early)).toContain("requires the programs extension");
+  expect(early.code).toBe("invalid_input");
+  expect(JSON.stringify(early)).toContain("lessons");
+  const start = await refusal(
+    run("x.courses.startSession", { courseId: "rec_none", lessonKey: "day-1" }, staff(admin)),
+  );
+  expect(start.code).toBe("unknown_operation");
   // Programs requires Bookings (stage 78, ADR 0980), whose class types it assigns to.
   await run("extension.install", { id: "bookings", shipped: true }, staff(admin));
   await run("extension.install", { id: "programs", shipped: true }, staff(admin));
-  // And Content, whose rich text blocks draw a text lesson: without it, refused again.
-  const second = await refusal(
-    run("extension.install", { id: "courses", shipped: true }, staff(admin)),
-  );
-  expect(JSON.stringify(second)).toContain("requires the content extension");
-  await run("extension.install", { id: "content", shipped: true }, staff(admin));
-  await run("extension.install", { id: "courses", shipped: true }, staff(admin));
   await refreshSchemaRegistry(db.query);
   // Enrolments for a course, for a bundle, a course subscription (stage 32a, ADR 0488), and a
   // membership whose plan includes online courses (ADR 1280; nothing here without Memberships).
@@ -1207,5 +1217,45 @@ describe("the Courses dashboard and stats on the progress above (stage 67)", () 
     // Each week is the Monday it starts, and the weeks hold every lesson done.
     expect(stats.byWeek.every((w) => new Date(`${w.week}T00:00:00Z`).getUTCDay() === 1)).toBe(true);
     expect(stats.byWeek.reduce((n, w) => n + w.done, 0)).toBe(done);
+  });
+});
+
+describe("Programs switched off (stage 78 step 6, ADR 1130)", () => {
+  const lessonKeys = async (me: Awaited<ReturnType<typeof as>>) => {
+    const course = await run<{ sections: { lessons: { key: string }[] }[] }>(
+      "x.courses.course",
+      { slug: "handstands-101" },
+      me,
+    );
+    return course.sections.flatMap((s) => s.lessons.map((l) => l.key));
+  };
+
+  it("a student keeps the course without its session lessons, which come back with Programs", async () => {
+    const student = await createCustomer("programs-off");
+    await run(
+      "x.courses.enrol",
+      { personId: student.principal.personId, courseId, reason: "Programs off" },
+      staff(admin),
+    );
+    const me = as(student.principal);
+    const before = await lessonKeys(me);
+    expect(before).toContain("day-1");
+
+    await run("extension.disable", { id: "programs" }, staff(admin));
+    await refreshSchemaRegistry(db.query);
+    expect(await lessonKeys(me)).toEqual(before.filter((key) => key !== "day-1"));
+    const read = await run<{ lesson: { kind: string } }>(
+      "x.courses.lesson",
+      { courseId, lessonKey: "wrists" },
+      me,
+    );
+    expect(read).toBeTruthy();
+    expect(
+      (await refusal(run("x.courses.startSession", { courseId, lessonKey: "day-1" }, me))).code,
+    ).toBe("unknown_operation");
+
+    await run("extension.enable", { id: "programs" }, staff(admin));
+    await refreshSchemaRegistry(db.query);
+    expect(await lessonKeys(me)).toEqual(before);
   });
 });

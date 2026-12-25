@@ -21,7 +21,8 @@ import {
   refreshInMs,
   subscriptionStatus,
 } from "../client/index.ts";
-import { lessonsOf, OUTLINE_SCHEMA, type Outline } from "../outline.ts";
+import { lessonsOf, type Outline } from "../outline.ts";
+import { OUTLINE_BESIDE_PROGRAMS } from "./outline-schema.ts";
 import { outline } from "./seam.ts";
 
 const sub = (over: Partial<CourseSubscription>): CourseSubscription => ({
@@ -256,7 +257,7 @@ describe("the course builder's edits", () => {
       video: { media: "med_wrists", poster: "med_poster" },
       duration: 8,
     });
-    expect(validateDocument(OUTLINE_SCHEMA, across).ok).toBe(true);
+    expect(validateDocument(OUTLINE_BESIDE_PROGRAMS, across).ok).toBe(true);
   });
 
   it("puts a lesson dropped past the end at the end, and before the start at the start", () => {

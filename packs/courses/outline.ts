@@ -95,6 +95,31 @@ const lesson = (
   holders: { keys: holders, unless: "preview" },
 });
 
+/**
+ * A lesson that is a training session of a Programs program. It is not in `OUTLINE_SCHEMA`: the
+ * pack's `sessionLesson` part adds it to the outline's lessons while Programs is installed and on
+ * (stage 78 step 6).
+ */
+export const SESSION_LESSON: DocumentObjectNode = lesson(
+  {
+    program: {
+      type: "ref",
+      to: "programs.program",
+      description: "A published Programs program",
+    },
+    week: { type: "number", min: 1, max: 52, integer: true },
+    session: {
+      type: "number",
+      min: 0,
+      max: 13,
+      integer: true,
+      description: "Which session of that week (0 is the first)",
+    },
+    video: optional(VIDEO_NODE),
+  },
+  ["program", "week", "session", "video"],
+);
+
 /** The outline's schema: a document field's `schema` (with rich text's definitions in it). */
 export const OUTLINE_SCHEMA: DocumentSchema = {
   root: {
@@ -124,25 +149,6 @@ export const OUTLINE_SCHEMA: DocumentSchema = {
                     "notes",
                   ]),
                   text: lesson({ body: richText }, ["body"]),
-                  session: lesson(
-                    {
-                      program: {
-                        type: "ref",
-                        to: "programs.program",
-                        description: "A published Programs program",
-                      },
-                      week: { type: "number", min: 1, max: 52, integer: true },
-                      session: {
-                        type: "number",
-                        min: 0,
-                        max: 13,
-                        integer: true,
-                        description: "Which session of that week (0 is the first)",
-                      },
-                      video: optional(VIDEO_NODE),
-                    },
-                    ["program", "week", "session", "video"],
-                  ),
                   download: lesson(
                     {
                       file: FILE_NODE,

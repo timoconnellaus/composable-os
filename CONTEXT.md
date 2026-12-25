@@ -1710,8 +1710,7 @@ packs, plus Programs, plus the gym's words. There is no parent pack: behaviours 
 are the layer packs share. Each manifest declares its tier (`tier: "general" | "domain"`, stage 78
 step 4, ADR 1130): `pnpm lint` refuses a shipped pack without one, and `cos ext check` and the
 install refuse a general pack that requires a domain pack or names a domain pack's object outside a
-part that needs it. The release's `roles.json` carries each pack's tier. Courses, on Programs, is the
-one dated exception until stage 78 step 6.
+part that needs it. The release's `roles.json` carries each pack's tier. No pack is excepted.
 _Avoid_: vertical pack, core pack (core is the host), parent pack
 
 **Declared part** (stage 78 step 5, ADR 1130)

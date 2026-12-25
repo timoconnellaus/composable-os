@@ -216,3 +216,22 @@ for its session lesson: a known breach, left until the lesson can exist only wit
 78 step 6). `cos deploy` follows `requires` to the end as before, so a product listing Courses now
 brings Programs, Bookings and Content. The rule is not yet declared in the manifest or checked
 (stage 78 step 4).
+
+## Amended 2026-12-25 (stage 78 step 6): Courses requires nothing
+
+Courses no longer has a `requires`. A product that lists it gets Courses alone.
+
+- **The session lesson is a declared part** (`parts.sessionLesson`, `needs: ["programs"]`, ADR
+  [1130](1130-neutral-identifiers-declared-parts-and-the-stock-pack.md)): the lesson kind in the
+  outline, `startSession`, the automation that assigns the program, and the permissions on Programs'
+  objects. Installing Programs later turns it on. A gym, which has both, is as it was.
+- **With Programs switched off**, a course already published with session lessons is read without
+  them, and progress is counted over the lessons left. They come back with Programs. Until then
+  staff cannot save that course's outline without taking its session lessons out: the host refuses
+  a lesson of a kind it does not have.
+- **Content is not required for its rich text.** The amendment of 2026-11-24 made Courses require
+  it so that a client could copy the renderer. `cos add` has since brought a block that calls no
+  operation with any block that depends on it (ADR 0708), as it does for Knowledge, so a Courses
+  host no longer needs Content's posts to draw a text lesson.
+- **`cos courses import`** says which files have session lessons when the host has no Programs, and
+  writes nothing.

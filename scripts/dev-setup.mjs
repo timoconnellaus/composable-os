@@ -263,7 +263,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
   // lists the pack would have it.
   const ticketing = packFiles("ticketing");
   const programs = packFiles("programs");
-  // And Courses (stage 42), which requires Programs, the same way, for its e2e specs.
+  // And Courses (stage 42), whose session lessons need Programs, the same way, for its e2e specs.
   const courses = packFiles("courses");
   // And Bookings (stage 31a), which requires no other pack, the same way, for its e2e spec. Until the
   // Memberships pack is connected (step 4), local dev's Bookings also lets the e2e spec's fixture

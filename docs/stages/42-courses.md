@@ -98,7 +98,8 @@ points here.
   not rule on this; the other reading ("what was in it when bought") is a snapshot of refs on the
   enrolment.
 - **Courses requires Programs** (a lesson can be a session). A product without Programs cannot
-  turn Courses on.
+  turn Courses on. (Changed 2026-12-25, stage 78 step 6: Courses requires nothing, and the session
+  lesson is there only with Programs, ADR 0478 as amended.)
 - **Readers see the current published version**, and progress is kept by lesson key.
 - **Prices are the record's**, in the deployment's one currency, read by the host.
 - **Every staff member sees every student's progress** until stage 14a, as Programs has it.

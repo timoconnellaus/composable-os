@@ -121,7 +121,8 @@ decides what "Consequences" left open.
   for them. The names a coach picks a start rule's date from are "Competition" and the ones the
   programs' rules name, never the names on people's dates.
 - **The program a program goes on to is given, not sold.** Whoever finishes is given it, whether
-  or not a course also sells it: Programs does not read Courses (Courses requires Programs). A gym
+  or not a course also sells it: Programs does not read Courses (Courses requires Programs;
+  since 2026-12-25 only its session lesson does). A gym
   that sells the second program on its own leaves "goes on to" empty.
 - **A review's fields stay in the object's `customer.write`.** That list is what keeps staff from
   changing a member's words (ADR 0810); a member still writes them only through `reviewWrite`.

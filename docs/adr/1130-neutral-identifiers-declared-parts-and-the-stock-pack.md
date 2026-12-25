@@ -214,3 +214,13 @@ A variant is not itself kept at Stock's places. A person ties it to a part, and 
 the part's ([ADR 1930](1930-a-thing-sold-is-counted-as-one-of-stocks-parts.md)). It is done record by
 record, not by installing both packs, and Shop's own part for it is not needed. Neither pack requires
 the other, as decided here. Purchase orders, receipts and the suppliers' fields have not moved.
+
+## Note, 2026-12-25 (stage 78 step 6: a document variant whose part goes off)
+
+A part may add a variant to a document (Courses' session lesson). When the part goes off, documents
+saved with that variant stay as they are, and a reader is given them without those entries: a list
+entry of a kind the schema no longer has is left out before the document is checked and its hidden
+parts removed (`redactDocument`, `packages/sdk/src/document.ts`). Without this a student would lose the
+whole course, because a document that does not match its schema is read as empty. Only an entry of a
+list whose kind is unknown is dropped. Any other mismatch still reads as empty. Saving is unchanged: the
+host refuses a document that holds a variant it does not have.

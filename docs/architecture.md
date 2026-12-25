@@ -3397,9 +3397,9 @@ yet (step 6).
 
 **Courses** (`packs/courses`, stage 42; [ADR 0478](adr/0478-the-courses-pack.md)): themes,
 courses and bundles (publishable, sellable with a tax code, granting an enrolment), enrolments and
-progress, an outline of sections of lessons (video, text, a Programs session, a download) whose
-material is for holders. It requires Programs and Content (`requires`, checked at install; Content
-draws a text lesson, and `cos deploy` installs a required pack product.ts does not list); progress is
+progress, an outline of sections of lessons (video, text, a download) whose
+material is for holders. It requires no other pack; a lesson that is a training session is a part of it
+that needs Programs (`parts.sessionLesson`). Progress is
 written only with access (`customer.requireAccess`); a session lesson's program is assigned on the
 student's first open by an automation calling `x.programs.assign` (a tool's writes start
 automations, and a tool or an automation may call another extension's tool). Its tools ask the
@@ -4272,13 +4272,12 @@ calculates a price, checks a capacity or checks a permission, a block whose `dep
 match the blocks its files import, and a native block whose text or
 spinner takes no colour from `native-base/theme.ts` or that names a colour of its own (ADR 0424,
 amended 2026-11-24): a dark theme is the theme changed. A block may depend on a block of a pack its
-pack requires (the Courses players on Content's rich text); `cos add` and `cos deploy` read each
+pack requires, or on any block that calls no operation (the Courses players on Content's rich text,
+ADR 0708); `cos add` and `cos deploy` read each
 pack's `requires` from the release's `roles.json`. Packs are in two tiers (stage 78,
 [ADR 0980](adr/0980-general-and-domain-packs.md)): a **general** pack, which a business of another
 kind would install unchanged, never requires a **domain** pack, which serves one kind (Programs, a
-gym's training, requires Bookings; Bookings requires nothing). Courses still requires Programs
-until its session lesson is optional (stage 78 step 6), by an explicit, dated exception
-(`TIER_EXCEPTIONS`, `packages/sdk/src/tier.ts`). Each manifest declares its `tier` (stage 78 step 4):
+gym's training, requires Bookings; Bookings requires nothing), with no exception. Each manifest declares its `tier` (stage 78 step 4):
 `pnpm lint` refuses a shipped pack without one (`scripts/check-pack-tiers.mjs`), and `cos ext check`
 and the install check (`tierIssues`, against the installed packs and those beside it) refuse a
 general pack that requires a domain pack or names a domain pack's object outside a part that needs
