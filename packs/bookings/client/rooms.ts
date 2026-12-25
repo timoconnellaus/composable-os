@@ -258,7 +258,7 @@ export function dayItemLine(item: RoomDayItem, currency: string | null): string 
       : item.paying
         ? t("gym.roomDay.paying")
         : item.paid
-          ? t("gym.oneToOne.paid")
+          ? t(item.byCard ? "gym.roomDay.byCard" : "gym.oneToOne.paid")
           : "",
   ]
     .filter(Boolean)

@@ -396,6 +396,9 @@ export const WORDS: Record<string, string> = {
   "gym.roomDay.booked": "{name} is booked in, {time}",
   "gym.roomDay.busy": "Booked",
   "gym.roomDay.cancelBooking": "Cancel booking",
+  "gym.roomDay.byCard": "Paid by card",
+  "gym.roomDay.cancelCard":
+    "{name} is told by email. They paid by card, so the money goes back to it once the refund is approved.",
   "gym.roomDay.cancelLine": "{name} is told by email.",
   "gym.roomDay.cancelPaid": "{name} is told by email. They have paid, so give it back at the desk.",
   "gym.roomDay.cancelTitle": "Cancel this booking?",
@@ -428,6 +431,7 @@ export const WORDS: Record<string, string> = {
   "gym.roomDay.previous": "Day before",
   "gym.roomDay.profile": "Open their profile",
   "gym.roomDay.setUp": "Set up rooms",
+  "gym.roomDay.refundWaits": "Their refund waits for approval",
   "gym.roomDay.setPaid": "Mark as paid",
   "gym.roomDay.time": "Time",
   "gym.roomDay.today": "Today",

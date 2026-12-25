@@ -198,7 +198,15 @@ export async function closePayments(
   const statuses = await Promise.all(
     rows.map((row) => expireProviderCheckout(ctx.integrations, target, row.ref)),
   );
-  return { paid: statuses.includes("complete"), opened: rows.length };
+  // All of them, past the ones asked about: the number names the next payment at the provider, and
+  // one used before would be answered with the closed payment it named.
+  const { n } = await ctx.db
+    .selectFrom("core_order_checkout")
+    .select((eb) => eb.fn.countAll().as("n"))
+    .where("order_id", "=", orderId)
+    .where("provider", "=", target.provider)
+    .executeTakeFirstOrThrow();
+  return { paid: statuses.includes("complete"), opened: Number(n) };
 }
 
 // --- Paying ---------------------------------------------------------------------------------------

@@ -25,7 +25,10 @@ two phones.
    that arrives later is a late one: it books nothing and its refund waits for a person, as today.
 6. **Picking another time gives up the first**, and so does going back from the pay page. One whose
    payment is on its way is not given up.
-7. **A paid booking that is moved keeps its order**, so cancelling the new time in time refunds it once.
+7. **The desk leaves a card's payment alone.** It cannot mark a booking paid by card as paid or unpaid,
+   and cancelling one says the refund waits for approval, not to give the money back at the desk. While
+   somebody is paying, the desk is told who and until when, and moves, cancels or blocks nothing in it.
+8. **A paid booking that is moved keeps its order**, so cancelling the new time in time refunds it once.
    A person still approves every refund.
 
 ## Considered

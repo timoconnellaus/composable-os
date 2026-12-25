@@ -202,6 +202,37 @@ describe("bookingConfirmed", () => {
     expect(undone.routineSends).toEqual([]);
   });
 
+  it("the business cancels a room or a one to one: a card's money goes back to it, the desk's does not", async () => {
+    const startsAt = new Date(Date.now() + 86_400_000).toISOString();
+    const at = "2026-03-02T09:30:00.000Z";
+    for (const [name, object, kind] of [
+      ["roomCancelled", "bookings.roombooking", "roomCancellation"],
+      ["oneToOneCancelled", "bookings.appointment", "oneToOneCancellation"],
+    ] as const) {
+      for (const [values, money] of [
+        [{ paidOrder: "ord_1", paidAt: at, paidOtherwise: true }, "refund"],
+        [{ paidAt: at, owes: true }, "paid"],
+        // Held, and never paid for.
+        [{ paidOrder: "ord_1", owes: true }, "unpaid"],
+      ] as const) {
+        const h = host({
+          [object]: [
+            { id: "one", person: "per_ann", state: "cancelled_by_us", startsAt, ...values },
+          ],
+        });
+        const run = await h.runAutomation(name, {
+          record: { object, id: "one" },
+          change: {
+            action: "updated",
+            diff: { state: { before: "booked", after: "cancelled_by_us" } },
+          },
+        });
+        expect(run.error).toBeNull();
+        expect(h.routineSends.map((s) => [s.kind, s.values?.money])).toEqual([[kind, money]]);
+      }
+    }
+  });
+
   it("does not run for a booking that is not booked, and asks nothing once it is not", async () => {
     const waiting = host({
       "bookings.class": [CLASS],

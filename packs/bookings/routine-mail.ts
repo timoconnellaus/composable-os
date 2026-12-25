@@ -218,8 +218,14 @@ const oneToOneMail = {
           returned: "You have not lost a session for it.",
           unpaid: "You have nothing to pay.",
           paid: "You have already paid for it. The {term:business} will be in touch about the money.",
+          refund:
+            "The money paid for it goes back to the card it was paid with, once the {term:business} approves the refund: you will get an email when it has been made.",
         },
-        guardian: { returned: "They have not lost a session for it." },
+        guardian: {
+          refund:
+            "The money paid for it goes back to the card it was paid with, once the {term:business} approves the refund.",
+          returned: "They have not lost a session for it.",
+        },
       },
     },
     messages: {
@@ -406,8 +412,14 @@ const roomMail = {
           returned: "It does not count towards what your plan includes.",
           unpaid: "You have nothing to pay.",
           paid: "You have already paid for it. The {term:business} will be in touch about the money.",
+          refund:
+            "The money paid for it goes back to the card it was paid with, once the {term:business} approves the refund: you will get an email when it has been made.",
         },
-        guardian: { returned: "It does not count towards what their plan includes." },
+        guardian: {
+          refund:
+            "The money paid for it goes back to the card it was paid with, once the {term:business} approves the refund.",
+          returned: "It does not count towards what their plan includes.",
+        },
       },
     },
     messages: {

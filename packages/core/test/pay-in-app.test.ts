@@ -537,6 +537,17 @@ describe("one payment at a time (ADR 2311)", () => {
     await providerPays(order.id);
     expect((await orderRow(order.id)).state).toBe("paid");
   });
+
+  it("names each payment apart at the provider, however many times they come back", async () => {
+    const priya = await createBuyer(admin, "priya");
+    const order = await hold(priya, await klass());
+    for (let i = 0; i < 23; i += 1) await pay(priya, order.id);
+    const keys = gw.checkouts
+      .filter((c) => c.orderId === order.id)
+      .map((c) => (c as { idempotencyKey?: string }).idempotencyKey);
+    expect(keys[0]).toBeTruthy();
+    expect(new Set(keys).size).toBe(23);
+  });
 });
 
 describe("a card they already have here (ADR 2312)", () => {

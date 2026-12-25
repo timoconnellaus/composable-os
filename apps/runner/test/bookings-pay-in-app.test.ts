@@ -324,6 +324,96 @@ describe("a room", () => {
   });
 });
 
+describe("the desk and a room paid for by card", () => {
+  const paidRoom = async (label: string, room: string, startsAt: string) => {
+    const who = await member(label);
+    const held = await holdRoom(who, room, startsAt);
+    const id = held.roomBookingId as string;
+    await onThePage(who, held.orderId as string, "pay");
+    await until(ROOM_BOOKING, id, "booked");
+    return { who, id, orderId: held.orderId as string };
+  };
+
+  it("cannot mark it unpaid or paid, and cancelling says the refund waits, not to give it back", async () => {
+    const court = await newRoom();
+    const { id, orderId } = await paidRoom("card", court, at(10, 9));
+    const { paidAt } = await get(ROOM_BOOKING, id);
+    for (const paid of [false, true]) {
+      expect(await call("roomPaid", { roomBookingId: id, paid }, staff())).toMatchObject({
+        result: "refused",
+        message: "This one was paid by card in the app. Cancel the booking to give the money back.",
+      });
+    }
+    expect((await get(ROOM_BOOKING, id)).paidAt).toBe(paidAt);
+    const day = await call<{ rooms: { items: object[] }[] }>(
+      "roomDay",
+      { date: at(10, 9).slice(0, 10), roomId: court },
+      staff(),
+    );
+    expect(day.rooms[0]?.items).toMatchObject([{ id, paid: true, byCard: true, owes: null }]);
+    expect(await call("roomCancelFor", { roomBookingId: id }, staff())).toEqual({
+      result: "cancelled",
+      roomBookingId: id,
+      paid: false,
+      refund: true,
+    });
+    expect(await owedBack(orderId)).toEqual([{ entered: "cancelled_by_us" }]);
+  });
+
+  it("while it is being paid for, it is not marked, moved or cancelled, and says who and until when", async () => {
+    const priya = await member("busy");
+    const held = await holdRoom(priya, await newRoom(), at(10, 12));
+    const own = { roomBookingId: held.roomBookingId };
+    for (const [tool, input] of [
+      ["roomPaid", own],
+      ["roomCancelFor", own],
+      ["roomMoveFor", { ...own, startsAt: at(10, 15), sure: true }],
+    ] as const) {
+      expect(await call(tool, input, staff()), tool).toMatchObject({
+        result: "refused",
+        reason: "being_paid",
+        message: expect.stringMatching(
+          / is paying for it in the app now\. It is kept for them until /,
+        ),
+      });
+    }
+    expect((await get(ROOM_BOOKING, held.roomBookingId as string)).state).toBe("pending");
+  });
+
+  it("keeping the room for something else waits for whoever is paying, and cancels nobody before that", async () => {
+    const court = await newRoom();
+    const booked = await paidRoom("first", court, at(11, 9));
+    const priya = await member("second");
+    const held = await holdRoom(priya, court, at(11, 11));
+    const block = {
+      roomId: court,
+      startsAt: at(11, 8),
+      endsAt: at(11, 14),
+      reason: "A private party",
+    };
+    const cancel = [booked.id, held.roomBookingId];
+    for (const input of [block, { ...block, cancel }]) {
+      expect(await call("roomBlock", input, staff())).toMatchObject({
+        result: "refused",
+        reason: "being_paid",
+      });
+    }
+    expect((await get(ROOM_BOOKING, booked.id)).state).toBe("booked");
+    expect((await get(ROOM_BOOKING, held.roomBookingId as string)).state).toBe("pending");
+    // They gave it up: the one that is left is shown as paid by card, then cancelled and owed back.
+    await run("order.letGo", { id: held.orderId }, as(priya));
+    expect(await call("roomBlock", block, staff())).toMatchObject({
+      result: "affected",
+      bookings: [{ roomBookingId: booked.id, paid: true, byCard: true }],
+    });
+    expect(await call("roomBlock", { ...block, cancel: [booked.id] }, staff())).toMatchObject({
+      result: "blocked",
+      cancelled: 1,
+    });
+    expect(await owedBack(booked.orderId)).toEqual([{ entered: "cancelled_by_us" }]);
+  });
+});
+
 describe("a one to one", () => {
   async function service(values: Record<string, unknown> = {}) {
     const user = await createAdmin();
@@ -375,6 +465,11 @@ describe("a one to one", () => {
     const row = await get(APPOINTMENT, id);
     expect(row).toMatchObject({ staffMember: coach, amount: 45, paidOtherwise: true });
     expect(row.holder ?? null).toBeNull();
+    // Not the desk's to mark: its money is the order's.
+    expect(await call("oneToOnePaid", { appointmentId: id, paid: false }, staff())).toMatchObject({
+      result: "refused",
+      message: "This one is paid for by card in the app, not at the desk.",
+    });
     await call("cancelOneToOne", { appointmentId: id, confirm: true }, as(priya));
     expect(await owedBack(held.orderId as string)).toHaveLength(1);
   });

@@ -160,6 +160,7 @@ const item = (i: Partial<Item> & Pick<Item, "id" | "title" | "startsAt" | "endsA
   included: true,
   owes: null,
   paid: false,
+  byCard: false,
   paying: false,
   lengthId: "rm_sauna_60",
   note: null,
@@ -350,6 +351,7 @@ export const roomAnswers: Answers<BookingsOperations> = {
     result: "cancelled",
     roomBookingId: input.roomBookingId,
     paid: false,
+    refund: false,
   }),
   "x.bookings.roomPaid": (input) => ({
     result: "saved",
@@ -369,6 +371,7 @@ export const roomAnswers: Answers<BookingsOperations> = {
               endsAt: at("18:00"),
               people: 1,
               paid: false,
+              byCard: false,
             },
           ],
         }

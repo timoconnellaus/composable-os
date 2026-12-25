@@ -43,6 +43,29 @@ export const ROOM_BLOCK = "bookings.roomblock";
 /** The front desk: any member of staff, or a coach granted it. */
 const DESK = "bookings:desk";
 
+/** Paid by card in the app (stage 171): its money is the order's, never the desk's to change. */
+const byCard = (v: Record<string, unknown>) =>
+  text(v.paidOrder) !== null && text(v.paidAt) !== null;
+
+/** Who is paying for a held booking in the app now, and until when it is kept for them. */
+async function payingNow(ctx: Ctx, v: Record<string, unknown>): Promise<RoomRefused> {
+  const person = text(v.person);
+  const [names, order] = await Promise.all([
+    namesOf(ctx, [person]),
+    // Only for the time: without it the answer still says who.
+    ctx.ops
+      .call<{ expiresAt?: string | null }>("order.get", { id: text(v.paidOrder) ?? "" })
+      .catch(() => null),
+  ]);
+  const until = order?.expiresAt ? whenIn(order.expiresAt, text(v.timezone) ?? "UTC") : null;
+  return noRoom(
+    "being_paid",
+    `${names.get(person ?? "") ?? "Someone"} is paying for it in the app now. ` +
+      `${until ? `It is kept for them until ${until}` : "It is kept for them for a few minutes"}: ` +
+      "try again after that.",
+  );
+}
+
 const localDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 // --- One day ---------------------------------------------------------------------------------------
@@ -59,6 +82,7 @@ const dayItem = z.object({
   included: z.boolean().describe("A plan includes it"),
   owes: money.describe("Still to pay at the desk"),
   paid: z.boolean(),
+  byCard: z.boolean().describe("Paid by card in the app, so not the desk's to give back or undo"),
   paying: z.boolean().describe("Held for a few minutes while they pay for it in the app"),
   lengthId: z.string().nullable(),
   note: z.string().nullable(),
@@ -168,6 +192,7 @@ export const roomDay = defineTool({
               included: v ? text(v.holder) !== null && !flag(v.owes) : false,
               owes: v && v.state !== "pending" ? toPay(v) : null,
               paid: v ? text(v.paidAt) !== null : false,
+              byCard: v ? byCard(v) : false,
               paying: v?.state === "pending",
               lengthId: text(v?.length),
               note: text(v?.note),
@@ -446,6 +471,7 @@ export const roomMoveFor = defineTool({
         id: input.roomBookingId,
       });
       const v = old.values;
+      if (text(v.state) === "pending") return payingNow(ctx, v);
       if (text(v.state) !== "booked") {
         return noRoom("not_booked", "This one is not booked any more.");
       }
@@ -509,14 +535,19 @@ export const roomMoveFor = defineTool({
 export const roomCancelFor = defineTool({
   description:
     "Staff cancel someone's room booking: the time is open again and a plan's booking goes " +
-    "back. They are told it is cancelled; the reason is for staff. Money already taken is for the desk " +
-    "to give back.",
+    "back. They are told it is cancelled; the reason is for staff. Money taken at the desk is for the " +
+    "desk to give back; what was paid by card goes back to it once a person approves the refund.",
   input: z.object({ roomBookingId: id, reason: z.string().trim().max(500).optional() }),
   output: z.union([
     z.object({
       result: z.literal("cancelled"),
       roomBookingId: z.string(),
       paid: z.boolean().describe("They had paid at the desk: give it back there"),
+      refund: z
+        .boolean()
+        .describe(
+          "They had paid by card: its refund waits for approval, nothing is given back here",
+        ),
     }),
     roomRefused,
   ]),
@@ -525,6 +556,11 @@ export const roomCancelFor = defineTool({
   recordAction: { object: ROOM_BOOKING, idInput: "roomBookingId", label: "Cancel" },
   async handler(input, ctx) {
     try {
+      const old = await ctx.ops.call<RecordShape>("record.get", {
+        object: ROOM_BOOKING,
+        id: input.roomBookingId,
+      });
+      if (text(old.values.state) === "pending") return payingNow(ctx, old.values);
       const after = await ctx.ops.call<RecordShape>("record.update", {
         object: ROOM_BOOKING,
         id: input.roomBookingId,
@@ -537,7 +573,8 @@ export const roomCancelFor = defineTool({
       return {
         result: "cancelled" as const,
         roomBookingId: after.id,
-        paid: text(after.values.paidAt) !== null,
+        paid: text(after.values.paidAt) !== null && !byCard(after.values),
+        refund: byCard(after.values),
       };
     } catch (error) {
       return deskRefusal(ctx, error, "cancel", null);
@@ -548,7 +585,8 @@ export const roomCancelFor = defineTool({
 export const roomPaid = defineTool({
   description:
     "The desk takes the money for a room booking that has something to pay, or, with paid false, " +
-    "puts that right. It records that it was paid and when; it charges nothing itself.",
+    "puts that right. It records that it was paid and when; it charges nothing itself. Refused for " +
+    "one paid for by card in the app, or being paid for there now.",
   input: z.object({ roomBookingId: id, paid: z.boolean().default(true) }),
   output: z.union([
     z.object({
@@ -566,6 +604,13 @@ export const roomPaid = defineTool({
       object: ROOM_BOOKING,
       id: input.roomBookingId,
     });
+    if (text(found.values.state) === "pending") return payingNow(ctx, found.values);
+    if (text(found.values.paidOrder)) {
+      return noRoom(
+        "other",
+        "This one was paid by card in the app. Cancel the booking to give the money back.",
+      );
+    }
     if (!num(found.values.amount)) {
       return noRoom("other", "There is nothing to pay for this one.");
     }
@@ -592,6 +637,7 @@ const affected = z.object({
   endsAt: z.string(),
   people: z.number(),
   paid: z.boolean(),
+  byCard: z.boolean().describe("Paid by card in the app: cancelled, its refund waits for approval"),
 });
 
 export const roomBlock = defineTool({
@@ -600,7 +646,8 @@ export const roomBlock = defineTool({
     "it, or close it for some days. When people have it booked then, nothing is changed and the " +
     "answer is affected with who they are: call again with cancel set to their roomBookingIds, " +
     "and each is cancelled by the business and told, then the time is blocked. If someone else has " +
-    "booked since, nothing is changed and the answer is affected again. A class or a one to one in " +
+    "booked since, nothing is changed and the answer is affected again. While someone is paying for " +
+    "one in the app, nothing is changed and it says who and until when. A class or a one to one in " +
     "the room then is refused, and named: move it first.",
   input: z.object({
     roomId: id,
@@ -665,6 +712,10 @@ export const roomBlock = defineTool({
         `${who ?? "Someone"} is here for it, until ${whenIn(text(here.endsAt) ?? endsAt, zone)}. Pick a time after that.`,
       );
     }
+    // One held while somebody pays is not taken from under them, and not one of the others is
+    // cancelled before that is known.
+    const paying = [...held.values()].find((v) => text(v.state) === "pending");
+    if (paying) return payingNow(ctx, paying);
     // Only the bookings staff were shown are cancelled: one made since is shown first.
     const shown = new Set(input.cancel);
     if ([...held.keys()].some((bookingId) => !shown.has(bookingId))) {
@@ -683,19 +734,20 @@ export const roomBlock = defineTool({
             endsAt: text(v.endsAt) ?? "",
             people: num(v.people) ?? 1,
             paid: text(v.paidAt) !== null,
+            byCard: byCard(v),
           }))
           .sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
       };
     }
-    for (const bookingId of held.keys()) {
-      await ctx.ops.call("record.update", {
-        object: ROOM_BOOKING,
-        id: bookingId,
-        from: "booked",
-        values: { state: "cancelled_by_us", cancelledReason: input.reason },
-      });
-    }
     try {
+      for (const bookingId of held.keys()) {
+        await ctx.ops.call("record.update", {
+          object: ROOM_BOOKING,
+          id: bookingId,
+          from: "booked",
+          values: { state: "cancelled_by_us", cancelledReason: input.reason },
+        });
+      }
       const made = await ctx.ops.call<RecordShape>("record.create", {
         object: ROOM_BLOCK,
         values: { room: input.roomId, startsAt, endsAt, reason: input.reason },

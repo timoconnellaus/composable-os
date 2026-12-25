@@ -482,8 +482,8 @@ export const roomRefused = z.object({
         "gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is " +
         "outside what they can book, as `message` says; staff may let them past these and the " +
         "ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it " +
-        "cannot be paid for (detail says why). being_paid: their payment for another is going " +
-        "through. too_late: past when it can be cancelled or moved. " +
+        "cannot be paid for (detail says why). being_paid: a payment in the app is " +
+        "going through, for this one or another of theirs. too_late: past when it can be cancelled or moved. " +
         "other: another of the business's rules, in `code` and `message` as the host gave them.",
     ),
   message: z.string().describe("What to do next, in words the person can be shown"),

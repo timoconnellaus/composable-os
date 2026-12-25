@@ -10,6 +10,7 @@ import {
   myRooms,
   roomAnswers,
   roomCheck,
+  roomDay,
   roomHooks,
   roomTimes,
 } from "../../../apps/screens/previews/data/rooms.ts";
@@ -281,6 +282,44 @@ describe("the desk's day of rooms", () => {
     says("Paying by card when she comes.");
     await press("Mark as paid");
     expect(sent).toEqual([{ roomBookingId: "rbk_3", paid: true }]);
+  });
+
+  it("one paid by card has no undo, and cancelling says its refund waits", async () => {
+    const byCard = roomDay({});
+    for (const room of byCard.rooms)
+      room.items = room.items.map((i) =>
+        i.id === "rbk_3" ? { ...i, owes: null, paid: true, byCard: true } : i,
+      );
+    await day({
+      "x.bookings.roomDay": byCard,
+      "x.bookings.roomCancelFor": (input) => ({
+        result: "cancelled",
+        roomBookingId: input.roomBookingId,
+        paid: false,
+        refund: true,
+      }),
+    });
+    await press("June Papadopoulos-Henderson");
+    says("Paid by card");
+    expect(find("Not paid yet")).toBeUndefined();
+    await press("Cancel booking");
+    says("the money goes back to it once the refund is approved");
+    await press("Cancel booking");
+    says("Their refund waits for approval");
+  });
+
+  it("one being paid for now offers nothing to press", async () => {
+    const paying = roomDay({});
+    for (const room of paying.rooms)
+      room.items = room.items.map((i) =>
+        i.id === "rbk_3" ? { ...i, owes: null, paying: true } : i,
+      );
+    await day({ "x.bookings.roomDay": paying });
+    await press("June Papadopoulos-Henderson");
+    says("Paying now");
+    for (const button of ["Move", "Cancel booking", "Mark as paid"]) {
+      expect(find(button), button).toBeUndefined();
+    }
   });
 
   it("someone on hold is moved only with a reason, naming the rule that was shown", async () => {

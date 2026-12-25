@@ -1970,6 +1970,7 @@ Rooms at the desk: every room with what it is (booked whole or by the place, how
 | `rooms[].items[].included` | boolean | yes |   | A plan includes it |
 | `rooms[].items[].owes` | number or null | yes |   | Still to pay at the desk |
 | `rooms[].items[].paid` | boolean | yes |   |   |
+| `rooms[].items[].byCard` | boolean | yes |   | Paid by card in the app, so not the desk's to give back or undo |
 | `rooms[].items[].paying` | boolean | yes |   | Held for a few minutes while they pay for it in the app |
 | `rooms[].items[].lengthId` | string or null | yes |   |   |
 | `rooms[].items[].note` | string or null | yes |   |   |
@@ -2070,7 +2071,7 @@ No fields.
 
 ### roomCancelFor
 
-Staff cancel someone's room booking: the time is open again and a plan's booking goes back. They are told it is cancelled; the reason is for staff. Money already taken is for the desk to give back.
+Staff cancel someone's room booking: the time is open again and a plan's booking goes back. They are told it is cancelled; the reason is for staff. Money taken at the desk is for the desk to give back; what was paid by card goes back to it once a person approves the refund.
 
 |  |  |
 | --- | --- |
@@ -2092,7 +2093,7 @@ No fields.
 
 ### roomPaid
 
-The desk takes the money for a room booking that has something to pay, or, with paid false, puts that right. It records that it was paid and when; it charges nothing itself.
+The desk takes the money for a room booking that has something to pay, or, with paid false, puts that right. It records that it was paid and when; it charges nothing itself. Refused for one paid for by card in the app, or being paid for there now.
 
 |  |  |
 | --- | --- |
@@ -2114,7 +2115,7 @@ No fields.
 
 ### roomBlock
 
-Keep a room for something else for a time (cleaning, a party, a repair), so nobody can book it, or close it for some days. When people have it booked then, nothing is changed and the answer is affected with who they are: call again with cancel set to their roomBookingIds, and each is cancelled by the business and told, then the time is blocked. If someone else has booked since, nothing is changed and the answer is affected again. A class or a one to one in the room then is refused, and named: move it first.
+Keep a room for something else for a time (cleaning, a party, a repair), so nobody can book it, or close it for some days. When people have it booked then, nothing is changed and the answer is affected with who they are: call again with cancel set to their roomBookingIds, and each is cancelled by the business and told, then the time is blocked. If someone else has booked since, nothing is changed and the answer is affected again. While someone is paying for one in the app, nothing is changed and it says who and until when. A class or a one to one in the room then is refused, and named: move it first.
 
 |  |  |
 | --- | --- |

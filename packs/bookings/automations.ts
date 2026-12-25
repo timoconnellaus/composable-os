@@ -838,6 +838,9 @@ export const oneToOneChanged = defineAutomation({
   },
 });
 
+/** Paid by card in the app (stage 171): the refund is the host's to ask for, not the desk's. */
+const paidByCard = (v: Record<string, unknown>) => Boolean(text(v.paidOrder) && text(v.paidAt));
+
 export const oneToOneCancelled = defineAutomation({
   label: "One to one cancelled by the {term:business}",
   description:
@@ -865,7 +868,13 @@ export const oneToOneCancelled = defineAutomation({
       if (!found) return [];
       const v = found.values;
       const paid = v.paidOtherwise === true || Boolean(text(v.paidAt));
-      const money = paid ? "paid" : v.owes === true ? "unpaid" : "returned";
+      const money = paidByCard(v)
+        ? "refund"
+        : paid
+          ? "paid"
+          : v.owes === true
+            ? "unpaid"
+            : "returned";
       return [{ record: id, message: "cancelled", values: { video: false, money } }];
     });
     if (!sends.length) return { sent: 0 };
@@ -976,7 +985,13 @@ export const roomCancelled = defineAutomation({
     const sends = await step.do("compose", async (): Promise<Send[]> => {
       const v = await roomBookingIn(ctx, id, "cancelled_by_us");
       if (!v) return [];
-      const money = text(v.paidAt) ? "paid" : text(v.holder) ? "returned" : "unpaid";
+      const money = paidByCard(v)
+        ? "refund"
+        : text(v.paidAt)
+          ? "paid"
+          : text(v.holder)
+            ? "returned"
+            : "unpaid";
       return [{ record: id, message: "cancelled", values: { money } }];
     });
     if (!sends.length) return { sent: 0 };

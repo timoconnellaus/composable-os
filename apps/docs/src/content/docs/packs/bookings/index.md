@@ -254,7 +254,9 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
 16. **Pay by card in the phone app.** `book`, `bookOneToOne` and `bookRoom` take `payNow`: the place is
    held and the answer has the order to pay (stage 171). The app opens the payment page or charges the
    card the member already has there, and the booking is booked once the payment is verified. Going back
-   gives the place up; one not paid for in time goes back by itself. The website does not offer this for a
+   gives the place up; one not paid for in time goes back by itself. The desk does not mark, move or cancel
+   a room while it is being paid for, and cancelling one paid by card leaves its refund for a person to
+   approve. The website does not offer this for a
    room or a one to one yet.
 17. **Set a room up.** Rooms in the settings reads and saves a room whole (`roomSetup`, `roomSave`, a person
    only). With Memberships installed, the plans that include it are set there too.

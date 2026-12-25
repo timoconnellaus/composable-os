@@ -733,6 +733,7 @@ describe("at the desk", () => {
       result: "cancelled",
       roomBookingId: moved.roomBookingId,
       paid: true,
+      refund: false,
     });
   });
 
