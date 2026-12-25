@@ -8905,7 +8905,7 @@
     },
     {
       "name": "ages.settings",
-      "description": "The business's two choices about ages: the youngest who may join (null for any age), and the age under which a parent or guardian signs first (16 or 18). Read-only.",
+      "description": "The business's two choices about ages: the youngest who may join (null for any age), and the age under which a parent or guardian signs first (16 or 18). With what can have ages of its own. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -8943,11 +8943,32 @@
               }
             ],
             "description": "Under this age a parent or guardian agrees first: 16 or 18"
+          },
+          "things": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "object",
+                "label"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What can have ages of its own here: class types, plans. Empty: nothing can"
           }
         },
         "required": [
           "joinFrom",
-          "signingAge"
+          "signingAge",
+          "things"
         ],
         "additionalProperties": false
       },
@@ -12754,6 +12775,10 @@
                 "type": "boolean",
                 "description": "A child of a live family link"
               },
+              "child": {
+                "type": "boolean",
+                "description": "Under the age a parent signs until, by their date of birth; with none held, a dependant"
+              },
               "markedBy": {
                 "type": [
                   "string",
@@ -12770,6 +12795,7 @@
             "required": [
               "marked",
               "dependant",
+              "child",
               "markedBy",
               "markedAt"
             ],
@@ -127710,6 +127736,18 @@
             "type": "string",
             "maxLength": 2000,
             "description": "A staff note, never shown to the client"
+          },
+          "anyway": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "type": "string",
+                "maxLength": 300,
+                "description": "Why, in your words"
+              }
+            },
+            "additionalProperties": false,
+            "description": "Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason."
           }
         },
         "required": [
@@ -127823,9 +127861,11 @@
                   "started",
                   "not_started",
                   "same_time",
-                  "changed"
+                  "changed",
+                  "ages",
+                  "birth_date_needed"
                 ],
-                "description": "double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -127843,6 +127883,50 @@
                   "string",
                   "null"
                 ]
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -127868,7 +127952,7 @@
     },
     {
       "name": "x.bookings.bookFor",
-      "description": "Staff book a person into a class: someone on file (`personId`; look them up with findPeople first), or a walk-in not on file yet (`newPerson`). A walk-in and their booking are made in one batch, so a refused booking leaves nobody behind; the platform's duplicate check runs first, and a match is answered (person_exists or possible_duplicates, with who) rather than made twice: book them, or pass confirmNew when you checked it is someone else. Staff are not bound by the booking windows or by 'booked by staff only'; a class that was cancelled or is over, the places, one booking per person per class and the use it spends still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, a person on file is put on a full class's waitlist instead of being refused (it spends nothing until the host moves them in). Audited. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff book a person into a class: someone on file (`personId`; look them up with findPeople first), or a walk-in not on file yet (`newPerson`). A walk-in and their booking are made in one batch, so a refused booking leaves nobody behind; the platform's duplicate check runs first, and a match is answered (person_exists or possible_duplicates, with who) rather than made twice: book them, or pass confirmNew when you checked it is someone else. Staff are not bound by the booking windows or by 'booked by staff only'; a class that was cancelled or is over, the places, one booking per person per class and the use it spends still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, a person on file is put on a full class's waitlist instead of being refused (it spends nothing until the host moves them in). Someone outside the class's ages, or with no date of birth where it has ages, is refused; `anyway` books them all the same, for a person on the staff only, kept on the booking. Audited. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -127940,6 +128024,18 @@
           "note": {
             "type": "string",
             "maxLength": 2000
+          },
+          "anyway": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "type": "string",
+                "maxLength": 300,
+                "description": "Why, in your words"
+              }
+            },
+            "additionalProperties": false,
+            "description": "Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason."
           }
         },
         "required": [
@@ -128052,9 +128148,11 @@
                   "waitlist_closed",
                   "no_drop_in",
                   "ask_desk",
-                  "try_later"
+                  "try_later",
+                  "ages",
+                  "birth_date_needed"
                 ],
-                "description": "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -128104,6 +128202,50 @@
                   "additionalProperties": false
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -128220,9 +128362,11 @@
                   "started",
                   "not_started",
                   "same_time",
-                  "changed"
+                  "changed",
+                  "ages",
+                  "birth_date_needed"
                 ],
-                "description": "double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -128240,6 +128384,50 @@
                   "string",
                   "null"
                 ]
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -128460,9 +128648,11 @@
                   "waitlist_closed",
                   "no_drop_in",
                   "ask_desk",
-                  "try_later"
+                  "try_later",
+                  "ages",
+                  "birth_date_needed"
                 ],
-                "description": "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -128512,6 +128702,50 @@
                   "additionalProperties": false
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -128614,6 +128848,49 @@
             "minimum": 0,
             "maximum": 10000,
             "description": "Its class capacity"
+          },
+          "ages": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "to": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "in": {
+                "type": "string",
+                "enum": [
+                  "years",
+                  "months"
+                ]
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "in"
+            ],
+            "additionalProperties": {},
+            "description": "Who it is for; leave out for everyone"
           },
           "firstDate": {
             "type": "string",
@@ -128832,6 +129109,13 @@
                   "null"
                 ]
               },
+              "ages": {
+                "description": "Who it is for: \"Ages 6 to 12\"; null for everyone",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "staffOnly": {
                 "type": "boolean",
                 "description": "Its class type is booked by staff only"
@@ -128857,6 +129141,7 @@
               "held",
               "available",
               "state",
+              "ages",
               "staffOnly",
               "weekly"
             ],
@@ -129729,6 +130014,13 @@
                     "null"
                   ]
                 },
+                "ages": {
+                  "description": "Who it is for: \"Ages 6 to 12\"; null for everyone",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "staffOnly": {
                   "type": "boolean",
                   "description": "Its class type is booked by staff only"
@@ -129754,6 +130046,7 @@
                 "held",
                 "available",
                 "state",
+                "ages",
                 "staffOnly",
                 "weekly"
               ],
@@ -129877,9 +130170,11 @@
                   "started",
                   "not_started",
                   "same_time",
-                  "changed"
+                  "changed",
+                  "ages",
+                  "birth_date_needed"
                 ],
-                "description": "double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -129897,6 +130192,50 @@
                   "string",
                   "null"
                 ]
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -130172,9 +130511,11 @@
                   "started",
                   "not_started",
                   "same_time",
-                  "changed"
+                  "changed",
+                  "ages",
+                  "birth_date_needed"
                 ],
-                "description": "double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -130192,6 +130533,50 @@
                   "string",
                   "null"
                 ]
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -130535,6 +130920,18 @@
           "note": {
             "type": "string",
             "maxLength": 2000
+          },
+          "anyway": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "type": "string",
+                "maxLength": 300,
+                "description": "Why, in your words"
+              }
+            },
+            "additionalProperties": false,
+            "description": "Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason."
           }
         },
         "required": [
@@ -130604,9 +131001,11 @@
                   "waitlist_closed",
                   "no_drop_in",
                   "ask_desk",
-                  "try_later"
+                  "try_later",
+                  "ages",
+                  "birth_date_needed"
                 ],
-                "description": "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -130656,6 +131055,50 @@
                   "additionalProperties": false
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -130732,6 +131175,50 @@
                   "additionalProperties": false
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -130793,6 +131280,18 @@
           "note": {
             "type": "string",
             "maxLength": 2000
+          },
+          "anyway": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "type": "string",
+                "maxLength": 300,
+                "description": "Why, in your words"
+              }
+            },
+            "additionalProperties": false,
+            "description": "Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason."
           }
         },
         "required": [
@@ -130909,9 +131408,11 @@
                   "started",
                   "not_started",
                   "same_time",
-                  "changed"
+                  "changed",
+                  "ages",
+                  "birth_date_needed"
                 ],
-                "description": "double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -130929,6 +131430,50 @@
                   "string",
                   "null"
                 ]
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -131152,9 +131697,11 @@
                   "started",
                   "not_started",
                   "same_time",
-                  "changed"
+                  "changed",
+                  "ages",
+                  "birth_date_needed"
                 ],
-                "description": "double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
+                "description": "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and no date of birth is held (see ages): add it to the person. double_booked: the staff member is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the staff member has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any staff member). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that staff member. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -131172,6 +131719,50 @@
                   "string",
                   "null"
                 ]
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -131272,9 +131863,11 @@
                   "waitlist_closed",
                   "no_drop_in",
                   "ask_desk",
-                  "try_later"
+                  "try_later",
+                  "ages",
+                  "birth_date_needed"
                 ],
-                "description": "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -131324,6 +131917,50 @@
                   "additionalProperties": false
                 },
                 "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
               }
             },
             "required": [
@@ -131517,6 +132154,13 @@
                   "null"
                 ]
               },
+              "ages": {
+                "description": "Who it is for: \"Ages 6 to 12\"; null for everyone",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "staffOnly": {
                 "type": "boolean",
                 "description": "Its class type is booked by staff only"
@@ -131542,6 +132186,7 @@
               "held",
               "available",
               "state",
+              "ages",
               "staffOnly",
               "weekly"
             ],
@@ -131810,7 +132455,7 @@
     },
     {
       "name": "x.bookings.streams",
-      "description": "Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with the weekly times it is on (days, start, minutes, room, class capacity); then the classes in no stream; and the rooms a new class can be put in. A class whose stream was deleted is among those in no stream. A weekly time whose last date has passed is left out. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with its ages and the weekly times it is on (days, start, minutes, room, class capacity); then the classes in no stream; and the rooms a new class can be put in. A class whose stream was deleted is among those in no stream. A weekly time whose last date has passed is left out. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -131864,6 +132509,56 @@
                           "string",
                           "null"
                         ]
+                      },
+                      "ages": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 1200
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "to": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 1200
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "in": {
+                                "type": "string",
+                                "enum": [
+                                  "years",
+                                  "months"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to",
+                              "in"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Who it is for; null for everyone"
                       },
                       "times": {
                         "type": "array",
@@ -131942,6 +132637,7 @@
                     "required": [
                       "id",
                       "name",
+                      "ages",
                       "times"
                     ],
                     "additionalProperties": false
@@ -131972,6 +132668,56 @@
                     "string",
                     "null"
                   ]
+                },
+                "ages": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1200
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "to": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1200
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "in": {
+                          "type": "string",
+                          "enum": [
+                            "years",
+                            "months"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to",
+                        "in"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Who it is for; null for everyone"
                 },
                 "times": {
                   "type": "array",
@@ -132050,6 +132796,7 @@
               "required": [
                 "id",
                 "name",
+                "ages",
                 "times"
               ],
               "additionalProperties": false
@@ -146861,7 +147608,7 @@
     },
     {
       "name": "x.memberships.givePass",
-      "description": "Give a person a pass by hand, free, with the reason: a pass type's classes, or fewer if given (never more), valid from now for the type's days, as the host works them out for a pass bought. An intro offer given this way is the person's one: refused if they have had it. Recorded as given by staff, with who gave it and why. A person on the staff only (never the assistant or an automation), with the memberships:passes permission. Returns the pass. (Extension tool from Memberships 0.1.0.)",
+      "description": "Give a person a pass by hand, free, with the reason: a pass type's classes, or fewer if given (never more), valid from now for the type's days, as the host works them out for a pass bought. An intro offer given this way is the person's one: refused if they have had it. Recorded as given by staff, with who gave it and why. A person on the staff only (never the assistant or an automation), with the memberships:passes permission. Refused for someone outside the pass type's ages, unless `anyway` lets them past. Returns the pass. (Extension tool from Memberships 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -146890,6 +147637,18 @@
             "minimum": 1,
             "maximum": 1000,
             "description": "Fewer classes than the pass type gives; default: the type's"
+          },
+          "anyway": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "type": "string",
+                "maxLength": 300,
+                "description": "Why, in your words"
+              }
+            },
+            "additionalProperties": false,
+            "description": "Go ahead although a rule says no (their age, no date of birth). Only a person on the staff, after being shown the refusal; kept with the reason."
           }
         },
         "required": [

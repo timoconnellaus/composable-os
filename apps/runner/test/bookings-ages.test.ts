@@ -319,8 +319,12 @@ describe("plans and passes", () => {
         },
         staff(),
       );
-    expect((await failure(start(kids, mia))).message).toBe("Mia is 13. Kids Unlimited is for ages 6 to 12.");
-    expect((await failure(start(adults, leo))).message).toBe("Leo is 9. Full Gym is for 18 and over.");
+    expect((await failure(start(kids, mia))).message).toBe(
+      "Mia is 13. Kids Unlimited is for ages 6 to 12.",
+    );
+    expect((await failure(start(adults, leo))).message).toBe(
+      "Leo is 9. Full Gym is for 18 and over.",
+    );
     // The parent pays; it is the child's age that counts, and Leo is not refused for it.
     expect(await start(kids, leo)).toBeTruthy();
 

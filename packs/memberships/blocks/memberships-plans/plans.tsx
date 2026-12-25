@@ -364,44 +364,46 @@ export function Plans({
                   .join(" · ")}
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              {plan.description ? <p>{plan.description}</p> : null}
-              {forChild ? null : (
-                <Form
-                  className="grid max-w-sm gap-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void onSubscribe(plan.id, trial !== null);
-                  }}
-                >
-                  {asCustomer ? null : (
-                    <>
-                      {trial ? (
-                        <p>{`Sign in for your ${trial}-day free trial, or join now and pay from today.`}</p>
-                      ) : null}
-                      <Field need="required" missing="Add your email" className="gap-2">
-                        <FieldLabel htmlFor={`member-email-${plan.id}`}>Your email</FieldLabel>
-                        <Input
-                          id={`member-email-${plan.id}`}
-                          type="email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                        />
-                      </Field>
-                    </>
-                  )}
-                  <Button type="submit" disabled={subscribe.isPending}>
-                    {asCustomer && trial ? `Start your ${trial}-day free trial` : "Join"}
-                  </Button>
-                  {asCustomer && trial ? (
-                    <p className="text-sm">
-                      Your card is taken now and charged when the trial ends, unless you cancel. One
-                      free trial per person.
-                    </p>
-                  ) : null}
-                </Form>
-              )}
-            </CardContent>
+            {plan.description || !forChild ? (
+              <CardContent>
+                {plan.description ? <p>{plan.description}</p> : null}
+                {forChild ? null : (
+                  <Form
+                    className="grid max-w-sm gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void onSubscribe(plan.id, trial !== null);
+                    }}
+                  >
+                    {asCustomer ? null : (
+                      <>
+                        {trial ? (
+                          <p>{`Sign in for your ${trial}-day free trial, or join now and pay from today.`}</p>
+                        ) : null}
+                        <Field need="required" missing="Add your email" className="gap-2">
+                          <FieldLabel htmlFor={`member-email-${plan.id}`}>Your email</FieldLabel>
+                          <Input
+                            id={`member-email-${plan.id}`}
+                            type="email"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                          />
+                        </Field>
+                      </>
+                    )}
+                    <Button type="submit" disabled={subscribe.isPending}>
+                      {asCustomer && trial ? `Start your ${trial}-day free trial` : "Join"}
+                    </Button>
+                    {asCustomer && trial ? (
+                      <p className="text-sm">
+                        Your card is taken now and charged when the trial ends, unless you cancel.
+                        One free trial per person.
+                      </p>
+                    ) : null}
+                  </Form>
+                )}
+              </CardContent>
+            ) : null}
           </Card>
         );
       })}
