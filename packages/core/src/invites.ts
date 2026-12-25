@@ -9,7 +9,7 @@
 // - An invite never applies to an account that exists: it is refused at invite, and the code
 //   sign-in of an existing account is that account's own.
 import { type CoreDatabase, flag, type UserRole } from "@composable-os/db";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { parseGrants } from "./pack-roles.ts";
 
@@ -110,17 +110,30 @@ export async function acceptInvite(
   };
 }
 
-/** Records which account an accepted invite made. */
+/**
+ * Records which account an accepted invite made, and gives it the rest of what the invite says:
+ * that it is a manager and where it works (ADR 2461). One statement, so an account never has an
+ * invite recorded without them.
+ */
 export async function recordInviteAccount(
   db: Kysely<CoreDatabase>,
   inviteId: string,
   userId: string,
 ): Promise<void> {
-  await db
-    .updateTable("core_user_invite")
-    .set({ accepted_user_id: userId })
-    .where("id", "=", inviteId)
-    .execute();
+  const now = new Date().toISOString();
+  await sql`
+    WITH invite AS (
+      UPDATE core_user_invite SET accepted_user_id = ${userId} WHERE id = ${inviteId}
+      RETURNING manager, locations, invited_by
+    ), manager AS (
+      INSERT INTO core_staff_manager (account_id, set_by, set_at)
+      SELECT ${userId}, invited_by, ${now}::timestamptz FROM invite WHERE manager
+      ON CONFLICT DO NOTHING
+    )
+    INSERT INTO core_user_location (account_id, location_id, set_by, set_at)
+    SELECT ${userId}, l.id, invite.invited_by, ${now}::timestamptz
+    FROM invite JOIN core_location l ON jsonb_exists(invite.locations, l.id)
+    ON CONFLICT DO NOTHING`.execute(db);
 }
 
 /**

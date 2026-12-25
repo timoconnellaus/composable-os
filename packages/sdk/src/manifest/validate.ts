@@ -1779,7 +1779,6 @@ function validateWhole(
     }
     // The pay period (ADR 0627): a select of weekly, fortnightly and monthly; the date one period
     // starts (text, YYYY-MM-DD); the day of the month (a number). The roster's numbers are numbers.
-    const PERIODS = new Set(["weekly", "fortnightly", "monthly"]);
     const types: Record<string, "boolean" | "number" | "select" | "text"> = {
       recordsTime: "boolean",
       offerCutoffMinutes: "number",
@@ -1788,6 +1787,12 @@ function validateWhole(
       payPeriodStart: "text",
       payPeriodDay: "number",
       recordedFrom: "text",
+      certificateRule: "select",
+    };
+    // What each select may offer: the pay period, and what a certificate run out does (ADR 2460).
+    const CHOICES: Record<string, readonly string[]> = {
+      payPeriod: ["weekly", "fortnightly", "monthly"],
+      certificateRule: ["warn", "block"],
     };
     const pay = ["payPeriod", "payPeriodStart", "payPeriodDay"];
     const settings = m.staffing.settings ?? {};
@@ -1821,10 +1826,14 @@ function validateWhole(
           `staffing.settings.${key}`,
           `"${setting}" must be a setting a person approves (personApproves): the roster's numbers are never an AI's to change`,
         );
-      } else if (type === "select" && (declared.options ?? []).some((o) => !PERIODS.has(o.value))) {
+      } else if (
+        type === "select" &&
+        (declared.options ?? []).some((o) => !CHOICES[key]?.includes(o.value))
+      ) {
+        const [last, ...rest] = [...(CHOICES[key] ?? [])].reverse();
         contract(
           `staffing.settings.${key}`,
-          `"${setting}" offers only weekly, fortnightly and monthly`,
+          `"${setting}" offers only ${rest.reverse().join(", ")} and ${last}`,
         );
       }
     }

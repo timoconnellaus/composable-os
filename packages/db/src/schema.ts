@@ -1247,6 +1247,10 @@ export interface CoreUserInviteTable {
   accepted_user_id: string | null;
   revoked_at: string | null;
   revoked_by: string | null;
+  /** Migration 2660 (ADR 2461): invited as a manager, and the locations they will work at. */
+  manager: Defaulted<boolean>;
+  /** JSON list of location ids, or null for everywhere. */
+  locations: Defaulted<string | null>;
 }
 
 /** A pending confirmation of a staff account's own address (migration 0492, ADR 0457). */
@@ -2751,6 +2755,59 @@ export interface CoreStaffQualificationTable {
   account_id: string;
   kind_object: string;
   kind_record: string;
+  set_by: string;
+  set_at: string;
+}
+
+/** Migration 2660 (stage 186, ADR 2460): a certificate the business asks its staff for. */
+export interface CoreCertificateTable {
+  id: string;
+  name: string;
+  needed: Defaulted<boolean>;
+  lasts_months: Defaulted<number | null>;
+  created_at: string;
+  updated_at: string;
+  updated_by: Defaulted<string | null>;
+  removed_at: Defaulted<string | null>;
+}
+
+/** Migration 2660 (ADR 2460): who needs one: a kind of work with its record, or `role`. */
+export interface CoreCertificateNeedTable {
+  certificate_id: string;
+  object_type: string;
+  record_id: string;
+}
+
+/** Migration 2660 (ADR 2460): a certificate a member of the staff holds. In no `rec_*` view. */
+export interface CoreStaffCertificateTable {
+  id: string;
+  account_id: string;
+  certificate_id: string;
+  number: Defaulted<string | null>;
+  from_date: Defaulted<string | null>;
+  until_date: Defaulted<string | null>;
+  file_id: Defaulted<string | null>;
+  shown: Defaulted<boolean>;
+  added_by: string;
+  added_at: string;
+  checked_by: Defaulted<string | null>;
+  checked_at: Defaulted<string | null>;
+  /** JSON list of the days before its end a reminder went at. */
+  reminded: Defaulted<string>;
+  updated_at: string;
+}
+
+/** Migration 2660 (ADR 2461): the accounts called managers. */
+export interface CoreStaffManagerTable {
+  account_id: string;
+  set_by: string;
+  set_at: string;
+}
+
+/** Migration 2660 (ADR 2461): where an account works; none is everywhere. */
+export interface CoreUserLocationTable {
+  account_id: string;
+  location_id: string;
   set_by: string;
   set_at: string;
 }
@@ -6098,6 +6155,11 @@ export interface CoreDatabase {
   core_staff_time: CoreStaffTimeTable;
   core_thing_time: CoreThingTimeTable;
   core_staff_qualification: CoreStaffQualificationTable;
+  core_certificate: CoreCertificateTable;
+  core_certificate_need: CoreCertificateNeedTable;
+  core_staff_certificate: CoreStaffCertificateTable;
+  core_staff_manager: CoreStaffManagerTable;
+  core_user_location: CoreUserLocationTable;
   core_staff_away: CoreStaffAwayTable;
   core_leave_type: CoreLeaveTypeTable;
   core_leave_request: CoreLeaveRequestTable;

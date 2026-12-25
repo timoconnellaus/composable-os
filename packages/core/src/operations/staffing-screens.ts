@@ -27,6 +27,15 @@ import {
   type SeriesRule,
 } from "../recurring/index.ts";
 import { isTimezone, loadGeneralSettings } from "../settings.ts";
+import {
+  certificateBook,
+  certificatesBlock,
+  gapsOn,
+  gapWords,
+  shiftDates,
+  todayOf,
+  zoneOf,
+} from "../staffing/certificates.ts";
 import { WEEKDAYS } from "../staffing/hours.ts";
 import { kindObjectOf, personValueFor, warningsOf } from "../staffing/index.ts";
 import { localDateOf } from "../staffing/pay.ts";
@@ -72,14 +81,14 @@ const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
 
 /** The most people one screen's read lists (a business's staff is far fewer). */
-const PEOPLE_MAX = 200;
+export const PEOPLE_MAX = 200;
 /** The most people a shift's candidates are worked out for (each is a few indexed reads). */
 const CANDIDATES_MAX = 100;
 /** The most series of one object the regular week lists. */
 const PATTERNS_MAX = 300;
 
 /** Active people's staff accounts (never a deactivated one, never an agent), by name. */
-async function activePeople(
+export async function activePeople(
   ctx: HandlerContext,
   limit: number,
 ): Promise<{ people: { account: string; name: string }[]; truncated: boolean }> {
@@ -203,6 +212,8 @@ const candidateSchema = z.object({
     })
     .nullable()
     .describe("Their other shift then: putting them on it is refused as double_booked"),
+  /** They lack a certificate it needs, and the business says that stops them (ADR 2460). */
+  blocked: z.boolean(),
 });
 
 export const staffingCandidates = defineOperation({
@@ -260,6 +271,15 @@ export const staffingCandidates = defineOperation({
     const kind = s.shift.kind;
     const kindObject = kindObjectOf(s.object);
     const quals = kind && kindObject ? await qualifiedOf(ctx, kindObject, kind, accounts) : null;
+    // The certificates the shift needs and each lacks (ADR 2460), read once for everybody.
+    const book = await certificateBook(ctx.db, accounts);
+    const blocks = book ? await certificatesBlock(ctx.db) : false;
+    const today = book ? await todayOf(ctx) : "";
+    const dates =
+      book && starts !== null
+        ? shiftDates(starts, ends, await zoneOf(ctx, s.object, s.values))
+        : null;
+    const work = kind && kindObject ? { object: kindObject, id: kind } : null;
     const clashing = new Map<string, HeldClaim>();
     for (const a of accounts) {
       const c = claimSpan
@@ -274,7 +294,7 @@ export const staffingCandidates = defineOperation({
     const label = s.object.label.toLowerCase();
     const out: z.infer<typeof candidateSchema>[] = [];
     for (const p of people) {
-      const warn = (code: "unavailable" | "not_qualified", message: string) => ({
+      const warn = (code: "unavailable" | "not_qualified" | "certificate", message: string) => ({
         code,
         object: s.object.name,
         id: s.id,
@@ -290,6 +310,8 @@ export const staffingCandidates = defineOperation({
           warn("not_qualified", `${p.name} is not marked as qualified for this kind of ${label}.`),
         );
       }
+      const gaps = book && dates ? gapsOn(book, p.account, work, dates.from, dates.until) : [];
+      for (const gap of gaps) warnings.push(warn("certificate", gapWords(p.name, gap, today)));
       const c = clashing.get(p.account);
       const clash = c
         ? {
@@ -310,11 +332,13 @@ export const staffingCandidates = defineOperation({
         noProfile,
         warnings,
         clash,
+        blocked: blocks && gaps.length > 0,
       });
     }
     // Eligible first, then those with warnings, then those it would clash with or cannot name;
     // each by name. The order is the host's, so every screen lists them the same way.
-    const rank = (c: (typeof out)[number]) => (c.eligible ? 0 : c.clash || c.noProfile ? 2 : 1);
+    const rank = (c: (typeof out)[number]) =>
+      c.eligible ? 0 : c.clash || c.noProfile || c.blocked ? 2 : 1;
     out.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
     // The whole record: a shift as the roster reads it holds only what makes it a shift.
     const full = (await loadRecord(ctx, s.object, s.id))?.values ?? s.values;
@@ -366,38 +390,47 @@ export const staffingPeople = defineOperation({
     await assertShippedToolRun(ctx, "staffing.people");
     await assertRosterer(ctx, "list the staff and the kinds of work");
     const { people, truncated } = await activePeople(ctx, PEOPLE_MAX);
-    let kindsCut = false;
-    const kinds: { object: string; objectLabel: string; id: string; name: string }[] = [];
-    const seen = new Set<string>();
-    for (const object of listObjects()) {
-      const kindObject = kindObjectOf(object);
-      if (!kindObject || seen.has(kindObject)) continue;
-      seen.add(kindObject);
-      const target = getObject(kindObject);
-      const table = objectTableOf(kindObject);
-      const title = target?.fields.find((f) => f.name === target.titleField)?.column;
-      if (!target || !table || !title) continue;
-      const rows = await sql<{ id: string; title: string | null }>`SELECT id, ${sql.ref(
-        title,
-      )} AS title FROM ${sql.table(table)} WHERE deleted_at IS NULL ORDER BY ${sql.ref(
-        title,
-      )} LIMIT 201`.execute(ctx.db);
-      if (rows.rows.length > 200) {
-        kindsCut = true;
-        rows.rows.length = 200;
-      }
-      for (const r of rows.rows) {
-        kinds.push({
-          object: kindObject,
-          objectLabel: target.label,
-          id: r.id,
-          name: r.title ?? target.label,
-        });
-      }
-    }
+    const { kinds, truncated: kindsCut } = await workKinds(ctx);
     return { people, kinds, truncated: truncated || kindsCut };
   },
 });
+
+/** Every kind of work a shift can be of (each class type, each duty), by its object then name. */
+export async function workKinds(ctx: HandlerContext): Promise<{
+  kinds: { object: string; objectLabel: string; id: string; name: string }[];
+  truncated: boolean;
+}> {
+  let truncated = false;
+  const kinds: { object: string; objectLabel: string; id: string; name: string }[] = [];
+  const seen = new Set<string>();
+  for (const object of listObjects()) {
+    const kindObject = kindObjectOf(object);
+    if (!kindObject || seen.has(kindObject)) continue;
+    seen.add(kindObject);
+    const target = getObject(kindObject);
+    const table = objectTableOf(kindObject);
+    const title = target?.fields.find((f) => f.name === target.titleField)?.column;
+    if (!target || !table || !title) continue;
+    const rows = await sql<{ id: string; title: string | null }>`SELECT id, ${sql.ref(
+      title,
+    )} AS title FROM ${sql.table(table)} WHERE deleted_at IS NULL ORDER BY ${sql.ref(
+      title,
+    )} LIMIT 201`.execute(ctx.db);
+    if (rows.rows.length > 200) {
+      truncated = true;
+      rows.rows.length = 200;
+    }
+    for (const r of rows.rows) {
+      kinds.push({
+        object: kindObject,
+        objectLabel: target.label,
+        id: r.id,
+        name: r.title ?? target.label,
+      });
+    }
+  }
+  return { kinds, truncated };
+}
 
 // --- staffing.patterns and staffing.setPattern -------------------------------------------------------
 

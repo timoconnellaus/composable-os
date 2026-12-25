@@ -896,6 +896,92 @@ const meter = meterDatabase();
 const metered = meter.db;
 const meteredDb = metered;
 
+describe("a certificate the service needs (stage 186, ADR 2460)", () => {
+  it("somebody without it is offered to nobody where that stops them, and never says why", async () => {
+    const s = await service();
+    const a = await coach("Certified");
+    const b = await coach("Lapsed");
+    for (const c of [a, b]) {
+      await qualify(c.user.id, s);
+      await hours(c.user, {
+        kind: "weekly",
+        weekdays: ["mon", "wed"],
+        startTime: "09:00",
+        endTime: "11:00",
+        fromDate: "2031-06-01",
+      });
+    }
+    const id = `crt_${unique("free")}`;
+    await rawSql.run(
+      "INSERT INTO core_certificate (id, name, needed, created_at, updated_at) VALUES (?, ?, true, ?, ?)",
+      id,
+      id,
+      NOW,
+      NOW,
+    );
+    await rawSql.run(
+      "INSERT INTO core_certificate_need (certificate_id, object_type, record_id) VALUES (?, ?, ?)",
+      id,
+      SERVICE,
+      s,
+    );
+    // Theirs ends on the Monday: Wednesday is not theirs to work.
+    for (const [c, until] of [
+      [a, "2032-01-01"],
+      [b, "2031-06-02"],
+    ] as const) {
+      await rawSql.run(
+        "INSERT INTO core_staff_certificate (id, account_id, certificate_id, until_date, added_by, added_at, checked_by, checked_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        `sct_${unique("free")}`,
+        c.user.id,
+        id,
+        until,
+        admin.id,
+        NOW,
+        admin.id,
+        NOW,
+        NOW,
+      );
+    }
+    const onDays = async () => {
+      const { times } = await free(
+        { kind: s, to: "2031-06-04T14:00:00.000Z" },
+        outsideTool({ kind: "public" }),
+      );
+      const of = (coachId: string) =>
+        new Set(
+          times
+            .filter((t) => t.providers.includes(coachId))
+            .map((t) => (t.startsAt < "2031-06-02T14:00:00.000Z" ? "mon" : "wed")),
+        );
+      return { a: [...of(a.id)], b: [...of(b.id)] };
+    };
+    // A warning by default: staff are told, and a member may book.
+    expect(await onDays()).toEqual({ a: ["mon", "wed"], b: ["mon", "wed"] });
+    const manifest = await rawSql.first<{ manifest: string }>(
+      "SELECT manifest::text AS manifest FROM core_extensions WHERE id = ?",
+      ext,
+    );
+    const set = (value: unknown) =>
+      rawSql.run(
+        "UPDATE core_extensions SET manifest = ? WHERE id = ?",
+        JSON.stringify(value),
+        ext,
+      );
+    const was = JSON.parse(manifest?.manifest ?? "{}");
+    await set({
+      ...was,
+      staffing: { rosters: `${ext}:manage`, settings: { certificateRule: "rule" } },
+      settings: { rule: { default: "block" } },
+    });
+    try {
+      expect(await onDays()).toEqual({ a: ["mon", "wed"], b: ["mon"] });
+    } finally {
+      await set(was);
+    }
+  });
+});
+
 describe("what a call costs", () => {
   it("31 days of 20 busy coaches is a fixed number of reads, as for one quiet coach", async () => {
     // Every 15 minutes, 06:00 to 22:00 every day, with a class a day each, regular time off, ten

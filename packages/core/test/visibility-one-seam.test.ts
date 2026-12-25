@@ -428,6 +428,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "staffing/week.ts": [3, WHY.host],
   "operations/staffing.ts": [2, WHY.host],
   "operations/staffing-screens.ts": [2, WHY.host],
+  // A coach's shown certificates (stage 186, ADR 2460): from a profile's id to its account's, and
+  // the names of the certificates it chose to show. Nothing of the profile is answered.
+  "operations/staffing-certificates.ts": [1, WHY.host],
   // Open hours (stage 49 step 3, ADR 0762): that the kinds an entry is for exist, by id only.
   "operations/staffing-hours.ts": [1, WHY.host],
   // Free times (stage 49 step 4, ADR 0763): the qualified providers' profiles (id and account),

@@ -20,9 +20,11 @@ import { newId } from "../ids.ts";
 import type { NotificationLink } from "../notifications/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import { chunk, jsonList } from "../records/common.ts";
+import { loadGeneralSettings } from "../settings.ts";
 import { addLocalDays, parseLocalDate, parseLocalTime, wallClockToInstant } from "../time/local.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
-import { shiftTitle } from "./changes.ts";
+import { certificateBook, gapsOn, shiftDates } from "./certificates.ts";
+import { shiftTitle, shiftZone } from "./changes.ts";
 import { ELIGIBLE_MAX } from "./eligibility.ts";
 import { kindObjectOf, loadShift, type StoredShift } from "./index.ts";
 import { actingAccount } from "./rosterers.ts";
@@ -324,6 +326,9 @@ export async function eligibleForShifts(
       profiles.set(s.object.name, await profilesOf(ctx, s.object, people));
     }
   }
+  // Nobody is offered work a certificate they lack is needed for (ADR 2460).
+  const book = await certificateBook(ctx.db, people);
+  const timezone = book ? (await loadGeneralSettings(ctx.db)).timezone : "UTC";
   for (const s of timed) {
     const key = kindKey(kindObjectOf(s.object) as string, s.shift.kind as string);
     // A kind in the Trash or gone qualifies nobody.
@@ -332,12 +337,15 @@ export async function eligibleForShifts(
     const starts = s.shift.starts as number;
     const ends = s.shift.ends as number;
     const self = { object: s.object.name, id: s.id };
+    const dates = shiftDates(starts, ends, shiftZone(s.object, s.values) ?? timezone);
+    const work = { object: kindObjectOf(s.object) as string, id: s.shift.kind as string };
     out.set(
       `${s.object.name}\u0000${s.id}`,
       (qualified.get(key) ?? []).filter(
         (a) =>
           active.has(a) &&
           named.has(a) &&
+          !gapsOn(book, a, work, dates.from, dates.until).length &&
           !awayIn(away.get(a), starts, ends) &&
           !clashIn(claims.get(a), starts, ends, self),
       ),

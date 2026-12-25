@@ -2600,6 +2600,53 @@ export interface CoreDoorPlanTable {
   updated_by: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
+export interface CoreCertificateTable {
+  id: string;
+  name: string;
+  needed: ColumnType<boolean, boolean | undefined, boolean>;
+  lasts_months: ColumnType<number | null, number | null | undefined, number | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_by: ColumnType<string | null, string | null | undefined, string | null>;
+  removed_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+export interface CoreCertificateNeedTable {
+  certificate_id: string;
+  object_type: string;
+  record_id: string;
+}
+
+export interface CoreStaffCertificateTable {
+  id: string;
+  account_id: string;
+  certificate_id: string;
+  number: ColumnType<string | null, string | null | undefined, string | null>;
+  from_date: ColumnType<CalendarDate | null, CalendarDate | null | undefined, CalendarDate | null>;
+  until_date: ColumnType<CalendarDate | null, CalendarDate | null | undefined, CalendarDate | null>;
+  file_id: ColumnType<string | null, string | null | undefined, string | null>;
+  shown: ColumnType<boolean, boolean | undefined, boolean>;
+  added_by: string;
+  added_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  checked_by: ColumnType<string | null, string | null | undefined, string | null>;
+  checked_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  reminded: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreStaffManagerTable {
+  account_id: string;
+  set_by: string;
+  set_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreUserLocationTable {
+  account_id: string;
+  location_id: string;
+  set_by: string;
+  set_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CoreDoorEventTable {
   id: string;
   location_id: string;
@@ -5115,6 +5162,8 @@ export interface CoreUserInviteTable {
   accepted_user_id: ColumnType<string | null, string | null | undefined, string | null>;
   revoked_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
   revoked_by: ColumnType<string | null, string | null | undefined, string | null>;
+  manager: ColumnType<boolean, boolean | undefined, boolean>;
+  locations: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
 }
 
 export interface CoreValueMarkTable {
@@ -5381,6 +5430,11 @@ export interface PostgresCoreDatabase {
   core_door: CoreDoorTable;
   core_door_plan: CoreDoorPlanTable;
   core_door_event: CoreDoorEventTable;
+  core_certificate: CoreCertificateTable;
+  core_certificate_need: CoreCertificateNeedTable;
+  core_staff_certificate: CoreStaffCertificateTable;
+  core_staff_manager: CoreStaffManagerTable;
+  core_user_location: CoreUserLocationTable;
   core_media: CoreMediaTable;
   core_media_caption: CoreMediaCaptionTable;
   core_memory: CoreMemoryTable;

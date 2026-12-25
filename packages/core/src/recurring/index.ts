@@ -48,7 +48,9 @@ import type { MarkSource } from "../routine-mail/marks.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import {
   assertPlansStaffFree,
+  certificateNotApplied,
   generationClash,
+  generationGaps,
   patternNotApplied,
   personDeactivated,
   personWithoutAccount,
@@ -540,7 +542,12 @@ export async function generateSeries(
       who !== undefined && values[who] !== null && values[who] !== undefined
         ? await generationClash(ctx, generated, planned)
         : null;
-    const uncovered = clash !== null;
+    // Nor on somebody lacking a certificate it needs, where that stops them (ADR 2460).
+    const gaps =
+      clash === null && who !== undefined && values[who] !== null && values[who] !== undefined
+        ? await generationGaps(ctx, generated, planned)
+        : [];
+    const uncovered = clash !== null || gaps.length > 0;
     if (uncovered && who) values[who] = null;
     // Nor on a room another record takes then (ADR 0765): the date is made without it, kept as
     // its own, and the rosterers are told.
@@ -553,6 +560,9 @@ export async function generateSeries(
     });
     // The rosterers are told the date and why (stage 45 step 3, ADR 0624).
     if (clash) await patternNotApplied(ctx, generated, record, occurrence.date, planned, clash);
+    if (gaps.length) {
+      await certificateNotApplied(ctx, generated, record, occurrence.date, planned, gaps);
+    }
     if (taken.length) {
       await thingNotApplied(ctx, generated, record, occurrence.date, planned, taken);
     }

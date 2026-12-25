@@ -711,6 +711,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "settings.memberApp",
       // Stage 100 (ADR 0402, amended 2026-12-22): one row of core_settings, the time zone.
       "settings.timezone",
+      // Stage 186 (ADR 2460): it reads who holds which certificate and answers names only.
+      "staffing.certificates.shown",
       // Stage 49 step 4 (ADR 0763): free times read open hours, time off and the time and room
       // claims, core tables, and answer only when someone is free.
       "staffing.free",

@@ -134,6 +134,7 @@ import { searchOperations } from "./search.ts";
 import { settingsOperations } from "./settings.ts";
 import { setupOperations } from "./setup.ts";
 import { staffingOperations } from "./staffing.ts";
+import { staffingCertificateOperations } from "./staffing-certificates.ts";
 import { staffingFeedOperations } from "./staffing-feed.ts";
 import { staffingFitOperations } from "./staffing-fit.ts";
 import { staffingFreeOperations } from "./staffing-free.ts";
@@ -160,6 +161,7 @@ import { trashOperations } from "./trash.ts";
 import { updateOperations } from "./update.ts";
 import { userOperations } from "./user.ts";
 import { userEmailOperations } from "./user-email.ts";
+import { userPlaceOperations } from "./user-places.ts";
 import { viewOperations } from "./view.ts";
 import { voiceOperations } from "./voice.ts";
 import { waitlistOperations } from "./waitlist.ts";
@@ -173,6 +175,7 @@ export const coreOperations = [
   ...affiliationOperations,
   ...trashOperations,
   ...userOperations,
+  ...userPlaceOperations,
   ...inviteOperations,
   ...practitionerOperations,
   ...userEmailOperations,
@@ -294,6 +297,7 @@ export const coreOperations = [
   ...meCalendarFeedOperations,
   ...staffingHoursOperations,
   ...staffingFitOperations,
+  ...staffingCertificateOperations,
   ...staffingFreeOperations,
   ...staffingLeaveOperations,
   ...staffingPayOperations,
