@@ -21,5 +21,6 @@
   "dependsOn": ["bookings-native-one-to-ones", "native-base"],
   "packages": {
     "@composable-os/pack-bookings": "*"
-  }
+  },
+  "noPurchase": true
 }

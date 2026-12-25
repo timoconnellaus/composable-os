@@ -1912,6 +1912,7 @@ describe("blocks (criterion 10)", () => {
       "bookings.mine",
       "bookings.bookings",
       "bookings.oneToOnes",
+      "bookings.coaches",
       "memberships.memberships",
     ]);
     expect(wiring()).not.toContain("courses");
