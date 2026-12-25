@@ -79,8 +79,6 @@ describe("default closed (criterion 1)", () => {
       "handover.decline",
       "handover.open",
       "handover.show",
-      // Stage 157 (ADR 2170): what something needs, and whether they or their child have it.
-      "needs.check",
       // Stage 83 step 4 (ADR 1032): a TV's pairing, on the same origin at its /screen.
       "screen.pairPoll",
       "screen.pairStart",
@@ -180,6 +178,8 @@ describe("default closed (criterion 1)", () => {
       // Stage 154 (ADR 2141): what they are given for their own record (a class's online link).
       "my.given",
       "my.list",
+      // Stage 157 (ADR 2170): what something needs, and whether they or their child have it.
+      "needs.check",
       // Stage 145 (ADR 2050): when the business is open and staffed.
       "openingHours.now",
       // Stage 34 step 4 (ADR 0693): a promo code on their own pending order, and off it.

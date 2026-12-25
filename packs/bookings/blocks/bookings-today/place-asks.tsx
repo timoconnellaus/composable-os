@@ -39,10 +39,7 @@ interface Stopped {
   tried: Yes;
 }
 
-const placesOf = ({ available }: PlaceAsk) =>
-  available === null
-    ? ""
-    : placesLabel({ status: available > 0 ? "available" : "sold_out", available });
+const placesOf = ({ places }: PlaceAsk) => (places ? placesLabel(places) : "");
 
 export function TodayAsks({
   bookings,

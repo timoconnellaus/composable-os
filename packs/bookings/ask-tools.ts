@@ -137,9 +137,18 @@ const placeAsk = z.object({
   title: z.string().nullable(),
   startsAt: z.string().nullable(),
   timeZone: z.string().nullable(),
-  available: z.number().nullable().describe("Places left; null when it has no number of them"),
+  places: z
+    .object({ status: z.enum(["available", "sold_out"]), available: z.number() })
+    .nullable()
+    .describe("Its places left; null when it has no number of them"),
   askedAt: z.string().nullable(),
 });
+
+/** A class's places left, as the timetable says them. */
+const leftOf = (left: unknown): z.infer<typeof placeAsk>["places"] =>
+  typeof left === "number"
+    ? { status: left > 0 ? "available" : "sold_out", available: left }
+    : null;
 
 export const placeAsks = defineTool({
   description:
@@ -195,7 +204,7 @@ export const placeAsks = defineTool({
           title: text(klass.title),
           startsAt: text(klass.startsAt),
           timeZone: text(klass.timezone),
-          available: typeof klass.available === "number" ? klass.available : null,
+          places: leftOf(klass.available),
           askedAt: text(ask.createdAt),
         },
       ];

@@ -100,7 +100,7 @@ export const placeAsks: Out<"x.bookings.placeAsks"> = {
       title: "Masters Weightlifting",
       startsAt: at("20:15"),
       timeZone: TIME_ZONE,
-      available: 3,
+      places: { status: "available", available: 3 },
       askedAt: at("08:10"),
     },
   ],
