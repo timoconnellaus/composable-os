@@ -119,7 +119,7 @@ const placesOut = z.object({
       label: z.string(),
       entries: z.array(
         z.object({
-          kind: z.enum(["packSettings", "list", "core"]),
+          kind: z.enum(["packSettings", "list", "screen", "core"]),
           ref: z.string(),
           label: z.string(),
           route: z.string(),
@@ -207,8 +207,8 @@ function offersOf(
   user: { id: string; role: import("../principals.ts").Role },
   rights: StaffRights,
   rows: readonly { id: string; manifest: string; source: string }[],
-  /** Lists with a place that the preset files under Settings (membership plans). */
-  filedLists: ReadonlySet<string>,
+  /** Lists and screens with a place that the preset files under Settings (membership plans). */
+  filed: ReadonlySet<string>,
 ): { offers: Map<string, Offer>; settings: SettingsOffer[] } {
   const offers = new Map<string, Offer>();
   const settings: SettingsOffer[] = [];
@@ -238,6 +238,21 @@ function offersOf(
       onToday: screen.onToday,
       passes: true,
     });
+    // A set-up screen the preset files under Settings is offered there instead (ADR 2123). Its gate
+    // is the tools it opens, the save among them: whoever is given it may change what it holds.
+    if (filed.has(ref) && !rights.packRole) {
+      settings.push({
+        entry: {
+          kind: "screen",
+          ref,
+          label: screen.label,
+          route: screen.route,
+          mayChange: true,
+        },
+        pack: screen.pack,
+        suggests: null,
+      });
+    }
   }
   const isPackRole = rights.packRole !== null;
   // Core's own set-up pages: shown to whoever may read what the page shows, changeable by
@@ -295,7 +310,7 @@ function offersOf(
         passes,
       });
       // A list the preset files under Settings (membership plans) is offered there instead.
-      if (filedLists.has(ref) && !isPackRole && passes) {
+      if (filed.has(ref) && !isPackRole && passes) {
         settings.push({
           entry: {
             kind: "list",
@@ -389,10 +404,13 @@ export const placesMine = defineOperation({
         .execute(),
     ]);
     const role = rights.packRole?.key ?? rights.packRole?.name.split(".")[1] ?? ctx.user.role;
-    const filedLists = new Set(
-      Object.values(menu?.settings ?? {}).flatMap((held) => held.lists ?? []),
+    const filed = new Set(
+      Object.values(menu?.settings ?? {}).flatMap((held) => [
+        ...(held.lists ?? []),
+        ...(held.screens ?? []),
+      ]),
     );
-    const { offers, settings } = offersOf(ctx.user, rights, rows, filedLists);
+    const { offers, settings } = offersOf(ctx.user, rights, rows, filed);
     const business = buildSettings(menu, settings);
     // A role with nothing to change in Settings has no Settings entry (U15).
     const changes = business.some((place) => place.entries.some((e) => e.mayChange));

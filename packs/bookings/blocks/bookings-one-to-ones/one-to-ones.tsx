@@ -11,6 +11,7 @@ import {
 import { t } from "@composable-os/pack-bookings/messages";
 import { ChevronRightIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { CouldNotLoad, Loading } from "../bookings-one-to-one-parts/parts.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
@@ -21,7 +22,6 @@ import {
   type OneToOneAgreements,
 } from "./book-one-to-one.tsx";
 import { MyOneToOnePage } from "./my-one-to-one.tsx";
-import { CouldNotLoad, Loading } from "./parts.tsx";
 
 export interface OneToOnesProps {
   bookings: BookOneToOneHooks &

@@ -13,6 +13,7 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
+import { CouldNotLoad, Facts, Loading, Page, Times } from "../bookings-one-to-one-parts/parts.tsx";
 import { Button } from "../ui-button/button.tsx";
 import {
   Dialog,
@@ -22,8 +23,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
-import { Times } from "./book-one-to-one.tsx";
-import { CouldNotLoad, Facts, Loading, Page } from "./parts.tsx";
 
 export function MyOneToOnePage({
   bookings,

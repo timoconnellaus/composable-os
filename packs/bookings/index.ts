@@ -2478,6 +2478,25 @@ export default defineExtension({
       onToday: { lead: true, order: 10 },
       opens: ["day"],
     },
+    // A person's own one to ones on a day, on their phone (stage 152): open one, mark it done or
+    // not come, book the next.
+    oneToOnes: {
+      label: "My one to ones",
+      block: "bookings-coach-day",
+      export: "CoachDay",
+      width: "narrow",
+      place: { key: "bookings", order: 25 },
+      opens: ["coachOneToOnes", "coachMark"],
+    },
+    // Setting up what customers book one to one (stage 152, ADR 2123).
+    oneToOneSetup: {
+      label: "One to ones",
+      block: "bookings-one-to-one-setup",
+      export: "OneToOneSetup",
+      width: "standard",
+      place: { key: "bookings", order: 60 },
+      opens: ["oneToOneSetup", "oneToOneSave"],
+    },
   },
   // Today's classes on a screen on the wall (stage 83 step 5; decision 17): from the booking
   // system's loaded timetable, about no one person, so the TV's remote may choose it.

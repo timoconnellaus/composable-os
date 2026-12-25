@@ -127,6 +127,27 @@ export function paidLine(one: MyOneToOne, currency: string | null): string {
   return t("gym.oneToOne.usesOfPass", { count: one.uses });
 }
 
+/** What a coach is told of what pays: "10 pack, 6 left, use by Fri 30 Apr". */
+export function coachPaidLine(page: CoachSessionPage): string {
+  const { pays } = page;
+  if (pays.title) {
+    const until = pays.until
+      ? formatDay(pays.until, { zone: page.timeZone, weekday: "short", year: false })
+      : "";
+    return [
+      pays.title,
+      pays.left === null
+        ? t("gym.oneToOne.noLimit").toLowerCase()
+        : t("gym.coachDay.left", { count: pays.left }),
+      until ? t("gym.coachDay.useBy", { day: until }) : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+  }
+  if (pays.there) return t(pays.paid ? "gym.oneToOne.paid" : "gym.coachDay.toPay");
+  return "";
+}
+
 /** "Until 6:30 am tomorrow": when cancelling and moving one stop being free. */
 export const freeUntilLabel = (one: MyOneToOne): string =>
   cancelByLabel({ state: one.state, cancelBy: one.freeUntil, timeZone: one.timeZone });

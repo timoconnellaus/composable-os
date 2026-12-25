@@ -373,7 +373,9 @@ export const oneToOneAnswers: Answers<BookingsOperations> = {
     result: "saved",
     serviceId: input.serviceId ?? "svc_new",
     online: input.online,
+    lengthIds: input.lengths.map((l, i) => (i ? (l.id ?? `len_new_${i}`) : null)),
   }),
+  "settings.get": { baseCurrency: "AUD" },
 };
 
 /** The hooks over that gym, with some answers changed. */

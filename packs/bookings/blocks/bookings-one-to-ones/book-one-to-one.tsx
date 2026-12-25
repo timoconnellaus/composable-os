@@ -2,7 +2,6 @@
 // and what cancelling costs. The same run as the phone's (useOneToOneBooking), so both say and ask
 // the same; what is offered, free, covered and charged is the host's.
 import type { AgreementsHooks } from "@composable-os/client";
-import { formatClock } from "@composable-os/client";
 import type {
   BookingsHooks,
   OneToOneBooked,
@@ -23,11 +22,19 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
+import {
+  CouldNotLoad,
+  Facts,
+  Loading,
+  Page,
+  Rows,
+  Tiles,
+  Times,
+} from "../bookings-one-to-one-parts/parts.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { MemberAgreementStep } from "../web-agree/agreement-step.tsx";
-import { CouldNotLoad, Facts, Loading, Page, Rows, Tiles } from "./parts.tsx";
 
 /** How many days the strip shows: as far as the host is asked for times. */
 const STRIP_DAYS = 28;
@@ -268,41 +275,6 @@ function PickTime({ run, service }: { run: OneToOneBooking; service: OneToOneSer
         </>
       )}
     </Page>
-  );
-}
-
-/** A day's start times. */
-export function Times({
-  times,
-  zone,
-  onPick,
-  label,
-  disabled = false,
-}: {
-  times: readonly { startsAt: string }[];
-  zone: string | null;
-  onPick: (startsAt: string) => void;
-  /** The day, for a screen reader. */
-  label: string;
-  disabled?: boolean;
-}) {
-  return (
-    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label={label}>
-      {times.map((time) => (
-        <li key={time.startsAt}>
-          <Button
-            type="button"
-            variant="outline"
-            size="touch"
-            className="w-full"
-            disabled={disabled}
-            onClick={() => onPick(time.startsAt)}
-          >
-            {formatClock(time.startsAt, zone)}
-          </Button>
-        </li>
-      ))}
-    </ul>
   );
 }
 

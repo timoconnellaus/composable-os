@@ -1,0 +1,535 @@
+// One one to one being set up: its name, lengths and prices, who gives it, cancelling and what
+// pays, with the rest behind a "+", and a member's phone beside it. Follows the owner's drawing
+// (.kim/mockups/gym/coaching/, "set-up-a-one-to-one"). Nothing changes until Save; the host
+// checks every value and saves it all, or says what is wrong.
+import type { ScreenLinks } from "@composable-os/client";
+import type { BookingsHooks, OneToOneSetup } from "@composable-os/pack-bookings/client";
+import { t } from "@composable-os/pack-bookings/messages";
+import { PlusIcon, XIcon } from "lucide-react";
+import { type FormEvent, type ReactNode, useState } from "react";
+import { Alert, AlertDescription } from "../ui-alert/alert.tsx";
+import { Button } from "../ui-button/button.tsx";
+import { Field, FieldError, FieldLabel, FieldLegend, FieldSet, Form } from "../ui-field/field.tsx";
+import { Input } from "../ui-input/input.tsx";
+import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { Picker } from "../ui-picker/picker.tsx";
+import { SelectItem } from "../ui-select/select.tsx";
+import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
+import { Textarea } from "../ui-textarea/textarea.tsx";
+import {
+  blankLength,
+  type Draft,
+  type DraftLength,
+  howLong,
+  type Problems,
+  problemsOf,
+  saveOf,
+} from "./draft.ts";
+import { Preview } from "./preview.tsx";
+
+/** What sits behind a "+" until it is wanted, or already holds something. */
+type Extra = "uses" | "costs" | "room" | "gap" | "times" | "members" | "video" | "words";
+
+const holds: Record<Extra, (d: Draft) => boolean> = {
+  uses: (d) => d.lengths.some((l) => l.uses !== "1"),
+  costs: (d) => d.staff.some((s) => s.extra),
+  room: (d) => d.roomIds.length > 0,
+  gap: (d) => d.gapAfter > 0,
+  times: (d) => d.opensDays !== null || d.closesMinutes !== null,
+  members: (d) => d.membersOnly,
+  video: (d) => d.video,
+  words: (d) => Boolean(d.description),
+};
+const EXTRAS = Object.keys(holds) as Extra[];
+
+const DAYS = [7, 14, 28, 56, 90];
+const BEFORE = [0, 60, 120, 240, 720, 1440, 2880];
+const GAPS = [0, 5, 10, 15, 30, 60];
+
+/** The usual choices, with the one there is when it is not among them. */
+const withNow = (choices: readonly number[], now: number) =>
+  [...new Set([...choices, now])].sort((a, b) => a - b);
+
+/** A sentence with a number to pick in it. */
+function Pick({
+  before,
+  after,
+  choices,
+  value,
+  words,
+  onPick,
+}: {
+  before: string;
+  after?: string;
+  choices: readonly number[];
+  value: number;
+  words: (value: number) => string;
+  onPick: (value: number) => void;
+}) {
+  return (
+    <SettingSentence
+      before={before}
+      hasAfter={Boolean(after)}
+      {...(after ? { after } : {})}
+      value={words(value)}
+      selectTriggerProps={{
+        value: String(value),
+        onValueChange: (next: string) => onPick(Number(next)),
+      }}
+      selectTriggerChildren={withNow(choices, value).map((n) => (
+        <SelectItem key={n} value={String(n)}>
+          {words(n)}
+        </SelectItem>
+      ))}
+    />
+  );
+}
+
+function Part({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <FieldSet className="gap-2">
+      <FieldLegend variant="label" className="mb-2">
+        {label}
+      </FieldLegend>
+      {children}
+    </FieldSet>
+  );
+}
+
+const Plus = ({ label, onClick }: { label: string; onClick: () => void }) => (
+  <Button
+    type="button"
+    variant="ghost"
+    className="-ml-3 w-fit text-primary-ink max-md:h-11"
+    onClick={onClick}
+  >
+    <PlusIcon aria-hidden />
+    {label}
+  </Button>
+);
+
+export function EditOneToOne({
+  bookings,
+  links,
+  setup,
+  currency,
+  start,
+  onBack,
+}: {
+  bookings: Pick<BookingsHooks, "useOneToOneSave">;
+  links: ScreenLinks | undefined;
+  setup: OneToOneSetup;
+  currency: string | null;
+  start: Draft;
+  onBack: () => void;
+}) {
+  const save = bookings.useOneToOneSave();
+  const [draft, setDraft] = useState(start);
+  /** As it was last saved; before that, as it was opened. */
+  const [saved, setSaved] = useState(start);
+  const [open, setOpen] = useState<readonly Extra[]>([]);
+  const [problems, setProblems] = useState<Problems>({});
+  const [failed, setFailed] = useState<string | null>(null);
+  const [said, setSaid] = useState<{ words: string; undo: Draft | null } | null>(null);
+  const change = (values: Partial<Draft>) => {
+    setDraft((d) => ({ ...d, ...values }));
+    setProblems({});
+    setFailed(null);
+    setSaid(null);
+  };
+  const lengthAt = (key: string, values: Partial<DraftLength>) =>
+    change({ lengths: draft.lengths.map((l) => (l.key === key ? { ...l, ...values } : l)) });
+  const shown = (extra: Extra) => open.includes(extra) || holds[extra](draft);
+  const title = draft.title.trim() || t("gym.setUp.new");
+  const nameOf = (id: string) => setup.staffMembers.find((m) => m.id === id)?.name ?? "";
+
+  async function store(next: Draft, words: (online: boolean) => string, undo: Draft | null) {
+    setFailed(null);
+    try {
+      const answer = await save.mutateAsync(saveOf(next));
+      // What was new has an id now, so saving again changes it rather than making another.
+      const kept = {
+        ...next,
+        serviceId: answer.serviceId,
+        lengths: next.lengths.map((l, i) => ({ ...l, id: answer.lengthIds[i] ?? null })),
+      };
+      setDraft(kept);
+      setSaved(kept);
+      setSaid({
+        words: words(answer.online),
+        // A new one's undo closes it to customers; a change's puts back what was there.
+        undo: undo && (undo.serviceId ? undo : { ...kept, online: false }),
+      });
+    } catch (error) {
+      const { code, message } = (error ?? {}) as { code?: string; message?: string };
+      setFailed(code === "invalid_input" && message ? message : t("gym.setUp.notSaved"));
+    }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const wrong = problemsOf(draft);
+    setProblems(wrong);
+    if (Object.keys(wrong).length || save.isPending) return;
+    const opens = draft.online && !(saved.serviceId && saved.online);
+    void store(draft, () => t(opens ? "gym.setUp.savedOnline" : "gym.setUp.saved"), saved);
+  }
+
+  const more = EXTRAS.filter(
+    (extra) =>
+      !shown(extra) &&
+      !(extra === "room" && !setup.rooms.length) &&
+      !(extra === "costs" && !draft.staff.length),
+  );
+  const picked = draft.staff.map((s) => setup.staffMembers.find((m) => m.id === s.id));
+  const noAccount = picked.filter((m) => m && !m.account).map((m) => m?.name);
+  const noHours = picked.filter((m) => m?.account && !m.hours).map((m) => m?.name);
+  const opensDays = draft.opensDays ?? setup.defaults.opensDays;
+  const closes = draft.closesMinutes ?? setup.defaults.closesMinutes;
+  const late = draft.lateMinutes ?? setup.defaults.lateMinutes;
+  /** Picking the business's own number follows it when it changes. */
+  const own = (value: number, usual: number) => (value === usual ? null : value);
+  const symbol = currencySign(currency);
+
+  return (
+    <Form onSubmit={submit}>
+      <PageHeader
+        back={
+          <PageBack asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="inline"
+              className="font-normal hover:bg-transparent"
+              onClick={onBack}
+            >
+              <PageBackMark />
+              {t("gym.oneToOne.title")}
+            </Button>
+          </PageBack>
+        }
+        title={title}
+        actions={
+          <Button type="submit" className="max-md:h-11" disabled={save.isPending}>
+            {t("gym.setUp.save")}
+          </Button>
+        }
+      />
+      <div className="flex flex-col gap-8 px-4 py-4 sm:px-6 lg:flex-row">
+        <div className="grid w-full max-w-3xl content-start gap-6">
+          {failed ? <FieldError>{failed}</FieldError> : null}
+          {said ? (
+            <div
+              role="status"
+              className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-md border bg-muted px-4 py-1 text-sm"
+            >
+              {said.words}
+              {said.undo ? (
+                <Button
+                  type="button"
+                  variant="link"
+                  className="max-md:h-11"
+                  disabled={save.isPending}
+                  onClick={() => {
+                    if (said.undo) void store(said.undo, () => t("gym.setUp.undone"), null);
+                  }}
+                >
+                  {t("gym.app.undo")}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          <Field need="required" missing={t("gym.setUp.nameMissing")}>
+            <FieldLabel>{t("gym.setUp.name")}</FieldLabel>
+            <Input
+              className="max-md:h-11"
+              maxLength={120}
+              value={draft.title}
+              onChange={(e) => change({ title: e.target.value })}
+            />
+          </Field>
+          <Part label={t("gym.setUp.lengths")}>
+            {draft.lengths.map((l, i) => {
+              const nth = { nth: i + 1 };
+              return (
+                <div key={l.key} className="flex flex-wrap items-center gap-2 text-sm">
+                  <Input
+                    className="w-20 max-md:h-11"
+                    inputMode="numeric"
+                    aria-label={t("gym.setUp.minutesLabel", nth)}
+                    value={l.minutes}
+                    onChange={(e) => lengthAt(l.key, { minutes: e.target.value })}
+                  />
+                  <span>{t("gym.setUp.minFor", { symbol })}</span>
+                  <Input
+                    className="w-24 max-md:h-11"
+                    inputMode="decimal"
+                    aria-label={t("gym.setUp.priceLabel", nth)}
+                    value={l.price}
+                    onChange={(e) => lengthAt(l.key, { price: e.target.value })}
+                  />
+                  {shown("uses") ? (
+                    <Pick
+                      before={t("gym.setUp.usesBefore")}
+                      after={t("gym.setUp.usesAfter")}
+                      choices={[1, 2, 3, 4]}
+                      value={Number(l.uses) || 1}
+                      words={(count) => t("gym.setUp.sessions", { count })}
+                      onPick={(uses) => lengthAt(l.key, { uses: String(uses) })}
+                    />
+                  ) : null}
+                  {draft.lengths.length > 1 ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="max-md:size-11"
+                      aria-label={t("gym.setUp.removeLength", nth)}
+                      onClick={() =>
+                        change({ lengths: draft.lengths.filter((o) => o.key !== l.key) })
+                      }
+                    >
+                      <XIcon aria-hidden />
+                    </Button>
+                  ) : null}
+                </div>
+              );
+            })}
+            {problems.lengths ? <FieldError>{problems.lengths}</FieldError> : null}
+            {draft.lengths.length < 8 ? (
+              <Plus
+                label={t("gym.setUp.addLength")}
+                onClick={() => change({ lengths: [...draft.lengths, blankLength()] })}
+              />
+            ) : null}
+          </Part>
+          <Part label={t("gym.setUp.whoGives")}>
+            {setup.staffMembers.length ? (
+              <Picker
+                label={t("gym.setUp.whoGives")}
+                options={setup.staffMembers.map((m) => ({ value: m.id, label: m.name }))}
+                value={draft.staff.map((s) => s.id)}
+                onValueChange={(ids) =>
+                  change({
+                    staff: ids.map(
+                      (id) => draft.staff.find((s) => s.id === id) ?? { id, extra: "" },
+                    ),
+                  })
+                }
+              />
+            ) : (
+              <p className="text-muted-foreground text-sm">{t("gym.setUp.noStaff")}</p>
+            )}
+            {shown("costs")
+              ? draft.staff.map((s) => (
+                  <div key={s.id} className="flex flex-wrap items-center gap-2 text-sm">
+                    <span>{t("gym.setUp.costs", { name: nameOf(s.id), symbol })}</span>
+                    <Input
+                      className="w-24 max-md:h-11"
+                      inputMode="decimal"
+                      aria-label={t("gym.setUp.costsLabel", { name: nameOf(s.id) })}
+                      value={s.extra}
+                      onChange={(e) =>
+                        change({
+                          staff: draft.staff.map((o) =>
+                            o.id === s.id ? { ...o, extra: e.target.value } : o,
+                          ),
+                        })
+                      }
+                    />
+                    <span>{t("gym.setUp.moreEach")}</span>
+                  </div>
+                ))
+              : null}
+            {problems.staff ? <FieldError>{problems.staff}</FieldError> : null}
+            {setup.staffMembers.length && !draft.staff.length ? (
+              <p className="text-muted-foreground text-sm">{t("gym.setUp.nobodyYet")}</p>
+            ) : null}
+            {noAccount.length ? (
+              <Warning
+                words={t("gym.setUp.noAccount", {
+                  names: noAccount.join(", "),
+                  count: noAccount.length,
+                })}
+              />
+            ) : null}
+            {noHours.length ? (
+              <Warning
+                words={t("gym.setUp.noHours", { names: noHours.join(", "), count: noHours.length })}
+              />
+            ) : null}
+          </Part>
+          <Part label={t("gym.setUp.cancelling")}>
+            <Pick
+              before={t("gym.setUp.freeUntil")}
+              after={t("gym.setUp.thenUses")}
+              choices={BEFORE}
+              value={late}
+              words={(n) =>
+                n ? t("gym.setUp.before", { time: howLong(n) }) : t("gym.setUp.starts")
+              }
+              onPick={(n) => change({ lateMinutes: own(n, setup.defaults.lateMinutes) })}
+            />
+          </Part>
+          <Part label={t("gym.setUp.booking")}>
+            <SettingSentence
+              control="switch"
+              before={t("gym.setUp.online")}
+              hasAfter={false}
+              switchProps={{
+                checked: draft.online,
+                onCheckedChange: (online: boolean) => change({ online }),
+              }}
+            />
+            <SettingSentence
+              control="switch"
+              before={t("gym.oneToOne.payThere")}
+              hasAfter={false}
+              hasSays
+              says={t("gym.setUp.payThereSays")}
+              switchProps={{
+                checked: draft.payThere,
+                onCheckedChange: (payThere: boolean) => change({ payThere }),
+              }}
+            />
+            {shown("members") ? (
+              <SettingSentence
+                control="switch"
+                before={t("gym.setUp.membersOnly")}
+                hasAfter={false}
+                hasSays
+                says={t("gym.setUp.membersOnlySays")}
+                switchProps={{
+                  checked: draft.membersOnly,
+                  onCheckedChange: (membersOnly: boolean) => change({ membersOnly }),
+                }}
+              />
+            ) : null}
+            {shown("times") ? (
+              <>
+                <Pick
+                  before={t("gym.setUp.opens")}
+                  after={t("gym.setUp.ahead")}
+                  choices={DAYS}
+                  value={opensDays}
+                  words={(count) => t("gym.setUp.days", { count })}
+                  onPick={(n) => change({ opensDays: own(n, setup.defaults.opensDays) })}
+                />
+                <Pick
+                  before={t("gym.setUp.closes")}
+                  choices={BEFORE}
+                  value={closes}
+                  words={(n) =>
+                    n ? t("gym.setUp.before", { time: howLong(n) }) : t("gym.setUp.starts")
+                  }
+                  onPick={(n) => change({ closesMinutes: own(n, setup.defaults.closesMinutes) })}
+                />
+              </>
+            ) : null}
+            {shown("gap") ? (
+              <Pick
+                before={t("gym.setUp.keep")}
+                after={t("gym.setUp.freeAfter")}
+                choices={GAPS}
+                value={draft.gapAfter}
+                words={(count) => t("gym.setUp.minutes", { count })}
+                onPick={(gapAfter) => change({ gapAfter })}
+              />
+            ) : null}
+          </Part>
+          {shown("room") && setup.rooms.length ? (
+            <Part label={t("gym.setUp.room")}>
+              <Picker
+                label={t("gym.setUp.room")}
+                options={setup.rooms.map((r) => ({ value: r.id, label: r.name }))}
+                value={draft.roomIds}
+                onValueChange={(roomIds) => change({ roomIds })}
+              />
+              <p className="text-muted-foreground text-sm">{t("gym.setUp.roomSays")}</p>
+            </Part>
+          ) : null}
+          {shown("video") ? (
+            <Part label={t("gym.setUp.video")}>
+              <SettingSentence
+                control="switch"
+                before={t("gym.setUp.byVideo")}
+                hasAfter={false}
+                switchProps={{
+                  checked: draft.video,
+                  onCheckedChange: (video: boolean) => change({ video }),
+                }}
+              />
+              {draft.video ? (
+                <Field need="optional">
+                  <FieldLabel>{t("gym.setUp.videoLink")}</FieldLabel>
+                  <Input
+                    className="max-md:h-11"
+                    type="url"
+                    maxLength={500}
+                    value={draft.videoLink}
+                    onChange={(e) => change({ videoLink: e.target.value })}
+                  />
+                </Field>
+              ) : null}
+              {problems.video ? <FieldError>{problems.video}</FieldError> : null}
+            </Part>
+          ) : null}
+          {shown("words") ? (
+            <Field need="optional">
+              <FieldLabel>{t("gym.setUp.words")}</FieldLabel>
+              <Textarea
+                maxLength={2000}
+                value={draft.description}
+                onChange={(e) => change({ description: e.target.value })}
+              />
+            </Field>
+          ) : null}
+          {more.length ? (
+            <Part label={t("gym.setUp.more")}>
+              <div className="flex flex-wrap gap-x-5">
+                {more.map((extra) => (
+                  <Plus
+                    key={extra}
+                    label={t(`gym.setUp.add.${extra}`)}
+                    onClick={() => {
+                      setOpen((all) => [...all, extra]);
+                      // Asked for by name: these two are a switch, so it is turned on.
+                      if (extra === "video") change({ video: true });
+                      if (extra === "members") change({ membersOnly: true });
+                    }}
+                  />
+                ))}
+              </div>
+            </Part>
+          ) : null}
+          {links && saved.serviceId ? (
+            <Button asChild variant="link" className="h-auto w-fit p-0 max-md:min-h-11">
+              <a href={links.record("bookings.service", saved.serviceId)}>
+                {t("gym.setUp.photoAndMore")}
+              </a>
+            </Button>
+          ) : null}
+        </div>
+        <Preview draft={draft} setup={setup} currency={currency} />
+      </div>
+    </Form>
+  );
+}
+
+function Warning({ words }: { words: string }) {
+  return (
+    <Alert variant="warning">
+      <AlertDescription>{words}</AlertDescription>
+    </Alert>
+  );
+}
+
+/** "$", or nothing until the business has a currency. */
+function currencySign(currency: string | null): string {
+  if (!currency) return "";
+  return (
+    new Intl.NumberFormat("en-AU", { style: "currency", currency, currencyDisplay: "narrowSymbol" })
+      .formatToParts(0)
+      .find((p) => p.type === "currency")?.value ?? ""
+  );
+}

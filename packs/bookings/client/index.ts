@@ -146,6 +146,7 @@ export type BookingsOperations = {
   // The member's own check-in code and PIN (stage 51 step 3, ADR 0783): the platform's, in the
   // shapes packages/core gives them. me.code is a write (it makes the sign-in's code the first
   // time), so the client calls it as a mutation; useMyCode reads it as a query.
+  "settings.get": { kind: "query"; input: Record<string, never>; output: { baseCurrency: string } };
   "me.code": {
     kind: "mutation";
     input: Record<string, never>;
@@ -541,6 +542,7 @@ export const BOOKINGS_HOOKS_CALL = {
   useCoachBookNext: ["x.bookings.coachBookNext"],
   useOneToOneSetup: ["x.bookings.oneToOneSetup"],
   useOneToOneSave: ["x.bookings.oneToOneSave"],
+  useCurrency: ["settings.get"],
 } as const;
 
 /**
@@ -810,6 +812,10 @@ function allBookingsHooks(
     /** A person on the staff: saves a one to one, or makes a new one. */
     useOneToOneSave() {
       return useMutation(api.mutation("x.bookings.oneToOneSave"));
+    },
+    /** The currency prices are in. */
+    useCurrency() {
+      return useQuery(api.query("settings.get", {}));
     },
   };
 }

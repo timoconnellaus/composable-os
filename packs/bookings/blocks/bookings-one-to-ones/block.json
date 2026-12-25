@@ -14,14 +14,14 @@
     "me.agreements.due",
     "me.agreements.accept"
   ],
-  "files": ["one-to-ones.tsx", "book-one-to-one.tsx", "my-one-to-one.tsx", "parts.tsx", "LICENSE"],
+  "files": ["one-to-ones.tsx", "book-one-to-one.tsx", "my-one-to-one.tsx", "LICENSE"],
   "dependsOn": [
+    "bookings-one-to-one-parts",
     "ui-button",
     "ui-dialog",
     "ui-empty-state",
     "ui-field",
     "ui-item",
-    "ui-radio-group",
     "ui-toggle-group",
     "web-agree"
   ],

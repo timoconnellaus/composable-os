@@ -1,5 +1,6 @@
-// What the pages of a one to one are built from: a page with its way back, one choice of a few as
-// tiles, and one choice of a list as rows.
+// What the pages of a one to one are built from, for a member on the website and for staff: a page
+// with its way back, one choice of a few as tiles, one of a list as rows, and a day's start times.
+import { formatClock } from "@composable-os/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { ChevronLeftIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef } from "react";
@@ -158,5 +159,40 @@ export function CouldNotLoad({ onAgain }: { onAgain: () => void }) {
         {t("gym.oneToOne.tryAgain")}
       </Button>
     </div>
+  );
+}
+
+/** A day's start times. */
+export function Times({
+  times,
+  zone,
+  onPick,
+  label,
+  disabled = false,
+}: {
+  times: readonly { startsAt: string }[];
+  zone: string | null;
+  onPick: (startsAt: string) => void;
+  /** The day, for a screen reader. */
+  label: string;
+  disabled?: boolean;
+}) {
+  return (
+    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label={label}>
+      {times.map((time) => (
+        <li key={time.startsAt}>
+          <Button
+            type="button"
+            variant="outline"
+            size="touch"
+            className="w-full"
+            disabled={disabled}
+            onClick={() => onPick(time.startsAt)}
+          >
+            {formatClock(time.startsAt, zone)}
+          </Button>
+        </li>
+      ))}
+    </ul>
   );
 }

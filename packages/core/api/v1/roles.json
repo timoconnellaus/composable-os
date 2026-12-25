@@ -803,6 +803,14 @@
             "block": "bookings-native-timetable",
             "export": "TimetableScreen"
           }
+        },
+        "oneToOnes": {
+          "label": "One to ones",
+          "order": 11,
+          "web": {
+            "block": "bookings-one-to-ones",
+            "export": "OneToOnes"
+          }
         }
       }
     },

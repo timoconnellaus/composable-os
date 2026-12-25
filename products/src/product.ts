@@ -53,6 +53,8 @@ export interface MenuPlaceSettings {
   packs?: string[];
   /** Lists set up here, `<pack>.<object>`: set-up objects, and lists that are set-up to this business. */
   lists?: string[];
+  /** Screens things are set up on, `<pack>/<screen>`: a page of these settings, in no place's menu. */
+  screens?: string[];
 }
 
 /** One tab of a record page: a question about the record (U26). */

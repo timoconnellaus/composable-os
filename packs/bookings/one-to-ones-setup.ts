@@ -262,6 +262,9 @@ export const oneToOneSave = defineTool({
     result: z.literal("saved"),
     serviceId: z.string(),
     online: z.boolean(),
+    lengthIds: z
+      .array(z.string().nullable())
+      .describe("Each length's id, in the order given: null for the first, the service's own"),
   }),
   risk: "write",
   humanOnly: true,
@@ -303,15 +306,18 @@ export const oneToOneSave = defineTool({
     }
 
     const kept = await allWith(ctx, "record.list", LENGTH, "service", [serviceId]);
+    const lengthIds: (string | null)[] = [null];
     for (const length of more) {
       const { id: lengthId, ...of } = length;
       if (lengthId && kept.some((k) => k.id === lengthId)) {
         await ctx.ops.call("record.update", { object: LENGTH, id: lengthId, values: of });
+        lengthIds.push(lengthId);
       } else {
-        await ctx.ops.call("record.create", {
+        const made = await ctx.ops.call<RecordShape>("record.create", {
           object: LENGTH,
           values: { ...of, service: serviceId, title: `${input.title}, ${of.minutes} min` },
         });
+        lengthIds.push(made.id);
       }
     }
     for (const gone of kept.filter((k) => !more.some((l) => l.id === k.id))) {
@@ -363,7 +369,7 @@ export const oneToOneSave = defineTool({
         values: { bookable: "online", active: true },
       });
     }
-    return { result: "saved" as const, serviceId, online: input.online };
+    return { result: "saved" as const, serviceId, online: input.online, lengthIds };
   },
 });
 

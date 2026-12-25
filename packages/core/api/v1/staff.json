@@ -87623,6 +87623,7 @@
                         "enum": [
                           "packSettings",
                           "list",
+                          "screen",
                           "core"
                         ]
                       },
@@ -131904,12 +131905,23 @@
           },
           "online": {
             "type": "boolean"
+          },
+          "lengthIds": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "description": "Each length's id, in the order given: null for the first, the service's own"
           }
         },
         "required": [
           "result",
           "serviceId",
-          "online"
+          "online",
+          "lengthIds"
         ],
         "additionalProperties": false
       },

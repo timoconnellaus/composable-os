@@ -413,6 +413,12 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
       if (why) issue(at, why);
       holdOnce(`list ${list}`, `list ${list}`, at);
     }
+    for (const screen of held.screens ?? []) {
+      unlisted(screen.split("/")[0] ?? null, at);
+      const why = missing({ screen }, catalog);
+      if (why) issue(at, why);
+      holdOnce(`screen ${screen}`, `screen ${screen}`, at);
+    }
   }
 
   // Settings → Platform: known pages, each once (ADR 1430).
