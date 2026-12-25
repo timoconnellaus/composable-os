@@ -21,9 +21,9 @@ export const MODEL_ID = new RegExp(
   `^(?:${[
     "@cf\\/\\S+",
     // A name of its own, alone or behind its vendor's ("openai/gpt-5").
-    "(?:[a-z-]+\\/)?(?:gpt-(?:\\d|oss)|o\\d(?:-|$)|claude-(?:[a-z]+-)?\\d|claude-(?:opus|sonnet|haiku|instant)|gemini-\\d|deepseek-(?:chat|flash|pro|reasoner|r\\d|v\\d)|llama-?\\d|mistral-(?:large|small|medium|\\d)|qwen-?\\d)\\S*",
+    "(?:[a-z-]+\\/)?(?:gpt-(?:\\d|oss)|o\\d(?:-|$)|claude-(?:[a-z]+-)?\\d|claude-(?:opus|sonnet|haiku|instant)|gemini-(?:\\d|flash|pro)|grok-\\d|kimi-|glm-\\d|command-(?:a|r)(?:-|$)|codestral-|whisper-\\d|deepseek-(?:chat|flash|pro|reasoner|r\\d|v\\d)|llama-?\\d|mistral-(?:large|small|medium|\\d)|qwen-?\\d)\\S*",
     // A Bedrock id: the vendor's, then the model's, then a version ("us.amazon.nova-pro-v1:0").
-    "(?:[a-z]+\\.)?(?:anthropic|amazon|meta|cohere|deepseek|mistral|openai|qwen)\\.(?:[\\w.-]*(?:v\\d|\\d+b)[\\w.:-]*|claude-\\S+|ergo-\\S+|nova-\\S+|titan-\\S+|gpt-\\S+)",
+    "(?:[a-z]+\\.)?(?:anthropic|amazon|meta|cohere|deepseek|mistral|moonshotai|openai|qwen|zai)\\.(?:[\\w.-]*(?:v\\d|\\d+b)[\\w.:-]*|claude-\\S+|ergo-\\S+|nova-\\S+|titan-\\S+|gpt-\\S+|glm-\\S+|kimi-\\S+)",
     "text-embedding-\\S+",
     "universal-streaming\\S*",
     "assemblyai-tts\\S*",
@@ -31,17 +31,23 @@ export const MODEL_ID = new RegExp(
 );
 
 const MAYBE =
-  /@cf\/|gpt-|["'`/]o\d|claude-|gemini-|deepseek|llama|mistral|qwen|anthropic\.|amazon\.|meta\.|cohere\.|openai\.|text-embedding|universal-streaming|assemblyai-tts/;
+  /@cf\/|gpt-|["'`/]o\d|claude-|gemini-|deepseek|llama|mistral|qwen|grok-|kimi-|glm-|command-|codestral-|whisper-|anthropic\.|amazon\.|meta\.|cohere\.|openai\.|text-embedding|universal-streaming|assemblyai-tts/;
 
 export function modelIdsIn(file, source) {
   if (!MAYBE.test(source)) return [];
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const found = [];
   const visit = (node) => {
-    if (ts.isStringLiteralLike(node) && MODEL_ID.test(node.text))
+    // A template's start, with a version where its first value goes: `gpt-${version}`.
+    const id = ts.isStringLiteralLike(node)
+      ? node.text
+      : ts.isTemplateExpression(node)
+        ? `${node.head.text}0`
+        : null;
+    if (id !== null && MODEL_ID.test(id))
       found.push({
         line: tree.getLineAndCharacterOfPosition(node.getStart()).line + 1,
-        say: `names the model "${node.text}"`,
+        say: `names the model ${node.getText()}`,
       });
     ts.forEachChild(node, visit);
   };

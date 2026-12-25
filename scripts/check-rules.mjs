@@ -17,8 +17,7 @@
 //   node scripts/check-rules.mjs words --list     everything the rule finds, the old ones too
 //   node scripts/check-rules.mjs words --update   takes the counts down
 //   node scripts/check-rules.mjs words --begin    the day a rule begins, or looks for more: writes
-//                                                 its counts (scripts/check-kept.mjs refuses it
-//                                                 where the rule did not change)
+//                                                 its counts, so never where the rule is unchanged
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

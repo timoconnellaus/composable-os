@@ -13,6 +13,9 @@ test("refuses each phrase where a person reads it", () => {
     "Guest (untitled)",
     "Payments are coming soon",
     "Ring them first",
+    "Ring",
+    "Rang",
+    "Ring 000",
     "Ask Claude to write it",
     "Stale \u2014 refresh it",
   ]) {
@@ -31,6 +34,11 @@ test("lets the right words, an empty value's dash, comments and class names thro
       const d = "Call them first";`),
     [],
   );
+});
+
+test("reads the apps a client starts from", () => {
+  const file = "templates/client/apps/web/src/routes/account.tsx";
+  assert.equal(says("const a = <p>Something went wrong</p>;", file).length, 1);
 });
 
 test("a screen's own phrases are not refused in core, whose words a model reads", () => {

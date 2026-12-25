@@ -4,5 +4,5 @@
   "wrong": "Buttons and notes said \"Ring\" and \"Rang\" for a phone call.",
   "lesson": "Say call, not ring: \"Call\", \"Call 000\", \"Called\". Read every word on a screen as somebody would say it in an app, and change what is correct but nobody would say.",
   "status": "open",
-  "where": "The Welcomed In drawings. The words check (scripts/rules/words.mjs) refuses \"ring\" in a pack or the app; the crew schedule still has one."
+  "where": "The Welcomed In drawings. The words check (scripts/rules/words.mjs) refuses the plain cases (\"Ring\" alone, \"Ring 000\", \"Ring them\"); the review looks for any other. The crew schedule still has one."
 }

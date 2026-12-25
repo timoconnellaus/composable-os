@@ -8,10 +8,10 @@ import { eachText } from "../check-industry-words.mjs";
 export const why =
   "Say it as the person would: what happened and what to do next. An old one is taken off the list when its screen is next changed.";
 
-const EVERYWHERE = /^(?:packs|blocks|products|apps\/app\/src|packages\/[\w-]+\/src)\//;
+const EVERYWHERE = /^(?:packs|blocks|products|templates|apps\/app\/src|packages\/[\w-]+\/src)\//;
 /** The words on screens and in messages; not a description a model reads, or an API's refusal. */
 const SCREENS =
-  /^(?:packs|blocks|products|packages\/ui\/src|packages\/client\/src|apps\/app\/src\/(?!server\/|node\/))/;
+  /^(?:packs|blocks|products|templates|packages\/ui\/src|packages\/client\/src|apps\/app\/src\/(?!server\/|node\/))/;
 
 /** Each phrase refused, where, and what to write instead. */
 export const PHRASES = [
@@ -36,8 +36,11 @@ export const PHRASES = [
     say: "tells a customer about the software's plans: show what works today (U40)",
   },
   {
+    // A button's whole words, a number to call, or somebody. Another use of the word is the review's.
     shape:
-      /\b(?:[Rr]ing|[Rr]ang) (?:first|back|them|him|her|us|me|you|the (?:customer|office|client))\b/,
+      /^\s*(?:Ring|Rang)\s*$|\b(?:[Rr]ing|[Rr]ang) (?:\d|(?:first|back|them|him|her|us|me|you|the (?:customer|office|client))\b)/,
+    // The shape looks at one whole text, so a file is first looked through for the word.
+    near: /\b[Rr](?:ing|ang)\b/,
     where: SCREENS,
     say: 'is a phone call: say "call" (the owner, 2026-12-24)',
   },
@@ -56,7 +59,7 @@ export const PHRASES = [
 
 /** What one file says that it should not: `{ line, say }`. */
 export function wordsIn(file, source) {
-  const phrases = PHRASES.filter((p) => p.where.test(file) && p.shape.test(source));
+  const phrases = PHRASES.filter((p) => p.where.test(file) && (p.near ?? p.shape).test(source));
   if (!phrases.length) return [];
   const kind = file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind);
