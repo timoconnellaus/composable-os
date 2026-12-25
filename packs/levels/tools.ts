@@ -311,6 +311,8 @@ export const save = defineTool({
     z.object({ result: z.literal("not_found") }),
   ]),
   risk: "write",
+  // What a level takes is a person's to decide: an AI's call waits for one.
+  personApproves: true,
   permission: SETUP,
   async handler(input, ctx) {
     const lone = input.kind === "skill";
@@ -463,6 +465,8 @@ export const remove = defineTool({
   input: z.object({ id }),
   output: z.object({ result: z.enum(["removed", "not_found"]) }),
   risk: "write",
+  // What a level takes is a person's to decide: an AI's call waits for one.
+  personApproves: true,
   permission: SETUP,
   async handler(input, ctx) {
     try {
@@ -480,6 +484,8 @@ export const putBack = defineTool({
   input: z.object({ id }),
   output: z.object({ result: z.enum(["back", "not_found"]) }),
   risk: "write",
+  // What a level takes is a person's to decide: an AI's call waits for one.
+  personApproves: true,
   permission: SETUP,
   async handler(input, ctx) {
     try {

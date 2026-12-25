@@ -425,3 +425,39 @@ describe("a live extension's parts", () => {
     await expect(off.runAutomation("remind")).rejects.toThrow(/which is off in this test host/);
   });
 });
+
+describe("a part's field that customers read", () => {
+  const lessons = (readWith: string[]) => ({
+    label: "Lessons",
+    description: "Lessons needed.",
+    needs: ["programs"],
+    fields: { course: { lessons: { type: "number", label: "Lessons", readWith } } },
+  });
+  const open = {
+    objects: { course: { ...base.objects.course, signedIn: { read: ["name"] } } },
+  };
+
+  it("joins its own object's declaration while the part is on, and only then", () => {
+    const { manifest } = validateManifest({
+      ...base,
+      ...open,
+      parts: { lessons: lessons(["signedIn"]) },
+    });
+    if (!manifest) throw new Error("the manifest is valid");
+    const read = (active: boolean) =>
+      resolveParts(manifest, { active: () => active, features: [] }).manifest.objects.course;
+    expect(read(true)?.signedIn?.read).toEqual(["name", "lessons"]);
+    expect(read(true)?.fields.lessons).not.toHaveProperty("readWith");
+    expect(read(false)?.signedIn?.read).toEqual(["name"]);
+    expect(read(false)?.fields).not.toHaveProperty("lessons");
+  });
+
+  it("is refused when the object declares no such reading", () => {
+    expect(issues({ lessons: lessons(["signedIn"]) })).toEqual([
+      "parts.lessons.fields.course.lessons.readWith: course declares no signedIn: a field joins only a declaration its object has",
+    ]);
+    expect(issues({ lessons: lessons(["customerVia"]) }, {}, open)).toEqual([
+      "parts.lessons.fields.course.lessons.readWith: course declares no customerVia: a field joins only a declaration its object has",
+    ]);
+  });
+});

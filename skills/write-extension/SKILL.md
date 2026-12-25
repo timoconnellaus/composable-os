@@ -629,7 +629,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
 - **`readWith`** on a field you add to another extension's object (`fields`): customers read it
   with that object's own `signedIn` or `customerVia`, on exactly the records it opens (ADR 0402,
   amended 2026-12-22), `readWith: ["signedIn"]`. Never on your own objects' fields (list those in
-  your declarations), and never the public's. The other object's `signedIn` may open records'
+  your declarations), except one a part adds, which is there only while the part is on
+  (`parts.classes.fields.level.classesNeeded` in Levels). Never the public's. The other object's `signedIn` may open records'
   identity alone (`read: []`) for your field to join. A reviewed change: only a pack or the org's
   own extension may declare it. See Programs: `fields["bookings.series"].sessionNumber`.
 - **A `timezone` field** (ADR 0460) for a record whose days belong to a place (an event in

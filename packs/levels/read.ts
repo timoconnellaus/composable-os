@@ -165,7 +165,10 @@ export async function recordsOf(
   };
 }
 
-/** What Bookings answers, or null where it is not there to ask. */
+/**
+ * What Bookings answers, or null where it is not there to ask. Only for "are there classes here":
+ * a count that fails is an error, never "no classes needed".
+ */
 export async function withBookings<T>(read: () => Promise<T>): Promise<T | null> {
   try {
     return await read();
@@ -185,38 +188,34 @@ export async function marksOf(
   op: List,
   people: readonly string[],
   after: Day | null,
-): Promise<Mark[] | null> {
+): Promise<Mark[]> {
   if (!people.length) return [];
-  return withBookings(async () => {
-    const bookings = await all(
-      ctx,
-      op,
-      BOOKING,
-      {
-        filter: { and: [among("person", people), is("state", "attended")] },
-        sort: { field: op === "my.list" ? "id" : "createdAt", direction: "desc" },
-      },
-      MOST_MARKS,
-    );
-    const classes = [
-      ...new Set(bookings.map((b) => text(b.values.class)).filter((c) => c !== null)),
-    ];
-    const days = new Map<string, Day>();
-    for (let at = 0; at < classes.length; at += PAGE) {
-      const found = await all(ctx, op, CLASS, {
-        filter: among("id", classes.slice(at, at + PAGE)),
-      });
-      for (const record of found) {
-        const startsAt = text(record.values.startsAt);
-        if (startsAt) days.set(record.id, dateIn(startsAt, text(record.values.timezone) ?? "UTC"));
-      }
-    }
-    return bookings.flatMap((booking): Mark[] => {
-      const day = days.get(text(booking.values.class) ?? "");
-      const personId = text(booking.values.person);
-      if (!day || !personId || (after !== null && day <= after)) return [];
-      return [{ personId, day, classType: text(booking.values.classType) }];
+  const bookings = await all(
+    ctx,
+    op,
+    BOOKING,
+    {
+      filter: { and: [among("person", people), is("state", "attended")] },
+      sort: { field: op === "my.list" ? "id" : "createdAt", direction: "desc" },
+    },
+    MOST_MARKS,
+  );
+  const classes = [...new Set(bookings.map((b) => text(b.values.class)).filter((c) => c !== null))];
+  const days = new Map<string, Day>();
+  for (let at = 0; at < classes.length; at += PAGE) {
+    const found = await all(ctx, op, CLASS, {
+      filter: among("id", classes.slice(at, at + PAGE)),
     });
+    for (const record of found) {
+      const startsAt = text(record.values.startsAt);
+      if (startsAt) days.set(record.id, dateIn(startsAt, text(record.values.timezone) ?? "UTC"));
+    }
+  }
+  return bookings.flatMap((booking): Mark[] => {
+    const day = days.get(text(booking.values.class) ?? "");
+    const personId = text(booking.values.person);
+    if (!day || !personId || (after !== null && day <= after)) return [];
+    return [{ personId, day, classType: text(booking.values.classType) }];
   });
 }
 

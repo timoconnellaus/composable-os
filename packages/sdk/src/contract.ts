@@ -175,7 +175,9 @@ interface FieldBase {
    * own declaration named here, `signedIn` or `customerVia`, of exactly the records it lets them
    * read (ADR 0402, amended 2026-12-22). The object's owner says which records; this field joins
    * the fields. Nothing when the object declares no such declaration. Never the public's. Only
-   * shipped extensions and an org's own may declare it.
+   * shipped extensions and an org's own may declare it. A part's field on the pack's own object
+   * takes it too, since the object's declaration cannot list a field that is there only while the
+   * part is on: the object must then have the declaration (amended 2026-12-25).
    */
   readWith?: readonly ("signedIn" | "customerVia")[];
 }

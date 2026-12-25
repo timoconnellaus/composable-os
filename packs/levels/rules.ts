@@ -81,7 +81,7 @@ export interface Mark {
 export interface Records {
   standings: readonly Standing[];
   done: readonly Done[];
-  /** Null: nothing here counts classes (no Bookings). */
+  /** Null: not read. Classes a level needs then count as none attended, never as met. */
   marks: readonly Mark[] | null;
 }
 
@@ -197,9 +197,12 @@ export function nextOf(
   const since = at?.standing.since ?? null;
   const types = next.classTypes.length ? next.classTypes : set.classTypes;
   const classes =
-    since && next.classesNeeded && records.marks
+    since && next.classesNeeded
       ? {
-          attended: Math.min(attended(records.marks, personId, types, since), next.classesNeeded),
+          attended: Math.min(
+            attended(records.marks ?? [], personId, types, since),
+            next.classesNeeded,
+          ),
           needed: next.classesNeeded,
         }
       : null;

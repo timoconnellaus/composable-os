@@ -202,7 +202,9 @@ export default defineExtension({
           description: "Months from the day it was done. Empty: never.",
         },
       },
-      signedIn: { read: ["name", "set", "level", "video", "order", "runsOutAfter"] },
+      signedIn: {
+        read: ["name", "set", "level", "video", "order", "runsOutAfter"],
+      },
       indexes: [["set", "order"]],
     },
     standing: {
@@ -332,6 +334,7 @@ export default defineExtension({
           classTypes: {
             type: "relation",
             label: "Class types",
+            readWith: ["signedIn"],
             to: "bookings.classtype",
             many: true,
             description: "The class types it is for. Empty: any.",
@@ -341,6 +344,7 @@ export default defineExtension({
           classesNeeded: {
             type: "number",
             label: "Classes at the level before",
+            readWith: ["signedIn"],
             min: 1,
             max: 1000,
             step: 1,
@@ -349,6 +353,7 @@ export default defineExtension({
           classTypes: {
             type: "relation",
             label: "Class types counted",
+            readWith: ["signedIn"],
             to: "bookings.classtype",
             many: true,
             description: "Empty: the set's.",
@@ -358,6 +363,7 @@ export default defineExtension({
           autoClasses: {
             type: "number",
             label: "Done by itself after",
+            readWith: ["signedIn"],
             min: 1,
             max: 500,
             step: 1,
@@ -366,6 +372,7 @@ export default defineExtension({
           autoTypes: {
             type: "relation",
             label: "Class types counted",
+            readWith: ["signedIn"],
             to: "bookings.classtype",
             many: true,
             description: "Empty: any.",
