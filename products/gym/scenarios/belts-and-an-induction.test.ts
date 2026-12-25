@@ -190,7 +190,9 @@ describe("belts and an induction", () => {
         ],
       }),
     ]);
-  });
+    // Sixteen classes made, booked and ticked one after another: 12 to 15 seconds, more on a busy
+    // machine.
+  }, 60_000);
 
   it("shows another family none of it", async () => {
     expect(await theirs(stranger)).toEqual([]);
