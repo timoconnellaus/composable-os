@@ -100,6 +100,19 @@ test("an owner opens a second location like the first, and changes only what dif
       })
       .toEqual([expect.objectContaining({ value: 720 })]);
 
+    // Its door is its own (stage 169): set at one, the other keeps what it had.
+    await open(page, "/settings/getting-in");
+    await page.getByRole("combobox", { name: "Location" }).click();
+    await page.getByRole("option", { name }).click();
+    await expect(page).toHaveURL(new RegExp(location));
+    await page.getByLabel("Who to call after hours").fill("0491 570 158");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    const phone = async (at: { location?: string }) =>
+      (await op<{ helpPhone: string | null }>(page.request, "door.settings.get", at)).helpPhone;
+    expect(await phone({ location })).toBe("0491 570 158");
+    expect(await phone({})).not.toBe("0491 570 158");
+
     const visitor = await browser.newContext({
       baseURL: baseURL ?? "",
       storageState: undefined,
