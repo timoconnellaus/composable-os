@@ -3,7 +3,7 @@
   "operations": [
     {
       "name": "a2ui.act",
-      "description": "Runs the operation behind a button on a card the model or a saved producer wrote, for the person who pressed it. It runs as the assistant with that person's permissions, so the approval policy applies: anything that needs review is queued, not applied. People only: the app calls it, a model never does. Changed.",
+      "description": "Runs the operation behind a button on a card the model or a saved producer wrote, for the person who pressed it. It runs as the assistant with that person's permissions, so the approval policy applies: anything that needs review is queued, not applied. People only: the app calls it, a model never does.",
       "risk": "write",
       "audiences": [
         "staff"

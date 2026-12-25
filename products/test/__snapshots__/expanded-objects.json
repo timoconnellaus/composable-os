@@ -24992,5 +24992,197 @@
       }
     },
     "titleField": "name"
+  },
+  "ticketing.ticket": {
+    "agreements": {
+      "enter": [
+        "valid"
+      ],
+      "inlineStep": true,
+      "keeps": [
+        "valid",
+        "used"
+      ],
+      "label": "Buying a ticket",
+      "person": "holder",
+      "point": "event",
+      "suggests": [
+        "waiver"
+      ]
+    },
+    "byHand": {
+      "fields": [
+        "event",
+        "tickettype",
+        "holder"
+      ],
+      "help": "A complimentary ticket, given by hand. Its holder is asked to agree to the event's terms, as a buyer is.",
+      "label": "Give a ticket",
+      "narrow": {
+        "tickettype": {
+          "event": "event"
+        }
+      }
+    },
+    "calendarEntry": {
+      "ends": "event.endsAt",
+      "live": [
+        "valid",
+        "used"
+      ],
+      "place": "event.venue",
+      "says": {
+        "used": "came",
+        "void": "called_off"
+      },
+      "starts": "event.startsAt",
+      "title": "event.name",
+      "zone": "event.timezone"
+    },
+    "customer": {
+      "field": "holder",
+      "read": [
+        "event",
+        "tickettype",
+        "code",
+        "state"
+      ],
+      "write": []
+    },
+    "description": "One person's ticket, granted by the host when its order was paid, with a code that is checked at the door.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "code": {
+        "description": "Made by the host when the ticket is granted. The QR code carries only this.",
+        "label": "Code",
+        "readOnly": true,
+        "type": "text"
+      },
+      "tickettype": {
+        "label": "Ticket type",
+        "required": true,
+        "to": "ticketing.tickettype",
+        "type": "relation"
+      },
+      "event": {
+        "label": "Event",
+        "required": true,
+        "to": "ticketing.event",
+        "type": "relation"
+      },
+      "holder": {
+        "label": "Holder",
+        "to": "person",
+        "type": "relation"
+      },
+      "order": {
+        "description": "The order that granted this ticket, set by the host.",
+        "format": "order",
+        "label": "Order",
+        "readOnly": true,
+        "type": "text"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Valid",
+            "value": "valid"
+          },
+          {
+            "label": "Used",
+            "value": "used"
+          },
+          {
+            "label": "Void",
+            "value": "void"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      },
+      "usedAt": {
+        "label": "Checked in at",
+        "type": "datetime"
+      },
+      "usedBy": {
+        "label": "Checked in by",
+        "type": "user"
+      },
+      "usedByName": {
+        "description": "The name of whoever checked the ticket in, as it was then.",
+        "label": "Checked in by",
+        "snapshotOf": "usedBy",
+        "type": "text"
+      }
+    },
+    "icon": "ticket-check",
+    "indexes": [
+      [
+        "code"
+      ],
+      [
+        "event",
+        "state"
+      ],
+      [
+        "holder"
+      ],
+      [
+        "order"
+      ]
+    ],
+    "label": "Ticket",
+    "place": {
+      "key": "events",
+      "order": 11
+    },
+    "plural": "Tickets",
+    "states": {
+      "field": "state",
+      "initial": "valid",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "valid",
+          "to": "used"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "used",
+          "to": "valid"
+        },
+        {
+          "by": [
+            "staff",
+            "host"
+          ],
+          "final": true,
+          "from": [
+            "valid",
+            "used"
+          ],
+          "to": "void"
+        }
+      ]
+    },
+    "timelineLinks": [
+      "holder"
+    ],
+    "titleDefault": {
+      "from": [
+        "holder",
+        "tickettype"
+      ]
+    },
+    "titleField": "name"
   }
 }
