@@ -73,8 +73,8 @@ release becomes Apache 2.0 after two years) with a CLA.
 - **The CRM's scope is standard CRM features.** Tried-and-tested features mainstream CRMs ship; AI
   as a convenience on top; no invented metrics or scores.
 - **No Claude or Anthropic as a default AI provider.** Every model role defaults to Workers AI behind
-  AI Gateway (ADRs 0009, 0180, 0203). The assistant is never called "Claude".
-- **Code asks for a model role, never a model id.** Typed judgements of meaning go through the Judge
+  AI Gateway (ADRs 0009, 0180, 0203).
+- Typed judgements of meaning go through the Judge
   seam and Jev (ADR 0230, `docs/jev.md`): place Jev yourself by its placement rule.
 - **Cloudflare cost rules** (`docs/research/cloudflare-cost-audit.md`): `LOADER.get(stableId)` for code
   that runs more than once; no per-request database writes on hot paths; index every query; statement

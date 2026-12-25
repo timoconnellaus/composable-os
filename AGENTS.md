@@ -37,7 +37,6 @@ product skill (`product-gym`, `product-tradies`). A change to `products/<id>/` u
   modules; external access goes only through gatekeepers.
 - **Identity and policy are not AI-configurable.** Auth secrets are env-only; only a human admin
   loosens approval policy.
-- **Code asks for a model role, never a model id.**
 - **A host-dependent name is written once,** in `hosts/<id>/host.ts` (a client product: its
   `product.ts`, issue #155). Packages name Workers and resources `cos-*`; `pnpm lint` refuses a
   retired name.
