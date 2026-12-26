@@ -256,6 +256,13 @@ describe("the way back", () => {
     expect(nextTrail([classes], sam, move("/people/per_1?tab=notes"))).toEqual([classes]);
   });
 
+  it("is kept through a page left before it was drawn, which is no step of it", () => {
+    const passed = { href: "/x/shop.item/1", label: null };
+    const to = "/s/shop/items?record=1";
+    expect(nextTrail([classes], passed, move(to, { replace: true }))).toEqual([classes]);
+    expect(nextTrail([classes], passed, move(to))).toEqual([classes]);
+  });
+
   it("starts again at a page of the menu, and for a record opened from search", () => {
     expect(nextTrail([classes], sam, move("/owing"))).toEqual([]);
     expect(nextTrail([classes], sam, move("/people/per_2", { fresh: true }))).toEqual([]);

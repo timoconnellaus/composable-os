@@ -107,14 +107,12 @@ export function useKeepTrail(side: MySide | null): void {
       const at = locationOf(to.href);
       if (step && action.type === "PUSH") remember(step);
       const before = trails.get(keyOf(left.state, left.href)) ?? [];
-      const steps = step
-        ? nextTrail(before, step, {
-            href: to.href,
-            page: isPage(side, at),
-            fresh: (to.state as MoveState).fresh === true,
-            replace: action.type === "REPLACE",
-          })
-        : [];
+      const steps = nextTrail(before, step ?? { href: left.href, label: null }, {
+        href: to.href,
+        page: isPage(side, at),
+        fresh: (to.state as MoveState).fresh === true,
+        replace: action.type === "REPLACE",
+      });
       const key = keyOf(to.state, to.href);
       trails.delete(key);
       trails.set(key, steps);

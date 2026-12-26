@@ -301,16 +301,17 @@ const sameRecord = (a: string, b: string) => {
  * The way back after a move. Opening a page of the menu starts afresh. Opening a record from
  * anywhere adds where you were; going back to the last step takes it off; the same record at
  * another tab keeps it. `fresh`: the move came from the menu or search, so there is no way back
- * but the record's own list.
+ * but the record's own list. A page left before it was drawn has no words, so it is no step.
  */
 export function nextTrail(
   trail: readonly Step[],
-  from: Step,
+  from: { href: string; label: string | null },
   to: { href: string; page: boolean; fresh: boolean; replace: boolean },
 ): Step[] {
   if (to.page || to.fresh) return [];
   if (to.replace || sameRecord(from.href, to.href)) return [...trail];
   const last = trail.at(-1);
   if (last && sameRecord(last.href, to.href)) return trail.slice(0, -1);
-  return [...trail, from].slice(-TRAIL_MAX);
+  if (from.label === null) return [...trail];
+  return [...trail, { href: from.href, label: from.label }].slice(-TRAIL_MAX);
 }

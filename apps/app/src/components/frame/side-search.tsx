@@ -144,7 +144,7 @@ export function SideSearch({
   const answers = (hit: SearchHit) =>
     debounced === typed || hit.title.toLowerCase().includes(typed.toLowerCase());
   const found = typed && debounced ? people(hits.data ?? []).filter(answers) : [];
-  const failed = typed !== "" && hits.isError && !hits.isFetching;
+  const failed = typed !== "" && ((hits.isError && !hits.isFetching) || hits.isPaused);
   const shownRecords = found.slice(
     0,
     Math.max(MAX_RECORDS_BESIDE_PAGES, MAX_RESULTS - pages.length),
