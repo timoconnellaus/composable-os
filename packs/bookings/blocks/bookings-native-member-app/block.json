@@ -23,7 +23,8 @@
   ],
   "packages": {
     "@composable-os/pack-bookings": "*",
-    "lucide-react-native": "*"
+    "lucide-react-native": "*",
+    "@composable-os/client": "*"
   },
   "appTabs": {
     "file": "tabs.members.tsx",
@@ -34,7 +35,8 @@
       "levels-native-mine",
       "bookings-native-one-to-ones",
       "bookings-native-coaches",
-      "bookings-native-rooms"
+      "bookings-native-rooms",
+      "memberships-native-plans"
     ]
   },
   "noPurchase": true

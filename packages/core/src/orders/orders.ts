@@ -720,6 +720,8 @@ export interface NewOrder {
   location?: string | null | undefined;
   /** Platform code only: no discount or member's price applies (a gift card, ADR 2152). */
   noDeal?: boolean | undefined;
+  /** Platform code only: how long what it holds is held, when not the orders' own time to pay. */
+  holdMinutes?: number | undefined;
   /**
    * Platform code only (`charge.add`, ADR 2201): the order is owed from now and never expires, as
    * an invoice's is. Its due date is when it was made.
@@ -940,7 +942,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
   // A visitor's order always has its address; only an invoice's (staff's) may have none.
   const guestRows = await agreed.guestRows({ orderId: id, email: input.email ?? "" });
 
-  const minutes = await loadOrderExpiryMinutes(ctx.db);
+  const minutes = input.holdMinutes ?? (await loadOrderExpiryMinutes(ctx.db));
   const row: OrderRow = {
     id,
     person_id: input.personId,

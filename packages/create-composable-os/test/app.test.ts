@@ -398,7 +398,8 @@ describe("a product's staff theme on the phone (ADR 1041 as amended 2026-12-11)"
 /** What the made app's own type check says, with the platform's packages read from source. */
 function typeErrors(): string[] {
   const source = (path: string) => [join(root, path)];
-  // What the app's own install brings; the copied blocks' icons come with the blocks here.
+  // What the app's own install brings; what only the copied blocks need (`packages` in their
+  // block.json: the icons, and the phone's camera and files) comes with the blocks here.
   const installed = join(dir, "apps/mobile/node_modules");
   if (!existsSync(installed)) {
     symlinkSync(join(root, "templates/client/apps/mobile/node_modules"), installed);
@@ -416,6 +417,9 @@ function typeErrors(): string[] {
       "@composable-os/pack-*/messages": source("packs/*/messages/en.ts"),
       "lucide-react-native": source("blocks/node_modules/lucide-react-native"),
       "react-native-svg": source("blocks/node_modules/react-native-svg"),
+      "expo-document-picker": source("blocks/node_modules/expo-document-picker"),
+      "expo-image-picker": source("blocks/node_modules/expo-image-picker"),
+      "expo-media-library": source("blocks/node_modules/expo-media-library"),
     },
   });
   return ts
@@ -449,9 +453,11 @@ describe("the app's tabs (stage 141)", () => {
     list("bookings");
     const early = await cos(["add", "bookings-native-member-app"]);
     expect(early.code, early.output).toBe(0);
-    expect(early.output).toContain("product.ts does not list programs, content, levels");
+    expect(early.output).toContain(
+      "product.ts does not list programs, content, levels, memberships",
+    );
     expect(read(TABS)).toContain('["home", "account"]');
-    list("bookings", "programs", "content", "levels");
+    list("bookings", "memberships", "programs", "content", "levels");
     const added = await cos(["add", "bookings-native-member-app"]);
     expect(added.code, added.output).toBe(0);
     expect(added.output).toContain(`${TABS} now has the app's tabs`);
@@ -461,13 +467,16 @@ describe("the app's tabs (stage 141)", () => {
     expect(read("blocks.lock.json")).toContain('"levels-native-mine"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-one-to-ones"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-rooms"');
+    // Paying by card in the app (stage 171).
+    expect(read("blocks.lock.json")).toContain('"native-pay"');
+    expect(read("blocks.lock.json")).toContain('"memberships-native-plans"');
     expect((await cos(["client", "generate"])).code).toBe(0);
     expect(typeErrors()).toEqual([]);
   }, 120_000);
 
   it("tabs the client has changed are never written over", async () => {
     await gym();
-    list("bookings", "programs", "content", "levels");
+    list("bookings", "memberships", "programs", "content", "levels");
     write(TABS, `${read(TABS)}\n// ours\n`);
     const added = await cos(["add", "bookings-native-member-app"]);
     expect(added.code, added.output).toBe(0);
@@ -537,7 +546,7 @@ describe("cos app check (criterion 2)", () => {
           buys,
           'export const buy = (api: { call(n: string, i: object): unknown }) => api.call("x.courses.buy", {});\n',
         ),
-      /buy.ts:1 names x.courses.buy: nothing is bought in the app/,
+      /buy.ts:1 names x.courses.buy: the app sells only what is used in person/,
       () => rmSync(join(dir, buys)),
     );
     await refused(

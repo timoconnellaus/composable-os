@@ -42,5 +42,6 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2283](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2283-a-price-of-its-own-at-a-location.md) | A price of its own at a location |
 | [ADR 2300](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2300-one-rule-for-who-can-have-something.md) | One rule for who can have something |
 | [ADR 2302](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2302-an-offer-on-a-membership.md) | An offer on a membership |
+| [ADR 2310](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2310-the-app-sells-what-is-used-in-person.md) | The app sells what is used in person, by card, on the gym's own payment page |
 
 The specification is stage 32's, [32-memberships.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/32-memberships.md).

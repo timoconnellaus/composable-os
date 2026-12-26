@@ -16,6 +16,7 @@
 //
 // What must be agreed to before a booking is agreed to on the way to it, from "Book class"
 // (agreed mock-ups: .kim/mockups/gym/agree-before-booking/).
+import type { PayInApp } from "@composable-os/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { CalendarDays, CirclePlus, House, UserRound, Zap } from "lucide-react-native";
 import { type ComponentProps, type ReactNode, useState } from "react";
@@ -76,6 +77,7 @@ export function memberTabs({
   locations,
   door,
   where,
+  pay,
   sections = [],
   rows = [],
   ...account
@@ -115,6 +117,8 @@ export function memberTabs({
   door?: ComponentProps<typeof GetInButton>["door"];
   /** Asks the phone where it is, for doors that open by themselves. Without it they need a card or a code. */
   where?: ComponentProps<typeof GetInButton>["where"];
+  /** Paying by card in the app for a class nothing they hold covers (stage 171). */
+  pay?: PayInApp;
 } & Omit<AccountProps, "title" | "onSignOut" | "childAgreed">): readonly [
   AppTab<MemberTab>,
   ...AppTab<MemberTab>[],
@@ -204,6 +208,7 @@ export function memberTabs({
                     agreements={account.agreements}
                     storage={storage}
                     coaches={coaches}
+                    pay={pay}
                     onOneToOne={
                       book.some((part) => part?.key === ONE_TO_ONES)
                         ? () => toPart("book", ONE_TO_ONES)
@@ -230,6 +235,7 @@ export function memberTabs({
             title={t("gym.app.titleCalendar")}
             bookings={bookings}
             openAt={context.at}
+            pay={pay}
             seeClasses={{ label: bookLabel, onPress: () => context.open("book") }}
           />
         ),

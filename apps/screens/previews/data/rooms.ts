@@ -134,6 +134,8 @@ const mine = (m: Partial<Mine> & Pick<Mine, "id" | "startsAt" | "endsAt">): Mine
   owes: 20,
   freeUntil: later(m.startsAt, -240),
   open: true,
+  paid: null,
+  orderId: null,
   ...m,
 });
 
@@ -162,6 +164,8 @@ const item = (i: Partial<Item> & Pick<Item, "id" | "title" | "startsAt" | "endsA
   included: true,
   owes: null,
   paid: false,
+  byCard: false,
+  paying: false,
   lengthId: "rm_sauna_60",
   note: null,
   gear: [],
@@ -392,6 +396,7 @@ export const roomAnswers: Answers<BookingsOperations> = {
     result: "cancelled",
     roomBookingId: input.roomBookingId,
     paid: false,
+    refund: false,
   }),
   "x.bookings.roomPaid": (input) => ({
     result: "saved",
@@ -411,6 +416,7 @@ export const roomAnswers: Answers<BookingsOperations> = {
               endsAt: at("18:00"),
               people: 1,
               paid: false,
+              byCard: false,
             },
           ],
         }

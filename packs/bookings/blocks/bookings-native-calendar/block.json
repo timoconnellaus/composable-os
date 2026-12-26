@@ -18,18 +18,24 @@
     "x.bookings.changeOptions",
     "x.bookings.change",
     "x.bookings.whatToBring",
-    "x.bookings.changeGear"
+    "x.bookings.changeGear",
+    "order.inApp",
+    "order.inAppState",
+    "order.toPay",
+    "order.payInApp",
+    "order.chargeSavedCard",
+    "order.letGo"
   ],
   "files": ["calendar-tab.tsx", "booking-page.tsx", "change-page.tsx", "week-page.tsx", "LICENSE"],
   "dependsOn": [
     "bookings-native-parts",
     "bookings-native-timetable",
     "native-base",
-    "native-calendar"
+    "native-calendar",
+    "native-pay"
   ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"
-  },
-  "noPurchase": true
+  }
 }
