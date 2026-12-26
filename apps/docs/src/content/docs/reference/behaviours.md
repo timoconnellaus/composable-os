@@ -202,7 +202,7 @@ Declared as `keepsHours: KeepsHoursSpec` on an object. Declared by: [`bookings.r
 
 Which location each record is at (see LocatedSpec, ADR 0911): a required relation to one location, or `relation.field` reaching one. The host fills it while there is one open location, gives an empty zone the location's, and refuses a new record at a closed one.
 
-Declared as `located: LocatedSpec` on an object. Declared by: [`bookings.room`](/packs/bookings/data-model/), [`bookings.series`](/packs/bookings/data-model/), [`bookings.class`](/packs/bookings/data-model/), [`bookings.booking`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/).
+Declared as `located: LocatedSpec` on an object. Declared by: [`bookings.room`](/packs/bookings/data-model/), [`bookings.roombooking`](/packs/bookings/data-model/), [`bookings.series`](/packs/bookings/data-model/), [`bookings.class`](/packs/bookings/data-model/), [`bookings.booking`](/packs/bookings/data-model/), [`bookings.repeat`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/).
 
 ## worksAt
 

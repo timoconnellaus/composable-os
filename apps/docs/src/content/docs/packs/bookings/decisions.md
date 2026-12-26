@@ -65,6 +65,9 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2183](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2183-rooms-members-book-in-bookings.md) | One room record serves classes, one to ones, members and hires |
 | [ADR 2260](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2260-a-class-every-week-is-a-record-the-host-books-from.md) | A class every week is a record, and the host books from it as booking opens |
 | [ADR 2262](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2262-a-customer-changes-a-booking-to-another-time.md) | A customer changes a booking to another time, for what they paid |
+| [ADR 2280](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2280-a-value-of-its-own-at-a-location.md) | A value of its own at a location |
+| [ADR 2285](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2285-classes-closures-and-reports-by-location.md) | Classes, closures and reports by location |
+| [ADR 2286](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2286-a-locations-own-page.md) | A location's own page |
 | [ADR 2390](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2390-a-business-says-what-to-bring-and-the-host-asks.md) | A business says what to bring, and the host asks |
 | [ADR 2391](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2391-a-reminder-says-what-is-still-needed.md) | A reminder says what somebody still needs |
 | [ADR 2392](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2392-numbers-in-the-businesss-own-words.md) | Numbers in the business's own words |

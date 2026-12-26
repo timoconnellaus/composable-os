@@ -27,6 +27,7 @@ Platform use only (the minute cron, as the host): a repeat's weekly class has no
 | `suggests` | object or null | yes |   |   |
 | `suggests.weekday` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `suggests.minute` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `suggests.location` | string or null |   | default `null` | Where the class is now |
 
 ### Output
 
