@@ -223,6 +223,10 @@ describe("tests", () => {
       waiting: false,
     });
     expect((await tests(ana)).tests.find((t) => t.id === row)?.results).toHaveLength(3);
+    // Undo, and a second thought: the day of a deleted one takes a result again.
+    const again = await save(ana, { ...day, value: 555 });
+    expect((await tests(ana)).tests.find((t) => t.id === row)?.results).toHaveLength(4);
+    await run("x.programs.resultRemove", { resultId: again.id }, as(ana));
   });
 
   it("a test only coaches add to takes the coach's result and refuses the member's", async () => {

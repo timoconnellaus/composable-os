@@ -30363,6 +30363,18 @@
                     "seconds"
                   ],
                   "additionalProperties": false
+                },
+                "counts": {
+                  "type": "string",
+                  "enum": [
+                    "weight",
+                    "reps",
+                    "time",
+                    "distance",
+                    "rounds",
+                    "score"
+                  ],
+                  "description": "What a goal on it counts: its heaviest weight, most reps, longest time"
                 }
               },
               "required": [

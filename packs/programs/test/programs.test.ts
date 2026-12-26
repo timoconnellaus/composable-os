@@ -531,6 +531,7 @@ describe("logging and reading, as a coach", () => {
     expect(progress.exercises).toEqual([
       {
         id: pike,
+        counts: "reps",
         name: "Pike compression",
         sets: 1,
         first: "2026-12-07",
