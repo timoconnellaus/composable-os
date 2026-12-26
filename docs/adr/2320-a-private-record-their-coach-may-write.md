@@ -39,6 +39,9 @@ the wrong people here. And the owner's rule is that nobody under 18 has one.
    no file, as before.
 7. **Removing the record removes its file in the same write**, not a day later: nobody can restore a
    private record.
+8. **What a pack's own tool may ask while it runs for a pack role** is a list of its own
+   (`PACK_ROLE_TOOL_READS`): its pack's settings (ADR 2031) and whether someone is an adult to keep a
+   record for. The account itself is refused both, whatever the input, as for any other operation.
 
 ## Considered
 

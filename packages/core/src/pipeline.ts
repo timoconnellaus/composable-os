@@ -77,6 +77,7 @@ import { holdRoleWrites, type WritesLimit } from "./pack-role-writes.ts";
 import {
   type HeldPackRole,
   loadStaffRights,
+  PACK_ROLE_TOOL_READS,
   roleLimitsFor,
   roleLooksAfterFor,
   roleMineFor,
@@ -314,7 +315,13 @@ async function invokeOnce<O extends AnyOperation>(
   // And what the role makes or changes itself (ADR 1001), the same way.
   const roleWrites: WritesLimit | undefined =
     roleWritesFor(rights, op, ctx.user.id) ?? ctx.roleWrites;
-  if (packRole && !staffRightsReach(rights, op)) {
+  // What a pack's own tool may ask while it runs for the role, and the account itself may not.
+  const toolAsks =
+    packRole !== null &&
+    ctx.actor === "extension" &&
+    Boolean(ctx.extension?.tool) &&
+    PACK_ROLE_TOOL_READS.includes(op.name);
+  if (packRole && !toolAsks && !staffRightsReach(rights, op)) {
     const error = packRoleRefusal(packRole, op);
     const gate = evaluateGate(
       { actor: ctx.actor, risk: op.risk, bulkSize: 1 },
@@ -484,7 +491,7 @@ async function invokeOnce<O extends AnyOperation>(
   }
   // A pack role replaces what the account's own role grants (ADR 0436); pack permissions granted
   // to it add up with it (ADR 0600).
-  if (!staffMayCall(ctx.user, rights, op, input)) {
+  if (!toolAsks && !staffMayCall(ctx.user, rights, op, input)) {
     const error = packRole
       ? packRoleRefusal(packRole, op)
       : op.packRestricted

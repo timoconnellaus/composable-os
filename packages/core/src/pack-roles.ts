@@ -191,8 +191,7 @@ export const PACK_ROLE_READS: readonly string[] = ["record.get", "record.list"];
  * which answers with the screens the account itself may open, and `places.mine` (stage 79, ADR
  * 1000), its menu of them, so a coach, a door or a team account signed in to the admin gets its
  * own screens and nothing else; and `settings.timezone`, the organisation's zone alone, its day.
- * And two only a pack's tool may ask, about its own pack. None reads a record. Nothing else is
- * opened to pack roles.
+ * None reads a record. Nothing else is opened to pack roles.
  */
 export const PACK_ROLE_CORE_READS: readonly string[] = [
   "screens.mine",
@@ -201,8 +200,15 @@ export const PACK_ROLE_CORE_READS: readonly string[] = [
   "access.mine",
   // The organisation's time zone alone, so a coach counts the gym's day (ADR 0402, 2026-12-22).
   "settings.timezone",
-  // Two a pack's own tool alone may ask (`toolOnly`): its pack's settings (ADR 2031), and whether
-  // someone the coach looks after is an adult to keep a record for (ADR 2320).
+];
+
+/**
+ * What a pack's own tool may ask while it runs for a pack role: its pack's settings (ADR 2031),
+ * and whether someone the coach looks after is an adult to keep a record for (ADR 2320). The
+ * account itself reaches neither (`packRoleReaches`): called directly they are refused, as every
+ * other operation is, whatever the input.
+ */
+export const PACK_ROLE_TOOL_READS: readonly string[] = [
   "extensionSettings.mine",
   "record.adultMayKeep",
 ];
