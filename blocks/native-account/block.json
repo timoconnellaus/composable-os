@@ -35,12 +35,15 @@
     "me.calendarFeed.rotate",
     "me.calendarFeed.revoke",
     "credit.mine",
-    "giftCard.add"
+    "giftCard.add",
+    "me.notices.list",
+    "me.notices.open"
   ],
   "files": ["account-screen.tsx", "LICENSE"],
   "dependsOn": [
     "native-calendar",
     "native-account-attention",
+    "native-account-changes",
     "native-account-contact",
     "native-account-credit",
     "native-account-delete",

@@ -426,6 +426,16 @@ export type AccountOperations = FamilyOperations & {
     input: { returnUrl: string };
     output: { url: string };
   };
+  "me.notices.list": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { items: AccountNotice[] };
+  };
+  "me.notices.open": {
+    kind: "mutation";
+    input: { id: string };
+    output: { items: AccountNotice[] };
+  };
   "me.contact.choices": {
     kind: "query";
     input: Record<string, never>;
@@ -437,6 +447,42 @@ export type AccountOperations = FamilyOperations & {
     output: { changed: number };
   };
 };
+
+// --- What's changed (stage 188, ADR 2480) ---------------------------------------------------------
+
+/** Something the business told the customer has changed (`me.notices.list`). */
+export interface AccountNotice {
+  id: string;
+  title: string;
+  words: string;
+  at: string;
+  /** The day it starts (YYYY-MM-DD). */
+  startsOn: string | null;
+  /** Sent to them and not opened yet. */
+  isNew: boolean;
+  /** A new price for one of their plans; the host writes the `lines`. */
+  price: {
+    subscriptionId: string;
+    planObject: string | null;
+    lines: string[];
+    from: number;
+    to: number;
+    currency: string;
+    /** The first payment at the new price. */
+    on: string;
+    /** They can leave before this day (YYYY-MM-DD) with no fee. */
+    leaveBefore: string;
+  } | null;
+}
+
+/** The section a new price's plan is changed or cancelled in, among those shown; null for none. */
+export function noticeSection(
+  notice: Pick<AccountNotice, "price">,
+  shown: readonly { key: string }[],
+): string | null {
+  const pack = notice.price?.planObject ? packOf(notice.price.planObject) : null;
+  return (pack && shown.find((s) => s.key.startsWith(`${pack}.`))?.key) || null;
+}
 
 // --- Contact preferences (stage 30, ADR 0675) ------------------------------------------------------
 
@@ -577,6 +623,8 @@ export const BASE_SECTIONS = [
   { key: "credit", label: "Credit", order: 65 },
   { key: "agreements", label: "Agreements", order: 70 },
   { key: "family", label: "Family", order: 80 },
+  // Shown once the business has told them something.
+  { key: "changes", label: "What's changed", order: 82 },
   { key: "payment", label: "Payment method", order: 85 },
   { key: "details", label: "Your details", order: 90 },
   { key: "calendarLink", label: "Keep my phone calendar up to date", order: 91 },
@@ -590,7 +638,7 @@ export const BASE_SECTIONS = [
  * (`me.portal`). Credit is for someone who has some, or where there are gift cards; the calendar's
  * two are for a business whose packs have things to book.
  */
-const WHEN_LISTED = ["payment", "credit", "calendar", "calendarLink"];
+const WHEN_LISTED = ["payment", "credit", "changes", "calendar", "calendarLink"];
 
 export type BaseSectionKey = (typeof BASE_SECTIONS)[number]["key"];
 
@@ -1570,6 +1618,8 @@ export const ACCOUNT_HOOKS_CALL = /* @__PURE__ */ (() =>
     useBillingPortal: ["subscription.portal"],
     useOwing: ["owing.get"],
     useCheckoutOrder: ["order.checkout"],
+    useNotices: ["me.notices.list"],
+    useOpenNotice: ["me.notices.open"],
     useContactChoices: ["me.contact.choices"],
     useSetContactChoices: ["me.contact.setChoices"],
   }) as const)();
@@ -1697,6 +1747,14 @@ function allAccountHooks(react: AccountReact, api: AccountClient) {
      */
     useCheckoutOrder() {
       return useMutation(api.mutation("order.checkout"));
+    },
+    /** What the business told them has changed, the newest first (stage 188). */
+    useNotices() {
+      return useQuery(api.query("me.notices.list", {}));
+    },
+    /** Opens one: the business sees that it was read, and does not send it again. */
+    useOpenNotice() {
+      return useMutation(api.mutation("me.notices.open"));
     },
     /** Their contact preferences, and each child's they act for (stage 30). */
     useContactChoices() {

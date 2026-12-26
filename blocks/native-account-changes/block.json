@@ -1,0 +1,11 @@
+{
+  "name": "native-account-changes",
+  "pack": null,
+  "skin": "native",
+  "operations": ["me.notices.list", "me.notices.open"],
+  "files": ["changes.tsx", "LICENSE"],
+  "dependsOn": ["native-base"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

@@ -41,12 +41,15 @@
     "giftCard.add",
     "order.toPay",
     "order.applyGiftCard",
-    "order.removeGiftCard"
+    "order.removeGiftCard",
+    "me.notices.list",
+    "me.notices.open"
   ],
   "files": ["account.tsx", "LICENSE"],
   "dependsOn": [
     "web-calendar",
     "web-account-attention",
+    "web-account-changes",
     "web-account-contact",
     "web-account-credit",
     "web-account-delete",

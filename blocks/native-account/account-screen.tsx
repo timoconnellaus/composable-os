@@ -35,11 +35,13 @@ import {
   type CalendarHooks,
   type CreditHooks,
   type FamilyHooks,
+  noticeSection,
   portalSections,
 } from "@composable-os/client";
 import { type ComponentType, createElement, type ReactNode, useMemo, useState } from "react";
 import { Linking, SafeAreaView, StyleSheet, Text, View } from "react-native";
 import { NeedsAttention } from "../native-account-attention/attention.tsx";
+import { WhatsChanged } from "../native-account-changes/changes.tsx";
 import { type AlertsOff, ContactPreferences } from "../native-account-contact/contact.tsx";
 import { YourCredit } from "../native-account-credit/credit.tsx";
 import { DeleteAccount } from "../native-account-delete/delete.tsx";
@@ -129,7 +131,7 @@ type Hooks = Pick<
   | "useConfirmEmail"
   | "useDeleteAccount"
 > &
-  Partial<FamilyHooks & Pick<AccountHooks, "useOwing">>;
+  Partial<FamilyHooks & Pick<AccountHooks, "useOwing" | "useNotices" | "useOpenNotice">>;
 
 export function AccountScreen({
   title = "My account",
@@ -149,6 +151,7 @@ export function AccountScreen({
   onDownload,
   childAgreed,
   alerts,
+  at,
 }: {
   /** The screen's title, which its sections' way back names. */
   title?: string;
@@ -196,11 +199,15 @@ export function AccountScreen({
   childAgreed?: (firstName: string) => string;
   /** Given while the business's alerts are off on this phone: Contact preferences says how to turn them on. */
   alerts?: AlertsOff | undefined;
+  /** What to open first: `changes:<id>`, what the business said has changed (a pressed alert). */
+  at?: string | undefined;
 }) {
   const me = account.useMe();
   const portal = account.usePortal();
   const family = useFamilyOf(account);
-  const [open, setOpen] = useState<string | null>(null);
+  const { useNotices, useOpenNotice } = account;
+  const told = at?.startsWith("changes:") ? at.slice("changes:".length) : undefined;
+  const [open, setOpen] = useState<string | null>(told ? "changes" : null);
   // Where Family opens: its own page, a child, Add a child.
   const [familyAt, setFamilyAt] = useState<FamilyAt>("list");
   const [signingOut, setSigningOut] = useState(false);
@@ -235,6 +242,20 @@ export function AccountScreen({
     ...(calendarLink ? { calendarLink: () => <CalendarLink {...calendarLink} /> } : {}),
     orders: () => <YourOrders account={account} openUrl={openUrl} onManage={manage} />,
     ...(credit ? { credit: () => <YourCredit credit={credit} /> } : {}),
+    ...(useNotices && useOpenNotice
+      ? {
+          changes: () => (
+            <WhatsChanged
+              account={{ useNotices, useOpenNotice }}
+              at={told}
+              onPlan={(notice) => {
+                const key = noticeSection(notice, shown);
+                return key ? () => setOpen(key) : undefined;
+              }}
+            />
+          ),
+        }
+      : {}),
     payment: () => <PaymentMethod account={account} onManage={manage} />,
     details: () => <YourDetails account={account} signIn={signIn} />,
     contact: () => <ContactPreferences account={account} alerts={alerts} />,

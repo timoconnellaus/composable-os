@@ -244,10 +244,11 @@ export function memberTabs({
       label: t("gym.app.tab.account"),
       icon: UserRound,
       ownScreen: true,
-      render: ({ signOut }) => {
+      render: ({ signOut, at }) => {
         const screen = (own: AccountRow[]) => (
           <Account
             {...account}
+            at={at}
             bookings={bookings}
             title={t("gym.app.titleAccount")}
             sections={sections.filter((s) => !ARE_TABS.has(s.key))}

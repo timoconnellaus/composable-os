@@ -1,6 +1,6 @@
 // Which sections of My account a signed-in customer has (stage 48 step 5, ADR 0710). The base
 // sections always (Payment method only for someone who pays a subscription, credit only for someone
-// who has some or where there are gift cards); a shipped pack's
+// who has some or where there are gift cards, What's changed only once they were told something); a shipped pack's
 // section when the pack is installed and active and the caller, or a child linked to them where
 // the object opens to guardians, holds a record of one of the objects its `portal` declaration
 // names in `has`, read through the seam (`ownReadSource`: their own records, never what is shared
@@ -17,6 +17,7 @@ import type { PortalSectionManifest } from "@composable-os/sdk";
 import { type RawBuilder, sql } from "kysely";
 import { OperationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
+import { toldSince } from "../notices/send.ts";
 import type { HandlerContext } from "../operation.ts";
 import { inProductWords } from "../product.ts";
 import { giftCardsExist } from "../stored-value/gift-cards.ts";
@@ -37,6 +38,8 @@ export const BASE_PORTAL_SECTIONS = [
   { key: "credit", label: "{Term:business} credit", order: 65 },
   { key: "agreements", label: "Agreements", order: 70 },
   { key: "family", label: "Family", order: 80 },
+  // What the business told them (stage 188): only once there is something to read.
+  { key: "changes", label: "What's changed", order: 82 },
   { key: "payment", label: "Payment method", order: 85 },
   { key: "details", label: "Your details", order: 90 },
   { key: "calendarLink", label: "Keep my phone calendar up to date", order: 91 },
@@ -139,7 +142,17 @@ export async function portalOf(
         WHERE kind = 'credit' AND (person_id = ${me} OR person_id IN (${dependantsSql(me)})))
       OR ${giftCardsExist})`,
   });
+  checks.push({
+    name: "changes",
+    query: sql`EXISTS (SELECT 1 FROM core_notice n
+      WHERE n.state = 'sent' AND n.sent_at > ${toldSince(ctx.now)}
+        AND ((n.what <> 'price' AND n.audience ->> 'kind' = 'everyone') OR EXISTS (
+          SELECT 1 FROM core_notice_person p WHERE p.notice_id = n.id AND p.person_id = ${me}
+            AND (CASE WHEN p.facts IS NULL THEN p.state IN ('queued', 'told', 'not_told')
+              ELSE p.state = 'told' AND p.reason IS NULL END))))`,
+  });
   const held = new Set<string>();
+  let hasChanges = false;
   let hasCredit = false;
   let paysSubscription = false;
   for (let at = 0; at < checks.length; at += CHECKS_PER_STATEMENT) {
@@ -154,6 +167,7 @@ export async function portalOf(
       if (!row?.[`c${i}`]) return;
       if (check.name === "") paysSubscription = true;
       else if (check.name === "credit") hasCredit = true;
+      else if (check.name === "changes") hasChanges = true;
       else held.add(check.name);
     });
   }
@@ -164,7 +178,9 @@ export async function portalOf(
       ? paysSubscription
       : s.key === "calendar" || s.key === "calendarLink"
         ? books
-        : s.key !== "credit" || hasCredit,
+        : s.key === "changes"
+          ? hasChanges
+          : s.key !== "credit" || hasCredit,
   ).map((s) => ({ ...s, label: inProductWords(s.label), pack: null, web: null, native: null }));
   for (const { pack, key, section } of candidates) {
     if (!section.has.some((name) => held.has(name))) continue;

@@ -187,6 +187,8 @@ export function openOf(response: unknown): AlertOpen | null {
 const TAB_OF: Readonly<Record<string, { tab: string; at: (id: string) => string }>> = {
   "bookings.booking": { tab: "calendar", at: (id) => id },
   "bookings.appointment": { tab: "calendar", at: (id) => `bookings.appointment:${id}` },
+  // What the business told them has changed (stage 188), which Account keeps.
+  notice: { tab: "account", at: (id) => `changes:${id}` },
   "bookings.roombooking": { tab: "calendar", at: (id) => `bookings.roombooking:${id}` },
 };
 

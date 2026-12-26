@@ -15,6 +15,7 @@
 // - `orders:discount`: giving a person credit and taking it back, sending a gift card again.
 // - `orders:payments`: paying an order with the person's credit at the desk.
 // - `finance:read`: what is owed in credit.
+// - `notices:send`: telling members about a change (stage 188).
 export const NAV_PERMISSIONS = [
   "inbox:read",
   "inbox:work",
@@ -26,5 +27,6 @@ export const NAV_PERMISSIONS = [
   "orders:discount",
   "orders:payments",
   "finance:read",
+  "notices:send",
 ] as const;
 export type NavPermission = (typeof NAV_PERMISSIONS)[number];

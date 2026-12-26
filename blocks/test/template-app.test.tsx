@@ -202,6 +202,16 @@ describe("a pressed alert", () => {
     }
   });
 
+  it("opens what the business said has changed, in Account", () => {
+    const request = {
+      content: { data: { open: { screen: "notice", object: "notice", id: "ntc_1" } } },
+    };
+    expect(alertLink(openOf(pressed(request)), tabs)).toEqual({
+      tab: "account",
+      at: "changes:ntc_1",
+    });
+  });
+
   it("opens the app and no more for anything else", () => {
     for (const request of [
       {},

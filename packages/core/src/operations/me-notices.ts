@@ -10,12 +10,11 @@ import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { OperationError } from "../errors.ts";
-import { saidTo } from "../notices/send.ts";
+import { saidTo, toldSince } from "../notices/send.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import type { CustomerPrincipal } from "../principals.ts";
 
 const LISTED = 30;
-const YEAR_MS = 366 * 86_400_000;
 
 const noticeOut = z.object({
   id: z.string(),
@@ -27,6 +26,7 @@ const noticeOut = z.object({
   price: z
     .object({
       subscriptionId: z.string().describe("The membership it is about, for the cancel screen"),
+      planObject: z.string().nullable().describe("What kind of plan it is on (memberships.plan)"),
       lines: z.array(z.string()).describe("Your price now, the new one, and by when to leave"),
       from: z.number(),
       to: z.number(),
@@ -47,7 +47,6 @@ function customerOf(ctx: HandlerContext): CustomerPrincipal {
 async function mine(ctx: HandlerContext, only?: string) {
   const me = customerOf(ctx);
   const db = ctx.db as Kysely<CoreDatabase>;
-  const since = new Date(Date.parse(ctx.now) - YEAR_MS).toISOString();
   const rows = await db
     .selectFrom("core_notice as n")
     .leftJoin("core_notice_person as p", (join) =>
@@ -63,11 +62,13 @@ async function mine(ctx: HandlerContext, only?: string) {
           ]),
         ),
     )
+    .leftJoin("core_subscription as s", "s.id", "p.subscription_id")
+    .select("s.plan_object")
     .select(["n.id", "n.title", "n.words", "n.starts_on", "n.sent_at", "n.audience", "n.what"])
     .select(["p.id as row_id", "p.about_id", "p.subscription_id", "p.facts", "p.told_at"])
     .select(["p.opened_at"])
     .where("n.state", "=", "sent")
-    .where("n.sent_at", ">", since)
+    .where("n.sent_at", ">", toldSince(ctx.now))
     .$if(only !== undefined, (q) => q.where("n.id", "=", only ?? ""))
     .where((eb) =>
       eb.or([
@@ -101,6 +102,7 @@ async function mine(ctx: HandlerContext, only?: string) {
             facts && r.subscription_id
               ? {
                   subscriptionId: r.subscription_id,
+                  planObject: r.plan_object,
                   lines: said.lines,
                   from: facts.from,
                   to: facts.to,

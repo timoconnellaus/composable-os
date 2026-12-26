@@ -332,6 +332,8 @@ describe("telling people about a change", () => {
       as(priya),
     );
     expect(list.items[0]).toMatchObject({ id, isNew: true, title: "New hours" });
+    const { sections } = await run<{ sections: { key: string }[] }>("me.portal", {}, as(priya));
+    expect(sections.map((x) => x.key)).toContain("changes");
     await run("me.notices.open", { id }, as(priya));
     expect(await get(id)).toMatchObject({ opened: 1 });
     // Someone who was not told reads what everyone was, and it is not counted as opened.

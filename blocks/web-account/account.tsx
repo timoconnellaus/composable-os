@@ -30,10 +30,12 @@ import {
   type AgreementsHooks,
   type CalendarHooks,
   type FamilyHooks,
+  noticeSection,
   portalSections,
 } from "@composable-os/client";
 import { type ComponentType, createElement, type ReactNode, useMemo } from "react";
 import { NeedsAttention } from "../web-account-attention/attention.tsx";
+import { WhatsChanged } from "../web-account-changes/changes.tsx";
 import { ContactPreferences } from "../web-account-contact/contact.tsx";
 import { YourCredit, type YourCreditHooks } from "../web-account-credit/credit.tsx";
 import { DeleteAccount } from "../web-account-delete/delete.tsx";
@@ -103,7 +105,7 @@ type Hooks = Pick<
   | "useConfirmEmail"
   | "useDeleteAccount"
 > &
-  Partial<FamilyHooks & Pick<AccountHooks, "useOwing">>;
+  Partial<FamilyHooks & Pick<AccountHooks, "useOwing" | "useNotices" | "useOpenNotice">>;
 
 export function MyAccount({
   account,
@@ -148,6 +150,9 @@ export function MyAccount({
   const me = account.useMe();
   const portal = account.usePortal();
   const packs = new Map(sections.map((s) => [s.key, s]));
+  const { useNotices, useOpenNotice } = account;
+  const goTo = (key: string) =>
+    document.getElementById(anchor(key))?.scrollIntoView({ behavior: "smooth" });
 
   const base: Record<string, () => ReactNode> = {
     ...(calendar
@@ -170,6 +175,19 @@ export function MyAccount({
     ...(credit ? { credit: () => <YourCredit credit={credit} /> } : {}),
     agreements: () => <MyAgreements agreements={agreements} />,
     family: () => <YourFamily account={account} />,
+    ...(useNotices && useOpenNotice
+      ? {
+          changes: () => (
+            <WhatsChanged
+              account={{ useNotices, useOpenNotice }}
+              onPlan={(notice) => {
+                const key = noticeSection(notice, shown);
+                return key ? () => goTo(key) : undefined;
+              }}
+            />
+          ),
+        }
+      : {}),
     payment: () => <PaymentMethod account={account} returnUrl={returnUrl} />,
     details: () => <YourDetails account={account} signIn={signIn} />,
     contact: () => <ContactPreferences account={account} />,

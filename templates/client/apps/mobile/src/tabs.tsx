@@ -33,9 +33,10 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         label: "Account",
         icon: UserRound,
         ownScreen: true,
-        render: ({ signOut }) => (
+        render: ({ signOut, at }) => (
           <AccountScreen
             {...account}
+            at={at}
             onSignOut={signOut}
             // The account is gone and its tokens with it: the shell goes back to signing in.
             onDeleted={() => void signOut().catch(() => undefined)}

@@ -44,6 +44,10 @@ export interface NoticeDeps {
   clock?: (() => Date) | undefined;
 }
 
+/** Told since then is still there for them to read ("What's changed"): a year. */
+export const toldSince = (now: string): string =>
+  new Date(Date.parse(now) - 366 * 86_400_000).toISOString();
+
 /** What a notice says to one person told of it. */
 export async function saidTo(
   db: Db,

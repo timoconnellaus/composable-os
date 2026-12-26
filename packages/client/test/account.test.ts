@@ -88,6 +88,7 @@ describe("sections", () => {
       "credit",
       "agreements",
       "family",
+      "changes",
       "payment",
       "details",
       "calendarLink",
@@ -111,8 +112,8 @@ describe("sections", () => {
       "payment",
     );
     expect(showsPayment([sub({ state: "past_due" })])).toBe(true);
-    // Credit (stage 155) and the calendar's two (stage 142) wait for the host to list them, whoever pays.
-    expect(hiddenSections([sub()])).toEqual(["credit", "calendar", "calendarLink"]);
+    // Credit (stage 155), What's changed (stage 188) and the calendar's two (stage 142) wait for the host to list them, whoever pays.
+    expect(hiddenSections([sub()])).toEqual(["credit", "changes", "calendar", "calendarLink"]);
   });
 });
 

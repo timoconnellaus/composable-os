@@ -16,6 +16,7 @@ import {
   LayoutDashboardIcon,
   type LucideIcon,
   MapPinIcon,
+  MegaphoneIcon,
   MessagesSquareIcon,
   OctagonXIcon,
   PlugIcon,
@@ -47,6 +48,7 @@ export interface NavItem {
     | "/orders"
     | "/subscriptions"
     | "/owing"
+    | "/tell"
     | "/tasks"
     | "/automations"
     | "/notifications"
@@ -70,6 +72,7 @@ export interface NavItem {
     | "/settings/locations"
     | "/settings/opening-hours"
     | "/settings/getting-in"
+    | "/settings/notices"
     | "/settings/orders"
     | "/settings/inbox"
     | "/status";
@@ -163,6 +166,13 @@ export const MAIN_NAV: NavItem[] = [
     icon: IdCardIcon,
     keywords: ["proof", "student", "senior", "concession", "price", "verify"],
     permission: "proof:check",
+  },
+  {
+    to: "/tell",
+    label: "Tell members",
+    icon: MegaphoneIcon,
+    keywords: ["announce", "notice", "new hours", "price rise", "raise price", "rules", "message"],
+    permission: "notices:send",
   },
   { to: "/activity", label: "Activity", icon: ActivityIcon, keywords: ["timeline", "notes"] },
   { to: "/trash", label: "Trash", icon: Trash2Icon, keywords: ["deleted", "restore"] },
@@ -266,6 +276,13 @@ export const SETTINGS_NAV: NavItem[] = [
     label: "Getting in",
     icon: DoorOpenIcon,
     keywords: ["door", "door code", "access", "after hours", "check in", "off-peak", "settings"],
+  },
+  {
+    to: "/settings/notices",
+    label: "Telling members",
+    icon: MegaphoneIcon,
+    keywords: ["price rise", "notice", "new price", "leave with no fee", "settings"],
+    adminOnly: true,
   },
   {
     to: "/settings/orders",
