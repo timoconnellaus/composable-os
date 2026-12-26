@@ -72,6 +72,9 @@ const PHOTOS_FRESH_MS = 4 * 60_000;
 /** The longest message in a group; the host says so too. */
 export const GROUP_MESSAGE_MAX = 2000;
 
+/** Who is in a group, for staff. */
+export type GroupPeopleRead = StaffChatOperations["x.community.groupPeople"]["output"];
+
 /** The operations each hook calls (ADR 0453). */
 export const GROUP_CHAT_HOOKS_CALL = {
   useGroupChats: ["x.community.chats"],

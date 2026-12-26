@@ -128,8 +128,20 @@ const people: Parameters<typeof GroupPeople>[0] = {
       read({
         everyone: false,
         people: [
-          { memberId: "m1", personId: "p1", name: "Dana Whitlock", forChild: "Leo Whitlock" },
-          { memberId: "m2", personId: "p2", name: "Tom Ferreira", forChild: "Ivy Ferreira" },
+          {
+            memberId: "m1",
+            personId: "p1",
+            name: "Dana Whitlock",
+            forChild: "Leo Whitlock",
+            childId: "p3",
+          },
+          {
+            memberId: "m2",
+            personId: "p2",
+            name: "Tom Ferreira",
+            forChild: "Ivy Ferreira",
+            childId: "p4",
+          },
         ],
         nextCursor: null,
       }),

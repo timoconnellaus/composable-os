@@ -76,8 +76,14 @@ it("takes someone out, lists them no more, and puts them back on the same record
   const listed = async () =>
     ((await host.runTool("groupPeople", { groupId: "grp_kids" })) as { people: Row[] }).people;
   expect(await listed()).toEqual([
-    { memberId: "mem_1", personId: "per_dana", name: "Dana Whitlock", forChild: "Leo Whitlock" },
-    { memberId: "mem_2", personId: "per_tom", name: "Tom Ferreira", forChild: null },
+    {
+      memberId: "mem_1",
+      personId: "per_dana",
+      name: "Dana Whitlock",
+      forChild: "Leo Whitlock",
+      childId: "kid_leo",
+    },
+    { memberId: "mem_2", personId: "per_tom", name: "Tom Ferreira", forChild: null, childId: null },
   ]);
   await host.runTool("takeOut", { memberId: "mem_2" });
   expect(await listed()).toHaveLength(1);

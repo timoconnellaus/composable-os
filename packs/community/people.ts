@@ -33,6 +33,7 @@ export const groupPeople = defineTool({
         personId: z.string(),
         name: z.string(),
         forChild: z.string().nullable(),
+        childId: z.string().nullable(),
       }),
     ),
     nextCursor: z.string().nullable(),
@@ -69,6 +70,7 @@ export const groupPeople = defineTool({
             personId: person,
             name: names.get(person) ?? "Someone",
             forChild: child ? (names.get(child) ?? null) : null,
+            childId: child,
           },
         ];
       }),

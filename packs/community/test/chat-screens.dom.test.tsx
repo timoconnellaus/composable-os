@@ -232,11 +232,19 @@ describe("for staff", () => {
     expect(went.at(-1)).toBe("/check?record=message-msg_1");
   });
 
-  it("adds a child's parent for them, and takes someone out after asking", async () => {
+  it("adds a child's parent for them, and takes someone out with Undo", async () => {
     const { hooks, made } = hooksOf({
       useGroupPeople: {
         everyone: false,
-        people: [{ memberId: "mem_1", personId: "per_tom", name: "Tom Ferreira", forChild: null }],
+        people: [
+          {
+            memberId: "mem_1",
+            personId: "per_tom",
+            name: "Tom Ferreira",
+            forChild: null,
+            childId: null,
+          },
+        ],
         nextCursor: null,
       },
       useFindPeople: {
@@ -248,9 +256,10 @@ describe("for staff", () => {
     });
     await draw(<GroupPeople community={hooks} groupId="grp_kids" />);
     await press("Take Tom Ferreira out");
-    expect(made).toEqual([]);
-    await press("Take out");
     expect(made).toEqual([["useTakeOut", { memberId: "mem_1" }]]);
+    await press("Undo");
+    expect(made.at(-1)).toEqual(["useAddPerson", { groupId: "grp_kids", personId: "per_tom" }]);
+    expect(pressable("Undo")).toBeUndefined();
     await press("Add someone");
     const box = document.querySelector<HTMLInputElement>('input[type="search"]');
     await act(async () => {

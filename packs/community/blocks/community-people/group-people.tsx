@@ -1,15 +1,18 @@
-// Who is in a group, on the group's own page (stage 159): added by name, and taken out. A child is
+// Who is in a group, on the group's own page (stage 159): added by name, and taken out with Undo. A child is
 // never offered: finding one offers their parents, who are then in the group for that child. The
 // host finds, adds and refuses.
 import type { ScreenLinks } from "@composable-os/client";
-import { type CommunityHooks, refusalOf } from "@composable-os/pack-community/client";
+import {
+  type CommunityHooks,
+  type GroupPeopleRead,
+  refusalOf,
+} from "@composable-os/pack-community/client";
 import { t } from "@composable-os/pack-community/messages";
 import { useDeferredValue, useEffect, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -23,7 +26,7 @@ type Hooks = Pick<
   CommunityHooks,
   "useGroupPeople" | "useFindPeople" | "useAddPerson" | "useTakeOut"
 >;
-type Person = { memberId: string; name: string };
+type Person = GroupPeopleRead["people"][number];
 
 export function GroupPeople({
   community,
@@ -35,12 +38,26 @@ export function GroupPeople({
   links?: ScreenLinks;
 }) {
   const [adding, setAdding] = useState(false);
-  const [leaving, setLeaving] = useState<Person | null>(null);
+  /** Who was just taken out, to put back with Undo. */
+  const [out, setOut] = useState<Person | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
+  const takeOut = community.useTakeOut();
+  const add = community.useAddPerson();
   const [cursors, setCursors] = useState<readonly string[]>([]);
   const first = community.useGroupPeople(groupId);
   const reread = () => {
     setCursors([]);
     void first.refetch?.();
+  };
+  const change = (done: Promise<unknown>, then: Person | null) => {
+    setRefused(null);
+    done.then(
+      () => {
+        setOut(then);
+        reread();
+      },
+      (error: unknown) => setRefused(refusalOf(error).message),
+    );
   };
   if (first.isPending) return <p aria-busy="true">{t("community.people.loading")}</p>;
   if (!first.data) return <FieldError>{refusalOf(first.error).message}</FieldError>;
@@ -56,6 +73,32 @@ export function GroupPeople({
       >
         {t("community.people.add")}
       </Button>
+      <div role="status">
+        {out ? (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span>{t("community.people.out", { name: out.name })}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              className="phone:h-11"
+              disabled={add.isPending}
+              onClick={() =>
+                change(
+                  add.mutateAsync({
+                    groupId,
+                    personId: out.personId,
+                    ...(out.childId ? { childId: out.childId } : {}),
+                  }),
+                  null,
+                )
+              }
+            >
+              {t("community.people.undo")}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      {refused ? <FieldError>{refused}</FieldError> : null}
       {first.data.people.length ? (
         pages.map((cursor, i) => (
           <PeoplePage
@@ -64,7 +107,10 @@ export function GroupPeople({
             groupId={groupId}
             cursor={cursor}
             links={links}
-            onTakeOut={setLeaving}
+            busy={takeOut.isPending || add.isPending}
+            onTakeOut={(person) =>
+              change(takeOut.mutateAsync({ memberId: person.memberId }), person)
+            }
             onMore={
               i === pages.length - 1 ? (next) => setCursors((all) => [...all, next]) : undefined
             }
@@ -84,17 +130,6 @@ export function GroupPeople({
           onClose={() => setAdding(false)}
         />
       ) : null}
-      {leaving ? (
-        <TakeOutBox
-          community={community}
-          person={leaving}
-          onDone={() => {
-            setLeaving(null);
-            reread();
-          }}
-          onClose={() => setLeaving(null)}
-        />
-      ) : null}
     </div>
   );
 }
@@ -104,6 +139,7 @@ function PeoplePage({
   groupId,
   cursor,
   links,
+  busy,
   onTakeOut,
   onMore,
 }: {
@@ -111,6 +147,7 @@ function PeoplePage({
   groupId: string;
   cursor: string | undefined;
   links?: ScreenLinks | undefined;
+  busy: boolean;
   onTakeOut: (person: Person) => void;
   onMore?: ((cursor: string) => void) | undefined;
 }) {
@@ -146,6 +183,7 @@ function PeoplePage({
               variant="outline"
               size="sm"
               className="phone:h-11"
+              disabled={busy}
               aria-label={t("community.people.takeOutLabel", { name: person.name })}
               onClick={() => onTakeOut(person)}
             >
@@ -262,48 +300,6 @@ function AddBox({
         <DialogFooter>
           <Button size="touch" onClick={onClose}>
             {t("community.people.done")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function TakeOutBox({
-  community,
-  person,
-  onDone,
-  onClose,
-}: {
-  community: Hooks;
-  person: Person;
-  onDone: () => void;
-  onClose: () => void;
-}) {
-  const takeOut = community.useTakeOut();
-  const [refused, setRefused] = useState<string | null>(null);
-  return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t("community.people.takeOutTitle", { name: person.name })}</DialogTitle>
-          <DialogDescription>{t("community.people.takeOutLine")}</DialogDescription>
-        </DialogHeader>
-        {refused ? <FieldError>{refused}</FieldError> : null}
-        <DialogFooter>
-          <Button variant="outline" size="touch" onClick={onClose}>
-            {t("community.people.cancel")}
-          </Button>
-          <Button
-            size="touch"
-            disabled={takeOut.isPending}
-            onClick={() => {
-              takeOut
-                .mutateAsync({ memberId: person.memberId })
-                .then(onDone, (error: unknown) => setRefused(refusalOf(error).message));
-            }}
-          >
-            {t("community.people.takeOut")}
           </Button>
         </DialogFooter>
       </DialogContent>
