@@ -94,7 +94,11 @@ location only (a class has no location on main until stage 168); a message as a 
 
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-gsbyt2`
-- **Step 2** — in progress — branch `claude/project-thread-gsbyt2`
-- **Step 3** — in progress — branch `claude/project-thread-gsbyt2`
-- **Step 4** — in progress — branch `claude/project-thread-gsbyt2`
+- **Step 1** — built — PR #1379 — The host: the record, the steps, giving one, answers, taking it back, set
+  fees and ending a membership (ADRs 2400 to 2402, migration 2600)
+
+- **Step 2** — built — PR #1379 — Bookings: a booking lost in a suspension, and one made again
+
+- **Step 3** — built — PR #1379 — The staff's screens and settings, and Warnings on the website and in the app
+
+- **Step 4** — built — PR #1379 — The demo gym, the docs and the pictures
