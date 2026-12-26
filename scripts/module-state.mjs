@@ -425,6 +425,10 @@ export const MODULE_STATE = {
     "independent",
     "the deployment's own product (its COS_PRODUCT var, or COS_PRESET), read only where no client scope is held: a single client; on a many-client host each client's comes from its scope",
   ],
+  "packages/core/src/product.ts#deployedSideMenu": [
+    "independent",
+    "the deployment's own side menu switch (its COS_SIDE_MENU var, ADR 2700), read only where no client scope is held: a single client; on a many-client host each client's comes from its scope",
+  ],
   "packages/core/src/product.ts#deployedDefinition": [
     "independent",
     "the deployment's own bespoke product, read from BLOBS by the hash its COS_PRODUCT_DEFINITION var pins (stage 81 step 6), read only where no client scope is held: a single client",

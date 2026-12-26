@@ -27,7 +27,8 @@ import {
   pagesLeftOut,
   type SettingsOffer,
 } from "../places.ts";
-import { currentGlossary, currentProduct, inProductWords } from "../product.ts";
+import { currentGlossary, currentProduct, inProductWords, sideMenuOn } from "../product.ts";
+import { buildSideMenu } from "../side-menu.ts";
 import { activityList } from "./activity.ts";
 import { agesSettings, agesUpdateSettings } from "./ages.ts";
 import { agreementCreate, agreementList } from "./agreement.ts";
@@ -63,6 +64,53 @@ const partOut = z.object({
   route: z.string(),
 });
 
+const placeOut = z.object({
+  key: z.string(),
+  label: z.string(),
+  icon: z.string().nullable(),
+  group: z.string().nullable(),
+  tabs: z.array(
+    z.object({
+      key: z.string(),
+      label: z.string(),
+      parts: z.array(partOut).min(1),
+      keywords: z.array(z.string()),
+    }),
+  ),
+});
+
+/** The one side menu (ADR 2700): areas, each with its pages, the foot of a phone and Settings. */
+const sideOut = z.object({
+  areas: z.array(
+    z.object({
+      key: z.string(),
+      label: z.string(),
+      icon: z.string().nullable(),
+      line: z.boolean(),
+      /** Each a place in shape: a page of several things shows them as tabs. */
+      pages: z.array(placeOut.extend({ words: z.array(z.string()) })).min(1),
+      settings: z.object({ label: z.string(), route: z.string() }).nullable(),
+      packs: z.array(z.string()),
+    }),
+  ),
+  bar: z.array(z.string()),
+  more: z.boolean(),
+  settings: z
+    .object({
+      route: z.string(),
+      back: z.string(),
+      groups: z.array(
+        z.object({
+          label: z.string(),
+          entries: z.array(
+            z.object({ label: z.string(), route: z.string(), words: z.array(z.string()) }),
+          ),
+        }),
+      ),
+    })
+    .nullable(),
+});
+
 const placesOut = z.object({
   /**
    * The client's product (`gym`, `crm`), or null: the menu is built from the packs' suggestions.
@@ -71,22 +119,7 @@ const placesOut = z.object({
   preset: z.string().nullable(),
   /** The role whose menu this is: `admin`, `member`, `viewer`, or the pack role's key (`staffmember`). */
   role: z.string(),
-  places: z.array(
-    z.object({
-      key: z.string(),
-      label: z.string(),
-      icon: z.string().nullable(),
-      group: z.string().nullable(),
-      tabs: z.array(
-        z.object({
-          key: z.string(),
-          label: z.string(),
-          parts: z.array(partOut).min(1),
-          keywords: z.array(z.string()),
-        }),
-      ),
-    }),
-  ),
+  places: z.array(placeOut),
   /**
    * The words in force for the business's product (stage 78 step 10, ADR 1400): each of the
    * platform's terms with its words for one and for other, the product's where it gives its own.
@@ -153,6 +186,11 @@ const placesOut = z.object({
    * right to what it shows.
    */
   leftOut: z.array(z.string()),
+  /**
+   * The one side menu (ADR 2700), for a business whose switch is on: `places` arranged into areas
+   * and pages, opening nothing they do not. Absent while the switch is off.
+   */
+  side: sideOut.optional(),
 });
 export type MyPlaces = z.infer<typeof placesOut>;
 
@@ -460,7 +498,11 @@ export const placesMine = defineOperation({
     const page = offers.get("settings");
     if (page && ctx.user.role !== "admin" && !changes)
       offers.set("settings", { ...page, passes: false });
-    const places = buildPlaces({ menu, role, packRole: rights.packRole !== null, offers });
+    const packRole = rights.packRole !== null;
+    const isAdmin = ctx.user.role === "admin" && !packRole;
+    const places = buildPlaces({ menu, role, packRole, offers });
+    const platform = buildPlatform(menu, isAdmin, ai);
+    const sideMenu = sideMenuOn() ? menu?.sideMenu : undefined;
     return {
       preset: product?.id ?? null,
       role,
@@ -468,8 +510,22 @@ export const placesMine = defineOperation({
       places,
       ...buildSlices(menu, places, business),
       settings: business,
-      platform: buildPlatform(menu, ctx.user.role === "admin" && rights.packRole === null, ai),
+      platform,
       leftOut: pagesLeftOut(menu, ai),
+      ...(menu && sideMenu
+        ? {
+            side: buildSideMenu({
+              menu: { ...menu, sideMenu },
+              role,
+              packRole,
+              offers,
+              places,
+              settings: business,
+              platform,
+              isAdmin,
+            }),
+          }
+        : {}),
     };
   },
 });

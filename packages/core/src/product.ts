@@ -20,6 +20,8 @@
 
 import { host } from "@composable-os/hosts/active";
 import {
+  ACCESS_PAGES,
+  isPlatformPageId,
   isProductTheme,
   PRODUCT_THEMES,
   type Product,
@@ -52,6 +54,18 @@ export function productIdOf(env: object): string | null {
     if (typeof value === "string" && value.trim()) return value.trim();
   }
   return null;
+}
+
+/**
+ * The client setting that gives a business's staff the one side menu (ADR 2700). It is the
+ * operator's, per client (`cos client setting set <id> COS_SIDE_MENU on`), or a single-client
+ * deployment's environment; no operation changes it.
+ */
+export const SIDE_MENU_VAR = "COS_SIDE_MENU";
+
+/** Whether an environment's switch is on: "on" and nothing else, so a typo leaves today's menu. */
+export function sideMenuSwitch(env: object): boolean {
+  return (env as Record<string, unknown>)[SIDE_MENU_VAR] === "on";
 }
 
 /** The hash an environment pins its bespoke product by, trimmed; null when unset. */
@@ -103,6 +117,9 @@ export function parseBespokeProduct(value: unknown): Product | string {
     return "its menu's leaves is not a list";
   if (menu.without !== undefined && !isStrings(menu.without))
     return "its menu's without is not a list";
+  if (menu.sideMenu !== undefined && !isSideMenu(menu.sideMenu)) {
+    return "its menu's sideMenu is not a side menu (areas, roles, settings)";
+  }
   const platform = platformProblems(menu.platform);
   if (platform[0]) return `its menu's platform: ${platform[0]}`;
   if (product.words !== undefined && !isRecord(product.words)) return "its words are not a map";
@@ -132,6 +149,64 @@ export function parseBespokeProduct(value: unknown): Product | string {
   return product as unknown as Product;
 }
 
+/** A side menu's shape (`SideMenu`), as far as arranging it needs. */
+function isSideMenu(value: unknown): boolean {
+  const text = (v: unknown) => typeof v === "string" && v.trim().length > 0;
+  const list = (v: unknown, each: (entry: Record<string, unknown>) => boolean) =>
+    Array.isArray(v) && v.every((entry) => isRecord(entry) && each(entry));
+  const optionalStrings = (v: unknown) => v === undefined || isStrings(v);
+  const item = (v: unknown) =>
+    isRecord(v) && [v.screen, v.list, v.core].filter((ref) => text(ref)).length === 1;
+  if (!isRecord(value) || !isRecord(value.roles) || !isRecord(value.settings)) return false;
+  const areas = list(
+    value.areas,
+    (area) =>
+      text(area.key) &&
+      text(area.label) &&
+      text(area.icon) &&
+      (area.settings === undefined ||
+        (isRecord(area.settings) && text(area.settings.group) && text(area.settings.label))) &&
+      list(
+        area.pages,
+        (page) =>
+          text(page.key) &&
+          text(page.label) &&
+          optionalStrings(page.words) &&
+          list(page.holds, (tab) =>
+            "parts" in tab
+              ? Array.isArray(tab.parts) && tab.parts.length > 0 && tab.parts.every(item)
+              : item(tab),
+          ),
+      ),
+  );
+  const roles = Object.values(value.roles).every(
+    (role) =>
+      isRecord(role) &&
+      isStrings(role.bar) &&
+      Array.isArray(role.areas) &&
+      role.areas.every((a) => text(a) || (isRecord(a) && text(a.key) && isStrings(a.pages))),
+  );
+  const settings =
+    text(value.settings.back) &&
+    list(
+      value.settings.groups,
+      (group) =>
+        text(group.label) &&
+        list(
+          group.items,
+          (line) =>
+            text(line.label) &&
+            optionalStrings(line.words) &&
+            (text(line.setting) ||
+              text(line.group) ||
+              isPlatformPageId(line.platform) ||
+              (typeof line.access === "string" && Object.hasOwn(ACCESS_PAGES, line.access)) ||
+              item(line.page)),
+        ),
+    );
+  return areas && roles && settings;
+}
+
 /** A setup screen's shape (`SetupScreen`): its words, and each Get started item with what it opens. */
 function isSetupScreen(value: unknown): boolean {
   if (!isRecord(value)) return false;
@@ -154,6 +229,8 @@ function isSetupScreen(value: unknown): boolean {
 
 // Set once per isolate by the host Worker's entry: the deployment's own value, never a client's.
 let deployedProduct: string | null = null;
+/** The deployment's side menu switch, as `deployedProduct`. */
+let deployedSideMenu = false;
 /** The deployment's bespoke product, read from BLOBS; null when it pins none. */
 let deployedDefinition: Product | null = null;
 /** The deployment pins a bespoke product it could not read: it runs with no product. */
@@ -172,6 +249,7 @@ interface DefinitionEnv {
  */
 export async function setDeployedProduct(env: object | null): Promise<void> {
   deployedProduct = env ? productIdOf(env) : null;
+  deployedSideMenu = env ? sideMenuSwitch(env) : false;
   deployedDefinition = null;
   definitionRefused = false;
   const hash = env ? productDefinitionOf(env) : null;
@@ -209,6 +287,15 @@ export function deployedProductNow(): Product | null {
 export function currentProduct(): Product | null {
   if (clientScopesHeld()) return productById(currentClientScope()?.product);
   return deployedProductNow();
+}
+
+/**
+ * Whether the business the code runs for has the one side menu (ADR 2700): its switch is on and
+ * its product has one. False, everything is as it was before there was a side menu.
+ */
+export function sideMenuOn(): boolean {
+  const on = clientScopesHeld() ? currentClientScope()?.sideMenu === true : deployedSideMenu;
+  return on && currentProduct()?.menu.sideMenu !== undefined;
 }
 
 /**

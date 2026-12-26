@@ -1,0 +1,429 @@
+// The gym's side menu (ADR 2700): the areas and pages the owner agreed on 2026-12-26, for a gym
+// whose switch is on. It arranges what `menu.places` holds and opens nothing more. A page that
+// holds several of today's pages shows them as its tabs until they are made one.
+//
+// Events is a page of Classes, and Courses a page of Programs. Each is one entry below, so moving
+// one is moving its lines to another area.
+import type { SideMenu } from "../src/side-menu.ts";
+
+export const sideMenu: SideMenu = {
+  areas: [
+    {
+      key: "today",
+      label: "Today",
+      icon: "sun",
+      pages: [
+        {
+          key: "todayPage",
+          label: "Today",
+          holds: [
+            { label: "Today", parts: [{ core: "today" }, { screen: "dailychecks/today" }] },
+            { core: "tasks" },
+            { core: "approvals", label: "Waiting for you" },
+            { screen: "core/door" },
+            { screen: "core/desk" },
+          ],
+        },
+      ],
+    },
+    {
+      key: "inbox",
+      label: "Inbox",
+      icon: "inbox",
+      pages: [
+        {
+          key: "inboxPage",
+          label: "Inbox",
+          holds: [{ core: "inbox" }],
+          words: ["texts", "messages", "email"],
+        },
+      ],
+    },
+    {
+      key: "classes",
+      label: "Classes",
+      icon: "calendar-days",
+      settings: { group: "classes", label: "Class settings" },
+      pages: [
+        {
+          key: "timetable",
+          label: "Timetable",
+          holds: [
+            { screen: "bookings/timetable" },
+            { screen: "bookings/classList" },
+            { screen: "bookings/desk", label: "Book someone in" },
+            { list: "bookings.booking" },
+            { list: "bookings.series", label: "Weekly classes" },
+          ],
+          words: ["calendar", "bookings", "weekly classes"],
+        },
+        {
+          key: "oneToOnes",
+          label: "One to ones",
+          holds: [{ screen: "bookings/oneToOnes" }, { list: "bookings.appointment" }],
+          words: ["appointments", "personal training", "pt"],
+        },
+        {
+          key: "rooms",
+          label: "Rooms",
+          holds: [{ screen: "bookings/roomDay" }, { list: "bookings.roombooking" }],
+          words: ["room bookings"],
+        },
+        {
+          key: "events",
+          label: "Events",
+          holds: [{ list: "ticketing.event" }, { list: "ticketing.ticket" }],
+        },
+      ],
+    },
+    {
+      key: "members",
+      label: "Members",
+      icon: "users",
+      settings: { group: "members", label: "Member settings" },
+      pages: [
+        {
+          key: "everyone",
+          label: "Everyone",
+          holds: [
+            { core: "people", label: "Everyone" },
+            { list: "memberships.membership" },
+            { list: "memberships.pass" },
+            { core: "proofs", label: "Cards to check" },
+            { core: "duplicates" },
+          ],
+          words: ["people", "members", "memberships", "passes"],
+        },
+        {
+          key: "enquiries",
+          label: "Enquiries",
+          holds: [{ screen: "pipelines/board" }],
+          words: ["pipelines", "leads", "trials"],
+        },
+        { key: "levels", label: "Levels", holds: [{ screen: "levels/people" }] },
+        {
+          key: "plans",
+          label: "Plans and passes",
+          holds: [{ screen: "memberships/plans" }, { screen: "offers/offers" }],
+          words: ["prices", "memberships", "passes"],
+        },
+        {
+          key: "community",
+          label: "Community",
+          holds: [
+            { screen: "community/check" },
+            { list: "community.post", label: "Posts" },
+            { list: "community.group", label: "Groups" },
+            { screen: "community/settings", label: "Settings" },
+          ],
+        },
+      ],
+    },
+    {
+      key: "programs",
+      label: "Programs",
+      icon: "dumbbell",
+      settings: { group: "programs", label: "Program settings" },
+      pages: [
+        {
+          key: "classPrograms",
+          label: "Class programs",
+          holds: [{ screen: "programs/builder" }, { screen: "programs/plan" }],
+          words: ["programs", "plan"],
+        },
+        { key: "clients", label: "Clients", holds: [{ screen: "programs/clients" }] },
+        {
+          key: "onlinePrograms",
+          label: "Online programs",
+          holds: [{ screen: "programs/online" }],
+        },
+        {
+          key: "courses",
+          label: "Courses",
+          holds: [
+            { list: "courses.course" },
+            { list: "courses.bundle" },
+            { list: "courses.enrolment", label: "Students" },
+          ],
+        },
+        {
+          key: "exercises",
+          label: "Exercises",
+          holds: [
+            { screen: "programs/bank" },
+            { screen: "programs/library" },
+            { list: "programs.progression", label: "Progressions" },
+          ],
+          words: ["exercise bank", "library"],
+        },
+      ],
+    },
+    {
+      key: "shop",
+      label: "Shop",
+      icon: "shopping-bag",
+      settings: { group: "shop", label: "Shop settings" },
+      pages: [
+        {
+          key: "ordersToSend",
+          label: "Orders to send",
+          holds: [{ list: "shop.shipment", view: "toPack", label: "To send" }],
+          words: ["to send", "shipments"],
+        },
+        { key: "items", label: "Items", holds: [{ list: "shop.item" }] },
+        {
+          key: "stock",
+          label: "Stock",
+          holds: [{ list: "shop.variant", view: "stock", label: "Stock" }],
+        },
+        {
+          key: "suppliers",
+          label: "Suppliers",
+          holds: [{ core: "organisations", label: "Suppliers" }],
+          words: ["organisations"],
+        },
+      ],
+    },
+    {
+      key: "money",
+      label: "Money",
+      icon: "banknote",
+      line: true,
+      settings: { group: "payments", label: "Money settings" },
+      pages: [
+        {
+          key: "overdue",
+          label: "Overdue",
+          holds: [
+            { core: "owing" },
+            { screen: "memberships/queue" },
+            { list: "bookings.roombooking", view: "roomsToPay" },
+            { list: "bookings.appointment", view: "appointmentsToPay" },
+          ],
+          words: ["owes money", "to sort", "failed payments", "debts"],
+        },
+        { key: "payments", label: "Payments", holds: [{ core: "orders" }], words: ["orders"] },
+        {
+          key: "recurringPayments",
+          label: "Recurring payments",
+          holds: [{ core: "subscriptions", label: "Recurring payments" }],
+          words: ["subscriptions"],
+        },
+      ],
+    },
+    {
+      key: "team",
+      label: "Team",
+      icon: "contact",
+      settings: { group: "team", label: "Team settings" },
+      pages: [
+        {
+          key: "roster",
+          label: "Roster",
+          holds: [
+            { screen: "rostering/roster" },
+            { screen: "rostering/home" },
+            { screen: "rostering/patterns" },
+          ],
+          words: ["shifts", "patterns", "who works"],
+        },
+        { key: "timeOff", label: "Time off", holds: [{ screen: "rostering/timeOff" }] },
+        { key: "pay", label: "Pay", holds: [{ screen: "rostering/pay" }] },
+        {
+          key: "staff",
+          label: "Staff",
+          holds: [{ screen: "rostering/qualifications" }],
+          words: ["who may do what", "qualifications", "coaches"],
+        },
+        {
+          key: "checklists",
+          label: "Checklists",
+          holds: [{ screen: "rostering/checklists" }, { screen: "dailychecks/history" }],
+          words: ["checklist history"],
+        },
+        {
+          key: "procedures",
+          label: "Procedures",
+          holds: [{ list: "knowledge.procedure" }, { screen: "knowledge/readStatus" }],
+          words: ["read status"],
+        },
+      ],
+    },
+    {
+      key: "equipment",
+      label: "Equipment",
+      icon: "wrench",
+      pages: [
+        {
+          key: "equipmentPage",
+          label: "Equipment",
+          holds: [
+            { list: "equipment.item", label: "Equipment" },
+            { list: "equipment.fault" },
+            { list: "equipment.maintenance" },
+            { list: "equipment.plan" },
+          ],
+          words: ["faults", "maintenance", "broken"],
+        },
+      ],
+    },
+    {
+      key: "marketing",
+      label: "Marketing",
+      icon: "megaphone",
+      settings: { group: "website", label: "Website settings" },
+      pages: [
+        {
+          key: "website",
+          label: "Website",
+          holds: [
+            { list: "content.post" },
+            { list: "knowledge.helppage" },
+            { list: "forms.form" },
+            { list: "forms.submission", label: "Answers" },
+          ],
+          words: ["posts", "help pages", "forms", "answers"],
+        },
+        { key: "campaigns", label: "Campaigns", holds: [{ screen: "pipelines/campaigns" }] },
+        {
+          key: "tvScreens",
+          label: "TV screens",
+          holds: [{ screen: "signage/control" }, { screen: "signage/slides" }],
+          words: ["screens", "slides", "tvs"],
+        },
+      ],
+    },
+    {
+      key: "reports",
+      label: "Reports",
+      icon: "chart-column",
+      pages: [
+        {
+          key: "reportsPage",
+          label: "Reports",
+          holds: [{ core: "dashboards" }],
+          words: ["dashboards"],
+        },
+      ],
+    },
+    // Someone's own shifts: in no owner's menu.
+    {
+      key: "myShifts",
+      label: "My shifts",
+      icon: "clock",
+      line: true,
+      pages: [
+        {
+          key: "shifts",
+          label: "Shifts",
+          holds: [
+            { screen: "rostering/myShifts" },
+            { screen: "rostering/offers", label: "On offer" },
+            { screen: "rostering/myCalendar" },
+          ],
+        },
+        { key: "myTimeOff", label: "Time off", holds: [{ screen: "rostering/myTimeOff" }] },
+        {
+          key: "toRead",
+          label: "To read",
+          holds: [
+            { screen: "knowledge/toRead" },
+            { screen: "knowledge/procedures", label: "All procedures" },
+          ],
+        },
+      ],
+    },
+  ],
+  roles: {
+    admin: {
+      areas: [
+        "today",
+        "inbox",
+        "classes",
+        "members",
+        "programs",
+        "shop",
+        "money",
+        "team",
+        "equipment",
+        "marketing",
+        "reports",
+      ],
+      bar: ["today", "inbox", "classes", "members"],
+    },
+    // The front desk: staff who are neither an admin nor a coach. What it leaves out they still
+    // find by search, when they may open it.
+    member: {
+      areas: [
+        "today",
+        "inbox",
+        "classes",
+        { key: "members", pages: ["everyone", "enquiries", "plans"] },
+        { key: "shop", pages: ["ordersToSend", "items", "stock"] },
+        "equipment",
+        "myShifts",
+      ],
+      bar: ["today", "classes", "members", "inbox"],
+    },
+    staffmember: {
+      areas: [
+        "today",
+        { key: "classes", pages: ["timetable", "oneToOnes"] },
+        { key: "members", pages: ["everyone"] },
+        { key: "programs", pages: ["classPrograms", "clients", "exercises"] },
+        "myShifts",
+      ],
+      bar: ["today", "classes", "members", "programs", "myShifts"],
+    },
+  },
+  settings: {
+    back: "Back to the gym",
+    groups: [
+      {
+        label: "Your gym",
+        items: [
+          { setting: "general", label: "Gym details" },
+          {
+            setting: "openingHours",
+            label: "Opening hours",
+            words: ["closed", "holiday", "close early"],
+          },
+          { setting: "routineEmail", label: "Messages we send" },
+          { setting: "agreements", label: "Agreements" },
+        ],
+      },
+      {
+        label: "By area",
+        rest: true,
+        items: [
+          { group: "classes", label: "Classes" },
+          { group: "members", label: "Members" },
+          { group: "shop", label: "Shop" },
+          { group: "payments", label: "Money" },
+          { group: "team", label: "Team" },
+        ],
+      },
+      {
+        label: "Devices",
+        items: [
+          { access: "devices", label: "Tablets" },
+          { page: { screen: "signage/control" }, label: "TV screens" },
+        ],
+      },
+      {
+        label: "System",
+        items: [
+          { access: "users", label: "Users and roles", words: ["logins", "staff"] },
+          {
+            platform: "installedFeatures",
+            label: "Features",
+            words: ["extensions", "packs", "switch on"],
+          },
+          { platform: "integrations", label: "Connections" },
+          { platform: "automations", label: "Automations" },
+          { page: { core: "activity" }, label: "Recent activity" },
+        ],
+      },
+    ],
+  },
+};

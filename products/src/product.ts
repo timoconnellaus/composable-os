@@ -12,6 +12,7 @@ import type { Glossary } from "@composable-os/sdk/messages";
 import type { CorePageId } from "./core-pages.ts";
 import type { PlatformPageId } from "./platform-pages.ts";
 import type { SetupEntry } from "./setup.ts";
+import type { SideMenu } from "./side-menu.ts";
 
 /**
  * One thing a tab shows:
@@ -101,6 +102,12 @@ export interface Menu {
   landing?: string;
   /** With slices: the places across every slice, under each slice's menu (People, Payments). */
   across?: string[];
+  /**
+   * The one side menu (ADR 2700): what this menu's places hold, arranged into areas and their
+   * pages, for a business whose switch is on (`COS_SIDE_MENU`). It opens nothing the places do
+   * not. Left out: the business keeps the menu above whatever its switch says.
+   */
+  sideMenu?: SideMenu;
   /**
    * Each role's menu, by role key: core's (`admin`, `member`, `viewer`) and pack role keys
    * (`staffmember`, `door`, `team`, `stockroom`; ADR 0990). The value is the place keys that role sees.
@@ -296,6 +303,11 @@ export function itemRef(item: PlaceItem): string {
   if ("screen" in item) return `screen ${item.screen}`;
   if ("list" in item) return `list ${item.list}`;
   return `core ${item.core}`;
+}
+
+/** An item with its saved view: what tells two of one list apart (`list shop.variant@stock`). */
+export function itemKey(item: PlaceItem): string {
+  return "list" in item && item.view ? `${itemRef(item)}@${item.view}` : itemRef(item);
 }
 
 /** The place of this menu a pack's suggested key lands in, or null when it has none for it. */

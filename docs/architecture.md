@@ -712,7 +712,10 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   contacts), which the menu puts in no place and the command palette does not offer;
   `places.mine` returns their addresses in `leftOut`. A menu may group its places into slices (`slices`, `landing`, `across`; stage 86,
   ADR 1080), which `places.mine` gives each person and the staff app's frame shows as links across
-  the top (`apps/app/src/components/frame/slice-frame.tsx`). `gym` (an owner's 19 places in eight
+  the top (`apps/app/src/components/frame/slice-frame.tsx`). A menu may also have one side menu
+  (`sideMenu`: areas, each with pages; [ADR 2700](adr/2700-one-side-menu-behind-a-switch.md)), which
+  `places.mine` adds as `side` for a client whose `COS_SIDE_MENU` is on (`sideMenuOn`,
+  `packages/core/src/side-menu.ts`); it rearranges the places and opens nothing more. `gym` (an owner's 19 places in eight
   slices, a coach's 6) and `crm` (no slices) ship; [the products
   guide](guides/products.md) says how one is written and chosen. `checkProduct` holds a product to
   every pack the release carries: its menu names only packs it lists, every listed pack's

@@ -334,6 +334,9 @@ export const CLIENT_SETTINGS: Readonly<Record<string, { absent: SettingAbsent; w
   COS_ORG_EXTENSIONS: { absent: "empty", what: "the hash of the client's own extensions" },
   // Whether the client has AI (ADR 1800). None: the deployment's, which is off on a live fleet.
   COS_AI: { absent: "inherit", what: "whether the client has AI, on or off" },
+  // Whether the client's staff have the one side menu (ADR 2700). None: they do not, whatever the
+  // deployment's environment says, so it is turned on for one business at a time.
+  COS_SIDE_MENU: { absent: "empty", what: "whether the staff app has the one side menu" },
   AI_MODEL_ROLES: { absent: "inherit", what: "the model roles" },
   AI_PROVIDERS: { absent: "inherit", what: "the optional AI providers" },
   API_ALLOWED_ORIGINS: { absent: "empty", what: "the origins allowed to call the API" },
@@ -591,6 +594,10 @@ export const OPERATOR_SETTINGS: Readonly<
   },
   COS_AI: {
     what: "whether the client has AI: on or off (none: the fleet's, which is off on live)",
+    check: (value) => (value === "on" || value === "off" ? null : "on or off"),
+  },
+  COS_SIDE_MENU: {
+    what: "whether the client's staff app has the one side menu: on or off (none: off)",
     check: (value) => (value === "on" || value === "off" ? null : "on or off"),
   },
   COS_PRODUCT: {

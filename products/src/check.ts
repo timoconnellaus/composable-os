@@ -12,6 +12,7 @@
 //   - slices (stage 86 Part B, ADR 1080) whose places do not exist, a place in two slices, or in
 //     none and neither the landing place nor across (U2), a slice of more than five places (U29),
 //     and settings filed under a place that is in a slice rather than under the slice;
+//   - a side menu (ADR 2700, side-check.ts) past its limits, or that leaves out what a place holds;
 //   - a menu naming a pack the product does not list, and a listed pack whose requirements the
 //     product does not list;
 //   - for each pack the product lists, a screen or list with a place, a set-up list or the pack's
@@ -47,6 +48,7 @@ import {
 } from "./product.ts";
 import { type SetupKind, setupEntryHash, setupKind } from "./setup.ts";
 import { checkSetup } from "./setup-check.ts";
+import { checkSideMenu } from "./side-check.ts";
 
 export interface ProductIssue {
   /** Where in the product: `places.classes.holds[2]`, `menus.staffmember`, `packs.bookings`. */
@@ -384,6 +386,7 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
   }
 
   issues.push(...checkSlices(menu));
+  issues.push(...checkSideMenu(menu));
 
   // A pack's suggested place keys onto this product's places.
   for (const [suggested, key] of Object.entries(menu.absorbs ?? {})) {
@@ -878,6 +881,7 @@ export function checkBespokeProduct(
   }
 
   if (menu) issues.push(...checkSlices(menu));
+  if (menu && places.length > 0) issues.push(...checkSideMenu(menu));
 
   for (const problem of platformProblems(menu?.platform)) issue("platform", problem);
 

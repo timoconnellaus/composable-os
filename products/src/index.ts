@@ -63,6 +63,7 @@ export {
   defineProduct,
   type GetStartedItem,
   isProductTheme,
+  itemKey,
   itemRef,
   type Menu,
   type MenuPlace,
@@ -108,3 +109,18 @@ export {
   setupRefusal,
 } from "./setup.ts";
 export { checkSetup } from "./setup-check.ts";
+export { checkSideMenu } from "./side-check.ts";
+export {
+  ACCESS_PAGES,
+  type AccessPageId,
+  SIDE_AREAS_MAX,
+  SIDE_BAR_MAX,
+  SIDE_PAGES_MAX,
+  SIDE_SETTINGS_PAGE,
+  type SideArea,
+  type SideMenu,
+  type SidePage,
+  type SideRole,
+  type SideSettingsGroup,
+  type SideSettingsItem,
+} from "./side-menu.ts";
