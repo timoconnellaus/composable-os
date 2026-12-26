@@ -1,5 +1,5 @@
 // What can be done with one message (stage 159; the mock-up
-// .kim/mockups/gym/chats/member-app.html#run, a message pressed): who said it and when, then a row
+// .kim/mockups/gym/community/member-app.html#run, a message pressed): who said it and when, then a row
 // for each thing. A web address in it has a row of its own, as a screen reader hears the whole
 // message as one press.
 import { chatPieces, say } from "@composable-os/client";

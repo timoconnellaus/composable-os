@@ -118,6 +118,13 @@ const settings: SettingsViewProps = {
       "place, and you may need a parent's written yes for every child.",
   },
   onChildPhotos: none,
+  chats: { on: true, childrenPhotos: false, clear: false, months: 24 },
+  onChats: none,
+  onChildrenChatPhotos: none,
+  onClear: none,
+  onMonths: none,
+  onGroups: none,
+  onMessages: none,
 };
 
 const opened: CheckItemViewProps = {
@@ -201,5 +208,5 @@ export const fixture = {
   opened,
   photo,
   settings,
-  settingsOff: { ...settings, on: false },
+  settingsOff: { ...settings, on: false, chats: { ...settings.chats, on: false } },
 };

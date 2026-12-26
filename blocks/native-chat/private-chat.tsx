@@ -1,5 +1,5 @@
 // One person's chat with the business, or with whoever looks after them (stage 159, ADRs 2193 and
-// 2194; the mock-ups .kim/mockups/gym/chats/member-app.html#gym and #coach). Read again every few
+// 2194; the mock-ups .kim/mockups/gym/community/member-app.html#gym and #coach). Read again every few
 // seconds while it is open. Who may write, and that a private chat closes when that person no
 // longer looks after them, are the host's answers. A message in a private chat can be sent to the
 // business, with the ten before it if they choose; the other side isn't told.

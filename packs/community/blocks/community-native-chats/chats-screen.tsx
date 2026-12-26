@@ -1,4 +1,4 @@
-// Chats in the app (stage 159; the mock-up .kim/mockups/gym/chats/member-app.html#chats): the
+// Chats in the app (stage 159; the mock-up .kim/mockups/gym/community/member-app.html#chats): the
 // groups someone is in, then the business and whoever looks after them. Pressing one opens it over
 // the list. Which there are is the host's answer: a child has none, and a group's chat goes from
 // the list when they leave it or it is turned off.

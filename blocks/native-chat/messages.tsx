@@ -1,4 +1,4 @@
-// What was said, oldest first (stage 159; the mock-up .kim/mockups/gym/chats/member-app.html#run):
+// What was said, oldest first (stage 159; the mock-up .kim/mockups/gym/community/member-app.html#run):
 // a line for each day, a face and a name beside each person's words, the reader's own across from
 // them, and a line where the new ones start. Pressing a message opens what can be done with it. A
 // web address in it opens outside the app. It holds no data and no rules.
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   name: { paddingLeft: 13 },
   bubble: {
     maxWidth: "100%",
-    minHeight: 40,
+    minHeight: theme.target,
     justifyContent: "center",
     overflow: "hidden",
     borderRadius: 18,

@@ -21,7 +21,9 @@ export type StaffChatHooks = Pick<
   CommunityHooks,
   "useStaffGroupChats" | "useStaffGroupChat" | "useStaffSay" | "useStaffChatPhotos"
 > &
-  Partial<Pick<CommunityHooks, "useStaffChats" | "useChat" | "useSendChat" | "useReadChat">>;
+  Partial<
+    Pick<CommunityHooks, "useStaffChats" | "useChat" | "useSendChat" | "useReadChat" | "useToCheck">
+  >;
 
 type Message = StaffGroupChat["messages"][number];
 type Own = Required<Pick<StaffChatHooks, "useChat" | "useSendChat" | "useReadChat">>;
@@ -180,6 +182,8 @@ function GroupOpen({
   const photos = community.useStaffChatPhotos(
     messages.flatMap((m) => (m.photo && !m.gone ? [m.photo] : [])).slice(-50),
   );
+  // Removing a message is for whoever checks reports: a coach who may not isn't offered it.
+  const checks = Boolean(community.useToCheck?.().data);
   const chat = newest.data?.chat;
   const problem = newest.error && !newest.data ? refusalOf(newest.error).message : null;
   const count =
@@ -199,7 +203,7 @@ function GroupOpen({
     texts: groupTexts(
       messages,
       photos.data,
-      links ? (m) => links.go(links.screen("check", `message-${m.id}`)) : undefined,
+      links && checks ? (m) => links.go(links.screen("check", `message-${m.id}`)) : undefined,
     ),
     loading: newest.isPending,
     onEarlier,

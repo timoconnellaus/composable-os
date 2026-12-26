@@ -6,10 +6,12 @@ import {
   createChatsHooks,
   createPhotosHooks,
   createPhotoUpload,
+  type MyChats,
   memoryStorage,
   type OpenPhoto,
   PHOTOS_HOOKS_CALL,
   type PhotosOperations,
+  type PrivateChat,
   sendPrivate,
 } from "@composable-os/client";
 import {
@@ -49,8 +51,8 @@ const message = (
 
 const last = (m: GroupMessage | undefined) => m ?? null;
 /** Newest first, as the host answers. */
-const run: GroupMessage[] = [
-  message("msg_7", "Kai Mercer", "Route's here: kestrel-lane.example/saturday", at("09:21"), {
+export const run: GroupMessage[] = [
+  message("msg_7", "Kai", "Route's here: kestrel-lane.example/saturday", at("09:21"), {
     staff: true,
     likes: { count: 3, mine: false },
   }),
@@ -66,9 +68,9 @@ const run: GroupMessage[] = [
     likes: { count: 6, mine: true },
   }),
 ];
-const kids: GroupMessage[] = [
+export const kids: GroupMessage[] = [
   message("msg_k2", "Dana Whitlock", "Leo's coming. Ava has a cold.", at("08:20"), { yours: true }),
-  message("msg_k1", "Tess Walker", "No class on Monday. Back on Wednesday.", at("08:02"), {
+  message("msg_k1", "Tess", "No class on Monday. Back on Wednesday.", at("08:02"), {
     staff: true,
   }),
 ];
@@ -84,7 +86,7 @@ const about = {
   alerts: "all" as const,
   unread: 0,
 };
-const groups = [
+export const groups = [
   { ...about, id: "grp_run", name: "Run Club", lead: "Kai Mercer", unread: 2 },
   { ...about, id: "grp_hand", name: "Handstands", people: 11 },
   {
@@ -98,8 +100,12 @@ const groups = [
     youMayLeave: false,
   },
 ];
-const lasts = [run[0], message("msg_h", "Tom F", "Wrists are sore today.", at("08:40")), kids[1]];
-const you = { on: true, refusal: null, pausedUntil: null, houseRules: null, contact: null };
+export const lasts = [
+  run[0],
+  message("msg_h", "Tom F", "Wrists are sore today.", at("08:40")),
+  kids[1],
+];
+export const you = { on: true, refusal: null, pausedUntil: null, houseRules: null, contact: null };
 
 const chats = createGroupChatHooks(
   react,
@@ -122,7 +128,7 @@ const community = createCommunityHooks(
   fakeClient<CommunityOperations>(COMMUNITY_HOOKS_CALL, {}),
 );
 
-const TESS = [
+export const TESS = [
   { id: "m3", words: "Thanks. I'll film it on Thursday.", at: at("09:10"), yours: true },
   {
     id: "m2",
@@ -137,48 +143,50 @@ const TESS = [
     yours: true,
   },
 ];
-const privateClient = fakeClient<ChatsOperations>(CHATS_HOOKS_CALL, {
-  "chat.mine": {
-    refusal: null,
-    business: {
-      chatId: "cnv_gym",
-      name: "Kestrel Lane",
-      canWrite: true,
-      unread: 1,
-      last: { words: "Yes, your plan covers it.", at: at("08:30"), yours: false },
-    },
-    people: [
-      {
-        userId: "usr_tess",
-        chatId: "cnv_tess",
-        name: "Tess",
-        canWrite: true,
-        unread: 0,
-        last: { words: "Thanks. I'll film it on Thursday.", at: at("09:10"), yours: true },
-      },
-    ],
-  },
-  "chat.get": ({ chatId }) => ({
-    kind: chatId === "cnv_gym" ? "business" : "private",
-    name: chatId === "cnv_gym" ? "Kestrel Lane" : "Tess",
-    personId: null,
+export const mine: MyChats = {
+  refusal: null,
+  business: {
+    chatId: "cnv_gym",
+    name: "Kestrel Lane",
     canWrite: true,
-    messages:
-      chatId === "cnv_gym"
-        ? [
-            {
-              id: "g1",
-              words: "Yes, your plan covers it.",
-              at: at("08:30"),
-              yours: false,
-              name: "Jo",
-              key: null,
-            },
-          ]
-        : TESS.map((m) => ({ ...m, name: m.yours ? "Priya" : "Tess", key: null })),
-    openings: [],
-    nextCursor: null,
-  }),
+    unread: 1,
+    last: { words: "Yes, your plan covers it.", at: at("08:30"), yours: false },
+  },
+  people: [
+    {
+      userId: "usr_tess",
+      chatId: "cnv_tess",
+      name: "Tess",
+      canWrite: true,
+      unread: 0,
+      last: { words: "Thanks. I'll film it on Thursday.", at: at("09:10"), yours: true },
+    },
+  ],
+};
+export const privateChat = ({ chatId }: { chatId: string }): PrivateChat => ({
+  kind: chatId === "cnv_gym" ? "business" : "private",
+  name: chatId === "cnv_gym" ? "Kestrel Lane" : "Tess",
+  personId: null,
+  canWrite: true,
+  messages:
+    chatId === "cnv_gym"
+      ? [
+          {
+            id: "g1",
+            words: "Yes, your plan covers it.",
+            at: at("08:30"),
+            yours: false,
+            name: "Jo",
+            key: null,
+          },
+        ]
+      : TESS.map((m) => ({ ...m, name: m.yours ? "Priya" : "Tess", key: null })),
+  openings: [],
+  nextCursor: null,
+});
+const privateClient = fakeClient<ChatsOperations>(CHATS_HOOKS_CALL, {
+  "chat.mine": mine,
+  "chat.get": privateChat,
   "chat.markRead": { read: true },
 });
 

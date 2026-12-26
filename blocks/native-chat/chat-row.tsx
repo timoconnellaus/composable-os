@@ -1,4 +1,4 @@
-// One chat in a list of them (stage 159; the mock-up .kim/mockups/gym/chats/member-app.html#chats):
+// One chat in a list of them (stage 159; the mock-up .kim/mockups/gym/community/member-app.html#chats):
 // a face, whose it is, the last thing said, and how many are new. The whole row is the press.
 import { say } from "@composable-os/client";
 import { ChevronRight } from "lucide-react-native";

@@ -1,5 +1,5 @@
 // The way to Chats from a tab's title (stage 159; the mock-up
-// .kim/mockups/gym/chats/member-app.html#home): a speech bubble with how many messages are new.
+// .kim/mockups/gym/community/member-app.html#home): a speech bubble with how many messages are new.
 import type { ChatsHooks } from "@composable-os/client";
 import type { GroupChatHooks } from "@composable-os/pack-community/client";
 import { t } from "@composable-os/pack-community/messages";

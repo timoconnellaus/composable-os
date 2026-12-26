@@ -1,4 +1,4 @@
-// One group's chat (stage 159; the mock-ups .kim/mockups/gym/chats/member-app.html#run and #kids).
+// One group's chat (stage 159; the mock-ups .kim/mockups/gym/community/member-app.html#run and #kids).
 // Pressing a message offers a like, a reply, a report and a block, or taking back one's own;
 // pressing the title, its alerts and the way out. A children's class says at the top that the chat
 // is its parents' and coaches', and who the reader is there for. A message shows at once and waits

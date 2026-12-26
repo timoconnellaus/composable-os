@@ -1,4 +1,4 @@
-// An open chat's page (stage 159; the mock-up .kim/mockups/gym/chats/member-app.html#run): who it
+// An open chat's page (stage 159; the mock-up .kim/mockups/gym/community/member-app.html#run): who it
 // is with along the top, what was said, and the box to write in along the foot, over the keyboard.
 // It opens at the newest message and stays there as more come, unless someone has scrolled up to
 // read. It takes the whole phone: the app's tab bar is away while it is open.
