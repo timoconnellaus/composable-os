@@ -10,6 +10,7 @@ import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { localDateStart, localDaysBefore, localParts } from "../time/local.ts";
+import { orgReader, visibleSource } from "../visibility/index.ts";
 import type { CancelRule, MissKind, MissSettings } from "./rule.ts";
 
 type DbContext = Pick<HandlerContext, "db">;
@@ -240,7 +241,8 @@ export function unsettledGuard(
 /**
  * Fails the batch at commit when what a miss came to is no longer what was read: it was settled, or
  * someone was let off, meanwhile. Settling a fee moves no state, so `queueStillInState` alone would
- * let a write planned before it go over it, with the charge left standing.
+ * let a write planned before it go over it, with the charge left standing. The host's own check, so it
+ * reads for the whole business, whoever is asking.
  */
 export function queueOutcomeStill(
   ctx: Pick<HandlerContext, "db" | "write" | "simulation">,
@@ -249,13 +251,12 @@ export function queueOutcomeStill(
   outcome: unknown,
 ): void {
   if (ctx.simulation) return;
-  const table = objectTableOf(object.name) as string;
   const read = typeof outcome === "string" && outcome ? outcome : null;
   ctx.write(
     sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected)
       SELECT 'unmoved', CAST(${object.name} AS text), CAST(${id} AS text), -1
-      WHERE NOT EXISTS (SELECT 1 FROM ${sql.table(table)} WHERE id = ${id}
-        AND ${sql.ref(columnOf(object, "missOutcome"))} IS NOT DISTINCT FROM CAST(${read} AS text))`.compile(
+      WHERE NOT EXISTS (SELECT 1 FROM ${visibleSource(orgReader(ctx.db), object, "r")} WHERE r.id = ${id}
+        AND ${sql.ref(`r.${columnOf(object, "missOutcome")}`)} IS NOT DISTINCT FROM CAST(${read} AS text))`.compile(
       ctx.db,
     ),
   );
