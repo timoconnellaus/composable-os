@@ -26,6 +26,7 @@ import { partiesManifestSchema } from "../parties.ts";
 import { personRulesManifestSchema } from "../person-rules.ts";
 import { quotedManifestSchema } from "../quoted.ts";
 import { recurringManifestSchema } from "../recurring.ts";
+import { repeatsManifestSchema } from "../repeats.ts";
 import { sellableManifestSchema } from "../sellable.ts";
 import { staffedManifestSchema } from "../staffed.ts";
 import { statesManifestSchema } from "../states.ts";
@@ -197,6 +198,7 @@ export const objectManifestSchema = z.object({
   claims: claimsManifestSchema.optional(),
   unique: uniqueManifestSchema.optional(),
   limits: limitsManifestSchema.optional(),
+  repeats: repeatsManifestSchema.optional(),
   recurring: recurringManifestSchema.optional(),
   staffed: staffedManifestSchema.optional(),
   workedOn: workedOnManifestSchema.optional(),

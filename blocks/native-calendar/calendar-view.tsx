@@ -3,7 +3,7 @@
 // drawing the owner agreed (.kim/mockups/gym/one-calendar/). It holds no state: calendar-screen.tsx
 // gives it its data.
 import { CALENDAR_SAYS } from "@composable-os/client";
-import { type ComponentProps, Fragment } from "react";
+import { type ComponentProps, Fragment, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { GroupHeading } from "../native-base/group-heading.tsx";
@@ -32,6 +32,8 @@ export interface CalendarViewRow {
   whose?: string | undefined;
   /** "On the waitlist", "Came"; nothing for one simply booked. */
   state?: string | undefined;
+  /** "Every Tuesday", for one that comes round again. */
+  repeats?: string | undefined;
   onPress: () => void;
 }
 
@@ -39,6 +41,8 @@ export interface CalendarViewProps {
   title: string;
   /** "No signal. This is from 9:12 am." */
   kept?: string | null;
+  /** Over the month: what waits for the member's answer. */
+  above?: ReactNode;
   month: ComponentProps<typeof MonthGrid>;
   days: readonly { key: string; title: string; rows: readonly CalendarViewRow[] }[];
   /** Under the month, in place of the list. */
@@ -54,6 +58,7 @@ export interface CalendarViewProps {
 export function CalendarView({
   title,
   kept,
+  above,
   month,
   days,
   loading = false,
@@ -67,6 +72,7 @@ export function CalendarView({
       <View style={styles.page}>
         <Screen title={title}>
           {kept ? <Banner message={kept} /> : null}
+          {above}
           <MonthGrid {...month} />
           {failed ? (
             <>
@@ -94,6 +100,7 @@ export function CalendarView({
                     hasDetail
                     detail={row.detail}
                     whose={row.whose}
+                    repeats={row.repeats}
                     hasStatus={Boolean(row.state)}
                     status={row.state}
                     divider={i > 0}

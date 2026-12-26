@@ -106,6 +106,9 @@ the sidebar with its settings link, then the places across the business. The own
   time, in a row) are off until set. A new gym starts with two classes at the same time not allowed
   (`products/gym/setup.ts`); one running before stage 153 keeps them allowed. A class type's page
   shows only the rules that differ. Staff are told what a booking passes and may book anyway.
+  A member may have a class every week and change a booking to another time (stage 166): both are
+  switches in the Booking section, on to begin with, with the places weekly bookings may take. The
+  desk sees and sets them under "Every week" on a class and on a person.
   **One to ones** (`bookings/oneToOneSetup`, stage 152) is a page of the same settings and sets each one up beside a
   member's phone: lengths and prices, who gives it, cancelling, what pays. A service is no longer a
   list there; its photo is on its own page, linked from the screen. A gym already running keeps its

@@ -350,6 +350,7 @@
 - [bookings-staff-timetable](https://docs.composableos.dev/reference/blocks/bookings-staff-timetable/): The small card beside a class pressed on the desk's week (the owner, 2026-12-17): what is changed most, who coaches that date, without leaving the week.
 - [bookings-timetable](https://docs.composableos.dev/reference/blocks/bookings-timetable/): The timetable for a gym's site (stage 31a; drawn by TimetableView, stage 96 step 8): the week's classes, and for a signed-in member a Book or Cancel button on each.
 - [bookings-today](https://docs.composableos.dev/reference/blocks/bookings-today/): Today's classes on the Today page, still to run and done, for the front desk or the owner.
+- [bookings-weekly](https://docs.composableos.dev/reference/blocks/bookings-weekly/): Who has a class every week, for the desk (stage 166): on a class's page, the people booked into it each week in the order the host books them, with a way to add someone; on a person's page, what they have every week.
 - [community-check](https://docs.composableos.dev/reference/blocks/community-check/): To check (stage 149): what was reported in Community, for those who hold `community:check`.
 - [community-native-feed](https://docs.composableos.dev/reference/blocks/community-native-feed/): The community in the app (stage 149): reads the feed and makes what a person asks for.
 - [community-settings](https://docs.composableos.dev/reference/blocks/community-settings/): Community's settings (stage 149), over core's extensionSettings: a switch or a choice is saved as it is picked, words in a box with Save.
@@ -705,6 +706,7 @@
 - [quote.* operations](https://docs.composableos.dev/reference/operations/quote/): The core operations named quote.*
 - [record.* operations](https://docs.composableos.dev/reference/operations/record/): The core operations named record.*
 - [recurring.* operations](https://docs.composableos.dev/reference/operations/recurring/): The core operations named recurring.*
+- [repeat.* operations](https://docs.composableos.dev/reference/operations/repeat/): The core operations named repeat.*
 - [residency.* operations](https://docs.composableos.dev/reference/operations/residency/): The core operations named residency.*
 - [rooms.* operations](https://docs.composableos.dev/reference/operations/rooms/): The core operations named rooms.*
 - [routine.* operations](https://docs.composableos.dev/reference/operations/routine/): The core operations named routine.*

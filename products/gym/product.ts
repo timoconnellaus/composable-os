@@ -377,6 +377,8 @@ export const gym = defineProduct({
       website: { packs: ["forms"], lists: ["content.category", "knowledge.helptopic"] },
     },
     leaves: [
+      // Who has a class every week is on the class's page and the person's (stage 166).
+      "bookings.repeat",
       // Plans and passes is the way in to plans, which only its editor makes (ADR 2110).
       "memberships.plan",
       // The builder is the way in to programs (its list, and a program opens in it, ADR 1260), the

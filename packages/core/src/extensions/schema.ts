@@ -36,6 +36,7 @@ import {
   type QuotedManifest,
   RECURRING_HORIZON_DAYS,
   type RecurringScheduleManifest,
+  type RepeatsManifest,
   type SellableManifest,
   type StaffedManifest,
   type StagesManifest,
@@ -141,6 +142,7 @@ export interface ObjectDefinitionJson {
   claims?: ClaimsManifest;
   unique?: UniqueManifest;
   limits?: LimitsManifest;
+  repeats?: RepeatsManifest;
   recurring?: RecurringScheduleManifest;
   /** A shift (stage 45, ADR 0621), as declared. */
   staffed?: StaffedManifest;
@@ -1406,6 +1408,12 @@ function checklistsDefinition(
   };
 }
 
+/** Its names are the declaration's own: `makes` is read beside the object (repeats/index.ts). */
+function repeatsDefinition(object: ObjectState): Pick<ObjectDefinition, "repeats"> {
+  const declared = object.definition.repeats;
+  return declared ? { repeats: declared } : {};
+}
+
 function recurringDefinition(object: ObjectState): Pick<ObjectDefinition, "recurring"> {
   const declared = object.definition.recurring;
   if (!declared) return {};
@@ -1850,6 +1858,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...claimsDefinition(object, own),
       ...(object.definition.unique?.length ? { unique: object.definition.unique } : {}),
       ...(object.definition.limits ? { limits: object.definition.limits } : {}),
+      ...repeatsDefinition(object),
       ...recurringDefinition(object),
       ...staffedDefinition(object, own),
       ...workedOnDefinition(object, own),

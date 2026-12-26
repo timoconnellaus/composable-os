@@ -22,6 +22,7 @@ import { resolveStateRequest } from "../records/states.ts";
 import type { Mover } from "../records/transitions.ts";
 import { assertUnique, foldUniqueValues } from "../records/unique.ts";
 import { assertRuleValues, closureWritten, seriesCreated } from "../recurring/index.ts";
+import { repeatMade } from "../repeats/made.ts";
 import { type ChangeMarks, CREATED, type MarkSource } from "../routine-mail/marks.ts";
 import { assertLengthOfKind, hostRoomFor, openShiftSources } from "../staffing/free.ts";
 import {
@@ -161,6 +162,14 @@ export async function createRecord(
   const by = options.by ?? callerMover(ctx);
   // Passes and memberships are granted or made by staff, never by a customer (ADR 0494).
   assertHolderCreatable(object, by);
+  // A place every week (ADR 2260): of a class that is on, by someone who may set one.
+  const repeated = await repeatMade(ctx, object, valuesOf(prepared), by);
+  if (Object.keys(repeated).length) {
+    prepared = [
+      ...prepared.filter((p) => !Object.hasOwn(repeated, p.field.name)),
+      ...hostValues(object, repeated),
+    ];
+  }
   const outcome = await applyTransition(ctx, object, id, null, valuesOf(prepared), {
     by,
     cache: options.cache,

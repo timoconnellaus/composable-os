@@ -218,6 +218,8 @@ describe("default closed (criterion 1)", () => {
       "quote.decline",
       // Stage 35 step 8 (ADR 1640): the quote read by its link, without an account.
       "quote.view",
+      // Stage 166 (ADR 2260): whether one of theirs may have a class every week.
+      "repeat.may",
       // Stage 141 (ADR 0402, amended 2026-12-25): whether the business's phone app is light or dark.
       "settings.memberApp",
       // Stage 100 (ADR 0402, amended 2026-12-22): the organisation's time zone alone, its day.
@@ -733,6 +735,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "quote.decline",
       // Stage 35 step 8 (ADR 1640): the quote read by its link, without an account.
       "quote.view",
+      // Stage 166 (ADR 2260): whether one of theirs may have a class every week.
+      "repeat.may",
       // Stage 158 (ADR 2181): a room's free times read its hours, claims and closures, core tables.
       "rooms.free",
       // Stage 83 step 4 (ADR 1032): a pairing and a screen's device row are core tables, read for

@@ -48,6 +48,33 @@ const CALENDAR = {
   link: "link",
 } as const;
 
+/** A moved booking: the old class off the calendar, the new one on it. */
+const MOVED_CALENDAR = [
+  {
+    uid: "movedFrom",
+    start: "movedFrom.class.startsAt",
+    end: "movedFrom.class.endsAt",
+    title: "movedFrom.class.title",
+    location: "movedFrom.class.room.name",
+    cancelled: true,
+    update: true,
+  },
+  { ...CALENDAR, update: true },
+] as const;
+
+/** The weekday of a weekly booking, in words. */
+const WEEKDAY = {
+  choice: {
+    mon: "Monday",
+    tue: "Tuesday",
+    wed: "Wednesday",
+    thu: "Thursday",
+    fri: "Friday",
+    sat: "Saturday",
+    sun: "Sunday",
+  },
+} satisfies RoutineSlotSpec;
+
 /** What every message reads of a one to one (stage 152), and the link to the member's bookings. */
 const ONE_TO_ONE_SLOTS = {
   session: { field: "service.title" },
@@ -453,7 +480,7 @@ export const bookingsRoutineMail = {
     label: "Booking confirmations",
     description:
       "When a booking becomes booked: made by the {term:customer}, a parent or staff, a drop-in paid " +
-      "for, moved in from the waiting list, or moved by staff to another class. To the {term:customer} " +
+      "for, moved in from the waiting list, or moved to another class. To the {term:customer} " +
       "and their parents or guardians, with an add-to-calendar file.",
     about: "booking",
     ...PHONE,
@@ -560,18 +587,31 @@ export const bookingsRoutineMail = {
           textMessage: "{member}'s booking moved to {short}, {day} at {time}.",
           push: { title: "Booking moved to {day}", body: "{member}: {short} at {time}." },
         },
-        calendar: [
-          {
-            uid: "movedFrom",
-            start: "movedFrom.class.startsAt",
-            end: "movedFrom.class.endsAt",
-            title: "movedFrom.class.title",
-            location: "movedFrom.class.room.name",
-            cancelled: true,
-            update: true,
-          },
-          { ...CALENDAR, update: true },
-        ],
+        calendar: MOVED_CALENDAR,
+      },
+      // Changed by the member themselves, or their parent (stage 166).
+      changed: {
+        subject: "Booking changed: {class}",
+        text: [
+          "Your booking has changed[ from {oldWhen}] to {class} on {when}[, in {room}].",
+          "",
+          "The attached files take the old class off your calendar and add the new one.",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "Booking changed: {class}, now {day} at {time}.",
+        push: { title: "Booking changed to {day}", body: "{class} at {time}." },
+        guardian: {
+          subject: "Booking changed: {class} ({member})",
+          text: [
+            "{member}'s booking has changed[ from {oldWhen}] to {class} on {when}[, in {room}].",
+            "",
+            "The attached files take the old class off your calendar and add the new one.",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "{member}'s booking changed: {short}, now {day} at {time}.",
+          push: { title: "Booking changed to {day}", body: "{member}: {short} at {time}." },
+        },
+        calendar: MOVED_CALENDAR,
       },
     },
   },
@@ -645,6 +685,176 @@ export const bookingsRoutineMail = {
           textMessage:
             "A place is free on {short}, {day} at {time}. Book it for {member} if they still want it.",
           push: { title: "A place is free", body: "{short} at {time}, for {member}." },
+        },
+      },
+    },
+  },
+
+  // The same class every week (stage 166, ADR 2260). A week that was booked is a booking
+  // confirmation, as any booking is; these are the weeks that were not, and what to decide.
+  weekly: {
+    label: "Weekly bookings",
+    description:
+      "When a class someone has every week could not be booked for them (with the reason) or put " +
+      "them on the waiting list, when it was moved for one week, when its time has changed for " +
+      "good and they are asked whether to follow it, and when a pack is down to its last two " +
+      "classes. To the {term:customer} and their parents or guardians.",
+    about: "repeat",
+    channels: ["email", "text", "push"],
+    open: { screen: "timetable" },
+    slots: {
+      class: { field: "lastClass.title" },
+      when: { field: "lastClass.startsAt", format: "datetime", zone: "lastClass.timezone" },
+      day: { field: "lastClass.startsAt", format: "date", zone: "lastClass.timezone" },
+      time: { field: "lastClass.startsAt", format: "time", zone: "lastClass.timezone" },
+      short: { field: "classType.name", max: 40 },
+      weekday: WEEKDAY,
+      why: {
+        choice: {
+          noUsesLeft: "there are no classes left on the membership or pass",
+          notCovered: "no membership or pass covers it",
+          onHold: "bookings are on hold for now",
+          full: "the class is full",
+          limit: "it would go past how much one person can book",
+          agreement: "there is something to read and agree to first",
+          other: "it is not open to book",
+        },
+      },
+      link: { link: "bookingsUrl" },
+    },
+    messages: {
+      notBooked: {
+        subject: "Not booked: {class}",
+        text: [
+          "We could not book {class} on {when} for you: {why}.",
+          "We will try again each week.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "Not booked: {short}, {day} at {time}. The email says why.",
+        push: { title: "Not booked for {day}", body: "{short} at {time}: {why}." },
+        guardian: {
+          subject: "Not booked: {class} ({member})",
+          text: [
+            "We could not book {class} on {when} for {member}: {why}.",
+            "We will try again each week.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "{member} is not booked into {short}, {day} at {time}. The email says why.",
+          push: { title: "Not booked for {day}", body: "{member}: {short} at {time}." },
+        },
+      },
+      waiting: {
+        subject: "On the waiting list: {class}",
+        text: [
+          "{class} on {when} is full, so you are on its waiting list.",
+          "If a place comes free, you are moved in and we email you.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "{short}, {day} at {time}, is full: you are on the waiting list.",
+        push: { title: "On the waiting list", body: "{short}, {day} at {time}." },
+        guardian: {
+          subject: "On the waiting list: {class} ({member})",
+          text: [
+            "{class} on {when} is full, so {member} is on its waiting list.",
+            "If a place comes free, {member} is moved in and we email you.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "{short}, {day} at {time}, is full: {member} is on the waiting list.",
+          push: { title: "On the waiting list", body: "{member}: {short} is full." },
+        },
+      },
+      movedOnce: {
+        subject: "At another time this week: {class}",
+        text: [
+          "{class} is on {when} this week, not at its usual time, so we have not booked it for you.",
+          "Book it when you sign in if that suits you. From next week it is booked as usual.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "{short} is {day} at {time} this week, so we have not booked it for you.",
+        push: { title: "Another time this week", body: "{short}, {day} at {time}. Not booked." },
+        guardian: {
+          subject: "At another time this week: {class} ({member})",
+          text: [
+            "{class} is on {when} this week, not at its usual time, so we have not booked it for {member}.",
+            "Book it when you sign in if that suits. From next week it is booked as usual.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "{short} is {day} at {time} this week. {member} is not booked.",
+          push: { title: "Another time this week", body: "{member} is not booked: {short}." },
+        },
+      },
+      newTime: {
+        subject: "{short} has a new time",
+        text: [
+          "{short} is no longer on at the time you have it every {weekday}.",
+          "Open your calendar to say whether to book the new time every week. Until then we do not book it for you.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage:
+          "{short} has a new time. Open your calendar to say whether to book it every week.",
+        push: { title: "{short} has a new time", body: "Do you want it every week?" },
+        guardian: {
+          subject: "{short} has a new time ({member})",
+          text: [
+            "{short} is no longer on at the time {member} has it every {weekday}.",
+            "Open your calendar to say whether to book the new time every week. Until then we do not book it for {member}.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "{member}: {short} has a new time. Open your calendar to say what to do.",
+          push: { title: "{short} has a new time", body: "Should {member} have it every week?" },
+        },
+      },
+      over: {
+        subject: "{short} has finished",
+        text: [
+          "{short} is no longer on at the time you have it every {weekday}, so we have stopped booking it for you.",
+          "The timetable has the classes that are on.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "{short} is no longer on every {weekday}, so we have stopped booking it.",
+        push: { title: "{short} has finished", body: "It is no longer on every {weekday}." },
+        guardian: {
+          subject: "{short} has finished ({member})",
+          text: [
+            "{short} is no longer on at the time {member} has it every {weekday}, so we have stopped booking it.",
+            "The timetable has the classes that are on.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "{short} is no longer on every {weekday}. {member} is not booked any more.",
+          push: { title: "{short} has finished", body: "{member}: not on every {weekday} now." },
+        },
+      },
+      twoLeft: {
+        subject: "Two classes left on your pass",
+        text: [
+          "You are booked into {class} on {when}. There are two classes left on your pass.",
+          "Your weekly booking stops being booked when they are used, so buy another pass before then to keep your place.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "Two classes left on your pass. Buy another to keep your {weekday} place.",
+        push: { title: "Two classes left", body: "Buy another pass to keep your place." },
+        guardian: {
+          subject: "Two classes left on {member}'s pass",
+          text: [
+            "{member} is booked into {class} on {when}. There are two classes left on their pass.",
+            "Their weekly booking stops being booked when they are used, so buy another pass before then to keep the place.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage:
+            "Two classes left on {member}'s pass. Buy another to keep the {weekday} place.",
+          push: { title: "Two classes left", body: "{member}'s pass has two classes left." },
         },
       },
     },

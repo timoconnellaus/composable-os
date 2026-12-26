@@ -92,7 +92,9 @@ const CLASSES = [
   "bookings/timetable",
   "bookings/today",
 ];
-const BOOKINGS = [...CLASSES, "bookings/classTypeRules", "bookings/settings"].sort();
+/** Who has a class every week, on the class and on the person, for the desk (stage 166). */
+const WEEKLY = ["bookings/classWeekly", "bookings/personWeekly"];
+const BOOKINGS = [...CLASSES, ...WEEKLY, "bookings/classTypeRules", "bookings/settings"].sort();
 // What one to ones there are, their lengths and prices (stage 152): whoever may change records,
 // never a coach.
 const ONE_TO_ONE_SETUP = "bookings/oneToOneSetup";
@@ -263,7 +265,7 @@ describe("screens.mine (ADR 0660)", () => {
     expect(await mine(coach)).toEqual(COACH);
     const desk = await account("viewer", "bookings.staffmember", ["bookings:desk"]);
     // The desk grant adds the day of the rooms, where money is taken and bookings are cancelled.
-    expect(await mine(desk)).toEqual([...COACH, ROOM_DAY].sort());
+    expect(await mine(desk)).toEqual([...COACH, ...WEEKLY, ROOM_DAY].sort());
     // The grant removed: gone on the next ask.
     await rawSql.run("UPDATE core_user SET granted_permissions = NULL WHERE id = ?", desk.id);
     expect(await mine(desk)).toEqual(COACH);
@@ -389,7 +391,7 @@ describe("screens.mine (ADR 0660)", () => {
     meter.reset();
     const out = (await screensMine.handler({}, ctx as never)) as { screens: { key: string }[] };
     expect(out.screens.map((s) => s.key).sort()).toEqual(
-      [...COACH, ROOM_DAY].map((ref) => ref.split("/")[1]).sort(),
+      [...COACH, ...WEEKLY, ROOM_DAY].map((ref) => ref.split("/")[1]).sort(),
     );
     expect(meter.statements).toBe(2);
   });

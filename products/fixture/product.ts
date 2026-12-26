@@ -178,6 +178,7 @@ export const fixture = defineProduct({
     // The timetable screen is the way in to classes (stage 96 step 7).
     leaves: [
       "bookings.class",
+      "bookings.repeat",
       "bookings/oneToOnes",
       "bookings/oneToOneSetup",
       "bookings/roomDay",

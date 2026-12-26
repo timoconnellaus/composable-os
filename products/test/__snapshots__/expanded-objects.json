@@ -2266,6 +2266,7 @@
         "paidOtherwise",
         "dropInPrice",
         "dropInOrder",
+        "repeat",
         "online"
       ],
       "write": [
@@ -2416,10 +2417,17 @@
         "type": "relation"
       },
       "movedFrom": {
-        "description": "The booking this one replaced when staff moved it to this class.",
+        "description": "The booking this one replaced when it was moved to this class.",
         "label": "Moved from",
         "readOnly": true,
         "to": "bookings.booking",
+        "type": "relation"
+      },
+      "repeat": {
+        "description": "The weekly booking that made this one. Empty when it was booked by hand.",
+        "label": "Booked every week by",
+        "readOnly": true,
+        "to": "bookings.repeat",
         "type": "relation"
       },
       "note": {
@@ -2880,8 +2888,19 @@
         {
           "bindsStaff": true,
           "by": [
-            "staff"
+            "staff",
+            "customer"
           ],
+          "customerIf": "changeAllowed",
+          "customerWindow": {
+            "until": {
+              "at": "class.startsAt",
+              "minutesBefore": {
+                "field": "class.classType.lateMinutes",
+                "setting": "lateMinutes"
+              }
+            }
+          },
           "final": true,
           "from": "booked",
           "to": "moved",
@@ -2894,6 +2913,9 @@
         "cancel": [
           "cancelled",
           "late_cancelled"
+        ],
+        "change": [
+          "moved"
         ]
       }
     },
@@ -2918,6 +2940,298 @@
           "waiting",
           "attended",
           "no_show"
+        ]
+      }
+    ]
+  },
+  "bookings.repeat": {
+    "customer": {
+      "createOnly": [
+        "classType",
+        "weekday",
+        "minute",
+        "from"
+      ],
+      "field": "person",
+      "guardians": {
+        "madeBy": "madeBy",
+        "write": true
+      },
+      "read": [
+        "person",
+        "classType",
+        "weekday",
+        "minute",
+        "from",
+        "until",
+        "waits",
+        "skips",
+        "state",
+        "setAt",
+        "newWeekday",
+        "newMinute",
+        "lastClass",
+        "lastReason",
+        "lastAt"
+      ],
+      "write": [
+        "classType",
+        "weekday",
+        "minute",
+        "from",
+        "until",
+        "waits",
+        "skips",
+        "state"
+      ]
+    },
+    "description": "A {term:customer}'s class every week at one day and time, which books itself as booking opens for them.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "classType": {
+        "label": "Class type",
+        "required": true,
+        "to": "bookings.classtype",
+        "type": "relation"
+      },
+      "weekday": {
+        "format": "weekday",
+        "label": "Weekday",
+        "max": 7,
+        "min": 1,
+        "required": true,
+        "step": 1,
+        "type": "number"
+      },
+      "minute": {
+        "description": "By the class's own clock, in minutes after midnight.",
+        "format": "timeOfDay",
+        "label": "Starts at",
+        "max": 1439,
+        "min": 0,
+        "required": true,
+        "step": 1,
+        "type": "number"
+      },
+      "from": {
+        "description": "Empty: from when it was set.",
+        "label": "From",
+        "type": "date"
+      },
+      "until": {
+        "description": "Empty: until it is stopped.",
+        "label": "Until",
+        "type": "date"
+      },
+      "waits": {
+        "default": true,
+        "label": "Joins the waitlist when full",
+        "type": "boolean"
+      },
+      "skips": {
+        "description": "The dates left out (2027-02-09), separated by spaces.",
+        "label": "Weeks skipped",
+        "type": "longText"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "On",
+            "value": "active"
+          },
+          {
+            "label": "Class has moved",
+            "value": "asking"
+          },
+          {
+            "label": "Stopped",
+            "value": "ended"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      },
+      "setAt": {
+        "description": "When it was set: the host books them in this order.",
+        "label": "Set",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "setBy": {
+        "description": "The staff account that set it. Empty when the {term:customer} did.",
+        "label": "Set by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "madeBy": {
+        "description": "The {term:customer} who set it: the person, or their parent or guardian.",
+        "label": "Set by ({term:customer})",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "series": {
+        "description": "The weekly class it was set on, by which the host sees that it moved.",
+        "label": "Weekly class",
+        "readOnly": true,
+        "to": "bookings.series",
+        "type": "relation"
+      },
+      "newWeekday": {
+        "format": "weekday",
+        "label": "Moved to weekday",
+        "readOnly": true,
+        "type": "number"
+      },
+      "newMinute": {
+        "format": "timeOfDay",
+        "label": "Moved to time",
+        "readOnly": true,
+        "type": "number"
+      },
+      "through": {
+        "label": "Booked up to",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "nextAt": {
+        "internal": true,
+        "label": "Looked at next",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "lastClass": {
+        "label": "Last class",
+        "readOnly": true,
+        "to": "bookings.class",
+        "type": "relation"
+      },
+      "lastReason": {
+        "format": "reason",
+        "label": "Why the last was not booked",
+        "readOnly": true,
+        "type": "text"
+      },
+      "lastAt": {
+        "label": "Last looked at",
+        "readOnly": true,
+        "type": "datetime"
+      }
+    },
+    "icon": "repeat",
+    "indexes": [
+      [
+        "person",
+        "state"
+      ],
+      [
+        "state"
+      ],
+      [
+        "classType",
+        "state"
+      ]
+    ],
+    "label": "Weekly booking",
+    "place": {
+      "key": "bookings",
+      "order": 33
+    },
+    "plural": "Weekly bookings",
+    "repeats": {
+      "allowed": {
+        "held": "repeats",
+        "setting": "repeatAllowed"
+      },
+      "asks": "asking",
+      "from": "from",
+      "kept": "repeatPlaces",
+      "last": {
+        "at": "lastAt",
+        "on": "lastClass",
+        "reason": "lastReason"
+      },
+      "link": "repeat",
+      "madeBy": "madeBy",
+      "makes": "booking",
+      "minute": "minute",
+      "nextAt": "nextAt",
+      "of": "classType",
+      "on": {
+        "of": "classType",
+        "series": "series",
+        "starts": "startsAt",
+        "zone": "timezone"
+      },
+      "person": "person",
+      "series": "series",
+      "setAt": "setAt",
+      "skips": "skips",
+      "state": "active",
+      "suggests": {
+        "minute": "newMinute",
+        "weekday": "newWeekday"
+      },
+      "through": "through",
+      "until": "until",
+      "waits": "waits",
+      "weekday": "weekday"
+    },
+    "states": {
+      "field": "state",
+      "initial": "active",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "from": "active",
+          "to": "asking"
+        },
+        {
+          "by": [
+            "staff",
+            "customer"
+          ],
+          "final": true,
+          "from": [
+            "active",
+            "asking"
+          ],
+          "to": "ended"
+        }
+      ]
+    },
+    "timelineLinks": [
+      "person"
+    ],
+    "titleDefault": {
+      "from": [
+        "classType"
+      ]
+    },
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "classType",
+          "weekday",
+          "minute"
+        ],
+        "states": [
+          "active",
+          "asking"
         ]
       }
     ]
@@ -13693,6 +14007,12 @@
         "step": 1,
         "type": "number"
       },
+      "repeatsClasses": {
+        "description": "Asked only when the Class settings let chosen plans repeat a class. Then people on it can have the same class booked for them every week.",
+        "label": "Can repeat a class every week",
+        "personApproves": true,
+        "type": "boolean"
+      },
       "rooms": {
         "description": "Rooms {term:customers} on this plan book at no extra cost. Empty: none. A change reaches everyone on the plan at once.",
         "label": "Rooms it includes",
@@ -14299,7 +14619,8 @@
         "uses": "uses",
         "windows": {
           "closesMinutes": "plan.closesMinutes",
-          "opensDays": "plan.opensDays"
+          "opensDays": "plan.opensDays",
+          "repeats": "plan.repeatsClasses"
         }
       }
     },
@@ -14772,6 +15093,12 @@
         "step": 1,
         "type": "number"
       },
+      "repeatsClasses": {
+        "description": "Asked only when the Class settings let chosen plans repeat a class. Then people on it can have the same class booked for them every week.",
+        "label": "Can repeat a class every week",
+        "personApproves": true,
+        "type": "boolean"
+      },
       "agesFrom": {
         "description": "The youngest it is for. Empty: no youngest.",
         "label": "Ages from",
@@ -14991,7 +15318,8 @@
         "uses": "uses",
         "windows": {
           "closesMinutes": "passtype.closesMinutes",
-          "opensDays": "passtype.opensDays"
+          "opensDays": "passtype.opensDays",
+          "repeats": "passtype.repeatsClasses"
         }
       }
     },

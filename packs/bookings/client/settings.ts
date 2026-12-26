@@ -89,6 +89,8 @@ export interface PlanWindow {
   title: string;
   opensDays: number | null;
   closesMinutes: number | null;
+  /** Whether people on it can repeat a class, where that is for chosen plans (stage 166). */
+  repeatsClasses: boolean;
 }
 
 /** The plans and pass types of an answer of record.list, as Class settings lists them. */
@@ -102,6 +104,7 @@ export function planWindows(
     title: String(values.title ?? ""),
     opensDays: numberOf(values.opensDays),
     closesMinutes: numberOf(values.closesMinutes),
+    repeatsClasses: values.repeatsClasses === true || values.repeatsClasses === 1,
   }));
 }
 

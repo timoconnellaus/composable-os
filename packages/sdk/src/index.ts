@@ -63,6 +63,7 @@ export * from "./questions.ts";
 export * from "./quoted.ts";
 export * from "./recurring.ts";
 export * from "./renamed.ts";
+export * from "./repeats.ts";
 export * from "./restricted-fields.ts";
 export * from "./rich-text.ts";
 export * from "./rich-text-fixture.ts";

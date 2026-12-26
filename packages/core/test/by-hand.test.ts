@@ -25,6 +25,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "bookings.classtype": "New class type | name, colour",
   "bookings.closure": "New closure | name, fromDate, untilDate, membersReason",
   "bookings.staffmember": "New {term:staffmember} | name, user",
+  "bookings.repeat": { none: "set from a class: by the member, or the desk on its page" },
   "bookings.room": "New room | name, places, exclusive, hours",
   "bookings.series":
     "New weekly class | classType, weekdays, time, length, firstDate, room, staffMember, places",

@@ -42,6 +42,7 @@ import {
   runQuotesDue,
   runRecurringDue,
   runReindexDue,
+  runRepeatsDue,
   runStaffingDue,
   runTimedMovesDue,
   runWaitlistDue,
@@ -590,6 +591,7 @@ export async function minuteTick(env: Env, at: Date) {
       reindex: null,
       recurring: null,
       waitlist: null,
+      repeats: null,
       timedMoves: null,
       acknowledgements: null,
       agreements: null,
@@ -658,6 +660,14 @@ export async function minuteTick(env: Env, at: Date) {
   // The real clock, not the tick's: a tick that runs late must not promote after the cut-off.
   const waitlist = await minuteStep("waitlist", () =>
     runWaitlistDue(env.DB, {
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      events: jobsEventSink(jobScopeOf(env)),
+    }),
+  );
+  // Repeats (stage 166, ADR 2260): someone's place every week, booked by the host a little before
+  // booking opens for them. After the waitlists, whose places are promised already.
+  const repeats = await minuteStep("repeats", () =>
+    runRepeatsDue(env.DB, {
       floor: parseFloor(env.APPROVAL_FLOOR),
       events: jobsEventSink(jobScopeOf(env)),
     }),
@@ -806,6 +816,7 @@ export async function minuteTick(env: Env, at: Date) {
     reindex,
     recurring,
     waitlist,
+    repeats,
     timedMoves,
     staffing,
     checklists,

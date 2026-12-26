@@ -503,7 +503,7 @@ No fields.
 
 ### mine
 
-The signed-in customer's own bookings, soonest class first: each with its state (booked, waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the membership or pass it spent from, and its class (name, start and end in its own time zone, staff member, room, the stream it is in, whether it still runs), when it was booked and, while cancelling is in time, until when (cancelBy; later a cancel is late). With personId, a child's the business linked to them instead (see family). Only their own and their children's bookings exist here. Read-only.
+The signed-in customer's own bookings, soonest class first: each with its state (booked, waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the membership or pass it spent from, and its class (name, start and end in its own time zone, staff member, room, the stream it is in, whether it still runs), when it was booked and, while cancelling is in time, until when (cancelBy; later a cancel is late), and until when it can be changed to another time (changeBy). With personId, a child's the business linked to them instead (see family). Only their own and their children's bookings exist here. Read-only.
 
 |  |  |
 | --- | --- |
@@ -531,6 +531,7 @@ The signed-in customer's own bookings, soonest class first: each with its state 
 | `bookings[].holderId` | string or null | yes |   |   |
 | `bookings[].bookedAt` | string or null | yes |   | When the booking was made (ISO 8601) |
 | `bookings[].cancelBy` | string or null | yes |   | While booked: until when a cancel is in time and gives the class back (ISO 8601), as the host says; null once a cancel would be late, or when not booked |
+| `bookings[].changeBy` | string or null | yes |   | While booked: until when they may change it to another time for free (ISO 8601; see changeOptions); null once it is too late, or where the business has it turned off |
 | `bookings[].dropInOrderId` | string or null | yes |   | A drop-in's order (pending: pay it with order.checkout); null otherwise |
 | `bookings[].classId` | string or null | yes |   |   |
 | `bookings[].title` | string or null | yes |   |   |
@@ -2296,6 +2297,317 @@ No fields.
 | `classes[].location` | string or null | yes |   |   |
 | `classes[].coach` | string or null | yes |   |   |
 
+### repeats
+
+The classes booked every week for the signed-in customer and the children they act for (or one of them, with personId): each with its day and time, whether it is on or waits for an answer because the class moved, and its next weeks, booked, waited for, skipped, or booking itself on the day booking opens for them. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | One person only: themselves, or a child (see family) |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `repeats` | array of object | yes |   |   |
+| `repeats[].weekday` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | 1 Monday to 7 Sunday |
+| `repeats[].minute` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Minutes after midnight, by the class's own clock |
+| `repeats[].id` | string | yes |   |   |
+| `repeats[].personId` | string or null | yes |   |   |
+| `repeats[].state` | `"active"`, `"asking"` | yes |   | asking: the class is no longer at this time, and nothing is booked until answered |
+| `repeats[].classType` | string or null | yes |   |   |
+| `repeats[].title` | string or null | yes |   | The class type's name |
+| `repeats[].timeZone` | string or null | yes |   |   |
+| `repeats[].until` | string or null | yes |   |   |
+| `repeats[].waitlist` | boolean | yes |   | Joins the waitlist of a full class |
+| `repeats[].newTime` | object or null | yes |   | While asking: the time the class seems to have moved to; null when it is over |
+| `repeats[].newTime.weekday` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | 1 Monday to 7 Sunday |
+| `repeats[].newTime.minute` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Minutes after midnight, by the class's own clock |
+| `repeats[].notBooked` | object or null | yes |   | Why the last one was not booked; null when it was |
+| `repeats[].notBooked.classId` | string or null | yes |   |   |
+| `repeats[].notBooked.reason` | string | yes |   |   |
+| `repeats[].notBooked.at` | string or null | yes |   |   |
+| `repeats[].held` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many still to come are booked or waited for already |
+| `repeats[].weeks` | array of object | yes |   |   |
+| `repeats[].weeks[].date` | string | yes |   | The class's local day |
+| `repeats[].weeks[].classId` | string | yes |   |   |
+| `repeats[].weeks[].startsAt` | string | yes |   |   |
+| `repeats[].weeks[].endsAt` | string or null | yes |   |   |
+| `repeats[].weeks[].staffMember` | string or null | yes |   |   |
+| `repeats[].weeks[].room` | string or null | yes |   |   |
+| `repeats[].weeks[].bookingId` | string or null | yes |   |   |
+| `repeats[].weeks[].state` | `"booked"`, `"waiting"`, `"skipped"`, `"opens"`, `"not_booked"` | yes |   | opens: it books itself when booking opens for them (opensAt). not_booked: it could not be booked, or they cancelled it. |
+| `repeats[].weeks[].opensAt` | string or null | yes |   |   |
+
+### repeatFor
+
+What the signed-in customer (or a child, forPersonId) can do with a class beyond booking it once: whether they may have it booked every week at its day and time, the weekly booking they have there already, and the coming dates open for them to book now in one go. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classId` | string | yes | min length 1, max length 64 |   |
+| `forPersonId` | string |   | min length 1, max length 64 | A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's. |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `weekday` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | 1 Monday to 7 Sunday |
+| `minute` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Minutes after midnight, by the class's own clock |
+| `may` | boolean | yes |   |   |
+| `repeatId` | string or null | yes |   |   |
+| `held` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many of its dates are booked or waited for already |
+| `dates` | array of object | yes |   | The dates of the same class open to book now, first first |
+| `dates[].classId` | string | yes |   |   |
+| `dates[].startsAt` | string | yes |   |   |
+
+### repeatSet
+
+Book a class every week for the signed-in customer (or a child, forPersonId): the class named, the same class on the coming weeks whose booking is open to them now, and from then on each week as booking opens for them, before anyone else, in the order people set theirs. Each is booked by the same rules as pressing Book and paid from what they hold; one that cannot be is told with the reason and the next week is tried again. Asked for one they have already, it books the dates open now that a first try did not get to. Refused, with nothing set, when this class cannot be booked for a reason that will not pass by next week.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classId` | string | yes | min length 1, max length 64 |   |
+| `forPersonId` | string |   | min length 1, max length 64 | A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's. |
+| `waitlist` | boolean |   | default `true` | Join the waitlist in a week it is full |
+| `until` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The last day; left out, until they stop it |
+
+#### Output
+
+No fields.
+
+### bookDates
+
+Book the signed-in customer (or a child, forPersonId) into several classes in one go: the next dates of the same class (repeatFor lists them), at most 12. Each is booked by the same rules as pressing Book; one that cannot be is answered with the reason and the others are booked all the same.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classIds` | array of string | yes | at least 1, at most 12 |   |
+| `forPersonId` | string |   | min length 1, max length 64 | A child of theirs to book for instead (a dependant the business linked to them; see family). The child's own membership or pass pays, never the parent's. |
+| `holderId` | string |   | min length 1, max length 64 | A membership or pass of theirs to spend |
+| `waitlist` | boolean |   | default `false` | Join the waitlist of a full one |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `dates` | array of object | yes |   |   |
+| `dates[].classId` | string | yes |   |   |
+| `dates[].startsAt` | string or null | yes |   |   |
+| `dates[].result` | `"booked"`, `"waiting"`, `"refused"` | yes |   |   |
+| `dates[].message` | string or null | yes |   | Why it was refused, in words |
+
+### repeatSkip
+
+Leave one week out of a weekly booking of the signed-in customer's (or a child's): its place is given back if it is booked already, and it is not booked again. Refused once giving the place back would be a late cancel. With skip false the week is put back, and booked now if its booking is open.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `repeatId` | string | yes | min length 1, max length 64 |   |
+| `date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The class's local day (from repeats) |
+| `skip` | boolean |   | default `true` |   |
+
+#### Output
+
+No fields.
+
+### repeatStop
+
+Stop a weekly booking of the signed-in customer's (or a child's). Those already booked stay booked with keep true; with keep false each is cancelled while that is free, and one whose cancel would be late stays booked (kept says how many).
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `repeatId` | string | yes | min length 1, max length 64 |   |
+| `keep` | boolean | yes |   |   |
+
+#### Output
+
+No fields.
+
+### repeatFollow
+
+Follow a class the business moved: a weekly booking that is asking (its class is no longer at its time) goes on at the new time, keeping its place in the order people set theirs. To say no, stop it (repeatStop).
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `repeatId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+No fields.
+
+### changeOptions
+
+The other times one of the signed-in customer's booked classes can be changed to: classes of the same class type, open for them to book now, with a place free and theirs not already, soonest first. Refused once changing is no longer free, or where the business has it turned off. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `bookingId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+No fields.
+
+### change
+
+Change one of the signed-in customer's booked classes (or a child's) to another time, in one step: the old place is given up only as the new one is held, and what paid for the old one pays for the new. Refused with nothing changed when the other is full, not open to them, or costs more than they paid, and once changing is no longer free.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `bookingId` | string | yes | min length 1, max length 64 |   |
+| `toClassId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+No fields.
+
+### repeatsFor
+
+Staff: who has a class booked every week. With classId, the people who repeat at that class's day and time, in the order they set it (the order the host books them in); with personId, everything one person repeats. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classId` | string |   | min length 1, max length 64 |   |
+| `personId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `at` | object or null | yes |   | With classId: the class's day and time, while it can repeat |
+| `at.weekday` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | 1 Monday to 7 Sunday |
+| `at.minute` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Minutes after midnight, by the class's own clock |
+| `repeats` | array of object | yes |   |   |
+| `repeats[].weekday` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | 1 Monday to 7 Sunday |
+| `repeats[].minute` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Minutes after midnight, by the class's own clock |
+| `repeats[].id` | string | yes |   |   |
+| `repeats[].personId` | string or null | yes |   |   |
+| `repeats[].name` | string or null | yes |   |   |
+| `repeats[].classType` | string or null | yes |   |   |
+| `repeats[].title` | string or null | yes |   |   |
+| `repeats[].state` | string or null | yes |   |   |
+| `repeats[].setAt` | string or null | yes |   |   |
+| `repeats[].until` | string or null | yes |   |   |
+| `repeats[].waitlist` | boolean | yes |   |   |
+| `repeats[].byStaff` | boolean | yes |   | Set by staff for them |
+| `repeats[].held` | integer or null | yes |   | With personId: how many are booked already |
+| `repeats[].notBooked` | string or null | yes |   | The host's reason the last was not booked |
+
+### repeatSetFor
+
+Staff book a class every week for someone on file, from the class named on. The host books each week by the rules the person's own booking would meet, and those open now within a minute; one it cannot book is told to them with the reason. Staff may set one whoever the Class settings let repeat a class.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classId` | string | yes | min length 1, max length 64 |   |
+| `personId` | string | yes | min length 1, max length 64 |   |
+| `waitlist` | boolean |   | default `true` |   |
+| `until` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+
+#### Output
+
+No fields.
+
+### repeatStopFor
+
+Staff stop someone's weekly booking. Those already booked stay booked with keep true; with keep false each is cancelled while that is in time, and one whose cancel would be late stays booked (kept says how many).
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `repeatId` | string | yes | min length 1, max length 64 |   |
+| `keep` | boolean | yes |   |   |
+
+#### Output
+
+No fields.
+
 ## Automations
 
 ### roomBooked
@@ -2360,7 +2672,7 @@ No fields.
 
 ### bookingConfirmed
 
-**Booking confirmed.** When a booking becomes booked (made by the customer, a parent or staff; a drop-in paid for; moved in from the waiting list; or moved by staff to another class), emails the customer and their parents or guardians the class, its time and room, with an add-to-calendar file (a move also takes the old class off the calendar). Routine email: Booking confirmations.
+**Booking confirmed.** When a booking becomes booked (made by the customer, a parent or staff; a drop-in paid for; moved in from the waiting list; or moved to another class), emails the customer and their parents or guardians the class, its time and room, with an add-to-calendar file (a move also takes the old class off the calendar). Routine email: Booking confirmations.
 
 |  |  |
 | --- | --- |
@@ -2376,6 +2688,26 @@ No fields.
 | --- | --- |
 | Trigger | fieldChanged on bookings.booking, field passedOverReason |
 | Steps | `compose` Read why they were passed over; `send` Email the customer (and their guardians) |
+| Gatekeepers | `email-send` |
+
+### weeklyBooking
+
+**Weekly booking not booked, or nearly out of classes.** When a class someone has every week could not be booked, went on its waiting list or was at another time this week, emails them why (once, not every week, while nothing they hold covers it); and when it was booked with a pass that has two classes left, says so. Routine email: Weekly bookings.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on bookings.repeat, field lastAt |
+| Steps | `compose` Read what came of it; `send` Email the customer (and their guardians) |
+| Gatekeepers | `email-send` |
+
+### weeklyClassMoved
+
+**Weekly booking's class moved.** When a class someone has every week is no longer on at its time, asks them whether to book the new time every week, or tells them it has finished. Nothing is booked until they say. Routine email: Weekly bookings.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on bookings.repeat, field state |
+| Steps | `compose` Read the new time; `send` Email the customer (and their guardians) |
 | Gatekeepers | `email-send` |
 
 ### placeFree
@@ -2473,6 +2805,8 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`capacity.get`](/reference/operations/capacity/#capacityget)
 - [`capacity.entry`](/reference/operations/capacity/#capacityentry)
 - [`capacity.clashes`](/reference/operations/capacity/#capacityclashes)
+- [`repeat.may`](/reference/operations/repeat/#repeatmay)
+- [`repeat.left`](/reference/operations/repeat/#repeatleft)
 - [`duplicate.check`](/reference/operations/duplicate/#duplicatecheck)
 - [`waitlist.position`](/reference/operations/waitlist/#waitlistposition)
 - [`me.family`](/reference/operations/me/#mefamily)

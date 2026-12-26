@@ -88,8 +88,43 @@ async function foundAndCalledOff(host: ProductHost, customer: Customer): Promise
 }
 
 /**
+ * Staff book the same class every week for a customer (stage 166); the customer reads theirs and
+ * stops it, and nobody else sees it.
+ */
+async function weekly(
+  host: ProductHost,
+  classId: string,
+  customer: Awaited<ReturnType<ProductHost["customer"]>>,
+): Promise<void> {
+  const { personId } = customer;
+  const set = await host.staff.call<{ result: string; repeatId: string }>(
+    "x.bookings.repeatSetFor",
+    { classId, personId },
+  );
+  expect(set.result).toBe("set");
+  const onClass = await host.staff.call<{ repeats: { personId: string }[] }>(
+    "x.bookings.repeatsFor",
+    { classId },
+  );
+  expect(onClass.repeats.map((one) => one.personId)).toEqual([personId]);
+  const theirs = await customer.call<{ repeats: { id: string; state: string }[] }>(
+    "x.bookings.repeats",
+    {},
+  );
+  expect(theirs.repeats).toMatchObject([{ id: set.repeatId, state: "active" }]);
+  const other = await host.customer("bystander");
+  expect(await other.call("x.bookings.repeats", {})).toEqual({ repeats: [] });
+  const stopped = await customer.call<{ result: string }>("x.bookings.repeatStop", {
+    repeatId: set.repeatId,
+    keep: true,
+  });
+  expect(stopped.result).toBe("stopped");
+}
+
+/**
  * A session goes on the timetable, a customer books it and pays at the desk, and is ticked in. Then
  * their bookings go on hold: refused at the desk, booked anyway with a reason, and free again.
+ * They have the next one every week, then stop it.
  * On the way in the door's code shows on their phone, and coming is one visit (stage 169).
  * Then a room is open only while someone is on, and a day the business is closed cancels that
  * day's session once the person has been told how many are booked on it (stage 145). And a room
@@ -177,6 +212,8 @@ export const bookings: Journey = async (host) => {
     personIds: [customer.personId],
   });
   expect(may.items[0]?.book).toBe(true);
+
+  await weekly(host, next.id, customer);
 
   // --- Opening hours, a room's hours and a day the business is closed ---
   const room = await create(host.admin, "bookings.room", { name: "Back room" });

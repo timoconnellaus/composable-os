@@ -15,8 +15,8 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-timetable` |
-| Files | `timetable.tsx`, `timetable-view.tsx`, `class-link.ts`, `my-bookings.tsx`, `my-bookings-view.tsx`, `LICENSE` |
-| Depends on | [ui-alert](/reference/blocks/ui-alert/), [ui-button](/reference/blocks/ui-button/), [web-agree](/reference/blocks/web-agree/), [web-birth-date](/reference/blocks/web-birth-date/), [ui-select](/reference/blocks/ui-select/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-queue](/reference/blocks/ui-queue/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-utils](/reference/blocks/ui-utils/), [web-pay](/reference/blocks/web-pay/) |
+| Files | `timetable.tsx`, `timetable-view.tsx`, `class-link.ts`, `my-bookings.tsx`, `my-bookings-view.tsx`, `weekly.tsx`, `LICENSE` |
+| Depends on | [bookings-parts](/reference/blocks/bookings-parts/), [ui-alert](/reference/blocks/ui-alert/), [ui-button](/reference/blocks/ui-button/), [web-agree](/reference/blocks/web-agree/), [web-birth-date](/reference/blocks/web-birth-date/), [ui-select](/reference/blocks/ui-select/), [ui-switch](/reference/blocks/ui-switch/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-queue](/reference/blocks/ui-queue/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-utils](/reference/blocks/ui-utils/), [web-pay](/reference/blocks/web-pay/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings` |
 
 ## Operations it calls
@@ -37,5 +37,13 @@ Through its hooks; the host decides what each caller may do.
 - [`order.applyGiftCard`](/reference/operations/order/#orderapplygiftcard)
 - [`order.removeGiftCard`](/reference/operations/order/#orderremovegiftcard)
 - [`me.birthDate.set`](/reference/operations/me/#mebirthdateset)
+- [`x.bookings.repeats`](/packs/bookings/tools/#repeats)
+- [`x.bookings.repeatFor`](/packs/bookings/tools/#repeatfor)
+- [`x.bookings.repeatSet`](/packs/bookings/tools/#repeatset)
+- [`x.bookings.repeatSkip`](/packs/bookings/tools/#repeatskip)
+- [`x.bookings.repeatStop`](/packs/bookings/tools/#repeatstop)
+- [`x.bookings.repeatFollow`](/packs/bookings/tools/#repeatfollow)
+- [`x.bookings.changeOptions`](/packs/bookings/tools/#changeoptions)
+- [`x.bookings.change`](/packs/bookings/tools/#change)
 
 Source: [packs/bookings/blocks/bookings-timetable](https://github.com/timoconnellaus/composable-os/tree/main/packs/bookings/blocks/bookings-timetable).

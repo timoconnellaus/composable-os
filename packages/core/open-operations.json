@@ -908,6 +908,12 @@
       }
     },
     {
+      "name": "repeat.may",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "rooms.free",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",
@@ -1091,6 +1097,12 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.bookDates",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.bookOneToOne",
       "audiences": ["customer"],
       "risk": "write",
@@ -1127,6 +1139,18 @@
       "name": "x.bookings.cancelRoom",
       "audiences": ["customer"],
       "risk": "write",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.change",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.changeOptions",
+      "audiences": ["customer"],
+      "risk": "read",
       "pack": "bookings"
     },
     {
@@ -1208,6 +1232,42 @@
       "perAddress": {
         "tier": "read"
       },
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.repeatFollow",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.repeatFor",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.repeats",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.repeatSet",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.repeatSkip",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.repeatStop",
+      "audiences": ["customer"],
+      "risk": "write",
       "pack": "bookings"
     },
     {

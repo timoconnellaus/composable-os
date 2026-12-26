@@ -9,26 +9,34 @@ export function SwitchRow({
   detail,
   on,
   onChange,
+  disabled = false,
+  divider = false,
 }: {
   /** What it does when on: "Keep it to do again". */
   label: string;
   detail?: string | null;
   on: boolean;
   onChange: (on: boolean) => void;
+  /** While the answer to the last press is on its way. */
+  disabled?: boolean;
+  /** A line above it, in a list of rows. */
+  divider?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="switch"
       accessibilityLabel={detail ? `${label}. ${detail}` : label}
       aria-checked={on}
+      aria-disabled={disabled}
+      disabled={disabled}
       onPress={() => onChange(!on)}
-      style={styles.row}
+      style={[styles.row, divider ? styles.divided : null]}
     >
       <View style={styles.words}>
         <Text style={styles.label}>{label}</Text>
         {detail ? <Text style={styles.detail}>{detail}</Text> : null}
       </View>
-      <View style={[styles.track, on ? styles.trackOn : null]}>
+      <View style={[styles.track, on ? styles.trackOn : null, disabled ? styles.off : null]}>
         <View style={[styles.thumb, on ? styles.thumbOn : null]} />
       </View>
     </Pressable>
@@ -45,6 +53,7 @@ const styles = StyleSheet.create({
     paddingVertical: theme.space.sm,
     paddingHorizontal: theme.space.md,
   },
+  divided: { borderTopWidth: 1, borderColor: theme.color.border },
   words: { flex: 1, minWidth: 0, gap: 2 },
   label: {
     fontFamily: theme.font.family,
@@ -72,6 +81,7 @@ const styles = StyleSheet.create({
   },
   trackOn: { borderColor: theme.color.primary, backgroundColor: theme.color.primary },
   thumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: theme.color.muted },
+  off: { opacity: 0.5 },
   // Its place says it as well as its colour.
   thumbOn: { alignSelf: "flex-end", backgroundColor: theme.color.onPrimary },
 });
