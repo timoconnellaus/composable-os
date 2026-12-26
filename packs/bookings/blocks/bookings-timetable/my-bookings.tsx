@@ -145,11 +145,17 @@ function questionOf(
   const presses = { busy, onKeep: () => on?.close(), onYes: () => on?.confirm(asked) };
   if (asked.kind === "place") {
     const ask = placeAsk(booking);
-    const facts = askFacts(booking).map((fact) => `${fact.label}: ${fact.value}.`);
+    const free = askFacts(booking).at(-1);
     return {
       busy,
       title: ask?.title ?? className,
-      line: [`${whenOf(booking)}.`, ask?.line, ...facts.slice(-1)].filter(Boolean).join(" "),
+      line: [
+        `${whenOf(booking)}.`,
+        ask?.line,
+        free && `${free.label}: ${free.value.replace(/^[A-Z]/, (c) => c.toLowerCase())}.`,
+      ]
+        .filter(Boolean)
+        .join(" "),
       keep: t("gym.waitlist.no"),
       yes: t("gym.waitlist.yes"),
       gives: true,

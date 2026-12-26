@@ -34,6 +34,7 @@ import {
   streamHex,
   takenLabel,
   viewerTimeZone,
+  waiterLine,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useEffect, useState } from "react";
@@ -495,6 +496,8 @@ type SheetHooks = Pick<
   | "useFindPeople"
   | "useCancelClass"
   | "useAddBirthDate"
+  | "useOfferPlace"
+  | "useMoveUp"
 >;
 
 /**
@@ -580,6 +583,7 @@ function WeekWithSheet({
       </>
     );
   }
+  const firstWaiting = list.data.bookings.find((b) => b.state === "waiting");
   const ask = (next: Sheet) => {
     setMessage(null);
     setSheet(next);
@@ -728,9 +732,11 @@ function WeekWithSheet({
                 <DropdownMenuItem onSelect={() => offerTo(menu.booking)}>
                   {t("gym.waitlist.offer")}
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => putFirst(menu.booking)}>
-                  {t("gym.waitlist.putFirst")}
-                </DropdownMenuItem>
+                {menu.booking.id === firstWaiting?.id ? null : (
+                  <DropdownMenuItem onSelect={() => putFirst(menu.booking)}>
+                    {t("gym.waitlist.putFirst")}
+                  </DropdownMenuItem>
+                )}
               </>
             ) : (
               <>

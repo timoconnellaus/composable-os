@@ -175,11 +175,11 @@ const fixture = (id: string, change: (objects: Objects) => void = () => undefine
     settings: {
       way: { type: "select", label: "When a place comes free", options: WAYS, default: "next" },
       stops: minutes("Stops", 120),
-      answerMinutes: minutes("Time to say yes", 60),
+      answerMinutes: { ...minutes("Time to say yes", 60), personApproves: true },
       quietFrom: minutes("Quiet from", 21 * 60),
       quietUntil: minutes("Quiet until", 7 * 60),
       most: minutes("Most waiting"),
-      dropMinutes: minutes("Free to cancel after getting in"),
+      dropMinutes: { ...minutes("Free to cancel after getting in"), personApproves: true },
     },
   } as never);
 };
@@ -339,6 +339,13 @@ describe("the declaration", () => {
       `${base}.offers.watch.active`,
     );
     expect(issues((w) => (w.drop.until = "name"))).toContain(`${base}.drop.until`);
+    // The host tells people of both in an email of its own: only a person sets them.
+    expect(issues((w) => (w.offers.minutes = { setting: "stops" }))).toContain(
+      `${base}.offers.minutes`,
+    );
+    expect(issues((w) => (w.drop.minutes = { setting: "stops" }))).toContain(
+      `${base}.drop.minutes`,
+    );
   });
 
   it("hours past midnight", () => {

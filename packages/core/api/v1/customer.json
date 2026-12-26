@@ -729,6 +729,23 @@
               "closesAt": {
                 "description": "When the waitlist stops moving people in (ISO 8601); null when it cannot be worked out",
                 "type": ["string", "null"]
+              },
+              "way": {
+                "description": "What happens to a place that comes free before then: next (the next person is moved in), ask (they are asked, and it is kept while they decide), all (everyone waiting is told, and the first to take it has it)",
+                "type": "string",
+                "enum": ["next", "ask", "all"]
+              },
+              "answerMinutes": {
+                "description": "With ask: how long somebody has to say yes, in minutes",
+                "type": ["number", "null"]
+              },
+              "most": {
+                "description": "The most who may wait; null for no limit",
+                "type": ["number", "null"]
+              },
+              "freeMinutes": {
+                "description": "How long somebody moved in close to the start may still cancel for free, in minutes; null when no longer than anyone",
+                "type": ["number", "null"]
               }
             },
             "required": ["waiting", "closesAt"],
@@ -13080,6 +13097,46 @@
       ]
     },
     {
+      "name": "waitlist.answer",
+      "description": "Answer an ask about a place that came free: yes moves the waiting record into the place kept for it and spends what that spends; no passes the place to the next, and the record stays on the waitlist. A customer answers for their own record or a linked child's; staff for anyone. Refused when the time to say yes has passed or it was answered already (rule waitlist, reason gone), when it is not waiting (not_waiting) or was never asked (not_asked). A yes that cannot be booked is refused with the reason, and the ask stays open until its time.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "yes": {
+            "type": "boolean"
+          }
+        },
+        "required": ["object", "id", "yes"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "booked": {
+            "type": "boolean"
+          }
+        },
+        "required": ["id", "booked"],
+        "additionalProperties": false
+      },
+      "invalidates": ["waitlist.position"]
+    },
+    {
       "name": "waitlist.position",
       "description": "Where a waiting record (a booking on a class's waitlist) stands: its position (1 is next) and how many are waiting. Staff any; a signed-in customer only their own record (anyone else's is not found). Never who the others are. Null position when it is not waiting.",
       "risk": "read",
@@ -13135,8 +13192,256 @@
       "invalidates": []
     },
     {
+      "name": "x.bookings.answerPlace",
+      "description": "Answer for a place that came free in a class the signed-in customer waits for (one of their bookings, or a linked child's, that mine shows with a place). With yes they are booked, and a use of what they hold is spent; tell them freeUntil when it is given. Without, the place goes to the next person and they stay on the waitlist (passed). Refused as gone when somebody else has it (they stay on the waitlist), not_running when the class was cancelled, not_waiting when they left the waitlist, and with the reason when they cannot be booked. Safe to call again. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "yes": {
+            "type": "boolean",
+            "description": "true: they want the place. false: no thanks"
+          }
+        },
+        "required": ["bookingId", "yes"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "booked"
+              },
+              "bookingId": {
+                "type": "string"
+              },
+              "classId": {
+                "type": "string"
+              },
+              "holderId": {
+                "description": "The membership or pass a use was spent from; null when paid at the desk",
+                "type": ["string", "null"]
+              },
+              "freeUntil": {
+                "description": "Only for somebody who got their place from the waitlist close to the class: until when they may still cancel for free (ISO 8601). Tell them",
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["result", "bookingId", "classId", "holderId"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "passed"
+              },
+              "bookingId": {
+                "type": "string"
+              }
+            },
+            "required": ["result", "bookingId"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "not_open",
+                  "closed",
+                  "staff_only",
+                  "no_use",
+                  "already_booked",
+                  "full",
+                  "too_late",
+                  "not_found",
+                  "changed",
+                  "not_running",
+                  "person_exists",
+                  "possible_duplicates",
+                  "waitlist_closed",
+                  "waitlist_full",
+                  "gone",
+                  "not_waiting",
+                  "no_drop_in",
+                  "ask_desk",
+                  "try_later",
+                  "not_online",
+                  "used_up",
+                  "overlap",
+                  "in_row",
+                  "most_in_day",
+                  "most_at_once",
+                  "ages",
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
+                ],
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). waitlist_full: as many wait as may. gone: the place that came free went to someone else; they are still on the waitlist. not_waiting: they are not on its waitlist now. not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+              },
+              "message": {
+                "type": "string"
+              },
+              "detail": {
+                "description": "The host's reason for an allowance refusal (no_uses_left, ended, not_covered…)",
+                "type": ["string", "null"]
+              },
+              "opensAt": {
+                "type": ["string", "null"]
+              },
+              "closesAt": {
+                "type": ["string", "null"]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": ["string", "null"]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["person_on_hold", "person_limited"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["id", "name", "reasons"],
+                  "additionalProperties": false
+                },
+                "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["planId", "title"],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              }
+            },
+            "required": ["result", "reason", "message", "detail", "opensAt", "closesAt"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.getIn",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.bookings.classGet",
+        "x.bookings.family",
+        "x.bookings.joinLink",
+        "x.bookings.mine",
+        "x.bookings.myOneToOnes",
+        "x.bookings.myRooms",
+        "x.bookings.oneToOneCheck",
+        "x.bookings.oneToOneTimes",
+        "x.bookings.oneToOnes",
+        "x.bookings.roomCheck",
+        "x.bookings.roomTimes",
+        "x.bookings.rooms",
+        "x.bookings.timetable"
+      ],
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.book",
-      "description": "Book the signed-in customer into a class with what they already hold (a membership or a pass): the host spends one use of the one whose use would lapse first, or of `holderId` when they name one. No money moves. When the class is full they join its waitlist (unless `waitlist` is false): that spends nothing, and if a place frees before the class type's cut-off the host moves the first waiter in and spends their use then. Asked again by a customer already waiting, it books them if a place is free to them (never one held for the queue), else says where they stand. Answers booked, waiting (with their position), or refused with the reason the host gave: booking not open yet (with when it opens), closed, booked by the business only, nothing to pay with, already booked or waiting, full, or too close to the start to wait. A parent books a child the business linked to them with forPersonId (see family): the same rules, and the child's own membership or pass pays. (Extension tool from Bookings 0.1.0.)",
+      "description": "Book the signed-in customer into a class with what they already hold (a membership or a pass): the host spends one use of the one whose use would lapse first, or of `holderId` when they name one. No money moves. When the class is full they join its waitlist (unless `waitlist` is false): that spends nothing until they have a place. What happens to a place that comes free is the class's `waitlist.way` (see timetable): the next person is booked in, or asked (see answerPlace), or everyone waiting is told. Asked again by a customer already waiting, it books them if a place is free to them (never one held for the queue), else says where they stand. Answers booked, waiting (with their position), or refused with the reason the host gave: booking not open yet (with when it opens), closed, booked by the business only, nothing to pay with, already booked or waiting, full, or too close to the start to wait. A parent books a child the business linked to them with forPersonId (see family): the same rules, and the child's own membership or pass pays. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
@@ -13191,6 +13496,10 @@
               },
               "holderId": {
                 "description": "The membership or pass a use was spent from; null when paid at the desk",
+                "type": ["string", "null"]
+              },
+              "freeUntil": {
+                "description": "Only for somebody who got their place from the waitlist close to the class: until when they may still cancel for free (ISO 8601). Tell them",
                 "type": ["string", "null"]
               }
             },
@@ -13248,6 +13557,9 @@
                   "person_exists",
                   "possible_duplicates",
                   "waitlist_closed",
+                  "waitlist_full",
+                  "gone",
+                  "not_waiting",
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
@@ -13262,7 +13574,7 @@
                   "on_hold",
                   "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). waitlist_full: as many wait as may. gone: the place that came free went to someone else; they are still on the waitlist. not_waiting: they are not on its waitlist now. not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -14069,6 +14381,9 @@
                   "person_exists",
                   "possible_duplicates",
                   "waitlist_closed",
+                  "waitlist_full",
+                  "gone",
+                  "not_waiting",
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
@@ -14083,7 +14398,7 @@
                   "on_hold",
                   "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). waitlist_full: as many wait as may. gone: the place that came free went to someone else; they are still on the waitlist. not_waiting: they are not on its waitlist now. not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -14306,6 +14621,9 @@
                   "person_exists",
                   "possible_duplicates",
                   "waitlist_closed",
+                  "waitlist_full",
+                  "gone",
+                  "not_waiting",
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
@@ -14320,7 +14638,7 @@
                   "on_hold",
                   "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). waitlist_full: as many wait as may. gone: the place that came free went to someone else; they are still on the waitlist. not_waiting: they are not on its waitlist now. not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -15032,6 +15350,23 @@
                       "closesAt": {
                         "description": "When the waitlist stops moving people in (ISO 8601); null when not known",
                         "type": ["string", "null"]
+                      },
+                      "way": {
+                        "type": "string",
+                        "enum": ["next", "ask", "all"],
+                        "description": "What happens to a place that comes free before then. next: the next person is booked in. ask: they are asked, and it is kept while they decide. all: everyone waiting is told, and the first to say yes has it"
+                      },
+                      "answerMinutes": {
+                        "description": "With ask: how many minutes someone asked has to say yes",
+                        "type": ["number", "null"]
+                      },
+                      "most": {
+                        "description": "The most who may wait; null for no limit",
+                        "type": ["number", "null"]
+                      },
+                      "freeMinutes": {
+                        "description": "Moved in late, for how many minutes they may still cancel for free, if set",
+                        "type": ["number", "null"]
                       }
                     },
                     "required": ["waiting", "closesAt"],
@@ -15314,6 +15649,9 @@
                   "person_exists",
                   "possible_duplicates",
                   "waitlist_closed",
+                  "waitlist_full",
+                  "gone",
+                  "not_waiting",
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
@@ -15328,7 +15666,7 @@
                   "on_hold",
                   "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). waitlist_full: as many wait as may. gone: the place that came free went to someone else; they are still on the waitlist. not_waiting: they are not on its waitlist now. not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -15493,6 +15831,9 @@
                   "person_exists",
                   "possible_duplicates",
                   "waitlist_closed",
+                  "waitlist_full",
+                  "gone",
+                  "not_waiting",
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
@@ -15507,7 +15848,7 @@
                   "on_hold",
                   "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). waitlist_full: as many wait as may. gone: the place that came free went to someone else; they are still on the waitlist. not_waiting: they are not on its waitlist now. not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -15707,6 +16048,26 @@
                   "description": "While waiting: their place on the waitlist (1 is next); otherwise null",
                   "type": ["number", "null"]
                 },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": ["asked", "open", "gone"]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "While waiting: asked, a place is kept for them until answerBy and they are asked if they want it; open, they were told a place is free to whoever takes it first. Either way, answer with answerPlace. gone: somebody else has the place they were asked or told about. null when there is nothing to say"
+                },
+                "answerBy": {
+                  "description": "With place asked: say yes by (ISO 8601)",
+                  "type": ["string", "null"]
+                },
+                "fromWaitlist": {
+                  "type": "boolean",
+                  "description": "While booked: the place came from the waitlist, without them booking it"
+                },
                 "holderId": {
                   "type": ["string", "null"]
                 },
@@ -15715,8 +16076,12 @@
                   "type": ["string", "null"]
                 },
                 "cancelBy": {
-                  "description": "While booked: until when a cancel is in time and gives the class back (ISO 8601), as the host says; null once a cancel would be late, or when not booked",
+                  "description": "While booked: until when a cancel is in time and gives the class back (ISO 8601), as the host says; null once a cancel would be late. With a place to answer, the same for the place if they take it. null for any other",
                   "type": ["string", "null"]
+                },
+                "freeMinutes": {
+                  "description": "With a place to answer that cancelBy is too late for: for how many minutes after saying yes they may still cancel for free. Otherwise null",
+                  "type": ["number", "null"]
                 },
                 "dropInOrderId": {
                   "description": "A drop-in's order (pending: pay it with order.checkout); null otherwise",
@@ -15817,9 +16182,13 @@
                 "personId",
                 "state",
                 "position",
+                "place",
+                "answerBy",
+                "fromWaitlist",
                 "holderId",
                 "bookedAt",
                 "cancelBy",
+                "freeMinutes",
                 "dropInOrderId",
                 "classId",
                 "title",
@@ -15836,9 +16205,33 @@
               ],
               "additionalProperties": false
             }
+          },
+          "placeAlerts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "classId": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "timeZone": {
+                  "description": "The class's IANA time zone: show its times in this zone.",
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "classId", "startsAt", "timeZone"],
+              "additionalProperties": false
+            },
+            "description": "The full classes still to come that they asked to be told about if a place opens (see tellMeIfPlaceOpens)"
           }
         },
-        "required": ["bookings"],
+        "required": ["bookings", "placeAlerts"],
         "additionalProperties": false
       },
       "invalidates": [],
@@ -17822,6 +18215,234 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.tellMeIfPlaceOpens",
+      "description": "Turn on or off a message to the signed-in customer (or a linked child's parents, with forPersonId) when a place opens in a full class. They do not join its waitlist and are never booked in: people waiting are given a place first. Refused when the class has places now (changed: book it), or was cancelled or has started (not_running). (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "classId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "forPersonId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A child of theirs (see family); left out, themselves"
+          }
+        },
+        "required": ["classId", "on"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "enum": ["on", "off"]
+              },
+              "classId": {
+                "type": "string"
+              }
+            },
+            "required": ["result", "classId"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "not_open",
+                  "closed",
+                  "staff_only",
+                  "no_use",
+                  "already_booked",
+                  "full",
+                  "too_late",
+                  "not_found",
+                  "changed",
+                  "not_running",
+                  "person_exists",
+                  "possible_duplicates",
+                  "waitlist_closed",
+                  "waitlist_full",
+                  "gone",
+                  "not_waiting",
+                  "no_drop_in",
+                  "ask_desk",
+                  "try_later",
+                  "not_online",
+                  "used_up",
+                  "overlap",
+                  "in_row",
+                  "most_in_day",
+                  "most_at_once",
+                  "ages",
+                  "birth_date_needed",
+                  "on_hold",
+                  "limited"
+                ],
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). waitlist_full: as many wait as may. gone: the place that came free went to someone else; they are still on the waitlist. not_waiting: they are not on its waitlist now. not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+              },
+              "message": {
+                "type": "string"
+              },
+              "detail": {
+                "description": "The host's reason for an allowance refusal (no_uses_left, ended, not_covered…)",
+                "type": ["string", "null"]
+              },
+              "opensAt": {
+                "type": ["string", "null"]
+              },
+              "closesAt": {
+                "type": ["string", "null"]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": ["string", "null"]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["person_on_hold", "person_limited"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["id", "name", "reasons"],
+                  "additionalProperties": false
+                },
+                "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["planId", "title"],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": ["personId", "name", "self", "title", "words", "signIn"],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              }
+            },
+            "required": ["result", "reason", "message", "detail", "opensAt", "closesAt"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.getIn",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.bookings.classGet",
+        "x.bookings.family",
+        "x.bookings.joinLink",
+        "x.bookings.mine",
+        "x.bookings.myOneToOnes",
+        "x.bookings.myRooms",
+        "x.bookings.oneToOneCheck",
+        "x.bookings.oneToOneTimes",
+        "x.bookings.oneToOnes",
+        "x.bookings.roomCheck",
+        "x.bookings.roomTimes",
+        "x.bookings.rooms",
+        "x.bookings.timetable"
+      ],
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.timetable",
       "description": "The business's timetable: its classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, staff member, room, notes for customers, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. A class that is over is left out; one on now stays until it ends (running). A cancelled one stays too (state cancelled), with what the business wrote for customers and the next of its kind. A stand-in names who usually takes it (standsInFor). Filter by class type, staff member, part of the day, label or online: a filter is of every class in the window, total says how many match, and choices what there is to filter by. Only what the public may read: never who is booked, nor an online class's link (joinLink). Each class says when booking opens for the person asking, or for the child they book for (forPersonId). The other booking rules are the host's: book answers with them. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
@@ -18101,6 +18722,23 @@
                         "closesAt": {
                           "description": "When the waitlist stops moving people in (ISO 8601); null when not known",
                           "type": ["string", "null"]
+                        },
+                        "way": {
+                          "type": "string",
+                          "enum": ["next", "ask", "all"],
+                          "description": "What happens to a place that comes free before then. next: the next person is booked in. ask: they are asked, and it is kept while they decide. all: everyone waiting is told, and the first to say yes has it"
+                        },
+                        "answerMinutes": {
+                          "description": "With ask: how many minutes someone asked has to say yes",
+                          "type": ["number", "null"]
+                        },
+                        "most": {
+                          "description": "The most who may wait; null for no limit",
+                          "type": ["number", "null"]
+                        },
+                        "freeMinutes": {
+                          "description": "Moved in late, for how many minutes they may still cancel for free, if set",
+                          "type": ["number", "null"]
                         }
                       },
                       "required": ["waiting", "closesAt"],

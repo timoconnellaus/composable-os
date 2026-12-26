@@ -377,7 +377,7 @@ export const fixture = {
     description: "Wed 9 Dec, 5:30 to 6:30 pm · Tess Walker · The floor",
     when: "Wed 4:30 pm",
     summary:
-      "Handstands starts at 5:30 pm, less than 4 hours away, so this is a late cancel. It still counts as one of Imogen's 2 classes this week. Imogen's place goes to Sofia Bianchi, 1st on the waitlist. Both are told by email.",
+      "Handstands starts at 5:30 pm, less than 4 hours away, so this is a late cancel. It still counts as one of Imogen's 2 classes this week. Sofia Bianchi is next in line for Imogen's place.",
     name3: "Priya Raman",
     name4: "Kirra Thompson",
     className: "Bodyweight",
@@ -1106,7 +1106,7 @@ export const fixture = {
     description: "Wed 9 Dec, 5:30 to 6:30 pm · Tess Walker · The floor",
     when: "Wed 4:30 pm",
     summary:
-      "Handstands starts at 5:30 pm, less than 4 hours away, so this is a late cancel. It still counts as one of Imogen's 2 classes this week. Imogen's place goes to Sofia Bianchi, 1st on the waitlist. Both are told by email.",
+      "Handstands starts at 5:30 pm, less than 4 hours away, so this is a late cancel. It still counts as one of Imogen's 2 classes this week. Sofia Bianchi is next in line for Imogen's place.",
     name3: "Priya Raman",
     name4: "Kirra Thompson",
     className: "Bodyweight",
@@ -1835,7 +1835,7 @@ export const fixture = {
     description: "Wed 9 Dec, 5:30 to 6:30 pm · Tess Walker · The floor",
     when: "Wed 4:30 pm",
     summary:
-      "Handstands starts at 5:30 pm, less than 4 hours away, so this is a late cancel. It still counts as one of Imogen's 2 classes this week. Imogen's place goes to Sofia Bianchi, 1st on the waitlist. Both are told by email.",
+      "Handstands starts at 5:30 pm, less than 4 hours away, so this is a late cancel. It still counts as one of Imogen's 2 classes this week. Sofia Bianchi is next in line for Imogen's place.",
     name3: "Priya Raman",
     name4: "Kirra Thompson",
     className: "Bodyweight",
@@ -2565,7 +2565,7 @@ export const fixture = {
     description: "Wed 9 Dec, 5:30 to 6:30 pm · Tess Walker · The floor",
     when: "Wed 4:30 pm",
     summary:
-      "Handstands starts at 5:30 pm, less than 4 hours away, so this is a late cancel. It still counts as one of Imogen's 2 classes this week. Imogen's place goes to Sofia Bianchi, 1st on the waitlist. Both are told by email.",
+      "Handstands starts at 5:30 pm, less than 4 hours away, so this is a late cancel. It still counts as one of Imogen's 2 classes this week. Sofia Bianchi is next in line for Imogen's place.",
     name3: "Priya Raman",
     name4: "Kirra Thompson",
     className: "Bodyweight",
@@ -3295,7 +3295,7 @@ export const fixture = {
     description: "Wed 9 Dec, 5:30 to 6:30 pm · Tess Walker · The floor",
     when: "Wed 4:30 pm",
     summary:
-      "Handstands starts at 5:30 pm, less than 4 hours away, so this is a late cancel. It still counts as one of Imogen's 2 classes this week. Imogen's place goes to Sofia Bianchi, 1st on the waitlist. Both are told by email.",
+      "Handstands starts at 5:30 pm, less than 4 hours away, so this is a late cancel. It still counts as one of Imogen's 2 classes this week. Sofia Bianchi is next in line for Imogen's place.",
     name3: "Priya Raman",
     name4: "Kirra Thompson",
     className: "Bodyweight",
@@ -4025,7 +4025,7 @@ export const fixture = {
     description: "Wed 9 Dec, 5:30 to 6:30 pm · Tess Walker · The floor",
     when: "Wed 4:30 pm",
     summary:
-      "Handstands starts at 5:30 pm, less than 4 hours away, so this is a late cancel. It still counts as one of Imogen's 2 classes this week. Imogen's place goes to Sofia Bianchi, 1st on the waitlist. Both are told by email.",
+      "Handstands starts at 5:30 pm, less than 4 hours away, so this is a late cancel. It still counts as one of Imogen's 2 classes this week. Sofia Bianchi is next in line for Imogen's place.",
     name3: "Priya Raman",
     name4: "Kirra Thompson",
     className: "Bodyweight",
@@ -4755,7 +4755,7 @@ export const fixture = {
     description: "Today, 5:30 to 6:30 pm · Kai Mercer · The floor",
     when: "today 4:30 pm",
     summary:
-      "Handstands starts at 5:30 pm, less than 4 hours away, so this is a late cancel. It still counts as one of Imogen's 2 classes this week. Imogen's place goes to Sofia Bianchi, 1st on the waitlist. Both are told by email.",
+      "Handstands starts at 5:30 pm, less than 4 hours away, so this is a late cancel. It still counts as one of Imogen's 2 classes this week. Sofia Bianchi is next in line for Imogen's place.",
     name3: "Priya Raman",
     name4: "Kirra Thompson",
     className: "Bodyweight",
@@ -5388,7 +5388,7 @@ export const fixture = {
     title: "Bodyweight",
     description: "Wed 9 Dec, 5:30 to 6:30 pm · Tess Walker · The floor",
     when: "Wed 4:30 pm",
-    summary: "Kirra is told by email. Kirra's place goes to Priya Raman, 1st on the waitlist.",
+    summary: "Kirra is told by email. Priya Raman is next in line for Kirra's place.",
     name3: "Priya Raman",
     name4: "Kirra Thompson",
     className: "Bodyweight",
@@ -7583,7 +7583,7 @@ export const fixture = {
     description: "Wed 9 Dec, 5:30 to 6:30 pm · Tess Walker · The floor",
     when: "Wed 4:30 pm",
     summary:
-      "From Bodyweight, Wed 9 Dec, 5:30 pm. Kirra's place there goes to Priya Raman, 1st on the waitlist. Both are told by email.",
+      "From Bodyweight, Wed 9 Dec, 5:30 pm. Priya Raman is next in line for Kirra's place.",
     name3: "Kirra",
     className: "Bodyweight",
     count9: 16,

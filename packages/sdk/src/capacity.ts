@@ -472,6 +472,7 @@ export function checkObjectClaims(
   if (waitlist.drop) {
     hostField(object, name, waitlist.drop.until, "datetime", `${wp}.drop.until`);
     checks.checkNumber(waitlist.drop.minutes, `${wp}.drop.minutes`);
+    checkSetByPerson(m, object, waitlist.drop.minutes, `${wp}.drop.minutes`, contract);
     checks.checkBound(waitlist.drop.late, `${wp}.drop.late`);
   }
   if (waitlist.offers) {
@@ -480,6 +481,40 @@ export function checkObjectClaims(
   if (targetObject?.capacity?.pool !== undefined) {
     contract(`${wp}`, `A waitlist is on places with no pool; ${target} has one`);
   }
+}
+
+/**
+ * A length of time the host tells people of in an email it sends on its own must be a person's to
+ * set, wherever it is read from (ADR 2250; `waitlistTimes`).
+ */
+function checkSetByPerson(
+  m: ExtensionManifest,
+  object: ObjectManifest,
+  number: WindowNumber,
+  path: string,
+  contract: (path: string, message: string) => void,
+): void {
+  if (typeof number === "number") return;
+  const from = typeof number === "string" ? { field: number } : number;
+  const settings = m.settings ?? {};
+  const setting =
+    from.setting !== undefined && Object.hasOwn(settings, from.setting)
+      ? settings[from.setting]
+      : undefined;
+  const field = from.field === undefined ? undefined : resolveFieldPath(m, object, from.field);
+  const byAnyone = [setting, field].some((one) => one && one.personApproves !== true);
+  if (byAnyone || ("holder" in from && from.holder !== undefined)) {
+    contract(path, "How long people have must be set by a person (personApproves)");
+  }
+}
+
+/**
+ * The times the host works out for somebody on a waitlist, which its emails tell them: until when
+ * a place is kept, and until when they may still cancel for free.
+ */
+export function waitlistTimes(claims: { waitlist?: WaitlistSpec } | undefined): string[] {
+  const { offers, drop } = claims?.waitlist ?? {};
+  return [offers?.answerBy, drop?.until].filter((field): field is string => field !== undefined);
 }
 
 /** Reports problems with `claims.waitlist.offers` (ADR 2250) through `contract`. */
@@ -524,6 +559,7 @@ function checkOffers(
     }
   }
   checks.checkNumber(offers.minutes, `${path}.minutes`);
+  checkSetByPerson(m, object, offers.minutes, `${path}.minutes`, contract);
   if (offers.quiet) {
     for (const key of ["from", "until"] as const) {
       if (settingOf(offers.quiet[key])?.type !== "number") {

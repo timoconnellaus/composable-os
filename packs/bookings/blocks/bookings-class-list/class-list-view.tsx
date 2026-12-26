@@ -11,7 +11,7 @@ export interface ClassListViewWorkRow {
   id: string;
   fact1: string;
   /** Of a waiter: whether they were asked about a place, and what they said. */
-  fact2?: string;
+  line?: string;
   title: string;
   divider: boolean;
   /** Their bookings are on hold: said beside the name, never why (stage 146). */
@@ -140,10 +140,10 @@ export function ClassListView({
                     }
                     hasAttention={false}
                     hasFact1
-                    hasFact2={Boolean(workRow.fact2)}
-                    fact2={workRow.fact2}
+                    hasFact2={false}
                     hasFact3={false}
-                    hasLine={false}
+                    hasLine={Boolean(workRow.line)}
+                    line={workRow.line}
                     hasName={false}
                     strongFact2={false}
                     title={workRow.title}

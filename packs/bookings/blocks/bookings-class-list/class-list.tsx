@@ -149,7 +149,7 @@ export function classListProps(
                 id: b.id,
                 title: name(b),
                 fact1: ordinal(i + 1),
-                fact2: waiterLine(b, zone),
+                line: waiterLine(b, zone),
                 divider: i > 0,
                 onHold: b.onHold === true,
               })),

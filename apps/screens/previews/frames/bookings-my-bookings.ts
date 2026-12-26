@@ -17,7 +17,7 @@ const waiting: MyBookingsViewRow = {
   id: "2",
   title: "Wed 9 Dec, 5:30 pm · Bodyweight",
   lengthAndCoach: "60 min · Tess Walker",
-  status: "2nd on the waitlist",
+  status: "2nd in line",
   strong: true,
   action: { label: "Leave the waitlist" },
 };
@@ -55,7 +55,7 @@ export const fixture = {
     ...main,
     question: {
       title: "Leave the Bodyweight waitlist?",
-      line: "Wed 9 Dec, 5:30 pm. You are 2nd on the waitlist. Leaving gives up that place.",
+      line: "Wed 9 Dec, 5:30 pm. You're 2nd in line. Leaving gives up that place.",
       keep: "Stay on the waitlist",
       yes: "Leave the waitlist",
     },

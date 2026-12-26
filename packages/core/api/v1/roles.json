@@ -504,6 +504,8 @@
         "x.bookings.markAppointment",
         "x.bookings.move",
         "x.bookings.moveAppointment",
+        "x.bookings.moveUpWaitlist",
+        "x.bookings.offerPlace",
         "x.bookings.oneToOnePaid",
         "x.bookings.returnUse",
         "x.bookings.roomBlock",
