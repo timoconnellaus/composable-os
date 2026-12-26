@@ -185,7 +185,10 @@ function outsidePrincipal(value: unknown): OutsidePrincipal | DeviceCaller {
  * a field name beyond the one they wrote.
  */
 function outsideAllowance(error: OperationError): OperationError | null {
-  const details = error.details as Partial<AllowanceRefusalDetails> & { field?: unknown };
+  const details = error.details as Partial<AllowanceRefusalDetails> & {
+    field?: unknown;
+    forAdult?: unknown;
+  };
   if (details?.rule !== "allowance") return null;
   const reason = details.reason;
   if (!reason) {
@@ -201,6 +204,8 @@ function outsideAllowance(error: OperationError): OperationError | null {
     ...(reason === "no_uses_left" || reason === "spent_meanwhile"
       ? { period: details.period, uses: details.uses, used: details.used }
       : {}),
+    // The place a child's booking asks of the adult with them (stage 167): the caller's own.
+    ...(details.forAdult ? { forAdult: details.forAdult } : {}),
   };
   return error.code === "conflict"
     ? new ConflictError(allowanceMessage(safe), safe)

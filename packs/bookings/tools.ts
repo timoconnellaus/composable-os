@@ -1555,6 +1555,13 @@ export const cancel = defineTool({
         return say(resolved.state === "late_cancelled" ? "late_cancelled" : "cancelled", false);
       }
       await cancelChildren(ctx, "my.update", together.children, input.expect ?? "cancel");
+      // A place made for a child is given back with the last one's, so theirs may have gone already.
+      if (together.children.length && flag(own.values.withChild)) {
+        const now = await ctx.ops.call<RecordShape>("my.get", { object: BOOKING, id: own.id });
+        if (isCancelled(now)) {
+          return say(now.values.state === "late_cancelled" ? "late_cancelled" : "cancelled", true);
+        }
+      }
       // From booked, or not at all (ADR 0437); into the state they were told, or the host's pick.
       const after = await ctx.ops.call<RecordShape>("my.update", {
         object: BOOKING,
@@ -2091,6 +2098,9 @@ const cancelled = z.object({
   late: z.boolean().describe("A late cancel keeps the use the booking spent"),
 });
 
+const isCancelled = ({ values }: RecordShape) =>
+  values.state === "cancelled" || values.state === "late_cancelled";
+
 export const cancelFor = defineTool({
   description:
     "Staff cancel a booking, decided by the host's clock as a customer's own cancel is: in time " +
@@ -2123,6 +2133,17 @@ export const cancelFor = defineTool({
         const { children } = await togetherWith(ctx, "record.list", own);
         const into = input.keepUse ? "late_cancelled" : "cancel";
         await cancelChildren(ctx, "record.update", children, into);
+        if (children.length && flag(own.values.withChild)) {
+          const now = await ctx.ops.call<RecordShape>("record.get", {
+            object: BOOKING,
+            id: own.id,
+          });
+          if (isCancelled(now)) {
+            const late = now.values.state === "late_cancelled";
+            const result = late ? ("late_cancelled" as const) : ("cancelled" as const);
+            return { result, bookingId: own.id, late };
+          }
+        }
       }
       // `cancel` is resolved by the host: this tool's calls are never a person's (ADR 0507).
       const after = await ctx.ops.call<RecordShape>("record.update", {

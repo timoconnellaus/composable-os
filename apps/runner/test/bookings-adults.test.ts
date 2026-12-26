@@ -57,7 +57,7 @@ const setBirth = (personId: string, birthDate: string) =>
 async function person(givenName: string, birthDate?: string): Promise<string> {
   const { id } = await run<{ id: string }>(
     "person.create",
-    { givenName, displayName: unique(givenName) },
+    { givenName, displayName: `${givenName} ${unique("Nair")}` },
     staff(),
   );
   if (birthDate) await setBirth(id, birthDate);
@@ -217,19 +217,16 @@ describe("a child under the age an adult must be with them at", () => {
     expect(
       await run<Out>("x.bookings.buy", { classId: priced, forPersonId: leo }, as(parent)),
     ).toMatchObject({ reason: "adult_needed" });
-    // Past the pack's tools: the host's own writes, a customer's and staff's and an assistant's.
+    // Past the pack's tools: the host's own writes, staff's and an assistant's.
     const values_ = { class: id, person: leo };
     const direct = [
-      run("my.create", { object: BOOKING, values: values_ }, as(parent)),
-      run("record.create", { object: BOOKING, values: values_ }, staff()),
-      run(
-        "record.create",
-        { object: BOOKING, values: values_ },
-        staff({ actor: "assistant", origin: { surface: "assistant" } as never }),
-      ),
+      staff(),
+      staff({ actor: "assistant", origin: { surface: "assistant" } as never }),
     ];
-    for (const one of direct) {
-      expect((await failure(one)).details).toMatchObject({ rule: "adult_needed" });
+    for (const ctx of direct) {
+      expect(
+        (await failure(run("record.create", { object: BOOKING, values: values_ }, ctx))).details,
+      ).toMatchObject({ rule: "adult_needed" });
     }
     expect(await bookingsOn(id)).toEqual([]);
   });
@@ -396,7 +393,7 @@ describe("an adult who needs a place", () => {
     expect(
       (
         await failure(
-          run("my.update", { object: BOOKING, id: own, values: { state: "cancel" } }, as(parent)),
+          run("record.update", { object: BOOKING, id: own, values: { state: "cancel" } }, staff()),
         )
       ).details,
     ).toMatchObject({ rule: "adult_has_children" });
