@@ -1137,4 +1137,43 @@ export const bookingsRoutineMail = {
       },
     },
   },
+  // A make-up class nobody has used (stage 182). Its last day is the host's own sum, which stands
+  // behind the end of any allowance (ADR 0590, the 2026-12-26 note).
+  makeUpEnding: {
+    label: "Make-up classes running out",
+    description:
+      "Three days before the last day of a make-up class nobody has used, with a link to book; and " +
+      "the morning after that day, to say it has ended.",
+    about: "makeup",
+    essential: false,
+    channels: ["email", "text", "push"],
+    open: { screen: "timetable" },
+    slots: { day: { field: "until", format: "date" }, link: { link: "bookingsUrl" } },
+    messages: {
+      ending: {
+        subject: "Use your make-up class by {day}",
+        text: "You have a make-up class you haven't used. Its last day is {day}.\n\nBook a class when you sign in[: {link}].",
+        textMessage: "You have a make-up class you haven't used. Its last day is {day}.",
+        push: { title: "Use it by {day}", body: "You have a make-up class you haven't used." },
+        guardian: {
+          subject: "Use {member}'s make-up class by {day}",
+          text: "{member} has a make-up class they haven't used. Its last day is {day}.\n\nBook a class when you sign in[: {link}].",
+          textMessage: "{member} has a make-up class they haven't used. Its last day is {day}.",
+          push: { title: "Use it by {day}", body: "{member} has a make-up class to use." },
+        },
+      },
+      ended: {
+        subject: "Your make-up class has ended",
+        text: "The last day to use your make-up class was {day}, so you can't book with it any more.\n\nYou can see your bookings when you sign in[: {link}].",
+        textMessage: "Your make-up class has ended. Its last day was {day}.",
+        push: { title: "Your make-up class has ended", body: "Its last day was {day}." },
+        guardian: {
+          subject: "{member}'s make-up class has ended",
+          text: "The last day to use {member}'s make-up class was {day}, so you can't book with it any more.\n\nYou can see their bookings when you sign in[: {link}].",
+          textMessage: "{member}'s make-up class has ended. Its last day was {day}.",
+          push: { title: "A make-up class has ended", body: "{member}: its last day was {day}." },
+        },
+      },
+    },
+  },
 } satisfies Record<string, RoutineMailSpec>;

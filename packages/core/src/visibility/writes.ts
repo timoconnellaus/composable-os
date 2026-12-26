@@ -207,6 +207,13 @@ export interface SeamWriter {
   readonly widened?: ReadonlyMap<string, ReadonlySet<string>> | undefined;
   /** Called with each change the helpers record, so the final check knows it was checked here. */
   readonly mark: (change: RecordChange) => void;
+  /**
+   * Called with a change the record code made by the host's own rule to another record than the one
+   * the caller wrote (`recordHostChange`: a child's make-up, or the pass their booking starts, when
+   * a parent books or cancels for them, ADR 2422). The final check does not judge it against the
+   * caller's scope; the write it follows from is judged in full.
+   */
+  readonly markHost: (change: RecordChange) => void;
 }
 
 function customerScopeFor(writer: SeamWriter, name: string) {
@@ -329,6 +336,12 @@ async function recording<T>(
     recordChange: {
       value: (change: RecordChange) => {
         writer.mark(change);
+        writer.host.recordChange(change);
+      },
+    },
+    recordHostChange: {
+      value: (change: RecordChange) => {
+        writer.markHost(change);
         writer.host.recordChange(change);
       },
     },

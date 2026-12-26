@@ -51,6 +51,13 @@
       "hostInternal": true
     },
     {
+      "name": "allowance.makeUp",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
       "name": "allowance.options",
       "audiences": ["staff", "customer"],
       "risk": "read",
@@ -1305,6 +1312,18 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.makeUpClasses",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.makeUps",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.mine",
       "audiences": ["customer"],
       "risk": "read",
@@ -1356,6 +1375,12 @@
       "perAddress": {
         "tier": "read"
       },
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.payWith",
+      "audiences": ["customer"],
+      "risk": "read",
       "pack": "bookings"
     },
     {

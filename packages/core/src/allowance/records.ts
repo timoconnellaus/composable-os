@@ -31,7 +31,7 @@ import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
 import { FIELD_TYPE_REGISTRY, formulaFromStorage } from "../fields/field-types.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { AllowanceDefinition, ObjectDefinition } from "../fields/types.ts";
-import type { HandlerContext, RecordRef } from "../operation.ts";
+import { asHostChange, type HandlerContext, type RecordRef } from "../operation.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import type { Mover, TransitionOutcome } from "../records/transitions.ts";
 import { loadGeneralSettings } from "../settings.ts";
@@ -1009,7 +1009,7 @@ export async function startHolder(ctx: HandlerContext, holder: Candidate, at: st
       ? localDay(at, holder.terms.zone, offset).date
       : instant;
   await recordUpdate(
-    ctx,
+    asHostChange(ctx),
     holder.object,
     holder.id,
     {

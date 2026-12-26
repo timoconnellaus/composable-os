@@ -404,6 +404,16 @@ export function recordHostChange(ctx: HandlerContext, change: RecordChange): voi
   (ctx.recordHostChange ?? ctx.recordChange)(change);
 }
 
+/**
+ * `ctx` for the record code when the host writes another record by its own rule, as part of what
+ * the caller did: a make-up in place of a cancelled class, a pass's days begun by a booking.
+ */
+export function asHostChange(ctx: HandlerContext): HandlerContext {
+  return Object.create(ctx, {
+    recordChange: { value: (change: RecordChange) => recordHostChange(ctx, change) },
+  }) as HandlerContext;
+}
+
 /** The person's message a chat turn answers. */
 export interface AssistantTurn {
   threadId: string;

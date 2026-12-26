@@ -239,6 +239,7 @@ describe("places.mine with the fixture's menu and packs", () => {
       "bookings.service",
       "bookings.staffmember",
       "bookings.stream",
+      "bookings.term",
     ]);
     expect(bookings?.entries.every((e) => e.mayChange)).toBe(true);
     // Bookings' own settings (the booking window) are edited on Your business → Bookings, never

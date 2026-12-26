@@ -20,6 +20,7 @@ import {
   wrapText,
 } from "@composable-os/sdk";
 import type { Insertable, Kysely } from "kysely";
+import { holderOf } from "../allowance/records.ts";
 import { type ContactDecision, contactDecision } from "../contact/decide.ts";
 import { type ChoicesInForce, choicesInForce } from "../contact/register.ts";
 import { stopLink } from "../contact/stop.ts";
@@ -375,7 +376,11 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
             ? own
               ? sender
               : ["person", "customer", "default", "host"]
-            : ["person", "default"],
+            : // The last day of a pass or a make-up: the host's own sum (ADR 2420), of days only a
+              // person sets. An AI's stays an AI's.
+              own && definition && holderOf(definition)?.until === field
+              ? ["person", "customer", "default", "host"]
+              : ["person", "default"],
           `${source.object} ${source.id}'s ${field}`,
         );
       }

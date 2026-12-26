@@ -16,9 +16,10 @@ export const membershipsRoutineMail = {
     until: "until",
     open: { screen: "timetable" },
     slots: {
-      pass: { field: "title" },
+      // The pass type's own name, which a person wrote: a pass's copy of it is the host's.
+      pass: { field: "passtype.title" },
       day: { field: "until", format: "date" },
-      short: { field: "title", max: 40 },
+      short: { field: "passtype.title", max: 40 },
       link: { link: "bookUrl" },
     },
     messages: {
@@ -56,7 +57,7 @@ export const membershipsRoutineMail = {
     about: "pass",
     purpose: "follow_up",
     slots: {
-      pass: { field: "title" },
+      pass: { field: "passtype.title" },
       plan: { field: "passtype.suggestPlan.title" },
       day: { field: "until", format: "date" },
       link: { link: "plansUrl" },

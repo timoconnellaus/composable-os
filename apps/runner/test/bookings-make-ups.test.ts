@@ -281,6 +281,25 @@ describe("a make-up", () => {
     );
   });
 
+  it("a parent cancelling for a child gives the child one, and booking starts the child's pass", async () => {
+    const parent = await member("for-a-child");
+    const child = await member("theirs");
+    await run(
+      "person.link.add",
+      { guardianId: parent.personId, dependantId: child.personId },
+      staff(),
+    );
+    const pass = await give(
+      child,
+      await passType(unique("First booking "), { startsOn: "booking", validDays: 20 }),
+    );
+    const { bookingId } = await book(parent, await klass(30), { forPersonId: child.personId });
+    expect((await get("memberships.pass", pass)).from).toBeTruthy();
+    const done = await cancel(parent, bookingId);
+    expect(done.makeUp?.id).toBeTruthy();
+    expect((await get("bookings.makeup", String(done.makeUp?.id))).person).toBe(child.personId);
+  });
+
   it("staff take one off with a reason, and it pays for nothing more", async () => {
     const who = await member("off-by-staff");
     const { makeUpId } = await run<{ makeUpId: string }>(

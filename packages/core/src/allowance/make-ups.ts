@@ -14,7 +14,7 @@ import { NotFoundError } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
-import type { HandlerContext, RecordRef } from "../operation.ts";
+import { asHostChange, type HandlerContext, type RecordRef } from "../operation.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { pathReader } from "../records/windows.ts";
 import { addLocalDays, localDateStart, localDay, localParts } from "../time/local.ts";
@@ -263,12 +263,10 @@ export async function settleMakeUp(
     );
   }
   const { createRecord } = await import("../operations/record-create.ts");
-  const title = String(values[object.titleField ?? ""] ?? "") || held.label;
   await createRecord(
-    ctx,
+    asHostChange(ctx),
     held,
     {
-      ...(held.titleField ? { [held.titleField]: title } : {}),
       [holds.person]: person,
       [holds.uses]: 1,
       [holds.until]: answer.until,
