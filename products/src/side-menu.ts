@@ -82,16 +82,36 @@ export interface SideSettingsGroup {
   rest?: boolean;
 }
 
+/** What Add makes with a form of its own, whatever page is open. */
+export const SIDE_CREATES = ["person", "organisation", "task"] as const;
+export type SideCreate = (typeof SIDE_CREATES)[number];
+
+/**
+ * One line of Add, in the top bar: a form, or a page of the menu something is made on (the front
+ * desk for a sale). A list made by hand opens with its form.
+ */
+export type SideAdd = {
+  /** One camelCase word: `member`. */
+  key: string;
+  label: string;
+  /** A lucide icon name. */
+  icon: string;
+} & ({ create: SideCreate } | { opens: PlaceItem });
+
 /** What one role sees of the side menu. */
 export interface SideRole {
   /** Its areas, in the menu's order: a key for the whole area, or some of its pages. */
   areas: readonly (string | { key: string; pages: readonly string[] })[];
   /** The areas along the foot of a phone, in order: five at most. */
   bar: readonly string[];
+  /** What it adds from the top bar, by key, in order; less what it may not. */
+  add: readonly string[];
 }
 
 export interface SideMenu {
   areas: SideArea[];
+  /** Everything Add may offer; a role is given some (`SideRole.add`). */
+  add: SideAdd[];
   /** By role key, as `menu.menus`. The admin's is always given. */
   roles: Record<string, SideRole>;
   settings: {

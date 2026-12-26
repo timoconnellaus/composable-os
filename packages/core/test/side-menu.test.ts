@@ -287,6 +287,40 @@ describe("the gym's menu, by role", () => {
   });
 });
 
+describe.each(["fixture", "gym"] as const)("what Add offers in the %s", (product) => {
+  beforeAll(() => install(packsOf(product)));
+
+  it.each(ROLES)("is what a $name may make, on a page they have", async (who) => {
+    const user = await account(who);
+    await use(product, "on");
+    const answer = await mine(user);
+    const { add } = sideOf(answer);
+    const open = new Set(routes(answer.places));
+    for (const line of add) {
+      expect([line.create, line.route].filter(Boolean), line.key).toHaveLength(1);
+      if (line.route) expect(open, line.key).toContain(line.route);
+    }
+    // The shell of a pack's role has none of core's forms.
+    if ("pack" in who) expect(add.filter((line) => line.create || line.form)).toEqual([]);
+    // A viewer makes nothing.
+    else if (who.role === "viewer") expect(add).toEqual([]);
+  });
+});
+
+describe("the gym's Add", () => {
+  beforeAll(() => install(packsOf("gym")));
+  const said = async (who: Who) =>
+    sideOf(await mine(await account(who))).add.map((line) => line.label);
+
+  it("differs by role", async () => {
+    await use("gym", "on");
+    expect(await said(ROLES[0])).toEqual(["Member", "Booking", "Class", "Task"]);
+    expect(await said(ROLES[1])).toEqual(["Member", "Booking", "Task"]);
+    expect(await said(ROLES[3])).toEqual(["Booking", "Program"]);
+    expect(await said(ROLES[4])).toEqual([]);
+  });
+});
+
 describe("what a side menu does not name", () => {
   beforeAll(() => install([...packsOf("fixture"), OWN]));
 

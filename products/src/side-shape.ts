@@ -35,9 +35,18 @@ const isArea = (area: Record<string, unknown>): boolean =>
   optional(area.settings, (s) => isRecord(s) && text(s.group) && text(s.label)) &&
   list(area.pages, isPage);
 
+const isAdd = (add: Record<string, unknown>): boolean =>
+  text(add.key) &&
+  text(add.label) &&
+  text(add.icon) &&
+  (add.opens === undefined
+    ? oneOf(add, ["create"])
+    : isItem(add.opens) && add.create === undefined);
+
 const isRole = (role: unknown): boolean =>
   isRecord(role) &&
   texts(role.bar) &&
+  texts(role.add) &&
   Array.isArray(role.areas) &&
   role.areas.every((a) => text(a) || (isRecord(a) && text(a.key) && texts(a.pages)));
 
@@ -53,6 +62,7 @@ export function isSideMenu(value: unknown): boolean {
   if (!isRecord(value) || !isRecord(value.roles) || !isRecord(value.settings)) return false;
   return (
     list(value.areas, isArea) &&
+    list(value.add, isAdd) &&
     isRole(value.roles.admin) &&
     Object.values(value.roles).every(isRole) &&
     text(value.settings.back) &&

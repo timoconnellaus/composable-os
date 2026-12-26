@@ -18,6 +18,7 @@ import {
   type PlaceTab as ProductTab,
   SIDE_BAR_MAX,
   SIDE_SETTINGS_PAGE,
+  type SideCreate,
   type SideMenu,
   type SideSettingsItem,
   tabItems,
@@ -61,8 +62,21 @@ export interface MySideSettingsEntry {
   words: string[];
 }
 
+/** One line of Add: a form (`create`), or a page to open, with its form when it is a list's. */
+export interface MySideAdd {
+  key: string;
+  label: string;
+  icon: string;
+  create: SideCreate | null;
+  route: string | null;
+  /** The page is a list made by hand: it opens with its form. */
+  form: boolean;
+}
+
 export interface MySideMenu {
   areas: MySideArea[];
+  /** What the caller adds from the top bar. */
+  add: MySideAdd[];
   /** The areas along the foot of a phone. */
   bar: string[];
   /** The foot of a phone ends in Menu: something is not along it. */
@@ -86,6 +100,8 @@ export interface BuildSideInput {
   settings: readonly PlaceSettings[];
   platform: readonly PlatformEntry[];
   isAdmin: boolean;
+  /** Whether the caller may make one: a person, an organisation, a task, or a pack's object. */
+  mayCreate: (what: string) => boolean;
 }
 
 /** The place that holds Settings: it is the foot of the menu, and what it gained a line there. */
@@ -145,7 +161,7 @@ export function buildSideMenu(input: BuildSideInput): MySideMenu {
 
   const mine =
     side.roles[role] ??
-    (packRole ? { areas: side.areas.map((a) => a.key), bar: [] } : side.roles.admin);
+    (packRole ? { areas: side.areas.map((a) => a.key), bar: [], add: [] } : side.roles.admin);
   // Someone with nothing to change has no Settings (U15), so no area links to its settings either.
   const hasSettings = places.some(inSettings);
   const areas: MySideArea[] = [];
@@ -186,12 +202,28 @@ export function buildSideMenu(input: BuildSideInput): MySideMenu {
   addExtras(areas, side, places, named, areaOfRef);
   for (const area of areas) area.packs = packsOf(area.pages);
 
+  const add = (mine?.add ?? []).flatMap((key): MySideAdd[] => {
+    const line = side.add.find((a) => a.key === key);
+    if (!line) return [];
+    const said = { key: line.key, label: line.label, icon: line.icon };
+    if ("create" in line) {
+      // The app's own forms are the full shell's: a pack's role has none of them (ADR 0660).
+      if (packRole || !input.mayCreate(line.create)) return [];
+      return [{ ...said, create: line.create, route: null, form: false }];
+    }
+    const part = held(line.opens);
+    const form = part?.kind === "list";
+    if (!part || (form && !input.mayCreate(part.ref))) return [];
+    return [{ ...said, create: null, route: part.route, form }];
+  });
+
   const keys = areas.map((a) => a.key);
   const asked = (mine?.bar ?? []).filter((k) => keys.includes(k));
   const order = [...new Set([...asked, ...keys])];
   const more = hasSettings || keys.length > SIDE_BAR_MAX;
   return {
     areas,
+    add,
     bar: more ? order.slice(0, SIDE_BAR_MAX - 1) : order,
     more,
     settings: hasSettings ? settingsMenu(input, held, named) : null,
