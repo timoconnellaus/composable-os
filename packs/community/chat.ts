@@ -144,7 +144,7 @@ const about = z.object({
   forChild: z.string().nullable().describe("The child you are here for, by first name"),
   parents: z
     .boolean()
-    .describe("A children's class: parents and {term:staffmembers}, never the children"),
+    .describe("A children's class: parents and staff members, never the children"),
   youWrite: z.boolean().describe("Its people write in it; off, only the {term:business} does"),
   photos: z.boolean().describe("A photo may be sent in it"),
   youMayLeave: z.boolean(),
