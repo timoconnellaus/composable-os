@@ -100561,6 +100561,20 @@
                                             }
                                           ]
                                         },
+                                        "core": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "enum": [
+                                                "owing",
+                                                "inbox"
+                                              ]
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
                                         "row": {
                                           "anyOf": [
                                             {
@@ -100583,12 +100597,16 @@
                                                   "additionalProperties": {
                                                     "type": "string"
                                                   }
+                                                },
+                                                "at": {
+                                                  "type": "string"
                                                 }
                                               },
                                               "required": [
                                                 "kind",
                                                 "name",
-                                                "cells"
+                                                "cells",
+                                                "at"
                                               ],
                                               "additionalProperties": false
                                             },
@@ -100602,6 +100620,7 @@
                                         "shown",
                                         "count",
                                         "reads",
+                                        "core",
                                         "row"
                                       ],
                                       "additionalProperties": false
@@ -100662,6 +100681,9 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "oldest": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -100673,7 +100695,8 @@
                           "words",
                           "views",
                           "columns",
-                          "add"
+                          "add",
+                          "oldest"
                         ],
                         "additionalProperties": false
                       }

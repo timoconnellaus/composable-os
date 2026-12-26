@@ -23,6 +23,10 @@ interface Count {
   any?: boolean;
 }
 
+/** Read and refused, or not answered, and nothing to go by: said until an answer comes. */
+const failedRead = (read: { data: unknown; errorUpdateCount: number } | undefined) =>
+  Boolean(read && !read.data && read.errorUpdateCount > 0);
+
 /** How many each of a page's views has, by its key: only those that need it; null, not readable. */
 function useViewCounts(page: MySidePage): ReadonlyMap<string, Count | null> {
   const asked = page.tabs.filter((tab) => tab.view?.count || tab.view?.shown === "any");
@@ -43,11 +47,15 @@ function useViewCounts(page: MySidePage): ReadonlyMap<string, Count | null> {
   const put = (tab: MySideTab | undefined, count: Count | undefined, failed = false) => {
     if (tab && (count || failed)) out.set(tab.key, count ?? null);
   };
-  for (const [i, { tab }] of lists.entries()) put(tab, counts[i]?.data, counts[i]?.isError);
+  for (const [i, { tab }] of lists.entries()) put(tab, counts[i]?.data, failedRead(counts[i]));
   // Duplicates opens on people, so that is the number; there may be organisations alone.
   const pairs = duplicates.data;
-  put(duplicatesTab, pairs && { count: pairs.person, any: pairs.total > 0 }, duplicates.isError);
-  put(proofsTab, proofs.data && { count: proofs.data.items.length }, proofs.isError);
+  put(
+    duplicatesTab,
+    pairs && { count: pairs.person, any: pairs.total > 0 },
+    failedRead(duplicates),
+  );
+  put(proofsTab, proofs.data && { count: proofs.data.items.length }, failedRead(proofs));
   return out;
 }
 

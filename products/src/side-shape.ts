@@ -28,6 +28,7 @@ const isRow = (row: unknown): boolean =>
   isRecord(row) &&
   text(row.kind) &&
   optional(row.name, text) &&
+  optional(row.at, text) &&
   optional(row.cells, (cells) => isRecord(cells) && Object.values(cells).every(text));
 
 const isReads = (reads: unknown): boolean =>
@@ -54,6 +55,7 @@ const isPage = (page: Record<string, unknown>): boolean =>
       isRecord(all) &&
       text(all.label) &&
       optional(all.add, text) &&
+      optional(all.oldest, flag) &&
       Array.isArray(all.columns) &&
       all.columns.length > 0 &&
       list(all.columns, (column) => text(column.key) && text(column.label)),

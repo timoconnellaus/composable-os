@@ -17,10 +17,14 @@ import type { PlaceItem, PlaceTab } from "./product.ts";
 
 /**
  * What a line of a page's mixed list says that is no field: what kind of thing it is (its row's
- * `kind`), or the record's own name, which opens it.
+ * `kind`), the record's own name, or the time the list is in order of (`SideRow.at`).
  */
 export const SIDE_CELL_KIND = "#kind";
 export const SIDE_CELL_RECORD = "#record";
+export const SIDE_CELL_WHEN = "#when";
+/** What a core page's line says: how much is owed, and what it is about. */
+export const SIDE_CELL_AMOUNT = "#amount";
+export const SIDE_CELL_ABOUT = "#about";
 
 /** One thing's lines in its page's mixed list (`SidePage.all`). */
 export interface SideRow {
@@ -28,8 +32,10 @@ export interface SideRow {
   kind: string;
   /** The field the line is named by, where that isn't the record's own name: who it is about. */
   name?: string;
-  /** By column key: the field shown there, or `#kind` or `#record`. */
+  /** By column key: the field shown there, or one of the `#` words above. */
   cells?: Readonly<Record<string, string>>;
+  /** The date the line stands in the list by: when it was made, unless this field says. */
+  at?: string;
 }
 
 /** How a page with views shows one of the things it holds. */
@@ -60,9 +66,15 @@ export interface SidePage {
   views?: boolean;
   /**
    * Its first view: the things it holds that have a `row`, in one list. The first column is what
-   * each line is named by. `add` is the button for making one of them: "Add to website".
+   * each line is named by. `add` is the button for making one of them: "Add to website". It is
+   * newest first, or `oldest` first.
    */
-  all?: { label: string; columns: readonly { key: string; label: string }[]; add?: string };
+  all?: {
+    label: string;
+    columns: readonly { key: string; label: string }[];
+    add?: string;
+    oldest?: boolean;
+  };
   /** Words people know it by that it does not say: its old names (U16), found by search. */
   words?: readonly string[];
 }
@@ -174,6 +186,17 @@ export const SIDE_AREAS_MAX = 12;
 export const SIDE_PAGES_MAX = 6;
 /** The core pages whose view can say how many there are. */
 export const SIDE_COUNT_PAGES: readonly CorePageId[] = ["proofs", "duplicates"];
+/** The core pages with lines for a mixed list, and what each line can say. */
+export const SIDE_ROW_PAGES: Readonly<Partial<Record<CorePageId, readonly string[]>>> = {
+  owing: [SIDE_CELL_KIND, SIDE_CELL_WHEN, SIDE_CELL_AMOUNT, SIDE_CELL_ABOUT],
+  inbox: [SIDE_CELL_KIND, SIDE_CELL_WHEN, SIDE_CELL_ABOUT],
+};
+/** What a list's line can say that is no field. */
+export const SIDE_LIST_CELLS: readonly string[] = [
+  SIDE_CELL_KIND,
+  SIDE_CELL_RECORD,
+  SIDE_CELL_WHEN,
+];
 /** How many places the bar along the foot of a phone has. */
 export const SIDE_BAR_MAX = 5;
 

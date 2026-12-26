@@ -36,11 +36,11 @@
     }
   ],
   "video": {
-    "seconds": 16.9,
+    "seconds": 17,
     "w": 1728,
     "h": 1080,
-    "recordedAt": "2026-12-26T11:27:09.914Z",
-    "flow": "839ae29c951fbb59b315849842388d68d23c662392d66029fc9e8d8bc749e8f7",
+    "recordedAt": "2026-12-26T22:34:00.319Z",
+    "flow": "b77bcd29754579127456cb165dc3bd07f700dd2596fa4162157afd996c6082a0",
     "files": {}
   }
 }

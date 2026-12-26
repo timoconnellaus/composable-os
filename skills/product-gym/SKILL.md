@@ -92,9 +92,11 @@ Programs. `add` in the same file is what each role's Add lists, `bar` the four o
 foot of a phone, and `words` the old names a page is found by. A page's title is its name here, not
 its list's ("Suppliers" over the organisations), and its first tab is named for what it shows
 ("Calendar" on Timetable, "All" on Everyone). The gym's rules for it are U25 and U29.
-Website, Everyone, Equipment, Exercises, Rooms and One to ones are pages with views (ADR 2700,
-point 14): one name, and a button for each view under it. Website opens on its posts, forms and
-help pages in one list. A page's `holds` says what its views are.
+Overdue, Inbox, Website, Everyone, Equipment, Exercises, Rooms and One to ones are pages with views
+(ADR 2700, point 14): one name, and a button for each view under it. Website opens on its posts,
+forms and help pages in one list. Inbox opens on messages, texts, form answers and reported posts
+together, and Overdue on everyone who owes, with bookings not paid for, oldest first. Overdue also
+holds the memberships to sort. A page's `holds` says what its views are.
 
 With the switch off, the staff app is in slices (stage 86, ADR 1080): links across the top, the open slice's places as
 the sidebar with its settings link, then the places across the business. The owner's menu (the

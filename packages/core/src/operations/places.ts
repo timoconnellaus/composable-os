@@ -89,11 +89,13 @@ const sideTabOut = tabOut.extend({
       shown: z.enum(["always", "any", "search"]),
       count: z.boolean(),
       reads: z.object({ object: z.string(), filter: filterSchema.nullable() }).nullable(),
+      core: z.enum(["owing", "inbox"]).nullable(),
       row: z
         .object({
           kind: z.string(),
           name: z.string().nullable(),
           cells: z.record(z.string(), z.string()),
+          at: z.string(),
         })
         .nullable(),
     })
@@ -108,6 +110,7 @@ const sidePageOut = placeOut.extend({
   /** Its first view is one list of several things: the list's columns. */
   columns: z.array(z.object({ key: z.string(), label: z.string() })).nullable(),
   add: z.string().nullable(),
+  oldest: z.boolean(),
 });
 
 /** The one side menu (ADR 2700): areas, each with its pages, the foot of a phone and Settings. */
