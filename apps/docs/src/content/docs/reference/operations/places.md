@@ -93,6 +93,13 @@ No fields.
 | `side.areas[].settings.label` | string | yes |   |   |
 | `side.areas[].settings.route` | string | yes |   |   |
 | `side.areas[].packs` | array of string | yes |   |   |
+| `side.add` | array of object | yes |   |   |
+| `side.add[].key` | string | yes |   |   |
+| `side.add[].label` | string | yes |   |   |
+| `side.add[].icon` | string | yes |   |   |
+| `side.add[].create` | `"person"`, `"organisation"`, `"task"` or null | yes |   |   |
+| `side.add[].route` | string or null | yes |   |   |
+| `side.add[].form` | boolean | yes |   |   |
 | `side.bar` | array of string | yes |   |   |
 | `side.more` | boolean | yes |   |   |
 | `side.settings` | object or null | yes |   |   |
@@ -104,3 +111,6 @@ No fields.
 | `side.settings.groups[].entries[].label` | string | yes |   |   |
 | `side.settings.groups[].entries[].route` | string | yes |   |   |
 | `side.settings.groups[].entries[].words` | array of string | yes |   |   |
+| `side.settings.groups[].entries[].under` | array of object | yes |   |   |
+| `side.settings.groups[].entries[].under[].label` | string | yes |   |   |
+| `side.settings.groups[].entries[].under[].route` | string | yes |   |   |

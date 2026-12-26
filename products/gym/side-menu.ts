@@ -334,6 +334,29 @@ export const sideMenu: SideMenu = {
       ],
     },
   ],
+  // No line yet for a sale or an equipment fault: no page on the web takes one.
+  add: [
+    { key: "member", label: "Member", icon: "user-plus", create: "person" },
+    {
+      key: "booking",
+      label: "Booking",
+      icon: "calendar-plus",
+      opens: { screen: "bookings/desk" },
+    },
+    {
+      key: "class",
+      label: "Class",
+      icon: "calendar-days",
+      opens: { list: "bookings.series" },
+    },
+    {
+      key: "program",
+      label: "Program",
+      icon: "dumbbell",
+      opens: { screen: "programs/builder" },
+    },
+    { key: "task", label: "Task", icon: "check", create: "task" },
+  ],
   roles: {
     admin: {
       areas: [
@@ -350,6 +373,7 @@ export const sideMenu: SideMenu = {
         "reports",
       ],
       bar: ["today", "inbox", "classes", "members"],
+      add: ["member", "booking", "class", "task"],
     },
     // The front desk: staff who are neither an admin nor a coach. What it leaves out they still
     // find by search, when they may open it.
@@ -364,6 +388,7 @@ export const sideMenu: SideMenu = {
         "myShifts",
       ],
       bar: ["today", "classes", "members", "inbox"],
+      add: ["member", "booking", "task"],
     },
     staffmember: {
       areas: [
@@ -374,6 +399,7 @@ export const sideMenu: SideMenu = {
         "myShifts",
       ],
       bar: ["today", "classes", "members", "programs", "myShifts"],
+      add: ["booking", "program"],
     },
   },
   settings: {
@@ -388,6 +414,7 @@ export const sideMenu: SideMenu = {
             label: "Opening hours",
             words: ["closed", "holiday", "close early"],
           },
+          { setting: "gettingIn", label: "Getting in", words: ["door", "access"] },
           { setting: "routineEmail", label: "Messages we send" },
           { setting: "agreements", label: "Agreements" },
         ],
@@ -397,10 +424,15 @@ export const sideMenu: SideMenu = {
         rest: true,
         items: [
           { group: "classes", label: "Classes" },
+          { group: "events", label: "Events" },
           { group: "members", label: "Members" },
+          { group: "people", label: "People" },
+          { group: "programs", label: "Programs" },
+          { group: "online", label: "Courses" },
           { group: "shop", label: "Shop" },
           { group: "payments", label: "Money" },
           { group: "team", label: "Team" },
+          { group: "website", label: "Website" },
         ],
       },
       {

@@ -259,7 +259,7 @@ export async function staffAccount(
   admin: Page,
   baseURL: string,
   name: string,
-  options: { packRole?: string; grants?: string[]; timezoneId?: string } = {},
+  options: { packRole?: string; grants?: string[]; timezoneId?: string; phone?: boolean } = {},
 ): Promise<StaffAccount> {
   const origin = new URL(baseURL).origin;
   const email = `${unique("staff")}@example.com`;
@@ -268,6 +268,9 @@ export async function staffAccount(
     baseURL,
     storageState: { cookies: [], origins: [] },
     ...(options.timezoneId ? { timezoneId: options.timezoneId } : {}),
+    ...(options.phone
+      ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+      : {}),
   });
   const signUp = await context.request.post("/api/auth/sign-up/email", {
     data: { name, email, password },

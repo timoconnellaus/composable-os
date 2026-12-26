@@ -132,10 +132,22 @@ export const sideMenu: SideMenu = {
       pages: [{ key: "reportsPage", label: "Reports", holds: [{ core: "dashboards" }] }],
     },
   ],
+  add: [
+    { key: "customer", label: "Customer", icon: "user-plus", create: "person" },
+    {
+      key: "booking",
+      label: "Booking",
+      icon: "calendar-plus",
+      opens: { screen: "bookings/desk" },
+    },
+    { key: "lead", label: "Lead", icon: "handshake", opens: { list: "leads.lead" } },
+    { key: "task", label: "Task", icon: "check", create: "task" },
+  ],
   roles: {
     admin: {
       areas: ["today", "inbox", "bookings", "customers", "sales", "jobs", "money", "reports"],
       bar: ["today", "inbox", "bookings", "customers"],
+      add: ["customer", "booking", "lead", "task"],
     },
     // Given less than it may open: the rest is found by search.
     member: {
@@ -147,10 +159,13 @@ export const sideMenu: SideMenu = {
         "jobs",
       ],
       bar: ["today", "bookings", "customers", "inbox"],
+      add: ["customer", "booking", "task"],
     },
     staffmember: {
       areas: ["today", "bookings", { key: "customers", pages: ["everyone"] }],
       bar: ["today", "bookings", "customers"],
+      // A coach has no form of a customer (it opens none of the app's own forms).
+      add: ["customer", "booking"],
     },
   },
   settings: {

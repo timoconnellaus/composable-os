@@ -1,9 +1,10 @@
 # ADR 2700: One side menu, behind a switch
 
 Status: accepted, 2026-12-26 (the owner's agreement of the same day to a clickable mock-up of the
-whole menu: "Yes, build it"). Issue #1369. What it replaces in
-[`ui-rules.md`](../ui-rules.md), [ADR 1000](1000-places-and-presets-how-a-business-sees-the-admin.md) and
-[ADR 1080](1080-slices-object-roles-and-words-in-files.md) is replaced with the frame that draws it, not here.
+whole menu: "Yes, build it"). Issue #1369. Replaces decision 8 of
+[ADR 1000](1000-places-and-presets-how-a-business-sees-the-admin.md), decisions 2 and 6 of
+[ADR 1080](1080-slices-object-roles-and-words-in-files.md) and part C of stage 86, and rewrites U25 and U29 of
+[`ui-rules.md`](../ui-rules.md), for a business whose switch is on.
 
 ## Context
 
@@ -46,6 +47,20 @@ its staff must see no change until the business chooses it.
 
    The host uses the new value within 10 seconds, and a page already open within five minutes or
    when it is loaded again. Nothing is stored, so turning it off leaves nothing behind.
+7. **The frame draws the host's answer and decides nothing**
+   (`apps/app/src/components/frame/side-frame.tsx`, over the shared parts in
+   `packages/ui/src/components/side-shell.tsx`). The area you are in is always open. The others open
+   by their arrow and stay open until it is pressed again or the page is loaded again. On a phone the open area's
+   pages are a row under the bar, and Menu holds everything. The full shell and a fixed role's shell
+   use the same frame. A fixed role's asks the host for nothing the role is refused, so its search
+   finds pages and no records.
+8. **The way back names where you came from.** A page reached from another has a link to it, by its
+   name. A move by the menu or by search starts again. This and what was opened lately are kept on
+   the open page and forgotten when it is loaded again (`apps/app/src/lib/back-trail.ts`).
+9. **Add is what a role adds every day.** The product lists it for each role. The host leaves out
+   what the person may not make. An entry opens a dialog of the host's or today's page for it.
+10. **Search finds a page by its name, its area, the lists on it and its old names,** and a setting
+   by its own name although the menu has one line for several (`under` in the answer).
 
 ## Consequences
 

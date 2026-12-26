@@ -1,0 +1,53 @@
+{
+  "name": "Search by the old names",
+  "description": "Types owes money, pipelines and class types, and opens the last one in Settings.",
+  "size": "1280x800",
+  "url": "http://localhost:5290/sign-in",
+  "before": [
+    {
+      "click": "css:[data-testid=dev-quick-sign-in] button"
+    },
+    {
+      "wait": "css:[data-cos='part:side-areas']"
+    },
+    {
+      "wait": 3000
+    }
+  ],
+  "steps": [
+    {
+      "wait": 800
+    },
+    {
+      "click": "css:[data-cos='part:open-palette']",
+      "pause": 1000
+    },
+    {
+      "type": "owes money",
+      "into": "css:[role=dialog] input",
+      "pause": 2000
+    },
+    {
+      "type": "pipelines",
+      "into": "css:[role=dialog] input",
+      "pause": 2000
+    },
+    {
+      "type": "class types",
+      "into": "css:[role=dialog] input",
+      "pause": 1800
+    },
+    {
+      "click": "css:[data-cos='part:side-search-result']",
+      "pause": 3000
+    }
+  ],
+  "video": {
+    "seconds": 19.3,
+    "w": 1728,
+    "h": 1080,
+    "recordedAt": "2026-12-26T11:32:01.997Z",
+    "flow": "f152236ea48d82df1ec63560d8f4535efccd819ecd5b32c4cccc8c5b26082d71",
+    "files": {}
+  }
+}
