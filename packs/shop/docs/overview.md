@@ -1,9 +1,9 @@
 ---
 title: Shop
-summary: One list of what a business sells, in its versions, sold online, in person or both, with stock the host keeps, ways to get an order to its buyer, and the shipments staff pack and send.
-stage: 37
-spec: docs/stages/37-shop.md
-adrs: [0435, 0438, 0480, 0680, 0681, 0682, 0683, 0685, 0689, 1042, 1930]
+summary: One list of what a business sells and what it lends, with stock the host keeps, ways to get an order to its buyer, the shipments staff pack and send, and who has the gear and lockers.
+stage: 185
+spec: docs/stages/185-shop-hire-and-lockers.md
+adrs: [0435, 0438, 0480, 0680, 0681, 0682, 0683, 0685, 0689, 1042, 1930, 2430, 2450, 2451, 2452, 2453, 2454]
 ---
 
 ## What it is for
@@ -14,7 +14,9 @@ both), has its prices and pictures, and the host keeps how many there are. Buyer
 have it posted or collect it, or buy at the gym on their own phone and take it now. A paid order to
 post or collect gives staff a shipment to pack and send or hand over.
 
-It requires no other pack.
+It also lends things that come back: belts for a class, a harness for a week, a locker by the month.
+
+It requires no other pack. Counting at more than one location uses the [Stock](/packs/stockkeeping/) pack.
 
 ## Concepts
 
@@ -25,13 +27,19 @@ It requires no other pack.
   hoodie), with its option values, SKU, barcode, price, most per order, weight, reorder level and
   quantity, and usual supplier. Active or retired. An item with one version has one variant. Its
   name is what the buyer's order shows, so it is the whole name ("Club hoodie, Large / Black").
-- **Stock**: on hand, held by orders being paid for, and available, kept by the host from a ledger
+- **Stock**: counted or not, as staff choose for each variant; a new one is not counted, and is in stock with no
+  number. Counted, it is on hand, held by orders being paid for, and available, kept by the host from a ledger
   nobody edits. A variant is counted in one place, or as one of Stock's parts.
 - **Delivery option** (`shop.delivery`): a way an order reaches its buyer, of a kind: post (to an
   address in its countries, or `*` for everywhere else), collect (where to collect it), or take it
   now (bought in person). Each has a price, which may be 0, and may be free over an amount.
 - **Shipment** (`shop.shipment`): what a paid post or collect order gives staff to do: to pack,
   packed, then sent (with a tracking reference) or ready to collect, then collected.
+- **Hire** (`shop.hire`): something people bring back, with how long it is lent for, its price once or for each
+  week or month, a price for people on a plan, and what staff can charge when it isn't brought back. Its
+  numbers (`shop.hireunit`) are Locker 12, or a pile of several alike.
+- **Loan** (`shop.loan`): one of them with somebody, or kept for them: since when and due back.
+- **Told when it's back** (`shop.wanted`): somebody who asked about a variant that sold out.
 - **Supplier**: an Organisation with the Shop's fields: marked a supplier, an account number, an
   email for orders, a lead time in days and notes. Its page's Supplies tab lists the variants it
   is the usual supplier of, and links another one to it ("Link a variant").
@@ -54,6 +62,12 @@ It requires no other pack.
   first. What the variant has moves to the part, and from then on both show the part's numbers
   across every place. Opening stock and corrections are made on the part. `as: null` ends it: the
   count stays with the part and the variant starts at none. Without Stock nothing changes.
+- **Lending is the host's (ADR 2453).** It picks a free one, says when it is due and what it costs, and puts
+  that on the person's next payment. A locker by the month is charged as each month starts until it is given up.
+  A late one is told once; charging for it is a person's press. [Gear](/reference/behaviours/#gear) that names a
+  hire keeps one with the booking, and it is free again when the booking is cancelled (ADR 2454).
+- **Each location has its own count (ADR 2452).** With more than one location, a sale comes off the shelf where
+  it is sold.
 - **Postage is the host's.** The buyer chooses a delivery option in `order.start`; the host adds it
   to the order, needs an address for post in one of its countries, and prices it, nothing at or
   over its free over. `order.quote` gives the same numbers for a basket without holding anything.
@@ -77,7 +91,7 @@ It requires no other pack.
   changes them. Publishing an item is a person's too.
 - **Who may do what.** Ordinary staff do all of it. The **stockroom** role reads items, variants
   and stock levels and nothing else. A coach or desk account may be granted `shop:read` (stock
-  levels) or `shop:fulfil` (shipments).
+  levels), `shop:fulfil` (shipments) or `shop:lend` (gear and lockers).
 
 **In the admin's menu** the pack names no section of its own (ADR 1000): its lists (items, variants,
 shipments) suggest the place `shop`, which its settings and its set-up list (delivery options) are
@@ -105,7 +119,15 @@ about too. Where they sit is the client's preset's (the gym's Shop), each place 
    and pays with take it now; the stock goes down and nothing is shipped.
 5. **Send and hand over.** Staff list what is left with `shipmentsToSend`, then `markPacked`,
    `markSent` (with the tracking reference), `markReady` and `markCollected`.
-6. **Watch the stock.** `stockLevels` lists every active variant's numbers, lowest first, or only
+6. **Count.** On a phone, staff press plus and minus and save. Each save is the change made, so two people
+   counting at once both keep theirs. What sold out says who is waiting; they are told once it is back.
+7. **Lend.** Gear and hire lists what is out and what a class needs. "It's back" is one press, with Undo.
+   Members take a free locker in the app and give it up there or on the website.
+8. **Sell at the desk.** Sell has the same things as a basket: who is buying, their credit, then card, cash or
+   transfer.
+9. **Buy in the app.** The shop is under Account: a version, the basket, paying by card, and collecting at the
+   desk.
+10. **Watch the stock.** `stockLevels` lists every active variant's numbers, lowest first, or only
    the low ones, by category or supplier; the Shop dashboard shows what is low by supplier, what is
    waiting to be packed or collected, and what sold.
 
@@ -120,7 +142,10 @@ Shop dashboard, and the tools `stockLevels`, `shipmentsToSend`, `markPacked`, `m
 `@composable-os/pack-shop/client`) and the web blocks `shop-items`, `shop-item`, `shop-basket` and
 `shop-checkout`.
 
-Not in the code yet: purchase orders, receipts, quick stock-in, counts and write-offs; returns
-recorded by staff and the buyer's emails; the native blocks, the page for buying on the spot (in a gym, "At the gym"), my orders and
-the staff screens; the item editor; the import from a spreadsheet; postage by weight; a tax
+Since stage 185: hire, lockers and loans; counting on and off; people waiting; the staff screens Gear and hire,
+Hire and lockers, Count and Sell; the app's shop with Lockers and hire (`shop-native-shop`, `shop-native-mine`);
+and what somebody has on hire on the website (`shop-mine`).
+
+Not in the code yet: purchase orders, receipts, quick stock-in and write-offs; giving money
+back for a return, and the buyer's emails; the page for buying on the spot (in a gym, "At the gym"); the item editor; the import from a spreadsheet; postage by weight; a tax
 setting per item; carriers.

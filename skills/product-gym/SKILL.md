@@ -1,6 +1,6 @@
 ---
 name: product-gym
-description: What the Gym product is - who it is for, its 16 packs, the gym's words, the side menu, the owner's slices and places and the coach's menu, the decisions behind them, the known gaps and where its files live. Read before any work that touches the Gym product (products/gym/, its packs, menu, words, setup, demo or scenarios), or a client that runs it.
+description: What the Gym product is - who it is for, its 19 packs, the gym's words, the side menu, the owner's slices and places and the coach's menu, the decisions behind them, the known gaps and where its files live. Read before any work that touches the Gym product (products/gym/, its packs, menu, words, setup, demo or scenarios), or a client that runs it.
 ---
 
 # The Gym product
@@ -19,7 +19,7 @@ The Gym is one definition, `products/gym/product.ts`, built once; every gym runs
 
 ## Packs
 
-The 16 packs in `product.ts`. Each is **general** (a business of another kind would install it
+The 19 packs in `product.ts`. Each is **general** (a business of another kind would install it
 unchanged) or **domain** (serves one kind of business); see
 [General pack and domain pack](../../CONTEXT.md).
 
@@ -40,8 +40,9 @@ unchanged) or **domain** (serves one kind of business); see
 | `pipelines` | general | Boards of enquiries and members to win back: a card per person, the sources people arrive from, and follow-ups on each step |
 | `programs` | domain | The exercise bank, programs and logged training |
 | `rostering` | general | Who works when: duties, shifts, offers, time off |
-| `shop` | general | Things sold online or in person, stock, and shipments to send |
+| `shop` | general | Things sold online, in the app or at the desk, how many are left, gear and lockers to hire, and shipments to send |
 | `signage` | general | The screens on the gym's walls (its TV) |
+| `stockkeeping` | general | Counts at each location, for a gym with more than one. Its own screens are a trades business's, so a gym's menu leaves them out (stage 185) |
 | `ticketing` | general | Events, ticket types and tickets, with check-in at the door |
 
 ## Words
@@ -168,7 +169,8 @@ the sidebar with its settings link, then the places across the business. The own
   owner, 2026-12-22; no coach screen shows them yet) (stage 98, ADR 1320; mock-ups
   `.kim/mockups/messages/`).
 - **Events**: events and their tickets; Event settings.
-- **Shop**: what to send, items, stock, suppliers.
+- **Shop**: Sell (the desk's basket), Gear and hire (what's out, what to hand out), what to send, items,
+  Count, stock, suppliers. Hire and lockers are set up in Settings, Shop.
 - **Online**: Courses (courses, bundles, students).
 - **Team**: Team home, roster, time off, pay, procedures, patterns, qualifications, certificates, checklists,
   read status, check history.
@@ -395,7 +397,13 @@ The reasons are written elsewhere; read them, do not copy them here.
   desk; the class list says "3 to borrow, 1 to buy"; the reminder says only what is still needed. A
   number written `{free cancel time}` follows its setting, except in a signed paper, which staff are
   told needs a new version. The demo gym asks for grip socks and offers a towel in Mobility. Not
-  built: counting what is borrowed, gear on event tickets, putting desk money for gear through the till.
+  built: gear on event tickets, putting desk money for gear through the till.
+- [Stage 185](../../docs/stages/185-shop-hire-and-lockers.md) (ADRs 2450 to 2454): counting is on or off
+  for each version of a product and starts off; "Tell me when it's back"; gear and lockers people hire, for
+  a visit, some days, or a locker by the week or month on the plan's payment until it is given up. A late one is told
+  once, and only a person charges for one not brought back. Borrow while booking keeps one for the class.
+  Members buy in the app under Account and collect at the desk. The demo gym has towels, belts, gloves and
+  24 lockers. Not built: giving money back for a return, bundles, pre-orders, food with extras.
 - [ADR 1350](../../docs/adr/1350-streams-group-classes.md): a stream groups classes ("Strength",
   "Mobility") and gives them a colour and icon; a class type is in one at most; members see the
   stream's name with a class; a class is added inside its stream, a weekly class for each time;

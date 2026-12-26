@@ -97,3 +97,8 @@ nobody types, a refund that does not restock, and room for receipts, counts and 
 state, and the rule above is now checked: an object with stock is sellable, or the target of a
 `stockMoves` of its extension (step 3 narrows sellable to `sellable.goods`). `stock.notify` names
 who is told of low stock. See [ADR 0681](0681-stock-moves-a-record-s-state-moves-stock.md).
+
+## Note, 2026-12-26 (stage 185)
+
+An object may start uncounted (`stock.startsOff`), and `stock.count` starts and stops counting one record;
+`stock.return` puts back what somebody brought back ([ADR 2451](2451-a-shop-counts-what-it-chooses-to.md)).

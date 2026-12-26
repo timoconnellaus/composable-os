@@ -198,6 +198,17 @@ describe("counting switched on and off", () => {
   });
 });
 
+describe("two people counting at once", () => {
+  it("keeps what each of them changed", async () => {
+    const id = await thing();
+    await count(id, true, 10);
+    const change = (quantity: number) =>
+      run("stock.adjust", { object: THING, id, quantity, reason: "Counted" }, context(admin));
+    await Promise.all([change(-3), change(5), change(-1)]);
+    expect(await stockOf(id)).toMatchObject({ onHand: 11 });
+  });
+});
+
 describe("what somebody brings back", () => {
   it("goes back on the shelf, up to what the line sold, and once from two presses", async () => {
     const id = await thing();

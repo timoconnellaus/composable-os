@@ -239,7 +239,17 @@ export function shopSteps(o: DemoOptions): DemoStep[] {
     ),
   );
   for (const v of variants) {
-    if (!v.stock) continue;
+    if (!v.stock) {
+      // Counted, with none there: sold out, not a thing nobody counts.
+      steps.push({
+        key: `stock:${v.key}`,
+        op: "stock.count",
+        input: { object: "shop.variant", id: ref(v.key), counted: true, onHand: 0 },
+        at,
+        tolerate: ["conflict"],
+      });
+      continue;
+    }
     steps.push({
       key: `stock:${v.key}`,
       op: "stock.opening",

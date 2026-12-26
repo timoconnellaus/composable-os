@@ -273,14 +273,22 @@ export const myHires: MyHires = {
   open: choices.hires,
 };
 
+/** What one is and costs: on the staff's shelf, or on sale in the app. */
+const soldAs = (id: string) => {
+  const row = shelf.rows.find((r) => r.id === id);
+  if (row) return { title: row.item, price: Math.round((row.price ?? 0) * 100) };
+  const item = onSale.items.find((i) => i.variants.some((v) => v.id === id));
+  const variant = item?.variants.find((v) => v.id === id);
+  return { title: item?.name ?? "", price: Math.round((variant?.price ?? 0) * 100) };
+};
+
 const quote = (input: ShopOperations["order.quote"]["input"]) => ({
   currency: "AUD",
   channel: "in_person" as const,
   lines: input.lines.map((line, position) => {
-    const sold = shelf.rows.find((r) => r.id === line.id);
-    const unitPrice = Math.round((sold?.price ?? 0) * 100);
+    const { title, price: unitPrice } = soldAs(line.id);
     return {
-      ...{ position, object: line.object, recordId: line.id, title: sold?.item ?? "" },
+      ...{ position, object: line.object, recordId: line.id, title },
       ...{ quantity: line.quantity, unitPrice, total: unitPrice * line.quantity, discount: 0 },
       ...{ goods: true, availability: { status: "in_stock" as const } },
     };
@@ -290,12 +298,7 @@ const quote = (input: ShopOperations["order.quote"]["input"]) => ({
   discount: 0,
   deal: null,
   codeApplied: null,
-  total: input.lines.reduce(
-    (sum, line) =>
-      sum +
-      Math.round((shelf.rows.find((r) => r.id === line.id)?.price ?? 0) * 100) * line.quantity,
-    0,
-  ),
+  total: input.lines.reduce((sum, line) => sum + soldAs(line.id).price * line.quantity, 0),
   ready: true,
   problems: [],
 });

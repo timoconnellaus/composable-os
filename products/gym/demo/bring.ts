@@ -3,6 +3,7 @@
 // and what is good to know before a class and before a first assessment. Then what a few people
 // booked on the coming Mobility classes said, so a class list has something to hand over.
 import { type DemoStep, ref } from "@composable-os/demo-data";
+import { TOWELS } from "./hire.ts";
 import type { PlannedClass } from "./timetable.ts";
 
 const SOCKS = "gear:socks";
@@ -46,6 +47,7 @@ export function bringSteps(classes: PlannedClass[], booked: DemoStep[]): DemoSte
       borrow: true,
       borrowPrice: 2,
       freeWith: [ref("plan:unlimited")],
+      lendId: ref(TOWELS),
     }),
     gear("gear:chalk", {
       name: "Block chalk",

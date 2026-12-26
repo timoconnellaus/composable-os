@@ -25,6 +25,7 @@ import {
 import { communitySteps } from "./community.ts";
 import { doorSteps } from "./door.ts";
 import { familySteps } from "./family.ts";
+import { hireSteps, loanSteps } from "./hire.ts";
 import { levelSteps } from "./levels.ts";
 import { holdSteps, memberSteps, members } from "./members.ts";
 import { needSteps } from "./needs.ts";
@@ -55,6 +56,8 @@ function steps(o: DemoOptions): DemoStep[] {
     ...courseSteps(o, people),
     ...eventSteps(o),
     ...shopSteps(o),
+    ...hireSteps(o),
+    ...loanSteps(people),
     ...teamSteps(o, r),
     ...equipmentSteps(o),
     ...websiteSteps(o),
@@ -81,7 +84,7 @@ export const gym: DemoDataset = {
     "About 180 members with memberships and passes, a weekly timetable with eight weeks of " +
     "classes and attendance and two weeks booked ahead, a parent with two children, children " +
     "working through their belts, a class that needs Barbell Basics first and one that is asked " +
-    "for, programs, courses, an event, a shop, " +
+    "for, programs, courses, an event, a shop, gear and lockers to hire, " +
     "the team's roster, equipment, procedures, a form and tasks, and offers with a price for " +
     "students; and memberships, orders and " +
     "tickets paid through a pretend payment provider when no real one is connected.",
@@ -109,6 +112,11 @@ export const gym: DemoDataset = {
     ],
     // Stopped first, so that nothing more is booked while the demo is cleared.
     "bookings.repeat": [{ field: "state", from: ["active", "asking"], to: "ended" }],
+    // Given back first, so that nothing on hire is left with somebody who is cleared.
+    "shop.loan": [
+      { field: "state", from: ["out", "late"], to: "back" },
+      { field: "state", from: ["booked"], to: "cancelled" },
+    ],
     "bookings.appointment": [{ field: "state", from: ["booked"], to: "cancel" }],
     "memberships.pass": [
       {
