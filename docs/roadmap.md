@@ -407,3 +407,9 @@ the names of what it is about ([ADR 1331](adr/1331-every-element-names-what-it-s
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 105 | Review on the real screen | Every element named from metadata (`data-cos`: screen, form, field, action, row, block), replacing `data-testid`; a general Feedback pack (comments with their names, picture, width, theme, role, errors and address; open, seen, working on it, fixed, done; threads, a reply that asks waiting for the owner; wait over MCP); review mode in the web app on local development and staging; `cos review` with hooks as kim's; then the phone ([spec](stages/105-review-on-the-real-screen.md)) | spec agreed (owner, 2026-12-16) |
+
+## Stage 200: members use their own AI agent
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 200 | Members use their own AI agent | A member connects Claude or ChatGPT with their customer account, sees the timetable and their bookings, books and cancels; an MCP address for customers only, six tools, no money, no children, a cancel check, limits, connected apps with disconnect, a switch for the business ([spec](stages/200-members-ai-agents.md), [ADR 2800](adr/2800-a-member-connects-their-own-ai-agent.md)) | proposed, 2026-12-26 |
