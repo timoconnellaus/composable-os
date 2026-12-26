@@ -574,7 +574,7 @@ stage 97 step 4.
 **Proved packs in the host process** ([ADR 2600](adr/2600-proved-packs-run-in-the-host-process.md)).
 A deployment may run a shipped pack in the host process instead: it names the pack in
 `COS_IN_HOST_PACKS` (empty by default), the release lists the pack as proved
-(`apps/runner/scripts/in-host-packs.mjs`; Deals so far), and the installed version's source is the
+(`apps/runner/scripts/in-host-packs.mjs`; Deals and Leads so far), and the installed version's source is the
 release's by hash. What runs is the module compiled into the runner
 (`apps/runner/src/executor/in-host.ts`), through the same `RunHost`, so permissions, the principal,
 approvals, audit, run history, the time limit and quarantine are the same. Everything else runs in
