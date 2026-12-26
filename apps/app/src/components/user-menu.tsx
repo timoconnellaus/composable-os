@@ -92,12 +92,11 @@ export function UserMenu({
           variant="ghost"
           className={named ? "gap-2 px-2" : "px-1 phone:h-11 phone:px-2"}
           data-testid="user-menu"
-          {...(named ? {} : { "aria-label": principal.name })}
         >
-          <Avatar className="size-7">
+          <Avatar className="size-7" aria-hidden={named ? undefined : true}>
             <AvatarFallback>{initials(principal.name)}</AvatarFallback>
           </Avatar>
-          {named && <span className="hidden text-sm @lg:inline">{principal.name}</span>}
+          <span className={named ? "hidden text-sm @lg:inline" : "sr-only"}>{principal.name}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">

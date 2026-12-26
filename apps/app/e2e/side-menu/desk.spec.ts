@@ -1,0 +1,224 @@
+// The one side menu on a computer, switched on (ADR 2700, U25, U29): one journey for each role, and
+// the keyboard's. The server is the fixture product's; what each role's menu holds is proven at the
+// host (packages/core/test/side-menu.test.ts), and with the switch off every other spec draws the
+// slices.
+import { expect, test } from "@playwright/test";
+import {
+  createPerson,
+  open,
+  staffAccount,
+  unique,
+  waitForScreen,
+  watchRefusals,
+} from "../helpers.ts";
+import { byName } from "../names.ts";
+import { expectReadable, mine, words } from "./frame.ts";
+
+test("an owner moves round by one menu that stays put", async ({ page }) => {
+  await open(page, "/");
+  const { side } = await mine(page);
+  const menu = byName(page, "part:side-menu");
+  const areas = menu.locator('[data-cos^="part:side-area-"]');
+  await expect(areas).toHaveCount(side.areas.length);
+  expect(await words(areas)).toEqual(side.areas.map((a) => expect.stringContaining(a.label)));
+  await expect(page.getByTestId("slice-links")).toHaveCount(0);
+
+  // An arrow shows an area's pages and goes nowhere, and hides them again.
+  const arrow = menu.getByRole("button", { name: "Show what is in Money" });
+  await expect(arrow).toHaveAttribute("aria-expanded", "false");
+  await arrow.click();
+  await expect(arrow).toHaveAttribute("aria-expanded", "true");
+  await expect(byName(menu, "part:side-page-payments")).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await arrow.click();
+  await expect(byName(menu, "part:side-page-payments")).toHaveCount(0);
+
+  // The area opens its first page, with its pages under it and no arrow; the areas have not moved.
+  await byName(menu, "part:side-area-customers").click();
+  await expect(page).toHaveURL(/\/people/);
+  const everyone = byName(menu, "part:side-page-everyone");
+  await expect(everyone).toHaveAttribute("aria-current", "page");
+  await expect(menu.getByRole("button", { name: "Show what is in Customers" })).toHaveCount(0);
+  await expect(areas).toHaveCount(side.areas.length);
+
+  // A page of several things has them as tabs, and one entry in the menu.
+  await byName(menu, "part:side-page-memberships").click();
+  await expect(byName(menu, "part:side-page-memberships")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("place-tabs").getByRole("tab", { name: "Plans" })).toBeVisible();
+  await page.getByTestId("place-tabs").getByRole("tab", { name: "Plans" }).click();
+  await expect(byName(menu, "part:side-page-memberships")).toHaveAttribute("aria-current", "page");
+});
+
+test("the settings of an area are one press away, and one press back", async ({ page }) => {
+  await open(page, "/people");
+  const menu = byName(page, "part:side-menu");
+  await byName(page, "part:area-settings").click();
+  await expect(menu).toHaveAccessibleName("Settings");
+  await expect(menu.getByRole("link", { name: "Members", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(byName(menu, "part:side-areas")).toHaveCount(0);
+  await expectReadable(page, '[data-cos="part:side-menu"]');
+  await menu.getByRole("link", { name: "Business details" }).click();
+  await expect(page).toHaveURL(/\/settings\/general/);
+  await menu.getByRole("link", { name: "Back to work" }).click();
+  await expect(menu).toHaveAccessibleName("Main");
+  await expect(byName(menu, "part:side-areas")).toBeVisible();
+});
+
+test("a record's way back names the page it was opened from", async ({ page }) => {
+  const given = unique("Wren");
+  const id = await createPerson(page, { given });
+  await open(page, "/people");
+  await page.getByRole("link", { name: given }).first().click();
+  await expect(page).toHaveURL(new RegExp(id));
+  const back = page.getByTestId("record-page").getByRole("link", { name: "Everyone" });
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(/\/people\/?(\?.*)?$/);
+});
+
+test("search and Add are worked from the keyboard, and the menu read aloud", async ({ page }) => {
+  await open(page, "/");
+  const given = unique("Wren");
+  await createPerson(page, { given });
+  await open(page, "/");
+  const menu = byName(page, "part:side-menu");
+  await expect(byName(menu, "part:side-areas")).toBeVisible();
+  await expectReadable(page, '[data-cos="part:app-header"]');
+  await expectReadable(page, '[data-cos="part:side-menu"]');
+
+  // From an area to its arrow by Tab, and the arrow by Enter; the focus stays on it.
+  await byName(menu, "part:side-area-money").focus();
+  await page.keyboard.press("Tab");
+  const arrow = byName(menu, "part:side-toggle-money");
+  await expect(arrow).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(arrow).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Tab");
+  await expect(byName(menu, "part:side-page-overdue")).toBeFocused();
+
+  const search = page.getByRole("dialog", { name: "Search" });
+  const results = byName(search, "part:side-search-result");
+  const find = async (query: string) => {
+    await expect(async () => {
+      if (!(await search.isVisible())) await page.keyboard.press("ControlOrMeta+k");
+      await expect(search).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+    await search.getByRole("combobox").fill(query);
+  };
+  // An old name finds the page under its new one, and says where it lives.
+  await find("owes money");
+  await expect(results.first()).toContainText("Overdue");
+  await expect(results.first()).toContainText("Money");
+  await expectReadable(page, '[role="dialog"]');
+  await page.keyboard.press("Enter");
+  await expect(search).toHaveCount(0);
+  await expect(byName(menu, "part:side-page-overdue")).toHaveAttribute("aria-current", "page");
+  // A setting, and a person.
+  await find("holiday");
+  await expect(results.first()).toContainText("Opening hours");
+  await search.getByRole("combobox").fill(given);
+  await expect(results.first()).toContainText(given);
+  await page.keyboard.press("Escape");
+  await expect(search).toHaveCount(0);
+
+  await byName(page, "part:side-add").focus();
+  await page.keyboard.press("Enter");
+  await expect(byName(page, "part:side-add-customer")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "New person" })).toBeVisible();
+});
+
+test("the front desk has its own menu, and finds the rest it may open by search", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const desk = await staffAccount(browser, page, baseURL ?? "", unique("Desk "));
+  try {
+    await open(desk.page, "/");
+    const { side } = await mine(desk.page);
+    const menu = byName(desk.page, "part:side-menu");
+    const areas = menu.locator('[data-cos^="part:side-area-"]');
+    await expect(areas).toHaveCount(side.areas.length);
+    await expect(byName(menu, "part:side-area-money")).toHaveCount(0);
+    for (const area of side.areas) {
+      for (const { key, label } of area.pages) {
+        await byName(menu, `part:side-area-${area.key}`).click();
+        if (area.pages.length > 1) await byName(menu, `part:side-page-${key}`).click();
+        const name = area.pages.length > 1 ? `part:side-page-${key}` : `part:side-area-${area.key}`;
+        await expect(byName(menu, name as `part:${string}`), label).toHaveAttribute(
+          "aria-current",
+          "page",
+        );
+      }
+    }
+    // Organisations is not in its menu, and it may open it.
+    await byName(desk.page, "part:open-palette").click();
+    const search = desk.page.getByRole("dialog", { name: "Search" });
+    await search.getByRole("combobox").fill("organisations");
+    await expect(byName(search, "part:side-search-result").first()).toContainText("Organisations");
+    await desk.page.keyboard.press("Enter");
+    await expect(desk.page).toHaveURL(/\/organisations/);
+  } finally {
+    await desk.context.close();
+  }
+});
+
+test("a coach sees only a coach's pages, by the menu, by search and by Add", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const coach = await staffAccount(browser, page, baseURL ?? "", unique("Coach "), {
+    packRole: "bookings.staffmember",
+  });
+  try {
+    const watch = watchRefusals(coach.page);
+    await open(coach.page, "/");
+    const { side, places } = await mine(coach.page);
+    const menu = byName(coach.page, "part:side-menu");
+    await expect(menu.locator('[data-cos^="part:side-area-"]')).toHaveCount(side.areas.length);
+    await expect(byName(menu, "part:side-settings")).toHaveCount(0);
+
+    // Every link of the frame is a page the role's places hold; each opens, and is refused nothing.
+    const allowed = new Set(
+      places.flatMap((p) => p.tabs.flatMap((t) => t.parts.map((part) => part.route.split("?")[0]))),
+    );
+    for (const area of side.areas) {
+      const link = byName(menu, `part:side-area-${area.key}`);
+      await link.click();
+      for (const { key } of area.pages.length > 1 ? area.pages : []) {
+        const entry = byName(menu, `part:side-page-${key}`);
+        await entry.click();
+        await expect(entry).toHaveAttribute("aria-current", "page");
+        if (/\/s\//.test(coach.page.url())) await waitForScreen(coach.page);
+      }
+    }
+    const hrefs = await coach.page
+      .locator('[data-cos="part:side-menu"] a')
+      .evaluateAll((links) => links.map((a) => new URL((a as HTMLAnchorElement).href).pathname));
+    expect(hrefs.filter((href) => !allowed.has(href))).toEqual([]);
+
+    // Search finds a coach's pages, and none of an owner's; it asks the host for no records.
+    await byName(coach.page, "part:open-palette").click();
+    const search = coach.page.getByRole("dialog", { name: "Search" });
+    await search.getByRole("combobox").fill("timetable");
+    await expect(byName(search, "part:side-search-result").first()).toContainText("Timetable");
+    for (const owners of ["overdue", "users", "organisations", "settings"]) {
+      await search.getByRole("combobox").fill(owners);
+      await expect(search.getByText("No page by that name.")).toBeVisible();
+    }
+    await coach.page.keyboard.press("Escape");
+
+    await byName(coach.page, "part:side-add").click();
+    const adds = coach.page.locator('[data-cos^="part:side-add-"]');
+    expect(await words(adds)).toEqual(side.add.map((a) => a.label));
+    await watch.settled();
+    expect(watch.refused).toEqual([]);
+  } finally {
+    await coach.context.close();
+  }
+});
