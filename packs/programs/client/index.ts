@@ -120,6 +120,7 @@ import {
   outOfReach,
   ownView,
 } from "./own.ts";
+import { RESULTS_HOOKS_CALL, type ResultsOperations, resultsHooks, withKilos } from "./results.ts";
 
 /** A date as every screen words it: `3 Dec 2026` (issue #577). */
 export { formatDay } from "@composable-os/client";
@@ -148,6 +149,7 @@ export * from "./library.ts";
 export * from "./logging.ts";
 export * from "./online.ts";
 export * from "./own.ts";
+export * from "./results.ts";
 export * from "./sheet.ts";
 export type {
   Block,
@@ -195,140 +197,144 @@ export interface VersionSummary {
 }
 
 /** The operations this entry calls, as the generated client types them. */
-export type ProgramsOperations = OwnOperations & {
-  "x.programs.assign": { kind: "mutation" } & Io<typeof assign>;
-  "x.programs.today": { kind: "query" } & Io<typeof today>;
-  "x.programs.sessionGet": { kind: "query" } & Io<typeof sessionGet>;
-  "x.programs.classToday": { kind: "query" } & Io<typeof classToday>;
-  "x.programs.logAdd": { kind: "mutation" } & Io<typeof logAdd>;
-  "x.programs.logUpdate": { kind: "mutation" } & Io<typeof logUpdate>;
-  "x.programs.logRemove": { kind: "mutation" } & Io<typeof logRemove>;
-  "x.programs.sessionComplete": { kind: "mutation" } & Io<typeof sessionComplete>;
-  "x.programs.history": { kind: "query" } & Io<typeof history>;
-  "x.programs.progress": { kind: "query" } & Io<typeof progress>;
-  "x.programs.standing": { kind: "query" } & Io<typeof standing>;
-  "x.programs.levelCounts": { kind: "query" } & Io<typeof levelCounts>;
-  "x.programs.bankUsage": { kind: "query" } & Io<typeof bankUsage>;
-  "x.programs.draft": { kind: "mutation" } & Io<typeof draft>;
-  "x.programs.classQueue": { kind: "query" } & Io<typeof classQueue>;
-  "x.programs.phaseList": { kind: "query" } & Io<typeof phaseList>;
-  "x.programs.phaseDelete": { kind: "mutation" } & Io<typeof phaseDelete>;
-  "x.programs.exercisesUpsert": { kind: "mutation" } & Io<typeof exercisesUpsert>;
-  "x.programs.progressionWrite": { kind: "mutation" } & Io<typeof progressionWrite>;
-  "x.programs.librarySave": { kind: "mutation" } & Io<typeof librarySave>;
-  "x.programs.libraryFind": { kind: "query" } & Io<typeof libraryFind>;
-  "x.programs.classNext": { kind: "mutation" } & Io<typeof classNext>;
-  "x.programs.classRefresh": { kind: "mutation" } & Io<typeof classRefresh>;
-  "x.programs.classUnqueue": { kind: "mutation" } & Io<typeof classUnqueue>;
-  "x.programs.clients": { kind: "query" } & Io<typeof clients>;
-  "x.programs.clientDid": { kind: "query" } & Io<typeof clientDid>;
-  "x.programs.clientProgram": { kind: "mutation" } & Io<typeof clientProgram>;
-  "x.programs.clientRefresh": { kind: "mutation" } & Io<typeof clientRefresh>;
-  "x.programs.clientUndo": { kind: "mutation" } & Io<typeof clientUndo>;
-  "x.programs.onlineList": { kind: "query" } & Io<typeof onlineList>;
-  "x.programs.onlineStartWaiting": { kind: "mutation" } & Io<typeof onlineStartWaiting>;
-  "x.programs.keyDateSet": { kind: "mutation" } & Io<typeof keyDateSet>;
-  "x.programs.startsMine": { kind: "query" } & Io<typeof startsMine>;
-  /** A person put on file: a new client who is not on file yet. */
-  "person.create": {
-    kind: "mutation";
-    input: { givenName: string; familyName?: string | null };
-    output: { id: string; displayName: string | null };
-  };
-  /**
-   * A new person and the client record that names them, made together (ADR 0507). Refused with a
-   * conflict when they may be on file already (`details.rule`: `person_exists`,
-   * `possible_duplicates`, with `details.people`), unless `allowDuplicates`.
-   */
-  "person.createWith": {
-    kind: "mutation";
-    input: {
-      person: { givenName: string; familyName?: string };
-      object: string;
-      field: string;
-      values: Record<string, unknown>;
-      allowDuplicates?: boolean;
+export type ProgramsOperations = OwnOperations &
+  ResultsOperations & {
+    "x.programs.assign": { kind: "mutation" } & Io<typeof assign>;
+    "x.programs.today": { kind: "query" } & Io<typeof today>;
+    "x.programs.sessionGet": { kind: "query" } & Io<typeof sessionGet>;
+    "x.programs.classToday": { kind: "query" } & Io<typeof classToday>;
+    "x.programs.logAdd": { kind: "mutation" } & Io<typeof logAdd>;
+    "x.programs.logUpdate": { kind: "mutation" } & Io<typeof logUpdate>;
+    "x.programs.logRemove": { kind: "mutation" } & Io<typeof logRemove>;
+    "x.programs.sessionComplete": { kind: "mutation" } & Io<typeof sessionComplete>;
+    "x.programs.history": { kind: "query" } & Io<typeof history>;
+    "x.programs.progress": { kind: "query" } & Io<typeof progress>;
+    "x.programs.standing": { kind: "query" } & Io<typeof standing>;
+    "x.programs.levelCounts": { kind: "query" } & Io<typeof levelCounts>;
+    "x.programs.bankUsage": { kind: "query" } & Io<typeof bankUsage>;
+    "x.programs.draft": { kind: "mutation" } & Io<typeof draft>;
+    "x.programs.classQueue": { kind: "query" } & Io<typeof classQueue>;
+    "x.programs.phaseList": { kind: "query" } & Io<typeof phaseList>;
+    "x.programs.phaseDelete": { kind: "mutation" } & Io<typeof phaseDelete>;
+    "x.programs.exercisesUpsert": { kind: "mutation" } & Io<typeof exercisesUpsert>;
+    "x.programs.progressionWrite": { kind: "mutation" } & Io<typeof progressionWrite>;
+    "x.programs.librarySave": { kind: "mutation" } & Io<typeof librarySave>;
+    "x.programs.libraryFind": { kind: "query" } & Io<typeof libraryFind>;
+    "x.programs.classNext": { kind: "mutation" } & Io<typeof classNext>;
+    "x.programs.classRefresh": { kind: "mutation" } & Io<typeof classRefresh>;
+    "x.programs.classUnqueue": { kind: "mutation" } & Io<typeof classUnqueue>;
+    "x.programs.clients": { kind: "query" } & Io<typeof clients>;
+    "x.programs.clientDid": { kind: "query" } & Io<typeof clientDid>;
+    "x.programs.clientProgram": { kind: "mutation" } & Io<typeof clientProgram>;
+    "x.programs.clientRefresh": { kind: "mutation" } & Io<typeof clientRefresh>;
+    "x.programs.clientUndo": { kind: "mutation" } & Io<typeof clientUndo>;
+    "x.programs.onlineList": { kind: "query" } & Io<typeof onlineList>;
+    "x.programs.onlineStartWaiting": { kind: "mutation" } & Io<typeof onlineStartWaiting>;
+    "x.programs.keyDateSet": { kind: "mutation" } & Io<typeof keyDateSet>;
+    "x.programs.startsMine": { kind: "query" } & Io<typeof startsMine>;
+    /** A person put on file: a new client who is not on file yet. */
+    "person.create": {
+      kind: "mutation";
+      input: { givenName: string; familyName?: string | null };
+      output: { id: string; displayName: string | null };
     };
-    output: { personId: string; id: string };
+    /**
+     * A new person and the client record that names them, made together (ADR 0507). Refused with a
+     * conflict when they may be on file already (`details.rule`: `person_exists`,
+     * `possible_duplicates`, with `details.people`), unless `allowDuplicates`.
+     */
+    "person.createWith": {
+      kind: "mutation";
+      input: {
+        person: { givenName: string; familyName?: string };
+        object: string;
+        field: string;
+        values: Record<string, unknown>;
+        allowDuplicates?: boolean;
+      };
+      output: { personId: string; id: string };
+    };
+    "record.get": { kind: "query"; input: { object: string; id: string }; output: RecordOut };
+    "record.list": { kind: "query"; input: ListInput; output: Page };
+    /** A customer's read of what they may see (the class types, ADR 0447). */
+    "my.list": { kind: "query"; input: ListInput; output: Page };
+    "record.create": {
+      kind: "mutation";
+      input: { object: string; values: Record<string, unknown> };
+      output: RecordOut;
+    };
+    "record.update": {
+      kind: "mutation";
+      input: { object: string; id: string; values: Record<string, unknown> };
+      output: RecordOut;
+    };
+    /** Moves a record to Trash, where it can be restored from for 30 days. */
+    "record.delete": {
+      kind: "mutation";
+      input: { object: string; id: string };
+      output: { id: string; restorableUntil: string };
+    };
+    /** Brings a record back from Trash. */
+    "record.restore": {
+      kind: "mutation";
+      input: { object: string; id: string };
+      output: RecordOut;
+    };
+    "record.versions": {
+      kind: "query";
+      input: { object: string; id: string; limit?: number };
+      output: { items: VersionSummary[] };
+    };
+    /** One published version's content (the current one when no number is given). */
+    "record.version": {
+      kind: "query";
+      input: { object: string; id: string; version?: number };
+      output: VersionSummary & { values: Record<string, unknown> };
+    };
+    "record.publish": {
+      kind: "mutation";
+      input: { object: string; id: string; note?: string };
+      output: VersionSummary;
+    };
+    /** A published record taken down: a course no longer sold (stage 101). */
+    "record.unpublish": {
+      kind: "mutation";
+      input: { object: string; id: string };
+      output: unknown;
+    };
+    /** The media library's pictures, to choose a sales page's banner from. */
+    "media.list": {
+      kind: "query";
+      input: { filter?: unknown; limit?: number };
+      output: {
+        items: { id: string; values: Record<string, unknown> }[];
+        nextCursor: string | null;
+      };
+    };
+    "record.restoreVersion": {
+      kind: "mutation";
+      input: { object: string; id: string; version: number };
+      output: { record: RecordOut; skipped: string[] };
+    };
+    /** People on file by name or email (stage 79 step 12): staff, and a coach through the role. */
+    "person.find": {
+      kind: "query";
+      input: { query: string };
+      output: { items: { id: string; name: string | null; email: string | null }[] };
+    };
+    /** What the signed-in person may do (ADR 1001): which tools, and which records they may change. */
+    "access.mine": {
+      kind: "query";
+      input: { operations?: string[]; records?: { object: string; ids?: string[] }[] };
+      output: { operations: string[]; ai: boolean; records: RecordAccess[] };
+    };
+    /** The organisation's time zone alone: the zone the gym's day is read in, for every caller. */
+    "settings.timezone": {
+      kind: "query";
+      input: Record<string, never>;
+      output: { timezone: string; chosen: boolean };
+    };
   };
-  "record.get": { kind: "query"; input: { object: string; id: string }; output: RecordOut };
-  "record.list": { kind: "query"; input: ListInput; output: Page };
-  /** A customer's read of what they may see (the class types, ADR 0447). */
-  "my.list": { kind: "query"; input: ListInput; output: Page };
-  "record.create": {
-    kind: "mutation";
-    input: { object: string; values: Record<string, unknown> };
-    output: RecordOut;
-  };
-  "record.update": {
-    kind: "mutation";
-    input: { object: string; id: string; values: Record<string, unknown> };
-    output: RecordOut;
-  };
-  /** Moves a record to Trash, where it can be restored from for 30 days. */
-  "record.delete": {
-    kind: "mutation";
-    input: { object: string; id: string };
-    output: { id: string; restorableUntil: string };
-  };
-  /** Brings a record back from Trash. */
-  "record.restore": {
-    kind: "mutation";
-    input: { object: string; id: string };
-    output: RecordOut;
-  };
-  "record.versions": {
-    kind: "query";
-    input: { object: string; id: string; limit?: number };
-    output: { items: VersionSummary[] };
-  };
-  /** One published version's content (the current one when no number is given). */
-  "record.version": {
-    kind: "query";
-    input: { object: string; id: string; version?: number };
-    output: VersionSummary & { values: Record<string, unknown> };
-  };
-  "record.publish": {
-    kind: "mutation";
-    input: { object: string; id: string; note?: string };
-    output: VersionSummary;
-  };
-  /** A published record taken down: a course no longer sold (stage 101). */
-  "record.unpublish": {
-    kind: "mutation";
-    input: { object: string; id: string };
-    output: unknown;
-  };
-  /** The media library's pictures, to choose a sales page's banner from. */
-  "media.list": {
-    kind: "query";
-    input: { filter?: unknown; limit?: number };
-    output: { items: { id: string; values: Record<string, unknown> }[]; nextCursor: string | null };
-  };
-  "record.restoreVersion": {
-    kind: "mutation";
-    input: { object: string; id: string; version: number };
-    output: { record: RecordOut; skipped: string[] };
-  };
-  /** People on file by name or email (stage 79 step 12): staff, and a coach through the role. */
-  "person.find": {
-    kind: "query";
-    input: { query: string };
-    output: { items: { id: string; name: string | null; email: string | null }[] };
-  };
-  /** What the signed-in person may do (ADR 1001): which tools, and which records they may change. */
-  "access.mine": {
-    kind: "query";
-    input: { operations?: string[]; records?: { object: string; ids?: string[] }[] };
-    output: { operations: string[]; ai: boolean; records: RecordAccess[] };
-  };
-  /** The organisation's time zone alone: the zone the gym's day is read in, for every caller. */
-  "settings.timezone": {
-    kind: "query";
-    input: Record<string, never>;
-    output: { timezone: string; chosen: boolean };
-  };
-};
 
 /** What the host says the signed-in person may do with an object's records (`access.mine`). */
 export type RecordAccess = {
@@ -484,8 +490,10 @@ export function describeSet(set: SetTarget): string {
   else if (set.kind === "distance") parts.push(`${set.metres} m`);
   else if (set.kind === "max") parts.push(set.of === "time" ? "max time" : "max reps");
   else parts.push(set.holds ? `${set.holds} × ${set.seconds} s hold` : `${set.seconds} s hold`);
-  if (set.load) parts[0] = `${parts[0]} @ ${set.load} kg`;
-  else if (set.percent) parts[0] = `${parts[0]} @ ${set.percent}%`;
+  if (set.load) {
+    // The weight a percentage came to, and the percentage it is of.
+    parts[0] = `${parts[0]} @ ${set.load} kg${set.percent ? ` (${set.percent}%)` : ""}`;
+  } else if (set.percent) parts[0] = `${parts[0]} @ ${set.percent}%`;
   if (set.kind === "reps" && set.tempo) parts.push(set.tempo);
   if (set.rest) parts.push(`rest ${set.rest} s`);
   return parts.join(", ");
@@ -1797,6 +1805,8 @@ export const PROGRAMS_HOOKS_CALL = {
     "x.programs.workoutDelete",
     "x.programs.goalSet",
   ],
+  // Tests, whole-workout results, body scans and goals (stage 172).
+  ...RESULTS_HOOKS_CALL,
   useCoursesOffering: ["record.list"],
   // An online program's sales page (stage 101): the course that sells it, written from the program.
   useSalesPage: ["record.get", "record.list"],
@@ -1844,13 +1854,28 @@ function allProgramsHooks(
       throw new Error("Logging sets needs the app's useEffect: pass it to createProgramsHooks");
     }
   };
+  /** A session read, with its percentages in the person's kilos (`withKilos`). */
+  const sessionQuery = (input: In<"x.programs.sessionGet">) => {
+    const call = api.query("x.programs.sessionGet", input);
+    return {
+      ...call,
+      queryFn: async () => {
+        const found = await call.queryFn();
+        const plan = found.session.plan as unknown as Session | null;
+        const kilos = withKilos(plan, found.exercises) as unknown as typeof found.session.plan;
+        return { ...found, session: { ...found.session, plan: kilos } };
+      },
+    };
+  };
   return {
+    // The same client, seen as one of those operations alone.
+    ...resultsHooks(react, api as unknown as PackClient<ResultsOperations>, holds),
     // A member's (or, for staff, a named client's) training.
     useToday(input: In<"x.programs.today"> = {}) {
       return useQuery(api.query("x.programs.today", input));
     },
     useSession(input: In<"x.programs.sessionGet">) {
-      return useQuery(api.query("x.programs.sessionGet", input));
+      return useQuery(sessionQuery(input));
     },
     useClassToday(input: In<"x.programs.classToday">) {
       return useQuery(api.query("x.programs.classToday", input));
@@ -1875,7 +1900,7 @@ function allProgramsHooks(
      * sends what waits (the app going to the background, finishing). A coach names the client.
      */
     useSessionLog(input: In<"x.programs.sessionGet">) {
-      const detail = useQuery(api.query("x.programs.sessionGet", input));
+      const detail = useQuery(sessionQuery(input));
       const log = logs.of(input.sessionId, input.personId);
       needsEffect();
       // Re-rendered on every change of the log, whoever made it.

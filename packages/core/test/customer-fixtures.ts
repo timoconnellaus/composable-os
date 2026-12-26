@@ -75,6 +75,8 @@ export const LOG = `${SHOP}.log`;
  * them now. Only its customer makes one.
  */
 export const WORKOUT = `${SHOP}.workout`;
+/** Stage 172 (ADR 2320): a customer's scan, which the staff who look after them may add too. */
+export const SCAN = `${SHOP}.scan`;
 /**
  * Stage 28 (ADR 0442): a post, publishable, that the public reads by its slug: only its published
  * version, only the declared fields. Its working copy, a draft and an unpublished one are hidden.
@@ -445,6 +447,25 @@ export async function installShop(): Promise<void> {
             private: { field: "source", in: ["own"] },
           },
         },
+        scan: {
+          label: "Scan",
+          plural: "Scans",
+          titleField: "label",
+          fields: {
+            label: { type: "text", label: "Label", required: true },
+            person: { type: "relation", label: "Person", to: "person", required: true },
+            weight: { type: "number", label: "Weight" },
+          },
+          customer: {
+            field: "person",
+            read: ["label", "weight"],
+            write: ["label", "weight"],
+            delete: "private",
+            private: true,
+            teamWrites: true,
+            adults: true,
+          },
+        },
         log: {
           label: "Logged set",
           plural: "Logged sets",
@@ -804,15 +825,22 @@ async function givePrograms(
   });
   // Theirs alone to make, so it is made as they make it (stage 143).
   const workout = { label: `Workout-${tag}`, minutes: secretNumber(), source: "own" };
-  const made = await invoker.invokeByName(
-    "fixture.myCreate",
-    { object: WORKOUT, values: workout },
-    outside(customer.principal),
-  );
-  const { id } = made as { id: string };
-  customer.records[WORKOUT] = [id];
-  customer.values[WORKOUT] = workout;
-  customer.secrets.push(id, workout.label, String(workout.minutes));
+  const scan = { label: `Scan-${tag}`, weight: secretNumber() };
+  for (const [object, values] of [
+    [WORKOUT, workout],
+    [SCAN, scan],
+  ] as const) {
+    const made = await invoker.invokeByName(
+      "fixture.myCreate",
+      { object, values },
+      outside(customer.principal),
+    );
+    const { id } = made as { id: string };
+    customer.records[object] = [id];
+    customer.values[object] = values;
+    customer.secrets.push(id, values.label);
+  }
+  customer.secrets.push(String(workout.minutes), String(scan.weight));
   customer.secrets.push(
     `Assignment-${tag}`,
     `Goal-${tag}`,

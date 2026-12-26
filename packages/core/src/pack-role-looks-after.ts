@@ -25,9 +25,11 @@ import {
   PACK_ROLE_CORE_READS,
   PACK_ROLE_OWN,
   PACK_ROLE_PEOPLE,
+  PACK_ROLE_PRIVATE_FILES,
   PACK_ROLE_STAFF_READS,
   PACK_ROLE_TEXTS,
   PACK_ROLE_TODAY,
+  PACK_ROLE_TOOL_READS,
   PACK_ROLE_UPLOADS,
 } from "./pack-roles.ts";
 import { staffPrincipal } from "./principals.ts";
@@ -54,6 +56,7 @@ const CHECKED: ReadonlySet<string> = new Set([
  */
 const LIMIT_PASSES: ReadonlySet<string> = new Set([
   ...PACK_ROLE_CORE_READS,
+  ...PACK_ROLE_TOOL_READS,
   ...PACK_ROLE_OWN,
   ...PACK_ROLE_TODAY,
   // Anyone's basics (stage 79): `person.basics` holds the limit itself, showing notes only for
@@ -115,6 +118,21 @@ export async function looksAfterPerson(
   return rows.length > 0;
 }
 
+/** Whose each private file on a record is; null for any other file, or none. */
+async function privateFileOwners(
+  db: Kysely<CoreDatabase>,
+  ids: readonly string[],
+): Promise<(string | null)[]> {
+  const rows = await db
+    .selectFrom("core_member_file")
+    .select(["id", "person_id"])
+    .where("id", "in", [...ids])
+    .where("use", "=", "private")
+    .where("attached_at", "is not", null)
+    .execute();
+  return ids.map((id) => rows.find((row) => row.id === id)?.person_id ?? null);
+}
+
 /** Whether the stored record `id` of the limited object is about one of the account's People. */
 async function reachable(
   db: Kysely<CoreDatabase>,
@@ -164,6 +182,24 @@ export async function holdRoleLooksAfter(
     const id = (input as { id?: unknown } | null)?.id;
     if (await looksAfterPerson(db, limit, id)) return;
     throw new NotFoundError("person", String(id ?? ""));
+  }
+  // A private file (ADR 2320): sent for, or already belonging to, a Person it looks after. Nothing
+  // shared, no profile picture and no file waiting for its record.
+  if (PACK_ROLE_PRIVATE_FILES.includes(operation)) {
+    const asked = (input ?? {}) as { use?: unknown; person?: unknown; id?: unknown; ids?: unknown };
+    const ids = [asked.id, ...(Array.isArray(asked.ids) ? asked.ids : [])].filter(
+      (id): id is string => typeof id === "string",
+    );
+    const people =
+      asked.use === "private"
+        ? [asked.person]
+        : ids.length
+          ? await privateFileOwners(db, ids)
+          : [null];
+    for (const person of people) {
+      if (!(await looksAfterPerson(db, limit, person))) throw new NotFoundError("photo", "");
+    }
+    return;
   }
   // A record's versions, publishing and restoring one (a role writing records, ADR 1001) name it
   // by `object` and `id`: on an object the limit is not about, they read or change no one's.

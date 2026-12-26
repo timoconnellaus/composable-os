@@ -125,6 +125,12 @@ const FIELDS: Record<Measure, readonly OwnField[]> = {
 /** The numbers a set of an exercise has, in the order they are drawn. */
 export const ownFields = (measure: Measure): readonly OwnField[] => FIELDS[measure];
 
+/** A new record's key, made once on the device: the host makes one record from it. */
+export function newKey(now = Date.now()): string {
+  const some = () => Math.random().toString(36).slice(2, 10);
+  return `w${now.toString(36)}${some()}${some()}`;
+}
+
 /** Seconds as a clock: "0:45", "12:05", "1:02:00". */
 export function clockOf(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds));
@@ -526,12 +532,7 @@ export function createOwnStore(options: {
   const storage = options.kept?.storage ?? memory();
   const base = options.kept?.key ?? "own";
   const now = options.now ?? Date.now;
-  const makeKey =
-    options.makeKey ??
-    (() =>
-      `w${now().toString(36)}${Math.random().toString(36).slice(2, 10)}${Math.random()
-        .toString(36)
-        .slice(2, 10)}`);
+  const makeKey = options.makeKey ?? (() => newKey(now()));
   let send = options.send;
   const listeners = new Set<() => void>();
   let state: OwnState = {

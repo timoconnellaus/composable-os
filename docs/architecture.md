@@ -2888,7 +2888,10 @@ the seam reads. So lists, search, dashboards, exports, automations and jobs neve
 customer reads them, and a staff account that looks after that customer now, by the `team` of a live
 record of the same pack, asked at every read (`looks-after.ts`); an admin has no other way in, and only a person reads them,
 never an assistant or MCP client working for that account (`StaffPrincipal.person`).
-Only their customer writes them, through the pack's tools. The audit log keeps their changes with no
+Only their customer writes them, through the pack's tools; with `teamWrites`
+([ADR 2320](adr/2320-a-private-record-their-coach-may-write.md)) the staff who look after them do too, never
+held for approval, and with `adults` none is made for a child. A private file on an object whose every
+record is private is opened by the record's readers alone and deleted with it. The audit log keeps their changes with no
 values and shows them to no staff. Erasing the person deletes them. Merging two people moves them;
 where a uniqueness rule allows one, the survivor's stays (`records/relations.ts`).
 
@@ -3513,6 +3516,13 @@ outbox) and one call saves it, `ownSave`, which makes the session and its sets m
 twice or late changes nothing. `ownTraining`, `ownBank`, `ownDelete`, `workoutSave`, `workoutDelete`
 and `goalSet` are the rest. A tool the member calls reads the pack's settings with
 `extensionSettings.mine` ([ADR 2031](adr/2031-a-packs-settings-in-a-customers-call.md)).
+
+**Tests, results, body scans and goals** (stage 172, `packs/programs/results.ts` and
+`results-tools.ts`; ADRs [2321](adr/2321-body-scans.md) and [2322](adr/2322-tests-results-and-goals.md)).
+A result is an ordinary record, one number for a test's day or a session's whole workout, found
+again by the work in it. A scan (`programs.scan`) and a goal (`programs.target`) are private records
+the coach may write. Whether a goal is reached, a best and the kilos of a percentage are worked out when
+read, by one function for the member and the coach.
 
 **Bookings** (`packs/bookings`, stage 31a, step 3 the spine, steps 4 and 5 spending and the
 waitlist; [ADRs 0504](adr/0504-the-bookings-pack.md) and [0520](adr/0520-a-waitlist-on-a-claimant.md)):

@@ -528,6 +528,7 @@
 - [ui-kbd](https://docs.composableos.dev/reference/blocks/ui-kbd/)
 - [ui-label](https://docs.composableos.dev/reference/blocks/ui-label/)
 - [ui-let-past](https://docs.composableos.dev/reference/blocks/ui-let-past/): \"Book anyway\" (stage 144, ADR 2041; agreed mock-up: .kim/mockups/gym/ages/gym.html, \"Book someone in\"): the host said no to someone, and a person on the staff may let them past it.
+- [ui-line-chart](https://docs.composableos.dev/reference/blocks/ui-line-chart/): A line over time with each point's value above it (the gym's \"heaviest set, week by week\"), the marks its key draws, and two charts side by side.
 - [ui-message-writer](https://docs.composableos.dev/reference/blocks/ui-message-writer/)
 - [ui-messages](https://docs.composableos.dev/reference/blocks/ui-messages/): A text message as it was sent or received, and a message drafted for someone, with who it goes to and what is attached.
 - [ui-option-card](https://docs.composableos.dev/reference/blocks/ui-option-card/): A choice drawn as a card with a title and a line about it, for one choice of several (a radio button) or any number (a tick box).

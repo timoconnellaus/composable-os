@@ -2,9 +2,31 @@
   "name": "programs-native-progress",
   "pack": "programs",
   "skin": "native",
-  "operations": ["x.programs.progress", "x.programs.history", "settings.timezone"],
-  "files": ["progress-screen.tsx", "exercise-progress-view.tsx", "progress-view.tsx", "LICENSE"],
-  "dependsOn": ["native-base"],
+  "operations": [
+    "x.programs.progress",
+    "x.programs.history",
+    "x.programs.tests",
+    "x.programs.resultSave",
+    "x.programs.resultRemove",
+    "x.programs.scans",
+    "x.programs.scanAdd",
+    "x.programs.scanRemove",
+    "x.programs.targets",
+    "x.programs.targetSave",
+    "x.programs.targetRemove",
+    "settings.timezone"
+  ],
+  "files": [
+    "progress-screen.tsx",
+    "progress-frame.tsx",
+    "progress-view.tsx",
+    "exercise-progress-view.tsx",
+    "tests-tab.tsx",
+    "scans-tab.tsx",
+    "goals-tab.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": ["native-base", "native-photos", "programs-native-own", "programs-native-parts"],
   "packages": {
     "@composable-os/pack-programs": "*"
   }

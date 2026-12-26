@@ -27,6 +27,7 @@ import {
   forPacks,
   OWNER_CLIENT_OPERATIONS,
   ownerClientOperations,
+  PACK_ROLE_PRIVATE_FILES,
   type PackRolesFile,
   packRoleReaches,
   withPacks,
@@ -75,6 +76,15 @@ const computedRoles: PackRolesFile = {
           // The records it makes or changes itself (ADR 1001): the record writes.
           ...(role.writes ? { writes: role.writes } : {}),
         };
+        // The private files of the People it looks after (ADR 2320): the host asks the installed
+        // objects (`opensPrivateFiles`), and here none is installed, so the manifest's are read.
+        const files = Object.keys(role.looksAfter ?? {}).some((name) => {
+          const object = manifest.objects?.[name.slice(manifest.id.length + 1)];
+          return (
+            object?.customer?.private === true &&
+            Object.values(object.fields).some((f) => f.type === "file" && f.members === "private")
+          );
+        });
         return {
           name: held.name,
           pack: manifest.id,
@@ -82,7 +92,11 @@ const computedRoles: PackRolesFile = {
           description: role.description,
           read: [...role.read].sort(),
           operations: ops
-            .filter((op) => audiencesOf(op).includes("staff") && packRoleReaches(held, op))
+            .filter((op) => audiencesOf(op).includes("staff"))
+            .filter(
+              (op) =>
+                packRoleReaches(held, op) || (files && PACK_ROLE_PRIVATE_FILES.includes(op.name)),
+            )
             .map((op) => op.name)
             .sort(),
         };

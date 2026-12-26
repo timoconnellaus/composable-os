@@ -69,3 +69,11 @@ of the promises ADR 0834 makes.
   pictures.
 - Adding the table is the only change to the database. An older host runs beside it.
 - The screen that lists what to check is the Community piece's (09); the operations are here.
+
+## Amended 2026-12-26 (stage 172, [ADR 2320](2320-a-private-record-their-coach-may-write.md))
+
+- **Private files.** On an object whose every record is private, the file's readers are the record's:
+  its customer and the staff who look after them now. Its field names no `readers`, and a guardian does
+  not open it.
+- **Pack roles.** A role limited to the people its holder looks after sends and opens such files for
+  those people, and no others.

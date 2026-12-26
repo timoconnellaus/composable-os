@@ -278,6 +278,18 @@ describe("the hooks against the host", () => {
         "useSalesPage",
         "useCreateExercise",
         "useCreateProgram",
+        // A client's tests and results, body scans with their file, and goals (stage 172); the
+        // host refuses a coach the private ones of anyone they are not with (ADR 2320).
+        "useGoals",
+        "useGoalWrites",
+        "useRemoveResult",
+        "useSaveResult",
+        "useScanFile",
+        "useScans",
+        "useScanWrites",
+        "useSendScanFile",
+        "useTests",
+        "useWorkoutResult",
         "useExercises",
         // The gym's day (settings.timezone, every pack role's since 2026-12-22).
         "useGymToday",

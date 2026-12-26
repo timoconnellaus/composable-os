@@ -168,6 +168,11 @@ function checkMembersField(
       problem("members", `A private file is its person's alone: ${key}.read may not name it`);
     }
   }
+  // Every record private (ADR 2320): who reads the record is settled, so the file names nobody.
+  if (object.customer?.private === true && field.readers !== undefined) {
+    problem("readers", "Every record is private: its readers are the file's, so name none");
+  }
+  if (object.customer?.private === true) return;
   if (!field.readers || !(m.restricted ?? []).includes(field.readers)) {
     problem(
       "readers",

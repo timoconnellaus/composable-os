@@ -6,10 +6,13 @@
     "x.programs.sessionGet",
     "x.programs.logAdd",
     "x.programs.logRemove",
-    "x.programs.sessionComplete"
+    "x.programs.sessionComplete",
+    "x.programs.workoutResult",
+    "x.programs.resultSave"
   ],
   "files": ["session-view.tsx", "LICENSE"],
   "dependsOn": [
+    "programs-progress",
     "ui-button",
     "ui-card",
     "ui-input",

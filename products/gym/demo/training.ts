@@ -569,6 +569,30 @@ const CLIENT_PROGRAMS = [
   },
 ] as const;
 
+/** The gym's tests, and how a member's results in one go: where they begin, and what each adds. */
+const TESTS = [
+  {
+    key: "row",
+    values: { name: "2 km row", measure: "time", better: "lower", againEvery: 12 },
+    from: [480, 580],
+    step: [-14, -4],
+  },
+  {
+    key: "pullups",
+    values: { name: "Max pull ups", measure: "reps", better: "higher", againEvery: 8 },
+    from: [2, 9],
+    step: [0, 2],
+  },
+  {
+    key: "deadlift",
+    values: { name: "Heaviest deadlift", measure: "weight", better: "higher", againEvery: 12 },
+    from: [28, 44],
+    step: [1, 3],
+    // The gym's plates make steps of 2.5 kg.
+    unit: 2.5,
+  },
+] as const;
+
 const doc = (text: string) => ({
   blocks: [{ type: "paragraph", content: [{ type: "text", text }] }],
 });
@@ -646,6 +670,34 @@ export function trainingSteps(o: DemoOptions, r: Random, list: Member[]): DemoSt
       at: at(start - 1),
       makes: { object: "programs.assignment", idField: "assignmentId" },
     });
+  }
+  // The gym's tests, and three rounds of them for the same regulars: the last a few weeks back.
+  steps.push(
+    ...imports(
+      "programs.test",
+      TESTS.map((t) => ({ key: `test:${t.key}`, values: t.values })),
+      { at: at(-190) },
+    ),
+  );
+  for (const [i, m] of clients.entries()) {
+    const test = TESTS[i % TESTS.length];
+    if (!test) continue;
+    let value = r.int(test.from[0], test.from[1]);
+    const last = -r.int(12, 40);
+    for (const [n, days] of [last - 140, last - 70, last].entries()) {
+      steps.push({
+        key: `result:${m.n}:${n + 1}`,
+        op: "x.programs.resultSave",
+        input: {
+          testId: ref(`test:${test.key}`),
+          personId: ref(m.key),
+          date: addDays(o.anchor, days),
+          value: value * ("unit" in test ? test.unit : 1),
+        },
+        makes: { object: "programs.result", idField: "id" },
+      });
+      value += r.int(test.step[0], test.step[1]);
+    }
   }
   return steps;
 }

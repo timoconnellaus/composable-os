@@ -908,6 +908,13 @@
       }
     },
     {
+      "name": "record.adultMayKeep",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
       "name": "rooms.free",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",
@@ -1604,6 +1611,36 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.resultRemove",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.resultSave",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.scanAdd",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.scanRemove",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.scans",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.screenClass",
       "audiences": ["device"],
       "risk": "read",
@@ -1628,6 +1665,30 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.targetRemove",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.targets",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.targetSave",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.tests",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.today",
       "audiences": ["staff", "customer"],
       "risk": "read",
@@ -1637,6 +1698,12 @@
       "name": "x.programs.workoutDelete",
       "audiences": ["customer"],
       "risk": "write",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.workoutResult",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
       "pack": "programs"
     },
     {

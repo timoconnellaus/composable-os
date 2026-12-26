@@ -7,7 +7,7 @@
 // react-native-qrcode-svg), and TrainingTab's `DemoVideo`, `onRestDone` and `onHoldDone` play an
 // exercise's video and buzz. `storage` (getItem and setItem, for example AsyncStorage) keeps what a
 // member filters classes by; without it the filter lasts while the app is open.
-import { createDoorHooks, createOpeningHoursHooks } from "@composable-os/client";
+import { createDoorHooks, createOpeningHoursHooks, createPhotosHooks } from "@composable-os/client";
 import { createBookingsHooks } from "@composable-os/pack-bookings/client";
 import { createContentHooks } from "@composable-os/pack-content/client";
 import { createLevelsHooks } from "@composable-os/pack-levels/client";
@@ -25,6 +25,8 @@ import { useRoomsPart } from "./blocks/bookings-native-rooms/rooms-part.tsx";
 import { newsPart } from "./blocks/content-native-news/news-part.tsx";
 import { levelsPart } from "./blocks/levels-native-mine/my-levels.tsx";
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
+import { photoDevice, savePhoto } from "./blocks/native-photos/device.ts";
+import { openFile } from "./blocks/native-photos/open-file.ts";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
 import { addToPhone } from "./calendar.ts";
 
@@ -37,7 +39,7 @@ export const TAB_KEYS: readonly TabKey[] = ["home", "book", "calendar", "trainin
 const react = { useQuery, useMutation, useState, useEffect };
 
 export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabKey>[]] {
-  const { session, mediaUrl } = app;
+  const { session, hostUrl, mediaUrl } = app;
   const account = useAccount(app);
   const hooks = useMemo(
     () => ({
@@ -62,6 +64,17 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     agreements: account.agreements,
     mediaUrl,
   });
+  // The picture or PDF kept with a body scan: private, opened with the session's headers.
+  const files = useMemo(
+    () => ({
+      device: photoDevice,
+      upload: session.sendPhoto,
+      hooks: createPhotosHooks(react, session.api, { baseUrl: hostUrl, headers: session.headers }),
+      onSave: savePhoto,
+      onOpenFile: openFile,
+    }),
+    [session, hostUrl],
+  );
   return useMemo(
     () =>
       memberTabs({
@@ -80,7 +93,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
           openers: { ...oneToOneOpener(hooks.bookings), ...roomOpener(hooks.bookings) },
           addToPhone,
         }),
-        training: <TrainingTab programs={hooks.programs} />,
+        training: <TrainingTab programs={hooks.programs} files={files} />,
         // Their level and what is left for the next, and a parent's children's.
         trainingParts: [levelsPart(hooks.levels)],
         bookings: hooks.bookings,
@@ -89,6 +102,6 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},
       }),
-    [account, hooks, mediaUrl, oneToOnes, rooms],
+    [account, files, hooks, mediaUrl, oneToOnes, rooms],
   );
 }

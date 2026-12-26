@@ -6,7 +6,9 @@
     "x.programs.sessionGet",
     "x.programs.logAdd",
     "x.programs.logRemove",
-    "x.programs.sessionComplete"
+    "x.programs.sessionComplete",
+    "x.programs.workoutResult",
+    "x.programs.resultSave"
   ],
   "files": [
     "session-screen.tsx",
@@ -16,9 +18,10 @@
     "hold-view.tsx",
     "session-view.tsx",
     "set-view.tsx",
+    "whole-row.tsx",
     "LICENSE"
   ],
-  "dependsOn": ["native-base"],
+  "dependsOn": ["native-base", "programs-native-parts"],
   "packages": {
     "@composable-os/pack-programs": "*"
   }

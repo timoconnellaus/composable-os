@@ -396,6 +396,23 @@ describe("the coach role (ADR 0889)", () => {
         "screens.mine",
         // Its menu of them (stage 79, ADR 1000).
         "places.mine",
+        // A client's own file on a private record (stage 172, ADR 2320): keeping one on a client's
+        // body scan and opening it. The host serves it to the record's readers alone.
+        "photo.checkUpload",
+        "photo.open",
+        "photo.serve",
+        "photo.upload",
+        // A client's test results, body scans and goals (stage 172, ADRs 2321 and 2322).
+        "x.programs.clientScanAdd",
+        "x.programs.clientScanRemove",
+        "x.programs.clientTargetRemove",
+        "x.programs.clientTargetSave",
+        "x.programs.resultRemove",
+        "x.programs.resultSave",
+        "x.programs.scans",
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.workoutResult",
         // The organisation's time zone alone, the gym's day (ADR 0402 amended 2026-12-22).
         "settings.timezone",
         // Its own Today (stage 60, ADR 0874), each item gated by what the account could already

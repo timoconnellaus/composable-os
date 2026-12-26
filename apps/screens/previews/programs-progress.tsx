@@ -6,10 +6,12 @@ import {
 import { Progress } from "../../../packs/programs/blocks/programs-progress/progress.tsx";
 import { fakeClient, react } from "../src/fake.ts";
 import { historyOf, progress } from "./data/programs.ts";
+import { resultsAnswers } from "./data/results.ts";
 
 const programs = createProgramsHooks(
   react,
   fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
+    ...resultsAnswers,
     "settings.timezone": { timezone: "Australia/Sydney", chosen: true },
     "x.programs.progress": progress,
     "x.programs.history": historyOf,

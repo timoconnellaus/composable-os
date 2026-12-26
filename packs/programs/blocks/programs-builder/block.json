@@ -40,7 +40,11 @@
     "x.programs.onlineStartWaiting",
     "x.programs.keyDateSet",
     "record.unpublish",
-    "media.list"
+    "media.list",
+    "x.programs.clientScanAdd",
+    "x.programs.clientScanRemove",
+    "x.programs.clientTargetSave",
+    "x.programs.clientTargetRemove"
   ],
   "files": [
     "program-editor.tsx",
@@ -81,6 +85,7 @@
     "ui-select",
     "ui-field",
     "programs-parts",
+    "programs-progress",
     "ui-alert",
     "ui-at-width",
     "ui-command",

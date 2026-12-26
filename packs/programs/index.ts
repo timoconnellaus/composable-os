@@ -43,6 +43,23 @@ import {
   workoutDelete,
   workoutSave,
 } from "./own-tools.ts";
+import { BODY_NUMBER_SEEDS, RESULT_MEASURE_OPTIONS, SCAN_NUMBERS_SCHEMA } from "./results.ts";
+import {
+  clientScanAdd,
+  clientScanRemove,
+  clientTargetRemove,
+  clientTargetSave,
+  resultRemove,
+  resultSave,
+  scanAdd,
+  scanRemove,
+  scans,
+  targetRemove,
+  targetSave,
+  targets,
+  tests,
+  workoutResult,
+} from "./results-tools.ts";
 import { PHASE_COLOUR_OPTIONS, PHASE_SEEDS } from "./timetable.ts";
 import {
   assign,
@@ -169,7 +186,12 @@ export default defineExtension({
     // phaseDelete before it writes anything (ADR 1340, the review of the class builder).
     // extensionSettings.mine: this pack's own settings, for a member's call (ADR 2031): whether
     // members make their own workouts and the weekly goal they begin with.
-    operations: ["settings.timezone", "record.usedBy", "extensionSettings.mine"],
+    operations: [
+      "settings.timezone",
+      "record.usedBy",
+      "extensionSettings.mine",
+      "record.adultMayKeep",
+    ],
     modules: ["ops", "ai"],
   },
   // The session number each weekly class runs of its class type's current program (stage 93 step
@@ -1439,8 +1461,323 @@ export default defineExtension({
       },
       indexes: [["person"]],
     },
+    // The gym's tests (stage 172): what it measures people in, and how often.
+    test: {
+      label: "Test",
+      plural: "Tests",
+      icon: "timer",
+      titleField: "name",
+      byHand: { label: "New test", fields: ["name", "measure", "better", "againEvery"] },
+      description:
+        "Something the gym tests people on (2 km row, max pull-ups): how it is measured, whether " +
+        "a higher or a lower result is better, and how often it is done again.",
+      place: { key: "programs", order: 30 },
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        measure: {
+          type: "select",
+          label: "Measured in",
+          required: true,
+          options: RESULT_MEASURE_OPTIONS,
+        },
+        better: {
+          type: "select",
+          label: "Which is better",
+          required: true,
+          default: "higher",
+          options: [
+            { value: "higher", label: "Higher" },
+            { value: "lower", label: "Lower" },
+          ],
+        },
+        againEvery: {
+          type: "number",
+          label: "Again every (weeks)",
+          description: "Left empty, no next test is shown.",
+          min: 1,
+          max: 104,
+          step: 1,
+        },
+        coachesOnly: {
+          type: "boolean",
+          label: "Only coaches add results",
+          default: false,
+        },
+      },
+      unique: [{ fields: ["name"] }],
+      signedIn: { read: ["name", "measure", "better", "againEvery", "coachesOnly"] },
+    },
+    // One person's result in a test, or of a whole workout (stage 172). Read as a logged set is.
+    result: {
+      label: "Result",
+      plural: "Results",
+      icon: "medal",
+      titleField: "label",
+      description:
+        "What a person got in one of the gym's tests, or for a whole workout done for time or " +
+        "for rounds: the number, the weight used and whether it was done as written.",
+      place: { key: "programs", order: 31 },
+      fields: {
+        label: { type: "text", label: "Result", required: true },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        test: { type: "relation", label: "Test", to: "programs.test" },
+        session: { type: "relation", label: "Session", to: "programs.session" },
+        workoutName: { type: "text", label: "Workout" },
+        workoutKey: {
+          type: "text",
+          label: "Workout key",
+          internal: true,
+          description: "Names the work itself, so the same workout finds its last result.",
+        },
+        measure: {
+          type: "select",
+          label: "Measured in",
+          required: true,
+          description: "The test's when it was done.",
+          options: RESULT_MEASURE_OPTIONS,
+        },
+        value: {
+          type: "number",
+          label: "Number",
+          required: true,
+          description:
+            "In the measure's unit: kilograms, reps, seconds, metres. Rounds and reps are kept " +
+            "as rounds times 1,000 plus the reps.",
+          min: 0,
+          max: 1_000_000,
+        },
+        weightUsed: { type: "text", label: "Weight used" },
+        scaling: {
+          type: "select",
+          label: "How it was done",
+          options: [
+            { value: "written", label: "As written" },
+            { value: "changed", label: "Changed" },
+          ],
+        },
+        date: { type: "date", label: "Date", required: true },
+        note: { type: "text", label: "Note" },
+        recordedAs: {
+          type: "select",
+          label: "Recorded by",
+          options: [
+            { value: "self", label: "Themselves" },
+            { value: "staff", label: "A coach" },
+          ],
+        },
+        recordedBy: { type: "user", label: "Recorded by (coach)" },
+        recordedByName: {
+          type: "text",
+          label: "Recorded by (coach)",
+          snapshotOf: "recordedBy",
+        },
+        resultKey: {
+          type: "text",
+          label: "Result key",
+          internal: true,
+          description: "One result a test a day, and one a session, however many saves arrive.",
+        },
+      },
+      requireOneOf: [["test", "session"]],
+      unique: [{ fields: ["person", "resultKey"] }],
+      customer: {
+        field: "person",
+        read: [
+          "label",
+          "test",
+          "session",
+          "workoutName",
+          "workoutKey",
+          "measure",
+          "value",
+          "weightUsed",
+          "scaling",
+          "date",
+          "note",
+          "recordedAs",
+          "recordedByName",
+          "resultKey",
+        ],
+        // Written by the pack's tools alone, which hold a test only coaches add to.
+        write: [],
+        delete: true,
+      },
+      timelineLinks: ["person"],
+      indexes: [["person", "date"], ["person", "workoutKey", "date"], ["test"], ["session"]],
+    },
+    // The numbers a gym takes from a body scan (stage 172): it ticks the ones it uses.
+    bodynumber: {
+      label: "Body number",
+      plural: "Body scan numbers",
+      icon: "ruler",
+      titleField: "name",
+      byHand: { label: "New number", fields: ["name", "unit", "used"] },
+      description:
+        "A number read off a body scan (weight, body fat, muscle), with its unit. A gym ticks " +
+        "the ones it uses and adds its own.",
+      place: { key: "programs", order: 32 },
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        unit: {
+          type: "text",
+          label: "Unit",
+          description: "kg, %, cm. Left empty for a plain number.",
+        },
+        used: { type: "boolean", label: "We use this", default: true },
+        order: { type: "number", label: "Order", min: 0, step: 1, internal: true },
+      },
+      unique: [{ fields: ["name"] }],
+      signedIn: { read: ["name", "unit", "used", "order"] },
+      seed: BODY_NUMBER_SEEDS,
+    },
+    // A person's body scan (stage 172, ADR 2321): seen by them and the coach they are with now,
+    // and by nobody else, ever. Its file goes with it.
+    scan: {
+      label: "Body scan",
+      plural: "Body scans",
+      icon: "scan-line",
+      titleField: "label",
+      description:
+        "One body scan: its day, the numbers a person read off it and, if they kept it, the file. " +
+        "Read by the person and the coach they are with now alone.",
+      navigation: "none",
+      fields: {
+        label: { type: "text", label: "Name", required: true },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        date: { type: "date", label: "Date", required: true },
+        numbers: {
+          type: "document",
+          label: "Numbers",
+          required: true,
+          description: "Each with its name and unit as they were that day.",
+          schema: SCAN_NUMBERS_SCHEMA,
+          maxBytes: 16_384,
+        },
+        file: { type: "file", label: "File", members: "private" },
+        addedAs: {
+          type: "select",
+          label: "Added by",
+          options: [
+            { value: "self", label: "Themselves" },
+            { value: "staff", label: "A coach" },
+          ],
+        },
+        addedByName: { type: "text", label: "Added by (coach)" },
+        scanKey: { type: "text", label: "Key", internal: true },
+      },
+      unique: [{ fields: ["person", "scanKey"] }],
+      customer: {
+        field: "person",
+        read: ["label", "date", "numbers", "file", "addedAs", "addedByName", "scanKey"],
+        write: ["file"],
+        createOnly: ["file"],
+        delete: "private",
+        private: true,
+        teamWrites: true,
+        adults: true,
+      },
+      indexes: [["person", "date"]],
+    },
+    // Something a person is working towards (stage 172). `goal` is the weekly goal's.
+    target: {
+      label: "Goal",
+      plural: "Goals",
+      icon: "flag",
+      titleField: "words",
+      description:
+        "A goal of one person's: in words, or a number to reach in an exercise or a test, perhaps " +
+        "by a day. Read by the person and the coach they are with now alone.",
+      navigation: "none",
+      fields: {
+        words: { type: "text", label: "Goal", required: true },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        exercise: { type: "relation", label: "Exercise", to: "programs.exercise" },
+        test: { type: "relation", label: "Test", to: "programs.test" },
+        measure: { type: "select", label: "Measured in", options: RESULT_MEASURE_OPTIONS },
+        better: {
+          type: "select",
+          label: "Which is better",
+          options: [
+            { value: "higher", label: "Higher" },
+            { value: "lower", label: "Lower" },
+          ],
+        },
+        target: { type: "number", label: "Number to reach", min: 0, max: 1_000_000 },
+        start: { type: "number", label: "Best when it was set", min: 0, max: 1_000_000 },
+        by: { type: "date", label: "By" },
+        doneOn: {
+          type: "date",
+          label: "Done on",
+          description: "A goal in words, once it is done.",
+        },
+        setAs: {
+          type: "select",
+          label: "Set by",
+          options: [
+            { value: "self", label: "Themselves" },
+            { value: "staff", label: "A coach" },
+          ],
+        },
+        setByName: { type: "text", label: "Set by (coach)" },
+        setOn: { type: "date", label: "Set on" },
+        targetKey: { type: "text", label: "Key", internal: true },
+      },
+      unique: [{ fields: ["person", "targetKey"] }],
+      customer: {
+        field: "person",
+        read: [
+          "words",
+          "exercise",
+          "test",
+          "measure",
+          "better",
+          "target",
+          "start",
+          "by",
+          "doneOn",
+          "setAs",
+          "setByName",
+          "setOn",
+          "targetKey",
+        ],
+        write: [],
+        delete: "private",
+        private: true,
+        teamWrites: true,
+      },
+      indexes: [["person"]],
+    },
   },
   settings: {
+    plateStep: {
+      type: "select",
+      label: "Round weights to",
+      description:
+        "A set written as a percentage of someone's best shows in kilos, to the nearest weight " +
+        "your plates make.",
+      options: [
+        { value: "1", label: "1 kg" },
+        { value: "2.5", label: "2.5 kg" },
+        { value: "5", label: "5 kg" },
+      ],
+      default: "2.5",
+    },
+    // Off for a real gym until a lawyer has looked at scans as health information (issue #1155).
+    bodyScans: {
+      type: "boolean",
+      label: "Body scans",
+      description:
+        "Body scans are health information, and the law has rules about keeping it. Talk to a " +
+        "lawyer before you turn this on. Only the {term:customer} and their coach see one, and " +
+        "nobody under 18 has any.",
+      default: false,
+    },
+    memberScans: {
+      type: "boolean",
+      label: "{Term:customers} add their own scans",
+      description: "Off, only their coach adds them.",
+      default: false,
+    },
     ownWorkouts: {
       type: "boolean",
       label: "{Term:customers} can make their own workouts",
@@ -1604,7 +1941,8 @@ export default defineExtension({
       description:
         "Clients: sees the clients they coach (an active program naming them their coach), " +
         "their sessions, sets, history and progress, and logs sets and marks sessions for " +
-        "them; sets and moves their levels on progressions; builds and changes client programs " +
+        "them; sets and moves their levels on progressions; adds their test results, body scans and " +
+        "goals; builds and changes client programs " +
         "(shared templates) and assigns them to their clients, and adds to the exercise bank " +
         "and the progressions; no other clients, and no class programs.",
       permissions: ["programs:coach", "programs:assign", "programs:bank"],
@@ -1615,6 +1953,8 @@ export default defineExtension({
         "programs.progression",
         "programs.phase",
         "programs.warmup",
+        "programs.test",
+        "programs.bodynumber",
       ],
       looksAfter: {
         "programs.assignment": "person",
@@ -1622,6 +1962,9 @@ export default defineExtension({
         "programs.log": "person",
         "programs.position": "person",
         "programs.move": "person",
+        "programs.result": "person",
+        "programs.scan": "person",
+        "programs.target": "person",
       },
       writes: {
         "programs.program": {
@@ -1689,6 +2032,21 @@ export default defineExtension({
     workoutSave,
     workoutDelete,
     goalSet,
+    // Tests, results of whole workouts, body scans and goals (stage 172).
+    tests,
+    resultSave,
+    resultRemove,
+    workoutResult,
+    scans,
+    scanAdd,
+    clientScanAdd,
+    scanRemove,
+    clientScanRemove,
+    targets,
+    targetSave,
+    clientTargetSave,
+    targetRemove,
+    clientTargetRemove,
   },
   // Staff screens in the product's admin (stage 47, ADR 0660), each gated by what it writes or
   // calls: the bank its exercises and the builder its programs (core record writes: any member,

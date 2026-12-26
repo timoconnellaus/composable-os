@@ -369,7 +369,7 @@ export const gym = defineProduct({
         packs: ["memberships", "community"],
         lists: ["memberships.passtype"],
       },
-      programs: { packs: ["programs"] },
+      programs: { packs: ["programs"], lists: ["programs.test", "programs.bodynumber"] },
       online: { lists: ["courses.plan", "courses.theme", "courses.progress"] },
       events: { packs: ["ticketing"], lists: ["ticketing.tickettype"] },
       shop: { packs: ["shop"], lists: ["shop.delivery"] },
@@ -398,6 +398,8 @@ export const gym = defineProduct({
       "programs.assignment",
       // A date kept for a person is set where it is used: the Online screen.
       "programs.keydate",
+      // A result is read in the person's training, beside what it is a result of (stage 172).
+      "programs.result",
       "rostering.shift",
       "rostering.dutyseries",
       "bookings.class",

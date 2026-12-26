@@ -12,6 +12,7 @@
 import { appBuild } from "@composable-os/product";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 import { product } from "../../product.ts";
+import pkg from "./package.json";
 
 /** Inter's files, bundled into the app (nothing fetched): one per weight the screens draw. */
 const INTER = [
@@ -23,6 +24,24 @@ const INTER = [
   [800, "800ExtraBold/Inter_800ExtraBold.ttf"],
 ] as const;
 const interPath = (file: string) => `./node_modules/@expo-google-fonts/inter/${file}`;
+
+/**
+ * What the phone says when it asks for its camera and photos, for a photo or a file
+ * (the native-photos block). Only an app that has Expo's modules for them asks: `cos add` brings
+ * them with the block.
+ */
+const PHOTOS: NonNullable<ExpoConfig["plugins"]> = [
+  [
+    "expo-image-picker",
+    {
+      cameraPermission: "To take a photo you want to add.",
+      photosPermission: "To choose a photo you want to add.",
+      microphonePermission: false,
+    },
+  ],
+  ["expo-media-library", { savePhotosPermission: "To save a photo to your phone." }],
+];
+const installed = (name: string) => name in pkg.dependencies;
 
 /** A path from the root of the repo, as this folder sees it. */
 function fromApp(path: string): string {
@@ -68,6 +87,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ],
       // The phone's own alerts, only in an app product.ts says takes them (`mobile.app.alerts`).
       ...(store?.alerts ? ["expo-notifications"] : []),
+      ...PHOTOS.filter(([name]) => typeof name === "string" && installed(name)),
     ],
     ...(store
       ? {

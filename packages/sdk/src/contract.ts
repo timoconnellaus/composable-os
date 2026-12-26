@@ -344,7 +344,9 @@ export type FieldSpec =
       members?: "shared" | "private";
       /**
        * A private file only, and then required: one of this extension's `restricted` permissions.
-       * Staff who may read the record but do not hold it are not shown the file.
+       * Staff who may read the record but do not hold it are not shown the file. Left out on an
+       * object whose every record is private (`customer.private: true`, ADR 2320): the record's
+       * readers, its customer and who looks after them now, are the file's.
        */
       readers?: string;
     })
@@ -1659,6 +1661,17 @@ export interface CustomerSpec {
    * `guardians`, `public` or `publishable`.
    */
   private?: true | "alone" | { field: string; in: readonly string[] };
+  /**
+   * Beside `private`, never `"alone"`: a person on the staff who looks after the customer now may
+   * also add, change and remove one (ADR 2320): a body scan their coach types in. No other staff
+   * account, assistant or automation can. A reviewed change, as `private` is.
+   */
+  teamWrites?: boolean;
+  /**
+   * Beside `private`: none is made for a child, whoever asks (ADR 2320). Who is a child is the
+   * host's one answer (`isMinor`): marked by staff, by date of birth, or somebody's dependant.
+   */
+  adults?: boolean;
 }
 
 /** A tool shown as a button on a record page. */

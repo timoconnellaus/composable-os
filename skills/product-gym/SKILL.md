@@ -220,6 +220,14 @@ a weekly goal. Only they and the coach they are with now can read one; an admin 
 own workouts or own exercises off, and picks the goal members begin with, in Program settings.
 Recording is in the phone app; the website shows them in History and Progress. The demo gym has none,
 because staff cannot make one.
+**Progress** is Lifts, Tests, Scans and Goals (stage 172, ADRs 2321 and 2322). The gym keeps a list of
+tests (2 km row, 12 weeks until the next) and members or only coaches add results; a workout done for time or
+rounds keeps its result, the weight and "As written" or "Changed". A set at 70% shows in kilos, rounded to the
+gym's plates. Body scans are off until the gym turns them on in Program settings, and must stay off for a real gym
+until a lawyer has looked (issue #1155); a scan or a goal is seen by the member and the coach they
+are with now, nobody else. Never add a target weight, a good or bad colour, or a message about a body
+number: the owner's rule. The demo gym has tests with results; it has no scans or goals, because only a
+member and their coach can add one.
 A class or a session takes the whole phone, with its own button along the foot. Each gym
 publishes its own branded app; the exercise video and the buzz after a rest or a timed set are
 that app's to give. What a member must agree to before a class is asked for on the way from
@@ -350,6 +358,8 @@ The reasons are written elsewhere; read them, do not copy them here.
 - [ADR 2030](../../docs/adr/2030-records-only-their-customer-and-their-coach-read.md) and
   [ADR 2032](../../docs/adr/2032-a-members-own-workouts.md): a member's own workouts, read by them and
   their coach alone.
+- [ADR 2321](../../docs/adr/2321-body-scans.md) and
+  [ADR 2322](../../docs/adr/2322-tests-results-and-goals.md): body scans, tests, results and goals.
 - [ADR 2080](../../docs/adr/2080-alerts-to-the-businesss-own-app.md) and
   [2082](../../docs/adr/2082-the-ways-a-message-goes.md): alerts on members' phones from the gym's own
   app, with the gym's own keys. Settings, Messages ticks App, Email and Text for each kind and sets

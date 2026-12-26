@@ -77,6 +77,7 @@ import { holdRoleWrites, type WritesLimit } from "./pack-role-writes.ts";
 import {
   type HeldPackRole,
   loadStaffRights,
+  PACK_ROLE_TOOL_READS,
   roleLimitsFor,
   roleLooksAfterFor,
   roleMineFor,
@@ -118,6 +119,7 @@ import {
   simulateWrite,
 } from "./pipeline/dry-run.ts";
 import { invokeOutside, isOutside } from "./pipeline/outside.ts";
+import { isPrivateChange, PRIVATE_DIFF } from "./pipeline/private-changes.ts";
 import { ACTORS, staffPrincipal } from "./principals.ts";
 import { BUILD_OFF_MESSAGE, productHasBuild } from "./product.ts";
 import { touchesPersonApproves } from "./records/person-approves.ts";
@@ -313,7 +315,13 @@ async function invokeOnce<O extends AnyOperation>(
   // And what the role makes or changes itself (ADR 1001), the same way.
   const roleWrites: WritesLimit | undefined =
     roleWritesFor(rights, op, ctx.user.id) ?? ctx.roleWrites;
-  if (packRole && !staffRightsReach(rights, op)) {
+  // What a pack's own tool may ask while it runs for the role, and the account itself may not.
+  const toolAsks =
+    packRole !== null &&
+    ctx.actor === "extension" &&
+    Boolean(ctx.extension?.tool) &&
+    PACK_ROLE_TOOL_READS.includes(op.name);
+  if (packRole && !toolAsks && !staffRightsReach(rights, op)) {
     const error = packRoleRefusal(packRole, op);
     const gate = evaluateGate(
       { actor: ctx.actor, risk: op.risk, bulkSize: 1 },
@@ -483,7 +491,7 @@ async function invokeOnce<O extends AnyOperation>(
   }
   // A pack role replaces what the account's own role grants (ADR 0436); pack permissions granted
   // to it add up with it (ADR 0600).
-  if (!staffMayCall(ctx.user, rights, op, input)) {
+  if (!toolAsks && !staffMayCall(ctx.user, rights, op, input)) {
     const error = packRole
       ? packRoleRefusal(packRole, op)
       : op.packRestricted
@@ -845,7 +853,12 @@ async function invokeOnce<O extends AnyOperation>(
   // An operation whose input is never stored (ADR 0923) is never queued: where it would wait for
   // approval, it is refused, saying why, and its input is kept nowhere (a pending action would
   // hold it whole). The audit row takes the operation's redactions.
-  if (op.neverQueued && decision === "review" && !ctx.approval) {
+  // Nor is a write of a private record a coach may make (`teamWrites`, ADR 2320): whoever approves
+  // would read what only its customer and their coach may.
+  const forNobodyElse =
+    op.risk !== "read" &&
+    getObject(operationObject(op, input) ?? "")?.customer?.teamWrites === true;
+  if ((op.neverQueued || forNobodyElse) && decision === "review" && !ctx.approval) {
     const error = new GateDeniedError(
       `${op.name} would have to wait for approval here, and it cannot: a waiting call keeps its ` +
         "input, and this one's input is never kept. Ask an admin to let a " +
@@ -1035,7 +1048,15 @@ async function invokeOnce<O extends AnyOperation>(
   const statements: (Compilable | CompiledQuery)[] = [...writes];
   const changeRows: { o: string; r: string; a: string; d: string }[] = [];
   const marked: MarkedChange[] = [];
+  // A private record's change is audited without what it says, and nothing else hears of it
+  // (ADR 2030): one a coach made for somebody they look after (ADR 2320).
+  const open = changes.filter((change) => !isPrivateChange(change));
   for (const change of changes) {
+    if (!open.includes(change)) {
+      const d = JSON.stringify(PRIVATE_DIFF);
+      changeRows.push({ o: change.object, r: change.id, a: change.action, d });
+      continue;
+    }
     const diff = change.diff ?? diffRecords(change.before, change.after);
     const assigned = change.assignment ? diff[change.assignment.field] : undefined;
     if (assigned && change.assignment) assigned.assignedBy = change.assignment.rule;
@@ -1058,13 +1079,13 @@ async function invokeOnce<O extends AnyOperation>(
         ctx.markGiven,
       )),
       // And the journey signals the write made (stage 53, ADR 0802), standing as its marks do.
-      ...signalStatements({ db: ctx.db.query }, changes, {
+      ...signalStatements({ db: ctx.db.query }, open, {
         standing: staffStanding(ctx),
         bulk,
         now,
       }),
       // And the tallies of its counted signals (stage 82, ADR 1020).
-      ...(await tallyStatements(ctx.db.query, changes, { bulk, now })),
+      ...(await tallyStatements(ctx.db.query, open, { bulk, now })),
     );
   }
   statements.push(...activities);
@@ -1078,11 +1099,11 @@ async function invokeOnce<O extends AnyOperation>(
     SELF_ENQUEUEING.has(op.name) ||
     (ctx.events && ctx.embedViaEvents && !ctx.simulate)
       ? null
-      : embeddingQueueStatement(ctx.db.query, changes, now);
+      : embeddingQueueStatement(ctx.db.query, open, now);
   if (embedding) statements.push(embedding);
   // What the public reads of content moved on (stage 28, ADR 0442): a cached public read is
   // keyed by its object's generation, bumped here in the change's own batch.
-  if (op.risk !== "read") statements.push(...contentGenerationWrites(changes, now));
+  if (op.risk !== "read") statements.push(...contentGenerationWrites(open, now));
 
   const summary = readAudit.summary
     ? readAudit.summary
@@ -1125,7 +1146,7 @@ async function invokeOnce<O extends AnyOperation>(
   // The record changes become automation events (ADR 0130), jobs in this same batch (stage 68
   // step 8): they exist if and only if the change commits, and the commit's notice wakes the worker.
   let events: AutomationQueueMessage[] = [];
-  if (ctx.events && changes.length) {
+  if (ctx.events && open.length) {
     const origin = eventOriginOf({
       actor: ctx.actor,
       userId: ctx.user.id,
@@ -1134,7 +1155,7 @@ async function invokeOnce<O extends AnyOperation>(
       auditId,
       bulk: isBulkOperation(op.name, bulkSize),
     });
-    events = recordEventMessages(auditId, now, origin, changes);
+    events = recordEventMessages(auditId, now, origin, open);
     statements.push(...ctx.events.statements(ctx.db, events, now));
   }
   if (op.risk !== "read" && ctx.inBatch) {
@@ -1142,7 +1163,7 @@ async function invokeOnce<O extends AnyOperation>(
   }
   // The live topics it changed (stage 74, ADR 1310 decision 37): a notice each, in this batch, so
   // a socket hears of it only once it commits, from whichever process made it.
-  const topics = op.risk === "read" ? [] : announcedTopics(changes, relayed, Boolean(ctx.simulate));
+  const topics = op.risk === "read" ? [] : announcedTopics(open, relayed, Boolean(ctx.simulate));
   if (topics.length && ctx.events?.announce) statements.push(...ctx.events.announce(topics));
 
   if (statements.length) {
@@ -1176,7 +1197,7 @@ async function invokeOnce<O extends AnyOperation>(
     try {
       ctx.onCommitted({
         operation: op.name,
-        changes: changes.map(({ object, id, action }) => ({ object, id, action })),
+        changes: open.map(({ object, id, action }) => ({ object, id, action })),
         embeddingsQueued: Boolean(embedding) || SELF_ENQUEUEING.has(op.name),
         topics,
       });

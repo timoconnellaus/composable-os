@@ -57,6 +57,20 @@ export function checkPrivateRecords(
         `${name} keeps no record private: declare private`,
       );
     }
+    for (const key of ["teamWrites", "adults"] as const) {
+      if (customer?.[key] && kept === undefined) {
+        contract(
+          `objects.${name}.customer.${key}`,
+          `${name} keeps no record private: declare private`,
+        );
+      }
+    }
+    if (customer?.teamWrites && kept === "alone") {
+      contract(
+        `objects.${name}.customer.teamWrites`,
+        "Its customer's alone: nobody who looks after them reads one, so nobody writes one",
+      );
+    }
     if (!customer || kept === undefined) continue;
     const at = `objects.${name}.customer.private`;
     if (customer.guardians) {

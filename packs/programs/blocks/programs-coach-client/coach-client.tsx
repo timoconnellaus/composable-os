@@ -10,8 +10,8 @@ import {
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
 import { useState } from "react";
-import { Progress } from "../programs-progress/progress.tsx";
-import { SessionView } from "../programs-session/session-view.tsx";
+import { Progress, type ProgressHooks } from "../programs-progress/progress.tsx";
+import { type SessionHooks, SessionView } from "../programs-session/session-view.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
@@ -20,10 +20,7 @@ export function CoachClient({
   programs,
   personId,
 }: {
-  programs: Pick<
-    ProgramsHooks,
-    "useClientSessions" | "useHistory" | "useMarkSession" | "useProgress" | "useSessionLog"
-  >;
+  programs: Pick<ProgramsHooks, "useClientSessions"> & SessionHooks & ProgressHooks;
   personId: string;
 }) {
   const sessions = programs.useClientSessions(personId);

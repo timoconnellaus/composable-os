@@ -30,11 +30,13 @@ import { newsAnswers } from "./data/news.ts";
 import { hoursNow } from "./data/opening-hours.ts";
 import { ownBank, ownTraining } from "./data/own-workouts.ts";
 import { listRead, progress, today } from "./data/programs.ts";
+import { resultsAnswers } from "./data/results.ts";
 
 // The gym's app as it opens for a member signed in: Home, with their next class and the gym's news.
 const programs = createProgramsHooks(
   react,
   fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
+    ...resultsAnswers,
     "settings.timezone": { timezone: "Australia/Sydney", chosen: true },
     "x.programs.today": today,
     "x.programs.ownTraining": ownTraining,

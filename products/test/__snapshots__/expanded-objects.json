@@ -22530,6 +22530,687 @@
       }
     ]
   },
+  "programs.test": {
+    "byHand": {
+      "fields": [
+        "name",
+        "measure",
+        "better",
+        "againEvery"
+      ],
+      "label": "New test"
+    },
+    "description": "Something the gym tests people on (2 km row, max pull-ups): how it is measured, whether a higher or a lower result is better, and how often it is done again.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "measure": {
+        "label": "Measured in",
+        "options": [
+          {
+            "label": "Weight (kg)",
+            "value": "weight"
+          },
+          {
+            "label": "Reps",
+            "value": "reps"
+          },
+          {
+            "label": "Time",
+            "value": "time"
+          },
+          {
+            "label": "Distance (m)",
+            "value": "distance"
+          },
+          {
+            "label": "Rounds and reps",
+            "value": "rounds"
+          },
+          {
+            "label": "A score",
+            "value": "score"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "better": {
+        "default": "higher",
+        "label": "Which is better",
+        "options": [
+          {
+            "label": "Higher",
+            "value": "higher"
+          },
+          {
+            "label": "Lower",
+            "value": "lower"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "againEvery": {
+        "description": "Left empty, no next test is shown.",
+        "label": "Again every (weeks)",
+        "max": 104,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "coachesOnly": {
+        "default": false,
+        "label": "Only coaches add results",
+        "type": "boolean"
+      }
+    },
+    "icon": "timer",
+    "label": "Test",
+    "place": {
+      "key": "programs",
+      "order": 30
+    },
+    "plural": "Tests",
+    "signedIn": {
+      "read": [
+        "name",
+        "measure",
+        "better",
+        "againEvery",
+        "coachesOnly"
+      ]
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "name"
+        ]
+      }
+    ]
+  },
+  "programs.result": {
+    "customer": {
+      "delete": true,
+      "field": "person",
+      "read": [
+        "label",
+        "test",
+        "session",
+        "workoutName",
+        "workoutKey",
+        "measure",
+        "value",
+        "weightUsed",
+        "scaling",
+        "date",
+        "note",
+        "recordedAs",
+        "recordedByName",
+        "resultKey"
+      ],
+      "write": []
+    },
+    "description": "What a person got in one of the gym's tests, or for a whole workout done for time or for rounds: the number, the weight used and whether it was done as written.",
+    "fields": {
+      "label": {
+        "label": "Result",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "test": {
+        "label": "Test",
+        "to": "programs.test",
+        "type": "relation"
+      },
+      "session": {
+        "label": "Session",
+        "to": "programs.session",
+        "type": "relation"
+      },
+      "workoutName": {
+        "label": "Workout",
+        "type": "text"
+      },
+      "workoutKey": {
+        "description": "Names the work itself, so the same workout finds its last result.",
+        "internal": true,
+        "label": "Workout key",
+        "type": "text"
+      },
+      "measure": {
+        "description": "The test's when it was done.",
+        "label": "Measured in",
+        "options": [
+          {
+            "label": "Weight (kg)",
+            "value": "weight"
+          },
+          {
+            "label": "Reps",
+            "value": "reps"
+          },
+          {
+            "label": "Time",
+            "value": "time"
+          },
+          {
+            "label": "Distance (m)",
+            "value": "distance"
+          },
+          {
+            "label": "Rounds and reps",
+            "value": "rounds"
+          },
+          {
+            "label": "A score",
+            "value": "score"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "value": {
+        "description": "In the measure's unit: kilograms, reps, seconds, metres. Rounds and reps are kept as rounds times 1,000 plus the reps.",
+        "label": "Number",
+        "max": 1000000,
+        "min": 0,
+        "required": true,
+        "type": "number"
+      },
+      "weightUsed": {
+        "label": "Weight used",
+        "type": "text"
+      },
+      "scaling": {
+        "label": "How it was done",
+        "options": [
+          {
+            "label": "As written",
+            "value": "written"
+          },
+          {
+            "label": "Changed",
+            "value": "changed"
+          }
+        ],
+        "type": "select"
+      },
+      "date": {
+        "label": "Date",
+        "required": true,
+        "type": "date"
+      },
+      "note": {
+        "label": "Note",
+        "type": "text"
+      },
+      "recordedAs": {
+        "label": "Recorded by",
+        "options": [
+          {
+            "label": "Themselves",
+            "value": "self"
+          },
+          {
+            "label": "A coach",
+            "value": "staff"
+          }
+        ],
+        "type": "select"
+      },
+      "recordedBy": {
+        "label": "Recorded by (coach)",
+        "type": "user"
+      },
+      "recordedByName": {
+        "label": "Recorded by (coach)",
+        "snapshotOf": "recordedBy",
+        "type": "text"
+      },
+      "resultKey": {
+        "description": "One result a test a day, and one a session, however many saves arrive.",
+        "internal": true,
+        "label": "Result key",
+        "type": "text"
+      }
+    },
+    "icon": "medal",
+    "indexes": [
+      [
+        "person",
+        "date"
+      ],
+      [
+        "person",
+        "workoutKey",
+        "date"
+      ],
+      [
+        "test"
+      ],
+      [
+        "session"
+      ]
+    ],
+    "label": "Result",
+    "place": {
+      "key": "programs",
+      "order": 31
+    },
+    "plural": "Results",
+    "requireOneOf": [
+      [
+        "test",
+        "session"
+      ]
+    ],
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "label",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "resultKey"
+        ]
+      }
+    ]
+  },
+  "programs.bodynumber": {
+    "byHand": {
+      "fields": [
+        "name",
+        "unit",
+        "used"
+      ],
+      "label": "New number"
+    },
+    "description": "A number read off a body scan (weight, body fat, muscle), with its unit. A gym ticks the ones it uses and adds its own.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "unit": {
+        "description": "kg, %, cm. Left empty for a plain number.",
+        "label": "Unit",
+        "type": "text"
+      },
+      "used": {
+        "default": true,
+        "label": "We use this",
+        "type": "boolean"
+      },
+      "order": {
+        "internal": true,
+        "label": "Order",
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "ruler",
+    "label": "Body number",
+    "place": {
+      "key": "programs",
+      "order": 32
+    },
+    "plural": "Body scan numbers",
+    "seed": {
+      "bodyfat": {
+        "name": "Body fat",
+        "order": 1,
+        "unit": "%",
+        "used": true
+      },
+      "muscle": {
+        "name": "Muscle",
+        "order": 2,
+        "unit": "kg",
+        "used": true
+      },
+      "visceral": {
+        "name": "Visceral fat",
+        "order": 4,
+        "used": false
+      },
+      "waist": {
+        "name": "Waist",
+        "order": 3,
+        "unit": "cm",
+        "used": false
+      },
+      "weight": {
+        "name": "Weight",
+        "order": 0,
+        "unit": "kg",
+        "used": true
+      }
+    },
+    "signedIn": {
+      "read": [
+        "name",
+        "unit",
+        "used",
+        "order"
+      ]
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "name"
+        ]
+      }
+    ]
+  },
+  "programs.scan": {
+    "customer": {
+      "adults": true,
+      "createOnly": [
+        "file"
+      ],
+      "delete": "private",
+      "field": "person",
+      "private": true,
+      "read": [
+        "label",
+        "date",
+        "numbers",
+        "file",
+        "addedAs",
+        "addedByName",
+        "scanKey"
+      ],
+      "teamWrites": true,
+      "write": [
+        "file"
+      ]
+    },
+    "description": "One body scan: its day, the numbers a person read off it and, if they kept it, the file. Read by the person and the coach they are with now alone.",
+    "fields": {
+      "label": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "date": {
+        "label": "Date",
+        "required": true,
+        "type": "date"
+      },
+      "numbers": {
+        "description": "Each with its name and unit as they were that day.",
+        "label": "Numbers",
+        "maxBytes": 16384,
+        "required": true,
+        "schema": {
+          "root": {
+            "fields": {
+              "all": {
+                "max": 20,
+                "min": 1,
+                "of": {
+                  "fields": {
+                    "id": {
+                      "description": "The body number (programs.bodynumber)",
+                      "max": 64,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "name": {
+                      "max": 60,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "unit": {
+                      "max": 12,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "value": {
+                      "max": 100000,
+                      "min": 0,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array",
+                "unique": "id"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
+      "file": {
+        "label": "File",
+        "members": "private",
+        "type": "file"
+      },
+      "addedAs": {
+        "label": "Added by",
+        "options": [
+          {
+            "label": "Themselves",
+            "value": "self"
+          },
+          {
+            "label": "A coach",
+            "value": "staff"
+          }
+        ],
+        "type": "select"
+      },
+      "addedByName": {
+        "label": "Added by (coach)",
+        "type": "text"
+      },
+      "scanKey": {
+        "internal": true,
+        "label": "Key",
+        "type": "text"
+      }
+    },
+    "icon": "scan-line",
+    "indexes": [
+      [
+        "person",
+        "date"
+      ]
+    ],
+    "label": "Body scan",
+    "navigation": "none",
+    "plural": "Body scans",
+    "titleField": "label",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "scanKey"
+        ]
+      }
+    ]
+  },
+  "programs.target": {
+    "customer": {
+      "delete": "private",
+      "field": "person",
+      "private": true,
+      "read": [
+        "words",
+        "exercise",
+        "test",
+        "measure",
+        "better",
+        "target",
+        "start",
+        "by",
+        "doneOn",
+        "setAs",
+        "setByName",
+        "setOn",
+        "targetKey"
+      ],
+      "teamWrites": true,
+      "write": []
+    },
+    "description": "A goal of one person's: in words, or a number to reach in an exercise or a test, perhaps by a day. Read by the person and the coach they are with now alone.",
+    "fields": {
+      "words": {
+        "label": "Goal",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "exercise": {
+        "label": "Exercise",
+        "to": "programs.exercise",
+        "type": "relation"
+      },
+      "test": {
+        "label": "Test",
+        "to": "programs.test",
+        "type": "relation"
+      },
+      "measure": {
+        "label": "Measured in",
+        "options": [
+          {
+            "label": "Weight (kg)",
+            "value": "weight"
+          },
+          {
+            "label": "Reps",
+            "value": "reps"
+          },
+          {
+            "label": "Time",
+            "value": "time"
+          },
+          {
+            "label": "Distance (m)",
+            "value": "distance"
+          },
+          {
+            "label": "Rounds and reps",
+            "value": "rounds"
+          },
+          {
+            "label": "A score",
+            "value": "score"
+          }
+        ],
+        "type": "select"
+      },
+      "better": {
+        "label": "Which is better",
+        "options": [
+          {
+            "label": "Higher",
+            "value": "higher"
+          },
+          {
+            "label": "Lower",
+            "value": "lower"
+          }
+        ],
+        "type": "select"
+      },
+      "target": {
+        "label": "Number to reach",
+        "max": 1000000,
+        "min": 0,
+        "type": "number"
+      },
+      "start": {
+        "label": "Best when it was set",
+        "max": 1000000,
+        "min": 0,
+        "type": "number"
+      },
+      "by": {
+        "label": "By",
+        "type": "date"
+      },
+      "doneOn": {
+        "description": "A goal in words, once it is done.",
+        "label": "Done on",
+        "type": "date"
+      },
+      "setAs": {
+        "label": "Set by",
+        "options": [
+          {
+            "label": "Themselves",
+            "value": "self"
+          },
+          {
+            "label": "A coach",
+            "value": "staff"
+          }
+        ],
+        "type": "select"
+      },
+      "setByName": {
+        "label": "Set by (coach)",
+        "type": "text"
+      },
+      "setOn": {
+        "label": "Set on",
+        "type": "date"
+      },
+      "targetKey": {
+        "internal": true,
+        "label": "Key",
+        "type": "text"
+      }
+    },
+    "icon": "flag",
+    "indexes": [
+      [
+        "person"
+      ]
+    ],
+    "label": "Goal",
+    "navigation": "none",
+    "plural": "Goals",
+    "titleField": "words",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "targetKey"
+        ]
+      }
+    ]
+  },
   "reviews.ask": {
     "description": "An invitation to one Person to review the business, with the moment it was made for. Made by the ask tool or an automation, never by hand.",
     "fields": {

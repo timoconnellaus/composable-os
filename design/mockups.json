@@ -5816,6 +5816,116 @@
       "native": true
     },
     {
+      "folder": "gym/tests-scans-goals",
+      "name": "tests",
+      "title": "Tests",
+      "view": "packs/programs/blocks/programs-native-progress/tests-tab.tsx#TestsTab",
+      "fixture": "apps/screens/previews/frames/programs-results.tsx#tests",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/tests-scans-goals",
+      "name": "one-test",
+      "title": "One test",
+      "view": "packs/programs/blocks/programs-native-progress/tests-tab.tsx#ResultsPage",
+      "fixture": "apps/screens/previews/frames/programs-results.tsx#test",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/tests-scans-goals",
+      "name": "add-a-result",
+      "title": "Add a result",
+      "view": "packs/programs/blocks/programs-native-parts/result-form.tsx#ResultForm",
+      "fixture": "apps/screens/previews/frames/programs-results.tsx#addResult",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/tests-scans-goals",
+      "name": "whole-workout",
+      "title": "A whole workout",
+      "view": "packs/programs/blocks/programs-native-parts/result-form.tsx#ResultForm",
+      "fixture": "apps/screens/previews/frames/programs-results.tsx#whole",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/tests-scans-goals",
+      "name": "body-scans",
+      "title": "Body scans",
+      "view": "packs/programs/blocks/programs-native-progress/scans-tab.tsx#ScansTab",
+      "fixture": "apps/screens/previews/frames/programs-results.tsx#scans",
+      "width": 390,
+      "height": 1000,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/tests-scans-goals",
+      "name": "one-body-scan",
+      "title": "One body scan",
+      "view": "packs/programs/blocks/programs-native-progress/scans-tab.tsx#ScanPage",
+      "fixture": "apps/screens/previews/frames/programs-results.tsx#scan",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/tests-scans-goals",
+      "name": "add-a-body-scan",
+      "title": "Add a body scan",
+      "view": "packs/programs/blocks/programs-native-progress/scans-tab.tsx#ScanForm",
+      "fixture": "apps/screens/previews/frames/programs-results.tsx#addScan",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/tests-scans-goals",
+      "name": "goals",
+      "title": "Goals",
+      "view": "packs/programs/blocks/programs-native-progress/goals-tab.tsx#GoalsTab",
+      "fixture": "apps/screens/previews/frames/programs-results.tsx#goals",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/tests-scans-goals",
+      "name": "set-a-goal",
+      "title": "Set a goal",
+      "view": "packs/programs/blocks/programs-native-progress/goals-tab.tsx#GoalForm",
+      "fixture": "apps/screens/previews/frames/programs-results.tsx#addGoal",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/tests-scans-goals",
+      "name": "one-goal",
+      "title": "One goal",
+      "view": "packs/programs/blocks/programs-native-progress/goals-tab.tsx#GoalForm",
+      "fixture": "apps/screens/previews/frames/programs-results.tsx#goal",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
       "folder": "trade/time-off",
       "name": "time-off",
       "title": "Time off",
