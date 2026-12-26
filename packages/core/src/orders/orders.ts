@@ -68,7 +68,7 @@ import {
   type VisibleSource,
   visibleSource,
 } from "../visibility/index.ts";
-import { enforceWhoPurchase } from "../who-can/enforce.ts";
+import { enforceWhoPurchase, listIn } from "../who-can/enforce.ts";
 import { type Adjusted, type AdjustmentShare, applyAdjustments } from "./adjustments.ts";
 import {
   applyGoodsRules,
@@ -80,6 +80,7 @@ import {
   type QuoteProblem,
 } from "./goods.ts";
 import { claimOrderPlaces } from "./holds.ts";
+import { MembersNow, memberPriceIn } from "./member-price.ts";
 import { holdOncePerPerson } from "./once.ts";
 import {
   GRANTS_PER_ORDER_CEILING,
@@ -192,6 +193,10 @@ export interface PricedLine {
   upfront?: { priceId: string; lasts: PriceLength };
   /** Sold once per Person (ADR 0512): the record's `onePerPerson` field is on. */
   once?: boolean;
+  /** At what members pay (ADR 2430). */
+  member?: boolean;
+  /** Costs nothing, and may (ADR 2431). */
+  free?: boolean;
   /** Goods (ADR 0682): where the record is sold. */
   goods?: GoodsFacts;
   /** A delivery option (ADR 0682): its kind, free over, countries and whether it is offered. */
@@ -265,7 +270,7 @@ export const onSaleAt =
  * public. Not what they read only through their own records (ADR 0439): a ticket type of an
  * event that is no longer on sale stays readable to its holder and cannot be bought.
  */
-async function readable(
+export async function readable(
   db: Kysely<CoreDatabase>,
   principal: Principal,
   object: ObjectDefinition,
@@ -298,6 +303,11 @@ export async function priceLines(
      */
     location?: string | null | undefined;
     holder?: string | null | undefined;
+    /**
+     * Who pays what members pay (ADR 2430): the Person who will hold it, when the host knows it is
+     * them. Null for a visitor, whoever their address matches.
+     */
+    member?: string | null | undefined;
   } = {},
 ): Promise<PricedLine[]> {
   // The host's own read, org-wide: a guest cannot see a ticket type through the seam, and the
@@ -307,6 +317,7 @@ export async function priceLines(
   const priced: PricedLine[] = [];
   /** Units on the lines so far whose objects grant something. */
   let granting = 0;
+  const members = new MembersNow(db, now);
   let at: Promise<string | null> | undefined;
   const pricedAt = () => {
     at ??= options.location
@@ -402,17 +413,40 @@ export async function priceLines(
     }
     const unitPrice = price ? price.amount : toMinorUnits(read(sellable.price), currency);
     if (unitPrice === null) refuseLine("no_price", index, "This has no price yet");
+    const reads = (name: string | undefined) => (name ? read(name) : null);
+    // What members pay (ADR 2430): of what each person holds, the one who holds the first; of
+    // anything else, all of it.
+    const forMembers = sellable.memberPrice
+      ? memberPriceIn(
+          reads(sellable.memberPrice.price),
+          reads(sellable.memberPrice.plans),
+          currency,
+        )
+      : null;
+    const atMembers =
+      forMembers && (await members.has(options.member, forMembers.plans))
+        ? sellable.grants
+          ? 1
+          : line.quantity
+        : 0;
     // The sale window and the most one order may hold (ADR 0435): the record's own fields.
     if (sellable.saleWindow) {
       const tz = await businessZone();
       const from = windowMoment(read(sellable.saleWindow.from ?? ""), "start", tz);
       const until = windowMoment(read(sellable.saleWindow.until ?? ""), "end", tz);
-      if ((from && now < from) || (until && now > until)) {
+      // Members may buy sooner (ADR 2430): the people the member price is for, else anyone on a plan.
+      const membersFrom = windowMoment(reads(sellable.saleWindow.membersFrom), "start", tz);
+      const early =
+        membersFrom !== null &&
+        now >= membersFrom &&
+        (await members.has(options.member, listIn(reads(sellable.memberPrice?.plans))));
+      const soon = Boolean(from && now < from && !early);
+      if (soon || (until && now > until)) {
         refuseLine(
           "sale_window",
           index,
-          from && now < from ? "This is not on sale yet" : "This is no longer on sale",
-          { from, until },
+          soon ? "This is not on sale yet" : "This is no longer on sale",
+          { from, until, ...(membersFrom ? { membersFrom } : {}) },
         );
       }
     }
@@ -458,7 +492,7 @@ export async function priceLines(
       sellable.goods || sellable.delivery
         ? await goodsFactsOf(db, object, sellable, row, currency)
         : {};
-    priced.push({
+    const shared = {
       ...facts,
       ...(onceFlag === 1 || onceFlag === true ? { once: true } : {}),
       ...(sellable.recurring && !upfront
@@ -482,17 +516,30 @@ export async function priceLines(
       ...(upfront && price?.id && price.length
         ? { upfront: { priceId: price.id, lasts: price.length } }
         : {}),
-      id: newId("orderLine"),
-      position: index,
       object: object.name,
       recordId: line.id,
       title: title == null || title === "" ? object.label : String(title),
-      quantity: line.quantity,
-      unitPrice,
-      total: unitPrice * line.quantity,
       discount: 0,
-      deposit,
-    });
+    };
+    // One line for each price: a member and the friend they bring are two.
+    const add = (quantity: number, each: number, member: boolean) => {
+      if (!quantity) return;
+      priced.push({
+        ...shared,
+        id: newId("orderLine"),
+        position: priced.length,
+        quantity,
+        unitPrice: each,
+        total: each * quantity,
+        deposit: deposit && { ...deposit, amount: Math.min(deposit.amount, each) },
+        ...(member ? { member } : {}),
+        ...(each === 0 && (sellable.mayBeFree === true || (member && sellable.mayBeFree))
+          ? { free: true }
+          : {}),
+      });
+    };
+    add(atMembers, forMembers?.amount ?? unitPrice, true);
+    add(line.quantity - atMembers, unitPrice, false);
   }
   return priced;
 }
@@ -570,6 +617,10 @@ export async function priceOrder(
         await priceLines(db, all, currency, now, buyer, {
           holder: options.holder,
           location: options.location,
+          member:
+            options.dealBuyer?.placedAs === "public"
+              ? null
+              : (options.holder ?? options.dealBuyer?.holderId ?? options.dealBuyer?.personId),
         }),
         currency,
         now,
@@ -591,10 +642,13 @@ export async function priceOrder(
           priced.map(async (line) => ({
             ...line,
             delivery: Boolean(line.delivery),
-            // A joining fee is the plan's: money off goods and passes never reaches it.
+            // A joining fee is the plan's: money off goods and passes never reaches it. What members
+            // pay is a price of its own, with no offer on top (ADR 2430).
             plan: line.upfront
               ? await planLine(db, line.object, line.recordId, line.upfront.priceId, currency)
-              : line.object === FEE_LINE,
+              : line.member
+                ? ("set" as const)
+                : line.object === FEE_LINE,
           })),
         ),
         options.dealBuyer ?? { personId: null, placedAs: "public" },
@@ -841,7 +895,9 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     ? goods.lines.map((line, i) => ({ ...line, discount: adjusted.discounts[i] ?? 0 }))
     : goods.lines;
   const total = adjusted.total;
-  if (total <= 0) {
+  // Nothing to pay is an order only when each thing on it may be free (ADR 2431): never because
+  // money was taken off, and never an invoice's.
+  if (total < 0 || (total === 0 && !mayCostNothing(lines))) {
     throw new ValidationError("An order with nothing to pay cannot be started", { rule: "total" });
   }
   if (invoice && (total !== invoice.total || adjusted.discount !== sumOf(invoice.adjustments))) {
@@ -1111,6 +1167,10 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     codeApplied: goods.code.given && goods.code.valid ? goods.code.applied : null,
   };
 }
+
+/** Whether an order of these lines may come to nothing (ADR 2431): its delivery may cost nothing. */
+export const mayCostNothing = (lines: readonly PricedLine[]): boolean =>
+  lines.length > 0 && lines.every((line) => line.free || (line.delivery && line.total === 0));
 
 const sumOf = (adjustments: readonly { amount: number }[]) =>
   adjustments.reduce((sum, a) => sum + a.amount, 0);

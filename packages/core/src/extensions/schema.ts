@@ -1487,6 +1487,7 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
   if (!declared) return undefined;
   const nameOf = (local: string) => own.find((f) => f.localName === local)?.name ?? local;
   const opt = (local: string | undefined) => (local === undefined ? undefined : nameOf(local));
+  const pathOf = (path: string) => (path.includes(".") ? path : nameOf(path));
   const priceField = own.find((f) => f.localName === declared.price);
   const currency = declared.currency ?? priceField?.definition.currency;
   const { amount, balanceDue } = declared.deposit ?? {};
@@ -1500,9 +1501,33 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
           saleWindow: {
             from: opt(declared.saleWindow.from),
             until: opt(declared.saleWindow.until),
+            membersFrom: opt(declared.saleWindow.membersFrom),
           },
         }
       : {}),
+    // What the seller decides beside the price (stage 183). A path stays as declared; a field of the
+    // object is named here.
+    ...(declared.memberPrice
+      ? {
+          memberPrice: {
+            price: pathOf(declared.memberPrice.price),
+            ...(declared.memberPrice.plans ? { plans: pathOf(declared.memberPrice.plans) } : {}),
+          },
+        }
+      : {}),
+    ...(declared.mayBeFree ? { mayBeFree: declared.mayBeFree } : {}),
+    ...(declared.payWhatYouLike
+      ? {
+          payWhatYouLike: {
+            on: nameOf(declared.payWhatYouLike.on),
+            least: opt(declared.payWhatYouLike.least),
+            suggested: opt(declared.payWhatYouLike.suggested),
+            cause: declared.payWhatYouLike.cause,
+          },
+        }
+      : {}),
+    ...(declared.people ? { people: { ...declared.people, of: opt(declared.people.of) } } : {}),
+    ...(declared.pullOut ? { pullOut: { ...declared.pullOut } } : {}),
     ...(declared.maxPerOrder ? { maxPerOrder: nameOf(declared.maxPerOrder) } : {}),
     ...(amount && balanceDue
       ? { deposit: { amount: nameOf(amount), balanceDue: nameOf(balanceDue) } }

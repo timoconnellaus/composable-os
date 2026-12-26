@@ -11374,6 +11374,7 @@
         "order.get",
         "order.inApp",
         "order.inAppState",
+        "order.prices",
         "order.quote",
         "order.toPay",
         "order.view"
@@ -11679,6 +11680,7 @@
         "order.get",
         "order.inApp",
         "order.inAppState",
+        "order.prices",
         "order.quote",
         "order.toPay",
         "order.view"
@@ -11971,6 +11973,7 @@
         "order.get",
         "order.inApp",
         "order.inAppState",
+        "order.prices",
         "order.quote",
         "order.toPay",
         "order.view"
@@ -12027,6 +12030,7 @@
         "order.get",
         "order.inApp",
         "order.inAppState",
+        "order.prices",
         "order.quote",
         "order.toPay",
         "order.view"
@@ -12125,6 +12129,7 @@
         "order.get",
         "order.inApp",
         "order.inAppState",
+        "order.prices",
         "order.quote",
         "order.toPay",
         "order.view"
@@ -12594,6 +12599,12 @@
                   "type": "string"
                 },
                 "additionalProperties": {}
+              },
+              "personId": {
+                "description": "Who for; left out, themselves",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
               }
             },
             "required": [
@@ -12746,6 +12757,7 @@
         "order.get",
         "order.inApp",
         "order.inAppState",
+        "order.prices",
         "order.quote",
         "order.toPay",
         "order.view"
@@ -12835,10 +12847,136 @@
         "order.get",
         "order.inApp",
         "order.inAppState",
+        "order.prices",
         "order.quote",
         "order.toPay",
         "order.view"
       ]
+    },
+    {
+      "name": "order.prices",
+      "description": "What things on sale cost, for a list of them: what everybody pays, what people on a plan pay, and what the person asked about would pay for one now. A visitor pays what everybody pays. A signed-in customer asks for themselves or someone they act for; staff name a person. Before any offer (discount.onSale); what a purchase comes to is order.quote's. Plans are not answered. Amounts are in the currency's minor unit; 0 is free. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "What is sold, e.g. ticketing.tickettype"
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "personId": {
+            "description": "Who it is for (per_…)",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "location": {
+            "description": "The home location to price them at; left out, the person's own",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "object",
+          "ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "price": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What everybody pays; null: it has no price yet"
+                },
+                "member": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What people on a plan pay; null: the same as everybody"
+                },
+                "somePlans": {
+                  "type": "boolean",
+                  "description": "Only some plans get the lower price"
+                },
+                "yours": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What this person pays for one"
+                }
+              },
+              "required": [
+                "id",
+                "price",
+                "member",
+                "somePlans",
+                "yours"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "currency",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "order.quote",
@@ -13589,6 +13727,7 @@
         "order.get",
         "order.inApp",
         "order.inAppState",
+        "order.prices",
         "order.quote",
         "order.toPay",
         "order.view"
@@ -13887,6 +14026,7 @@
         "order.get",
         "order.inApp",
         "order.inAppState",
+        "order.prices",
         "order.quote",
         "order.toPay",
         "order.view"
@@ -14466,6 +14606,7 @@
         "order.get",
         "order.inApp",
         "order.inAppState",
+        "order.prices",
         "order.quote",
         "order.toPay",
         "order.view"
@@ -14920,6 +15061,7 @@
         "order.get",
         "order.inApp",
         "order.inAppState",
+        "order.prices",
         "order.quote",
         "order.toPay",
         "order.view"

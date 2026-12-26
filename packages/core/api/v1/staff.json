@@ -78538,6 +78538,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -78890,6 +78891,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -79198,6 +79200,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -79300,6 +79303,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -79595,6 +79599,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -79696,6 +79701,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -79897,6 +79903,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -80199,6 +80206,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -80778,6 +80786,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -81742,6 +81751,131 @@
       "invalidates": []
     },
     {
+      "name": "order.prices",
+      "description": "What things on sale cost, for a list of them: what everybody pays, what members pay, and what the person asked about would pay for one now. A visitor pays what everybody pays. A signed-in customer asks for themselves or someone they act for; staff name a person. Before any offer (discount.onSale); what a purchase comes to is order.quote's. Plans are not answered. Amounts are in the currency's minor unit; 0 is free. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "What is sold, e.g. ticketing.tickettype"
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "personId": {
+            "description": "Who it is for (per_…)",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "location": {
+            "description": "The home location to price them at; left out, the person's own",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "object",
+          "ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "price": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What everybody pays; null: it has no price yet"
+                },
+                "member": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What members pay; null: the same as everybody"
+                },
+                "somePlans": {
+                  "type": "boolean",
+                  "description": "The member price is only for people on some plans"
+                },
+                "yours": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What this person pays for one"
+                }
+              },
+              "required": [
+                "id",
+                "price",
+                "member",
+                "somePlans",
+                "yours"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "currency",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "order.quote",
       "description": "Price a basket without starting an order: the host's price of each line, the delivery (its postage, nothing when the goods reach the option's free-over amount), the total and what is available, exactly as order.start would charge. Holds nothing and writes nothing: stock is held only once an order is started. Refuses what order.start refuses (not for sale, not sold that way, an address outside the option's countries) and reports, in `problems`, what the buyer still has to do (choose a delivery, give an address) and what is sold out or short; `ready` is true when none is left. Money off is worked out as order.start would: a membership's price by itself, and `code` (the better of the two), without holding a use of it; a code that does not apply is reported as code_not_valid. Amounts are in the currency's minor unit. Read-only.",
       "risk": "read",
@@ -82490,6 +82624,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -82840,6 +82975,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -82943,6 +83079,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -83270,6 +83407,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -83358,6 +83496,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -83410,6 +83549,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -83755,6 +83895,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -84056,6 +84197,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -84371,6 +84513,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -84672,6 +84815,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -85206,6 +85350,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -85836,6 +85981,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -86219,6 +86365,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -86256,6 +86403,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",
@@ -86564,6 +86712,7 @@
         "order.overdue",
         "order.paidLate",
         "order.payments",
+        "order.prices",
         "order.quote",
         "order.settings.get",
         "order.toPay",

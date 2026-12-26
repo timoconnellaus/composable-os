@@ -227,6 +227,8 @@ describe("default closed (criterion 1)", () => {
       "order.inAppState",
       "order.letGo",
       "order.payInApp",
+      // Stage 183 (ADR 2430): what everybody pays, and what members pay, for a list on sale.
+      "order.prices",
       "order.quote",
       "order.removeCode",
       "order.removeGiftCard",
@@ -339,6 +341,8 @@ describe("default closed (criterion 1)", () => {
       // Stage 37 step 3: a guest's delivery by the order's token (ADR 0682), a basket's quote
       // (ADR 0683).
       "order.delivery.get",
+      // Stage 183 (ADR 2430): what everybody pays, and what members pay, for a list on sale.
+      "order.prices",
       "order.quote",
       "order.removeCode",
       "order.removeGiftCard",
@@ -802,6 +806,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "order.inAppState",
       "order.letGo",
       "order.payInApp",
+      // Stage 183 (ADR 2430): what everybody pays, and what members pay, for a list on sale.
+      "order.prices",
       "order.quote",
       "order.removeCode",
       "order.removeGiftCard",

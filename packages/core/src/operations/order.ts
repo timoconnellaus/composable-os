@@ -91,6 +91,7 @@ import {
   chargeOptions,
   createOrder,
   loadOrderRow,
+  mayCostNothing,
   ORDER_MAX_LINES,
   ORDER_MAX_QUANTITY,
   type OrderRow,
@@ -180,6 +181,7 @@ import { MAX_JOINING_FEES } from "../subscriptions/fees.ts";
 import type { VisibleRecord } from "../visibility/records.ts";
 import { outsideStockView, stockStatus } from "../visibility/stock.ts";
 import { WHO_RULES } from "../who-can/enforce.ts";
+import { ownOrDependant } from "./ages.ts";
 
 /** A post delivery's address, as its buyer and staff read it. */
 const deliveryAddressOutput = z.object({
@@ -882,7 +884,7 @@ export const orderQuote = defineOperation({
       deal: toDeal(outcome.deal),
       codeApplied: outcome.code.given && outcome.code.valid ? outcome.code.applied : null,
       total: adjusted.total,
-      ready: problems.length === 0 && adjusted.total > 0,
+      ready: problems.length === 0 && (adjusted.total > 0 || mayCostNothing(outcome.lines)),
       problems,
     };
   },
@@ -1349,7 +1351,11 @@ export const orderInApp = defineOperation({
     "cost them (a class they have not booked). Read-only.",
   input: z.object({
     of: z
-      .object({ object: z.string().min(1).max(80), values: z.record(z.string(), z.unknown()) })
+      .object({
+        object: z.string().min(1).max(80),
+        values: z.record(z.string(), z.unknown()),
+        personId: z.string().min(1).max(64).optional().describe("Who for; left out, themselves"),
+      })
       .optional()
       .describe("What they would pay for: { object, values } as they would make it"),
   }),
@@ -1368,7 +1374,12 @@ export const orderInApp = defineOperation({
   async handler(input, ctx) {
     const [offer, price] = await Promise.all([
       inAppOffer(ctx),
-      input.of ? priceInApp(ctx, input.of) : null,
+      input.of
+        ? priceInApp(ctx, {
+            ...input.of,
+            personId: (await ownOrDependant(ctx, input.of.personId)).personId,
+          })
+        : null,
     ]);
     return { ...offer, price, currency: await loadOrderCurrency(ctx.db) };
   },
@@ -1396,10 +1407,11 @@ export const orderStartInApp = defineOperation({
   auditRedact: ["code"],
   auditSummary: (output) => ({ id: output.id }),
   async handler(input, ctx) {
-    await assertPaysInApp(ctx);
     await assertUsedInPerson(ctx, input.lines);
     if (input.delivery) await assertUsedInPerson(ctx, [input.delivery]);
     const { token: _token, ...started } = await startOrder({ ...input, pay: "full" }, ctx);
+    // What is free takes no card (ADR 2431): it is had in the app whether or not cards are taken.
+    if (started.total > 0) await assertPaysInApp(ctx);
     return started;
   },
 });

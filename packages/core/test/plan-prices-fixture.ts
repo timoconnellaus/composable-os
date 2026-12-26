@@ -1,7 +1,16 @@
 // The fixture extension of the plan prices tests (stage 151): a plan with prices of their own
 // records, one payment day for everybody, and the membership a plan grants.
 import type { ExtensionManifest } from "@composable-os/sdk";
-import { AGES, ageFields, WHO_CAN_FIELDS, whoFields, whoPlansField } from "@composable-os/sdk";
+import {
+  AGES,
+  ageFields,
+  MEMBER_PRICE,
+  memberPlansField,
+  memberPriceField,
+  WHO_CAN_FIELDS,
+  whoFields,
+  whoPlansField,
+} from "@composable-os/sdk";
 import { manifest } from "./extension-helpers.ts";
 import { CURRENCY } from "./order-fixtures.ts";
 
@@ -30,6 +39,10 @@ const offersFixture = (id: string): Partial<ExtensionManifest["objects"]> => ({
       price: { type: "currency", label: "Price", currency: CURRENCY },
       uses: { type: "number", label: "Uses" },
       days: { type: "number", label: "Days" },
+      ...memberPriceField(),
+      ...memberPlansField(`${id}.plan`),
+      saleFrom: { type: "datetime", label: "On sale from" },
+      membersFrom: { type: "datetime", label: "For members from" },
       ...whoFields(),
       ...whoPlansField(`${id}.plan`),
     },
@@ -37,6 +50,9 @@ const offersFixture = (id: string): Partial<ExtensionManifest["objects"]> => ({
     public: { read: ["title", "price"] },
     sellable: {
       price: "price",
+      memberPrice: MEMBER_PRICE,
+      mayBeFree: "members",
+      saleWindow: { from: "saleFrom", membersFrom: "membersFrom" },
       usedIn: "in_person",
       grants: {
         object: "pass",
