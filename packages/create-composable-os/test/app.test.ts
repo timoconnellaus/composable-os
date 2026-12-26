@@ -384,7 +384,8 @@ describe("a product's staff theme on the phone (ADR 1041 as amended 2026-12-11)"
 /** What the made app's own type check says, with the platform's packages read from source. */
 function typeErrors(): string[] {
   const source = (path: string) => [join(root, path)];
-  // What the app's own install brings; the copied blocks' icons come with the blocks here.
+  // What the app's own install brings; what only the copied blocks need (`packages` in their
+  // block.json: the icons, and the phone's camera and files) comes with the blocks here.
   const installed = join(dir, "apps/mobile/node_modules");
   if (!existsSync(installed)) {
     symlinkSync(join(root, "templates/client/apps/mobile/node_modules"), installed);
@@ -402,6 +403,9 @@ function typeErrors(): string[] {
       "@composable-os/pack-*/messages": source("packs/*/messages/en.ts"),
       "lucide-react-native": source("blocks/node_modules/lucide-react-native"),
       "react-native-svg": source("blocks/node_modules/react-native-svg"),
+      "expo-document-picker": source("blocks/node_modules/expo-document-picker"),
+      "expo-image-picker": source("blocks/node_modules/expo-image-picker"),
+      "expo-media-library": source("blocks/node_modules/expo-media-library"),
     },
   });
   return ts

@@ -830,7 +830,7 @@ describe("started in the phone app (stage 171)", () => {
       expect(await paid(started.subscriptionId)).toEqual([shown.today]);
       const { items } = await run<{ items: Record<string, unknown>[] }>(
         "subscription.list",
-        { payerPersonId: idOf(ana) },
+        { filter: { field: "payerPersonId", op: "eq", value: idOf(ana) } },
         staff(),
       );
       expect(items).toMatchObject([{ id: started.subscriptionId, holderPersonId }]);
