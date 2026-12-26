@@ -17,6 +17,16 @@ export const forAnyone = {
 const nobody = { whoCan: [], whoAway: null, whoPostcodes: null, whoProofs: [], whoPlans: [] };
 
 const anyDay = { classTypes: [], weekdays: [], fromMinute: null, untilMinute: null };
+/** A pass that starts when it is bought, for classes: what every one was before stage 182. */
+const usualPass = {
+  covers: [],
+  sessionUses: null,
+  starts: "bought" as const,
+  startWithinMonths: null,
+  firstDayAhead: null,
+};
+/** Held already, its days begun. */
+const begun = { covers: [], sessionUses: null, days: null, waits: null, startBy: null };
 
 export const plans: Out<"x.memberships.plans"> = {
   currency: "GBP",
@@ -205,6 +215,8 @@ const staffPlan = (
   covers: ["classes"],
   uses: null,
   per: "week",
+  sessionUses: null,
+  makeUps: true,
   classTypes: [],
   services: [],
   includesOnline: false,
@@ -315,6 +327,7 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       onePerPerson: true,
       ...forAnyone,
       ...anyDay,
+      ...usualPass,
     },
     {
       id: "pt_dropin",
@@ -329,6 +342,7 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       onePerPerson: false,
       ...forAnyone,
       ...anyDay,
+      ...usualPass,
     },
     {
       id: "pt_ten",
@@ -343,6 +357,23 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       onePerPerson: false,
       ...forAnyone,
       ...anyDay,
+      ...usualPass,
+    },
+    {
+      id: "pt_three",
+      title: "3-day pass",
+      summary: "For a visit",
+      description: null,
+      price: 45,
+      uses: null,
+      ages: null,
+      fits: true,
+      validDays: 3,
+      onePerPerson: false,
+      ...forAnyone,
+      ...anyDay,
+      ...usualPass,
+      firstDayAhead: 30,
     },
   ],
 };
@@ -365,6 +396,7 @@ const membership: Holding = {
     left: 2,
   },
   ...anyDay,
+  ...begun,
 };
 
 const tenPack: Holding = {
@@ -385,6 +417,7 @@ const tenPack: Holding = {
     left: 4,
   },
   ...anyDay,
+  ...begun,
 };
 
 const introWeek: Holding = {
@@ -399,6 +432,7 @@ const introWeek: Holding = {
   live: false,
   period: null,
   ...anyDay,
+  ...begun,
 };
 
 const guestPass: Holding = {
@@ -419,6 +453,7 @@ const guestPass: Holding = {
     left: 1,
   },
   ...anyDay,
+  ...begun,
 };
 
 export const mine: Out<"x.memberships.mine"> = { holdings: [membership, tenPack] };

@@ -705,7 +705,7 @@ export const WORDS: Record<string, string> = {
   "gym.classSettings.makeUp.noTypes": "You don't have a class type yet.",
   "gym.classSettings.makeUp.said": "They get one when they say they can't come at least",
   "gym.classSettings.makeUp.saidSays":
-    "The make-up is in place of the class going back on their membership or pass.",
+    "The make-up is in place of the class going back on their membership or pass, unless that lasts longer.",
   "gym.classSettings.makeUp.saidLabel": "How long before a class they must say they can't come",
   "gym.classSettings.makeUp.beforeClass": "before a class",
   "gym.classSettings.makeUp.most": "One person can have",
