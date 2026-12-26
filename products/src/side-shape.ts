@@ -24,8 +24,41 @@ const isTab = (tab: Record<string, unknown>): boolean =>
     ? Array.isArray(tab.parts) && tab.parts.length > 0 && tab.parts.every(isItem)
     : isItem(tab));
 
+const isRow = (row: unknown): boolean =>
+  isRecord(row) &&
+  text(row.kind) &&
+  optional(row.name, text) &&
+  optional(row.cells, (cells) => isRecord(cells) && Object.values(cells).every(text));
+
+const isReads = (reads: unknown): boolean =>
+  isRecord(reads) &&
+  text(reads.list) &&
+  isRecord(reads.where) &&
+  text(reads.where.field) &&
+  text(reads.where.is);
+
+const isView = (tab: Record<string, unknown>): boolean =>
+  optional(tab.shown, (shown) => shown === "any" || shown === "search") &&
+  optional(tab.count, flag) &&
+  optional(tab.row, isRow) &&
+  optional(tab.reads, isReads);
+
 const isPage = (page: Record<string, unknown>): boolean =>
-  text(page.key) && text(page.label) && optional(page.words, texts) && list(page.holds, isTab);
+  text(page.key) &&
+  text(page.label) &&
+  optional(page.words, texts) &&
+  optional(page.views, flag) &&
+  optional(
+    page.all,
+    (all) =>
+      isRecord(all) &&
+      text(all.label) &&
+      optional(all.add, text) &&
+      Array.isArray(all.columns) &&
+      all.columns.length > 0 &&
+      list(all.columns, (column) => text(column.key) && text(column.label)),
+  ) &&
+  list(page.holds, (tab) => isTab(tab) && isView(tab));
 
 const isArea = (area: Record<string, unknown>): boolean =>
   text(area.key) &&

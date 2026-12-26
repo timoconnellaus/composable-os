@@ -2,7 +2,7 @@
 // the keyboard's. The server is the fixture product's; what each role's menu holds is proven at the
 // host (packages/core/test/side-menu.test.ts), and with the switch off every other spec draws the
 // slices.
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import {
   createPerson,
   open,
@@ -13,6 +13,16 @@ import {
 } from "../helpers.ts";
 import { byName } from "../names.ts";
 import { expectReadable, mine, words } from "./frame.ts";
+
+/** A record made through the host, as the signed-in owner. */
+async function made(page: Page, object: string, values: Record<string, unknown>) {
+  const response = await page.request.post("/api/v1/op/record.create", {
+    data: { object, values },
+    headers: { "idempotency-key": crypto.randomUUID() },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+  return ((await response.json()) as { data: { id: string } }).data;
+}
 
 test("an owner moves round by one menu that stays put", async ({ page }) => {
   await open(page, "/");
@@ -64,6 +74,48 @@ test("a page is called what the menu calls it, from its first drawing", async ({
   // The server draws the name too: a title doesn't change once the page is up.
   const drawn = await (await page.request.get("/people")).text();
   expect(drawn).toMatch(/data-page-title[^>]*>Everyone</);
+});
+
+test("a page made of several has one name and a button for each view", async ({ page }) => {
+  const name = unique("Strength ");
+  const type = await made(page, "bookings.classtype", { name });
+  await made(page, "bookings.series", {
+    classType: type.id,
+    weekdays: ["mon"],
+    time: "12:00",
+    length: 60,
+    places: 6,
+    firstDate: "2030-01-07",
+    timezone: "UTC",
+  });
+  await open(page, "/");
+  await byName(page, "part:side-area-bookings").click();
+  await byName(page, "part:side-page-allBookings").click();
+  await expect(page).toHaveURL(/\/page\/allBookings/);
+  const title = page.locator("main [data-page-title]:visible");
+  const views = byName(page, "part:page-views");
+  await expect(title).toHaveText("All bookings");
+  await expect(page.getByTestId("place-tabs")).toHaveCount(0);
+  await expect(views.getByRole("link", { name: "Everything" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  // Everything is one list of them all; a line opens its record, whose way back is this page.
+  const line = page.getByRole("row", { name: new RegExp(name) });
+  await expect(line).toContainText("Weekly class");
+  await expectReadable(page, "#main");
+  await line.getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/x\/bookings\.series\//);
+  await page.getByTestId("record-page").getByRole("link", { name: "All bookings" }).click();
+
+  // Each button is a view of the same page: the name and the menu's line stay.
+  await views.getByRole("link", { name: "Weekly classes" }).click();
+  await expect(page).toHaveURL(/\/x\/bookings\.series/);
+  await expect(title).toHaveText("All bookings");
+  await views.getByRole("link", { name: /^Appointments to pay/ }).click();
+  await expect(page).toHaveURL(/view=/);
+  await expect(title).toHaveText("All bookings");
+  await expect(byName(page, "part:side-page-allBookings")).toHaveAttribute("aria-current", "page");
 });
 
 test("the settings of an area are one press away, and one press back", async ({ page }) => {

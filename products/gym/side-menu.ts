@@ -1,6 +1,7 @@
 // The gym's side menu (ADR 2700): the areas and pages the owner agreed on 2026-12-26, for a gym
-// whose switch is on. It arranges what `menu.places` holds and opens nothing more. A page that
-// holds several of today's pages shows them as its tabs until they are made one.
+// whose switch is on. It arranges what `menu.places` holds and opens nothing more. A page with
+// `views` is one page made of several of today's, a button for each under its name; one that only
+// holds several (Overdue, Timetable) shows them as its tabs.
 //
 // Events is a page of Classes, and Courses a page of Programs. Each is one entry below, so moving
 // one is moving its lines to another area.
@@ -61,7 +62,11 @@ export const sideMenu: SideMenu = {
         {
           key: "oneToOnes",
           label: "One to ones",
-          holds: [{ screen: "bookings/oneToOnes" }, { list: "bookings.appointment" }],
+          views: true,
+          holds: [
+            { list: "bookings.appointment", label: "Everyone's" },
+            { screen: "bookings/oneToOnes", label: "Mine" },
+          ],
           words: ["appointments", "personal training", "pt"],
         },
         // What members read about a coach, for the coach to write.
@@ -74,6 +79,7 @@ export const sideMenu: SideMenu = {
         {
           key: "rooms",
           label: "Rooms",
+          views: true,
           holds: [
             { screen: "bookings/roomDay", label: "By day" },
             { list: "bookings.roombooking" },
@@ -96,12 +102,15 @@ export const sideMenu: SideMenu = {
         {
           key: "everyone",
           label: "Everyone",
+          views: true,
+          // Someone's membership and passes are on their own page.
           holds: [
             { core: "people", label: "All" },
-            { list: "memberships.membership" },
-            { list: "memberships.pass" },
-            { core: "proofs", label: "Cards to check" },
-            { core: "duplicates" },
+            { list: "memberships.membership", view: "paused", label: "On hold" },
+            { core: "proofs", label: "Cards to check", shown: "any", count: true },
+            { core: "duplicates", shown: "any", count: true },
+            { list: "memberships.membership", shown: "search" },
+            { list: "memberships.pass", shown: "search" },
           ],
           words: ["people", "members", "memberships", "passes"],
         },
@@ -160,9 +169,10 @@ export const sideMenu: SideMenu = {
         {
           key: "exercises",
           label: "Exercises",
+          views: true,
           holds: [
-            { screen: "programs/bank" },
-            { screen: "programs/library" },
+            { screen: "programs/bank", label: "All exercises" },
+            { screen: "programs/library", label: "Saved blocks" },
             { list: "programs.progression", label: "Progressions" },
           ],
           words: ["exercise bank", "library"],
@@ -274,11 +284,17 @@ export const sideMenu: SideMenu = {
         {
           key: "equipmentPage",
           label: "Equipment",
+          views: true,
           holds: [
-            { list: "equipment.item", label: "All" },
-            { list: "equipment.fault" },
-            { list: "equipment.maintenance" },
-            { list: "equipment.plan" },
+            { list: "equipment.item", label: "Everything" },
+            { list: "equipment.fault", view: "openFaults", label: "Faults", count: true },
+            {
+              list: "equipment.maintenance",
+              view: "maintenanceDue",
+              label: "Service due",
+              count: true,
+            },
+            { list: "equipment.plan", label: "Service plans" },
           ],
           words: ["faults", "maintenance", "broken"],
         },
@@ -293,10 +309,32 @@ export const sideMenu: SideMenu = {
         {
           key: "website",
           label: "Website",
+          views: true,
+          all: {
+            label: "Everything",
+            columns: [
+              { key: "name", label: "Page, post or form" },
+              { key: "kind", label: "Kind" },
+              { key: "state", label: "State" },
+            ],
+            add: "Add to website",
+          },
           holds: [
-            { list: "content.post" },
-            { list: "knowledge.helppage" },
-            { list: "forms.form" },
+            {
+              list: "content.post",
+              label: "Posts",
+              row: { kind: "Post", cells: { kind: "#kind", state: "publishState" } },
+            },
+            {
+              list: "forms.form",
+              label: "Forms",
+              row: { kind: "Form", cells: { kind: "#kind", state: "publishState" } },
+            },
+            {
+              list: "knowledge.helppage",
+              label: "Help pages",
+              row: { kind: "Help page", cells: { kind: "#kind", state: "publishState" } },
+            },
             { list: "forms.submission", label: "Answers" },
           ],
           words: ["posts", "help pages", "forms", "answers"],

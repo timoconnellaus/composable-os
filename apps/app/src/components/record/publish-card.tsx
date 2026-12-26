@@ -7,6 +7,7 @@
 //
 // Every button is an operation and the host decides it: a member without the publish permission
 // is refused by the host and told so, and an AI actor never publishes (ADR 0446).
+
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
@@ -16,14 +17,8 @@ import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggl
 import { useState } from "react";
 import { toast } from "sonner";
 import { formatDateTime, localDateTimeInput } from "#/lib/format";
+import { PUBLISH_STATE_LABEL } from "#/lib/publish-state";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
-
-const STATE_LABEL: Record<string, string> = {
-  draft: "Draft",
-  scheduled: "Scheduled",
-  published: "Published",
-  unpublished: "Unpublished",
-};
 
 export function PublishCard({
   object,
@@ -83,7 +78,7 @@ export function PublishCard({
           variant={state === "published" ? "default" : "secondary"}
           data-testid="publish-state"
         >
-          {STATE_LABEL[state] ?? state}
+          {PUBLISH_STATE_LABEL[state] ?? state}
         </Badge>
       </CardHeader>
       <CardContent className="grid gap-4 text-sm">

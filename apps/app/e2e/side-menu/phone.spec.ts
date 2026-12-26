@@ -93,6 +93,26 @@ test("an owner has the main places along the foot, and everything in Menu", asyn
   await expect(byName(page, "part:page-row")).toHaveAccessibleName("Money");
 });
 
+test("a page's views are a row of buttons a finger presses, under its name", async ({ page }) => {
+  await open(page, "/page/allBookings");
+  await expect(page.locator("main [data-page-title]:visible")).toHaveText("All bookings");
+  const views = byName(page, "part:page-views").getByRole("link");
+  await expect(views.first()).toHaveText("Everything");
+  for (const height of await views.evaluateAll((all) =>
+    all.map((view) => view.getBoundingClientRect().height),
+  )) {
+    expect(height).toBeGreaterThanOrEqual(44);
+  }
+  await expectReadable(page, "#main");
+  await expectNoHorizontalScroll(page);
+  await views.filter({ hasText: "Weekly classes" }).click();
+  await expect(page).toHaveURL(/\/x\/bookings\.series/);
+  await expectNoHorizontalScroll(page);
+  // Nothing by that name: said so, inside the menu.
+  await open(page, "/page/nothing");
+  await expect(page.getByText("This page isn’t here")).toBeVisible();
+});
+
 test("the front desk and a coach have their own bar and menu", async ({
   page,
   browser,
