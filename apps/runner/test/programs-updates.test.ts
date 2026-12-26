@@ -99,7 +99,7 @@ interface Coached {
     count: number;
     days: { id: string }[];
     words: string;
-    messagedAt: string | null;
+    messagedOn: string | null;
   }[];
 }
 interface SetUp {
@@ -498,7 +498,7 @@ describe("weekly updates", { timeout: 120_000 }, () => {
     expect((await dues(who.personId)).map((d) => d.state)).toEqual(Array(4).fill("missed"));
     const items = (await list(coach, { only: "missed" })).missed;
     expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ id: missed[3], count: 4, messagedAt: null });
+    expect(items[0]).toMatchObject({ id: missed[3], count: 4, messagedOn: null });
     expect(items[0]?.words).toContain("Hi Leaves");
     // Told once, at the second; the notice once, at the fourth.
     expect(await told(coach)).toHaveLength(1);
@@ -522,7 +522,7 @@ describe("weekly updates", { timeout: 120_000 }, () => {
     await until(async () =>
       expect((await mailTo(who.email)).map((m) => m.subject)).toContain("A message from Mo Reyes"),
     );
-    expect((await list(coach, { only: "missed" })).missed[0]?.messagedAt).toBeTruthy();
+    expect((await list(coach, { only: "missed" })).missed[0]?.messagedOn).toBeTruthy();
 
     // One excused no longer counts.
     await run("x.programs.updateExcuse", { ids: [missed[0]] }, staff(coach));

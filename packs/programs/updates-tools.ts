@@ -95,6 +95,16 @@ const sentOut = z.object({
   repliedAt: z.string().nullable(),
 });
 
+export const setUpOut = z.object({
+  id: z.string(),
+  every,
+  day,
+  hour: z.number(),
+  questions: z.array(question),
+  on: z.boolean(),
+  next: z.string().nullable().describe("The next day one is due; null while it is off"),
+});
+
 // --- Reads shared -----------------------------------------------------------------------------------
 
 export interface UpdateSettings {
@@ -439,7 +449,7 @@ const missedOut = z.object({
   count: z.number().describe("Missed in a row"),
   days: z.array(z.object({ id: z.string(), day: z.string() })).describe("Each one, newest first"),
   words: z.string().describe("A message ready to send, theirs to change"),
-  messagedAt: z.string().nullable().describe("When the coach last wrote about this run"),
+  messagedOn: z.string().nullable().describe("The day the coach last wrote about this run"),
 });
 
 const firstName = (name: string | null) => name?.trim().split(/\s+/)[0] ?? "";
@@ -473,19 +483,55 @@ async function runsOf(ctx: ExtensionContext, coach: string) {
 }
 const stateOf = (r: RecordShape): DueState => oneOf(state.options, r.values.state, "waiting");
 
+/** The clients a coach looks after, by name, each with what they are asked themselves. */
+async function clientsOf(
+  ctx: ExtensionContext,
+  today: string,
+  people: readonly string[],
+  names: ReadonlyMap<string, string | null>,
+) {
+  const asked = await all(ctx, UPDATE, undefined, { field: "createdAt", direction: "asc" }, 4000);
+  const out = [];
+  for (const personId of people) {
+    const name =
+      names.get(personId) ??
+      (await ctx.ops.call<{ displayName?: string | null }>("person.get", { id: personId }))
+        .displayName ??
+      null;
+    out.push({
+      personId,
+      name,
+      setUps: asked.items
+        .filter((r) => text(r.values.person) === personId)
+        .map((r) => setUpShape(r, today)),
+    });
+  }
+  return out.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
+}
+
 export const updates = defineTool({
   description:
     "A coach's own list of their clients' updates: the new ones (sent and not answered), oldest " +
     "first, each with what the client answered the time before beside it and their sessions of " +
     "that week; the ones they answered lately; the ones waiting to be sent; and each client who " +
-    "has missed several in a row, once, with a message ready to send. Only what was sent to the " +
+    "has missed several in a row, once, with a message ready to send; and every client they look " +
+    "after with what each is asked, and when. Only what was sent to the " +
     "caller, or shown to them by the client. For a person: an assistant reads no answer. Read-only.",
   input: z.object({
     only: z.enum(["missed"]).optional().describe("Just who has missed several, for Today"),
   }),
   output: z.object({
     on: z.boolean(),
+    today: z.string(),
     tellAfter: z.number(),
+    unanswered: z.number().describe("How many were sent and wait for a reply"),
+    clients: z.array(
+      z.object({
+        personId: z.string(),
+        name: z.string().nullable(),
+        setUps: z.array(setUpOut).describe("What they are asked themselves, not through a plan"),
+      }),
+    ),
     fresh: z.array(
       sentOut.extend({
         personId: z.string(),
@@ -504,7 +550,7 @@ export const updates = defineTool({
   humanOnly: true,
   async handler(input, ctx) {
     const coach = me(ctx);
-    const settings = await updateSettings(ctx);
+    const [settings, zone] = await Promise.all([updateSettings(ctx), gymZone(ctx)]);
     const { items, runs } = await runsOf(ctx, coach);
     const who = (r: RecordShape) => ({
       personId: text(r.values.person) ?? "",
@@ -540,6 +586,11 @@ export const updates = defineTool({
           const newest = their[0];
           if (!newest) return [];
           const every = everyOf(newest);
+          const wrote = their
+            .map((r) => text(r.values.noteAt))
+            .filter((at) => at !== null)
+            .sort()
+            .at(-1);
           return [
             {
               id: newest.id,
@@ -548,20 +599,21 @@ export const updates = defineTool({
               count,
               days: their.map((r) => ({ id: r.id, day: text(r.values.day) ?? "" })),
               words: readyWords(text(newest.values.personName), count, every === "day"),
-              messagedAt:
-                their
-                  .map((r) => text(r.values.noteAt))
-                  .filter((at) => at !== null)
-                  .sort()
-                  .at(-1) ?? null,
+              messagedOn: wrote ? dateInZone(new Date(wrote), zone) : null,
             },
           ];
         });
-    const base = { on: settings.on, tellAfter: settings.tellAfter, missed };
-    if (input.only) return { ...base, fresh: [], answered: [], waiting: [] };
-
     const sent = items.filter((r) => stateOf(r) === "sent" && cared.has(text(r.values.person)));
     const fresh = sent.filter((r) => !text(r.values.repliedAt)).reverse();
+    const base = {
+      on: settings.on,
+      today: dateInZone(new Date(), zone),
+      tellAfter: settings.tellAfter,
+      unanswered: fresh.length,
+      missed,
+    };
+    if (input.only) return { ...base, clients: [], fresh: [], answered: [], waiting: [] };
+
     const answered = sent.filter((r) => text(r.values.repliedAt)).slice(0, 50);
     const answers = await answersBy(
       ctx,
@@ -609,6 +661,12 @@ export const updates = defineTool({
     const now = Date.now();
     return {
       ...base,
+      clients: await clientsOf(
+        ctx,
+        base.today,
+        [...cared].filter((person) => person !== null),
+        new Map(items.map((r) => [text(r.values.person) ?? "", text(r.values.personName)])),
+      ),
       fresh: out,
       answered: answered.flatMap((r) => {
         const given = answers.get(r.id);
@@ -743,15 +801,6 @@ export const updateMessage = defineTool({
 
 // --- Setting one up -------------------------------------------------------------------------------
 
-export const setUpOut = z.object({
-  id: z.string(),
-  every,
-  day,
-  hour: z.number(),
-  questions: z.array(question),
-  on: z.boolean(),
-  next: z.string().nullable().describe("The next day one is due; null while it is off"),
-});
 export const setUpShape = (r: RecordShape, today: string): z.infer<typeof setUpOut> => {
   const rhythm = rhythmOf(r);
   const on = r.values.on !== false;
@@ -774,6 +823,7 @@ export const updateSetUps = defineTool({
   input: z.object({ personId: id }),
   output: z.object({
     allowed: z.boolean().describe("The gym has updates turned on"),
+    today: z.string(),
     setUps: z.array(setUpOut),
     start: z.object({ every, day, hour: z.number(), questions: z.array(question) }),
   }),
@@ -792,6 +842,7 @@ export const updateSetUps = defineTool({
     const today = dateInZone(new Date(), zone);
     return {
       allowed: settings.on,
+      today,
       setUps: items.map((r) => setUpShape(r, today)),
       start: {
         every: settings.every,

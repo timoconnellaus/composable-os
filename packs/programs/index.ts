@@ -2086,6 +2086,32 @@ export default defineExtension({
       writes: ["programs.program"],
       opens: ["onlineList", "onlineStartWaiting", "keyDateSet"],
     },
+    // Their clients' weekly updates (stage 176): answers to read and reply to, who missed several,
+    // and what each is asked.
+    updates: {
+      label: "Weekly updates",
+      block: "programs-updates",
+      export: "UpdatesScreen",
+      width: "standard",
+      place: { key: "programs", order: 9 },
+      opens: [
+        "updates",
+        "updateReply",
+        "updateExcuse",
+        "updateMessage",
+        "updateSetUps",
+        "updateSave",
+      ],
+    },
+    // On Today: once for each client who has missed several, and how many wait for a reply.
+    updatesToday: {
+      label: "Weekly updates",
+      block: "programs-updates",
+      export: "UpdatesToday",
+      width: "standard",
+      onToday: { order: 35 },
+      opens: ["updates"],
+    },
     client: {
       label: "Programs",
       block: "programs-coach-client",

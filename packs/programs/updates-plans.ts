@@ -96,6 +96,7 @@ export const updatePlans = defineTool({
   input: z.object({}),
   output: z.object({
     allowed: z.boolean(),
+    today: z.string(),
     plans: z.array(
       z.object({
         planId: z.string(),
@@ -128,6 +129,7 @@ export const updatePlans = defineTool({
     const today = dateInZone(new Date(), zone);
     return {
       allowed: settings.on,
+      today,
       plans: plans.items.map((p) => {
         const setUp = setUps.items.find((s) => text(s.values.plan) === p.id);
         return {

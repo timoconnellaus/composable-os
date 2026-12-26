@@ -1,7 +1,7 @@
 // Weekly updates in an app (stage 176): the hooks a client's screens and a coach's use, and what
 // both say of an update: when it is due, what was answered, who it went to. No markup and no
 // rules: when one is due, what counts as missed and who reads an answer are the host's.
-import { formatDay, type PackClient } from "@composable-os/client";
+import { formatDay, type PackClient, type PhotosOperations } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import { t } from "../messages/en.ts";
 import { addDays } from "../timetable.ts";
@@ -45,7 +45,7 @@ type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
 };
 
 /** The operations of weekly updates, as the generated client types them. */
-export type UpdateOperations = {
+export type UpdateOperations = PhotoOperation & {
   "x.programs.updatesMine": { kind: "query" } & Io<typeof updatesMine>;
   "x.programs.updateSend": { kind: "mutation" } & Io<typeof updateSend>;
   "x.programs.updatesShare": { kind: "mutation" } & Io<typeof updatesShare>;
@@ -59,6 +59,8 @@ export type UpdateOperations = {
   "x.programs.updatePlans": { kind: "query" } & Io<typeof updatePlans>;
   "x.programs.updatePlanSave": { kind: "mutation" } & Io<typeof updatePlanSave>;
 };
+/** The host's, for the photo of an update. */
+type PhotoOperation = Pick<PhotosOperations, "photo.open">;
 type Out<N extends keyof UpdateOperations> = UpdateOperations[N]["output"];
 
 export type UpdatesMine = Out<"x.programs.updatesMine">;
@@ -70,6 +72,10 @@ export type HelpLine = UpdatesMine["help"];
 export type CoachUpdates = Out<"x.programs.updates">;
 export type FreshUpdate = CoachUpdates["fresh"][number];
 export type MissedUpdates = CoachUpdates["missed"][number];
+/** One a coach has answered. */
+export type AnsweredUpdate = CoachUpdates["answered"][number];
+export type WaitingUpdate = CoachUpdates["waiting"][number];
+export type UpdateClient = CoachUpdates["clients"][number];
 export type UpdateSetUps = Out<"x.programs.updateSetUps">;
 export type UpdateSetUp = UpdateSetUps["setUps"][number];
 export type UpdateSetUpInput = Omit<UpdateOperations["x.programs.updateSave"]["input"], "personId">;
@@ -82,6 +88,7 @@ export const UPDATES_HOOKS_CALL = {
   useShareUpdates: ["x.programs.updatesShare"],
   useCoachUpdates: ["x.programs.updates"],
   useMissedUpdates: ["x.programs.updates"],
+  useUpdatePhoto: ["photo.open"],
   useClientUpdates: ["x.programs.updateHistory"],
   useReplyToUpdate: ["x.programs.updateReply"],
   useExcuseUpdates: ["x.programs.updateExcuse"],
@@ -115,6 +122,13 @@ export function updatesHooks(
     /** Just who has missed several in a row, for Today. */
     useMissedUpdates() {
       return useQuery(api.query("x.programs.updates", { only: "missed" }));
+    },
+    /** The photo a client sent with an update: an address that is good for a few minutes. */
+    useUpdatePhoto(photo: string | null) {
+      return useQuery({
+        ...api.query("photo.open", { ids: photo ? [photo] : [] }),
+        enabled: Boolean(photo),
+      });
     },
     useClientUpdates(input: UpdateOperations["x.programs.updateHistory"]["input"]) {
       return useQuery(api.query("x.programs.updateHistory", input));
@@ -185,6 +199,20 @@ export const endsWords = (question: Question): string | null =>
   question.kind === "rating" && question.low && question.high
     ? t("gym.updates.ends", { low: question.low, high: question.high })
     : null;
+
+const RHYTHM = {
+  day: "gym.updates.rhythmDaily",
+  week: "gym.updates.rhythm",
+  fortnight: "gym.updates.rhythm",
+  month: "gym.updates.rhythmMonthly",
+} as const;
+/** "Every week, Sunday 6:00 pm": when one is asked for. */
+export const rhythmWords = (of: Pick<UpdateSetUp, "every" | "day" | "hour">): string =>
+  t(RHYTHM[of.every], {
+    every: everyWord(of.every),
+    day: t(`gym.updates.day.${of.day}`),
+    time: hourWords(of.hour),
+  });
 
 /** How often, as a choice says it. */
 export const everyWord = (every: Every): string => t(`gym.updates.every.${every}`);

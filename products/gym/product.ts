@@ -154,6 +154,8 @@ export const gym = defineProduct({
           { screen: "programs/bank" },
           // A coach's clients and each one's program (stage 101), where "Who has what" was.
           { screen: "programs/clients" },
+          // What clients answer each week, and who has missed a few (stage 176).
+          { screen: "programs/updates" },
           // The gym's online programs: when people start and who is on each (stage 101).
           { screen: "programs/online" },
           // Until the Progressions library is drawn and agreed (stage 93 step 2), its list.
@@ -396,6 +398,10 @@ export const gym = defineProduct({
       // Clients has its own screen, which reads who is on what (stage 101).
       "programs.client",
       "programs.assignment",
+      // Weekly updates has its own screen, and only the two people in one read its answers.
+      "programs.update",
+      "programs.updatedue",
+      "programs.updateanswer",
       // A date kept for a person is set where it is used: the Online screen.
       "programs.keydate",
       "rostering.shift",
