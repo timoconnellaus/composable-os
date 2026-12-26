@@ -102,9 +102,9 @@ describe("the screens registry (ADR 0660)", () => {
       "bookings/bringSetup",
       "bookings/classList",
       "bookings/classTypeRules",
+      "bookings/classWeekly",
       // The words on a coach's page, checked, and a coach's own page (stage 186).
       "bookings/coachWords",
-      "bookings/classWeekly",
       "bookings/desk",
       "bookings/myPage",
       // A coach's own one to ones, and what there is to book (stage 152).
