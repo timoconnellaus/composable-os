@@ -70,12 +70,25 @@ its staff must see no change until the business chooses it.
     tab has the page's name, any other its own. A list the menu opens on one view ("Orders to
     send") has that name on that view only. A board chosen from several keeps the choice as its
     title. A title that says the days shown (`dated`) goes beside the name. The server reads the
-    menu before it draws, so a title doesn't change once the page is up. A way back says the same.
+    menu before it draws, so a title doesn't change once the page is up. A way back says the menu's
+    name too, or the page's own title where the menu has none.
 12. **No tab says its page's name again.** On a phone the tabs are a row under the area's pages. A
     product names a page's first tab for what it shows ("Calendar", "All", "By day"). The product
     check refuses a tab given its page's own name, on a page of several tabs in an area of several
     pages.
 13. **Search lists an address once**, by its name in the menu, and its other names find it too.
+14. **Things that are ways of seeing one thing are one page with views** (`views` on the page), not
+    a page with tabs. The page keeps its name on every view, with a button for each view under it
+    (`apps/app/src/components/frame/page-views.tsx`). A view opens today's page for what it shows,
+    at the address it has, or a list on one of its saved views. A view may show only while it has
+    any lines (`shown: "any"`), or have no button and be opened by search (`"search"`). It may say
+    how many lines it has (`count`).
+15. **A page's first view may be one list of several lists** (`all`), at `/page/<page>`. The product
+    says the columns, and for each list what a line is called and which field fills each column. The
+    app reads each list as the person signed in and joins them
+    (`apps/app/src/components/places/mixed-list.tsx`), so a list they may not read adds no line. A
+    pack's role is given none: its menu holds only what its places hold. With the switch off the
+    address says the page isn't there.
 
 ## Consequences
 
@@ -85,4 +98,4 @@ its staff must see no change until the business chooses it.
   place and on a page; the product check says when one is missing.
 - A manager (ADR 2461) is a member with more granted, so `menu.menus` has no role of theirs. The side
   menu may give them a list of their own, `roles.manager`; without one they see the member's.
-- A page that will be made of several of today's pages shows them as its tabs until it is built.
+- With the switch off, the lists a page with views joins stay the separate pages they are today.

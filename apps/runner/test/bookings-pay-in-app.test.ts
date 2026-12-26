@@ -862,7 +862,7 @@ describe("the price for people on a plan (stage 183, ADR 2430)", () => {
     return { who, plan };
   }
 
-  it("a class: theirs is less, for the plans it names, and free when it is nothing", async () => {
+  it("a class: theirs is less, for the plans it names", async () => {
     const { who, plan } = await onPlan("swimmer");
     const type = await create("bookings.classtype", {
       name: unique("Reformer "),
@@ -879,12 +879,16 @@ describe("the price for people on a plan (stage 183, ADR 2430)", () => {
     expect((await pay(await member("walk-in"), await next())).total).toBe(2_400);
     const other = await onPlan("elsewhere");
     expect((await pay(other.who, await next())).total).toBe(2_400);
+  });
 
-    await run(
-      "record.update",
-      { object: "bookings.classtype", id: type, values: { memberPrice: 0 } },
-      staff(),
-    );
+  it("a class free for people on a plan: nothing to pay, and the usual price for others", async () => {
+    const { who } = await onPlan("free");
+    const type = await create("bookings.classtype", {
+      name: unique("Reformer "),
+      dropInPrice: 24,
+      memberPrice: 0,
+    });
+    const next = () => klass({ classType: type, places: 5 });
     const free = await pay(who, await next());
     expect(free.total).toBe(0);
     // The app opens it as any other, and there is nothing to pay.

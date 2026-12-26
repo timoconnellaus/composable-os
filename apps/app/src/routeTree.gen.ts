@@ -55,6 +55,7 @@ import { Route as AppOrdersIdRouteImport } from './routes/_app/orders/$id'
 import { Route as AppOrdersCreditRouteImport } from './routes/_app/orders/credit'
 import { Route as AppOrganisationsIndexRouteImport } from './routes/_app/organisations/index'
 import { Route as AppOrganisationsIdRouteImport } from './routes/_app/organisations/$id'
+import { Route as AppPagePageRouteImport } from './routes/_app/page/$page'
 import { Route as AppPeopleIndexRouteImport } from './routes/_app/people/index'
 import { Route as AppPeopleIdRouteImport } from './routes/_app/people/$id'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
@@ -345,6 +346,11 @@ const AppOrganisationsIndexRoute = AppOrganisationsIndexRouteImport.update({
 const AppOrganisationsIdRoute = AppOrganisationsIdRouteImport.update({
   id: '/organisations/$id',
   path: '/organisations/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPagePageRoute = AppPagePageRouteImport.update({
+  id: '/page/$page',
+  path: '/page/$page',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPeopleIndexRoute = AppPeopleIndexRouteImport.update({
@@ -719,6 +725,7 @@ export interface FileRoutesByFullPath {
   '/orders/$id': typeof AppOrdersIdRoute
   '/orders/credit': typeof AppOrdersCreditRoute
   '/organisations/$id': typeof AppOrganisationsIdRoute
+  '/page/$page': typeof AppPagePageRoute
   '/people/$id': typeof AppPeopleIdRoute
   '/settings/adjudicator': typeof AppSettingsAdjudicatorRoute
   '/settings/agents': typeof AppSettingsAgentsRoute
@@ -828,6 +835,7 @@ export interface FileRoutesByTo {
   '/orders/$id': typeof AppOrdersIdRoute
   '/orders/credit': typeof AppOrdersCreditRoute
   '/organisations/$id': typeof AppOrganisationsIdRoute
+  '/page/$page': typeof AppPagePageRoute
   '/people/$id': typeof AppPeopleIdRoute
   '/settings/adjudicator': typeof AppSettingsAdjudicatorRoute
   '/settings/agents': typeof AppSettingsAgentsRoute
@@ -939,6 +947,7 @@ export interface FileRoutesById {
   '/_app/orders/$id': typeof AppOrdersIdRoute
   '/_app/orders/credit': typeof AppOrdersCreditRoute
   '/_app/organisations/$id': typeof AppOrganisationsIdRoute
+  '/_app/page/$page': typeof AppPagePageRoute
   '/_app/people/$id': typeof AppPeopleIdRoute
   '/_app/settings/adjudicator': typeof AppSettingsAdjudicatorRoute
   '/_app/settings/agents': typeof AppSettingsAgentsRoute
@@ -1050,6 +1059,7 @@ export interface FileRouteTypes {
     | '/orders/$id'
     | '/orders/credit'
     | '/organisations/$id'
+    | '/page/$page'
     | '/people/$id'
     | '/settings/adjudicator'
     | '/settings/agents'
@@ -1159,6 +1169,7 @@ export interface FileRouteTypes {
     | '/orders/$id'
     | '/orders/credit'
     | '/organisations/$id'
+    | '/page/$page'
     | '/people/$id'
     | '/settings/adjudicator'
     | '/settings/agents'
@@ -1269,6 +1280,7 @@ export interface FileRouteTypes {
     | '/_app/orders/$id'
     | '/_app/orders/credit'
     | '/_app/organisations/$id'
+    | '/_app/page/$page'
     | '/_app/people/$id'
     | '/_app/settings/adjudicator'
     | '/_app/settings/agents'
@@ -1685,6 +1697,13 @@ declare module '@tanstack/react-router' {
       path: '/organisations/$id'
       fullPath: '/organisations/$id'
       preLoaderRoute: typeof AppOrganisationsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/page/$page': {
+      id: '/_app/page/$page'
+      path: '/page/$page'
+      fullPath: '/page/$page'
+      preLoaderRoute: typeof AppPagePageRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/people/': {
@@ -2149,6 +2168,7 @@ interface AppRouteChildren {
   AppOrdersIdRoute: typeof AppOrdersIdRoute
   AppOrdersCreditRoute: typeof AppOrdersCreditRoute
   AppOrganisationsIdRoute: typeof AppOrganisationsIdRoute
+  AppPagePageRoute: typeof AppPagePageRoute
   AppPeopleIdRoute: typeof AppPeopleIdRoute
   AppSettingsAdjudicatorRoute: typeof AppSettingsAdjudicatorRoute
   AppSettingsAgentsRoute: typeof AppSettingsAgentsRoute
@@ -2234,6 +2254,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppOrdersIdRoute: AppOrdersIdRoute,
   AppOrdersCreditRoute: AppOrdersCreditRoute,
   AppOrganisationsIdRoute: AppOrganisationsIdRoute,
+  AppPagePageRoute: AppPagePageRoute,
   AppPeopleIdRoute: AppPeopleIdRoute,
   AppSettingsAdjudicatorRoute: AppSettingsAdjudicatorRoute,
   AppSettingsAgentsRoute: AppSettingsAgentsRoute,

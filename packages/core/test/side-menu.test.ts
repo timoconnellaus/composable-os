@@ -189,7 +189,21 @@ describe.each(["fixture", "gym"] as const)("the %s's side menu", (product) => {
       };
       for (const screen of screens) open.add(screen.route);
     }
-    for (const route of routes(pagesOf(answer))) expect(open, route).toContain(route);
+    // A page with views may open one saved view of a list they open, or its lists in one, each of
+    // them a list they open.
+    const pathOf = (route: string) => route.split("?")[0] ?? route;
+    for (const page of pagesOf(answer)) {
+      const own = page.tabs.flatMap((t) =>
+        t.view?.row && t.view.reads ? [t.view.reads.object] : [],
+      );
+      for (const route of routes([page])) {
+        if (page.columns && route === `/page/${page.key}`) {
+          expect(own.length).toBeGreaterThan(0);
+          for (const object of own) expect(open).toContain(`/x/${object}`);
+        } else
+          expect(open, route).toContain(page.views && !open.has(route) ? pathOf(route) : route);
+      }
+    }
     const settings = answer.settings.map((g) => `/settings/business/${g.place}`);
     for (const area of side.areas) {
       if (area.settings) expect(settings).toContain(area.settings.route);
@@ -256,12 +270,16 @@ describe.each(["fixture", "gym"] as const)("the %s's side menu", (product) => {
     const answer = await mine(owner);
     const shown = routes(pagesOf(answer));
     expect(new Set(shown).size).toBe(shown.length);
+    // A saved view on a page with views stands for its list, which is that page on its other views.
+    const stands = pagesOf(answer).flatMap((p) =>
+      p.views ? routes([p]).map((route) => route.split("?")[0]) : [],
+    );
     const inSettings = sideOf(answer).settings?.groups.flatMap((g) =>
       g.entries.map((e) => e.route),
     );
     for (const route of routes(answer.places)) {
       if (route === "/settings") continue;
-      expect([...shown, ...(inSettings ?? [])], route).toContain(route);
+      expect([...shown, ...stands, ...(inSettings ?? [])], route).toContain(route);
     }
   });
 });

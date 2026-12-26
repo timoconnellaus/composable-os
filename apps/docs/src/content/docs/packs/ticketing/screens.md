@@ -12,7 +12,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 
 | Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
-| `whoIsComing` | Who's coming | [ticketing-who-is-coming](/reference/blocks/ticketing-who-is-coming/) (`WhoIsComing`) |   | [whoIsComing](/packs/ticketing/tools/#whoiscoming) | `ticketing.event`, tab `going` |
+| `whoIsComing` | Who's coming | [ticketing-who-is-coming](/reference/blocks/ticketing-who-is-coming/) (`WhoIsComing`) |   | [whoIsComing](/packs/ticketing/tools/#whoiscoming), [checkIn](/packs/ticketing/tools/#checkin) | `ticketing.event`, tab `going` |
 
 ## Blocks
 

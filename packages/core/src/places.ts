@@ -33,7 +33,7 @@ import {
   sliceOfPlace,
   tabItems,
 } from "@composable-os/products";
-import { placeLabel } from "@composable-os/sdk";
+import { placeLabel, type ViewFilter } from "@composable-os/sdk";
 
 /** One thing a tab shows, as the app opens it. */
 export interface PlacePart {
@@ -80,6 +80,8 @@ export interface Offer {
   onToday?: { lead: boolean; order: number } | null;
   /** The caller passes its gate. */
   passes: boolean;
+  /** A saved view's filter: the records it lists. */
+  filter?: ViewFilter | undefined;
 }
 
 /** One setting or set-up list of Settings → Your business. */

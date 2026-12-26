@@ -15,13 +15,54 @@ import type { CorePageId } from "./core-pages.ts";
 import type { PlatformPageId } from "./platform-pages.ts";
 import type { PlaceItem, PlaceTab } from "./product.ts";
 
+/**
+ * What a line of a page's mixed list says that is no field: what kind of thing it is (its row's
+ * `kind`), or the record's own name, which opens it.
+ */
+export const SIDE_CELL_KIND = "#kind";
+export const SIDE_CELL_RECORD = "#record";
+
+/** One thing's lines in its page's mixed list (`SidePage.all`). */
+export interface SideRow {
+  /** What one is, in a word or two: "Post". */
+  kind: string;
+  /** The field the line is named by, where that isn't the record's own name: who it is about. */
+  name?: string;
+  /** By column key: the field shown there, or `#kind` or `#record`. */
+  cells?: Readonly<Record<string, string>>;
+}
+
+/** How a page with views shows one of the things it holds. */
+export interface SideView {
+  /** Its button is there only while there are any (`any`), or it has none and search opens it (`search`). */
+  shown?: "any" | "search";
+  /** Its button says how many there are: for what waits on someone, the number of lines it opens. */
+  count?: boolean;
+  /** Its lines in the page's mixed list. Left out: none. */
+  row?: SideRow;
+  /** A screen's count and lines are read from this list, the records whose field is this. */
+  reads?: { list: string; where: { field: string; is: string } };
+}
+
+export type SideTab = PlaceTab & SideView;
+
 /** One page of an area. */
 export interface SidePage {
   /** One camelCase word, the page's own in the whole side menu: `timetable`. */
   key: string;
   label: string;
-  /** What it shows, each a tab when there are several. */
-  holds: PlaceTab[];
+  /** What it shows, each a tab when there are several, or one of its views. */
+  holds: SideTab[];
+  /**
+   * It is one page with several views, not several pages: its name stays over every view, with a
+   * button for each under it, and it has no row of tabs. A saved view may stand here for its list.
+   */
+  views?: boolean;
+  /**
+   * Its first view: the things it holds that have a `row`, in one list. The first column is what
+   * each line is named by. `add` is the button for making one of them: "Add to website".
+   */
+  all?: { label: string; columns: readonly { key: string; label: string }[]; add?: string };
   /** Words people know it by that it does not say: its old names (U16), found by search. */
   words?: readonly string[];
 }
@@ -131,6 +172,8 @@ export const SIDE_MANAGER = "manager";
 export const SIDE_AREAS_MAX = 12;
 /** How many pages an area has at most. */
 export const SIDE_PAGES_MAX = 6;
+/** The core pages whose view can say how many there are. */
+export const SIDE_COUNT_PAGES: readonly CorePageId[] = ["proofs", "duplicates"];
 /** How many places the bar along the foot of a phone has. */
 export const SIDE_BAR_MAX = 5;
 

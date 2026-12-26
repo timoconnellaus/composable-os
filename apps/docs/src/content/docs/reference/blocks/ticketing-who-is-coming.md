@@ -4,7 +4,7 @@ description: "Everybody coming to an event, on its page (stage 183): a tick for 
 editUrl: false
 ---
 
-Everybody coming to an event, on its page (stage 183): a tick for each as they arrive, who is still to sign, one line to everyone going, and calling it off. No drawing shows it: it is made from the shared parts, as a class's list is. Who may see and do each is the host's.
+Everybody coming to an event, on its page (stage 183): a tick for each as they arrive, who is still to sign, one line to everyone going, and calling it off. Drawn in .kim/mockups/gym/events/ (whos-coming), from the shared parts, as a class's list is. Who may see and do each is the host's.
 
 <img class="cos-screen" src="/screens/ticketing-who-is-coming.png" alt="ticketing-who-is-coming, drawn with dummy data" width="720" height="385" loading="lazy" decoding="async" />
 
