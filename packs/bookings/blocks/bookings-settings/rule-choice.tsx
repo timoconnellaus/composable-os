@@ -30,7 +30,7 @@ export interface OtherNumber {
   /** The dialog's title: what the number is ("Booking opens"). */
   title: string;
   /** What it counts: `minutes` is asked in minutes, hours or days; `clock` is a time of day. */
-  unit: "days" | "minutes" | "classes" | "places" | "percent" | "money" | "clock";
+  unit: "days" | "hours" | "minutes" | "classes" | "places" | "percent" | "money" | "clock";
   min: number;
   max: number;
   /** The steps between allowed numbers (1 when left out). */
@@ -92,6 +92,7 @@ function OtherDialog({
   const id = useId();
   const words = {
     days: t("gym.classSettings.other.days"),
+    hours: t("gym.classSettings.other.hours"),
     minutes: t("gym.classSettings.other.howLong"),
     classes: t("gym.classSettings.other.classes"),
     places: t("gym.classSettings.other.places"),

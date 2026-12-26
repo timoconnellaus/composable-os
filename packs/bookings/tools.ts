@@ -17,8 +17,10 @@ import {
   throughAnyway,
   z,
 } from "@composable-os/sdk";
+import { makeUpFor, makeUpGiven } from "./make-ups.ts";
 import { refuseOverBooked, sayWhoHas } from "./room-claims.ts";
 import {
+  cannotPayWords,
   clashes,
   clashesOf,
   entriesOf,
@@ -653,16 +655,7 @@ export function refusalOf(
   if (rule === "state_staff_only") {
     return out("staff_only", "This class is booked by the {term:business}. Ask at the desk.");
   }
-  if (rule === "allowance") {
-    const reason = text(details.reason);
-    return out(
-      "no_use",
-      reason === "no_uses_left"
-        ? "There are no classes left on your membership or pass for that week or period."
-        : "Nothing you hold can pay for this class.",
-      reason,
-    );
-  }
+  if (rule === "allowance") return out("no_use", cannotPayWords(details), text(details.reason));
   if (rule === "waitlist") {
     return details.reason === "closed"
       ? out(
@@ -1395,6 +1388,7 @@ export const cancel = defineTool({
       dropIn: z
         .boolean()
         .describe("Paid for on its own: in time, the money goes back once staff approve it"),
+      makeUp: makeUpGiven,
       message: z.string(),
     }),
     refused,
@@ -1404,12 +1398,8 @@ export const cancel = defineTool({
   async handler(input, ctx) {
     // A drop-in (ADR 0560) gets its money back, not a use: read which this booking is.
     let dropIn = false;
-    const say = (state: "cancelled" | "late_cancelled", done: boolean) => ({
-      result: done ? state : ("preview" as const),
-      state,
-      late: state === "late_cancelled",
-      dropIn,
-      message: dropIn
+    const words = (state: "cancelled" | "late_cancelled", done: boolean) =>
+      dropIn
         ? state === "cancelled"
           ? done
             ? "Cancelled. Your payment is refunded to your card once the {term:business} approves it."
@@ -1423,8 +1413,22 @@ export const cancel = defineTool({
             : "Cancelling now is in time: the class goes back on your membership or pass."
           : done
             ? "Cancelled late. The class stays used."
-            : "Cancelling now is late: the class stays used.",
-    });
+            : "Cancelling now is late: the class stays used.";
+    // With what saying so gives them, where the business gives make-ups (stage 182): said in place
+    // of the class going back, which it does not when they get one.
+    const say = async (state: "cancelled" | "late_cancelled", done: boolean) => {
+      const up = dropIn ? null : await makeUpFor(ctx, input.bookingId, state, done);
+      return {
+        result: done ? state : ("preview" as const),
+        state,
+        late: state === "late_cancelled",
+        dropIn,
+        makeUp: up?.makeUp ?? null,
+        message: up?.replaces
+          ? `${done ? "Cancelled. " : ""}${up.says}`
+          : [words(state, done), up?.says].filter(Boolean).join(" "),
+      };
+    };
     try {
       const own = await ctx.ops.call<RecordShape>("my.get", {
         object: BOOKING,
@@ -1438,7 +1442,10 @@ export const cancel = defineTool({
           id: input.bookingId,
           request: "cancel",
         });
-        return say(resolved.state === "late_cancelled" ? "late_cancelled" : "cancelled", false);
+        return await say(
+          resolved.state === "late_cancelled" ? "late_cancelled" : "cancelled",
+          false,
+        );
       }
       // From booked, or not at all (ADR 0437); into the state they were told, or the host's pick.
       const after = await ctx.ops.call<RecordShape>("my.update", {
@@ -1447,7 +1454,10 @@ export const cancel = defineTool({
         from: "booked",
         values: { state: input.expect ?? "cancel" },
       });
-      return say(after.values.state === "late_cancelled" ? "late_cancelled" : "cancelled", true);
+      return await say(
+        after.values.state === "late_cancelled" ? "late_cancelled" : "cancelled",
+        true,
+      );
     } catch (error) {
       const refusal = refusalOf(error, "cancel", input.expect);
       // Asked for "in time" and it is now late: say so, so they can confirm the late cancel.
@@ -1962,6 +1972,7 @@ const cancelled = z.object({
   result: z.enum(["cancelled", "late_cancelled"]),
   bookingId: z.string(),
   late: z.boolean().describe("A late cancel keeps the use the booking spent"),
+  makeUp: makeUpGiven,
 });
 
 export const cancelFor = defineTool({
@@ -1995,7 +2006,13 @@ export const cancelFor = defineTool({
       });
       const state: "cancelled" | "late_cancelled" =
         after.values.state === "late_cancelled" ? "late_cancelled" : "cancelled";
-      return { result: state, bookingId: input.bookingId, late: state === "late_cancelled" };
+      const up = await makeUpFor(ctx, input.bookingId, state, true);
+      return {
+        result: state,
+        bookingId: input.bookingId,
+        late: state === "late_cancelled",
+        makeUp: up.makeUp,
+      };
     } catch (error) {
       return refusalOf(error, "cancel");
     }

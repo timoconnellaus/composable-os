@@ -390,6 +390,33 @@ export async function usedUp(
     : { reason: "used_up", message: said };
 }
 
+/**
+ * Why nothing they hold pays for a class, with what to do next (stage 182, ADR 2423): their pass by
+ * its name, and what is on sale that would pay, both the host's.
+ */
+export function cannotPayWords(details: Record<string, unknown>): string {
+  const pass = typeof details.title === "string" && details.title ? details.title : null;
+  const your = pass ? `Your ${pass}` : "Your pass";
+  const covers = Array.isArray(details.covers) ? details.covers.map(String) : [];
+  switch (details.reason) {
+    case "no_uses_left":
+      return "There are no classes left on your membership or pass for that week or period.";
+    case "not_covered":
+      return `${your} doesn't cover this class.${covers.length ? ` What does: ${covers.join(", ")}.` : ""}`;
+    case "not_started":
+      return `${your} hasn't started. The {term:business} starts it for you.`;
+    case "past_days":
+    case "ended":
+      return `This class is after the last day of ${pass ? `your ${pass}` : "your pass"}.`;
+    case "too_early":
+      return "It's too early to use a make-up for this class. Try again closer to the time.";
+    case "not_theirs":
+      return "A pass or a make-up is only for the person it belongs to, not for someone else in the family.";
+    default:
+      return "Nothing you hold can pay for this class.";
+  }
+}
+
 // --- A class moved over another booking -----------------------------------------------------------
 
 /** Someone a class's new time puts in two classes at once; both bookings are kept. */

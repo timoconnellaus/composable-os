@@ -10,6 +10,8 @@ import {
   type BookingSettings,
   type BookingsHooks,
   choicesOf,
+  type MakeUpClassType,
+  makeUpClassTypes,
   minutesWords,
   numberOf,
   type PlanWindow,
@@ -35,6 +37,7 @@ import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-fie
 import { Input } from "../ui-input/input.tsx";
 import { SelectItem } from "../ui-select/select.tsx";
 import { SettingChoice, SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
+import { MakeUpRules, type MakeUpRulesProps } from "./make-up-rules.tsx";
 import { RulePick } from "./rule-choice.tsx";
 import {
   BeforePick,
@@ -56,6 +59,8 @@ type Hooks = Pick<
   | "useFirstClassType"
   | "useSaveRecord"
   | "useCurrency"
+  | "useClassTypes"
+  | "useTerms"
 >;
 
 /** What a section is given: the settings as they are, the plans on sale, and how to save. */
@@ -68,6 +73,8 @@ export interface SectionProps {
     values: Partial<Pick<PlanWindow, "opensDays" | "closesMinutes" | "repeatsClasses">>,
   ) => void;
   currency: string | null;
+  /** What Make-up classes needs besides (stage 182). */
+  makeUps: Omit<MakeUpRulesProps, "values" | "save">;
 }
 
 /** A card of rules: what they are about, then its sentences. */
@@ -452,6 +459,14 @@ function Cancelling({ values, save }: SectionProps) {
   );
 }
 
+function MakeUps({ values, save, makeUps }: SectionProps) {
+  return (
+    <Section label={t("gym.classSettings.section.makeUps")}>
+      <MakeUpRules values={values} save={save} {...makeUps} />
+    </Section>
+  );
+}
+
 function Waitlist({ values, save }: SectionProps) {
   return (
     <Section label={t("gym.classSettings.section.waitlist")}>
@@ -729,6 +744,7 @@ function Emails({ values, save }: SectionProps) {
 export const SECTIONS: readonly { key: string; Section: ComponentType<SectionProps> }[] = [
   { key: "booking", Section: Booking },
   { key: "cancelling", Section: Cancelling },
+  { key: "makeUps", Section: MakeUps },
   { key: "waitlist", Section: Waitlist },
   { key: "onTheDay", Section: OnTheDay },
   { key: "timetable", Section: TimetableShows },
@@ -751,6 +767,7 @@ function Preview({ values, title }: { values: BookingSettings; title: string }) 
   const seen = previewOf(values, todayIn(viewerTimeZone()));
   const atOnce = numberOf(values.mostAtOnce);
   const inDay = numberOf(values.mostInDay);
+  const makeUps = values.makeUps === "all" || values.makeUps === "chosen";
   return (
     <aside
       aria-label={t("gym.classSettings.preview")}
@@ -768,6 +785,14 @@ function Preview({ values, title }: { values: BookingSettings; title: string }) 
           value={seen.closes ?? t("gym.classSettings.preview.whenStarts")}
         />
         <PreviewLine label={t("gym.classSettings.preview.cancel")} value={seen.cancel} />
+        {makeUps && (
+          <PreviewLine
+            label={t("gym.classSettings.preview.makeUp")}
+            value={t("gym.classSettings.preview.makeUpBefore", {
+              time: minutesWords(numberOf(values.makeUpMinutes) ?? 0),
+            })}
+          />
+        )}
         {atOnce !== null && (
           <PreviewLine label={t("gym.classSettings.preview.atOnce")} value={classes(atOnce)} />
         )}
@@ -779,7 +804,7 @@ function Preview({ values, title }: { values: BookingSettings; title: string }) 
   );
 }
 
-export function ClassSettings({ bookings }: { bookings: Hooks; links?: ScreenLinks }) {
+export function ClassSettings({ bookings, links }: { bookings: Hooks; links?: ScreenLinks }) {
   const settings = bookings.useSettings();
   const save = bookings.useSaveSettings();
   // Without Memberships there are no plans to differ: the reads are refused, and none are offered.
@@ -788,6 +813,8 @@ export function ClassSettings({ bookings }: { bookings: Hooks; links?: ScreenLin
   const savePlan = bookings.useSaveRecord();
   const type = bookings.useFirstClassType();
   const currency = bookings.useCurrency();
+  const classTypes = bookings.useClassTypes();
+  const terms = bookings.useTerms(todayIn(viewerTimeZone()));
   // What was picked here and not read again yet: the page never shows the old number after a pick.
   const [picked, setPicked] = useState<Record<string, Record<string, unknown>>>({});
   if (settings.isPending) return <p aria-busy="true">{t("gym.classSettings.loading")}</p>;
@@ -797,6 +824,17 @@ export function ClassSettings({ bookings }: { bookings: Hooks; links?: ScreenLin
     ...planWindows("memberships.plan", plans.data?.items ?? []),
     ...planWindows("memberships.passtype", passes.data?.items ?? []),
   ].map((plan): PlanWindow => ({ ...plan, ...picked[plan.id] }));
+  const types = makeUpClassTypes(classTypes.data?.items ?? []).map(
+    (one): MakeUpClassType => ({ ...one, ...picked[one.id] }),
+  );
+  const change = async (object: string, id: string, values: Record<string, unknown>) => {
+    try {
+      await savePlan.mutateAsync({ object, id, values });
+      setPicked((all) => ({ ...all, [id]: { ...all[id], ...values } }));
+    } catch {
+      // Said above the rules (`savePlan.error`); the sentence keeps what is saved.
+    }
+  };
   const failed = save.error ?? savePlan.error;
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
@@ -808,15 +846,14 @@ export function ClassSettings({ bookings }: { bookings: Hooks; links?: ScreenLin
             values={current.values}
             save={(values) => save.mutate({ extension: "bookings", values })}
             plans={windows}
-            savePlan={async (plan, values) => {
-              try {
-                await savePlan.mutateAsync({ object: plan.object, id: plan.id, values });
-                setPicked((all) => ({ ...all, [plan.id]: { ...all[plan.id], ...values } }));
-              } catch {
-                // Said above the rules (`savePlan.error`); the sentence keeps what is saved.
-              }
-            }}
+            savePlan={(plan, values) => void change(plan.object, plan.id, values)}
             currency={currency.data?.baseCurrency ?? null}
+            makeUps={{
+              classTypes: types,
+              saveClassType: (one, values) => void change("bookings.classtype", one.id, values),
+              terms: (terms.data?.items ?? []).map((term) => textOf(term.values.name)),
+              ...(links ? { links } : {}),
+            }}
           />
         ))}
       </div>

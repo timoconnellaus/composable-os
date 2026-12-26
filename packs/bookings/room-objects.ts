@@ -411,6 +411,7 @@ export const roomObjects = {
           fixed: ["startsAt", "endsAt", "room", "length"],
         },
         paidBy: ["memberships.membership", "memberships.pass"],
+        came: ["attended"],
         owed: { field: "owes", when: "room.owable" },
         released: "cancelled_by_us",
       },

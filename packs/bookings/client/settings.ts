@@ -37,6 +37,33 @@ export function minutesWords(minutes: number): string {
   return count(minutes, "minute");
 }
 
+/** Hours as a sentence says them: "24 hours". */
+export const hoursWords = (hours: number): string => count(hours, "hour");
+
+/** Make-ups as a sentence counts them: "2 make-ups". */
+export const makeUpsWords = (n: number): string => count(n, "make-up");
+
+/** A class type, and what it says of make-ups (stage 182). */
+export interface MakeUpClassType {
+  id: string;
+  name: string;
+  /** Whether its missed classes can be made up, where that is for chosen class types. */
+  makeUps: boolean;
+  /** The other class types a make-up for one of its classes may be used in. */
+  makeUpIn: string[];
+}
+
+/** The class types of an answer of record.list, as Class settings lists them. */
+export const makeUpClassTypes = (
+  items: readonly { id: string; values: Record<string, unknown> }[],
+): MakeUpClassType[] =>
+  items.map(({ id, values }) => ({
+    id,
+    name: String(values.name ?? ""),
+    makeUps: values.makeUps === true || values.makeUps === 1,
+    makeUpIn: Array.isArray(values.makeUpIn) ? values.makeUpIn.map(String) : [],
+  }));
+
 /** A minute of the day as a clock says it: 480 is "8:00 am". */
 export function minuteWords(minute: number): string {
   const two = (n: number) => String(n).padStart(2, "0");

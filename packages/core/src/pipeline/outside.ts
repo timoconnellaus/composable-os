@@ -201,6 +201,9 @@ function outsideAllowance(error: OperationError): OperationError | null {
     ...(reason === "no_uses_left" || reason === "spent_meanwhile"
       ? { period: details.period, uses: details.uses, used: details.used }
       : {}),
+    // Their own pass by its title, and what is on sale to anyone that would pay (ADR 2423).
+    ...(details.title ? { title: details.title } : {}),
+    ...(details.covers ? { covers: details.covers } : {}),
   };
   return error.code === "conflict"
     ? new ConflictError(allowanceMessage(safe), safe)

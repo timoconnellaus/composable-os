@@ -71,6 +71,8 @@ import {
 } from "@composable-os/sdk";
 import { bookingsAutomations } from "./automations.ts";
 import { bookingsDashboards } from "./dashboards.ts";
+import { makeUpTools } from "./make-up-tools.ts";
+import { MAKE_UP_FIELDS, MAKE_UP_SPEC, makeUpObjects, makeUpSettings } from "./make-ups.ts";
 import { memberOneToOneTools } from "./one-to-ones.ts";
 import { coachOneToOneTools } from "./one-to-ones-coach.ts";
 import { oneToOneSetupTools } from "./one-to-ones-setup.ts";
@@ -423,6 +425,11 @@ export default defineExtension({
       // One to ones (stage 152): what a client holds that could pay, before they book; and, on the
       // set-up screen, who gives a service and whether they have open hours.
       "allowance.options",
+      // Make-ups (stage 182): what saying they can't come gives, whose are still to use, and the
+      // business's days for one staff add.
+      "allowance.makeUp",
+      "allowance.list",
+      "settings.timezone",
       "staffing.qualify",
       "staffing.qualifications",
       "staffing.hours.list",
@@ -575,6 +582,7 @@ export default defineExtension({
           description: "{Term:customers} cannot book its classes themselves; staff book them in.",
           personApproves: true,
         },
+        ...MAKE_UP_FIELDS,
         // Who may book its classes, by age on the day of the class (stage 144, ADR 2041).
         ...ageFields(),
         // Preparation and pack-down (stage 45 decision 19, ADR 0627): minutes added to the coach's
@@ -1128,10 +1136,10 @@ export default defineExtension({
           type: "text",
           label: "Paid from",
           format: "record",
-          refersTo: ["memberships.membership", "memberships.pass"],
+          refersTo: ["memberships.membership", "memberships.pass", "bookings.makeup"],
           description:
-            "The membership or pass the booking spent a use of (its id). Left empty, the host " +
-            "chooses the one whose use would lapse first.",
+            "The membership, pass or make-up class the booking spent a use of (its id). Left empty, " +
+            "the host chooses the one whose use would lapse first.",
         },
         // Read-only does a second thing: routine mail's tie to the run's record ignores a read-only
         // relation (ADRs 0590 and 0980), so two bookings sharing only a class type never tie. The
@@ -1501,8 +1509,11 @@ export default defineExtension({
           copy: { classType: "class.classType" },
           local: { weekday: "weekday", minute: "minute", zone: "class.timezone" },
           movedFrom: { field: "movedFrom", state: "moved" },
-          paidBy: ["memberships.membership", "memberships.pass"],
+          paidBy: ["memberships.membership", "memberships.pass", "bookings.makeup"],
           waived: "paidOtherwise",
+          // Coming starts the days of a pass that starts at the first visit (stage 182, ADR 2420).
+          came: ["attended"],
+          makeUp: MAKE_UP_SPEC,
           // A membership ended by its payer's cooling off (stage 44 step 7, ADR 0647): its
           // bookings for classes not yet started are cancelled as the gym's, their places freed
           // for the waiting list and their uses given back.
@@ -1565,6 +1576,7 @@ export default defineExtension({
       timelineLinks: ["person"],
       indexes: [["class", "state"], ["person", "state"], ["state"]],
     },
+    ...makeUpObjects,
     // The same class every week (stage 166, ADR 2260): someone wants a place at one weekday and
     // time, and the host books each week's as booking opens for them, before anyone else can.
     repeat: {
@@ -2370,6 +2382,7 @@ export default defineExtension({
           },
           paidBy: ["memberships.membership", "memberships.pass"],
           waived: "paidOtherwise",
+          came: ["attended"],
           // A longer one may use two (stage 152, ADR 2120), given back as they were taken.
           units: { field: "uses", from: ["lengthOption.uses", "service.uses"] },
           // Paid for when they come, only where the service allows it.
@@ -2910,6 +2923,7 @@ export default defineExtension({
       max: 10_080,
       personApproves: true,
     },
+    ...makeUpSettings,
     promotionMinutes: {
       type: "number",
       label: "Waitlist stops (minutes before)",
@@ -3189,6 +3203,8 @@ export default defineExtension({
     repeatsFor,
     repeatSetFor,
     repeatStopFor,
+    // Make-up classes (stage 182).
+    ...makeUpTools,
   },
   automations: bookingsAutomations,
   dashboards: bookingsDashboards,
