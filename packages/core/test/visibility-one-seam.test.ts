@@ -188,6 +188,12 @@ const WHY = {
    */
   who: "who can have something: family facts and the name of one settled Person, and whose card waits",
   /**
+   * Photos, whom to call and care details (stage 178, ADRs 2382 and 2383): after the operation
+   * settled who may read one Person's, the name of who gave an answer; and, for a list a pack
+   * declares, the list's own record and the People on it, to check that the one asked for is there.
+   */
+  care: "care: who answered for one settled Person, and who is on a pack's declared list",
+  /**
    * The accounting outbox's runner (stage 61 step 6, ADR 1660), org-wide with no caller: an issued
    * invoice or credit note it sends to the books, its lines and its bill-to as printed, which the
    * `rec_*` views do not carry (the bill-to's own columns; lines are no object).
@@ -226,6 +232,12 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // The child who asks and the guardians linked to them (ADR 1900), for the host's own email.
   "agreements/ask.ts": [2, WHY.agreements],
   "agreements/copy.ts": [8, WHY.agreements],
+  // Stage 178 (ADR 2381): that the Person a signing link was sent to is not in the Trash. The
+  // caller proved the link's token; nothing of the Person is read here.
+  "agreements/links.ts": [1, WHY.agreements],
+  // Its own two tables, by name, when one Person is merged into another.
+  "care/store.ts": [2, WHY.care],
+  "operations/care.ts": [5, WHY.care],
   // Stage 39 step 4 (ADR 0753): acceptance of a record. After the operation established who may
   // act at the point (staff with its permission, the hand-over's token, the record's own
   // customer), the host reads the record and its covered children (`viewRow`, 2; the children, 2)

@@ -67,6 +67,9 @@ const OPENED = [
   "me.calendarFeed.revoke",
   "me.calendarFeed.rotate",
   "me.calendarFeed.status",
+  // Stage 178 (ADRs 2382, 2383): the caller's own photo answers and whom to call, and their child's.
+  "me.care.update",
+  "me.care.view",
   // Stage 51 step 3 (ADR 0783): the caller's own check-in code and PIN.
   "me.code",
   // Stage 30 step 5 (ADR 0675): the caller's own contact preferences and their dependants'.
@@ -160,6 +163,8 @@ describe("what this step opens", () => {
           "me.calendarFeed.revoke",
           "me.calendarFeed.rotate",
           "me.calendarFeed.status",
+          "me.care.update",
+          "me.care.view",
           "me.code",
           "me.contact.choices",
           "me.contact.setChoices",

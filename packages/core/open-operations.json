@@ -39,6 +39,26 @@
       }
     },
     {
+      "name": "agreement.link.sign",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "write",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "write",
+        "addressCounts": "invalid"
+      }
+    },
+    {
+      "name": "agreement.link.view",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read",
+        "addressCounts": "invalid"
+      }
+    },
+    {
       "name": "allowance.get",
       "audiences": ["staff", "customer"],
       "risk": "read",
@@ -499,6 +519,18 @@
     },
     {
       "name": "me.calendarFeed.status",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.care.update",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.care.view",
       "audiences": ["customer"],
       "risk": "read",
       "hostInternal": true
