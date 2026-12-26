@@ -177,3 +177,18 @@ The level this ADR calls `coaches` is stored, sent and answered as `carers`
 A record file may belong to a certificate a member of staff holds (object type `staffCertificate`), which
 is no record. Its holder and whoever rosters are served it, a holder with a fixed role included; nobody
 else is, whatever they may read. See [ADR 2460](2460-certificates-staff-hold-and-work-that-needs-them.md).
+
+## Amended 2026-12-25 (stage 150): a member's files, beside these
+
+A member now adds pictures and private files from their own app
+([ADR 2100](2100-members-files-are-their-own-store.md)). They are another store,
+`core_member_file`, with its own rules, and what this ADR says of record files is unchanged: only
+staff upload one, and a customer is served none.
+
+- **The `file` field type is shared.** With `members: "shared"` or `"private"` it holds a member's
+  file (`mfl_…`), never a record file, and a field without `members` never holds a member's file.
+- **The storage cap counts both.** `file.storage.get` answers the total of the two, and an upload to
+  either is refused when the total would pass the cap.
+- **A member's picture is made again from its pixels**
+  ([ADR 2101](2101-a-members-picture-is-made-again-from-its-pixels.md)); a record file's metadata is
+  still removed by rewriting its bytes, as above.

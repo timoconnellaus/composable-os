@@ -98,6 +98,8 @@ export interface TimetableViewProps {
   /** Under the classes: the rest of a long list. */
   more?: { label: string; onPress?: () => void } | null;
   opened?: TimetableViewClass | null;
+  /** Under the opened class's facts: what to bring to it. */
+  openedMore?: ReactNode;
   onClose?: () => void;
   sheet?: {
     open: boolean;
@@ -126,6 +128,7 @@ export function TimetableView({
   empty,
   more,
   opened,
+  openedMore,
   onClose,
   sheet,
 }: TimetableViewProps) {
@@ -208,7 +211,11 @@ export function TimetableView({
           {more.label}
         </Button>
       ) : null}
-      {opened ? <OpenedClass opened={opened} onClose={onClose} /> : null}
+      {opened ? (
+        <OpenedClass opened={opened} onClose={onClose}>
+          {openedMore}
+        </OpenedClass>
+      ) : null}
       {sheet ? <FilterSheet {...sheet} /> : null}
     </div>
   );
@@ -301,7 +308,7 @@ function ClassRow({ row }: { row: TimetableViewRow }) {
           {row.status ? (
             <span
               className={cn(
-                "text-[13px] leading-4.5 max-sm:text-right",
+                "text-[13px] leading-4.5 max-sm:max-w-24 max-sm:text-right",
                 row.mine ? "font-semibold text-primary-ink" : "text-muted-foreground",
               )}
             >
@@ -341,8 +348,10 @@ function Press({ action, className }: { action: TimetableViewAction; className?:
 function OpenedClass({
   opened,
   onClose,
+  children,
 }: {
   opened: TimetableViewClass;
+  children?: ReactNode;
   onClose?: (() => void) | undefined;
 }) {
   return (
@@ -387,6 +396,7 @@ function OpenedClass({
           </div>
         ))}
       </dl>
+      {children}
     </ItemSheet>
   );
 }

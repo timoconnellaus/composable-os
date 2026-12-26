@@ -34,7 +34,7 @@ const WORDS_MAX = 1_000;
 /** What the business chose about these pages. */
 async function chosen(ctx: Ctx): Promise<{ pages: boolean; checked: boolean }> {
   const { values } = await ctx.ops.call<{ values: Record<string, unknown> }>(
-    "extensionSettings.shown",
+    "extensionSettings.mine",
     {},
   );
   return { pages: values.coachPages !== "off", checked: values.coachWords === "checked" };

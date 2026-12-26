@@ -49,6 +49,8 @@ import {
   downloadName,
   FILES_PREFIX,
   FILES_SETTING,
+  filesTotalSql,
+  filesUsage,
   prepareRecordFile,
   type RecordFileRow,
   recordFileOut,
@@ -86,21 +88,12 @@ export async function filesCapBytes(db: Kysely<CoreDatabase>): Promise<number> {
   }
 }
 
-/** What every record file takes now, from the size index. */
-async function filesUsage(db: Kysely<CoreDatabase>): Promise<{ bytes: number; files: number }> {
-  const row = await db
-    .selectFrom("core_record_file")
-    .select([sql<number>`coalesce(sum(bytes), 0)`.as("bytes"), sql<number>`count(*)`.as("files")])
-    .executeTakeFirst();
-  return { bytes: Number(row?.bytes ?? 0), files: Number(row?.files ?? 0) };
-}
-
 /** A guard row for the batch: it fails whole, naming `rule`, when `ok` is false at commit. */
 function fileGuard(rule: "cap" | "note" | "staged", ok: ReturnType<typeof sql>) {
   return sql`INSERT INTO core_record_file_guard (rule, ok) SELECT ${rule}, ${ok}`;
 }
 
-const storageFull = (cap: number) =>
+export const storageFull = (cap: number) =>
   new ValidationError(
     "The business's file storage is full: nothing was stored. An admin can make room or raise the limit in Settings → Notes",
     { reason: "storage_full", cap, httpStatus: 413 },
@@ -185,6 +178,30 @@ async function assertMayUpload(
   const used = (await filesUsage(ctx.db)).bytes;
   if (used + size > cap) throw storageFull(cap);
   return { note: found, cap, used };
+}
+
+/** Admins are told when the files pass nine tenths of the cap: once a day while they do. */
+export async function noticeNearlyFull(
+  ctx: HandlerContext,
+  bytes: number,
+  cap: number,
+): Promise<void> {
+  if (bytes < cap * 0.9) return;
+  const plan = await notifyStatements(
+    ctx.db,
+    {
+      to: [{ role: "admin" }],
+      type: "system.message",
+      title: "File storage is nearly full",
+      body:
+        "Files and photos take nine tenths or more of the storage limit. When it is full, uploads " +
+        "are refused. See the totals and the limit in Settings → Notes.",
+      dedupeKey: `files.storage:${ctx.now.slice(0, 10)}`,
+      source: { actor: "system" },
+    },
+    ctx.now,
+  );
+  ctx.write(...plan.statements);
 }
 
 const nameSchema = z.string().trim().min(1).max(200).describe("The file's name, as uploaded");
@@ -309,10 +326,7 @@ export const fileUpload = defineOperation({
         );
     ctx.write(
       room.compile(ctx.db),
-      fileGuard(
-        "cap",
-        sql`(SELECT coalesce(sum(bytes), 0) + ${size} <= ${cap} FROM core_record_file)`,
-      ).compile(ctx.db),
+      fileGuard("cap", sql`${filesTotalSql()} + ${size} <= ${cap}`).compile(ctx.db),
       ctx.db.insertInto("core_record_file").values(row),
     );
     ctx.recordChange({
@@ -322,24 +336,7 @@ export const fileUpload = defineOperation({
       after: { note: row.note_id, type, bytes: size },
       restricted: true,
     });
-    // Admins are told when the files pass nine tenths of the cap: once a day while they do.
-    if (used + size >= cap * 0.9) {
-      const plan = await notifyStatements(
-        ctx.db,
-        {
-          to: [{ role: "admin" }],
-          type: "system.message",
-          title: "File storage is nearly full",
-          body:
-            "Files attached to notes take nine tenths or more of the storage limit. When it is " +
-            "full, uploads are refused. See the totals and the limit in Settings → Notes.",
-          dedupeKey: `files.storage:${ctx.now.slice(0, 10)}`,
-          source: { actor: "system" },
-        },
-        ctx.now,
-      );
-      ctx.write(...plan.statements);
-    }
+    await noticeNearlyFull(ctx, used + size, cap);
     return ctx.afterCommit(async () => {
       // Stored once its row commits: a failed batch leaves nothing in R2. A failed store leaves
       // the row named by no one, deleted here (or by the purge, if this isolate ends first).

@@ -6,6 +6,7 @@ import {
   createBookingsHooks,
 } from "@composable-os/pack-bookings/client";
 import { type Answers, at, dayAfter, fakeClient, react, TIME_ZONE, TODAY } from "../../src/fake.ts";
+import { needsLists } from "./bookings.ts";
 import { familyOfThree } from "./one-to-ones.ts";
 
 type Out<K extends keyof BookingsOperations> = BookingsOperations[K]["output"];
@@ -33,6 +34,7 @@ const room = (r: Partial<Room> & Pick<Room, "id" | "name">): Room => ({
   included: false,
   from: 20,
   next: at("16:00"),
+  needs: null,
   ...r,
 });
 
@@ -160,6 +162,9 @@ const item = (i: Partial<Item> & Pick<Item, "id" | "title" | "startsAt" | "endsA
   paid: false,
   lengthId: "rm_sauna_60",
   note: null,
+  gear: [],
+  gearDue: 0,
+  gearPaid: null,
   ...i,
 });
 
@@ -172,6 +177,8 @@ export const saunaDay: Item[] = [
     personId: "per_priya",
     people: 2,
     owes: 20,
+    gear: [{ item: "gear_towel", name: "Towel", must: true, way: "borrow", price: 2 }],
+    gearDue: 2,
   }),
   item({ id: "rbk_2", title: "Tom Whitfield", startsAt: at("09:00"), endsAt: at("10:00") }),
   item({
@@ -244,6 +251,7 @@ const setUp = (s: Partial<SetUp> & Pick<SetUp, "id" | "name">): SetUp => ({
   agesFrom: null,
   agesTo: null,
   agesIn: "years",
+  needs: null,
   exclusive: true,
   lengths: [],
   times: [],
@@ -313,11 +321,44 @@ const booked = (input: { startsAt: string }, name = "Sauna") => ({
   message: `Booked: ${name}.`,
 });
 
+const nothingNeeded: Out<"x.bookings.whatToBring"> = {
+  gear: [],
+  know: [],
+  rules: [],
+  currency: "AUD",
+  due: 0,
+  paid: null,
+};
+
+/** A towel for the sauna, theirs or the gym's (stage 179). */
+const saunaNeeds: Out<"x.bookings.whatToBring"> = {
+  ...nothingNeeded,
+  gear: [
+    {
+      id: "gear_towel",
+      name: "Towel",
+      must: true,
+      ways: [
+        { way: "own", price: 0, free: false },
+        { way: "borrow", price: 2, free: false },
+      ],
+      said: null,
+      start: "own",
+      last: true,
+    },
+  ],
+  know: ["Shower before you go in"],
+};
+
 export const roomAnswers: Answers<BookingsOperations> = {
   "me.family": familyOfThree,
   "x.bookings.rooms": { currency: "AUD", timeZone: TIME_ZONE, rooms },
   "x.bookings.roomTimes": roomTimes,
   "x.bookings.roomCheck": roomCheck,
+  "x.bookings.whatToBring": (input) =>
+    input.roomId === "rm_sauna" || input.roomBookingId ? saunaNeeds : nothingNeeded,
+  "x.bookings.changeGear": { result: "saved", due: 0, paid: null },
+  "x.bookings.gearPaid": { result: "saved", due: 2, paid: "at_desk" },
   "x.bookings.bookRoom": (input) =>
     booked(input, rooms.find((r) => r.id === input.roomId)?.name ?? "Sauna"),
   "x.bookings.myRooms": (input) => ({
@@ -371,6 +412,7 @@ export const roomAnswers: Answers<BookingsOperations> = {
         }
       : { result: "blocked", blockId: "blk_new", cancelled: input.cancel.length },
   "x.bookings.roomUnblock": (input) => ({ result: "open", blockId: input.blockId }),
+  "needs.choices": needsLists,
   "x.bookings.roomSetup": { currency: "AUD", rooms: setUpRooms },
   "x.bookings.roomSave": (input) => ({
     result: "saved",

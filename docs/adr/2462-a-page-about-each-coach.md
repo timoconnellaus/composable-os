@@ -27,9 +27,9 @@ some gyms want to read it first.
    reading the old ones. Somebody who may change records, and is not the coach, shows or drops them.
    They send back the words they read, so words changed since then are not shown by mistake.
 5. **`coachPages` off means no pages**: the tools answer nothing, and a name on a class is not a link.
-6. **A pack's tool may read its own settings for a customer** through the tool-only
-   `extensionSettings.shown`, for the settings the pack declares `shown: true`. The tools that need to
-   know whether pages are on are called by people who can't read settings.
+6. **A pack's tool may read its own settings for a visitor too**, through `extensionSettings.mine`
+   ([ADR 2031](2031-a-packs-settings-in-a-customers-call.md)), which was open to staff and customers.
+   The tools that need to know whether pages are on are called by people with no account.
 7. **Book a one to one opens the usual booking** with that coach picked. The member may pick another.
 
 ## Consequences

@@ -29,6 +29,7 @@ Through its hooks; the host decides what each caller may do.
 - [`x.bookings.roomMoveFor`](/packs/bookings/tools/#roommovefor)
 - [`x.bookings.roomCancelFor`](/packs/bookings/tools/#roomcancelfor)
 - [`x.bookings.roomPaid`](/packs/bookings/tools/#roompaid)
+- [`x.bookings.gearPaid`](/packs/bookings/tools/#gearpaid)
 - [`x.bookings.roomBlock`](/packs/bookings/tools/#roomblock)
 - [`x.bookings.roomUnblock`](/packs/bookings/tools/#roomunblock)
 - [`x.bookings.findPeople`](/packs/bookings/tools/#findpeople)

@@ -32,6 +32,7 @@ import {
 } from "../discounts/deal.ts";
 import { holdDealUse } from "../discounts/uses.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
+import { enforceSignedPurchase } from "../family/signed.ts";
 import { getObject } from "../fields/index.ts";
 import { creditNoteObject, invoiceObject } from "../fields/invoice.ts";
 import { type OrderState, orderObject } from "../fields/order.ts";
@@ -39,6 +40,7 @@ import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
 import type { Guesses } from "../guesses.ts";
 import { newId } from "../ids.ts";
 import { mulDivHalfUp } from "../invoices/tax.ts";
+import { enforceNeedsPurchase } from "../needs/enforce.ts";
 import { type HandlerContext, recordHostChange } from "../operation.ts";
 import type { Principal } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
@@ -46,11 +48,14 @@ import { applyTransition } from "../records/lifecycle.ts";
 import { callerOf, type Mover } from "../records/transitions.ts";
 import { extensionSettingValues } from "../records/windows.ts";
 import { loadGeneralSettings } from "../settings.ts";
+import { FEE_LINE, feesFor, type Joiner } from "../subscriptions/fees.ts";
 import {
   choosePrice,
   type PlanPrice,
   type PriceInterval,
   type PriceLength,
+  planLine,
+  priceItem,
 } from "../subscriptions/prices.ts";
 import { type PayDay, payDayOf } from "../subscriptions/terms.ts";
 import { addLocalDays, localDateStart, parseLocalDate } from "../time/local.ts";
@@ -61,6 +66,7 @@ import {
   type VisibleSource,
   visibleSource,
 } from "../visibility/index.ts";
+import { enforceWhoPurchase } from "../who-can/enforce.ts";
 import { type Adjusted, type AdjustmentShare, applyAdjustments } from "./adjustments.ts";
 import {
   applyGoodsRules,
@@ -106,6 +112,7 @@ const order = (): ObjectDefinition => getObject("order") ?? orderObject;
 export function orderSnapshot(row: OrderRow): Record<string, unknown> {
   return {
     personId: row.person_id,
+    forPersonId: row.for_person_id,
     email: row.email,
     state: row.state,
     currency: row.currency,
@@ -518,6 +525,10 @@ export async function priceOrder(
     noDeal?: boolean | undefined;
     /** Wrong codes per client address, on a call from outside the org (ADR 0940). */
     guesses?: Guesses | undefined;
+    /** Joining fees staff leave out for this person (ADR 2200). */
+    leaveOutFees?: readonly string[] | undefined;
+    /** The child it is bought for (ADR 2231): the one who joins, so whose joining fees they are. */
+    forPersonId?: string | null | undefined;
   } = {},
 ): Promise<PricedOrder> {
   const all = delivery
@@ -525,16 +536,28 @@ export async function priceOrder(
     : [...lines];
   const priced = options.priced
     ? [...options.priced]
-    : await priceLines(db, all, currency, now, buyer);
+    : await withJoiningFees(db, await priceLines(db, all, currency, now, buyer), currency, now, {
+        // A visitor only typed an address: new to the host, whoever it matches (ADR 2200).
+        personId:
+          options.dealBuyer?.placedAs === "public"
+            ? null
+            : (options.forPersonId ?? options.dealBuyer?.personId ?? null),
+        leaveOut: options.leaveOutFees,
+      });
   const worked: { deal: Deal | null; code: CodeOutcome } = options.noDeal
     ? { deal: null, code: { given: false } }
     : await workOutDeal(
         db,
-        priced.map((line) => ({
-          ...line,
-          delivery: Boolean(line.delivery),
-          plan: Boolean(line.upfront),
-        })),
+        await Promise.all(
+          priced.map(async (line) => ({
+            ...line,
+            delivery: Boolean(line.delivery),
+            // A joining fee is the plan's: money off goods and passes never reaches it.
+            plan: line.upfront
+              ? await planLine(db, line.object, line.recordId, line.upfront.priceId, currency)
+              : line.object === FEE_LINE,
+          })),
+        ),
         options.dealBuyer ?? { personId: null, placedAs: "public" },
         options.code,
         now,
@@ -566,6 +589,45 @@ export async function priceOrder(
   };
 }
 
+/** `priced` with the joining fees of each plan paid once on it, each its own line, after them. */
+async function withJoiningFees(
+  db: Kysely<CoreDatabase>,
+  priced: PricedLine[],
+  currency: string,
+  now: string,
+  joiner: Joiner,
+): Promise<PricedLine[]> {
+  const out = [...priced];
+  for (const line of priced) {
+    const plan = line.upfront ? getObject(line.object) : undefined;
+    if (!plan || !line.upfront) continue;
+    const bought = { planId: line.recordId, priceId: line.upfront.priceId, currency, now };
+    for (const fee of await feesFor(db, plan, bought, joiner)) {
+      out.push(feeLine({ recordId: fee.id, title: fee.name, amount: fee.amount }, out.length));
+    }
+  }
+  return out;
+}
+
+/** A line the host prices itself: a joining fee (ADR 2200) or an amount someone owes (ADR 2201). */
+export function feeLine(
+  fee: { recordId: string; title: string; amount: number },
+  position: number,
+): PricedLine {
+  return {
+    id: newId("orderLine"),
+    position,
+    object: FEE_LINE,
+    recordId: fee.recordId,
+    title: fee.title,
+    quantity: 1,
+    unitPrice: fee.amount,
+    total: fee.amount,
+    discount: 0,
+    deposit: null,
+  };
+}
+
 // --- Starting an order -------------------------------------------------------------------------
 
 export interface NewOrder {
@@ -590,10 +652,19 @@ export interface NewOrder {
    * dependant (`order.startHeld`). Left out, the order's Person.
    */
   participantId?: string | null;
+  /**
+   * Who holds what it grants, when not the order's Person (ADR 2231): the child a parent buys it
+   * for, already checked (`heldBy`). They are its participant too.
+   */
+  forPersonId?: string | null;
   /** A visitor's acceptances, carried in the buying call (only `placedAs: "public"`). */
   agreements?: readonly GuestAcceptance[] | undefined;
   /** The age rules a person on the staff let the buyer past (ADR 2041). */
   agesPast?: readonly AgeRule[] | undefined;
+  /** Let past who it is for, by a person on the staff (ADR 2300). */
+  whoPast?: readonly string[] | undefined;
+  /** `needs`, when a person on the staff let them past it (ADR 2171). */
+  needsPast?: readonly string[] | undefined;
   /**
    * How an order with goods gets to the buyer (ADR 0682): a delivery option and, for post, the
    * address. Priced by the host; the channel follows from it.
@@ -608,6 +679,13 @@ export interface NewOrder {
   invoice?: InvoiceOrder | undefined;
   /** Platform code only: no discount or member's price applies (a gift card, ADR 2152). */
   noDeal?: boolean | undefined;
+  /**
+   * Platform code only (`charge.add`, ADR 2201): the order is owed from now and never expires, as
+   * an invoice's is. Its due date is when it was made.
+   */
+  due?: boolean | undefined;
+  /** Joining fees staff leave out for this person (ADR 2200), by id. */
+  leaveOutFees?: readonly string[] | undefined;
 }
 
 /** An adjustment an invoice brings to its order (ADR 0731): the document's own money off. */
@@ -674,7 +752,16 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
   // priced itself for a record made in this batch: the goods rules hold for them too), the deal,
   // the delivery. Staff take money off a pending order afterwards (orders/staff-discounts.ts),
   // through the same adjustment stage.
-  const dealBuyer: DealBuyer = { personId: input.personId, placedAs: input.placedAs };
+  // Who it is for, when a guardian buys: an offer and once each are asked of them, not the payer.
+  const forPersonId =
+    input.forPersonId && input.forPersonId !== input.personId ? input.forPersonId : null;
+  const participant =
+    forPersonId ?? (input.participantId === undefined ? input.personId : input.participantId);
+  const dealBuyer: DealBuyer = {
+    personId: input.personId,
+    holderId: participant,
+    placedAs: input.placedAs,
+  };
   const goods = await priceOrder(
     ctx.db,
     input.lines,
@@ -689,6 +776,8 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
       priced: input.priced,
       noDeal: Boolean(input.invoice) || input.noDeal === true,
       guesses: ctx.guesses,
+      leaveOutFees: input.leaveOutFees,
+      forPersonId: input.forPersonId,
     },
   );
   const invoice = input.invoice;
@@ -761,7 +850,6 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
   }
 
   const id = input.id ?? newId("order");
-  const participant = input.participantId === undefined ? input.personId : input.participantId;
   // Nobody buys what is not for their age (stage 144, ADR 2041), before anything they must agree
   // to. A visitor is nobody the host knows, whoever the address matches: they sign in first.
   await enforceAgesPurchase(
@@ -769,6 +857,29 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     lines.map((line) => ({ object: line.object, id: line.recordId })),
     input.placedAs === "public" ? null : participant,
     input.agesPast,
+  );
+  // Nor what is for other people (stage 170, ADR 2300): new people, locals, people with proof.
+  await enforceWhoPurchase(
+    ctx,
+    lines.flatMap((line) => [
+      { object: line.object, id: line.recordId },
+      ...(line.upfront ? priceItem(line.object, line.upfront.priceId) : []),
+    ]),
+    input.placedAs === "public" ? null : participant,
+    input.whoPast,
+  );
+  // Nor without the level or skill it needs first (ADR 2171).
+  await enforceNeedsPurchase(
+    ctx,
+    lines.map((line) => ({ object: line.object, id: line.recordId })),
+    input.placedAs === "public" ? null : participant,
+    [...(input.agesPast ?? []), ...(input.needsPast ?? [])],
+  );
+  // Nor before a parent or guardian signed that they may join (ADR 2232), where that is on.
+  await enforceSignedPurchase(
+    ctx,
+    lines.map((line) => line.object),
+    input.placedAs === "public" ? null : participant,
   );
   // Nobody pays without the agreements they need (stage 44 step 3, ADR 0644): asked at the points
   // the bought objects declare, before anything is written, with the guard in this batch. A
@@ -798,8 +909,9 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     pay,
     deposit,
     // An invoice's order is due, not expiring (ADR 0731): its due date is the invoice's.
-    balance_due_at: invoice ? invoice.dueAt : balanceDueAt,
-    expires_at: invoice ? null : new Date(Date.parse(ctx.now) + minutes * 60_000).toISOString(),
+    balance_due_at: invoice ? invoice.dueAt : input.due ? ctx.now : balanceDueAt,
+    expires_at:
+      invoice || input.due ? null : new Date(Date.parse(ctx.now) + minutes * 60_000).toISOString(),
     placed_as: input.placedAs,
     provider: null,
     provider_ref: null,
@@ -828,6 +940,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     channel: goods.channel,
     invoice_id: invoice?.id ?? null,
     credited: 0,
+    for_person_id: forPersonId,
   };
   // The host creates the order: its first history row is the host's, whoever is buying.
   const outcome = await applyTransition(
@@ -934,7 +1047,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
         quantity: line.quantity,
         position: line.position,
       })),
-    { personId: input.personId, placedAs: input.placedAs },
+    { personId: participant, placedAs: input.placedAs },
   );
   recordHostChange(ctx, { object: "order", id, action: "create", after: orderSnapshot(row) });
   postOrderMove(ctx, row, null);

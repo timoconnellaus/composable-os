@@ -30,6 +30,7 @@ import {
 import type { BookingsHooks, RulePassed } from "@composable-os/pack-bookings/client";
 import {
   classTime,
+  missingLabel,
   ordinal,
   streamHex,
   takenLabel,
@@ -37,6 +38,7 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useEffect, useState } from "react";
+import { DeskGear } from "../bookings-one-to-one-parts/class-gear.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui-dialog/dialog.tsx";
 import {
@@ -315,6 +317,7 @@ export function sheetProps(
     // When they booked is not on the host's list yet (stage 96 step 7's Status).
     fact2: "",
     onHold: b.onHold === true,
+    missing: missingLabel(list.needs, b),
     divider: i > 0,
     ...(BOOKED.has(b.state ?? "") && press(b) ? { workRowPress: press(b) } : {}),
   });
@@ -488,6 +491,8 @@ type SheetHooks = Pick<
   | "useFindPeople"
   | "useCancelClass"
   | "useAddBirthDate"
+  | "useGearPaid"
+  | "useCurrency"
 >;
 
 /**
@@ -693,6 +698,9 @@ function WeekWithSheet({
         change: setMoveTo,
       },
     }),
+    sheetMore: (
+      <DeskGear bookings={bookings} list={list.data} onChanged={() => void list.refetch?.()} />
+    ),
   } as StaffTimetableViewProps;
   return (
     <>

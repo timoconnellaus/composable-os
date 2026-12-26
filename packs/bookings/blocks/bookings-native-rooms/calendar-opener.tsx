@@ -16,7 +16,13 @@ import { MyRoomPage } from "./my-room.tsx";
 
 export type RoomEntryHooks = Pick<
   BookingsHooks,
-  "useMyRooms" | "useRoomTimes" | "useCancelRoom" | "useMoveRoom" | "useGiveBirthDate"
+  | "useMyRooms"
+  | "useRoomTimes"
+  | "useCancelRoom"
+  | "useMoveRoom"
+  | "useGiveBirthDate"
+  | "useWhatToBring"
+  | "useChangeGear"
 >;
 
 /** The calendar's page for a room booking, by the object it is a record of. */

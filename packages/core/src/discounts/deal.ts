@@ -25,8 +25,9 @@
 // dates, used up, not for this buyer, not for these lines): the reason is kept for staff only.
 
 import type { CoreDatabase } from "@composable-os/db";
-import { codeHash, foldCode } from "@composable-os/sdk";
+import { ageRange, codeHash, foldCode, type WhoCan, withinAges } from "@composable-os/sdk";
 import { type Kysely, sql } from "kysely";
+import { ageOn } from "../ages/dates.ts";
 import { samePeople } from "../customers/accounts.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { DiscountDefinition, ObjectDefinition } from "../fields/types.ts";
@@ -38,6 +39,8 @@ import { viewColumnOf } from "../records/columns.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { addLocalDays, localDateStart, localDay, parseLocalDate } from "../time/local.ts";
 import { type AnyRow, orgReader, visibleSource } from "../visibility/index.ts";
+import { whoCanIn, whoFits } from "../who-can/enforce.ts";
+import { childNumber, PersonFacts } from "../who-can/facts.ts";
 import { possibleCode } from "./words.ts";
 
 /** The longest code a caller may type (the SDK's, one for the host and packs). */
@@ -51,6 +54,11 @@ const CODES_MATCHED = 5;
 export interface DealBuyer {
   personId: string | null;
   placedAs: "customer" | "public" | "staff";
+  /**
+   * Who will hold what is bought, when not the buyer (a parent buying for a child): who an offer is
+   * for, and once each, are asked of them (ADR 2300). Left out: the buyer.
+   */
+  holderId?: string | null | undefined;
 }
 
 /** A line as the deal sees it. A delivery is never discounted. */
@@ -63,13 +71,23 @@ export interface DealLine {
   quantity: number;
   total: number;
   delivery?: boolean;
-  /** A plan paid once, upfront (ADR 2113): its price is what was agreed, and no deal takes from it. */
-  plan?: boolean;
+  /**
+   * A plan paid once, upfront (ADR 2113): only a discount that names the plan takes from it, and
+   * never from a price that is only for some people (ADR 2302). `"set"`: such a price.
+   */
+  plan?: boolean | "set";
 }
 
 export interface DealShare {
   lineId: string;
   amount: number;
+}
+
+/** What an offer gives instead of money off: a thing handed over, or a record the host grants. */
+export interface DealGift {
+  words: string;
+  item: { object: string; id: string } | null;
+  worth: number;
 }
 
 /** The one discount on an order, and what it takes off each line. */
@@ -84,6 +102,8 @@ export interface Deal {
   percent: number | null;
   amount: number;
   shares: DealShare[];
+  /** Something given with it instead of money off; `worth` is what it costs, to compare deals. */
+  gift: DealGift | null;
   limits: { maxUses: number | null; maxPerPerson: number | null; codeMaxUses: number | null };
 }
 
@@ -178,7 +198,7 @@ function moment(value: unknown, end: "start" | "end", zone: string): string | nu
 const any = (db: Kysely<CoreDatabase>) => db as unknown as Kysely<any>;
 
 /** A discount record as read, with what the deal needs from it. */
-interface DiscountRecord {
+export interface DiscountRecord {
   object: ObjectDefinition & { discount: DiscountDefinition };
   id: string;
   values: Record<string, unknown>;
@@ -187,16 +207,27 @@ interface DiscountRecord {
 /** What the buyer is, read once per order and only as far as a discount asks. */
 class BuyerFacts {
   private subscriptions?: Promise<{ plan_id: string }[]>;
-  private person?: Promise<{ organisation_id: unknown; tags: unknown } | undefined>;
+  private row?: Promise<{ organisation_id: unknown; tags: unknown } | undefined>;
   private fresh?: Promise<boolean>;
+  private holder?: PersonFacts | null;
   constructor(
     private readonly db: Kysely<CoreDatabase>,
     readonly buyer: DealBuyer,
+    private readonly now: string,
   ) {}
 
-  /** A buyer who proved who they are: never a guest. */
+  /** Who will hold it, when the buyer proved who they are: never a guest's. */
   get proved(): string | null {
-    return this.buyer.placedAs !== "public" && this.buyer.personId ? this.buyer.personId : null;
+    const { personId, holderId, placedAs } = this.buyer;
+    return placedAs !== "public" && personId ? (holderId ?? personId) : null;
+  }
+
+  /** What the host knows of them, for who an offer is for (ADR 2300); null for a guest. */
+  get person(): PersonFacts | null {
+    if (this.holder === undefined) {
+      this.holder = this.proved ? new PersonFacts(this.db, this.proved, this.now) : null;
+    }
+    return this.holder;
   }
 
   plans(personId: string) {
@@ -210,12 +241,12 @@ class BuyerFacts {
   }
 
   personRow(personId: string) {
-    this.person ??= this.db
+    this.row ??= this.db
       .selectFrom(visibleSource(orgReader(this.db), "person"))
       .select(["organisation_id", "tags"])
       .where("id", "=", personId)
       .executeTakeFirst();
-    return this.person;
+    return this.row;
   }
 
   /** No paid order and no subscription for anyone sharing a folded address (ADR 0692). */
@@ -251,11 +282,29 @@ class BuyerFacts {
   }
 }
 
+/**
+ * A use that counts: used, or held while its page can still be paid (a membership's hold ends by
+ * itself). The database's triggers count the same (`core_discount_use_past`, migration 2500).
+ */
+export const TAKEN = sql<boolean>`(state = 'used' OR (state = 'held' AND (expires_at IS NULL OR expires_at > now())))`;
+
+/** The buyer's own uses, which being priced again gives back: an order's, or a checkout's. */
+interface OwnUses {
+  excludeOrderId?: string | undefined;
+  excludeSubscriptions?: readonly string[] | undefined;
+}
+const notOwn = ({ excludeOrderId, excludeSubscriptions }: OwnUses) =>
+  sql<boolean>`${excludeOrderId ? sql`order_id IS DISTINCT FROM ${excludeOrderId}` : sql`TRUE`}${
+    excludeSubscriptions?.length
+      ? sql` AND (subscription_id IS NULL OR subscription_id NOT IN (${sql.join([...excludeSubscriptions])}))`
+      : sql``
+  }`;
+
 /** Uses held or used, per discount and per code, leaving out one order's own (it is re-priced). */
 async function usesOf(
   db: Kysely<CoreDatabase>,
   records: readonly DiscountRecord[],
-  excludeOrderId: string | undefined,
+  exclude: OwnUses,
 ): Promise<Map<string, number>> {
   const ids = records.filter((r) => r.object.discount.totalUses).map((r) => r.id);
   if (!ids.length) return new Map();
@@ -263,9 +312,9 @@ async function usesOf(
     .selectFrom("core_discount_use")
     .select(["discount_id", (eb) => eb.fn.countAll<number>().as("n")])
     .where("discount_id", "in", ids)
-    .where("state", "in", ["held", "used"])
+    .where(TAKEN)
     .groupBy("discount_id");
-  if (excludeOrderId) query = query.where("order_id", "!=", excludeOrderId);
+  query = query.where(notOwn(exclude));
   const rows = await query.execute();
   return new Map(rows.map((r) => [r.discount_id, Number(r.n)]));
 }
@@ -274,17 +323,17 @@ async function personUsesOf(
   db: Kysely<CoreDatabase>,
   ids: readonly string[],
   personId: string,
-  excludeOrderId: string | undefined,
+  exclude: OwnUses,
 ): Promise<Map<string, number>> {
   if (!ids.length) return new Map();
   let query = db
     .selectFrom("core_discount_use")
     .select(["discount_id", (eb) => eb.fn.countAll<number>().as("n")])
     .where("discount_id", "in", ids)
-    .where("state", "in", ["held", "used"])
+    .where(TAKEN)
     .where("person_id", "in", samePeople(db, personId))
     .groupBy("discount_id");
-  if (excludeOrderId) query = query.where("order_id", "!=", excludeOrderId);
+  query = query.where(notOwn(exclude));
   const rows = await query.execute();
   return new Map(rows.map((r) => [r.discount_id, Number(r.n)]));
 }
@@ -295,16 +344,24 @@ function isLive(record: DiscountRecord): boolean {
   return field ? record.object.discount.live.includes(String(record.values[field] ?? "")) : false;
 }
 
-/** The lines a discount applies to: every line but a delivery and a plan, narrowed by objects and records. */
+/** The lines a discount applies to: every line but a delivery and a plan, narrowed by objects and
+ * records. A plan paid once is one of them only for a discount that names it. */
 function linesFor(record: DiscountRecord, lines: readonly DealLine[]): DealLine[] {
-  const declared = record.object.discount;
-  const objects = declared.objects ? many(record.values[declared.objects]) : [];
-  const named = (declared.records ?? []).flatMap((f) => many(record.values[f]));
+  const { objects, named } = targetsOf(record);
   return lines.filter((line) => {
-    if (line.delivery || line.plan || line.total <= 0) return false;
-    if (!objects.length && !named.length) return true;
+    if (line.delivery || line.plan === "set" || line.total <= 0) return false;
+    if (!objects.length && !named.length) return !line.plan;
     return objects.includes(line.object) || named.includes(line.recordId);
   });
+}
+
+/** What a discount says it is on: objects, and records by id. Neither: everything but a plan. */
+export function targetsOf(record: DiscountRecord): { objects: string[]; named: string[] } {
+  const declared = record.object.discount;
+  return {
+    objects: declared.objects ? many(record.values[declared.objects]) : [],
+    named: (declared.records ?? []).flatMap((f) => many(record.values[f])),
+  };
 }
 
 /** What the discount takes off `lines`, per line, or null when it takes nothing. */
@@ -312,11 +369,13 @@ function sharesOf(
   record: DiscountRecord,
   lines: readonly DealLine[],
   currency: string,
+  /** The percentage worked out for a family's child, in place of the record's own. */
+  step?: number,
 ): { shares: DealShare[]; percent: number | null } | null {
   const declared = record.object.discount;
-  const kind = String(record.values[declared.kind] ?? "");
+  const kind = step === undefined ? String(record.values[declared.kind] ?? "") : "percent";
   if (kind === "percent") {
-    const percent = declared.percent ? record.values[declared.percent] : null;
+    const percent = step ?? (declared.percent ? record.values[declared.percent] : null);
     if (typeof percent !== "number" || !(percent > 0) || percent > 100) return null;
     const shares = lines.map((line) => ({
       lineId: line.id,
@@ -353,32 +412,37 @@ function sharesOf(
   return null;
 }
 
-interface Weighed {
+interface Weighed<T> {
   ok: true;
-  deal: Deal;
+  deal: T;
 }
 interface Refused {
   ok: false;
   reason: CodeRefusal;
 }
 
+/** What every offer is weighed with: who is asking, when, and the uses read. */
+export interface Weighing {
+  facts: BuyerFacts;
+  now: string;
+  zone: string;
+  currency: string;
+  uses: Map<string, number>;
+  personUses: Map<string, number>;
+  minCharge: number;
+}
+
+export type CodeRef = { object: string; id: string; maxUses: number | null };
+
 /**
- * Whether `record` applies to these lines for this buyer now, and what it takes off. The limits
- * are read here (the uses already held or used); the database holds the last one.
+ * Whether `record` is this buyer's to have now, whatever it is on: its state, its dates, who it is
+ * for and its limits as read (the database holds the last one).
  */
-async function weigh(
+export async function mayHave(
   record: DiscountRecord,
-  kind: "code" | "automatic",
-  code: { object: string; id: string; maxUses: number | null } | null,
-  lines: readonly DealLine[],
-  facts: BuyerFacts,
-  now: string,
-  zone: string,
-  currency: string,
-  uses: Map<string, number>,
-  personUses: Map<string, number>,
-  minCharge: number,
-): Promise<Weighed | Refused> {
+  code: CodeRef | null,
+  { facts, now, zone, uses, personUses }: Weighing,
+): Promise<{ ok: true; limits: Deal["limits"]; by: WhoCan[] } | Refused> {
   const declared = record.object.discount;
   const v = record.values;
   if (!isLive(record)) return { ok: false, reason: "not_live" };
@@ -422,6 +486,25 @@ async function weigh(
     }
   }
 
+  // Who can have it, and its ages (ADRs 2300 and 2041): the person who will hold it.
+  let by: WhoCan[] = [];
+  if (record.object.whoCan) {
+    const answer = await whoFits(whoCanIn(record.object, v), facts.person);
+    if (!answer.fits) return { ok: false, reason: "who" };
+    by = answer.by;
+  }
+  if (record.object.ages) {
+    const { from: youngest, to: oldest, in: unit } = record.object.ages;
+    const range = ageRange(v[youngest], v[oldest], v[unit]);
+    if (range) {
+      const birthDate = await facts.person?.birthDate();
+      const today = await facts.person?.today();
+      if (!birthDate || !today || !withinAges(range, ageOn(birthDate, today, range.in))) {
+        return { ok: false, reason: "who" };
+      }
+    }
+  }
+
   // Limits, as read.
   const maxUses = declared.totalUses ? count(v[declared.totalUses]) : null;
   if (maxUses !== null && (uses.get(record.id) ?? 0) >= maxUses) {
@@ -434,13 +517,132 @@ async function weigh(
     return { ok: false, reason: "used_up" };
   }
 
+  return { ok: true, limits: { maxUses, maxPerPerson, codeMaxUses: code?.maxUses ?? null }, by };
+}
+
+/** What an offer of the kind `free` gives, or null when it names nothing that is on sale. */
+export async function giftOf(
+  db: Kysely<CoreDatabase>,
+  record: DiscountRecord,
+  currency: string,
+): Promise<DealGift | null> {
+  const { gift, giftRecord } = record.object.discount;
+  const words = gift ? String(record.values[gift] ?? "").trim() : "";
+  const id = giftRecord ? many(record.values[giftRecord])[0] : undefined;
+  const to = record.object.fields.find((f) => f.name === giftRecord)?.options?.to;
+  const item = to ? getObject(to) : undefined;
+  if (id && item) {
+    const row = (await any(db)
+      .selectFrom(visibleSource(orgReader(db), item))
+      .selectAll()
+      .where("id", "=", id)
+      .executeTakeFirst()) as AnyRow | undefined;
+    if (row) {
+      const values = valuesOf(item, row);
+      const title = item.titleField ? values[item.titleField] : null;
+      const price = item.sellable?.price ? toMinorUnits(values[item.sellable.price], currency) : 0;
+      return {
+        words: words || String(title ?? item.label),
+        item: { object: item.name, id },
+        worth: price ?? 0,
+      };
+    }
+  }
+  return words ? { words, item: null, worth: 0 } : null;
+}
+
+export const discountTitle = (record: DiscountRecord): string => {
+  const title = record.object.titleField ? record.values[record.object.titleField] : null;
+  return title == null || title === "" ? record.object.label : String(title);
+};
+
+/** A family's percentages, by which child: the fourth's is every later one's. */
+export interface FamilySteps {
+  second: number;
+  third: number;
+  later: number;
+}
+
+export function stepFor(steps: FamilySteps, child: number): number {
+  if (child < 2) return 0;
+  return child === 2 ? steps.second : child === 3 ? steps.third : steps.later;
+}
+
+export const positive = (value: unknown): number | null => {
+  const n = value === null || value === undefined || value === "" ? Number.NaN : Number(value);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+
+/** A family's steps as the record says; an empty one is the one before it. Null: it has none. */
+export function stepsOf(record: DiscountRecord): FamilySteps | null {
+  const { steps } = record.object.discount;
+  if (!steps) return null;
+  const read = [steps.second, steps.third, steps.later].map((f) => positive(record.values[f]));
+  if (read.every((v) => v === null)) return null;
+  const [second, third, later] = read;
+  return {
+    second: second ?? 0,
+    third: third ?? second ?? 0,
+    later: later ?? third ?? second ?? 0,
+  };
+}
+
+/** The percentage a family offer takes off for whoever will hold it: 0 for a first child. */
+async function stepPercent(
+  db: Kysely<CoreDatabase>,
+  record: DiscountRecord,
+  { facts, now }: Weighing,
+): Promise<number> {
+  const steps = stepsOf(record);
+  if (!steps || !facts.proved) return 0;
+  const { named } = targetsOf(record);
+  return stepFor(steps, await childNumber(db, facts.proved, named, now, now));
+}
+
+/** Whether `record` applies to these lines for this buyer now, and what it takes off. */
+async function weigh(
+  db: Kysely<CoreDatabase>,
+  record: DiscountRecord,
+  kind: "code" | "automatic",
+  code: CodeRef | null,
+  lines: readonly DealLine[],
+  weighing: Weighing,
+): Promise<Weighed<Deal> | Refused> {
+  const { currency, minCharge } = weighing;
+  const may = await mayHave(record, code, weighing);
+  if (!may.ok) return may;
+  const declared = record.object.discount;
+  const v = record.values;
+
   // On what, and how much.
   const eligible = linesFor(record, lines);
   if (!eligible.length) return { ok: false, reason: "nothing_here" };
   const minSpend = declared.minSpend ? toMinorUnits(v[declared.minSpend], currency) : null;
   const spend = eligible.reduce((sum, line) => sum + line.total, 0);
   if (minSpend !== null && spend < minSpend) return { ok: false, reason: "min_spend" };
-  const off = sharesOf(record, eligible, currency);
+  const found = {
+    kind,
+    discountObject: record.object.name,
+    discountId: record.id,
+    title: discountTitle(record),
+    codeObject: code?.object ?? null,
+    codeId: code?.id ?? null,
+    limits: may.limits,
+  };
+  if (String(v[declared.kind] ?? "") === "free") {
+    const gift = await giftOf(db, record, currency);
+    if (!gift) return { ok: false, reason: "nothing_here" };
+    return { ok: true, deal: { ...found, percent: null, amount: 0, shares: [], gift } };
+  }
+  // A family's steps are for class plans, and which child it is: nothing else in the basket.
+  const steps = stepsOf(record) !== null;
+  if (steps && !eligible.every((line) => line.plan)) return { ok: false, reason: "nothing_here" };
+  const off = sharesOf(
+    record,
+    eligible,
+    currency,
+    steps ? await stepPercent(db, record, weighing) : undefined,
+  );
   const shares = (off?.shares ?? []).filter((s) => s.amount > 0);
   const amount = shares.reduce((sum, s) => sum + s.amount, 0);
   if (!off || amount <= 0) return { ok: false, reason: "nothing_here" };
@@ -450,22 +652,7 @@ async function weigh(
   // standing in for the provider's minimum): not applied.
   const owed = lines.reduce((sum, line) => sum + line.total, 0) - amount;
   if (owed < minCharge) return { ok: false, reason: "min_charge" };
-  const title = record.object.titleField ? v[record.object.titleField] : null;
-  return {
-    ok: true,
-    deal: {
-      kind,
-      discountObject: record.object.name,
-      discountId: record.id,
-      title: title == null || title === "" ? record.object.label : String(title),
-      codeObject: code?.object ?? null,
-      codeId: code?.id ?? null,
-      percent: off.percent,
-      amount,
-      shares,
-      limits: { maxUses, maxPerPerson, codeMaxUses: code?.maxUses ?? null },
-    },
-  };
+  return { ok: true, deal: { ...found, percent: off.percent, amount, shares, gift: null } };
 }
 
 /**
@@ -628,6 +815,25 @@ export async function workOutDeal(
   return outcome;
 }
 
+/** Money off and a gift are compared by what they are worth to the buyer. */
+const worth = (deal: Deal) => deal.gift?.worth ?? deal.amount;
+
+export type Gathered = Awaited<ReturnType<typeof gather>>;
+
+/** The best of the offers that apply by themselves to these lines. */
+export async function bestByItself(
+  db: Kysely<CoreDatabase>,
+  { automatic, weighing }: Pick<Gathered, "automatic" | "weighing">,
+  lines: readonly DealLine[],
+): Promise<Deal | null> {
+  let best: Deal | null = null;
+  for (const record of automatic) {
+    const weighed = await weigh(db, record, "automatic", null, lines, weighing);
+    if (weighed.ok && (!best || worth(weighed.deal) > worth(best))) best = weighed.deal;
+  }
+  return best;
+}
+
 async function dealFor(
   db: Kysely<CoreDatabase>,
   lines: readonly DealLine[],
@@ -644,74 +850,19 @@ async function dealFor(
         code === undefined ? { given: false } : { given: true, valid: false, reason: "unknown" },
     };
   }
-  const facts = new BuyerFacts(db, buyer);
-  const minCharge = await loadMinCharge(db);
-  // The organisation's zone, read once: a discount's first and last days are its days.
-  const zone = (await loadGeneralSettings(db)).timezone || "UTC";
-  const automatic = await automaticOnes(db, now, zone, !facts.proved);
-  const matches = code === undefined ? [] : await codeMatches(db, code);
-  const records = [...automatic, ...matches.map((m) => m.record)];
-  const uses = await usesOf(db, records, options.excludeOrderId);
-  const codeIds = matches.flatMap((m) => (m.code?.maxUses != null ? [m.code] : []));
-  if (codeIds.length) {
-    let query = db
-      .selectFrom("core_discount_use")
-      .select(["code_id", (eb) => eb.fn.countAll<number>().as("n")])
-      .where(
-        "code_id",
-        "in",
-        codeIds.map((c) => c.id),
-      )
-      .where("state", "in", ["held", "used"])
-      .groupBy("code_id");
-    if (options.excludeOrderId) query = query.where("order_id", "!=", options.excludeOrderId);
-    for (const row of await query.execute()) uses.set(`code:${row.code_id}`, Number(row.n));
-  }
-  const perPerson = records.filter((r) => r.object.discount.perPerson).map((r) => r.id);
-  const personUses =
-    facts.proved && perPerson.length
-      ? await personUsesOf(db, [...new Set(perPerson)], facts.proved, options.excludeOrderId)
-      : new Map<string, number>();
-
-  let best: Deal | null = null;
-  const better = (deal: Deal) => !best || deal.amount > best.amount;
-  for (const record of automatic) {
-    const weighed = await weigh(
-      record,
-      "automatic",
-      null,
-      lines,
-      facts,
-      now,
-      zone,
-      currency,
-      uses,
-      personUses,
-      minCharge,
-    );
-    if (weighed.ok && better(weighed.deal)) best = weighed.deal;
-  }
+  const offers = await gather(db, buyer, code, now, currency, options);
+  const { matches, weighing } = offers;
+  const best = await bestByItself(db, offers, lines);
+  const better = (deal: Deal) => !best || worth(deal) > worth(best);
   if (code === undefined) return { deal: best, code: { given: false } };
 
   // The code: the best of what it names (one word may name a discount and a code record).
   let codeDeal: Deal | null = null;
   let refusal: CodeRefusal = "unknown";
   for (const match of matches) {
-    const weighed = await weigh(
-      match.record,
-      "code",
-      match.code,
-      lines,
-      facts,
-      now,
-      zone,
-      currency,
-      uses,
-      personUses,
-      minCharge,
-    );
+    const weighed = await weigh(db, match.record, "code", match.code, lines, weighing);
     if (weighed.ok) {
-      if (!codeDeal || weighed.deal.amount > codeDeal.amount) codeDeal = weighed.deal;
+      if (!codeDeal || worth(weighed.deal) > worth(codeDeal)) codeDeal = weighed.deal;
     } else if (refusal === "unknown") {
       refusal = weighed.reason;
     }
@@ -722,5 +873,50 @@ async function dealFor(
   return {
     deal: applied ? codeDeal : best,
     code: { given: true, valid: true, applied, deal: codeDeal },
+  };
+}
+
+/** The offers to weigh for this buyer now, with their uses as read. */
+export async function gather(
+  db: Kysely<CoreDatabase>,
+  buyer: DealBuyer,
+  code: string | undefined,
+  now: string,
+  currency: string,
+  options: OwnUses,
+): Promise<{ automatic: DiscountRecord[]; matches: CodeMatch[]; weighing: Weighing }> {
+  const facts = new BuyerFacts(db, buyer, now);
+  const minCharge = await loadMinCharge(db);
+  // The organisation's zone, read once: a discount's first and last days are its days.
+  const zone = (await loadGeneralSettings(db)).timezone || "UTC";
+  const automatic = await automaticOnes(db, now, zone, !facts.proved);
+  const matches = code === undefined ? [] : await codeMatches(db, code);
+  const records = [...automatic, ...matches.map((m) => m.record)];
+  const uses = await usesOf(db, records, options);
+  const codeIds = matches.flatMap((m) => (m.code?.maxUses != null ? [m.code] : []));
+  if (codeIds.length) {
+    let query = db
+      .selectFrom("core_discount_use")
+      .select(["code_id", (eb) => eb.fn.countAll<number>().as("n")])
+      .where(
+        "code_id",
+        "in",
+        codeIds.map((c) => c.id),
+      )
+      .where(TAKEN)
+      .groupBy("code_id");
+    query = query.where(notOwn(options));
+    for (const row of await query.execute()) uses.set(`code:${row.code_id}`, Number(row.n));
+  }
+  const perPerson = records.filter((r) => r.object.discount.perPerson).map((r) => r.id);
+  const personUses =
+    facts.proved && perPerson.length
+      ? await personUsesOf(db, [...new Set(perPerson)], facts.proved, options)
+      : new Map<string, number>();
+
+  return {
+    automatic,
+    matches,
+    weighing: { facts, now, zone, currency, uses, personUses, minCharge },
   };
 }

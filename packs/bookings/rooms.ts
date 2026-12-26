@@ -4,14 +4,19 @@
 // which plan includes it and until when it can be changed. What these add is the price: a length has
 // one for members and one for everyone else, more for each extra person, and others at chosen times.
 // They work it out, show it, and write it on the booking; no money moves here.
+
 import {
   AGE_RULES,
   agesRefusal,
   agesRefusalOf,
   defineTool,
+  needsRefusal,
+  needsRefusalOf,
   OpsCallError,
   z,
 } from "@composable-os/sdk";
+import { gearIn, gearValues } from "./gear-said.ts";
+import { needsLine, needsLines } from "./needs.ts";
 import {
   allWith,
   type Ctx,
@@ -215,6 +220,7 @@ const roomOut = z.object({
   included: z.boolean().describe("A plan of theirs includes it"),
   from: money.describe("The lowest it costs them for one person; null: not sold to them"),
   next: z.string().nullable().describe("The next time they can start; null: none soon"),
+  needs: needsLine,
 });
 
 /** A room as its own record says it. */
@@ -267,6 +273,12 @@ export const rooms = defineTool({
       "public.list",
       found.items.map((r) => r.id),
     );
+    const needs = await needsLines(
+      ctx,
+      ROOM,
+      new Map(found.items.map((r) => [r.id, r.values])),
+      async () => (signedIn(ctx) ? (input.personId ?? (await familyOf(ctx)).self.personId) : null),
+    );
     const now = Date.now();
     let timeZone: string | null = null;
     const out = await Promise.all(
@@ -291,6 +303,7 @@ export const rooms = defineTool({
           timeZone = free.zone;
           return {
             ...roomFacts(r),
+            needs: needs.get(r.id) ?? null,
             lengths: own.map((l) => ({ id: l.id, minutes: l.minutes })),
             included: held.includes.length > 0,
             from: lowest(own, held.member),
@@ -362,7 +375,7 @@ export const roomTimes = defineTool({
   output: z.object({
     timeZone: z.string(),
     currency,
-    room: roomOut.omit({ next: true, from: true, lengths: true }).extend({
+    room: roomOut.omit({ needs: true, next: true, from: true, lengths: true }).extend({
       lengths: z.array(
         lengthOut.extend({
           extra: money.describe("What each person after the first adds; null for nothing said"),
@@ -461,8 +474,10 @@ export const roomRefused = z.object({
       "in_day",
       "in_week",
       ...AGE_RULES,
+      "needs",
       "on_hold",
       "limited",
+      "gear",
       "nothing_pays",
       "price_changed",
       "too_late",
@@ -473,12 +488,14 @@ export const roomRefused = z.object({
       "other",
     ])
     .describe(
-      "taken: the room is not free then, `times` are what is left that day. overlap, in_row, " +
+      "gear: the room needs something they have not said how they have (see whatToBring): ask " +
+        "again with gear. taken: the room is not free then, `times` are what is left that day. overlap, in_row, " +
         "in_day, in_week: a limit of the room's on one person. ages: they are too young or too " +
         "old for it. birth_date_needed: it has ages and no date of birth is held; the customer " +
-        "gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is " +
-        "outside what they can book, as `message` says; staff may let them past these and the " +
-        "ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it " +
+        "gives it once (see ages), then tries again. needs: they need a level or a skill first (see needs). " +
+        "on_hold, limited: their bookings are on hold, or it is " +
+        "outside what they can book, as `message` says; staff may let them past these, the " +
+        "ages and what it needs by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it " +
         "cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. " +
         "other: another of the business's rules, in `code` and `message` as the host gave them.",
     ),
@@ -487,6 +504,7 @@ export const roomRefused = z.object({
   detail: z.string().nullable(),
   times: z.array(roomTime).describe("With taken: the times left that day"),
   ages: agesRefusal.optional(),
+  needs: needsRefusal.optional(),
 });
 export type RoomRefused = z.infer<typeof roomRefused>;
 
@@ -527,10 +545,16 @@ export function roomRefusalOf(
   const most = num(details.most) ?? 1;
   // What must be agreed first goes back as it is, for the app to show (stage 44, ADR 0644).
   if (code === "agreements_due" || code === "agreements_changed") throw error;
+  // A parent or guardian signs first (ADR 2232): back as it is too, and their screen answers it.
+  if (code === "guardian_signs") throw error;
   // About the person, not the time: a booking being moved is not touched by it, and they are told so.
   const stays = what === "move" ? " This booking stays as it is." : "";
   const aged = agesRefusalOf(error);
   if (aged) return { ...noRoom(aged.reason, `${aged.message}${stays}`, { code }), ages: aged.ages };
+  const needs = needsRefusalOf(error);
+  if (needs) {
+    return { ...noRoom(needs.reason, `${needs.message}${stays}`, { code }), needs: needs.needs };
+  }
   const stopped = personRuleOf(error);
   if (stopped) return noRoom(stopped.reason, `${stopped.message}${stays}`, { code });
   if (error.code === "not_found") {
@@ -538,6 +562,7 @@ export function roomRefusalOf(
       ? noRoom("not_found", "You cannot book for that person.", { code })
       : noRoom("not_found", "That is not there any more. Go back and look again.", { code });
   }
+  if (code === "gear") return noRoom("gear", error.message, { code });
   if (code && TAKEN.has(code)) {
     return noRoom("taken", "That time has just been taken. Pick another.", { code });
   }
@@ -839,6 +864,7 @@ export const bookRoom = defineTool({
       .min(0)
       .optional()
       .describe("What they were told there is to pay; refused when it has changed"),
+    gear: gearIn,
   }),
   output: z.union([roomBooked, roomRefused]),
   risk: "write",
@@ -886,6 +912,7 @@ export const bookRoom = defineTool({
           endsAt: new Date(Date.parse(starts) + length.minutes * MINUTE).toISOString(),
           people: input.people,
           ...(amount > 0 ? { amount } : {}),
+          ...gearValues(input.gear),
           ...(input.payThere ? { owes: true } : input.holderId ? { holder: input.holderId } : {}),
         },
         ...(input.personId ? { forPersonId: input.personId } : {}),

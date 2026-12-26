@@ -179,7 +179,7 @@ describe("what members read", () => {
       ["x.rostering.certificatesPerson", { account: coach.user.id }],
       ["x.rostering.certificatesTeam", {}],
       ["staffing.certificates.shown", { object: "bookings.staffmember", ids: [coach.id] }],
-      ["extensionSettings.shown", {}],
+      ["extensionSettings.mine", {}],
     ] as const) {
       await refusal(run(op, input, outside(principal)));
       await refusal(run(op, input, visitor));

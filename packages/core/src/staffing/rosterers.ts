@@ -233,14 +233,14 @@ export async function holdsPackPermission(
 export async function packPermissionHolders(
   db: Kysely<CoreDatabase>,
   permissions: readonly string[],
-  except: string,
+  except: string | null,
 ): Promise<string[]> {
   const rows = await db
     .selectFrom("core_user")
     .select(["id", "role", "granted_permissions", "pack_role"])
     .where("kind", "=", "human")
     .where("deactivated_at", "is", null)
-    .where("id", "!=", except)
+    .$if(except !== null, (q) => q.where("id", "!=", except as string))
     .where((eb) =>
       eb.or([
         eb("role", "=", "admin"),

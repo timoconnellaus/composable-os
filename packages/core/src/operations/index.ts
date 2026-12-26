@@ -30,6 +30,7 @@ import { assistantOperations } from "./assistant.ts";
 import { auditOperations } from "./audit.ts";
 import { automationOperations } from "./automation.ts";
 import { automationBindingOperations } from "./automation-binding.ts";
+import { bringOperations } from "./bring.ts";
 import { buildOperations } from "./build.ts";
 import { buildExtensionOperations } from "./build-extension.ts";
 import { buildPreviewOperations } from "./build-preview.ts";
@@ -40,6 +41,7 @@ import { capacityEntryOperations } from "./capacity-entry.ts";
 import { carerOperations } from "./carer.ts";
 import { checklistOperations } from "./checklist.ts";
 import { checklistDayOperations } from "./checklist-days.ts";
+import { circleOperations } from "./circle.ts";
 import { codeOperations } from "./code.ts";
 import { connectedAppOperations } from "./connected-app.ts";
 import { contactOperations } from "./contact.ts";
@@ -62,6 +64,7 @@ import { exportOperations } from "./export.ts";
 import { extensionOperations } from "./extension.ts";
 import { extensionAuthoringOperations } from "./extension-authoring.ts";
 import { extensionUiOperations } from "./extension-ui.ts";
+import { familyOperations } from "./family.ts";
 import { fieldOptionsOperations } from "./field-options.ts";
 import { fileOperations } from "./file.ts";
 import { financeOperations } from "./finance.ts";
@@ -91,6 +94,7 @@ import { mediaVideoOperations } from "./media-video.ts";
 import { memoryOperations } from "./memory.ts";
 import { myOperations } from "./my.ts";
 import { myWriteOperations } from "./my-write.ts";
+import { needsOperations } from "./needs.ts";
 import { noteOperations } from "./note.ts";
 import { noteKindOperations } from "./note-kind.ts";
 import { notificationOperations } from "./notification.ts";
@@ -99,6 +103,7 @@ import { openingHoursOperations } from "./opening-hours.ts";
 import { orderOperations } from "./order.ts";
 import { organisationOperations } from "./organisation.ts";
 import { outsideOperations } from "./outside.ts";
+import { owingOperations } from "./owing.ts";
 import { partyOperations } from "./party.ts";
 import { peopleImportOperations } from "./people-import.ts";
 import { personOperations } from "./person.ts";
@@ -107,10 +112,13 @@ import { personCodeOperations } from "./person-code.ts";
 import { personHoldOperations } from "./person-hold.ts";
 import { personLinkOperations } from "./person-link.ts";
 import { personWithRecordOperations } from "./person-with-record.ts";
+import { phoneOperations } from "./phone.ts";
+import { photoOperations } from "./photo.ts";
 import { placeOperations } from "./places.ts";
 import { planOperations } from "./plan.ts";
 import { policyOperations } from "./policy.ts";
 import { practitionerOperations } from "./practitioner.ts";
+import { proofOperations } from "./proof.ts";
 import { publicReadOperations } from "./public-read.ts";
 import { queryOperations } from "./query.ts";
 import { quoteOperations } from "./quote.ts";
@@ -120,6 +128,7 @@ import { recordContactsOperations } from "./record-contacts.ts";
 import { recordImportOperations } from "./record-import.ts";
 import { recordVersionOperations } from "./record-versions.ts";
 import { recurringOperations } from "./recurring.ts";
+import { repeatOperations } from "./repeats.ts";
 import { residencyOperations } from "./residency.ts";
 import { restrictedOperations } from "./restricted.ts";
 import { retentionOperations } from "./retention.ts";
@@ -233,6 +242,7 @@ export const coreOperations = [
   ...automationOperations,
   ...automationBindingOperations,
   ...myWriteOperations,
+  ...circleOperations,
   ...restrictedOperations,
   ...publicReadOperations,
   ...accessOperations,
@@ -263,18 +273,24 @@ export const coreOperations = [
   ...customerOperations,
   ...meOperations,
   ...mePhoneOperations,
+  ...phoneOperations,
   ...contactOperations,
   ...meAttentionOperations,
   ...meDocumentsOperations,
   ...mePortalOperations,
   ...agesOperations,
+  ...needsOperations,
   ...personLinkOperations,
+  ...familyOperations,
+  ...owingOperations,
   ...personHoldOperations,
+  ...proofOperations,
   ...doorOperations,
   ...noteOperations,
   ...partyOperations,
   ...noteKindOperations,
   ...fileOperations,
+  ...photoOperations,
   ...carerOperations,
   ...personCodeOperations,
   ...orderOperations,
@@ -317,7 +333,9 @@ export const coreOperations = [
   ...financeOperations,
   ...outsideOperations,
   ...allowanceOperations,
+  ...bringOperations,
   ...waitlistOperations,
+  ...repeatOperations,
   ...agreementOperations,
   ...agreementAcceptanceOperations,
   ...agreementAskOperations,

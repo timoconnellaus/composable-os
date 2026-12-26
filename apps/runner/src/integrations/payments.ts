@@ -10,6 +10,8 @@ import {
   type PaymentEventDeps,
   parseFloor,
   runCoolOffSweep,
+  runFamilySweep,
+  runOwingHour,
   runPlanPriceSweep,
   runRefundsDue,
   runUnsettledGuests,
@@ -42,6 +44,8 @@ export const SUBSCRIPTION_SWEEP_MINUTE = 0;
  */
 const PLAN_PRICE_SWEEP_EVERY = 5;
 const PLAN_PRICE_SWEEP_MINUTE = 2;
+/** Birthdays, once an hour (stage 163): what they change is told weeks before and falls on a day. */
+const FAMILY_SWEEP_MINUTE = 7;
 
 /** The minute cron's orders step. With nothing due it is indexed reads that return nothing, and no write. */
 export async function runOrdersTick(env: Env, at: Date) {
@@ -96,6 +100,11 @@ export async function runOrdersTick(env: Env, at: Date) {
   const subscriptions = await sweepSubscriptions(deps.crm, at.toISOString(), {
     unindexed: at.getUTCMinutes() === SUBSCRIPTION_SWEEP_MINUTE,
   });
+  // Money owed too long, and amounts whose plan ended before a payment took them (stage 160): hourly.
+  const owing =
+    at.getUTCMinutes() === SUBSCRIPTION_SWEEP_MINUTE
+      ? await runOwingHour(deps)
+      : { told: 0, moved: 0 };
   // Refunds the host owes (ADR 0560): a paid drop-in cancelled in time or by the gym. Each is
   // asked for as the gatekeeper's `payments.refund`, which waits for a person to approve.
   const refunds = await runRefundsDue(deps.crm, {
@@ -122,6 +131,16 @@ export async function runOrdersTick(env: Env, at: Date) {
           clock: () => at,
         })
       : { asked: 0, ended: 0 };
+  // Too old for a plan, and 18th birthdays (stage 163, ADRs 2233, 2234).
+  const families =
+    at.getUTCMinutes() === FAMILY_SWEEP_MINUTE
+      ? await runFamilySweep(deps.crm, {
+          integrations: deps.integrations,
+          floor: deps.floor,
+          events: deps.events,
+          clock: () => at,
+        })
+      : { told: 0, ended: 0 };
   // Paid guest drop-ins nobody said whose by the time booking closed: one call each (ADR 0560).
   const unsettled = await runUnsettledGuests(deps.crm, {
     floor: deps.floor,
@@ -133,9 +152,11 @@ export async function runOrdersTick(env: Env, at: Date) {
     expired: expired.expired.length,
     giftCards: giftCards?.sent ?? 0,
     subscriptions,
+    owing,
     refunds,
     coolingOff,
     planPrices,
+    families,
     unsettled,
   };
 }

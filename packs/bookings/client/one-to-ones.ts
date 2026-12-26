@@ -12,9 +12,12 @@ import {
   formatMajor,
   purchaseErrorWords,
   type RefusedDocument,
+  type SigningRefusal,
+  signingRefusal,
   withAgreements,
 } from "@composable-os/client";
 import { t } from "../messages/en.ts";
+import { useBring } from "./bring.ts";
 import type { BookingsHooks, BookingsOperations } from "./index.ts";
 import { cancelByLabel, classTime, dayHeading, nearDay } from "./index.ts";
 
@@ -173,7 +176,8 @@ export function dayStrip(
 }
 
 /** Under a page over the internet: what to say when a call got no answer at all. */
-const noAnswer = (error: unknown): string => purchaseErrorWords(error) ?? t("gym.oneToOne.offline");
+const noAnswer = (error: unknown): string =>
+  signingRefusal(error)?.message || (purchaseErrorWords(error) ?? t("gym.oneToOne.offline"));
 
 // --- Booking one ------------------------------------------------------------------------------------
 
@@ -182,7 +186,12 @@ export type UseState = <T>(initial: T | (() => T)) => [T, (next: T | ((was: T) =
 
 type BookHooks = Pick<
   BookingsHooks,
-  "useFamily" | "useOneToOneTimes" | "useOneToOneCheck" | "useBookOneToOne"
+  | "useFamily"
+  | "useOneToOneTimes"
+  | "useOneToOneCheck"
+  | "useBookOneToOne"
+  | "useWhatToBring"
+  | "useChangeGear"
 >;
 
 export type OneToOneStep = "pick" | "time" | "check";
@@ -218,6 +227,7 @@ export function useOneToOneBooking(
   const [problem, setProblem] = useState<string | null>(null);
   const [due, setDue] = useState<RefusedDocument[] | null>(null);
   const [birth, setBirth] = useState<BirthDateAsked | null>(null);
+  const [sign, setSign] = useState<SigningRefusal | null>(null);
 
   const child = people.find((p) => p.personId === personId && !p.self) ?? null;
   const length = service.lengths.find((l) => l.id === lengthId) ?? service.lengths[0];
@@ -249,6 +259,15 @@ export function useOneToOneBooking(
     : [];
   const pay = payWith && ways.includes(payWith) ? payWith : (ways[0] ?? null);
   const book = bookings.useBookOneToOne();
+  // Read once the length and the time are picked, so the page that asks has it ready.
+  const bring = useBring(
+    { useState },
+    bookings,
+    step === "pick"
+      ? null
+      : { serviceId: service.id, ...(child ? { forPersonId: child.personId } : {}) },
+    { who: child?.name ?? null, later: !child && service.needs?.met === false },
+  );
 
   /** Back to the times as they are now, with what happened said over them. */
   async function takenBack(words: string) {
@@ -261,6 +280,7 @@ export function useOneToOneBooking(
   async function confirm(): Promise<void> {
     if (!told || !pay || !startsAt || book.isPending) return;
     setProblem(null);
+    if (!bring.ready()) return;
     const there = pay === "there" ? told.there : null;
     let outcome: AgreementsOutcome<Out<"x.bookings.bookOneToOne">>;
     try {
@@ -270,17 +290,21 @@ export function useOneToOneBooking(
           startsAt,
           // Who they were told, not whoever is free first by now.
           ...(told.staffMember ? { staffMemberId: told.staffMember.id } : {}),
+          ...bring.gear,
           ...(there ? { payThere: true, amount: there.amount } : { holderId: pay }),
         }),
       );
     } catch (error) {
       setDue(null);
       setBirth(null);
-      setProblem(noAnswer(error));
+      const signs = signingRefusal(error);
+      setSign(signs);
+      if (!signs) setProblem(noAnswer(error));
       return;
     }
-    // Whatever the answer, a date of birth given a moment ago is behind them.
+    // Whatever the answer, a date of birth or a signature given a moment ago is behind them.
     setBirth(null);
+    setSign(null);
     if (outcome.kind === "due") {
       setDue(outcome.documents);
       return;
@@ -327,7 +351,11 @@ export function useOneToOneBooking(
     due,
     /** Whose date of birth it needs first (stage 144): asked in place, then `confirm` again. */
     birth,
+    /** Who a parent or guardian signs for first (stage 163): in place, then `confirm` again. */
+    sign,
     booking: book.isPending,
+    /** What they need to bring, and how they have it (stage 179). */
+    bring,
     /** Why the time picked cannot be booked: the host's words, with the times left that day. */
     refused: check.data?.result === "refused" ? check.data : null,
     who(id: string | null) {
@@ -365,6 +393,7 @@ export function useOneToOneBooking(
     notNow() {
       setDue(null);
       setBirth(null);
+      setSign(null);
     },
     back() {
       setProblem(null);

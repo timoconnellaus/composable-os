@@ -1,8 +1,17 @@
 // Rooms in Class settings (stage 158): the screen where a person says what {term:customers} book for
 // themselves, how, and for how much. Which plans include a room is the Memberships pack's to say, on
 // the same screen (x.memberships.roomPlans).
-import { AGE_MAX_YEARS, defineTool, OpsCallError, z } from "@composable-os/sdk";
+import {
+  AGE_MAX_YEARS,
+  defineTool,
+  needsIn,
+  needsSchema,
+  needsStored,
+  OpsCallError,
+  z,
+} from "@composable-os/sdk";
 import { allWith, type Ctx, id, type ListShape, type RecordShape, ROOM } from "./one-to-ones.ts";
+import { needsOut } from "./one-to-ones-setup.ts";
 import { lengthsOfRooms, ROOM_LENGTH, ROOM_PRICE, roomFacts } from "./rooms.ts";
 import { detailsOf, flag, num, text } from "./tools.ts";
 
@@ -70,6 +79,7 @@ export const roomSetup = defineTool({
       z.object({
         id: z.string(),
         ...settings,
+        needs: needsOut.nullable().describe("A level or a skill somebody has first; null: nothing"),
         photo: z.object({ media: z.string() }).passthrough().nullable(),
         exclusive: z.boolean().describe("One booking at a time, for classes"),
         lengths: z.array(setLength.extend({ id: z.string() })),
@@ -145,6 +155,7 @@ export const roomSetup = defineTool({
           agesFrom: num(v.agesFrom),
           agesTo: num(v.agesTo),
           agesIn: facts.ages.in,
+          needs: needsIn(v.needs),
           exclusive: flag(v.exclusive),
           lengths: own.map((l) => ({
             id: l.id,
@@ -237,13 +248,17 @@ export const roomSave = defineTool({
   description:
     "Save a room from its set-up screen, or make a new one (no roomId): its name and words, " +
     "whether {term:customers} book it, whole or by the place, for how many, when it is open, " +
-    "its lengths and prices, its limits, its ages, and until when a booking is free to change. " +
+    "its lengths and prices, its limits, its ages, what somebody needs first, and until when a booking is free to change. " +
     "What is booked already keeps its time and price. Refused when what is booked already does " +
     "not fit the change. A person at the screen only: prices and booking rules are never set by " +
     "the assistant or other code.",
   input: z.object({
     roomId: id.optional(),
     ...settings,
+    needs: needsSchema
+      .nullable()
+      .optional()
+      .describe("A level or a skill somebody has first; null: nothing; left out, as it is"),
     photo: z.string().max(200).nullable().optional().describe("A media id; left out, as it is"),
     lengths: z
       .array(setLength)
@@ -263,7 +278,7 @@ export const roomSave = defineTool({
   humanOnly: true,
   permission: TIMETABLE,
   async handler(input, ctx) {
-    const { roomId: given, lengths, times, photo, bookable, ...rest } = input;
+    const { roomId: given, lengths, times, photo, needs, bookable, ...rest } = input;
     if (bookable && !lengths.length) {
       throw new OpsCallError("invalid_input", "Add how long it can be booked for first.", {
         field: "lengths",
@@ -274,7 +289,11 @@ export const roomSave = defineTool({
         field: "agesFrom",
       });
     }
-    const values = { ...rest, ...(photo === undefined ? {} : { photo }) };
+    const values = {
+      ...rest,
+      ...(photo === undefined ? {} : { photo }),
+      ...(needs === undefined ? {} : { needs: needsStored(needs) }),
+    };
     let roomId = given;
     try {
       // A new one is closed to {term:customers} until everything below is saved, so nobody books

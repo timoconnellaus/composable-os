@@ -137,6 +137,9 @@ describe("bookings pack (test host)", () => {
       // Stage 154: the business's own words for a class.
       "label",
       "room",
+      // Stage 179: what people need for a class, and the house rules.
+      "gear",
+      "houserule",
       // Stage 158: a room's lengths, their other prices, who has it, and time kept for something else.
       "roomlength",
       "roomprice",
@@ -147,6 +150,10 @@ describe("bookings pack (test host)", () => {
       "class",
       "closure",
       "booking",
+      // Stage 166 (ADR 2260): the same class every week.
+      "repeat",
+      // Stage 157 (ADR 2172): somebody asking for a place, in a class type that is asked for.
+      "ask",
       // Stage 49 step 5 (ADR 0764): one-to-one sessions (test/appointments.test.ts).
       "service",
       // Stage 152 (ADR 2120): a service's other lengths, and what one of the staff costs on top.
@@ -172,10 +179,17 @@ describe("bookings pack (test host)", () => {
       "reminderMinutes",
       "dropInPrice",
       "staffOnly",
+      // Whose places are asked for (stage 157, ADR 2172).
+      "askFirst",
       // Who it is for (stage 144, ADR 2041).
       "agesFrom",
       "agesTo",
       "agesIn",
+      // What to bring (stage 179).
+      "gear",
+      "goodToKnow",
+      // What somebody needs first (stage 157, ADR 2170).
+      "needs",
       // Pay only (stage 45 step 6, ADR 0627): set-up and pack-down minutes for the coach.
       "rosterBeforeMinutes",
       "rosterAfterMinutes",
@@ -238,7 +252,10 @@ describe("bookings pack (test host)", () => {
         },
       },
     });
-    expect(states?.create?.staffOnly).toEqual("class.classType.staffOnly");
+    expect(states?.create?.staffOnly).toEqual([
+      "class.classType.staffOnly",
+      "class.classType.askFirst",
+    ]);
     // A class that is not scheduled binds staff too (ADR 0507).
     expect(states?.create?.closed).toEqual("class.closed");
     // A class the host cancels moves its live bookings with it.
@@ -253,7 +270,11 @@ describe("bookings pack (test host)", () => {
       waiting: ["staff", "customer", "host"],
       pending: ["host"],
     });
-    expect(states?.requests).toEqual({ cancel: ["cancelled", "late_cancelled"] });
+    expect(states?.requests).toEqual({
+      cancel: ["cancelled", "late_cancelled"],
+      // Until when a member may change it to another time (stage 166).
+      change: ["moved"],
+    });
     const into = (to: string) => states?.moves.filter((m) => m.to === to) ?? [];
     // A customer cancels in time only until "late from", late only until the start (ADR 0493's
     // warning: a customer's cancel after the class must not return a use).
@@ -274,7 +295,7 @@ describe("bookings pack (test host)", () => {
       expect(move.window !== undefined || move.from === "waiting").toBe(true);
     }
     // No customer move lands in a state later steps own.
-    for (const state of ["waiting", "pending", "attended", "no_show", "moved", "cancelled_by_us"]) {
+    for (const state of ["waiting", "pending", "attended", "no_show", "cancelled_by_us"]) {
       expect(into(state).some((m) => m.by.includes("customer"))).toBe(false);
     }
   });
@@ -299,7 +320,8 @@ describe("bookings pack (test host)", () => {
     });
     // A member writes the class, the state (a cancel) and the holder they choose; never what
     // pays for it or whether it spends.
-    expect(booking?.customer?.write).toEqual(["class", "state", "holder", "online"]);
+    // And what they say about the gear it needs (stage 179); the host prices it.
+    expect(booking?.customer?.write).toEqual(["class", "state", "holder", "online", "gear"]);
     // Which class and which holder are set when it is made, never after (ADR 0507).
     expect(booking?.customer?.createOnly).toEqual(["class", "holder", "online"]);
   });
@@ -313,6 +335,9 @@ describe("bookings pack (test host)", () => {
       "capacity.get",
       "capacity.entry",
       "capacity.clashes",
+      // A class every week (stage 166): who may set one, and what is left on the pack paying.
+      "repeat.may",
+      "repeat.left",
       "duplicate.check",
       "waitlist.position",
       "me.family",
@@ -339,7 +364,13 @@ describe("bookings pack (test host)", () => {
       "openingHours.day.get",
       // A coach's page (stage 186): certificates by name, and whether there are pages at all.
       "staffing.certificates.shown",
-      "extensionSettings.shown",
+      "extensionSettings.mine",
+      // What to bring, and the numbers the business's own words state (stage 179).
+      "bring.options",
+      "wording.numbers",
+      // What a class type needs first (stage 157).
+      "needs.choices",
+      "needs.check",
       // Rooms (stage 158): a room's free times, which of its limits a time booked at the desk passes,
       // and what is in the rooms.
       "rooms.free",
@@ -408,6 +439,13 @@ describe("bookings pack (test host)", () => {
       // Coaches and a coach's page (stage 186).
       ["coaches", ["customer", "public"], "read"],
       ["coachPage", ["customer", "public"], "read"],
+      // What to bring (stage 179): read before booking, by staff at the desk too, and changed after.
+      ["whatToBring", ["staff", "customer", "public"], "read"],
+      ["houseRules", ["customer", "public"], "read"],
+      ["changeGear", ["staff", "customer"], "write"],
+      // Asking for a place (stage 157).
+      ["askPlace", ["customer"], "write"],
+      ["takeBackAsk", ["customer"], "write"],
       // Rooms a member books (stage 158).
       ["rooms", ["customer", "public"], "read"],
       ["roomTimes", ["customer", "public"], "read"],
@@ -418,6 +456,16 @@ describe("bookings pack (test host)", () => {
       ["moveRoom", ["customer"], "write"],
       // A paired screen reads today's classes from the timetable file: times, names, coaches.
       ["screenClasses", ["device"], "read"],
+      // Stage 166: a class every week, dates in one go, and changing to another time.
+      ["repeats", ["customer"], "read"],
+      ["repeatFor", ["customer"], "read"],
+      ["repeatSet", ["customer"], "write"],
+      ["bookDates", ["customer"], "write"],
+      ["repeatSkip", ["customer"], "write"],
+      ["repeatStop", ["customer"], "write"],
+      ["repeatFollow", ["customer"], "write"],
+      ["changeOptions", ["customer"], "read"],
+      ["change", ["customer"], "write"],
     ]);
     // A parent or guardian staff linked reads and books for the child (ADR 0540).
     expect(m.objects.booking?.customer?.guardians).toEqual({ write: true, madeBy: "madeBy" });
@@ -653,6 +701,9 @@ describe("bookings pack (test host)", () => {
         classType: "ct_1",
         stream: null,
         ages: null,
+        needs: null,
+        askFirst: false,
+        asked: null,
         startsAt: CLASS.startsAt,
         endsAt: CLASS.endsAt,
         timeZone: "Australia/Sydney",
@@ -1170,6 +1221,7 @@ describe("bookings pack (test host)", () => {
         id: "bkg_1",
         person: { id: "per_ann", name: "Ann" },
         state: "booked",
+        missing: false,
         paidAtDesk: true,
         holderId: null,
         bookedBy: null,
@@ -1179,6 +1231,9 @@ describe("bookings pack (test host)", () => {
         onHold: false,
         passedOver: null,
         online: false,
+        gear: [],
+        gearDue: 0,
+        gearPaid: null,
       },
     ]);
   });
@@ -1265,10 +1320,18 @@ describe("bookings pack (test host)", () => {
       window: { from: "class.startsAt" },
       bindsStaff: true,
     });
+    // A member's own until their cancel would be late, where the business allows it (ADR 2262).
     expect(moves.find((x) => x.to === "moved")).toMatchObject({
-      by: ["staff"],
+      by: ["staff", "customer"],
       window: { until: "class.startsAt" },
       bindsStaff: true,
+      customerWindow: {
+        until: {
+          at: "class.startsAt",
+          minutesBefore: { field: "class.classType.lateMinutes", setting: "lateMinutes" },
+        },
+      },
+      customerIf: "changeAllowed",
     });
     expect(booking?.after).toEqual([
       {
@@ -1418,6 +1481,8 @@ describe("bookings pack (test host)", () => {
         healthNote: true,
         online: false,
         onHold: false,
+        gear: [],
+        missing: false,
       },
     ]);
     // A list the host gives no mark for (the assistant reading it): no mark, the list as before.

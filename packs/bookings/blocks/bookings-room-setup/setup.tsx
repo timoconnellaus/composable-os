@@ -45,7 +45,10 @@ export interface PlanHooks {
   };
 }
 
-export type RoomSetupHooks = Pick<BookingsHooks, "useRoomSetup" | "useRoomSave"> &
+export type RoomSetupHooks = Pick<
+  BookingsHooks,
+  "useRoomSetup" | "useRoomSave" | "useNeedsChoices"
+> &
   Partial<Pick<BookingsHooks, "useRoomHours" | "useRoomHoursSave">>;
 
 interface Props {

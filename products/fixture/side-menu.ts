@@ -1,0 +1,185 @@
+// The fixture's side menu (ADR 2700), for the platform's own tests with the switch on. It has one
+// of each thing a side menu may have: an area of one page and areas of several, a page of several
+// tabs, a tab of two parts, a line, an area's settings link, old names, a role given some of an
+// area's pages, a role given less than it may open, and a role it does not name (Jobs' crew).
+import type { SideMenu } from "../src/side-menu.ts";
+
+export const sideMenu: SideMenu = {
+  areas: [
+    {
+      key: "today",
+      label: "Today",
+      icon: "sun",
+      pages: [
+        {
+          key: "todayPage",
+          label: "Today",
+          holds: [
+            { core: "today" },
+            { core: "tasks" },
+            { core: "approvals", label: "Waiting for you" },
+          ],
+        },
+      ],
+    },
+    {
+      key: "inbox",
+      label: "Inbox",
+      icon: "inbox",
+      pages: [{ key: "inboxPage", label: "Inbox", holds: [{ core: "inbox" }], words: ["email"] }],
+    },
+    {
+      key: "bookings",
+      label: "Bookings",
+      icon: "calendar-days",
+      settings: { group: "bookings", label: "Booking settings" },
+      pages: [
+        {
+          key: "timetable",
+          label: "Timetable",
+          holds: [
+            { screen: "bookings/timetable" },
+            { screen: "bookings/classList" },
+            { screen: "bookings/desk", label: "Book someone in" },
+          ],
+          words: ["calendar"],
+        },
+        { key: "appointments", label: "Appointments", holds: [{ list: "bookings.appointment" }] },
+        { key: "allBookings", label: "All bookings", holds: [{ list: "bookings.booking" }] },
+        { key: "weekly", label: "Weekly classes", holds: [{ list: "bookings.series" }] },
+      ],
+    },
+    {
+      key: "customers",
+      label: "Customers",
+      icon: "users",
+      settings: { group: "members", label: "Member settings" },
+      pages: [
+        {
+          key: "everyone",
+          label: "Everyone",
+          holds: [
+            { core: "people", label: "Everyone" },
+            { label: "To review", parts: [{ core: "suggestedContacts" }, { core: "duplicates" }] },
+          ],
+          words: ["people", "contacts"],
+        },
+        { key: "organisations", label: "Organisations", holds: [{ core: "organisations" }] },
+        {
+          key: "memberships",
+          label: "Memberships",
+          holds: [
+            { list: "memberships.membership" },
+            { list: "memberships.pass" },
+            { screen: "memberships/plans" },
+          ],
+          words: ["passes"],
+        },
+      ],
+    },
+    {
+      key: "sales",
+      label: "Sales",
+      icon: "handshake",
+      settings: { group: "sales", label: "Sales settings" },
+      pages: [
+        { key: "leads", label: "Leads", holds: [{ list: "leads.lead" }] },
+        { key: "deals", label: "Deals", holds: [{ list: "deals.deal" }] },
+      ],
+    },
+    {
+      key: "jobs",
+      label: "Jobs",
+      icon: "wrench",
+      settings: { group: "jobs", label: "Job settings" },
+      pages: [
+        { key: "schedule", label: "Schedule", holds: [{ screen: "jobs/schedule" }] },
+        {
+          key: "allJobs",
+          label: "All jobs",
+          holds: [{ list: "jobs.job" }, { list: "jobs.visit" }],
+        },
+        { key: "workOrders", label: "Work orders", holds: [{ screen: "jobs/workOrders" }] },
+        { key: "sites", label: "Sites", holds: [{ list: "jobs.site" }] },
+        {
+          key: "texts",
+          label: "Texts",
+          holds: [{ screen: "jobs/texts" }, { screen: "jobs/savedMessages" }],
+          words: ["messages"],
+        },
+      ],
+    },
+    {
+      key: "money",
+      label: "Money",
+      icon: "banknote",
+      line: true,
+      pages: [
+        {
+          key: "overdue",
+          label: "Overdue",
+          holds: [{ core: "owing" }, { screen: "memberships/queue" }],
+          words: ["owes money"],
+        },
+        { key: "payments", label: "Payments", holds: [{ core: "orders" }] },
+        { key: "recurring", label: "Recurring payments", holds: [{ core: "subscriptions" }] },
+      ],
+    },
+    {
+      key: "reports",
+      label: "Reports",
+      icon: "chart-column",
+      pages: [{ key: "reportsPage", label: "Reports", holds: [{ core: "dashboards" }] }],
+    },
+  ],
+  roles: {
+    admin: {
+      areas: ["today", "inbox", "bookings", "customers", "sales", "jobs", "money", "reports"],
+      bar: ["today", "inbox", "bookings", "customers"],
+    },
+    // Given less than it may open: the rest is found by search.
+    member: {
+      areas: [
+        "today",
+        "inbox",
+        "bookings",
+        { key: "customers", pages: ["everyone", "memberships"] },
+        "jobs",
+      ],
+      bar: ["today", "bookings", "customers", "inbox"],
+    },
+    staffmember: {
+      areas: ["today", "bookings", { key: "customers", pages: ["everyone"] }],
+      bar: ["today", "bookings", "customers"],
+    },
+  },
+  settings: {
+    back: "Back to work",
+    groups: [
+      {
+        label: "Your business",
+        items: [
+          { setting: "general", label: "Business details" },
+          { setting: "openingHours", label: "Opening hours", words: ["closed", "holiday"] },
+        ],
+      },
+      {
+        label: "By area",
+        rest: true,
+        items: [
+          { group: "bookings", label: "Bookings" },
+          { group: "members", label: "Members" },
+        ],
+      },
+      {
+        label: "System",
+        items: [
+          { access: "users", label: "Users and roles", words: ["logins"] },
+          { platform: "installedFeatures", label: "Features", words: ["extensions"] },
+          { platform: "integrations", label: "Connections" },
+          { page: { core: "activity" }, label: "Recent activity" },
+        ],
+      },
+    ],
+  },
+};

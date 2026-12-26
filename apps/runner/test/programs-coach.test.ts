@@ -445,6 +445,8 @@ describe("the coach role (ADR 0889)", () => {
     expect([...BOOKINGS_PART].filter((n) => n.startsWith("x.bookings.")).sort()).toEqual([
       // Booking someone in (stage 79 step 12).
       "x.bookings.bookFor",
+      // How somebody has the things a class needs, asked as they are booked in (stage 179).
+      "x.bookings.changeGear",
       // Their own one to ones: the list, one of them, marking it and booking the next (stage 152).
       "x.bookings.coachBookNext",
       "x.bookings.coachMark",
@@ -461,6 +463,7 @@ describe("the coach role (ADR 0889)", () => {
       "x.bookings.myCoachPageSave",
       "x.bookings.roster",
       "x.bookings.undoAttended",
+      "x.bookings.whatToBring",
     ]);
     // The texts of the people it looks after, to read (stage 98, ADR 1320 as amended): reached
     // only by the two parts together (Bookings' basics and Programs' looks-after limit), so

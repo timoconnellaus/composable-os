@@ -158,3 +158,9 @@ app, never locked out of codes, and the admins are told once a day.
 
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands.
+
+## Amendment proposed 2026-12-26, not in force (stage 200)
+
+[ADR 2800](2800-a-member-connects-their-own-ai-agent.md) would have a consent page on the host's address
+check a customer's emailed code, for one consent to one AI app. It would make no customer session
+there, only a short-lived cookie for that one page. The binding still answers 404 for `/mcp`.

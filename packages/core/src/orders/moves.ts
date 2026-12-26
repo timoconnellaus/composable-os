@@ -20,7 +20,9 @@
 // gatekeeper by the minute cron (`order.refundDue`), as the outbound action `payments.refund`,
 // which only a person with `orders:refund` approves (ADR 0429).
 
+import { listWords } from "@composable-os/sdk";
 import { type GuestAcceptance, guestMinorNotice } from "../agreements/enforce.ts";
+import { gearForHeld } from "../bring/enforce.ts";
 import { normaliseCustomerEmail, sameEmailPeople } from "../customers/accounts.ts";
 import type { Deal } from "../discounts/deal.ts";
 import {
@@ -42,7 +44,7 @@ import { type Principal, placedAs } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { type MoveHook, onEveryRecordMove, onRecordMove } from "../records/lifecycle.ts";
 import { assertCreateRules } from "../records/states.ts";
-import { boundMoment, pathReader, UNREADABLE } from "../records/windows.ts";
+import { boundMoment, type PathReader, pathReader, UNREADABLE } from "../records/windows.ts";
 import { guardStatement } from "../recurring/bookkeeping.ts";
 import { erasedAddresses } from "../sync/ingest.ts";
 import { isLiveDependant, linkGuardStatement } from "../visibility/guardians.ts";
@@ -56,7 +58,7 @@ import {
   type PricedLine,
 } from "./orders.ts";
 import { viewRow } from "./sellable.ts";
-import { loadOrderCurrency, noOrderCurrency, toMinorUnits } from "./settings.ts";
+import { currencyDecimals, loadOrderCurrency, noOrderCurrency, toMinorUnits } from "./settings.ts";
 
 /** An object whose records an order moves, with its declaration. */
 export function movesOf(object: ObjectDefinition | undefined): MovesDefinition | undefined {
@@ -86,6 +88,41 @@ export interface StartedHeld {
   codeApplied: boolean | null;
   recordId: string;
   token: string | null;
+}
+
+/** The price of one now, in the major unit: the declared path, else the setting (ADR 0505). */
+async function priceNow(reader: PathReader, moves: MovesDefinition): Promise<unknown> {
+  const price = moves.price?.field === undefined ? null : await reader.read(moves.price.field);
+  if ((price === null || price === "") && moves.price?.setting !== undefined) {
+    return reader.setting(moves.price.setting);
+  }
+  return price;
+}
+
+/**
+ * A paid one its customer moves to another time keeps what it cost (ADR 2262). One that costs more
+ * now is refused with both prices: they cancel it, in time for a refund, and buy the other.
+ */
+export async function assertNotDearer(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  after: Record<string, unknown>,
+  paid: unknown,
+): Promise<void> {
+  const moves = movesOf(object);
+  if (!moves) return;
+  const now = await priceNow(pathReader(ctx, object, after), moves);
+  const price = now === null || now === "" || now === UNREADABLE ? Number.NaN : Number(now);
+  if (price <= Number(paid ?? 0)) return;
+  throw new ValidationError(
+    `This ${object.label.toLowerCase()} costs more than the one it would replace. Cancel that one and book this.`,
+    {
+      rule: "dearer",
+      paid: Number(paid ?? 0),
+      price: Number.isNaN(price) ? null : price,
+      currency: await loadOrderCurrency(ctx.db),
+    },
+  );
 }
 
 const notForSale = () => new ValidationError("This cannot be bought", { rule: "not_for_sale" });
@@ -297,20 +334,24 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
 
   // The price of one: the declared path, else the setting, read now (ADR 0505's reader).
   const reader = pathReader(host, object, after);
-  let price: unknown = null;
-  if (moves.price?.field !== undefined) price = await reader.read(moves.price.field);
+  const price = await priceNow(reader, moves);
   if (price === UNREADABLE) throw notForSale();
-  if ((price === null || price === "") && moves.price?.setting !== undefined) {
-    price = await reader.setting(moves.price.setting);
-  }
-  const unitPrice = toMinorUnits(typeof price === "string" ? Number(price) : price, currency);
-  if (unitPrice === null || unitPrice <= 0) {
+  const ownPrice = toMinorUnits(typeof price === "string" ? Number(price) : price, currency);
+  if (ownPrice === null || ownPrice <= 0) {
     throw new ValidationError("This has no price yet", { rule: "no_price" });
   }
+  // The gear borrowed or bought with it (ADR 2390) is paid on the same line, so a refund of the
+  // booking gives all of it back.
+  const gear = await gearForHeld(ctx, object, after, caller.kind !== "staff");
+  Object.assign(after, gear.values);
+  const gearPrice = gear.due > 0 ? toMinorUnits(gear.due, currency) : 0;
+  if (gearPrice === null) throw notForSale();
+  const unitPrice = ownPrice + gearPrice;
   const titled = moves.title ? await reader.read(moves.title) : null;
-  const title = typeof titled === "string" && titled.trim() ? titled.trim() : object.label;
+  const own = typeof titled === "string" && titled.trim() ? titled.trim() : object.label;
+  const title = gear.names.length ? `${own}, with ${listWords(gear.names)}` : own;
   // The record holds the price in the major unit, as a sellable's price field does.
-  after[sellable.price] = typeof price === "string" ? Number(price) : price;
+  after[sellable.price] = unitPrice / 10 ** currencyDecimals(currency);
 
   // The record, as the host: its held place is claimed in this batch (the database refuses one
   // past the places, and a second live record where the object declares one per Person).

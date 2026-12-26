@@ -7,7 +7,7 @@ import { sendAgreementAskMail, settleAgreementAsks } from "../src/agreements/ask
 import type { ActingUser, CustomerPrincipal, InvocationContext } from "../src/index.ts";
 import { memoryEventSink, newId } from "../src/index.ts";
 import { publishAgreement } from "./agreement-fixtures.ts";
-import { mailDouble, type Sent } from "./agreement-mail-double.ts";
+import { connectMail, mailDouble, type Sent } from "./agreement-mail-double.ts";
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
@@ -146,26 +146,7 @@ beforeAll(async () => {
     }),
   );
   await run("order.settings.update", { currency: CURRENCY }, staff());
-  const connection = newId("connection");
-  const now = new Date().toISOString();
-  await rawSql.run(
-    "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, 'email-send', 'org', ?, 'Mail', 'active', ?, ?, ?)",
-    connection,
-    admin.id,
-    JSON.stringify([
-      {
-        key: "k1",
-        url: "email-send://sender/crm%40example.com",
-        pattern: "email-send://sender/:address",
-        title: "Mail",
-        tsType: "X",
-        bindingName: "X",
-      },
-    ]),
-    now,
-    now,
-  );
-  await run("notification.updateDeliverySettings", { email: connection }, staff());
+  await connectMail(admin);
   const call = (name: string, input: unknown) => run(name, input, staff());
   waiver = await publishAgreement(call, "waiver", {
     points: [POINT],

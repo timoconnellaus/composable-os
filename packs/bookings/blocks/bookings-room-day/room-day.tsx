@@ -43,6 +43,7 @@ export type RoomDayHooks = Pick<
   | "useRoomMoveFor"
   | "useRoomCancelFor"
   | "useRoomPaid"
+  | "useGearPaid"
   | "useRoomBlock"
   | "useRoomUnblock"
   | "useFindPeople"

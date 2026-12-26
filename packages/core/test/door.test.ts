@@ -246,6 +246,46 @@ const fixture = (id: string, granted = false) =>
     },
   } as never);
 
+/** A pack whose skills can be needed first, as the levels pack's can (stage 157). */
+const SKILLS = extId("doorskills");
+const SKILL = `${SKILLS}.skill`;
+const DONE = `${SKILLS}.done`;
+const skills = manifest(SKILLS, {
+  objects: {
+    skill: {
+      label: "Skill",
+      plural: "Skills",
+      titleField: "name",
+      fields: { name: text("Name"), klass: relation("Class", `${SKILLS}.klass`) },
+      needed: { by: DONE, as: "skill", person: "person", states: ["given"] },
+    },
+    klass: {
+      label: "Class type",
+      plural: "Class types",
+      titleField: "name",
+      fields: { name: text("Name") },
+      public: { read: ["name"] },
+    },
+    done: {
+      label: "Done",
+      plural: "Done",
+      titleField: "name",
+      fields: {
+        name: text("Name"),
+        person: relation("Person", "person"),
+        skill: relation("Skill", SKILL),
+        state: { type: "select", label: "State", options: options("given", "removed") },
+      },
+      states: {
+        field: "state",
+        initial: "given",
+        moves: [{ from: "given", to: "removed", by: ["staff"], final: true }],
+      },
+      customer: { field: "person", read: ["name", "skill", "state"], write: [] },
+    },
+  },
+} as never);
+
 const keys = personCodeKeys("test-auth-secret-for-the-door");
 let admin: ActingUser;
 let member: ActingUser;
@@ -320,6 +360,7 @@ beforeAll(async () => {
   member = await createUser("member");
   await invoke("settings.update", { timezone: ZONE, country: "AU" }, context(admin));
   await reconcile(fixture(EXT));
+  await reconcile(skills);
   plan = await create(PLAN, { title: "All in", price: 4500 });
   pass = await create(PASSTYPE, {
     title: "Ten classes",
@@ -332,6 +373,7 @@ beforeEach(async () => {
   for (const table of ["core_location_hours", "core_special_day", "core_door", "core_door_plan"]) {
     await rawSql.run(`DELETE FROM ${table}`);
   }
+  await rawSql.run("DELETE FROM core_settings WHERE key LIKE 'door_needs:%'");
   await staff("openingHours.set", {
     // 5 am to 11 pm; staff from 9 am to midday and from 4 to 7 pm.
     open: [{ days: WEEK, from: "05:00", to: "23:00" }],
@@ -470,6 +512,56 @@ describe("each reason stops the code with its own sentence", () => {
     expect((await asks(unknown, AT_22)).code).toBe(CODE);
   });
 
+  it("something they need first, for people under an age or everyone, until they have it", async () => {
+    const skill = await create(SKILL, { name: "Gym induction" });
+    const items = [{ of: SKILL, id: skill }];
+    const who = await onPlan("2010-06-01");
+    const grown = await onPlan();
+    await settings({ needs: { under: 17, items } });
+    expect((await staff("door.settings.get", {})).needs).toEqual({
+      match: "all",
+      under: 17,
+      items,
+    });
+    // It is asked at 16, and not of a grown up.
+    expect((await asks(who)).reason).toMatchObject({
+      code: "needs",
+      step: "message",
+      words: "Under 17, getting in needs Gym induction first. Ask us how to get it.",
+    });
+    expect((await asks(grown)).code).toBe(CODE);
+    const unknown = await onPlan(null);
+    expect((await asks(unknown)).reason).toMatchObject({
+      code: "birth_date_needed",
+      step: "birth_date",
+      words: "Under 17, getting in needs Gym induction first. Add your date of birth to carry on.",
+    });
+    // What they are booked into lets them in, or nobody could come to their induction.
+    const booked = await onPlan("2010-06-01");
+    await book(booked, minutes(AT_10, 10), "Gym induction");
+    expect((await asks(booked)).code).toBe(CODE);
+    // Staff read the person's sentence, and let them in with a reason.
+    const may = await staff("door.may", { personId: who.principal.personId });
+    expect(may.reason).toMatchObject({ code: "needs", label: "Something they need first" });
+
+    // Done: the next time they ask.
+    await create(DONE, { name: "Done", person: who.principal.personId, skill });
+    expect((await asks(who)).code).toBe(CODE);
+
+    await settings({ needs: { items } });
+    expect((await asks(grown)).reason?.words).toBe(
+      "Getting in needs Gym induction first. Ask us how to get it.",
+    );
+    // Held by the door: not to the Trash, and what is not there cannot be asked for.
+    const held = await refusal(staff("record.delete", { object: SKILL, id: skill }));
+    expect(held.message).toMatch(/in use by 1 location/i);
+    const wrong = await refusal(settings({ needs: { items: [{ of: SKILL, id: "nope" }] } }));
+    expect(wrong.code).toBe("invalid_input");
+    await settings({ needs: null });
+    expect((await asks(grown)).code).toBe(CODE);
+    await staff("record.delete", { object: SKILL, id: skill });
+  });
+
   it("a document to sign, and an extra one when nobody is on", async () => {
     const who = await onPlan();
     const docs = await Promise.all(
@@ -532,6 +624,42 @@ describe("each reason stops the code with its own sentence", () => {
       id,
     );
     expect((await asks(who)).code).toBe(CODE);
+  });
+
+  it("a parent's debt stops their child here only when the business holds children too", async () => {
+    const parent = await onPlan();
+    const child = await onPlan("2013-05-01");
+    const due = minutes(AT_10, -21 * DAY);
+    await rawSql.run(
+      `INSERT INTO core_person_link (id, guardian_id, dependant_id, kind, created_by, created_at)
+       VALUES (?, ?, ?, 'guardian', 'usr_x', ?)`,
+      newId("personLink"),
+      parent.principal.personId,
+      child.principal.personId,
+      due,
+    );
+    await rawSql.run(
+      `INSERT INTO core_order (id, person_id, state, currency, total, paid, placed_as, balance_due_at, created_at, updated_at)
+       VALUES (?, ?, 'part_paid', 'AUD', 6900, 500, 'staff', ?, ?, ?)`,
+      newId("order"),
+      parent.principal.personId,
+      due,
+      due,
+      due,
+    );
+    expect((await asks(parent)).reason?.code).toBe("owing");
+    expect((await asks(child)).code).toBe(CODE);
+    await staff("person.hold.settings.update", { owingChildren: true });
+    try {
+      // How much, and that it is their parent's, is not theirs to read.
+      expect((await asks(child)).reason).toMatchObject({
+        code: "owing",
+        step: "message",
+        words: expect.not.stringContaining("64.00"),
+      });
+    } finally {
+      await staff("person.hold.settings.update", { owingChildren: false });
+    }
   });
 
   it("someone put on hold a minute ago loses a code already on the screen", async () => {
@@ -619,6 +747,23 @@ describe("something booked with money still to pay", () => {
       amount: 3000,
     });
     expect((await asks(planned)).code).toBe(CODE);
+  });
+
+  it("is no way round what the door needs first, for somebody a plan lets in", async () => {
+    const who = await onPlan();
+    const skill = await create(SKILL, { name: "Induction" });
+    await settings({ needs: { items: [{ of: SKILL, id: skill }] } });
+    expect((await asks(who)).reason?.code).toBe("needs");
+    await create(`${EXT}.session`, {
+      name: "S",
+      person: who.principal.personId,
+      startsAt: AT_10,
+      endsAt: minutes(AT_10, 60),
+      amount: 3000,
+    });
+    expect((await asks(who)).reason?.code).toBe("needs");
+    await settings({ needs: null });
+    expect((await asks(who)).code).toBe(CODE);
   });
 });
 

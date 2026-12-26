@@ -145,6 +145,17 @@ export function priceWords(
   return `${formatRate(amount, currency)} ${everyWords(every)}`;
 }
 
+/** `$64 every 2 weeks`, from an amount in the minor unit; one paid once is the amount alone. */
+export function rateWords(
+  minor: number,
+  currency: string | null | undefined,
+  every: PaidEvery | null,
+): string {
+  return every
+    ? priceWords(minor / 10 ** currencyDigits(currency), currency, every)
+    : formatMinor(minor, currency);
+}
+
 /** Weeks in a month and in a year of the calendar's 400-year round (146,097 days). */
 const WEEKS_IN = { week: 1, month: 146_097 / 4800 / 7, year: 146_097 / 400 / 7 } as const;
 
@@ -592,3 +603,7 @@ export function wordedForChild<V extends ChildWording>(
       : {}),
   };
 }
+
+/** A name inside a sentence: "Joining fee" is "joining fee", "VIP key" is left alone. */
+export const inSentence = (name: string): string =>
+  /^\p{Lu}\p{Ll}/u.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name;

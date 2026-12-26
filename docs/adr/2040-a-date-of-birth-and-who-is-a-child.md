@@ -58,3 +58,7 @@ A business now needs ages, and most of the dates it will hold are children's.
 - News and offers stop for someone whose date says they are a child even with no parent linked, and
   start for a linked person who has grown up, if they agreed to them.
 - Importing dates of birth is not built: they are typed by staff or given by the person.
+
+## Amended 2026-12-25: a parent gives it when adding a child (stage 163, [ADR 2230](2230-a-parent-adds-their-own-child.md))
+A parent who adds a child gives the child's date of birth with the name. It is still given once, and
+changed by staff only.

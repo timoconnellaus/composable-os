@@ -3,6 +3,9 @@
 // for. A tap turns one channel on or off (news and offers: yes or no, with the words shown). What
 // may change is the host's answer (me.contact.choices, me.contact.setChoices): a booking's or a
 // payment's email is always sent and shows as such; a child is never asked about news and offers.
+// `alerts`, given while the business's alerts are off on this phone, says so with the way to turn
+// them on: here, or in the phone's settings once its owner has said no.
+// Mock-up: .kim/mockups/gym/phone-alerts/ (Account, Messages).
 import {
   type AccountHooks,
   accountErrorWords,
@@ -19,7 +22,15 @@ import { theme } from "../native-base/theme.ts";
 
 type Hooks = Pick<AccountHooks, "useContactChoices" | "useSetContactChoices">;
 
-export function ContactPreferences({ account }: { account: Hooks }) {
+/** Alerts are off on this phone, and how to turn them on. */
+export interface AlertsOff {
+  /** Its owner said no: only the phone's own settings turn them on. */
+  blocked: boolean;
+  /** Asks the phone, or opens its settings when `blocked`. */
+  onTurnOn: () => void;
+}
+
+export function ContactPreferences({ account, alerts }: { account: Hooks; alerts?: AlertsOff }) {
   const choices = account.useContactChoices();
   const set = account.useSetContactChoices();
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +57,18 @@ export function ContactPreferences({ account }: { account: Hooks }) {
 
   return (
     <View style={styles.part}>
+      {alerts ? (
+        <View style={styles.line}>
+          <Text style={styles.title}>App notifications are off on this phone</Text>
+          {alerts.blocked ? (
+            <Text style={styles.detail}>Turn them on in your phone's settings.</Text>
+          ) : null}
+          <Button
+            label={alerts.blocked ? "Open phone settings" : "Turn on"}
+            onPress={alerts.onTurnOn}
+          />
+        </View>
+      ) : null}
       {choices.data.people.map((person) => (
         <View key={person.personId} style={styles.part}>
           {person.self ? null : <Text style={styles.heading}>{person.name}</Text>}

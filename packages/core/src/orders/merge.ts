@@ -31,6 +31,12 @@ export async function queueMergeOrders(
       .set({ person_id: survivorId, updated_at: ctx.now })
       .where("person_id", "=", mergedId),
   );
+  ctx.write(
+    ctx.db
+      .updateTable("core_order")
+      .set({ for_person_id: survivorId, updated_at: ctx.now })
+      .where("for_person_id", "=", mergedId),
+  );
   // Their discount uses too (ADR 0693): the two already counted as one for a per-person limit
   // only when they shared a folded address; from now on they are one Person.
   queueMergeDiscountUses(ctx, survivorId, mergedId);

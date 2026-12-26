@@ -278,15 +278,21 @@ async function reach(ctx: InvocationContext): Promise<Set<string>> {
     ...(await loadExtensionOperations(db.query)),
   ];
   const open = new Set<string>();
-  for (const op of all) {
-    const outcome = await run(op.name, {}, ctx).then(
-      () => ({ code: "ran" }),
-      (e: { code?: string }) => ({ code: e.code ?? "error" }),
-    );
-    // A staff-facing operation answers `forbidden`; one open to customers or the public only, or
-    // a tool-only one, does not exist for staff at all.
-    if (outcome.code !== "forbidden" && outcome.code !== "unknown_operation") open.add(op.name);
-  }
+  const next = all.values();
+  // Eight at a time: one after another, over a thousand calls near the test's limit on a busy
+  // machine, and every pack adds more.
+  const walk = async () => {
+    for (const op of next) {
+      const outcome = await run(op.name, {}, ctx).then(
+        () => ({ code: "ran" }),
+        (e: { code?: string }) => ({ code: e.code ?? "error" }),
+      );
+      // A staff-facing operation answers `forbidden`; one open to customers or the public only,
+      // or a tool-only one, does not exist for staff at all.
+      if (outcome.code !== "forbidden" && outcome.code !== "unknown_operation") open.add(op.name);
+    }
+  };
+  await Promise.all(Array.from({ length: 8 }, walk));
   return open;
 }
 

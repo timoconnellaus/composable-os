@@ -210,7 +210,7 @@ export function toParameter(value: unknown): unknown {
 // ---------------------------------------------------------------------------------------------
 // Units of work.
 
-interface Statement {
+export interface Statement {
   sql: string;
   parameters: readonly unknown[];
   /**
@@ -235,10 +235,10 @@ const READ_START =
   "SELECT set_config('transaction_isolation', 'read committed', true), set_config('transaction_read_only', 'on', true)";
 const WRITE_START = "SELECT set_config('transaction_isolation', 'read committed', true)";
 /** One per unit: the path (client's schema, then extensions), UTC and ISO dates, all transaction-local. */
-const SETTINGS =
+export const SETTINGS =
   "SELECT set_config('search_path', $1, true), set_config('TimeZone', 'UTC', true), set_config('DateStyle', 'ISO, YMD', true)";
 /** The client's lock: a transaction-level advisory lock on a 64-bit hash of the schema's name. */
-const LOCK = "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))";
+export const LOCK = "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))";
 
 /**
  * The statement that takes `schema`'s lock, as a batch of its handle takes it first: for a unit
@@ -311,7 +311,7 @@ const statementOf = new WeakMap<object, string>();
  * The error a failed unit throws: a DatabaseError in the normal form. A value the handle refused
  * to read (a RangeError) and a programming error are not the database's and pass through.
  */
-async function toDatabaseError(
+export async function toDatabaseError(
   error: unknown,
   connection: PostgresConnection,
   schema: string,
@@ -331,7 +331,7 @@ async function toDatabaseError(
 }
 
 /** A connection that could not be had, or broke during a unit (no SQLSTATE: a socket, a protocol). */
-function connectionFailure(error: unknown): DatabaseError {
+export function connectionFailure(error: unknown): DatabaseError {
   const message = error instanceof Error ? error.message : String(error);
   const failure: DatabaseFailure = { kind: "connection", message };
   return new DatabaseError(failure, { cause: error });
@@ -394,7 +394,7 @@ interface Wire {
 }
 
 /** How a unit ended: its results, or the error it ended with; the connection's state after. */
-type Outcome =
+export type Outcome =
   | { results: QueryResult[]; refused?: Error; status: string | null }
   | { error: Error; status: string | null; atServer: boolean; discard: boolean };
 
@@ -403,7 +403,7 @@ type Outcome =
  * `submit` with its connection when the client is free and hands it each reply. Each statement's
  * rows are read by pg's own Result with the handle's type readers, as `client.query` reads them.
  */
-class OneSyncUnit {
+export class OneSyncUnit {
   readonly #statements: readonly { sql: string; values: unknown[]; describe: boolean }[];
   readonly #client: PoolClient;
   readonly #settle: (outcome: Outcome) => void;
@@ -564,6 +564,15 @@ class OneSyncUnit {
   }
 }
 
+/** A statement with its values as pg sends them. */
+export function asSent(statement: Statement) {
+  return {
+    sql: statement.sql,
+    values: statement.parameters.map((value) => prepareValue(toParameter(value))),
+    describe: statement.describe === true,
+  };
+}
+
 async function runOnConnection(
   connection: PostgresConnection,
   prologue: readonly Statement[],
@@ -571,13 +580,7 @@ async function runOnConnection(
   start: string,
 ): Promise<QueryResult[]> {
   // Values are written before anything is sent, so one pg cannot write fails here, not mid-group.
-  const all = [{ sql: start, parameters: [] }, ...prologue, ...statements].map(
-    (statement: Statement) => ({
-      sql: statement.sql,
-      values: statement.parameters.map((value) => prepareValue(toParameter(value))),
-      describe: statement.describe === true,
-    }),
-  );
+  const all = [{ sql: start, parameters: [] }, ...prologue, ...statements].map(asSent);
   let client: PoolClient;
   try {
     client = await connection.connect();
@@ -679,8 +682,14 @@ function toKyselyResult<R>(result: QueryResult): KyselyQueryResult<R> {
   };
 }
 
-/** The work a handle does: its schema's reads and writes, each a unit of its own. */
-class SchemaUnits {
+/** The work a handle does: its reads and its writes. */
+export interface HandleUnits {
+  read(statement: Statement): Promise<QueryResult>;
+  write(statements: readonly Statement[]): Promise<QueryResult[]>;
+}
+
+/** A handle's work in its schema, each read and each write a unit of its own. */
+class SchemaUnits implements HandleUnits {
   readonly #connection: PostgresConnection;
   readonly #schema: string;
   readonly #settings: Statement;
@@ -737,10 +746,10 @@ class SchemaUnits {
 }
 
 class PostgresUnitConnection implements DatabaseConnection {
-  private readonly units: SchemaUnits;
+  private readonly units: HandleUnits;
   private readonly readOnly: boolean;
 
-  constructor(units: SchemaUnits, readOnly: boolean) {
+  constructor(units: HandleUnits, readOnly: boolean) {
     this.units = units;
     this.readOnly = readOnly;
   }
@@ -780,7 +789,7 @@ class PostgresUnitConnection implements DatabaseConnection {
 class PostgresUnitDriver implements Driver {
   readonly #connection: PostgresUnitConnection;
 
-  constructor(units: SchemaUnits, readOnly: boolean) {
+  constructor(units: HandleUnits, readOnly: boolean) {
     this.#connection = new PostgresUnitConnection(units, readOnly);
   }
 
@@ -802,11 +811,11 @@ class PostgresUnitDriver implements Driver {
 }
 
 /** Kysely's Postgres adapter, compiler and introspector over the handle's own driver. */
-class PostgresUnitDialect implements Dialect {
-  private readonly units: SchemaUnits;
+export class PostgresUnitDialect implements Dialect {
+  private readonly units: HandleUnits;
   private readonly readOnly: boolean;
 
-  constructor(units: SchemaUnits, readOnly: boolean) {
+  constructor(units: HandleUnits, readOnly: boolean) {
     this.units = units;
     this.readOnly = readOnly;
   }
@@ -825,7 +834,7 @@ class PostgresUnitDialect implements Dialect {
   }
 }
 
-function compile(statement: Parameters<CrmDb["batch"]>[0][number]): Statement {
+export function compile(statement: Parameters<CrmDb["batch"]>[0][number]): Statement {
   const { sql, parameters } = "compile" in statement ? statement.compile() : statement;
   return { sql: placeholdersOf(sql), parameters };
 }

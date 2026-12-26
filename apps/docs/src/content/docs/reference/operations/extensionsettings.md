@@ -33,9 +33,9 @@ List the typed settings every active extension declares, with their current valu
 | `items[].values` | map of string or number or boolean or null | yes |   |   |
 | `items[].updatedAt` | string or null | yes |   |   |
 
-## extensionSettings.shown
+## extensionSettings.mine
 
-Tool-only: the calling pack's own settings that decide what customers and visitors see (those it declares `shown`), with their values, or their defaults where unset. Never another pack's, and never one it did not declare so. Read-only.
+From a tool: the current values of the calling extension's own settings (defaults where unset), for a tool that customers and visitors may call. Never another extension's. Read-only.
 
 |  |  |
 | --- | --- |

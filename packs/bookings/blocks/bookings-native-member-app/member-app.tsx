@@ -31,6 +31,7 @@ import { GetInButton } from "../native-get-in/get-in-button.tsx";
 import { OpeningHoursScreen } from "../native-opening-hours/opening-hours-screen.tsx";
 import { type BookPart, BookTab } from "./book-tab.tsx";
 import { HomeScreen } from "./home-screen.tsx";
+import { type HouseRulesHooks, HouseRulesScreen } from "./house-rules-screen.tsx";
 
 export type { BookPart } from "./book-tab.tsx";
 
@@ -47,6 +48,9 @@ export type MemberTabContext = AppTabContext<MemberTab>;
 const ARE_TABS = new Set(["bookings.mine", "bookings.bookings", "programs.training"]);
 
 const TABS: readonly string[] = ["home", "book", "calendar", "training", "account"];
+
+/** The key of the one to ones part of Book (`oneToOnesPart`), where a skill can be earned. */
+const ONE_TO_ONES = "one-to-ones";
 
 /** Whether a part names one of the app's own tabs. */
 const isMemberTab = (tab: string): tab is MemberTab => TABS.includes(tab);
@@ -82,7 +86,8 @@ export function memberTabs({
   trainingParts?: readonly TabPart[];
   bookings: ComponentProps<typeof TimetableScreen>["bookings"] &
     ComponentProps<typeof BookingsScreen>["bookings"] &
-    CheckInHooks;
+    CheckInHooks &
+    HouseRulesHooks;
   /** The coaches' own pages (`useCoachPages`), opened from a class. */
   coaches?: ComponentProps<typeof TimetableScreen>["coaches"];
   /** Draws a QR code. With it, Account has the member's check-in code. */
@@ -155,13 +160,18 @@ export function memberTabs({
             {
               key: "classes",
               label: t("gym.app.titleClasses"),
-              render: ({ from }) => (
+              render: ({ from, open: toPart }) => (
                 <TimetableScreen
                   title={from}
                   bookings={bookings}
                   agreements={account.agreements}
                   storage={storage}
                   coaches={coaches}
+                  onOneToOne={
+                    book.some((part) => part?.key === ONE_TO_ONES)
+                      ? () => toPart("book", ONE_TO_ONES)
+                      : undefined
+                  }
                 />
               ),
             },
@@ -201,8 +211,9 @@ export function memberTabs({
       icon: UserRound,
       ownScreen: true,
       render: ({ signOut }) => (
-        <AccountScreen
+        <Account
           {...account}
+          bookings={bookings}
           title={t("gym.app.titleAccount")}
           sections={sections.filter((s) => !ARE_TABS.has(s.key))}
           rows={[...checkIn, ...opening, ...rows]}
@@ -242,6 +253,24 @@ export function memberTabs({
   });
   const [first, ...rest] = tabs;
   return [withGetIn(first), ...rest.map(withGetIn)];
+}
+
+/** Account, with the gym's house rules after its opening hours once it has written some. */
+function Account({
+  bookings,
+  rows = [],
+  ...account
+}: AccountProps & { bookings: HouseRulesHooks }) {
+  const rules: AccountRow[] = bookings.useHouseRules().data?.groups.length
+    ? [
+        {
+          key: "house-rules",
+          label: t("gym.bring.houseRules"),
+          render: ({ onBack }) => <HouseRulesScreen bookings={bookings} onBack={onBack} />,
+        },
+      ]
+    : [];
+  return <AccountScreen {...account} rows={[...rows, ...rules]} />;
 }
 
 /** The member's code to check in, and their PIN, opened from it. */

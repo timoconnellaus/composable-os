@@ -34,3 +34,10 @@ progressions (ADR 1270), which are levels of one exercise chosen from the bank.
   mark since each person reached their level, however many there are, asking for 100 people at a
   time: a count cut short would be wrong with nothing said.
 - A level somebody is at cannot be removed until they are moved.
+
+## Amended 2026-12-25 (stage 157, ADR 2170)
+
+`levels.level` and `levels.skill` declare `needed`, so a class type, a one to one, a plan, a pass or a door
+can need one first, and the host answers whether a person has it. A skill says where people get it
+(`fromClass`, `fromOneToOne`; neither: they ask). A level, a skill or a set that something needs can't be
+removed until that is changed. `x.levels.holds` stays for staff, automations and other packs.

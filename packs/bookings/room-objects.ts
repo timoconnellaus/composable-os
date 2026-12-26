@@ -3,7 +3,17 @@
 // declared here: what shares the room and what takes it whole (`occupies.people`), the times it can
 // be booked and the most one person has of it (`occupies.open`), what pays (`allowance`), and until
 // when a cancel or a move is free (the states' windows).
-import { AGES, ageFields, anywayFields, type FieldSpec, type ObjectSpec } from "@composable-os/sdk";
+import {
+  AGES,
+  ageFields,
+  anywayFields,
+  type FieldSpec,
+  GEAR_CHOICES,
+  gearChoiceFields,
+  NEEDS,
+  needsField,
+  type ObjectSpec,
+} from "@composable-os/sdk";
 
 /** What a booked room's bookings hold it in: booked, and once they have come. */
 const LIVE = ["booked", "attended"];
@@ -96,6 +106,8 @@ export const roomBookingFields = {
   // staff; {term:customers} only where it is theirs to book, which the host sees to first.
   owable: { type: "formula", label: "Booked now, paid for later", expression: "true" },
   ...ageFields(),
+  // A level or a skill they need first (stage 157, ADR 2170).
+  ...needsField(),
 } as const satisfies Record<string, FieldSpec>;
 
 /** What anyone reads of a room, before they book it. Its name and hours were public already. */
@@ -112,6 +124,7 @@ export const ROOM_READ = [
   AGES.from,
   AGES.to,
   AGES.in,
+  NEEDS.field,
 ];
 
 const price = (label: string, description: string) =>
@@ -333,6 +346,8 @@ export const roomObjects = {
         readOnly: true,
         description: "Read by staff only.",
       },
+      // What they said about each thing the room needs, and what it comes to (stage 179).
+      ...gearChoiceFields(),
       ...anywayFields(),
     },
     states: {
@@ -425,6 +440,14 @@ export const roomObjects = {
       enter: ["booked"],
       anyway: "anywayRules",
     },
+    // What the room needs them to bring (stage 179, ADR 2390).
+    bringOf: {
+      person: "person",
+      of: ["room"],
+      at: "startsAt",
+      ...GEAR_CHOICES,
+      enter: ["booked"],
+    },
     // On hold, or limited in what they can book, rooms included (stage 146, ADR 2060).
     personRules: {
       person: "person",
@@ -453,8 +476,11 @@ export const roomObjects = {
         "owes",
         "amount",
         "paidAt",
+        "gear",
+        "gearDue",
+        "gearPaid",
       ],
-      write: ["room", "length", "startsAt", "endsAt", "people", "state", "holder"],
+      write: ["room", "length", "startsAt", "endsAt", "people", "state", "holder", "gear"],
       createOnly: ["room", "length", "startsAt", "endsAt", "people", "holder"],
       guardians: { write: true, madeBy: "madeBy" },
     },

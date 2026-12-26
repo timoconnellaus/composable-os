@@ -210,6 +210,7 @@ describe("ticketing pack (test host)", () => {
         venue: "Phuket",
         eventStatus: "ended",
         ticketTypeName: "Shared",
+        know: [],
       },
     ]);
     await h.runTool("myTickets", { code: CODE, event: "ev1" }, { caller: { kind: "customer" } });
@@ -334,6 +335,8 @@ describe("eventsOnSale (test host)", () => {
           input.object === "ticketing.event"
             ? { status: "available" }
             : { status: "low", available: 3 },
+        "person.whoFits": () => ({ items: [] }),
+        "discount.onSale": () => ({ items: [] }),
       },
     });
     const out = await h.runTool<{ events: Record<string, unknown>[] }>(

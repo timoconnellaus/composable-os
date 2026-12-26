@@ -117,6 +117,14 @@ export type Operations = {
     output: { valid: boolean; message: (string) | (null); title: (string) | (null); amount: number; lines: { position: number; discount: number }[]; better: boolean; reason?: string };
   };
   /**
+   * What the offers that apply by themselves take off things on sale, for a list of them: the usual price and the price with the one offer that is best for this person, and for a plan how many first payments it is on (null: every payment). Only things with an offer are answered. A visitor is told of offers for anyone. A signed-in customer asks for themselves or someone they act for; staff name a person. What a purchase comes to is order.quote's and subscription.quote's. Amounts are in the currency's minor unit. Read-only.
+   */
+  "discount.onSale": {
+    kind: "query";
+    input: { object: string; ids: string[]; personId?: string };
+    output: { items: ({ id: string; priceId: (string) | (null); title: string; usual: number; amount: number; payments: (number) | (null); gift: (string) | (null) })[] };
+  };
+  /**
    * Add what is left on a gift card to someone's credit, by its code: a signed-in customer's own, or a child's they act for (forPersonId); staff name the person. A card is added once. It keeps the date it had to run out. A code that doesn't work has one answer, rule gift_code_not_valid, whatever the reason. Returns what was added.
    */
   "giftCard.add": {
@@ -221,12 +229,12 @@ export type Operations = {
     output: { filename: string; document: { business: string; title: string; versionNumber: number; versionHash: string; body: { blocks: unknown[] }; tickLabel: string; questions?: { key: string; text: string }[]; answers?: ({ key: string; yes: boolean; note?: string }[]) | ("in-app") | ("withheld"); record?: { label: string; value: string }[]; signature?: { width: number; height: number; strokes: number[][][] }; acceptanceId?: string; blank?: boolean } };
   };
   /**
-   * What needs your attention, as a signed-in customer, soonest first: a document to agree to (for you or a child linked to you), a card payment that failed, a payment waiting for you to confirm with your bank, the rest of a deposit to pay, an order you started paying for and did not finish, a pass about to expire with uses left or with none left (yours or a child's), a free trial about to end, and a form you were asked to answer (yours or a child's). `days` is how far ahead it looks for a pass or a trial ending. An item goes once its cause is fixed. Read-only.
+   * What needs your attention, as a signed-in customer, soonest first: a document to agree to (for you or a child linked to you), a card payment that failed, an amount you owe, a payment waiting for you to confirm with your bank, the rest of a deposit to pay, an order you started paying for and did not finish, a pass about to expire with uses left or with none left (yours or a child's), a free trial about to end, and a form you were asked to answer (yours or a child's). `days` is how far ahead it looks for a pass or a trial ending. An item goes once its cause is fixed. Read-only.
    */
   "me.attention": {
     kind: "query";
     input: Record<string, unknown>;
-    output: { days: number; items: ({ key: string; kind: ("agree") | ("card_failing") | ("confirm_payment") | ("balance_due") | ("finish_paying") | ("pass_expiring") | ("pass_used_up") | ("trial_ending") | ("form_to_fill"); person: { id: string; name: string; self: boolean }; record: { object: string; id: string; title: string }; at: (string) | (null); amount: (number) | (null); currency: (string) | (null); usesLeft: (number) | (null); link: (string) | (null) })[] };
+    output: { days: number; items: ({ key: string; kind: ("agree") | ("card_failing") | ("to_pay") | ("confirm_payment") | ("balance_due") | ("finish_paying") | ("pass_expiring") | ("pass_used_up") | ("trial_ending") | ("form_to_fill"); person: { id: string; name: string; self: boolean }; record: { object: string; id: string; title: string }; at: (string) | (null); amount: (number) | (null); currency: (string) | (null); usesLeft: (number) | (null); link: (string) | (null); payUrl: (string) | (null); stopsBookings: boolean })[] };
   };
   /**
    * Your own date of birth as the business has it, or that of someone you act for, as a signed-in customer. Null when none is held. Read-only.
@@ -317,7 +325,7 @@ export type Operations = {
     output: { changed: number };
   };
   /**
-   * Delete your customer account and ask for your personal data to be erased, signed in within the last 15 minutes (else sign_in_again, for the preview too). Without `confirm` it changes nothing and says what will happen: each subscription you pay ends when the period already paid for ends (nothing refunded, nothing more charged), or with a cooling off you asked for; one that cannot be ended that way (an end date set later, or waiting for payment, unpaid or paused) is left for staff and may charge until they end it. Your unpaid orders are cancelled, and your bookings, tickets and other records stay for staff to decide when they erase your data. With `confirm: true` and the preview's `expect` it does that: you are signed out everywhere at once and can no longer sign in, and staff erase your data, or tell you by email why some of it must be kept, by the due date returned. A preview that changed meanwhile is a conflict: ask for it again.
+   * Delete your customer account and ask for your personal data to be erased, signed in within the last 15 minutes (else sign_in_again, for the preview too). Without `confirm` it changes nothing and says what will happen: each subscription you pay ends when the period already paid for ends (nothing refunded, nothing more charged), or with a cooling off you asked for (while the provider has not confirmed that one, preview and confirm are refused: cooling_off_unconfirmed); one that cannot be ended that way (an end date set later, or waiting for payment, unpaid or paused) is left for staff and may charge until they end it. Your unpaid orders are cancelled, and your bookings, tickets and other records stay for staff to decide when they erase your data. With `confirm: true` and the preview's `expect` it does that: you are signed out everywhere at once and can no longer sign in, and staff erase your data, or tell you by email why some of it must be kept, by the due date returned. A preview that changed meanwhile is a conflict: ask for it again.
    */
   "me.deleteAccount": {
     kind: "mutation";
@@ -365,6 +373,86 @@ export type Operations = {
     output: { self: { personId: string; name: string }; dependants: { personId: string; name: string }[]; guardians: { personId: string; name: string }[] };
   };
   /**
+   * Add your child to your account, as a signed-in customer: their first and last name, their date of birth and anything the business should know, which only staff read. You can then join them to a plan, book for them and pay. When someone with that name and birthday is here already, staff check first and link them (state: checking). Only where the business lets parents add children, and only for a child under 18.
+   */
+  "me.family.add": {
+    kind: "mutation";
+    input: { givenName: string; familyName: string; birthDate: string; note?: string };
+    output: { state: ("added") | ("checking"); personId: (string) | (null); says: string };
+  };
+  /**
+   * When a parent or guardian has to sign before you join: give their name and email, and they are sent a link to read and sign. It works for two weeks, and a new one replaces it. You are emailed once they have signed. At most three a day.
+   */
+  "me.family.askToSign": {
+    kind: "mutation";
+    input: { name: string; email: string };
+    output: { state: ("none") | ("needed") | ("waiting") | ("signed"); by: (string) | (null) };
+  };
+  /**
+   * When you turn 18, or in the weeks before: say whether a parent or guardian may go on seeing and booking for you. Without a yes their access ends on your birthday. You can change it at any time. It changes nothing about who pays.
+   */
+  "me.family.keepParent": {
+    kind: "mutation";
+    input: { guardianId: string; keep: boolean };
+    output: { kept: boolean };
+  };
+  /**
+   * Take a child off your account, as a signed-in customer. You stop seeing and booking for them at once, unless they have a plan: then staff are asked, and nothing changes until they answer (state: asked). Bookings already made stay.
+   */
+  "me.family.remove": {
+    kind: "mutation";
+    input: { personId: string };
+    output: { state: ("removed") | ("asked") };
+  };
+  /**
+   * Sign, as a parent or guardian signed in to your own account, that your child may join: type your name and say what you are to them. Kept with the sentence you were shown. The business's own documents are agreed to apart, with me.agreements.accept.
+   */
+  "me.family.sign": {
+    kind: "mutation";
+    input: { personId: string; typedName: string; relationship: string };
+    output: { state: ("none") | ("needed") | ("waiting") | ("signed"); by: (string) | (null) };
+  };
+  /**
+   * Give your child an email address to sign in with, as a signed-in customer, from the age the business sets. They see their own bookings and plans only, never yours or a brother's or sister's. When the address is on another record, staff check first (state: asked).
+   */
+  "me.family.signIn": {
+    kind: "mutation";
+    input: { personId: string; email: string };
+    output: { state: ("added") | ("asked") };
+  };
+  /**
+   * The sentence you sign for your child with me.family.sign. Read-only.
+   */
+  "me.family.statement": {
+    kind: "query";
+    input: { personId: string };
+    output: { statement: string };
+  };
+  /**
+   * Choose what happens to a plan on a birthday that makes its holder too old for it, as whoever pays: move to another plan at its price, or end. Nothing is charged now; it happens on happensOn. You can change it until then.
+   */
+  "me.family.tooOldAnswer": {
+    kind: "mutation";
+    input: { id: string; what: ("move") | ("end"); planId?: string; priceId?: string };
+    output: { what: ("move") | ("end") | ("keep") };
+  };
+  /**
+   * The plans and prices someone may move to on a birthday that makes them too old for theirs: those on sale to you that fit the age they turn. Only for whoever pays. Read-only.
+   */
+  "me.family.tooOldOptions": {
+    kind: "query";
+    input: { id: string };
+    output: { options: ({ planId: string; planTitle: string; priceId: (string) | (null); amount: number; interval: ("week") | ("month") | ("year"); intervalCount: number })[]; currency: string };
+  };
+  /**
+   * Your family, as a signed-in customer: each child linked to you with their age, what they hold, their next booking, whether you still have to sign for them and whether they may have a sign-in of their own; children you added that staff are checking; birthdays near that make someone too old for a plan, with what happens and at what price; and, for yourself, whether a parent has to sign for you and who keeps their access when you turn 18. Read-only.
+   */
+  "me.family.view": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { mayAdd: boolean; children: ({ personId: string; firstName: string; name: string; age: (number) | (null); plans: ({ title: string; subscriptionId: (string) | (null); state: ("on") | ("trial") | ("paused") | ("owing"); endsAt: (string) | (null); yours: boolean; price: ({ amount: number; currency: string; interval: ("week") | ("month") | ("year"); intervalCount: number; nextAt: (string) | (null) }) | (null) })[]; next: ({ title: string; startsAt: string; timeZone: string }) | (null); signing: { state: ("none") | ("needed") | ("waiting") | ("signed"); by: (string) | (null) }; turns18On: (string) | (null); kept: boolean; signIn: { may: boolean; has: boolean; email: (string) | (null); from: number }; waiting: (("remove") | ("sign_in"))[] })[]; checking: { id: string; firstName: string }[]; tooOld: ({ id: string; subscriptionId: string; personId: string; firstName: string; planTitle: string; age: number; birthday: string; what: ("move") | ("end") | ("ask"); happensOn: string; toPlanTitle: (string) | (null); price: ({ amount: number; currency: string; interval: ("week") | ("month") | ("year"); intervalCount: number }) | (null); yours: boolean; answered: boolean; says: string })[]; self: { signing: { state: ("none") | ("needed") | ("waiting") | ("signed"); by: (string) | (null) }; turns18On: (string) | (null); parents: ({ personId: string; name: string; access: ("now") | ("ended"); kept: boolean })[]; mayChoose: boolean } };
+  };
+  /**
    * Your own Person, as a signed-in customer: your name, primary email and primary phone, and your account's sign-in address (signInEmail, the one the emailed code verified, with signInEmailVerified). Link records kept elsewhere to a customer by signInEmail only: primaryEmail is a contact address staff can change. Read-only.
    */
   "me.get": {
@@ -378,7 +466,7 @@ export type Operations = {
   "me.getIn": {
     kind: "query";
     input: { location?: string };
-    output: { location: { id: string; name: string; timezone: string }; way: (("code") | ("tablet")) | (null); button: boolean; comeIn: boolean; reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("staffed_only") | ("birth_date_needed") | ("too_young") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait"); from: (string) | (null); documentIds: string[] }) | (null); at: string; open: (boolean) | (null); nobodyOn: boolean; staffFrom: (string) | (null); help: ({ emergency: (string) | (null); phone: (string) | (null); defibrillator: (string) | (null); firstAid: (string) | (null); address: (string) | (null) }) | (null) };
+    output: { location: { id: string; name: string; timezone: string }; way: (("code") | ("tablet")) | (null); button: boolean; comeIn: boolean; reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("staffed_only") | ("needs") | ("birth_date_needed") | ("too_young") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait"); from: (string) | (null); documentIds: string[] }) | (null); at: string; open: (boolean) | (null); nobodyOn: boolean; staffFrom: (string) | (null); help: ({ emergency: (string) | (null); phone: (string) | (null); defibrillator: (string) | (null); firstAid: (string) | (null); address: (string) | (null) }) | (null) };
   };
   /**
    * The door code, as a signed-in customer who may come in right now; otherwise the first reason why not. Judged afresh on every call: show the code only for showFor seconds, ask again, and hide it if the answer changes. Each showing is recorded, and counts as coming in. warning is said the first time: what bringing someone in leads to.
@@ -386,7 +474,7 @@ export type Operations = {
   "me.getIn.code": {
     kind: "mutation";
     input: { location?: string };
-    output: { code: (string) | (null); showFor: (number) | (null); warning: (string) | (null); reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("staffed_only") | ("birth_date_needed") | ("too_young") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait"); from: (string) | (null); documentIds: string[] }) | (null) };
+    output: { code: (string) | (null); showFor: (number) | (null); warning: (string) | (null); reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("staffed_only") | ("needs") | ("birth_date_needed") | ("too_young") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait"); from: (string) | (null); documentIds: string[] }) | (null) };
   };
   /**
    * Whether you may book and come in right now, as a signed-in customer, or a child linked to you may (forPersonId): when your bookings are on hold, until when, why and what to do. Your account, what you owe and your messages stay open either way. Read-only.
@@ -397,12 +485,36 @@ export type Operations = {
     output: { book: boolean; comeIn: boolean; bookFrom: (string) | (null); comeInFrom: (string) | (null); limited: boolean; message: (string) | (null); doorMessage: (string) | (null); steps: (("message") | ("pay"))[]; limitMessage: (string) | (null) };
   };
   /**
+   * Whether the business sends alerts to its app, and whether they can reach the phone this call was made from, as a signed-in customer. Read-only.
+   */
+  "me.phone.alerts": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { available: boolean; registered: boolean };
+  };
+  /**
    * Checks the code a text sent to one of your own numbers (me.phone.startCheck). A match marks the number as checked: your routine texts may go to it.
    */
   "me.phone.check": {
     kind: "mutation";
     input: { number: string; code: string };
     output: { checked: boolean };
+  };
+  /**
+   * Turns on the business's alerts for the phone the app is on, as a signed-in customer. Called by the app itself, once the phone's owner has allowed alerts, and again when the phone platform gives it a new token. Signing out turns them off for that phone.
+   */
+  "me.phone.register": {
+    kind: "mutation";
+    input: { platform: ("ios") | ("android"); token: string; appVersion?: string };
+    output: { registered: true };
+  };
+  /**
+   * Turns off the business's alerts for the phone the app is on, as a signed-in customer. Your other phones keep theirs.
+   */
+  "me.phone.remove": {
+    kind: "mutation";
+    input: Record<string, never>;
+    output: { removed: boolean };
   };
   /**
    * Sends a code by text to one of your own mobile numbers, to check it is yours. Type it back with me.phone.check within 10 minutes. At most three codes a day.
@@ -435,6 +547,38 @@ export type Operations = {
     kind: "query";
     input: Record<string, unknown>;
     output: { sections: ({ key: string; pack: (string) | (null); label: string; order: number; web: ({ block: string; export: string }) | (null); native: ({ block: string; export: string }) | (null) })[]; paysSubscription: boolean };
+  };
+  /**
+   * The postcode the business has for you, or for someone you act for, as a signed-in customer. Null when none is held. Read-only.
+   */
+  "me.postcode.get": {
+    kind: "query";
+    input: { personId?: string };
+    output: { postcode: (string) | (null) };
+  };
+  /**
+   * Give the postcode you live in, or that of someone you act for, as a signed-in customer, for prices that are for locals. Given once: the business changes it after that.
+   */
+  "me.postcode.set": {
+    kind: "mutation";
+    input: { postcode: string; personId?: string };
+    output: { postcode: (string) | (null) };
+  };
+  /**
+   * The kinds of proof this business takes for its prices, and where yours is with each, or that of someone you act for, as a signed-in customer. Read-only.
+   */
+  "me.proof.list": {
+    kind: "query";
+    input: { personId?: string };
+    output: { items: ({ kindId: string; name: string; ask: (string) | (null); state: ("none") | ("waiting") | ("approved") | ("refused") | ("ended"); goodUntil: (string) | (null); words: (string) | (null); checking: boolean })[] };
+  };
+  /**
+   * Ask for a price that needs proof, for yourself or someone you act for, as a signed-in customer: with a private photo of your card, or none when you will show it at the desk. The business is told to check it, and the photo is deleted once they have. The price is yours once they say yes. One at a time for each kind.
+   */
+  "me.proof.send": {
+    kind: "mutation";
+    input: { kindId: string; personId?: string; photoId?: string };
+    output: { id: string };
   };
   /**
    * The places you are signed in, as a signed-in customer: each session's id, whether it is a browser or an app on a device (with the device's name), when it began, when it was last used and when it expires, and which one is this one. Read-only.
@@ -509,6 +653,14 @@ export type Operations = {
     output: { items: { object: string; id: string; values: Record<string, unknown> }[]; nextCursor: (string) | (null); currency?: (string) | (null) };
   };
   /**
+   * What some class types, one to ones, plans or passes need first, in words (null: nothing), and for each person asked about whether they have it today: met is false with why and where they get it, or null when it depends on an age and they have no date of birth. A customer asks about themselves or someone they act for; a visitor names nobody. Read-only.
+   */
+  "needs.check": {
+    kind: "query";
+    input: { object: string; ids: string[]; personIds?: string[] };
+    output: { items: ({ id: string; words: (string) | (null); people: ({ personId: string; met: (boolean) | (null); message: (string) | (null); from: { object: string; id: string; title: string }[] })[] })[] };
+  };
+  /**
    * Whether a location is open at this moment, whether someone is on, whether each room is open, and when each next changes; the usual week; and the special days coming up. null means the business has not said. A room that is shut says why: staffed (it is open only while someone is on) or closed. Open to customers and the public. Read-only.
    */
   "openingHours.now": {
@@ -569,7 +721,7 @@ export type Operations = {
    */
   "order.quote": {
     kind: "query";
-    input: { lines: { object: string; id: string; quantity?: number; priceId?: string }[]; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } }; code?: string };
+    input: { lines: { object: string; id: string; quantity?: number; priceId?: string }[]; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } }; code?: string; forPersonId?: string };
     output: { currency: string; channel: (("online") | ("in_person")) | (null); lines: ({ position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; discount: number; goods: boolean; availability: ({ status: ("in_stock") | ("low") | ("sold_out"); available?: number; onHand?: number; held?: number }) | (null) })[]; delivery: ({ object: string; recordId: string; title: string; kind: ("post") | ("collect") | ("here"); price: number; freeOver: (number) | (null); free: boolean; charged: number }) | (null); goodsTotal: number; discount: number; deal: ({ kind: ("code") | ("automatic"); title: string; amount: number }) | (null); codeApplied: (boolean) | (null); total: number; ready: boolean; problems: ({ rule: ("delivery_needed") | ("address_needed") | ("sold_out") | ("not_enough") | ("code_not_valid"); message: string; line?: number })[] };
   };
   /**
@@ -593,7 +745,7 @@ export type Operations = {
    */
   "order.start": {
     kind: "mutation";
-    input: { lines: { object: string; id: string; quantity?: number; priceId?: string }[]; pay?: ("full") | ("deposit"); email?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; anyway?: { rules: (("ages") | ("birth_date_needed") | ("person_on_hold") | ("person_limited") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string }; code?: string; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } } };
+    input: { lines: { object: string; id: string; quantity?: number; priceId?: string }[]; pay?: ("full") | ("deposit"); email?: string; forPersonId?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; anyway?: { rules: (("ages") | ("birth_date_needed") | ("needs") | ("person_on_hold") | ("person_limited") | ("who_can") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string }; code?: string; delivery?: { object: string; id: string; address?: { name: string; line1: string; line2?: string; city?: string; region?: string; postcode?: string; country: string } }; leaveOutFees?: string[] };
     output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; giftCard?: number; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff"); token: (string) | (null); deal: ({ kind: ("code") | ("automatic"); title: string; amount: number }) | (null); codeApplied: (boolean) | (null) };
   };
   /**
@@ -613,12 +765,92 @@ export type Operations = {
     output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; giftCard?: number; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff") };
   };
   /**
+   * What someone owes now, and their next payments with every amount that waits for each, so nothing on a payment is a surprise. A signed-in customer reads their own; staff with subscriptions:manage give personId. Read-only.
+   */
+  "owing.get": {
+    kind: "query";
+    input: { personId?: string };
+    output: { owed: ({ kind: ("payment") | ("order") | ("subscription"); id: string; title: string; amount: number; currency: string; since: string; attempts: (number) | (null); nextAttemptAt: (string) | (null); payUrl: (string) | (null) })[]; total: { currency: string; amount: number }[]; next: { subscriptionId: string; title: string; at: string; currency: string; plan: number; charges: { id: string; title: string; amount: number }[]; total: number }[] };
+  };
+  /**
    * Which of some records with ages (plans, passes, class types) fit a person today. fits is true, false, or null when it has ages and the person has no date of birth. words says the ages in force, null when anyone may. Staff ask about anyone they see; a customer about themselves or someone they act for. Read-only.
    */
   "person.agesFit": {
     kind: "query";
     input: { object: string; ids: string[]; personId?: string };
     output: { person: { id: string; name: string; self: boolean; age: (number) | (null) }; items: ({ id: string; words: (string) | (null); fits: (boolean) | (null) })[] };
+  };
+  /**
+   * Which of some records that say who can have them (plans, prices, passes, tickets, offers) are for a person today. fits says so; words says who each is for, null when anyone; needs says what would open one that is not: a proof to send, one being checked, or a postcode. Staff ask about anyone they see; a customer about themselves or someone they act for; a visitor is told who each is for. Read-only.
+   */
+  "person.whoFits": {
+    kind: "query";
+    input: { object: string; ids: string[]; personId?: string };
+    output: { personId: (string) | (null); items: ({ id: string; words: (string) | (null); fits: boolean; needs: (("sign_in") | ("proof") | ("proof_waiting") | ("postcode")) | (null); proofs: { id: string; name: string }[] })[] };
+  };
+  /**
+   * Whether a photo or private file of this size may be added now: whose it is, whether you may share pictures, 30 a day and 500 MB for each customer, and the business's storage. The upload route asks it before reading the file. Read-only.
+   */
+  "photo.checkUpload": {
+    kind: "query";
+    input: { use: ("shared") | ("private") | ("profile"); person?: string; bytes: number };
+    output: { ok: true };
+  };
+  /**
+   * Delete one of your own photos or private files for good, both its sizes, wherever you added it. What it was on stays, without it. Returns its id.
+   */
+  "photo.delete": {
+    kind: "mutation";
+    input: { id: string };
+    output: { id: string };
+  };
+  /**
+   * The addresses of photos and private files you may see now (at most 50): for you alone, and only for a few minutes. One you may not see, one taken down and one that does not exist are left out, all the same. Read-only.
+   */
+  "photo.open": {
+    kind: "query";
+    input: { ids: string[] };
+    output: { items: ({ id: string; type: ("image/jpeg") | ("application/pdf"); width: (number) | (null); height: (number) | (null); url: string; smallUrl: (string) | (null); until: string })[] };
+  };
+  /**
+   * The profile pictures of these people (at most 50), as addresses for you alone: your own and a linked child's, or, for staff, anyone's they may read. Someone with none, or whose picture you may not see, is left out. Without people, your own. Read-only.
+   */
+  "photo.profile.get": {
+    kind: "query";
+    input: { people?: string[] };
+    output: { items: ({ id: string; type: ("image/jpeg") | ("application/pdf"); width: (number) | (null); height: (number) | (null); url: string; smallUrl: (string) | (null); until: string; person: string })[] };
+  };
+  /**
+   * Delete a profile picture for good, both its sizes: your own or a linked child's, or, for staff, one of a person they may read. Returns whose it was.
+   */
+  "photo.profile.remove": {
+    kind: "mutation";
+    input: { person?: string };
+    output: { person: string };
+  };
+  /**
+   * Whether you may be sent one photo or private file now, from an address photo.open gave you: the address is yours and has not lapsed, and you may still see the record it is on. Anything else is not found. Every opening of a private file is recorded. The photo route (`/api/v1/photos/<id>`) streams it. Read-only.
+   */
+  "photo.serve": {
+    kind: "query";
+    input: { id: string; size: ("large") | ("small"); until: number; signature: string };
+    output: { key: string; type: ("image/jpeg") | ("application/pdf") };
+  };
+  /**
+   * Say you are in a shared photo you can see and want it taken down. It is hidden from everyone at once, addresses already given out included, and staff are asked to check it. If staff have already checked it and put it back, it is listed to be checked again and stays up until they have. Nobody is told who asked, but the staff who check it.
+   */
+  "photo.takeDown": {
+    kind: "mutation";
+    input: { id: string };
+    output: { id: string; hidden: boolean };
+  };
+  /**
+   * Add a photo from a phone (JPEG, PNG, WebP or HEIC, at most 15 MB) or, for a private file, a PDF (at most 10 MB). A photo is made again in two sizes from its pixels, so the place, the camera and everything else in it are gone before it is kept. A shared or private one waits for the record whose file field is then set to its id, and is deleted if nothing takes it within a day; a profile picture takes the place of the last one at once. The file comes from the upload route (POST /api/v1/photos), not from this input. A person only.
+   */
+  "photo.upload": {
+    kind: "mutation";
+    input: { use: ("shared") | ("private") | ("profile"); person?: string };
+    output: { id: string; use: ("shared") | ("private") | ("profile"); type: ("image/jpeg") | ("application/pdf"); width: (number) | (null); height: (number) | (null) };
   };
   /**
    * Accept a quote from its link, as its customer: give the quote's id and the link's token, the version of the business's quote terms you read, the name you type, and a signature when the terms are agreed to by drawing. Recorded for good as the customer's acceptance of the terms, with the quote as it was shown; a copy is emailed. A quote that asks for a deposit has its deposit invoice issued at once and emailed with its PDF. A quote past its valid-until cannot be accepted.
@@ -645,6 +877,14 @@ export type Operations = {
     output: { id: string; number: (string) | (null); currency: string; taxMode: ("exclusive") | ("inclusive"); billTo: { name: (string) | (null); address: (string) | (null); taxNumber: (string) | (null) }; siteAddress: (string) | (null); title: (string) | (null); notes: (string) | (null); lines: ({ position: number; description: string; quantity: number; unit: (string) | (null); unitPrice: number; taxRate: ({ label: string; rate: number }) | (null); discount: number; net: number; tax: number; total: number; deduction: boolean })[]; netTotal: number; taxTotal: number; total: number; taxByRate: { key: string; label: string; rate: number; net: number; tax: number; total: number }[]; business: { name: string; details: { legalName: (string) | (null); addressLines: string[]; taxNumber: (string) | (null); taxNumberLabel: (string) | (null) }; bank: { label: string; value: string }[]; footer: (string) | (null) }; state: ("sent") | ("accepted") | ("declined") | ("expired"); sentAt: (string) | (null); validUntil: (string) | (null); canDecide: boolean; deposit: { kind: ("none") | ("amount") | ("percent"); value: (number) | (null); amount: number }; terms: ({ id: string; documentId: string; number: number; kind: string; title: string; body: unknown; tickLabel: string; childTickLabel: (string) | (null); questions: ({ key: string; text: string; childText?: string; noteOnYes: boolean }[]) | (null); how: ("typed") | ("drawn"); effectiveFrom: string; hash: string })[]; acceptedAt: (string) | (null); declinedAt: (string) | (null); depositInvoice: ({ id: string; number: (string) | (null); state: ("issued") | ("sent") | ("part_paid") | ("paid") | ("credited"); total: number; dueOn: (string) | (null); money: { paid: number; credited: number; balance: number } }) | (null); payOnline: boolean };
   };
   /**
+   * Whether someone may set a repeat of their own on a record (a class): why is nobody when the organisation has repeats off, plans when nothing they hold allows it, null when they may. Staff may name any person; a signed-in customer asks about themselves or a child they act for. Staff may always set one for them. Read-only.
+   */
+  "repeat.may": {
+    kind: "query";
+    input: { object: string; on: string; person?: string };
+    output: { may: boolean; why: (("nobody") | ("plans")) | (null) };
+  };
+  /**
    * Get whether the phone app the business's customers use is light or dark. mode is null when nobody chose, and the app then keeps the look it was built with. offered says whether this kind of business has such an app. Nothing else from the settings. Read-only.
    */
   "settings.memberApp": {
@@ -661,6 +901,22 @@ export type Operations = {
     output: { timezone: string; chosen: boolean };
   };
   /**
+   * Sign for a child from the emailed link, as their parent or guardian: type your name, say what you are to them, and agree to each document the page showed (agreements, one for each). It is done once. The child is emailed that they can join, when they have an address, and nothing is booked or paid by it.
+   */
+  "signing.sign": {
+    kind: "mutation";
+    input: { id: string; token: string; typedName: string; relationship: string; agreements?: { versionId: string; typedName?: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[] };
+    output: { state: "signed"; childName: string };
+  };
+  /**
+   * See what a parent or guardian is asked to sign, from the link a child had emailed to them: the child's first name, the business, the sentence to sign and the documents due for the child. The link opens this one page, for two weeks. A wrong id, a wrong token and an old link are all not found. Read-only.
+   */
+  "signing.view": {
+    kind: "query";
+    input: { id: string; token: string };
+    output: { state: ("waiting") | ("signed"); childName: string; business: string; signerName: string; statement: string; documents: ({ id: string; documentId: string; number: number; kind: string; title: string; body: unknown; tickLabel: string; childTickLabel: (string) | (null); questions: ({ key: string; text: string; childText?: string; noteOnYes: boolean }[]) | (null); how: ("typed") | ("drawn"); effectiveFrom: string; hash: string })[]; childEmailed: boolean };
+  };
+  /**
    * How many of a thing in stock there are (a variant of an item in a shop). Staff get on hand (sold ones gone), held (by orders being paid for), available (on hand less held) and the reorder level, and the last five movements. A thing counted as another record (stock.countAs) has that record's numbers, and countedAs names it. Customers and the public get only what the object shows: in stock or sold out, a low-stock warning, or the number available. Read-only; holds nothing.
    */
   "stock.get": {
@@ -674,14 +930,14 @@ export type Operations = {
   "subscription.cancel": {
     kind: "mutation";
     input: { id: string; reason?: string; now?: boolean };
-    output: { id: string; requested: true };
+    output: { id: string; asked: ("sent") | ("pending") | ("unknown"); requested: true };
   };
   /**
    * Move a subscription to another plan of the same kind (a membership from 3 a week to unlimited). A dearer plan is an upgrade: it takes effect now, and the payment provider charges the rest of the current period at once, prorated; the new plan applies only once that charge is paid, so nothing is given that was not paid for. A cheaper (or same-priced) plan, or one paid at another time (monthly instead of every 2 weeks), is a downgrade: nothing is refunded or prorated, the customer keeps the current plan until its period ends, and the new price is charged from the next period. What the subscription grants (a membership's classes) follows the plan when it takes effect. Only an active subscription not set to end, with no other change waiting. A signed-in customer changes their own, to a plan on sale; staff any, with subscriptions:manage. Asked of the payment provider: the subscription shows the change once the provider confirms it. A person decides, not an AI assistant.
    */
   "subscription.change": {
     kind: "mutation";
-    input: { id: string; planId: string; priceId?: string; reason?: string; anyway?: { rules: (("ages") | ("birth_date_needed") | ("person_on_hold") | ("person_limited") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string } };
+    input: { id: string; planId: string; priceId?: string; reason?: string; anyway?: { rules: (("ages") | ("birth_date_needed") | ("needs") | ("person_on_hold") | ("person_limited") | ("who_can") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string } };
     output: { id: string; changeId: string; kind: ("upgrade") | ("downgrade"); effectiveAt: (string) | (null); amount: number; interval: ("week") | ("month") | ("year"); intervalCount: number; currency: string; asked: ("sent") | ("pending") | ("unknown") | ("not_needed"); requested: true };
   };
   /**
@@ -745,24 +1001,24 @@ export type Operations = {
    */
   "subscription.quote": {
     kind: "query";
-    input: { plan: { object: string; id: string }; priceId?: string; once?: boolean };
-    output: { planId: string; planTitle: string; priceId: (string) | (null); currency: string; amount: number; every: ({ interval: ("week") | ("month") | ("year"); count: number }) | (null); today: number; trialDays: (number) | (null); freeUntil: (string) | (null); payments: ({ amount: number; from: string; every: ({ interval: ("week") | ("month") | ("year"); count: number }) | (null); times: (number) | (null) })[]; committedUntil: (string) | (null); movesAt: (string) | (null); endsAt: (string) | (null) };
+    input: { plan: { object: string; id: string }; priceId?: string; once?: boolean; code?: string; personId?: string };
+    output: { planId: string; planTitle: string; priceId: (string) | (null); currency: string; amount: number; every: ({ interval: ("week") | ("month") | ("year"); count: number }) | (null); today: number; fees: { id: string; name: string; amount: number }[]; trialDays: (number) | (null); freeUntil: (string) | (null); payments: ({ amount: number; from: string; every: ({ interval: ("week") | ("month") | ("year"); count: number }) | (null); times: (number) | (null) })[]; committedUntil: (string) | (null); movesAt: (string) | (null); endsAt: (string) | (null); offer: ({ title: string; usual: number; gift: (string) | (null); standing: ({ until: (string) | (null); after: { amount: number; every: { interval: ("week") | ("month") | ("year"); count: number } } }) | (null) }) | (null); code: (("applied") | ("better_offer") | ("not_valid")) | (null) };
   };
   /**
-   * Keep a subscription going that was set to end when its period does, before that happens: the provider charges the next period as usual. A signed-in customer resumes their own; staff any, with the subscriptions:manage permission. An end date set at the provider another way is refused: staff change it there. Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.
+   * Keep a subscription going that was set to end when its period does, before that happens: the provider charges the next period as usual. A signed-in customer resumes their own; staff any, with the subscriptions:manage permission. An end date set at the provider another way is refused: staff change it there. One ending because its holder gets too old for the plan carries on when staff resume it; a customer chooses another plan instead (me.family.tooOldAnswer). Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.
    */
   "subscription.resume": {
     kind: "mutation";
     input: { id: string };
-    output: { id: string; requested: true };
+    output: { id: string; asked: ("sent") | ("pending") | ("unknown"); requested: true };
   };
   /**
    * Start a subscription to a plan (a record of an object sold every week, month or year), as a signed-in customer, a guest (with an email address) or staff for someone. Opens the payment provider's own page, which takes the card; the provider charges each period on its own schedule, after the plan's free trial when it has one. A trial is one per person per plan, and only for a signed-in customer (or staff with subscriptions:manage starting it for a person): a guest is charged from the start, and `noTrial` says why no trial was given. Starting again while the page you opened with a trial is still open gives that page. A signed-in customer with a continuation offer (moving their subscription from another platform) takes it with `offerId`: free until their paid-up date, then charged, with no trial on top; with under 48 hours left it is charged at once. Nobody starts one without the agreements the business needs for the plan (its terms, a waiver): refused with rule agreements_due and the documents while any is due, a continuation offer included (a guest passes their acceptances in `agreements`; a signed-in customer agrees first; staff send a link or record paper). The host prices it from the plan: no price is sent, only which of the plan's prices (`priceId`) when it has several, kept as it is now whatever happens to the plan later. Coming back to `returnUrl` changes nothing: the subscription exists once the provider confirms it. Returns the page's address and what will be charged, in minor units.
    */
   "subscription.start": {
     kind: "mutation";
-    input: { plan: { object: string; id: string }; priceId?: string; returnUrl: string; email?: string; offerId?: string; holderPersonId?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; anyway?: { rules: (("ages") | ("birth_date_needed") | ("person_on_hold") | ("person_limited") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string } };
-    output: { subscriptionId: string; url: string; amount: number; currency: string; interval: ("week") | ("month") | ("year"); intervalCount: number; today: number; committedUntil: (string) | (null); trialDays: (number) | (null); freeUntil: (string) | (null); noTrial: (("sign_in") | ("used") | ("permission") | ("held") | ("unconfirmed") | ("continuation")) | (null); expiresAt: (string) | (null) };
+    input: { plan: { object: string; id: string }; priceId?: string; returnUrl: string; email?: string; offerId?: string; holderPersonId?: string; agreements?: { versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] }; answers?: { key: string; yes: boolean; note?: string }[] }[]; code?: string; anyway?: { rules: (("ages") | ("birth_date_needed") | ("needs") | ("person_on_hold") | ("person_limited") | ("who_can") | ("not_open") | ("closed") | ("overlap") | ("in_row") | ("most_in_day") | ("most_at_once"))[]; reason?: string }; leaveOutFees?: string[] };
+    output: { subscriptionId: string; url: string; amount: number; currency: string; interval: ("week") | ("month") | ("year"); intervalCount: number; today: number; fees: { id: string; name: string; amount: number }[]; committedUntil: (string) | (null); trialDays: (number) | (null); freeUntil: (string) | (null); noTrial: (("sign_in") | ("used") | ("permission") | ("held") | ("unconfirmed") | ("continuation")) | (null); expiresAt: (string) | (null) };
   };
   /**
    * Where a waiting record (a booking on a class's waitlist) stands: its position (1 is next) and how many are waiting. Staff any; a signed-in customer only their own record (anyone else's is not found). Never who the others are. Null position when it is not waiting.
@@ -771,6 +1027,14 @@ export type Operations = {
     kind: "query";
     input: { object: string; id: string };
     output: { position: (number) | (null); waiting: (number) | (null) };
+  };
+  /**
+   * The numbers this business's own words may state and what each says now: {free cancel time} in a house rule, a "Good to know" line or a paper people sign is always the number in its settings. With `texts`, those texts with the numbers put in; with `of`, one record's own numbers first (a class type with its own free cancel time). Read-only.
+   */
+  "wording.numbers": {
+    kind: "query";
+    input: { texts?: string[]; of?: { object: string; id: string } };
+    output: { numbers: { name: string; words: string; label: string }[]; texts: string[] };
   };
 };
 
@@ -790,14 +1054,15 @@ export const operations = {
   "content.search": { kind: "query", invalidates: [] },
   "credit.mine": { kind: "query", invalidates: [] },
   "discount.check": { kind: "query", invalidates: [] },
+  "discount.onSale": { kind: "query", invalidates: [] },
   "giftCard.add": { kind: "mutation", invalidates: ["giftCard.forSale"] },
   "giftCard.buy": { kind: "mutation", invalidates: ["giftCard.forSale"] },
   "giftCard.forSale": { kind: "query", invalidates: [] },
   "invoice.checkout": { kind: "mutation", invalidates: ["invoice.view"] },
   "invoice.view": { kind: "query", invalidates: [] },
-  "me.agreements.accept": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
-  "me.agreements.ask": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
-  "me.agreements.askBusiness": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.agreements.accept": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.agreements.ask": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.agreements.askBusiness": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
   "me.agreements.asked": { kind: "query", invalidates: [] },
   "me.agreements.due": { kind: "query", invalidates: [] },
   "me.agreements.get": { kind: "query", invalidates: [] },
@@ -805,40 +1070,58 @@ export const operations = {
   "me.agreements.pdf": { kind: "query", invalidates: [] },
   "me.attention": { kind: "query", invalidates: [] },
   "me.birthDate.get": { kind: "query", invalidates: [] },
-  "me.birthDate.set": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.birthDate.set": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
   "me.birthday.get": { kind: "query", invalidates: [] },
-  "me.birthday.set": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.birthday.set": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
   "me.calendar": { kind: "query", invalidates: [] },
-  "me.calendarFeed.revoke": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
-  "me.calendarFeed.rotate": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.calendarFeed.revoke": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.calendarFeed.rotate": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
   "me.calendarFeed.status": { kind: "query", invalidates: [] },
-  "me.code": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.code": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
   "me.contact.choices": { kind: "query", invalidates: [] },
-  "me.contact.setChoices": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
-  "me.deleteAccount": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.contact.setChoices": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.deleteAccount": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
   "me.documents.get": { kind: "query", invalidates: [] },
   "me.documents.list": { kind: "query", invalidates: [] },
-  "me.email.change": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
-  "me.email.confirm": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.email.change": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.email.confirm": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
   "me.family": { kind: "query", invalidates: [] },
+  "me.family.add": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.family.askToSign": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.family.keepParent": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.family.remove": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.family.sign": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.family.signIn": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.family.statement": { kind: "query", invalidates: [] },
+  "me.family.tooOldAnswer": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.family.tooOldOptions": { kind: "query", invalidates: [] },
+  "me.family.view": { kind: "query", invalidates: [] },
   "me.get": { kind: "query", invalidates: [] },
   "me.getIn": { kind: "query", invalidates: [] },
-  "me.getIn.code": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.getIn.code": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
   "me.may": { kind: "query", invalidates: [] },
-  "me.phone.check": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
-  "me.phone.startCheck": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
-  "me.pin.clear": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
-  "me.pin.set": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.phone.alerts": { kind: "query", invalidates: [] },
+  "me.phone.check": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.phone.register": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.phone.remove": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.phone.startCheck": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.pin.clear": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.pin.set": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
   "me.portal": { kind: "query", invalidates: [] },
+  "me.postcode.get": { kind: "query", invalidates: [] },
+  "me.postcode.set": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.proof.list": { kind: "query", invalidates: [] },
+  "me.proof.send": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
   "me.sessions.list": { kind: "query", invalidates: [] },
-  "me.sessions.revoke": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
-  "me.signOut": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
-  "me.update": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.get","me.getIn","me.may","me.portal","me.sessions.list","my.get","my.given","my.list"] },
+  "me.sessions.revoke": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.signOut": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
+  "me.update": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","my.get","my.given","my.list"] },
   "media.play": { kind: "query", invalidates: [] },
   "media.serve": { kind: "query", invalidates: [] },
   "my.get": { kind: "query", invalidates: [] },
   "my.given": { kind: "query", invalidates: [] },
   "my.list": { kind: "query", invalidates: [] },
+  "needs.check": { kind: "query", invalidates: [] },
   "openingHours.now": { kind: "query", invalidates: [] },
   "order.applyCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.toPay","order.view"] },
   "order.applyGiftCard": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.toPay","order.view"] },
@@ -852,12 +1135,25 @@ export const operations = {
   "order.start": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.toPay","order.view"] },
   "order.toPay": { kind: "query", invalidates: [] },
   "order.view": { kind: "query", invalidates: [] },
+  "owing.get": { kind: "query", invalidates: [] },
   "person.agesFit": { kind: "query", invalidates: [] },
+  "person.whoFits": { kind: "query", invalidates: [] },
+  "photo.checkUpload": { kind: "query", invalidates: [] },
+  "photo.delete": { kind: "mutation", invalidates: ["photo.checkUpload","photo.open","photo.profile.get","photo.serve"] },
+  "photo.open": { kind: "query", invalidates: [] },
+  "photo.profile.get": { kind: "query", invalidates: [] },
+  "photo.profile.remove": { kind: "mutation", invalidates: ["photo.checkUpload","photo.open","photo.profile.get","photo.serve"] },
+  "photo.serve": { kind: "query", invalidates: [] },
+  "photo.takeDown": { kind: "mutation", invalidates: ["photo.checkUpload","photo.open","photo.profile.get","photo.serve"] },
+  "photo.upload": { kind: "mutation", invalidates: ["photo.checkUpload","photo.open","photo.profile.get","photo.serve"] },
   "quote.accept": { kind: "mutation", invalidates: ["quote.view"] },
   "quote.decline": { kind: "mutation", invalidates: ["quote.view"] },
   "quote.view": { kind: "query", invalidates: [] },
+  "repeat.may": { kind: "query", invalidates: [] },
   "settings.memberApp": { kind: "query", invalidates: [] },
   "settings.timezone": { kind: "query", invalidates: [] },
+  "signing.sign": { kind: "mutation", invalidates: ["signing.view"] },
+  "signing.view": { kind: "query", invalidates: [] },
   "stock.get": { kind: "query", invalidates: [] },
   "subscription.cancel": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal","subscription.quote"] },
   "subscription.change": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal","subscription.quote"] },
@@ -872,6 +1168,7 @@ export const operations = {
   "subscription.resume": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal","subscription.quote"] },
   "subscription.start": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal","subscription.quote"] },
   "waitlist.position": { kind: "query", invalidates: [] },
+  "wording.numbers": { kind: "query", invalidates: [] },
 } as const;
 
 export const API_VERSION = "v1";

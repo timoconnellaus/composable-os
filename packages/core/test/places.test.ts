@@ -158,7 +158,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     ]);
     expect(tabsOf(answer, "today")).toEqual(["Today", "Tasks", "Waiting for you"]);
     // Today's page from what packs declare (ADR 1410): Bookings' classes are a part of it.
-    expect(todayParts(answer)).toEqual(["today", "bookings/today"]);
+    expect(todayParts(answer)).toEqual(["today", "bookings/asks", "bookings/today"]);
     // Slices (stage 86 Part B): Today first, the four slices across the top, the rest across.
     expect(answer.landing).toBe("today");
     expect(answer.slices.map((s) => [s.label, s.places])).toEqual([
@@ -190,6 +190,7 @@ describe("places.mine with the fixture's menu and packs", () => {
       "Recent activity",
       "Sign at the desk",
       "Who's in now",
+      "Cards to check",
     ]);
     expect(tabsOf(answer, "sales")).toEqual(["Leads", "Deals"]);
     // The memberships that need someone (stage 96 step 9) come first, by their pack's place.
@@ -231,6 +232,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(bookings?.label).toBe("Bookings");
     expect(bookings?.entries.map((e) => e.ref)).toEqual([
       "bookings",
+      "bookings/bringSetup",
       "bookings.classtype",
       "bookings.closure",
       "bookings.label",
@@ -256,8 +258,8 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(answer.settings[0]?.entries.map((e) => e.ref)).toEqual([
       "general",
       "gettingIn",
-      "openingHours",
       "routineEmail",
+      "openingHours",
     ]);
     const core = (place: string) =>
       answer.settings
@@ -365,7 +367,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     }
   });
 
-  it("places an addition where it suggests: the fixture with Offers has Discounts in Payments (stage 81 step 3)", async () => {
+  it("places an addition where it suggests: the fixture with Offers has Offers in Payments (stage 81 step 3)", async () => {
     await install(manifestOf("offers"));
     try {
       const answer = await placesOf(await account("admin"));
@@ -375,7 +377,7 @@ describe("places.mine with the fixture's menu and packs", () => {
       );
       expect(labels(answer)).toEqual(owner);
       expect(answer.places.map((p) => p.key)).not.toContain("offers");
-      expect(tabsOf(answer, "payments")).toContain("Discounts");
+      expect(tabsOf(answer, "payments")).toContain("Offers");
       expect(tabsOf(answer, "payments").slice(0, 2)).toEqual(["Orders", "Subscriptions"]);
     } finally {
       await rawSql.run("DELETE FROM core_extensions WHERE id = 'offers'");
@@ -455,7 +457,7 @@ describe("places.mine with no preset", () => {
     expect(new Set(all).size).toBe(all.length);
     expect(all).toEqual(expect.arrayContaining(["bookings/desk", "bookings.class", "jobs.job"]));
     // Today's page has the packs' parts with no product either.
-    expect(todayParts(answer)).toEqual(["today", "bookings/today"]);
+    expect(todayParts(answer)).toEqual(["today", "bookings/asks", "bookings/today"]);
   });
 });
 

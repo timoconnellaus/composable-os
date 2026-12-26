@@ -118,9 +118,10 @@ export const CORE_SETTINGS: Readonly<
   },
   openingHours: { label: "Opening hours", route: "/settings/opening-hours", suggests: null },
   gettingIn: { label: "Getting in", route: "/settings/getting-in", suggests: null },
-  routineEmail: { label: "Routine email", route: "/settings/routine-email", suggests: null },
+  routineEmail: { label: "Messages", route: "/settings/routine-email", suggests: null },
   agreements: { label: "Agreements", route: "/settings/agreements", suggests: "people" },
   ages: { label: "Ages and families", route: "/settings/ages", suggests: "people" },
+  proof: { label: "Proof for prices", route: "/settings/proof", suggests: "people" },
   notes: { label: "Notes", route: "/settings/notes", suggests: "people" },
   duplicates: { label: "Duplicate settings", route: "/settings/duplicates", suggests: "people" },
   checklists: { label: "Checklists", route: "/settings/checklists", suggests: "team" },
@@ -220,9 +221,11 @@ export const CORE_PAGE_PLACES: Readonly<
   suggestedContacts: { route: "/suggested-contacts", suggests: { key: "people", order: 90 } },
   duplicates: { route: "/duplicates", suggests: { key: "people", order: 91 } },
   activity: { route: "/activity", suggests: { key: "people", order: 92 } },
+  proofs: { route: "/proofs", suggests: { key: "people", order: 93 } },
   inbox: { route: "/inbox", suggests: { key: "inbox", order: 0 } },
   orders: { route: "/orders", suggests: { key: "payments", order: 0 } },
   subscriptions: { route: "/subscriptions", suggests: { key: "payments", order: 10 } },
+  owing: { route: "/owing", suggests: { key: "payments", order: 20 } },
   dashboards: { route: "/dashboards", suggests: { key: "reports", order: 0 } },
   settings: { route: "/settings", suggests: { key: "settings", order: 0 } },
   assistant: { route: "/assistant", suggests: null },
@@ -268,13 +271,14 @@ export function corePageOffer(id: CorePageId, passes: boolean): Offer {
 }
 
 /** The ref an item of a preset has among the offers. */
-function refOf(item: PlaceItem): string {
+export function refOf(item: PlaceItem): string {
   if ("screen" in item) return item.screen;
   if ("list" in item) return item.view ? `${item.list}@${item.view}` : item.list;
   return item.core;
 }
 
-function tabOf(parts: PlacePart[], label: string | undefined): PlaceTab {
+/** A tab of these parts (at least one), named by `label` or by its first part. */
+export function tabOf(parts: PlacePart[], label: string | undefined): PlaceTab {
   const first = parts[0] as PlacePart;
   const named = label ?? first.label;
   const keywords = [...new Set(parts.map((p) => p.label).filter((l) => l !== named))];
@@ -547,7 +551,7 @@ export interface MySlices {
 }
 
 /** The pack a part comes from (`bookings/desk`, `shop.item@stock`), or null for core's own. */
-function packOfPart(part: PlacePart): string | null {
+export function packOfPart(part: PlacePart): string | null {
   if (part.kind === "core") return null;
   const pack = part.ref.split(/[./]/)[0] ?? "";
   return pack && pack !== "core" ? pack : null;

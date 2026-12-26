@@ -12,9 +12,13 @@ import {
   agesRefusalOf,
   defineTool,
   type ExtensionContext,
+  needsRefusal,
+  needsRefusalOf,
   OpsCallError,
   z,
 } from "@composable-os/sdk";
+import { gearIn, gearValues } from "./gear-said.ts";
+import { needsLine, needsLines } from "./needs.ts";
 import { byIds, detailsOf, familyOf, flag, num, personRuleOf, text } from "./tools.ts";
 
 export const APPOINTMENT = "bookings.appointment";
@@ -139,6 +143,7 @@ const serviceOut = z.object({
   membersOnly: z.boolean().describe("Only a pass or membership that covers it pays"),
   payThere: z.boolean().describe("Can be booked now and paid for at the business"),
   lengths: z.array(lengthOut).describe("Shortest first"),
+  needs: needsLine,
 });
 
 export const oneToOnes = defineTool({
@@ -146,12 +151,13 @@ export const oneToOnes = defineTool({
     "The one to ones a customer can book themselves (personal training, an assessment, a massage): " +
     "each with its words, photo, lengths and prices, whether it is by video and whether it can be " +
     "paid for at the business. Only those a person has opened to customers. Who gives one, and " +
-    "when, is oneToOneTimes. Read-only.",
-  input: z.object({}),
+    "when, is oneToOneTimes. Each says what somebody needs first (a level or a skill) and " +
+    "whether the person asking, or the child they book for (personId), has it. Read-only.",
+  input: z.object({ personId: personIn }),
   output: z.object({ currency, services: z.array(serviceOut) }),
   risk: "read",
   audiences: ["customer", "public"],
-  async handler(_input, ctx) {
+  async handler(input, ctx) {
     const services = await ctx.ops.call<ListShape>("public.list", {
       object: SERVICE,
       sort: { field: "title", direction: "asc" },
@@ -163,6 +169,15 @@ export const oneToOnes = defineTool({
       LENGTH,
       "service",
       services.items.map((s) => s.id),
+    );
+    const needs = await needsLines(
+      ctx,
+      SERVICE,
+      new Map(services.items.map((s) => [s.id, s.values])),
+      async () =>
+        ctx.caller?.kind === "customer"
+          ? (input.personId ?? (await familyOf(ctx)).self.personId)
+          : null,
     );
     return {
       currency: services.currency ?? null,
@@ -178,6 +193,7 @@ export const oneToOnes = defineTool({
           s.values,
           others.filter((l) => text(l.values.service) === s.id),
         ),
+        needs: needs.get(s.id) ?? null,
       })),
     };
   },
@@ -305,18 +321,23 @@ export const refused = z.object({
       "not_today",
       "changed",
       ...AGE_RULES,
+      "needs",
       "on_hold",
       "limited",
+      "gear",
       "other",
     ])
     .describe(
-      "taken: someone else has that time now; `times` are what is left that day. nobody_free: " +
+      "gear: it needs something they have not said how they have (see whatToBring): ask again " +
+        "with gear. " +
+        "taken: someone else has that time now; `times` are what is left that day. nobody_free: " +
         "nobody who gives it is free then. not_open, closed: outside when it may be booked. " +
         "nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs " +
         "something else now. too_late: past when it is free to cancel or move, or started. " +
         "late_now: a cancel they were told was free is late now. ages: it is for other ages. " +
         "birth_date_needed: it has ages and no date of birth is held; the customer gives it once " +
-        "(see ages), then tries again. on_hold: their bookings are on hold, until when in " +
+        "(see ages), then tries again. needs: they need a level or a skill first (see needs). " +
+        "on_hold: their bookings are on hold, until when in " +
         "message. limited: outside what this one person can book. other: another of the " +
         "business's rules, in `code` and `message` as the host gave them.",
     ),
@@ -325,6 +346,7 @@ export const refused = z.object({
   detail: z.string().nullable(),
   times: z.array(timeOut).describe("With taken: the times left that day"),
   ages: agesRefusal.optional(),
+  needs: needsRefusal.optional(),
 });
 export type Refused = z.infer<typeof refused>;
 
@@ -351,6 +373,8 @@ export function refusalOf(error: unknown, what: "book" | "move" | "cancel" | "ma
   const code = typeof details.rule === "string" ? details.rule : null;
   // What must be agreed first goes back as it is, for the app to show (stage 44, ADR 0644).
   if (code === "agreements_due" || code === "agreements_changed") throw error;
+  // A parent or guardian signs first (ADR 2232): back as it is too, and their screen answers it.
+  if (code === "guardian_signs") throw error;
   // About the person, not the time: on hold, outside what they can book, or their age. A booking
   // being moved is not touched by it, and they are told so.
   const stays = what === "move" ? " This booking stays as it is." : "";
@@ -358,6 +382,10 @@ export function refusalOf(error: unknown, what: "book" | "move" | "cancel" | "ma
   if (person) return no(person.reason, `${person.message}${stays}`, { code });
   const aged = agesRefusalOf(error);
   if (aged) return { ...no(aged.reason, `${aged.message}${stays}`, { code }), ages: aged.ages };
+  const needs = needsRefusalOf(error);
+  if (needs) {
+    return { ...no(needs.reason, `${needs.message}${stays}`, { code }), needs: needs.needs };
+  }
   if (error.code === "not_found") {
     return details.object === "person"
       ? no("not_found", "You cannot book for that person.", { code })
@@ -410,6 +438,7 @@ export function refusalOf(error: unknown, what: "book" | "move" | "cancel" | "ma
       { code, detail: reason },
     );
   }
+  if (code === "gear") return no("gear", error.message, { code });
   if (code === "state_final" || (!code && error.code === "conflict")) {
     return no("changed", "It has changed since you opened it. Go back and look again.", { code });
   }
@@ -661,6 +690,7 @@ export const bookOneToOne = defineTool({
       .min(0)
       .optional()
       .describe("With payThere: what they were told it costs; refused when it has changed"),
+    gear: gearIn,
   }),
   output: z.union([booked, refused]),
   risk: "write",
@@ -711,6 +741,7 @@ export const bookOneToOne = defineTool({
               staffMember: staffMemberId,
               startsAt: starts,
               endsAt: ends,
+              ...gearValues(input.gear),
               ...(input.payThere
                 ? { owes: true, amount }
                 : input.holderId

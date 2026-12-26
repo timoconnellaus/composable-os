@@ -14,7 +14,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { familyBookings, familyCalendar } from "../../../apps/screens/previews/data/calendar.ts";
+import {
+  familyBookings,
+  familyCalendar,
+  familyRepeats,
+} from "../../../apps/screens/previews/data/calendar.ts";
 import { type Answers, fakeClient, NOW, react } from "../../../apps/screens/src/fake.ts";
 import { wearWords } from "../../../apps/screens/src/words.ts";
 import { opened as links } from "../../../blocks/test/react-native-shim.tsx";
@@ -42,7 +46,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+// Turns, not a wait in milliseconds: on a busy machine an answer can take longer than any one wait.
+const settle = () =>
+  act(async () => {
+    for (let i = 0; i < 20; i++) await new Promise((done) => setTimeout(done, 0));
+  });
 const words = () => el.textContent ?? "";
 const button = (name: string) => {
   const found = [...el.querySelectorAll("rn-pressable, button, [role=button]")].filter(
@@ -93,6 +101,7 @@ async function open({
       react,
       fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, {
         "x.bookings.mine": familyBookings,
+        "x.bookings.repeats": { repeats: [] },
         ...bookings,
       }),
     ),
@@ -275,6 +284,12 @@ describe("the member's calendar", () => {
     expect(words()).not.toContain("Add to phone calendar");
   });
 
+  it("opens another kind of entry an alert names", async () => {
+    await open({ at: "bookings.appointment:apt_1" });
+    expect(words()).toContain("Personal training");
+    expect(words()).not.toContain("Junior Movers");
+  });
+
   it("opens the booking a link names, and the calendar when it is over", async () => {
     await open({ at: "bk_strength" });
     expect(words()).toContain("Cancel booking");
@@ -303,5 +318,176 @@ describe("the member's calendar", () => {
     up = true;
     await press(button("Try again"));
     expect(words()).toContain("6:30 pm · Strength");
+  });
+});
+
+describe("a class every week, in the calendar (stage 166)", () => {
+  const weekly = { "x.bookings.repeats": noting("repeats", familyRepeats) };
+  const [strength] = familyRepeats().repeats;
+  if (!strength) throw new Error("no weekly booking");
+
+  it("shows each week that has not opened, saying when it books itself", async () => {
+    await open({ bookings: weekly });
+    expect(words()).toContain("Mon 9 Mar6:30 pm · Strength60 min · books on Wed 4 Mar");
+    expect(words()).toContain("60 min · books on Wed 11 Mar");
+    // The mark says how often, on the booked one too.
+    expect(el.querySelectorAll('[data-label="Every Monday"]')).toHaveLength(3);
+  });
+
+  it("skips a week, with an Undo that puts it back", async () => {
+    await open({
+      bookings: {
+        ...weekly,
+        "x.bookings.repeatSkip": noting("skip", (input: { skip?: boolean }) => ({
+          result: input.skip === false ? ("put_back" as const) : ("skipped" as const),
+          booked: false,
+          message: null,
+        })) as never,
+      },
+    });
+    await press(
+      [...el.querySelectorAll("rn-pressable")].find((b) =>
+        (b.textContent ?? "").includes("books on Wed 4 Mar"),
+      ) as HTMLElement,
+    );
+    for (const part of ["Mon 9 Mar, 6:30 to 7:30 pm", "Every Monday", "Wed 4 Mar, 8:00 am"]) {
+      expect(words()).toContain(part);
+    }
+    await press(button("Skip this week"));
+    expect(words()).toContain("Mon 9 Mar skipped");
+    await press(button("Undo"));
+    expect(asked.filter((a) => a.name === "skip").map((a) => a.input)).toEqual([
+      { repeatId: "rpt_strength", date: "2026-03-09" },
+      { repeatId: "rpt_strength", date: "2026-03-09", skip: false },
+    ]);
+    expect(words()).toContain("Mon 9 Mar is back on");
+  });
+
+  it("asks what becomes of the ones booked before it stops", async () => {
+    await open({
+      bookings: {
+        ...weekly,
+        "x.bookings.repeatStop": noting("stop", () => ({
+          result: "stopped" as const,
+          cancelled: 0,
+          kept: 1,
+        })) as never,
+      },
+    });
+    await press(starting("6:30 pm · Strength"));
+    expect(words()).toContain("RepeatsEvery Monday");
+    await press(button("Stop every Monday"));
+    expect(words()).toContain("Stop every Monday?");
+    expect(asked.some((a) => a.name === "stop")).toBe(false);
+    await press(button("Keep the one already booked"));
+    expect(asked.filter((a) => a.name === "stop").map((a) => a.input)).toEqual([
+      { repeatId: "rpt_strength", keep: true },
+    ]);
+    expect(words()).toContain("No more every Monday");
+  });
+
+  it("asks before it follows a class the gym moved", async () => {
+    await open({
+      bookings: {
+        "x.bookings.repeats": {
+          repeats: [
+            {
+              ...strength,
+              state: "asking",
+              weeks: [],
+              held: 0,
+              newTime: { weekday: 4, minute: 1080 },
+            },
+          ],
+        },
+        "x.bookings.repeatFollow": noting("follow", () => ({
+          result: "following" as const,
+          repeatId: "rpt_new",
+          weekday: 4,
+          minute: 1080,
+        })) as never,
+      },
+    });
+    expect(words()).toContain("Strength has moved to Thursday, 6:00 pm");
+    await press(button("Book every Thursday"));
+    expect(asked.filter((a) => a.name === "follow").map((a) => a.input)).toEqual([
+      { repeatId: "rpt_strength" },
+    ]);
+    expect(words()).toContain("Strength, every Thursday 6:00 pm");
+  });
+});
+
+describe("changing to another time (stage 166)", () => {
+  const time = (id: string, day: string, coach: string, remaining: number) => ({
+    id,
+    title: "Strength",
+    startsAt: `${day}T06:00:00.000Z`,
+    endsAt: `${day}T07:00:00.000Z`,
+    timeZone: "Europe/London",
+    staffMember: { id: "stf", name: coach },
+    places: { status: "available", places: 14, available: remaining },
+  });
+  const options = noting("options", () => ({
+    result: "options" as const,
+    until: null,
+    classes: [
+      time("cls_thu", "2026-03-05", "Tess Moran", 3),
+      time("cls_fri", "2026-03-06", "Jonah Reyes", 8),
+    ],
+  })) as never;
+
+  it("changes at one press, and says where it moved to", async () => {
+    await open({
+      bookings: {
+        "x.bookings.changeOptions": options,
+        "x.bookings.change": noting("change", () => ({
+          result: "changed" as const,
+          bookingId: "bk_new",
+          classId: "cls_fri",
+          startsAt: "2026-03-06T06:00:00.000Z",
+          timeZone: "Europe/London",
+        })) as never,
+      },
+    });
+    await press(starting("6:30 pm · Strength"));
+    await press(button("Change to another time"));
+    expect(words()).toContain("From Mon 2 Mar, 6:30 pm");
+    expect(words()).toContain("Tess Moran · 3 places left");
+    await press(button("Change to Fri 6 Mar, 6:00 am, Jonah Reyes · 8 places left"));
+    expect(asked.filter((a) => a.name === "change").map((a) => a.input)).toEqual([
+      { bookingId: "bk_strength", toClassId: "cls_fri" },
+    ]);
+    expect(words()).toContain("Moved to Fri 6 Mar, 6:00 am");
+  });
+
+  it("stays on the page when the time filled meanwhile, and says so", async () => {
+    await open({
+      bookings: {
+        "x.bookings.changeOptions": options,
+        "x.bookings.change": noting("change", () => ({
+          result: "refused" as const,
+          reason: "full" as const,
+          message: "This class is full.",
+        })) as never,
+      },
+    });
+    await press(starting("6:30 pm · Strength"));
+    await press(button("Change to another time"));
+    await press(button("Change to Thu 5 Mar, 6:00 am, Tess Moran · 3 places left"));
+    expect(words()).toContain("This class is full.");
+    expect(words()).toContain("From Mon 2 Mar, 6:30 pm");
+  });
+
+  it("is not offered once it is too late, or where the gym has it off", async () => {
+    await open({
+      bookings: {
+        "x.bookings.mine": (input) => ({
+          bookings: familyBookings(input).bookings.map((b) => ({ ...b, changeBy: null })),
+        }),
+      },
+    });
+    await press(starting("6:30 pm · Strength"));
+    expect(words()).toContain("Cancel booking");
+    expect(words()).not.toContain("Change to another time");
   });
 });

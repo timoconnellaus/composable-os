@@ -136,6 +136,7 @@ export type ShopOperations = {
     input: {
       lines: OrderLineInput[];
       delivery?: DeliveryChoice;
+      code?: string;
       email?: string;
       agreements?: Record<string, unknown>[];
     };
@@ -678,12 +679,14 @@ function allShopHooks(react: ShopReact, api: ShopClient, storage: () => BasketSt
     },
     /**
      * The host's price of the basket (`order.quote`): its lines, the delivery chosen, the total
-     * and what is still to do. Nothing is asked while the basket is empty.
+     * and what is still to do, with a promo code if one was typed. Nothing is asked while the
+     * basket is empty.
      */
-    useQuote(lines: readonly BasketLine[], delivery?: DeliveryChoice | null) {
+    useQuote(lines: readonly BasketLine[], delivery?: DeliveryChoice | null, code?: string | null) {
       const input: In<"order.quote"> = {
         lines: orderLines(lines),
         ...(delivery ? { delivery } : {}),
+        ...(code ? { code } : {}),
       };
       return useQuery({ ...api.query("order.quote", input), enabled: lines.length > 0 });
     },

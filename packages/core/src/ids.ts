@@ -107,6 +107,15 @@ export const ID_PREFIXES = {
   /** A hold on a Person, and one email of it (stage 146, ADR 2060). */
   personStop: "pst",
   personStopMail: "psm",
+  /** What a parent asked of their family, a parent's signing, a birthday too old for a plan, and one email about them (stage 163). */
+  familyRequest: "fmr",
+  guardianSigning: "gsg",
+  ageStep: "ags",
+  familyMail: "fml",
+  /** An amount for someone's next payment, a payment that failed, and an email about it (stage 160). */
+  pendingCharge: "pch",
+  owedPayment: "owp",
+  owingMail: "owm",
   /** A time a Person came in, and what happened at the door (stage 169, ADR 2290). */
   visit: "vis",
   doorEvent: "dre",
@@ -119,6 +128,8 @@ export const ID_PREFIXES = {
   noteKind: "nkd",
   /** A photo or PDF attached to a note (stage 56 step 3, ADR 0834). */
   recordFile: "fil",
+  /** A picture or a private file a member added (stage 150, ADR 2100). */
+  memberFile: "mfl",
   /** A Person's check-in code: an app code or a card (stage 51, ADR 0783). */
   personCode: "pc",
   refundDue: "rdu",
@@ -131,6 +142,8 @@ export const ID_PREFIXES = {
   intakeLink: "ilk",
   /** A code sent to a Person's number to check it (stage 30, ADR 0673). */
   phoneCheck: "phk",
+  /** Stage 148 (ADR 2080): a phone the app is signed in on. */
+  pushDevice: "pud",
   /** One text to or from a person (stage 98, ADR 1320). */
   textMessage: "txm",
   /** One follow-up lined up for a card (stage 103, ADR 1370). */
@@ -217,6 +230,12 @@ export const ID_PREFIXES = {
   outsideList: "osl",
   /** A place the business works from (stage 64, ADR 0910). */
   location: "loc",
+  /** A kind of proof a business takes (stage 170, ADR 2301). */
+  proof: "prf",
+  /** One person's proof (stage 170, ADR 2301). */
+  personProof: "ppf",
+  /** One email about proof, or a price that will change (stage 170, ADRs 2301 and 2302). */
+  offerMail: "ofm",
   /** A date that differs at a location (stage 145, ADR 2050). */
   specialDay: "spd",
   /** A version of a client's screens: built outside the host, sealed, never changed (stage 75, ADR 0961). */

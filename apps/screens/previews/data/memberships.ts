@@ -9,6 +9,13 @@ import { at, dayAfter, TODAY } from "../../src/fake.ts";
 type Out<K extends keyof MembershipsOperations> = MembershipsOperations[K]["output"];
 type Holding = Out<"x.memberships.mine">["holdings"][number];
 
+/** For anyone, with no offer on it. */
+export const forAnyone = {
+  who: { words: null, fits: true, needs: null, proofs: [] },
+  offer: null,
+};
+const nobody = { whoCan: [], whoAway: null, whoPostcodes: null, whoProofs: [], whoPlans: [] };
+
 const anyDay = { classTypes: [], weekdays: [], fromMinute: null, untilMinute: null };
 
 export const plans: Out<"x.memberships.plans"> = {
@@ -32,11 +39,14 @@ export const plans: Out<"x.memberships.plans"> = {
           lengthUnit: "none",
           length: null,
           next: null,
+          ...forAnyone,
         },
       ],
       uses: 8,
       ages: null,
       fits: true,
+      who: forAnyone.who,
+      needs: null,
       per: "month",
       trialDays: null,
       classTypes: [],
@@ -61,11 +71,15 @@ export const plans: Out<"x.memberships.plans"> = {
           lengthUnit: "none",
           length: null,
           next: null,
+          ...forAnyone,
+          offer: { title: "New here", usual: 5900, amount: 1475, payments: 2, gift: null },
         },
       ],
       uses: 3,
       ages: null,
       fits: true,
+      who: forAnyone.who,
+      needs: null,
       per: "week",
       trialDays: 7,
       ...anyDay,
@@ -87,6 +101,7 @@ export const plans: Out<"x.memberships.plans"> = {
           lengthUnit: "none",
           length: null,
           next: null,
+          ...forAnyone,
         },
         {
           id: "pr_year",
@@ -96,6 +111,23 @@ export const plans: Out<"x.memberships.plans"> = {
           lengthUnit: "months",
           length: 12,
           next: null,
+          ...forAnyone,
+        },
+        {
+          id: "pr_student",
+          amount: 48,
+          unit: "week",
+          count: 2,
+          lengthUnit: "none",
+          length: null,
+          next: null,
+          offer: null,
+          who: {
+            words: "people with proof (Student)",
+            fits: false,
+            needs: "proof",
+            proofs: [{ id: "pk_student", name: "Student" }],
+          },
         },
         {
           id: "pr_upfront",
@@ -105,11 +137,14 @@ export const plans: Out<"x.memberships.plans"> = {
           lengthUnit: "months",
           length: 6,
           next: null,
+          ...forAnyone,
         },
       ],
       uses: null,
       ages: null,
       fits: true,
+      who: forAnyone.who,
+      needs: null,
       per: null,
       trialDays: 7,
       ...anyDay,
@@ -125,8 +160,13 @@ export function quoteFor(input: { priceId?: string }): Out<"subscription.quote">
   const price = plan?.prices.find((x) => x.id === input.priceId);
   if (!plan || !price) throw new Error("No such price");
   const every = price.unit === "once" ? null : { interval: price.unit, count: price.count };
-  const amount = price.amount * 100;
+  const usual = price.amount * 100;
+  const { offer } = price;
+  const amount = offer?.amount ?? usual;
   const free = every && plan.trialDays ? plan.trialDays : null;
+  const fees =
+    every && !price.length ? [{ id: "fee_join", name: "Joining fee", amount: 7500 }] : [];
+  const joining = fees.reduce((sum, fee) => sum + fee.amount, 0);
   return {
     planId: plan.id,
     planTitle: plan.title ?? "",
@@ -134,13 +174,21 @@ export function quoteFor(input: { priceId?: string }): Out<"subscription.quote">
     currency: "GBP",
     amount,
     every,
-    today: free ? 0 : amount,
+    today: joining + (free ? 0 : amount),
+    fees,
     trialDays: free,
     freeUntil: free ? day(free) : null,
-    payments: [{ amount, from: day(free ?? 0), every, times: every ? null : 1 }],
+    payments: offer
+      ? [
+          { amount, from: day(free ?? 0), every, times: offer.payments },
+          { amount: usual, from: day(60), every, times: null },
+        ]
+      : [{ amount, from: day(free ?? 0), every, times: every ? null : 1 }],
     committedUntil: every && price.length ? day(365 + (free ?? 0)) : null,
     movesAt: null,
     endsAt: every ? null : day(184),
+    offer: offer ? { title: offer.title, usual, gift: null, standing: null } : null,
+    code: null,
   };
 }
 
@@ -172,6 +220,12 @@ const staffPlan = (
   agesFrom: null,
   agesTo: null,
   agesIn: "years",
+  ...nobody,
+  tooOld: null,
+  tooOldPlan: null,
+  tooOldPrice: null,
+  fees: [],
+  needs: null,
   ...more,
 });
 const staffPrice = (
@@ -189,6 +243,8 @@ const staffPrice = (
   shown: true,
   saleFrom: null,
   saleTo: null,
+  ...nobody,
+  whoAfterId: null,
   ...more,
 });
 
@@ -199,6 +255,10 @@ export const staffPlans: Out<"x.memberships.staffPlans"> = {
     staffPlan("plan_full", "Full Gym", {
       members: 184,
       summary: "Every class and open gym",
+      fees: [
+        { id: "fee_join", name: "Joining fee", amount: 75, priceId: "pr_full" },
+        { id: "fee_key", name: "Key", amount: 20, priceId: null },
+      ],
       prices: [
         staffPrice("pr_full", 64),
         staffPrice("pr_full_year", 54, { lengthUnit: "months", length: 12 }),
@@ -255,8 +315,10 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       uses: null,
       ages: null,
       fits: true,
+      needs: null,
       validDays: 7,
       onePerPerson: true,
+      ...forAnyone,
       ...anyDay,
     },
     {
@@ -268,8 +330,10 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       uses: 1,
       ages: null,
       fits: true,
+      needs: null,
       validDays: 30,
       onePerPerson: false,
+      ...forAnyone,
       ...anyDay,
     },
     {
@@ -281,8 +345,10 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       uses: 10,
       ages: null,
       fits: true,
+      needs: null,
       validDays: 90,
       onePerPerson: false,
+      ...forAnyone,
       ...anyDay,
     },
   ],
@@ -498,4 +564,12 @@ export const queuePeople: Out<"person.list"> = {
     { id: "p_25", displayName: "Omar Haddon" },
   ],
   nextCursor: null,
+};
+
+/** The kinds of proof the business takes. */
+export const proofKinds: Out<"proof.kinds"> = {
+  items: [
+    { id: "pk_senior", name: "Senior" },
+    { id: "pk_student", name: "Student" },
+  ],
 };

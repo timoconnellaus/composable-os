@@ -14,11 +14,14 @@ import {
   momentAt,
   purchaseErrorWords,
   type RefusedDocument,
+  type SigningRefusal,
+  signingRefusal,
   todayIn,
   viewerTimeZone,
   withAgreements,
 } from "@composable-os/client";
 import { t } from "../messages/en.ts";
+import { useBring } from "./bring.ts";
 import type { BookingsHooks, BookingsOperations } from "./index.ts";
 import { agesLine, cancelByLabel, nearDay } from "./index.ts";
 import { type BirthDateAsked, dayAndTime, shortPrice, type UseState } from "./one-to-ones.ts";
@@ -235,11 +238,15 @@ export function dayItemLine(item: RoomDayItem, currency: string | null): string 
     .join(" · ");
 }
 
-const noAnswer = (error: unknown): string => purchaseErrorWords(error) ?? t("gym.oneToOne.offline");
+const noAnswer = (error: unknown): string =>
+  signingRefusal(error)?.message || (purchaseErrorWords(error) ?? t("gym.oneToOne.offline"));
 
 // --- Booking one ------------------------------------------------------------------------------------
 
-type BookHooks = Pick<BookingsHooks, "useFamily" | "useRoomTimes" | "useRoomCheck" | "useBookRoom">;
+type BookHooks = Pick<
+  BookingsHooks,
+  "useFamily" | "useRoomTimes" | "useRoomCheck" | "useBookRoom" | "useWhatToBring" | "useChangeGear"
+>;
 
 /** The days asked for, with only the times they can book; and those of the day chosen. */
 function daysOf(data: RoomTimes | undefined, date: string | null) {
@@ -271,7 +278,7 @@ function daysOf(data: RoomTimes | undefined, date: string | null) {
 export function useRoomBooking(
   { useState }: { useState: UseState },
   bookings: BookHooks,
-  room: Pick<BookableRoom, "id" | "lengths" | "most">,
+  room: Pick<BookableRoom, "id" | "lengths" | "most" | "needs">,
   onBooked: (made: RoomBooked, forName: string | null) => void,
 ) {
   const family = bookings.useFamily();
@@ -286,6 +293,7 @@ export function useRoomBooking(
   const [problem, setProblem] = useState<string | null>(null);
   const [due, setDue] = useState<RefusedDocument[] | null>(null);
   const [birth, setBirth] = useState<BirthDateAsked | null>(null);
+  const [sign, setSign] = useState<SigningRefusal | null>(null);
 
   const child = everyone.find((p) => p.personId === personId && !p.self) ?? null;
   const length = room.lengths.find((l) => l.id === lengthId) ?? room.lengths[0];
@@ -311,6 +319,13 @@ export function useRoomBooking(
     : [];
   const pay = payWith && ways.includes(payWith) ? payWith : (ways[0] ?? null);
   const book = bookings.useBookRoom();
+  // Read once a time is picked, so the page that asks has it ready.
+  const bring = useBring(
+    { useState },
+    bookings,
+    chosen ? { roomId: room.id, ...(child ? { forPersonId: child.personId } : {}) } : null,
+    { who: child?.name ?? null, later: !child && room.needs?.met === false },
+  );
 
   const change = (what: () => void) => {
     setProblem(null);
@@ -320,12 +335,14 @@ export function useRoomBooking(
   async function confirm(): Promise<void> {
     if (!told || !pay || book.isPending) return;
     setProblem(null);
+    if (!bring.ready()) return;
     let outcome: AgreementsOutcome<Out<"x.bookings.bookRoom">>;
     try {
       outcome = await withAgreements(() =>
         book.mutateAsync({
           ...asked,
           startsAt: told.startsAt,
+          ...bring.gear,
           ...(pay === "there"
             ? { payThere: true, amount: told.alone ?? 0 }
             : { holderId: pay, amount: told.extras }),
@@ -334,11 +351,14 @@ export function useRoomBooking(
     } catch (error) {
       setDue(null);
       setBirth(null);
-      setProblem(noAnswer(error));
+      const signs = signingRefusal(error);
+      setSign(signs);
+      if (!signs) setProblem(noAnswer(error));
       return;
     }
-    // Whatever the answer, a date of birth given a moment ago is behind them.
+    // Whatever the answer, a date of birth or a signature given a moment ago is behind them.
     setBirth(null);
+    setSign(null);
     if (outcome.kind === "due") {
       setDue(outcome.documents);
       return;
@@ -385,7 +405,11 @@ export function useRoomBooking(
     due,
     /** Whose date of birth it needs first (stage 144): asked in place, then `confirm` again. */
     birth,
+    /** Who a parent or guardian signs for first (stage 163): in place, then `confirm` again. */
+    sign,
     booking: book.isPending,
+    /** What they need to bring, and how they have it (stage 179). */
+    bring,
     /** Why the time picked cannot be booked, in the host's words. */
     refused: chosen && check.data?.result === "refused" ? check.data : null,
     who: (id: string | null) =>
@@ -417,6 +441,7 @@ export function useRoomBooking(
     notNow: () => {
       setDue(null);
       setBirth(null);
+      setSign(null);
     },
     back: () => change(() => setStep("pick")),
   };

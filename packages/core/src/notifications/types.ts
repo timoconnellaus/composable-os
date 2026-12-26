@@ -62,11 +62,17 @@ export const notificationLinkSchema = z.discriminatedUnion("kind", [
 export type NotificationLink = z.infer<typeof notificationLinkSchema>;
 
 /** Channels a notification can be delivered on. In-app is the row itself (always on). */
-export const NOTIFICATION_CHANNELS = ["inApp", "email", "slack"] as const;
+export const NOTIFICATION_CHANNELS = ["inApp", "email", "slack", "push"] as const;
 export type NotificationChannelId = (typeof NOTIFICATION_CHANNELS)[number];
-/** The external channels (stage 6b, ADR 0172): a person may choose them per type. */
-export const EXTERNAL_CHANNELS = ["email", "slack"] as const;
+/**
+ * The external channels (stage 6b, ADR 0172): a person may choose them per type. `push` is their
+ * phone (stage 148, ADR 2083): it needs no choice of connection, only alerts being set up.
+ */
+export const EXTERNAL_CHANNELS = ["email", "slack", "push"] as const;
 export type ExternalChannelId = (typeof EXTERNAL_CHANNELS)[number];
+/** Those that go out through a connection an admin picks, and may carry an escalation. */
+export const CONNECTION_CHANNELS = ["email", "slack"] as const;
+export type ConnectionChannelId = (typeof CONNECTION_CHANNELS)[number];
 
 /** A stored notification (core_notifications row, parsed). */
 export interface NotificationRecord {

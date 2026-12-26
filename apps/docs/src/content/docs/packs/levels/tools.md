@@ -54,6 +54,9 @@ No fields.
 | `sets[].levels[].skills[].auto` | object or null | yes |   |   |
 | `sets[].levels[].skills[].auto.classes` | integer | yes | ≥ 1, ≤ 500 |   |
 | `sets[].levels[].skills[].auto.classTypes` | array of string | yes | at most 50 | The class types counted. Empty: any |
+| `sets[].levels[].skills[].from` | object or null | yes |   | The class type or one to one people get it in. Null: they ask. Needs Bookings |
+| `sets[].levels[].skills[].from.kind` | `"class"`, `"oneToOne"` | yes |   |   |
+| `sets[].levels[].skills[].from.id` | string | yes | min length 1, max length 64 |   |
 | `sets[].skill` | object or null | yes |   |   |
 | `sets[].skill.id` | string | yes | min length 1, max length 64 | Left out: a new one |
 | `sets[].skill.name` | string | yes | min length 1, max length 120 |   |
@@ -62,13 +65,19 @@ No fields.
 | `sets[].skill.auto` | object or null | yes |   |   |
 | `sets[].skill.auto.classes` | integer | yes | ≥ 1, ≤ 500 |   |
 | `sets[].skill.auto.classTypes` | array of string | yes | at most 50 | The class types counted. Empty: any |
+| `sets[].skill.from` | object or null | yes |   | The class type or one to one people get it in. Null: they ask. Needs Bookings |
+| `sets[].skill.from.kind` | `"class"`, `"oneToOne"` | yes |   |   |
+| `sets[].skill.from.id` | string | yes | min length 1, max length 64 |   |
 | `classTypes` | array of object or null | yes |   | Null: the business has no classes here, so nothing can count them |
 | `classTypes.id` | string | yes |   |   |
 | `classTypes.name` | string | yes |   |   |
+| `oneToOnes` | array of object | yes |   | The one to ones people can get a skill in |
+| `oneToOnes[].id` | string | yes |   |   |
+| `oneToOnes[].name` | string | yes |   |   |
 
 ### save
 
-Set up levels in order (belts, swim levels) or one skill on its own (an induction, a licence), or change one already there: give its id, and the ids of the levels and skills kept. On a change, whatever is left out stays as it is. Levels are saved in the order given. A level or skill is removed only when it is named in `remove`; one left out stays. Refused with nothing changed when two levels have the same name, or a level to remove has people at it.
+Set up levels in order (belts, swim levels) or one skill on its own (an induction, a licence), or change one already there: give its id, and the ids of the levels and skills kept. On a change, whatever is left out stays as it is. Levels are saved in the order given. A level or skill is removed only when it is named in `remove`; one left out stays. Refused with nothing changed when two levels have the same name, or a level to remove has people at it, or something needs what is removed.
 
 |  |  |
 | --- | --- |
@@ -106,6 +115,9 @@ Set up levels in order (belts, swim levels) or one skill on its own (an inductio
 | `levels[].skills[].auto` | object or null |   |   |   |
 | `levels[].skills[].auto.classes` | integer | yes | ≥ 1, ≤ 500 |   |
 | `levels[].skills[].auto.classTypes` | array of string | yes | at most 50 | The class types counted. Empty: any |
+| `levels[].skills[].from` | object or null |   |   | The class type or one to one people get it in. Null: they ask. Needs Bookings |
+| `levels[].skills[].from.kind` | `"class"`, `"oneToOne"` | yes |   |   |
+| `levels[].skills[].from.id` | string | yes | min length 1, max length 64 |   |
 | `skill` | object or null |   |   | For one skill: the skill |
 | `skill.id` | string |   | min length 1, max length 64 | Left out: a new one |
 | `skill.name` | string | yes | min length 1, max length 120 |   |
@@ -114,6 +126,9 @@ Set up levels in order (belts, swim levels) or one skill on its own (an inductio
 | `skill.auto` | object or null |   |   |   |
 | `skill.auto.classes` | integer | yes | ≥ 1, ≤ 500 |   |
 | `skill.auto.classTypes` | array of string | yes | at most 50 | The class types counted. Empty: any |
+| `skill.from` | object or null |   |   | The class type or one to one people get it in. Null: they ask. Needs Bookings |
+| `skill.from.kind` | `"class"`, `"oneToOne"` | yes |   |   |
+| `skill.from.id` | string | yes | min length 1, max length 64 |   |
 | `remove` | object |   | default `{"levels":[],"skills":[]}` |   |
 | `remove.levels` | array of string |   | at most 30, default `[]` |   |
 | `remove.skills` | array of string |   | at most 200, default `[]` |   |
@@ -141,9 +156,7 @@ Take a set of levels, or a single skill, out of the list. Nobody sees it any mor
 
 #### Output
 
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `result` | `"removed"`, `"not_found"` | yes |   |   |
+No fields.
 
 ### putBack
 
@@ -587,5 +600,6 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 
 - [`settings.timezone`](/reference/operations/settings/#settingstimezone)
 - [`me.family`](/reference/operations/me/#mefamily)
+- [`record.usedBy`](/reference/operations/record/#recordusedby)
 
 Host modules it asks for: `ops`.

@@ -7,13 +7,18 @@
 // portal for the card; what it grants follows the holder, who is the payer in 32a.
 
 import { flag } from "@composable-os/db";
-import { AGE_RULES, type Anyway } from "@composable-os/sdk";
+import { AGE_RULES, type Anyway, NEEDS_RULE } from "@composable-os/sdk";
 import { enforceAgesPurchase } from "../ages/enforce.ts";
 import { enforcePurchase, type GuestAcceptance, pointsOfObjects } from "../agreements/enforce.ts";
+import type { DealBuyer } from "../discounts/deal.ts";
 import { ConfigError, ConflictError, NotFoundError, ValidationError } from "../errors.ts";
+import { heldBy } from "../family/held-by.ts";
+import { enforceSignedPurchase } from "../family/signed.ts";
 import { getObject } from "../fields/index.ts";
 import type { SubscriptionState } from "../fields/subscription.ts";
+import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
+import { enforceNeedsPurchase } from "../needs/enforce.ts";
 import type { HandlerContext } from "../operation.ts";
 import {
   callSubscriptionGatekeeper,
@@ -35,11 +40,24 @@ import { holdsPermission, placedAs } from "../principals.ts";
 import { letPast } from "../records/anyway.ts";
 import { callerOf } from "../records/transitions.ts";
 import { loadGeneralSettings } from "../settings.ts";
-import { coolingOffDaysNow, coolOffOpen } from "./cooling-off.ts";
+import { enforceWhoPurchase, WHO_RULES } from "../who-can/enforce.ts";
+import { callOutcomeOf, POLICY_DENIED } from "./changes.ts";
+import { coolingOffDaysNow, coolOffOpen, endedAtProvider } from "./cooling-off.ts";
+import {
+  dealTerms,
+  freeByOffer,
+  type JoiningDeal,
+  joiningDeal,
+  openHolds,
+  refuseCode,
+  releaseOwnHolds,
+  writeJoiningDeal,
+} from "./deals.ts";
 import { refuseWithoutBoth } from "./erase.ts";
 import { loadSubscriptionRow, type SubscriptionRow } from "./events.ts";
+import { feesFor, feesTotal, type JoiningFee } from "./fees.ts";
 import { holdOfferStatements, prepareOfferTake } from "./offers.ts";
-import { joiningTerms } from "./terms.ts";
+import { type PlanPrice, priceItem } from "./prices.ts";
 import {
   decideTrial,
   holdTrialStatement,
@@ -69,6 +87,8 @@ export interface StartedSubscription {
   intervalCount: number;
   /** Paid on the provider's page now: the price, a shared payment day's first part, or 0. */
   today: number;
+  /** Charged once, inside `today` (ADR 2200). */
+  fees: JoiningFee[];
   /** The contract's last moment; null with no contract. */
   committedUntil: string | null;
   trialDays: number | null;
@@ -97,8 +117,12 @@ export async function startSubscription(
     holderPersonId?: string | undefined;
     /** A visitor's acceptances, carried in the buying call (stage 44 step 3). */
     agreements?: readonly GuestAcceptance[] | undefined;
-    /** A person on the staff starts it although of the holder's age (ADR 2041). */
+    /** A code the payer typed (ADR 0693); one that does not apply is refused. */
+    code?: string | undefined;
+    /** A person on the staff starts it although it is not for the holder (ADRs 2041, 2300). */
     anyway?: Anyway | undefined;
+    /** Joining fees staff leave out for this person (ADR 2200), by id. */
+    leaveOutFees?: readonly string[] | undefined;
   },
 ): Promise<StartedSubscription> {
   // The same setup "a plan is on sale" reads (ADR 0459), so the two cannot drift.
@@ -148,10 +172,10 @@ export async function startSubscription(
       { rule: "payer" },
     );
   }
-  // Who holds what it grants (ADR 0487, stage 32b): the payer, unless staff name another Person
-  // (a parent paying for a child's membership). A customer buying for someone else waits for the
-  // family link (stage 31): until then it is refused, never guessed.
-  const holderPersonId = await holderFor(ctx, personId, input.holderPersonId);
+  // Who holds what it grants (ADR 0487): the payer, or the child a parent names, or whoever staff
+  // name (ADR 2231).
+  const holderPersonId =
+    (await heldBy(ctx, personId, input.holderPersonId, "holderPersonId")) ?? personId;
   const { currency } = setup;
   if (!currency) {
     throw noOrderCurrency();
@@ -182,6 +206,31 @@ export async function startSubscription(
     caller.kind === "public" ? null : holderPersonId,
     letPast(ctx, input.anyway, AGE_RULES),
   );
+  // Nor one, or one of its prices, that is for other people (stage 170, ADR 2300).
+  await enforceWhoPurchase(
+    ctx,
+    [{ object: plan.object, id: plan.recordId }, ...priceItem(plan.object, price?.id)],
+    caller.kind === "public" ? null : holderPersonId,
+    letPast(ctx, input.anyway, WHO_RULES),
+  );
+  // Nor one that needs a level or skill they do not have (ADR 2171).
+  await enforceNeedsPurchase(
+    ctx,
+    [{ object: plan.object, id: plan.recordId }],
+    caller.kind === "public" ? null : holderPersonId,
+    letPast(ctx, input.anyway, [...AGE_RULES, NEEDS_RULE]),
+  );
+  const usual: PlanPrice = price ?? {
+    id: null,
+    amount: plan.unitPrice,
+    every: { interval, count },
+    length: null,
+    next: null,
+    shown: true,
+    position: 0,
+  };
+  // Nor before a parent or guardian signed that they may join (ADR 2232), where that is on.
+  await enforceSignedPurchase(ctx, [plan.object], caller.kind === "public" ? null : holderPersonId);
   // Nobody starts a membership without the agreements they need (stage 44 step 3, ADR 0644): a
   // continuation offer is a start too (ADR 0491), so a moved member agrees before their first
   // charge here. Asked before the provider's page is opened or handed out again (an open page
@@ -228,6 +277,28 @@ export async function startSubscription(
       : caller.kind === "staff"
         ? `staff:${caller.userId}`
         : "public";
+  // What is paid once on joining (ADR 2200). Someone moving from another plan of this kind pays
+  // none, nor does a member brought over from another system by an offer; a visitor only typed an
+  // address, so is new. Only staff leave one out.
+  if (input.leaveOutFees?.length && caller.kind !== "staff") {
+    throw new ValidationError("Only staff leave out a joining fee", {
+      field: "leaveOutFees",
+      rule: "staff_only",
+    });
+  }
+  const planObject = getObject(plan.object);
+  const fees =
+    planObject && input.offerId === undefined
+      ? await feesFor(
+          ctx.db,
+          planObject,
+          { planId: plan.recordId, priceId: price?.id ?? null, currency, now: ctx.now },
+          {
+            personId: caller.kind === "public" ? null : holderPersonId,
+            leaveOut: input.leaveOutFees,
+          },
+        )
+      : [];
   // Taking a continuation offer: free until its date, never the plan's trial (ADR 0492).
   const offer = input.offerId
     ? await prepareOfferTake(ctx, {
@@ -248,6 +319,7 @@ export async function startSubscription(
       interval: offer.open.interval,
       intervalCount: offer.open.intervalCount,
       today: offer.open.freeUntil ? 0 : offer.open.amount,
+      fees: [],
       committedUntil: offer.open.committedUntil,
       trialDays: null,
       freeUntil: offer.open.freeUntil,
@@ -255,6 +327,30 @@ export async function startSubscription(
       expiresAt: offer.open.expiresAt,
     };
   }
+  // The one deal on it (ADR 2302): the best offer, or the code's; never on a move from another
+  // platform, whose price was agreed there. Offers their own unfinished pages hold are theirs to
+  // have again: each page is closed below, before this one holds the offer.
+  const buyer: DealBuyer = {
+    personId: holderPersonId,
+    holderId: holderPersonId,
+    placedAs: placedAs(caller),
+  };
+  const definition = getObject(plan.object) as ObjectDefinition;
+  const dealOn = async (ownSubscriptions: readonly string[]): Promise<JoiningDeal> =>
+    offer
+      ? { price: usual, usual, deal: null, forSome: null, code: { given: false } }
+      : joiningDeal(ctx, {
+          plan: definition,
+          planId: plan.recordId,
+          price: usual,
+          buyer,
+          code: input.code,
+          currency,
+          guesses: ctx.guesses,
+          ownSubscriptions,
+        });
+  let joined = await dealOn((await openHolds(ctx.db, holderPersonId)).map((hold) => hold.id));
+  refuseCode(ctx, joined);
   const decision: TrialDecision = offer
     ? { give: false, reason: null }
     : await decideTrial(
@@ -264,6 +360,8 @@ export async function startSubscription(
           planObject: plan.object,
           planId: plan.recordId,
           priceId: price?.id ?? null,
+          discountId: joined.deal?.discountId ?? null,
+          fees,
           caller: openedBy,
           allowed,
           target,
@@ -280,7 +378,8 @@ export async function startSubscription(
       currency,
       interval: decision.open.interval,
       intervalCount: decision.open.intervalCount,
-      today: 0,
+      today: feesTotal(decision.open.fees),
+      fees: decision.open.fees,
       committedUntil: decision.open.committedUntil,
       trialDays: decision.open.trialDays,
       freeUntil: null,
@@ -288,34 +387,32 @@ export async function startSubscription(
       expiresAt: decision.open.expiresAt,
     };
   }
+  if (joined.deal) {
+    const released = await releaseOwnHolds(ctx, target, holderPersonId);
+    joined = await dealOn(released);
+    refuseCode(ctx, joined);
+  }
+  const charged = joined.price;
   const trialDays = decision.give ? plan.recurring.trialDays : null;
   // The cooling-off days in force now (stage 44 step 7, ADR 0647), kept with the checkout: a
   // setting shortened later never shortens this member's window. Null: the plan has none.
   const coolingOffDays = await coolingOffDaysNow(ctx, plan.object);
   const offered = offer && "offerId" in offer ? offer.trialEnd : null;
   // Everything agreed now, worked out once and kept with the checkout (ADRs 2111 and 2112).
-  const terms = joiningTerms({
-    price: price ?? {
-      id: null,
-      amount: plan.unitPrice,
-      every: { interval, count },
-      length: null,
-      next: null,
-      shown: true,
-      position: 0,
-    },
+  const terms = dealTerms(joined, {
     now: ctx.now,
     trialDays,
     freeUntil: offered,
     payDay: plan.payDay ?? null,
     timeZone: (await loadGeneralSettings(ctx.db)).timezone || "UTC",
+    fees: feesTotal(fees),
   });
   // A trial that runs on to the shared payment day is given its date; any other, its days.
-  const trialEnd = plan.payDay ? terms.freeUntil : offered;
-  const { next, length } = price ?? { next: null, length: null };
+  const trialEnd = plan.payDay || freeByOffer(joined) ? terms.freeUntil : offered;
+  const { next, length } = charged;
   const request: SubscriptionCheckoutRequest = {
     subscriptionId: id,
-    amount: plan.unitPrice,
+    amount: charged.amount,
     currency,
     interval,
     intervalCount: count,
@@ -325,6 +422,15 @@ export async function startSubscription(
             ...terms.first,
             description: `${plan.title.slice(0, 160) || id}: to ${terms.first.until.slice(0, 10)}`,
           },
+        }
+      : {}),
+    ...(fees.length
+      ? {
+          fees: fees.map((fee) => ({
+            ref: fee.id,
+            amount: fee.amount,
+            description: fee.name.slice(0, 200),
+          })),
         }
       : {}),
     description: plan.title.slice(0, 200) || id,
@@ -366,7 +472,7 @@ export async function startSubscription(
       plan_object: plan.object,
       plan_id: plan.recordId,
       plan_title: plan.title,
-      amount: plan.unitPrice,
+      amount: charged.amount,
       currency,
       interval,
       interval_count: count,
@@ -385,6 +491,7 @@ export async function startSubscription(
         : {}),
       first_amount: terms.first?.amount ?? null,
       first_until: terms.first?.until ?? null,
+      fees: fees.length ? JSON.stringify(fees) : null,
       trial_days: trialDays,
       trial_end: trialEnd,
       tax_code: taxCode,
@@ -398,6 +505,13 @@ export async function startSubscription(
   // Read defensively: a moment that is not one is reported as none, never thrown on after the
   // page was opened (the gatekeeper validates it too).
   const expiresAt = readableInstant(opened.expiresAt);
+  writeJoiningDeal(ctx, {
+    subscriptionId: id,
+    planId: plan.recordId,
+    holderId: holderPersonId,
+    joined,
+    expiresAt,
+  });
   if (offer && "offerId" in offer) {
     // The offer holds this page; refused by the database if another take held one first, or the
     // offer was taken or withdrawn meanwhile (the whole batch fails: nothing of this start is
@@ -426,7 +540,7 @@ export async function startSubscription(
         planId: plan.recordId,
         url: opened.url,
         openedBy,
-        amount: plan.unitPrice,
+        amount: charged.amount,
         trialDays,
         expiresAt,
       }),
@@ -435,40 +549,18 @@ export async function startSubscription(
   return {
     subscriptionId: id,
     url: opened.url,
-    amount: plan.unitPrice,
+    amount: charged.amount,
     currency,
     interval,
     intervalCount: count,
     today: terms.today,
+    fees,
     committedUntil: terms.committedUntil,
     trialDays,
     freeUntil: trialEnd,
     noTrial: decision.give ? null : decision.reason,
     expiresAt,
   };
-}
-
-/**
- * Who holds what a subscription grants (ADR 0487): the payer, or another live Person staff name
- * (a parent paying for a child). A customer or a guest naming one is refused: a customer's "buy
- * for my child" waits for stage 31's family link, which is where the host will check the link.
- */
-async function holderFor(
-  ctx: HandlerContext,
-  payerPersonId: string,
-  named: string | undefined,
-): Promise<string> {
-  if (named === undefined || named === payerPersonId) return payerPersonId;
-  if (ctx.principal.kind !== "staff") {
-    throw new ValidationError(
-      "Only staff start a subscription for someone else, for now: you subscribe for yourself",
-      { field: "holderPersonId", rule: "holder" },
-    );
-  }
-  // Through the seam, as staff read people: one in the Trash (a merged one is) is not found.
-  const person = await ctx.records.get("person", named).catch(() => null);
-  if (!person) throw new NotFoundError("person", named);
-  return named;
 }
 
 /**
@@ -499,6 +591,43 @@ async function refuseWhileCoolingOff(ctx: HandlerContext, row: SubscriptionRow):
   }
 }
 
+/** What came of asking: sent, waiting for approval, or no clear answer (it may have been sent). */
+export type Asked = "sent" | "pending" | "unknown";
+
+/**
+ * Asks the provider to end `row` or keep it going, and says what came of it. The gatekeeper
+ * answers a refusal in its result and does not throw, so it is read here and thrown: a caller
+ * never takes a refused cancel for one that was asked. A cancel refused because the subscription
+ * has already ended there (its event late or lost) is one that was done, so the provider is read.
+ */
+async function askToEndOrKeep(
+  ctx: HandlerContext,
+  row: SubscriptionRow,
+  method: "cancelSubscription" | "resumeSubscription",
+  request: Record<string, unknown>,
+): Promise<Asked> {
+  const { outcome, error, denied } = callOutcomeOf(
+    await callSubscriptionGatekeeper(ctx.integrations, await targetFor(ctx, row), method, {
+      subscriptionId: row.id,
+      subscriptionRef: row.provider_ref,
+      ...request,
+    }),
+  );
+  if (outcome !== "refused") return outcome;
+  if (denied) {
+    throw new ConflictError(POLICY_DENIED, { subscription: row.id, rule: "policy_denied" });
+  }
+  const ended = method === "cancelSubscription" ? await endedAtProvider(ctx, row) : false;
+  if (ended) return "sent";
+  // Unread (null): it may have ended, so it is not said that nothing changed.
+  const refused = `The payment provider refused it${ended === false ? ", so nothing changed" : ""}`;
+  // The provider's own words are for staff.
+  throw new ConflictError(ctx.principal.kind === "staff" ? `${refused}: ${error}` : refused, {
+    subscription: row.id,
+    rule: "provider_refused",
+  });
+}
+
 /**
  * Asks the provider to end `row` when its paid period ends. The host's own call: the gatekeeper's
  * cancel action is applied at once. The record shows it once the provider's event arrives.
@@ -507,7 +636,7 @@ export async function cancelAtPeriodEnd(
   ctx: HandlerContext,
   row: SubscriptionRow,
   reason: string,
-): Promise<void> {
+): Promise<Asked> {
   await refuseWhileCoolingOff(ctx, row);
   if (!RUNNING.has(row.state)) {
     throw new ConflictError(`A subscription that is ${row.state} cannot be cancelled`, {
@@ -523,17 +652,7 @@ export async function cancelAtPeriodEnd(
       { subscription: row.id, cancelAt: row.cancel_at },
     );
   }
-  await callSubscriptionGatekeeper(
-    ctx.integrations,
-    await targetFor(ctx, row),
-    "cancelSubscription",
-    {
-      subscriptionId: row.id,
-      subscriptionRef: row.provider_ref,
-      when: "period_end",
-      reason,
-    },
-  );
+  return askToEndOrKeep(ctx, row, "cancelSubscription", { when: "period_end", reason });
 }
 
 /** States a subscription can be ended from at once: every one but the final two. */
@@ -554,7 +673,7 @@ export async function cancelNow(
   ctx: HandlerContext,
   row: SubscriptionRow,
   reason: string,
-): Promise<void> {
+): Promise<Asked> {
   await refuseWhileCoolingOff(ctx, row);
   if (ctx.principal.kind !== "staff") {
     throw new ValidationError("Only staff end a subscription at once; yours ends with its period", {
@@ -567,16 +686,19 @@ export async function cancelNow(
       state: row.state,
     });
   }
-  await callSubscriptionGatekeeper(
-    ctx.integrations,
-    await targetFor(ctx, row),
-    "cancelSubscription",
-    { subscriptionId: row.id, subscriptionRef: row.provider_ref, when: "now", reason },
-  );
+  return askToEndOrKeep(ctx, row, "cancelSubscription", { when: "now", reason });
 }
 
-/** Asks the provider to keep `row` going: undoes its end at the period's end, before it comes. */
-export async function resumeSubscription(ctx: HandlerContext, row: SubscriptionRow): Promise<void> {
+/**
+ * Asks the provider to keep `row` going: undoes its end at the period's end, before it comes.
+ * `mayBeEnding`: the host asked for that end and the provider's event may still be on its way, so
+ * one that doesn't read as ending yet is asked for too (asking for one that isn't changes nothing).
+ */
+export async function resumeSubscription(
+  ctx: HandlerContext,
+  row: SubscriptionRow,
+  options: { mayBeEnding?: boolean } = {},
+): Promise<Asked> {
   refuseWithoutBoth(row);
   // An end date set at the provider another way (its dashboard) is not undone by setting
   // cancel_at_period_end back, which is all resume asks (Stripe's documented way to stop a
@@ -589,7 +711,7 @@ export async function resumeSubscription(ctx: HandlerContext, row: SubscriptionR
       { subscription: row.id, cancelAt: row.cancel_at, rule: "provider_end_date" },
     );
   }
-  if (!RUNNING.has(row.state) || !flag(row.cancel_at_period_end)) {
+  if (!RUNNING.has(row.state) || !(flag(row.cancel_at_period_end) || options.mayBeEnding)) {
     throw new ConflictError("This subscription is not set to end", {
       subscription: row.id,
       state: row.state,
@@ -600,15 +722,7 @@ export async function resumeSubscription(ctx: HandlerContext, row: SubscriptionR
       subscription: row.id,
     });
   }
-  await callSubscriptionGatekeeper(
-    ctx.integrations,
-    await targetFor(ctx, row),
-    "resumeSubscription",
-    {
-      subscriptionId: row.id,
-      subscriptionRef: row.provider_ref,
-    },
-  );
+  return askToEndOrKeep(ctx, row, "resumeSubscription", {});
 }
 
 /**

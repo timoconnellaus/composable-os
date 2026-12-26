@@ -516,8 +516,10 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         options: [
           { value: "ages", label: "Outside the ages" },
           { value: "birth_date_needed", label: "No date of birth" },
+          { value: "needs", label: "Without what it needs" },
           { value: "person_on_hold", label: "On hold" },
           { value: "person_limited", label: "Outside what they can book" },
+          { value: "who_can", label: "Not who it is for" },
           { value: "not_open", label: "Booking had not opened" },
           { value: "closed", label: "Booking had closed" },
           { value: "overlap", label: "Another class at the same time" },
@@ -555,6 +557,8 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       },
     },
     icon: "calendar-heart",
+    // Since stage 170: someone who came to one has been here before.
+    joined: { person: "person", states: ["attended"] },
     indexes: [
       ["startsAt"],
       ["staffMember", "startsAt"],
@@ -1257,6 +1261,15 @@ describe("adopted by Bookings and Jobs", () => {
     for (const [name, before] of Object.entries(BEFORE)) {
       const after = await packObject(name);
       if (name !== "jobs.assignment") expect(after.archetype?.name, name).toBe("scheduled");
+      if (name === "bookings.appointment") {
+        // What somebody booked said about the gear it needs, since stage 179 (ADR 2390).
+        expect(after.bringOf).toBeDefined();
+        delete after.bringOf;
+        for (const field of ["gear", "gearDue", "gearPaid"]) {
+          expect(after.fields[field], field).toBeDefined();
+          delete after.fields[field];
+        }
+      }
       expect(Object.keys(after.fields), `${name}: fields and their order`).toEqual(
         Object.keys(before.fields as Obj),
       );
