@@ -25,6 +25,8 @@ export interface Asked {
   name: string;
   /** Whether the host has anything for them: nothing is read, or recorded, when it has not. */
   care: boolean;
+  /** The class and when it is, for an accident written down from here. */
+  where?: string;
 }
 
 /** Whether there is anything to draw beside the name. */
@@ -147,7 +149,7 @@ export function useClassCare(
               className="h-11"
               onClick={() =>
                 links.go(
-                  `${links.record("person", asked.personId)}?accident=${encodeURIComponent(classId)}`,
+                  `${links.record("person", asked.personId)}/accident?${new URLSearchParams({ on: "bookings.class", record: classId, where: asked.where ?? "" })}`,
                 )
               }
             >

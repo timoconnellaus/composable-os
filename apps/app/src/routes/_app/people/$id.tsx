@@ -23,7 +23,14 @@ import {
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { EllipsisIcon, PlusIcon, RotateCcwIcon, Trash2Icon, UserXIcon } from "lucide-react";
+import {
+  EllipsisIcon,
+  PlusIcon,
+  RotateCcwIcon,
+  Trash2Icon,
+  TriangleAlertIcon,
+  UserXIcon,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PersonAgreements } from "#/components/agreements/person-agreements";
@@ -36,6 +43,7 @@ import {
   ManualAutomationButtons,
   useRecordRuns,
 } from "#/components/automations/record-automations";
+import { PersonCare } from "#/components/care/person-care";
 import { PersonCreditCard } from "#/components/credit/person-credit-card";
 import { PersonGettingIn } from "#/components/door/person-getting-in";
 import { EmptyState } from "#/components/empty-state";
@@ -325,7 +333,14 @@ function PersonRecord({
     },
     agreements: {
       content: (
-        <PersonAgreements personId={person.id} personName={person.displayName} readOnly={deleted} />
+        <div className="grid gap-4">
+          <PersonAgreements
+            personId={person.id}
+            personName={person.displayName}
+            readOnly={deleted}
+          />
+          <PersonCare personId={person.id} name={firstName} readOnly={deleted} />
+        </div>
       ),
     },
     history: {
@@ -500,6 +515,12 @@ function DeleteAction({ id, name }: { id: string; name: string }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {merge.item}
+          <DropdownMenuItem asChild>
+            <Link to="/people/$id/accident" params={{ id }}>
+              <TriangleAlertIcon />
+              Write down an accident
+            </Link>
+          </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onSelect={() => setOpen(true)}>
             <Trash2Icon />
             Delete person

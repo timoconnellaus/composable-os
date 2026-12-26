@@ -15710,7 +15710,7 @@
     },
     {
       "name": "agreement.rules",
-      "description": "The rules beside each agreement document in use: how many months a signature lasts (null for ever), who signs it (members, visitors, guests, watchers), whether staff witness it, the document it is signed with, and the locations it is asked at (empty: all). Read-only.",
+      "description": "The rules beside each agreement document in use: how many months a signature lasts (null for ever), who signs it (customers, visitors, guests, watchers), whether staff witness it, the document it is signed with, and the locations it is asked at (empty: all). Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -145817,6 +145817,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -146238,6 +146239,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -146852,6 +146854,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -146913,6 +146916,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -147042,6 +147046,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -147615,6 +147620,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -147684,6 +147690,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -147764,6 +147771,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -148157,6 +148165,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -148177,6 +148186,115 @@
         "x.bookings.streams",
         "x.bookings.whatToBring"
       ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.careOf",
+      "description": "Whom to call in an emergency for one person on a class's list, and for a child what they are allergic to, their medicine and who can collect them. For the staff on that class: a staff member's own login opens it on the class's day only. The host records who read whose. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "classId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "classId",
+          "personId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "contact": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "relation": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "phone": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "relation",
+                  "phone"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whom to call"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "allergies": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "medicine": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "collect": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "allergies",
+                  "medicine",
+                  "collect"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A child's care details, in their parent's words"
+          }
+        },
+        "required": [
+          "contact",
+          "details"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "bookings"
     },
     {
@@ -148314,6 +148432,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -148504,6 +148623,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -148943,6 +149063,74 @@
                     "null"
                   ]
                 },
+                "care": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "photos": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "app": {
+                                  "type": [
+                                    "boolean",
+                                    "null"
+                                  ]
+                                },
+                                "ads": {
+                                  "type": [
+                                    "boolean",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "app",
+                                "ads"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Whether photos of them may be used; null: not answered, or not asked here"
+                        },
+                        "sign": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "due",
+                                "witness"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "What a signature still waits for"
+                        },
+                        "care": {
+                          "type": "boolean",
+                          "description": "There is somebody to call, or a child's care details (careOf)"
+                        }
+                      },
+                      "required": [
+                        "photos",
+                        "sign",
+                        "care"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Photos, signing and whether there is somebody to call: marks only. Null when not shown"
+                },
                 "onHold": {
                   "description": "They are on hold: a mark only, never why. Null when not shown.",
                   "type": [
@@ -149037,6 +149225,7 @@
                 "promotedAt",
                 "cancelBy",
                 "healthNote",
+                "care",
                 "onHold",
                 "passedOver",
                 "online",
@@ -149305,6 +149494,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -149439,6 +149629,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -149767,6 +149958,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -149948,6 +150140,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -150292,6 +150485,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -150575,6 +150769,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -151583,6 +151778,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -152326,6 +152522,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -152517,6 +152714,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -152633,6 +152831,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -152752,6 +152951,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -152877,6 +153077,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -153153,6 +153354,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -153315,6 +153517,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -153477,6 +153680,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -154244,6 +154448,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -154633,6 +154838,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -154785,6 +154991,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -155068,6 +155275,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -155403,6 +155611,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -155783,6 +155992,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -156234,6 +156444,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -156637,6 +156848,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -157028,6 +157240,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -157592,6 +157805,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -157994,6 +158208,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -158300,6 +158515,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -159069,6 +159285,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -159491,6 +159708,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -159799,6 +160017,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -160283,6 +160502,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -160969,6 +161189,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
@@ -161395,6 +161616,74 @@
                     "null"
                   ]
                 },
+                "care": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "photos": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "app": {
+                                  "type": [
+                                    "boolean",
+                                    "null"
+                                  ]
+                                },
+                                "ads": {
+                                  "type": [
+                                    "boolean",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "app",
+                                "ads"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Whether photos of them may be used; null: not answered, or not asked here"
+                        },
+                        "sign": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "due",
+                                "witness"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "What a signature still waits for"
+                        },
+                        "care": {
+                          "type": "boolean",
+                          "description": "There is somebody to call, or a child's care details (careOf)"
+                        }
+                      },
+                      "required": [
+                        "photos",
+                        "sign",
+                        "care"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Photos, signing and whether there is somebody to call: marks only. Null when not shown"
+                },
                 "online": {
                   "type": "boolean",
                   "description": "They join online, and take no place in the room"
@@ -161461,6 +161750,7 @@
                 "markedBy",
                 "promotedAt",
                 "healthNote",
+                "care",
                 "online",
                 "onHold",
                 "gear",
@@ -162274,6 +162564,7 @@
       },
       "invalidates": [
         "x.bookings.bringSetup",
+        "x.bookings.careOf",
         "x.bookings.classList",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",

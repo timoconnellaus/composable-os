@@ -93,7 +93,7 @@ export const agreementRules = defineOperation({
   name: "agreement.rules",
   description:
     "The rules beside each agreement document in use: how many months a signature lasts (null for " +
-    "ever), who signs it (members, visitors, guests, watchers), whether staff witness it, the " +
+    "ever), who signs it (customers, visitors, guests, watchers), whether staff witness it, the " +
     "document it is signed with, and the locations it is asked at (empty: all). Read-only.",
   input: z.object({}),
   output: z.object({

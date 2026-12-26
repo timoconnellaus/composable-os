@@ -448,6 +448,11 @@ export const sideMenu: SideMenu = {
           { setting: "gettingIn", label: "Getting in", words: ["door", "access"] },
           { setting: "routineEmail", label: "Messages we send" },
           { setting: "agreements", label: "Agreements" },
+          {
+            setting: "waivers",
+            label: "Waivers and photos",
+            words: ["photo consent", "emergency contact", "witness", "accident"],
+          },
         ],
       },
       {

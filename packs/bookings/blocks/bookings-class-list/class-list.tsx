@@ -107,6 +107,10 @@ function stateWords({ state, online }: { state: string | null; online: boolean }
   return online ? t("gym.classes.joiningOnline") : "";
 }
 
+/** The class, when it is and where, for an accident written down from it. */
+const whereOf = (klass: Roster["class"]) =>
+  [klass.title ?? "Class", classTime(klass), klass.room].filter(Boolean).join(", ");
+
 /** The view's props from the host's list: the check-in on the class's own day, else the list. */
 export function classListProps(
   list: Roster,
@@ -131,7 +135,10 @@ export function classListProps(
     return {
       care,
       ...(call && today && person && care && ON_LIST.has(state ?? "")
-        ? { onCall: () => call({ personId: person.id, name: name(b), care: care.care }) }
+        ? {
+            onCall: () =>
+              call({ personId: person.id, name: name(b), care: care.care, where: whereOf(klass) }),
+          }
         : {}),
     };
   };

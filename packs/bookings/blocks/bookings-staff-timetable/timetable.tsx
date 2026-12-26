@@ -729,6 +729,13 @@ function WeekWithSheet({
                     personId: menu.booking.person?.id ?? "",
                     name: nameOf(menu.booking),
                     care: menu.booking.care?.care === true,
+                    where: [
+                      list.data?.class.title ?? "Class",
+                      list.data ? classTime(list.data.class) : null,
+                      list.data?.class.room,
+                    ]
+                      .filter(Boolean)
+                      .join(", "),
                   })
                 }
               >

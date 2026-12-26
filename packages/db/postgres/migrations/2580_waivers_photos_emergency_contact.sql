@@ -52,8 +52,9 @@ CREATE INDEX core_agreement_link_person ON core_agreement_link (person_id, creat
 
 ALTER TABLE core_agreement_acceptance
   ADD COLUMN ends_on date,
-  ADD COLUMN link_id text COLLATE "C",
-  ADD CONSTRAINT core_agreement_acceptance_guest_link_check CHECK (
+  -- Null in every row that exists and in every row an older release writes, so the check adds
+  -- nothing for them.
+  ADD COLUMN link_id text COLLATE "C" CONSTRAINT core_agreement_acceptance_guest_link_check CHECK (
     link_id IS NULL OR (by = 'self' AND channel = 'link' AND account_id IS NULL));
 CREATE INDEX core_agreement_acceptance_ends ON core_agreement_acceptance (ends_on)
   WHERE ends_on IS NOT NULL AND erased_at IS NULL;
