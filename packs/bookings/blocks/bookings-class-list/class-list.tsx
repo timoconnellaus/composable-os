@@ -18,13 +18,15 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
+import { type Asked, useClassCare } from "../bookings-one-to-one-parts/class-care.tsx";
 import { ClassGear } from "../bookings-one-to-one-parts/class-gear.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ClassListView, type ClassListViewProps } from "./class-list-view.tsx";
 
-type Hooks = Pick<BookingsHooks, "useRoster" | "useMarkAttended" | "useUndoAttended">;
+type Hooks = Pick<BookingsHooks, "useRoster" | "useMarkAttended" | "useUndoAttended"> &
+  Partial<Pick<BookingsHooks, "useCareOf">>;
 type Roster = NonNullable<ReturnType<BookingsHooks["useRoster"]>["data"]>;
 
 /**
@@ -113,6 +115,7 @@ export function classListProps(
     busy?: boolean;
     back?: string;
     bookSomeoneIn?: () => void;
+    call?: (who: Asked) => void;
   } = {},
 ): ClassListViewProps {
   const klass = list.class;
@@ -120,7 +123,19 @@ export function classListProps(
   const booked = list.bookings.filter((b) => ON_LIST.has(b.state ?? ""));
   const waiting = list.bookings.filter((b) => b.state === "waiting");
   const name = (b: Roster["bookings"][number]) => b.person?.name ?? "No name";
-  const checkIn = dateIn(klass.startsAt, zone) === todayIn(zone) && klass.state !== "cancelled";
+  // Whom to call is for a class's own day (the host refuses a coach any other).
+  const today = dateIn(klass.startsAt, zone) === todayIn(zone);
+  const careOf = (b: Roster["bookings"][number]) => {
+    const { person, care, state } = b;
+    const { call } = on;
+    return {
+      care,
+      ...(call && today && person && care && ON_LIST.has(state ?? "")
+        ? { onCall: () => call({ personId: person.id, name: name(b), care: care.care }) }
+        : {}),
+    };
+  };
+  const checkIn = today && klass.state !== "cancelled";
   return {
     checkIn,
     title: klass.title ?? "Class",
@@ -139,6 +154,7 @@ export function classListProps(
           divider: i > 0,
           onHold: b.onHold === true,
           missing: missingLabel(list.needs, b),
+          ...careOf(b),
         })),
       },
       ...(waiting.length
@@ -154,6 +170,7 @@ export function classListProps(
                 divider: i > 0,
                 onHold: b.onHold === true,
                 missing: missingLabel(list.needs, b),
+                ...careOf(b),
               })),
             },
           ]
@@ -167,6 +184,7 @@ export function classListProps(
       checked: b.state === "attended",
       onHold: b.onHold === true,
       missing: missingLabel(list.needs, b),
+      ...careOf(b),
       checkboxCheckbox: {
         checked: b.state === "attended",
         disabled: on.busy || !on.tick,
@@ -195,6 +213,7 @@ export function ClassList({
   const list = bookings.useRoster({ classId });
   const tick = bookings.useMarkAttended();
   const untick = bookings.useUndoAttended();
+  const care = useClassCare(bookings, classId, links);
   const [message, setMessage] = useState<string | null>(null);
   if (list.isPending) return <p aria-busy="true">Loading the list…</p>;
   if (list.error || !list.data) return <FieldError>We could not load the list.</FieldError>;
@@ -211,6 +230,7 @@ export function ClassList({
     tick: (bookingId, came) =>
       void say(came ? tick.mutateAsync({ bookingId }) : untick.mutateAsync({ bookingId })),
     busy: tick.isPending || untick.isPending,
+    ...(care.open ? { call: care.open } : {}),
     ...(links ? { back: links.screen("timetable") } : {}),
     ...(links ? { bookSomeoneIn: () => links.go(links.screen("desk")) } : {}),
   });
@@ -224,6 +244,7 @@ export function ClassList({
         </Button>
       ) : null}
       <ClassListView {...props} />
+      {care.dialog}
       <div className="px-4 pb-4 empty:hidden">
         <ClassGear list={list.data} />
       </div>

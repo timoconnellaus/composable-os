@@ -38,6 +38,7 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useEffect, useState } from "react";
+import { useClassCare } from "../bookings-one-to-one-parts/class-care.tsx";
 import { DeskGear } from "../bookings-one-to-one-parts/class-gear.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui-dialog/dialog.tsx";
@@ -318,6 +319,7 @@ export function sheetProps(
     fact2: "",
     onHold: b.onHold === true,
     missing: missingLabel(list.needs, b),
+    care: b.care,
     divider: i > 0,
     ...(BOOKED.has(b.state ?? "") && press(b) ? { workRowPress: press(b) } : {}),
   });
@@ -493,7 +495,8 @@ type SheetHooks = Pick<
   | "useAddBirthDate"
   | "useGearPaid"
   | "useCurrency"
->;
+> &
+  Partial<Pick<BookingsHooks, "useCareOf">>;
 
 /**
  * A move or a place on the waitlist the host refused someone for their age (stage 144), or because
@@ -515,6 +518,7 @@ interface Aged {
 /** The week with a class's sheet open over it (the desk): the class's list, read from the host. */
 function WeekWithSheet({
   bookings,
+  links,
   week,
   classId,
   onClose,
@@ -537,6 +541,7 @@ function WeekWithSheet({
   changes: number;
   /** What the page draws under the view: the week on an hour scale. */
   below?: ReactNode;
+  links?: ScreenLinks;
   /** Reads a person's basics only: a missing date of birth is not theirs to add. */
   basicsOnly?: boolean;
 }) {
@@ -563,6 +568,7 @@ function WeekWithSheet({
   const [ageProblem, setAgeProblem] = useState<string | null>(null);
   const addBirthDate = bookings.useAddBirthDate();
   const found = bookings.useFindPeople({ query });
+  const care = useClassCare(bookings, classId, links);
   const refused = Boolean(list.error) && Boolean(onRefused);
   useEffect(() => {
     if (refused) onRefused?.();
@@ -706,6 +712,7 @@ function WeekWithSheet({
     <>
       <StaffTimetableView {...props} />
       {below}
+      {care.dialog}
       {menu ? (
         <DropdownMenu open onOpenChange={(open) => (open ? null : setMenu(null))}>
           <DropdownMenuTrigger asChild>
@@ -715,6 +722,19 @@ function WeekWithSheet({
             <DropdownMenuItem onSelect={() => ask({ dialog: "move", booking: menu.booking })}>
               Move to another class
             </DropdownMenuItem>
+            {care.open && menu.booking.person && menu.booking.care ? (
+              <DropdownMenuItem
+                onSelect={() =>
+                  care.open?.({
+                    personId: menu.booking.person?.id ?? "",
+                    name: nameOf(menu.booking),
+                    care: menu.booking.care?.care === true,
+                  })
+                }
+              >
+                {t("gym.care.emergency")}
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem
               variant="destructive"
               onSelect={() => ask({ dialog: "cancelPlace", booking: menu.booking })}
@@ -1062,6 +1082,7 @@ export function StaffTimetable({
             onClose={() => setOpened(null)}
             basicsOnly={basicsOnly}
             {...(desk ? { onDesk: desk } : {})}
+            {...(links ? { links } : {})}
             {...(links ? { onRefused: () => links.go(links.screen("classList", opened)) } : {})}
             classesThisWeek={reads.flatMap((r) => r.data?.classes ?? [])}
             below={calendar}

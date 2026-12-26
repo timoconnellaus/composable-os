@@ -1,5 +1,11 @@
 import { t } from "@composable-os/pack-bookings/messages";
 import type { ComponentProps } from "react";
+import {
+  CallButton,
+  CareBadges,
+  type CareMarks,
+  hasCareBadges,
+} from "../bookings-one-to-one-parts/class-care.tsx";
 import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
@@ -16,6 +22,10 @@ export interface ClassListViewWorkRow {
   onHold?: boolean;
   /** What the class needs that they do not have (any more): "Needs Reformer Intro" (stage 157). */
   missing?: string | null;
+  /** Photos they said no to, and what is still to sign (stage 178). */
+  care?: CareMarks;
+  /** Opens whom to call for them. */
+  onCall?: () => void;
 }
 
 export interface ClassListViewQueueGroup {
@@ -34,6 +44,10 @@ export interface ClassListViewField {
   onHold?: boolean;
   /** What the class needs that they do not have (any more): "Needs Reformer Intro" (stage 157). */
   missing?: string | null;
+  /** Photos they said no to, and what is still to sign (stage 178). */
+  care?: CareMarks;
+  /** Opens whom to call for them. */
+  onCall?: () => void;
 }
 
 export interface ClassListViewProps {
@@ -50,7 +64,7 @@ export interface ClassListViewProps {
 }
 
 /** What staff see beside a name: never why somebody is on hold, and what they are missing. */
-function Marks({ onHold, missing }: Pick<ClassListViewField, "onHold" | "missing">) {
+function Marks({ onHold, missing, care }: Pick<ClassListViewField, "onHold" | "missing" | "care">) {
   return (
     <>
       {onHold ? (
@@ -63,6 +77,7 @@ function Marks({ onHold, missing }: Pick<ClassListViewField, "onHold" | "missing
           {missing}
         </Badge>
       ) : null}
+      <CareBadges care={care} />
     </>
   );
 }
@@ -118,12 +133,19 @@ export function ClassListView({
                           <div className="flex flex-col gap-1.5 items-start min-w-0 flex-1 overflow-hidden">
                             <div className="flex flex-wrap gap-2 items-center">
                               <FieldLabel>{field.name}</FieldLabel>
-                              <Marks onHold={field.onHold} missing={field.missing} />
+                              <Marks
+                                onHold={field.onHold}
+                                missing={field.missing}
+                                care={field.care}
+                              />
                             </div>
                             <FieldDescription className="self-stretch">
                               {field.line}
                             </FieldDescription>
                           </div>
+                          {field.onCall ? (
+                            <CallButton name={field.name} onPress={field.onCall} />
+                          ) : null}
                         </>
                       }
                     </Field>
@@ -148,8 +170,24 @@ export function ClassListView({
                     state="default"
                     divider={workRow.divider}
                     fact1={workRow.fact1}
-                    hasAction={Boolean(workRow.onHold || workRow.missing)}
-                    action={<Marks onHold={workRow.onHold} missing={workRow.missing} />}
+                    hasAction={Boolean(
+                      workRow.onHold ||
+                        workRow.missing ||
+                        hasCareBadges(workRow.care) ||
+                        workRow.onCall,
+                    )}
+                    action={
+                      <>
+                        <Marks
+                          onHold={workRow.onHold}
+                          missing={workRow.missing}
+                          care={workRow.care}
+                        />
+                        {workRow.onCall ? (
+                          <CallButton name={workRow.title} onPress={workRow.onCall} />
+                        ) : null}
+                      </>
+                    }
                     hasAttention={false}
                     hasFact1
                     hasFact2={false}

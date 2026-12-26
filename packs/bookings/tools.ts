@@ -3631,6 +3631,45 @@ async function onHoldOf(ctx: Ctx, names: Map<string, string | null>) {
   }
 }
 
+const careMarks = z
+  .object({
+    photos: z
+      .object({ app: z.boolean().nullable(), ads: z.boolean().nullable() })
+      .nullable()
+      .describe("Whether photos of them may be used; null: not answered, or not asked here"),
+    sign: z.enum(["due", "witness"]).nullable().describe("What a signature still waits for"),
+    care: z.boolean().describe("There is somebody to call, or a child's care details (careOf)"),
+  })
+  .nullable()
+  .describe(
+    "Photos, signing and whether there is somebody to call: marks only. Null when not shown",
+  );
+
+type CareMarks = NonNullable<z.infer<typeof careMarks>>;
+
+/** What to know about each person on a class's list (stage 178): the host's marks, never the words. */
+async function careMarksOf(ctx: Ctx, classId: string, names: Map<string, string | null>) {
+  const out = new Map<string, CareMarks>();
+  if (!names.size) return out;
+  try {
+    const { marks } = await ctx.ops.call<{
+      marks: {
+        personId: string;
+        photos: CareMarks["photos"];
+        sign: CareMarks["sign"];
+        contact: boolean;
+        details: boolean;
+      }[];
+    }>("care.listMarks", { records: BOOKING, value: classId });
+    for (const m of marks) {
+      out.set(m.personId, { photos: m.photos, sign: m.sign, care: m.contact || m.details });
+    }
+  } catch (error) {
+    if (!(error instanceof OpsCallError && error.code === "forbidden")) throw error;
+  }
+  return out;
+}
+
 const needsFirst = z
   .string()
   .nullable()
@@ -3675,6 +3714,7 @@ export const classList = defineTool({
               "the host says (as on mine); null once a cancel would be late, or when not booked",
           ),
         healthNote,
+        care: careMarks,
         onHold,
         passedOver: z
           .string()
@@ -3697,8 +3737,9 @@ export const classList = defineTool({
     const { klass, bookings, names } = await listOf(ctx, input.classId);
     ctx.live.watch(BOOKING, "class", klass.id);
     const booked = bookings.filter((b) => text(b.values.state) === "booked").map((b) => b.id);
-    const [notes, held, { words: needs, without }, inTimeUntil] = await Promise.all([
+    const [notes, care, held, { words: needs, without }, inTimeUntil] = await Promise.all([
       healthNotesOf(ctx, klass.id, names),
+      careMarksOf(ctx, klass.id, names),
       onHoldOf(ctx, names),
       missingOf(ctx, klass, names),
       // Until when a cancel is in time: the host's answer for each booked one, as mine gives it.
@@ -3716,6 +3757,7 @@ export const classList = defineTool({
           state: text(booking.values.state),
           missing: personId !== null && without.has(personId),
           healthNote: notes && personId ? notes.has(personId) : null,
+          care: (personId && care.get(personId)) || null,
           onHold: held && personId ? held.has(personId) : null,
           paidAtDesk: flag(booking.values.paidOtherwise),
           holderId: text(booking.values.holder),
@@ -4041,6 +4083,7 @@ export const roster = defineTool({
         markedBy: z.string().nullable().describe("The name of who marked it"),
         promotedAt: z.string().nullable().describe("When they were moved in from the waitlist"),
         healthNote,
+        care: careMarks,
         online: z.boolean().describe("They join online, and take no place in the room"),
         onHold,
         gear: listedGearOnly,
@@ -4056,8 +4099,9 @@ export const roster = defineTool({
   async handler(input, ctx) {
     const { klass, bookings, names } = await listOf(ctx, input.classId);
     ctx.live.watch(BOOKING, "class", klass.id);
-    const [notes, held, { words: needs, without }] = await Promise.all([
+    const [notes, care, held, { words: needs, without }] = await Promise.all([
       healthNotesOf(ctx, klass.id, names),
+      careMarksOf(ctx, klass.id, names),
       onHoldOf(ctx, names),
       missingOf(ctx, klass, names),
     ]);
@@ -4074,6 +4118,7 @@ export const roster = defineTool({
           markedBy: text(booking.values.markedByName),
           promotedAt: text(booking.values.promotedAt),
           healthNote: notes && personId ? notes.has(personId) : null,
+          care: (personId && care.get(personId)) || null,
           online: flag(booking.values.online),
           onHold: held && personId ? held.has(personId) : null,
           gear: gearOnlyOn(booking.values),
@@ -4081,6 +4126,46 @@ export const roster = defineTool({
         };
       }),
       gearLine: gearLineOf(bookings),
+    };
+  },
+});
+
+const careWords = z.string().nullable();
+
+export const careOf = defineTool({
+  description:
+    "Whom to call in an emergency for one person on a class's list, and for a child what they are " +
+    "allergic to, their medicine and who can collect them. For the staff on that class: a " +
+    "staff member's own login opens it on the class's day only. The host records who read whose. Read-only.",
+  input: z.object({ classId: z.string().min(1).max(64), personId: z.string().min(1).max(64) }),
+  output: z.object({
+    contact: z
+      .object({ name: z.string(), relation: careWords, phone: z.string() })
+      .nullable()
+      .describe("Whom to call"),
+    details: z
+      .object({ allergies: careWords, medicine: careWords, collect: careWords })
+      .nullable()
+      .describe("A child's care details, in their parent's words"),
+  }),
+  risk: "read",
+  permission: "bookings:staffmember",
+  async handler(input, ctx) {
+    const { contact, details } = await ctx.ops.call<{
+      contact: { name: string; relation: string | null; phone: string } | null;
+      details: { allergies: string | null; medicine: string | null; collect: string | null } | null;
+    }>("person.careOnList", {
+      records: BOOKING,
+      value: input.classId,
+      personId: input.personId,
+    });
+    return {
+      contact: contact && {
+        name: contact.name,
+        relation: contact.relation,
+        phone: contact.phone,
+      },
+      details,
     };
   },
 });

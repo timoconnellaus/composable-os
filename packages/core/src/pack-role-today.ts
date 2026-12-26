@@ -203,9 +203,11 @@ export async function holdRoleToday(
   if (LIST_READS.includes(operation) && typeof record.records === "string") {
     const list = healthListOf(record.records);
     if (!list) return input;
-    // A read: a limit holding changes only leaves it open.
+    // A read: a limit holding changes only leaves it open. Not whom to call and a child's care
+    // details: those are for whoever is on duty, so today's only (ADR 2383).
+    const onDuty = operation === "person.careOnList";
     const limited = [list.parent.name, list.object.name].filter(
-      (o) => Object.hasOwn(limits, o) && !changesOnly(limits[o]),
+      (o) => Object.hasOwn(limits, o) && (onDuty || !changesOnly(limits[o])),
     );
     if (!limited.length) return input;
     const plan = limited.includes(list.parent.name)

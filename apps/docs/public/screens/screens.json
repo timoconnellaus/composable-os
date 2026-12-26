@@ -14,8 +14,8 @@
   "bookings-class-list": {
     "skin": "web",
     "width": 390,
-    "height": 710,
-    "fingerprint": "51433f255d36a5c3"
+    "height": 791,
+    "fingerprint": "818741b4485bc6f5"
   },
   "bookings-coach-day": {
     "skin": "web",
@@ -69,7 +69,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "29007daed3d2f513"
+    "fingerprint": "6c0612f67c1af00c"
   },
   "bookings-native-coaches": {
     "skin": "native",
@@ -111,7 +111,7 @@
     "skin": "web",
     "width": 480,
     "height": 1212,
-    "fingerprint": "296c3b8653e4d2ca"
+    "fingerprint": "030f5ed86d3f6478"
   },
   "bookings-one-to-one-setup": {
     "skin": "web",
@@ -165,7 +165,7 @@
     "skin": "web",
     "width": 1280,
     "height": 808,
-    "fingerprint": "f9bf0335308dbb55"
+    "fingerprint": "e3ed177a334a73d6"
   },
   "bookings-timetable": {
     "skin": "web",

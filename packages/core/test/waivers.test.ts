@@ -697,6 +697,12 @@ describe("whom to call, and a child's care details", () => {
       await call(old, later(NOON, -10));
       expect((await refusal(call(old, NOON))).code).toBe("not_found");
     }
+    // A coach who reads any day's list still opens a contact on the day only.
+    const changes = { [CLASS]: { at: "startsAt", only: "changes" as const } };
+    const read = (operation: string) =>
+      holdRoleToday(db.query, changes, operation, { records: VISIT, value: old }, Date.parse(NOON));
+    await read("care.listMarks");
+    expect((await refusal(read("person.careOnList"))).code).toBe("not_found");
   });
 
   it("goes to the survivor of a merge and away with an erase", async () => {
