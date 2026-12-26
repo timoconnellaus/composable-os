@@ -36,7 +36,7 @@ test.describe.configure({ mode: "serial" });
 
 test.afterAll(async ({ browser }) => {
   const page = await browser.newPage();
-  await op(page.request, "door.settings.update", { way: "staff" });
+  await op(page.request, "door.settings.update", { way: "staff", byCard: false });
   await page.close();
 });
 
@@ -44,7 +44,7 @@ test("an owner turns a door on once people can get out, and the desk opens it", 
   tag: "@phone",
 }, async ({ page }) => {
   const { doors } = await connected(page.request);
-  await op(page.request, "door.settings.update", { way: "staff" });
+  await op(page.request, "door.settings.update", { way: "staff", byCard: false });
   for (const door of doors.filter((d) => d.live)) {
     await op(page.request, "door.linked.update", { id: door.id, live: false });
   }
@@ -101,7 +101,7 @@ test("staff give someone a card, and stop it when it is lost", { tag: "@phone" }
   await open(page, `/people/${person.id}?tab=bookings`);
   await page.getByRole("button", { name: "Give a card or fob" }).click();
   await page.getByRole("button", { name: "Give it" }).click();
-  await expect(page.getByText("Type or scan the number on the card or fob.")).toBeVisible();
+  await expect(page.getByText("Type or scan the number")).toBeVisible();
   await page.getByLabel("Number on the card or fob").fill(number);
   await page.getByRole("button", { name: "Give it" }).click();
   const label = `Card ${number.slice(-4)}`;

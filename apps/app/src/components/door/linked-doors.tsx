@@ -282,10 +282,6 @@ function GiveCard({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!number.trim()) {
-      setProblem("Type or scan the number on the card or fob.");
-      return;
-    }
     setProblem(null);
     try {
       const given = await give.mutateAsync({
