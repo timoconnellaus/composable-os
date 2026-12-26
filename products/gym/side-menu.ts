@@ -414,6 +414,7 @@ export const sideMenu: SideMenu = {
             label: "Opening hours",
             words: ["closed", "holiday", "close early"],
           },
+          { setting: "gettingIn", label: "Getting in", words: ["door", "access"] },
           { setting: "routineEmail", label: "Messages we send" },
           { setting: "agreements", label: "Agreements" },
         ],
@@ -423,10 +424,15 @@ export const sideMenu: SideMenu = {
         rest: true,
         items: [
           { group: "classes", label: "Classes" },
+          { group: "events", label: "Events" },
           { group: "members", label: "Members" },
+          { group: "people", label: "People" },
+          { group: "programs", label: "Programs" },
+          { group: "online", label: "Courses" },
           { group: "shop", label: "Shop" },
           { group: "payments", label: "Money" },
           { group: "team", label: "Team" },
+          { group: "website", label: "Website" },
         ],
       },
       {

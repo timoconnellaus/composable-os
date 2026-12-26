@@ -253,7 +253,14 @@ function FullLayout() {
 }
 
 /** Opens and closes the assistant panel (Cmd-J). */
-function AssistantButton({ words = "hidden @lg:inline" }: { words?: string }) {
+function AssistantButton({
+  words = "hidden @lg:inline",
+  shortcut = true,
+}: {
+  words?: string;
+  /** Whether the button shows its shortcut beside its words. */
+  shortcut?: boolean;
+}) {
   const assistant = useAssistant();
   const { unread } = useThreadUnread();
   return (
@@ -264,7 +271,9 @@ function AssistantButton({ words = "hidden @lg:inline" }: { words?: string }) {
       onClick={() => assistant.toggle()}
       // The name holds the words shown, the shortcut too, so a person who says what they see is
       // understood (WCAG 2.5.3).
-      aria-label={unread ? `Ask AI ⌘J, ${unread} unread` : "Ask AI ⌘J"}
+      aria-label={[shortcut ? "Ask AI ⌘J" : "Ask AI", unread && `${unread} unread`]
+        .filter(Boolean)
+        .join(", ")}
       aria-expanded={assistant.open}
       aria-controls={assistant.open ? PANEL_ID : undefined}
       aria-keyshortcuts="Meta+J Control+J"
@@ -272,7 +281,7 @@ function AssistantButton({ words = "hidden @lg:inline" }: { words?: string }) {
     >
       <SparklesIcon />
       <span className={words}>Ask AI</span>
-      <Kbd className="hidden @lg:inline-flex">⌘J</Kbd>
+      {shortcut && <Kbd className="hidden @lg:inline-flex">⌘J</Kbd>}
       {unread > 0 && (
         <span
           className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none font-medium text-primary-foreground tabular-nums"
@@ -438,14 +447,14 @@ function FullSideFrame() {
       onSearch={openPalette}
       add={side?.add.length ? <SideAddMenu add={side.add} onCreate={create} /> : undefined}
       build={<BuildLink words={BAR_WORDS} />}
-      askAI={ai ? <AssistantButton words={BAR_WORDS} /> : undefined}
+      askAI={ai ? <AssistantButton words={BAR_WORDS} shortcut={false} /> : undefined}
       review={review}
       notificationBell={<NotificationBell />}
       userMenu={<UserMenu principal={principal} signOutUrl={signOutUrl} named={false} />}
       tools={
         <>
           <BuildLink words="inline" />
-          {ai && <AssistantButton words="inline" />}
+          {ai && <AssistantButton words="inline" shortcut={false} />}
         </>
       }
       badgeOf={badgeOf}

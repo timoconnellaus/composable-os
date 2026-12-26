@@ -209,6 +209,16 @@ describe.each(["fixture", "gym"] as const)("the %s's side menu", (product) => {
     ]);
     const all = side.settings?.groups.flatMap((g) => g.entries.map((e) => e.route)) ?? [];
     for (const route of all) expect(lines, route).toContain(route);
+    // And each of the lists and forms Settings has for them is a line, or under one (search and
+    // the current line read it there).
+    const under = side.settings?.groups.flatMap((g) => g.entries.flatMap((e) => e.under)) ?? [];
+    for (const { route } of under) expect(lines, route).toContain(route);
+    if (has) {
+      const named = [...all, ...under.map((u) => u.route), ...routes(pagesOf(answer))];
+      for (const g of answer.settings) {
+        for (const e of g.entries) expect(named, e.route).toContain(e.route);
+      }
+    }
     // A page the product leaves out is nowhere in it.
     for (const route of answer.leftOut) {
       expect([...all, ...routes(pagesOf(answer))], route).not.toContain(route);

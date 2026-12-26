@@ -40,7 +40,7 @@ export function SideAddMenu({
       aria-label="Add"
       data-testid="side-add"
     >
-      <PlusIcon className="phone:size-5" />
+      <PlusIcon className="desk:size-4 phone:size-5" />
       <span className="phone:hidden">Add</span>
     </Button>
   );

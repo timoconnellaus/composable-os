@@ -62,11 +62,15 @@ export function SideTopBar({
       <div className="h-px min-w-0 flex-1 phone:hidden" />
       {searchIcon && <div className="grid size-11 shrink-0 desk:hidden">{searchIcon}</div>}
       {add && <div className="grid h-9 shrink-0 phone:size-11">{add}</div>}
-      {build && <div className="grid h-9 shrink-0 phone:hidden">{build}</div>}
-      {askAI && <div className="grid h-9 shrink-0 phone:hidden">{askAI}</div>}
-      {review && <div className="grid shrink-0 desk:size-9 phone:size-11">{review}</div>}
+      {build && <div className="flex h-9 shrink-0 items-center phone:hidden">{build}</div>}
+      {askAI && <div className="flex h-9 shrink-0 items-center phone:hidden">{askAI}</div>}
+      {review && (
+        <div className="grid shrink-0 place-items-center desk:size-9 phone:size-11">{review}</div>
+      )}
       {notificationBell && (
-        <div className="grid shrink-0 desk:size-9 phone:size-11">{notificationBell}</div>
+        <div className="grid shrink-0 place-items-center desk:size-9 phone:size-11">
+          {notificationBell}
+        </div>
       )}
       {userMenu && <div className="grid h-9 shrink-0 phone:h-11 phone:min-w-11">{userMenu}</div>}
     </header>

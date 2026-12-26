@@ -115,7 +115,12 @@ const sideOut = z.object({
         z.object({
           label: z.string(),
           entries: z.array(
-            z.object({ label: z.string(), route: z.string(), words: z.array(z.string()) }),
+            z.object({
+              label: z.string(),
+              route: z.string(),
+              words: z.array(z.string()),
+              under: z.array(z.object({ label: z.string(), route: z.string() })),
+            }),
           ),
         }),
       ),

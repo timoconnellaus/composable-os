@@ -98816,12 +98816,32 @@
                                     "items": {
                                       "type": "string"
                                     }
+                                  },
+                                  "under": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "label": {
+                                          "type": "string"
+                                        },
+                                        "route": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "label",
+                                        "route"
+                                      ],
+                                      "additionalProperties": false
+                                    }
                                   }
                                 },
                                 "required": [
                                   "label",
                                   "route",
-                                  "words"
+                                  "words",
+                                  "under"
                                 ],
                                 "additionalProperties": false
                               }

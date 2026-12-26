@@ -38,6 +38,7 @@ import { olderNames } from "#/lib/nav-unplaced";
 import { placeIcon } from "#/lib/places";
 import type { SearchAdapter, SearchHit } from "#/lib/search-adapter";
 import {
+  areaAt,
   areaOfRecord,
   findResults,
   locationOf,
@@ -53,9 +54,6 @@ import { Highlighted } from "../command-palette.tsx";
 /** As many as are shown; records leave room for a page of the same name. */
 const MAX_RESULTS = 8;
 const MAX_RECORDS_BESIDE_PAGES = 5;
-/** Meaning search waits for this pause in typing, and this many characters. */
-const RELATED_DELAY_MS = 400;
-const RELATED_MIN_CHARS = 3;
 
 const RECORD_ICON: Record<string, LucideIcon> = {
   person: UserIcon,
@@ -123,7 +121,6 @@ export function SideSearch({
   const [query, setQuery] = useState("");
   const typed = query.trim();
   const debounced = useDebounced(typed, 200);
-  const paused = useDebounced(typed, RELATED_DELAY_MS);
   useEffect(() => {
     if (!open) setQuery("");
   }, [open]);
@@ -134,14 +131,6 @@ export function SideSearch({
     enabled: open && records !== null && debounced.length > 0,
     staleTime: 10_000,
   });
-  const related = useQuery({
-    queryKey: ["search-related", paused],
-    queryFn: () => records?.related?.(paused, { limit: MAX_RESULTS }) ?? [],
-    enabled: open && Boolean(records?.related) && paused.length >= RELATED_MIN_CHARS,
-    staleTime: 30_000,
-    retry: false,
-  });
-
   const known = useMemo(() => {
     const menu = side ? sideResults(side, olderNames) : [];
     const routes = new Set(menu.map((r) => r.route));
@@ -150,20 +139,14 @@ export function SideSearch({
   const order: Record<SideResult["kind"], number> = { page: 0, settings: 1, add: 2, other: 3 };
   const pages = findResults(known, typed).sort((a, b) => order[a.kind] - order[b.kind]);
   const found = typed && debounced ? people(hits.data ?? []) : [];
-  const byWord = new Set(found.map((h) => `${h.object}:${h.id}`));
-  const byMeaning =
-    paused.length >= RELATED_MIN_CHARS && paused === typed
-      ? (related.data ?? []).filter((h) => !byWord.has(`${h.object}:${h.id}`))
-      : [];
   const shownRecords = found.slice(
     0,
     Math.max(MAX_RECORDS_BESIDE_PAGES, MAX_RESULTS - pages.length),
   );
   const shownPages = pages.slice(0, MAX_RESULTS - shownRecords.length);
-  const shownRelated = byMeaning.slice(0, MAX_RESULTS - shownRecords.length - shownPages.length);
   const lately = typed ? [] : openedLately();
   const waiting = records !== null && typed !== "" && (hits.isFetching || debounced !== typed);
-  const count = shownRecords.length + shownPages.length + shownRelated.length;
+  const count = shownRecords.length + shownPages.length;
 
   const go = (href: string) => {
     onOpenChange(false);
@@ -185,6 +168,14 @@ export function SideSearch({
     if (!side) return null;
     const where = sideAt(side, locationOf(href));
     return where?.kind === "settings" ? "Settings" : areaOfRecord(side, href);
+  };
+  const iconAt = (href: string) => {
+    if (!side) return BoxIcon;
+    const at = locationOf(href);
+    if (at.pathname.startsWith("/people/")) return UserIcon;
+    if (sideAt(side, at)?.kind === "settings") return SettingsIcon;
+    const area = areaAt(side, at)?.area;
+    return area ? placeIcon(area.icon) : BoxIcon;
   };
   const record = (hit: SearchHit) => (
     <Row
@@ -235,7 +226,7 @@ export function SideSearch({
                   <Row
                     key={step.href}
                     value={`lately:${step.href}`}
-                    icon={BoxIcon}
+                    icon={iconAt(step.href)}
                     hint={hint(step.href)}
                     onSelect={() => go(step.href)}
                   >
@@ -264,7 +255,6 @@ export function SideSearch({
                     <span className="truncate font-medium">{result.label}</span>
                   </Row>
                 ))}
-                {shownRelated.map(record)}
               </CommandGroup>
             )}
             {typed !== "" && count === 0 && (

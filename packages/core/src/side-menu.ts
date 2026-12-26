@@ -60,6 +60,8 @@ export interface MySideSettingsEntry {
   label: string;
   route: string;
   words: string[];
+  /** The other pages it leads to: its group's own lists and forms. */
+  under: { label: string; route: string }[];
 }
 
 /** One line of Add: a form (`create`), or a page to open, with its form when it is a list's. */
@@ -330,6 +332,13 @@ function settingsMenu(
   const lines = side.groups.flatMap((g) => g.items);
   const namedGroups = new Set(lines.flatMap((i) => ("group" in i ? [i.group] : [])));
   const namedCore = new Set(lines.flatMap((i) => ("setting" in i ? [i.setting] : [])));
+  /** What a group's page leads to and no line of the menu does: its lists and forms. */
+  const underGroup = (place: string): MySideSettingsEntry["under"] =>
+    settings
+      .filter((g) => g.place === place)
+      .flatMap((g) => g.entries)
+      .filter((e) => e.kind !== "core" || !namedCore.has(e.ref))
+      .map((e) => ({ label: e.label, route: e.route }));
   /** The groups with something no line leads to. */
   const rest = settings.filter(
     (g) =>
@@ -344,15 +353,22 @@ function settingsMenu(
     entries: [
       ...group.items.flatMap((item): MySideSettingsEntry[] => {
         const route = routeOf(item);
-        return route ? [{ label: item.label, route, words: [...(item.words ?? [])] }] : [];
+        const under = "group" in item ? underGroup(item.group) : [];
+        return route ? [{ label: item.label, route, words: [...(item.words ?? [])], under }] : [];
       }),
       ...(group.rest
         ? [
-            ...rest.map((g) => ({ label: g.label, route: settingsRoute(g.place), words: [] })),
+            ...rest.map((g) => ({
+              label: g.label,
+              route: settingsRoute(g.place),
+              words: [],
+              under: underGroup(g.place),
+            })),
             ...gained.map((tab) => ({
               label: tab.label,
               route: tab.parts[0]?.route ?? "",
               words: [],
+              under: [],
             })),
           ]
         : []),

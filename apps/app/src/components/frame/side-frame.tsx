@@ -54,8 +54,8 @@ import { screenNameOf, useSliceWhere, useToday, waitingBySlice } from "#/lib/sli
 // own context: the frame's words reach both.
 import { PageFrameContext as BlockPageFrameContext } from "../../../../../blocks/ui-page-layout/page-layout.tsx";
 import { HrefLink } from "../href-link.tsx";
-import { RouteLink } from "../places/route-link.tsx";
 import { useProductName } from "../product-name.ts";
+import { MenuLink } from "./menu-link.tsx";
 import type { Badge } from "./slice-frame.tsx";
 
 const MENU_ID = "phone-menu";
@@ -132,16 +132,16 @@ function AreaLink({
   const here = where?.kind === "area" && where.area.key === area.key;
   return (
     <SideItem asChild open={here} className={arrow ? "pr-9" : undefined}>
-      <RouteLink
+      <MenuLink
         route={areaRoute(area)}
-        aria-current={here && area.pages.length === 1 ? "page" : undefined}
+        current={here && area.pages.length === 1}
         aria-label={nameOf(area, waits)}
         data-testid={`${id}-area-${area.key}`}
       >
         <Icon aria-hidden />
         <span className="min-w-0 truncate">{area.label}</span>
         <Waiting waits={waits} />
-      </RouteLink>
+      </MenuLink>
     </SideItem>
   );
 }
@@ -152,15 +152,13 @@ function PageLinks({ area, where, id }: Pick<MenuProps, "where" | "id"> & { area
       {area.pages.map((page) => (
         <li key={page.key}>
           <SidePage asChild>
-            <RouteLink
+            <MenuLink
               route={pageRoute(page)}
-              aria-current={
-                where?.kind === "area" && where.page.key === page.key ? "page" : undefined
-              }
+              current={where?.kind === "area" && where.page.key === page.key}
               data-testid={`${id}-page-${page.key}`}
             >
               {page.label}
-            </RouteLink>
+            </MenuLink>
           </SidePage>
         </li>
       ))}
@@ -219,10 +217,10 @@ function SettingsLink({ side, id }: { side: MySide; id: MenuProps["id"] }) {
   if (!side.settings) return null;
   return (
     <SideItem asChild>
-      <RouteLink route={side.settings.route} data-testid={`${id}-settings`}>
+      <MenuLink route={side.settings.route} data-testid={`${id}-settings`}>
         <SettingsIcon aria-hidden />
         Settings
-      </RouteLink>
+      </MenuLink>
     </SideItem>
   );
 }
@@ -235,10 +233,10 @@ function SettingsLines({ side, where, id }: Omit<MenuProps, "waitsIn">) {
   return (
     <>
       <SideBack asChild>
-        <RouteLink route={first ? areaRoute(first) : "/"} data-testid={`${id}-back`}>
+        <MenuLink route={first ? areaRoute(first) : "/"} data-testid={`${id}-back`}>
           <SideBackMark />
           {settings.back}
-        </RouteLink>
+        </MenuLink>
       </SideBack>
       {settings.groups.map((group) => (
         <section key={group.label} aria-label={group.label}>
@@ -247,14 +245,12 @@ function SettingsLines({ side, where, id }: Omit<MenuProps, "waitsIn">) {
             {group.entries.map((entry) => (
               <li key={entry.route}>
                 <SideItem asChild className="font-normal">
-                  <RouteLink
+                  <MenuLink
                     route={entry.route}
-                    aria-current={
-                      where?.kind === "settings" && where.route === entry.route ? "page" : undefined
-                    }
+                    current={where?.kind === "settings" && where.route === entry.route}
                   >
                     {entry.label}
-                  </RouteLink>
+                  </MenuLink>
                 </SideItem>
               </li>
             ))}
@@ -378,13 +374,13 @@ function PageRow({ where, onMenu }: { where: SideWhere | null; onMenu: () => voi
     <SidePageRow ref={row} aria-label={where.area.label} data-testid="page-row">
       {where.area.pages.map((page) => (
         <SidePageTab key={page.key} asChild>
-          <RouteLink
+          <MenuLink
             route={pageRoute(page)}
-            aria-current={page.key === where.page.key ? "page" : undefined}
+            current={page.key === where.page.key}
             data-testid={`row-page-${page.key}`}
           >
             {page.label}
-          </RouteLink>
+          </MenuLink>
         </SidePageTab>
       ))}
     </SidePageRow>
@@ -420,9 +416,9 @@ function PhoneFoot({
             current={current}
             waiting={waits.some || waits.count > 0}
           >
-            <RouteLink
+            <MenuLink
               route={areaRoute(area)}
-              aria-current={current ? "page" : undefined}
+              current={current}
               aria-label={nameOf(area, waits)}
               data-testid={`foot-${area.key}`}
             />
@@ -468,10 +464,10 @@ function PageFrame({ where, children }: { where: SideWhere | null; children: Rea
                 variant="ghost"
                 className="desk:px-2 text-muted-foreground phone:size-11 phone:px-0"
               >
-                <RouteLink route={route} aria-label={words} data-testid="area-settings">
+                <MenuLink route={route} aria-label={words} data-testid="area-settings">
                   <SettingsIcon />
                   <span className="phone:hidden">{words}</span>
-                </RouteLink>
+                </MenuLink>
               </Button>
             ),
           }
@@ -601,7 +597,7 @@ export function SideFrame({
           search={
             <button
               type="button"
-              className="flex h-9 w-full min-w-0 items-center gap-2 rounded-lg border border-topbar-foreground/16 px-3 text-left text-sm text-topbar-muted-foreground outline-none hover:border-topbar-foreground/30 focus-visible:ring-2 focus-visible:ring-slice-current focus-visible:ring-offset-1 focus-visible:ring-offset-topbar"
+              className="flex h-9 w-full min-w-0 items-center gap-2 rounded-full border border-topbar-foreground/16 px-3.5 text-left text-sm text-topbar-muted-foreground outline-none hover:border-topbar-foreground/30 focus-visible:ring-2 focus-visible:ring-slice-current focus-visible:ring-offset-1 focus-visible:ring-offset-topbar"
               onClick={onSearch}
               aria-keyshortcuts="Meta+K Control+K"
               data-testid="open-palette"

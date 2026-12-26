@@ -65,14 +65,17 @@ export function areaAt(
 /** The settings line a location is, or the nearest it is under; null when none names it. */
 function settingsRoute(side: MySide, at: SideLocation): { route: string; exact: boolean } | null {
   let best: { route: string; exact: boolean; score: number } | null = null;
-  for (const group of side.settings?.groups ?? []) {
-    for (const entry of group.entries) {
-      const { path, view } = splitRoute(entry.route);
-      const exact = clean(at.pathname) === path;
-      if (!exact && !at.pathname.startsWith(`${path}/`)) continue;
-      const score = (exact ? 10_000 : 0) + path.length * 2 + (view === (at.view ?? null) ? 1 : 0);
-      if (!best || score > best.score) best = { route: entry.route, exact, score };
-    }
+  const consider = (line: string, route: string, own: boolean) => {
+    const { path, view } = splitRoute(route);
+    const here = clean(at.pathname) === path;
+    if (!here && !at.pathname.startsWith(`${path}/`)) return;
+    const score =
+      (here ? 10_000 : 0) + path.length * 4 + (own ? 2 : 0) + (view === (at.view ?? null) ? 1 : 0);
+    if (!best || score > best.score) best = { route: line, exact: here && own, score };
+  };
+  for (const entry of side.settings?.groups.flatMap((g) => g.entries) ?? []) {
+    consider(entry.route, entry.route, true);
+    for (const { route } of entry.under) consider(entry.route, route, false);
   }
   return best;
 }
@@ -93,6 +96,8 @@ export function sideAt(side: MySide, at: SideLocation): SideWhere | null {
     if (/^\/settings(\/|$)/.test(path) && !OWN_PREFERENCES.has(path)) {
       return { kind: "settings", route: line?.route ?? null, exact: path === "/settings" };
     }
+    // A list or a form a group of settings leads to (class types): still in Settings.
+    if (line && !area) return { kind: "settings", route: line.route, exact: false };
   }
   return area;
 }
@@ -116,6 +121,13 @@ export function wordsAt(side: MySide, at: SideLocation): string | null {
       .flatMap((g) => g.entries)
       .find((e) => e.route === where.route);
     return entry?.label ?? "Settings";
+  }
+  if (where?.kind === "settings") {
+    const path = clean(at.pathname);
+    const under = side.settings?.groups
+      .flatMap((g) => g.entries.flatMap((e) => e.under))
+      .find((u) => splitRoute(u.route).path === path);
+    return under?.label ?? null;
   }
   return null;
 }
@@ -229,6 +241,17 @@ export function sideResults(
         route: entry.route,
         words: ["settings", ...entry.words, ...older(entry.route)],
       });
+      for (const under of entry.under) {
+        push({
+          id: `settings:${under.route}`,
+          kind: "settings",
+          label: under.label,
+          hint: `Settings, ${entry.label}`,
+          icon: "settings",
+          route: under.route,
+          words: ["settings", ...older(under.route)],
+        });
+      }
     }
   }
   for (const add of side.add) {
