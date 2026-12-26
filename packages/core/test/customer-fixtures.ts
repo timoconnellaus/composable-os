@@ -25,7 +25,7 @@ import {
 } from "../src/index.ts";
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
-import { context, db, unique } from "./helpers.ts";
+import { context, createUser, db, unique } from "./helpers.ts";
 
 /**
  * A trigger that fails every matching write to `table` (a test's way to fail a batch part-way),
@@ -994,6 +994,13 @@ export async function createSupplier(
   return { id: created.id, secrets: [`Supplier-${tag}`, `Terms-${tag}`, created.id] };
 }
 
+/** Rows of theirs that are no record. */
+const CORE_ROWS: Record<string, string> = {
+  memberFile: "core_member_file",
+  conversation: "core_conversation",
+  activity: "core_activity",
+};
+
 /** The rows of a customer's records and their Person, exactly as stored. */
 /**
  * A customer's own files (stage 150, ADR 2100): a private one on no record yet and their profile
@@ -1020,12 +1027,43 @@ export async function givePhotos(customer: Customer): Promise<void> {
   }
 }
 
+/**
+ * Their chat with the business and a private one with whoever looks after them (stage 159): what
+ * was said and the ids are secrets like any other value of theirs. Gives the account that looks
+ * after them.
+ */
+export async function giveChats(admin: ActingUser, customer: Customer): Promise<string> {
+  const tag = customer.principal.customerId.slice("cus_".length);
+  const coach = await createUser("member");
+  await invoke(
+    "carer.set",
+    { personId: customer.principal.personId, userId: coach.id },
+    context(admin),
+  );
+  customer.records.conversation = [];
+  customer.records.activity = [];
+  for (const to of ["business", coach.id]) {
+    const words = `said-${to === "business" ? "gym" : "coach"}-${tag}`;
+    const sent = await call(
+      "chat.send",
+      { to, key: `chat-${tag}-${customer.records.conversation.length}`, words },
+      outside(customer.principal),
+    );
+    if (!sent.ok) throw new Error(JSON.stringify(sent.error));
+    const { id, chatId } = sent.value as { id: string; chatId: string };
+    customer.records.conversation.push(chatId);
+    customer.records.activity.push(id);
+    customer.secrets.push(words, chatId, id);
+  }
+  return coach.id;
+}
+
 export async function snapshot(customer: Customer): Promise<string> {
   const rows: unknown[] = [];
   for (const [object, ids] of Object.entries(customer.records)) {
     const table = (
-      object === "memberFile"
-        ? "core_member_file"
+      object in CORE_ROWS
+        ? CORE_ROWS[object]
         : (objectTableOf(object) ?? BASE_TABLES[object as keyof typeof BASE_TABLES])
     ) as string;
     for (const id of ids) {

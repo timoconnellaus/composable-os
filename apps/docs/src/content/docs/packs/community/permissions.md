@@ -12,16 +12,25 @@ A tool with no permission of its own is held by admins and members as any tool i
 
 | Permission | Tools | Restricted | Grantable | Roles holding it | What a grant gives |
 | --- | --- | --- | --- | --- | --- |
+| `community:chats` | [staffChats](/packs/community/tools/#staffchats), [staffChatOpen](/packs/community/tools/#staffchatopen), [staffSay](/packs/community/tools/#staffsay) |   |   | `community.staffmember` |   |
 | `community:check` | [toCheck](/packs/community/tools/#tocheck), [checkItem](/packs/community/tools/#checkitem), [removeIt](/packs/community/tools/#removeit), [putBack](/packs/community/tools/#putback), [removeAndPause](/packs/community/tools/#removeandpause), [endPause](/packs/community/tools/#endpause), [starterWords](/packs/community/tools/#starterwords) | yes | yes |   | Community: look at what was reported, remove it or put it back |
 
 ## Roles
 
-This pack declares no roles.
+### Staff member (`community.staffmember`)
+
+Community: reads the group chats, a children's class chat too, and writes in them under their first name, marked Staff; no reports, posts or settings.
+
+|  |  |
+| --- | --- |
+| Permissions | `community:chats` |
+| Reads | no records |
 
 ## Who may call, beyond permissions
 
 | Tool | A person only | A person approves | Every staff account | Core permission |
 | --- | --- | --- | --- | --- |
+| [staffSay](/packs/community/tools/#staffsay) |   | yes |   |   |
 | [gymPost](/packs/community/tools/#gympost) |   | yes |   |   |
 | [removeIt](/packs/community/tools/#removeit) | yes |   |   |   |
 | [putBack](/packs/community/tools/#putback) | yes |   |   |   |

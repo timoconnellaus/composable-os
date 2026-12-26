@@ -6,7 +6,7 @@ editUrl: false
 
 Community's settings (stage 149), over core's extensionSettings: a switch or a choice is saved as it is picked, words in a box with Save. The host checks each and refuses what it will not take; the refusal shows here. Switching posts on asks once, with what to have checked first.
 
-<img class="cos-screen" src="/screens/community-settings.png" alt="community-settings, drawn with dummy data" width="768" height="1017" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/community-settings.png" alt="community-settings, drawn with dummy data" width="768" height="1517" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 

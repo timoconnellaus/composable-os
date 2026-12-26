@@ -29,6 +29,19 @@ Status: **spec agreed (owner, 2026-12-01).** Written from the owner's answers of
 answered its four questions the same day, each as recommended (decisions 5 to 8), which agrees it.
 Build may start.
 
+Amended 2026-12-26 by stage [159](159-group-chats.md) (piece 19 of the gym app plan), which builds the
+private chat, an admin's opening, reports and the app's screens:
+
+- A private chat is open only while the staff account looks after the person now, for both of them
+  (ADR [2194](../adr/2194-a-private-chat-lasts-while-they-look-after-you.md)). It replaces "a client
+  keeps writing to a former coach while that account is active" (decision 5) and the rule that staff
+  may start one with anyone they can find.
+- Never with a child, so a guardian has none to read (decision 6).
+- Group chats leave Out of scope: they are ADR
+  [2190](../adr/2190-a-groups-people-chat.md)'s, in the Community pack.
+- Left here: coaches answering the business's chat (`inbox:chat`, step 4) and live updates over a
+  socket (step 6). Open chats are read again every few seconds instead.
+
 ## Goal
 
 A customer opens the app and sees their chats. First the business's chat, by the business's name,
@@ -402,7 +415,7 @@ Stage 36 gets a dated note (2026-12-01):
 
 ## Out of scope
 
-- Customer-to-customer chat, staff-to-staff chat, group chats.
+- Customer-to-customer chat, staff-to-staff chat. (Group chats are stage 159.)
 - Photos, files and voice messages; editing or deleting a sent message.
 - Typing indicators, presence, read receipts shown to the other person.
 - A staff member's AI reading or drafting in a private chat ("Draft with AI" stays the inbox's).
@@ -536,17 +549,18 @@ Step 1 first. Steps 3 and 4 can run beside step 2 once step 1 is in. Step 5 afte
 Spec agreed (owner, 2026-12-01). Each build step changes its own line here (CONTRIBUTING.md, Working in
 parallel).
 
-- **Step 1** — not built — The private chat in the host
+- **Step 1** — built — PR #PRNUM — The private chat in the host (stage 159, ADR 2194)
 
-- **Step 2** — not built — needs: step 1, stage 36 step 4 — Private chats
+- **Step 2** — built — PR #PRNUM — Private chats
 
-- **Step 3** — not built — needs: step 1 — Opening and reports
+- **Step 3** — built — PR #PRNUM — Opening and reports
 
 - **Step 4** — not built — needs: step 1 — Coaches in the business's chat
 
-- **Step 5** — not built — needs: step 2, step 3 — The screens
+- **Step 5** — built — PR #PRNUM — The screens: the app's, a person's page and Settings, Inbox
 
-- **Step 6** — not built — needs: step 2, stage 83 step 1 — Live updates and notices
+- **Step 6** — not built — needs: step 2, stage 83 step 1 — Live updates over a socket (the
+  notices are built, stage 159)
 
 - **Step 7** — not built — needs: step 5, step 6 — Docs, e2e and the site
 

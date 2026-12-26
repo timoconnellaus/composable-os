@@ -149561,6 +149561,62 @@
       "pack": "bookings"
     },
     {
+      "name": "x.community.addPerson",
+      "description": "Puts someone in a group, back in it if they had left. With `childId` they are there for that child, who must be theirs. A child is refused: only a parent or guardian is in a group for one. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "childId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "groupId",
+          "personId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "added"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.community.checkItem",
+        "x.community.findPeople",
+        "x.community.groupPeople",
+        "x.community.staffChatOpen",
+        "x.community.staffChats",
+        "x.community.starterWords",
+        "x.community.toCheck"
+      ],
+      "pack": "community"
+    },
+    {
       "name": "x.community.checkItem",
       "description": "One post, comment or chat message that waits for a look, with what is around it (the post and the comments beside it, or five messages of the chat), who reported it and why, and how many of its author's posts and comments were removed before. Read-only. (Extension tool from Community 0.1.0.)",
       "risk": "read",
@@ -149813,11 +149869,184 @@
       },
       "invalidates": [
         "x.community.checkItem",
+        "x.community.findPeople",
+        "x.community.groupPeople",
         "x.community.staffChatOpen",
         "x.community.staffChats",
         "x.community.starterWords",
         "x.community.toCheck"
       ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.findPeople",
+      "description": "People to add to a group, by name or email. A child is never offered: their parents and guardians are, each with the child they would be there for. Whoever is in it is left out. Read-only. (Extension tool from Community 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "find": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "groupId",
+          "find"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "child": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "personId",
+                "name",
+                "child"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "noParent": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Children found with no parent on file, by name"
+          }
+        },
+        "required": [
+          "people",
+          "noParent"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.groupPeople",
+      "description": "Who is in a group now, a page at a time: each person's name and, for a children's class, the child they are there for. Read-only. (Extension tool from Community 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "groupId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "everyone": {
+            "type": "boolean",
+            "description": "Everyone is in it, so nobody is listed"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "memberId": {
+                  "type": "string"
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "forChild": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "memberId",
+                "personId",
+                "name",
+                "forChild"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "everyone",
+          "people",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "community"
     },
     {
@@ -149862,6 +150091,8 @@
       },
       "invalidates": [
         "x.community.checkItem",
+        "x.community.findPeople",
+        "x.community.groupPeople",
         "x.community.staffChatOpen",
         "x.community.staffChats",
         "x.community.starterWords",
@@ -149922,6 +150153,8 @@
       },
       "invalidates": [
         "x.community.checkItem",
+        "x.community.findPeople",
+        "x.community.groupPeople",
         "x.community.staffChatOpen",
         "x.community.staffChats",
         "x.community.starterWords",
@@ -149978,6 +150211,8 @@
       },
       "invalidates": [
         "x.community.checkItem",
+        "x.community.findPeople",
+        "x.community.groupPeople",
         "x.community.staffChatOpen",
         "x.community.staffChats",
         "x.community.starterWords",
@@ -150038,6 +150273,8 @@
       },
       "invalidates": [
         "x.community.checkItem",
+        "x.community.findPeople",
+        "x.community.groupPeople",
         "x.community.staffChatOpen",
         "x.community.staffChats",
         "x.community.starterWords",
@@ -150486,6 +150723,8 @@
       },
       "invalidates": [
         "x.community.checkItem",
+        "x.community.findPeople",
+        "x.community.groupPeople",
         "x.community.staffChatOpen",
         "x.community.staffChats",
         "x.community.starterWords",
@@ -150522,6 +150761,51 @@
         "additionalProperties": false
       },
       "invalidates": [],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.takeOut",
+      "description": "Takes someone out of a group. They stop reading it and its chat at once; what they said stays, and a later booking does not put them back. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "memberId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "out": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "out"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.community.checkItem",
+        "x.community.findPeople",
+        "x.community.groupPeople",
+        "x.community.staffChatOpen",
+        "x.community.staffChats",
+        "x.community.starterWords",
+        "x.community.toCheck"
+      ],
       "pack": "community"
     },
     {

@@ -8,6 +8,11 @@ Builds on ADRs [0015](0015-core-data-model.md) (activities linked to records),
 [0402](0402-staff-and-customers.md) (audiences), [0436](0436-pack-roles-and-the-door-role.md) (pack roles) and
 [0449](0449-permissions-granted-one-by-one.md) (grants). Migrations 1050 and 1430.
 
+Amended 2026-12-26 by ADRs [2193](2193-a-persons-chat-with-the-business-is-in-the-inbox.md) and
+[2194](2194-a-private-chat-lasts-while-they-look-after-you.md): `core_conversation.kind`. `app` is a
+person's one chat with the business from its app, in the inbox like any other. `direct` is a private
+chat, which no read or operation of the inbox finds.
+
 ## Context
 
 Stage 36 gives a business one place to answer everyone who writes to it: email to its address

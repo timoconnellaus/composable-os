@@ -40,3 +40,12 @@ export const Download = (_: IconProps) => createElement("rn-icon", { "data-icon"
 export const FileText = (_: IconProps) => createElement("rn-icon", { "data-icon": "file-text" });
 export const ImageOff = (_: IconProps) => createElement("rn-icon", { "data-icon": "image-off" });
 export const User = (_: IconProps) => createElement("rn-icon", { "data-icon": "user" });
+export const ArrowUp = (_: IconProps) => createElement("rn-icon", { "data-icon": "arrow-up" });
+export const ImagePlus = (_: IconProps) => createElement("rn-icon", { "data-icon": "image-plus" });
+export const ExternalLink = (_: IconProps) =>
+  createElement("rn-icon", { "data-icon": "external-link" });
+export const Flag = (_: IconProps) => createElement("rn-icon", { "data-icon": "flag" });
+export const Ban = (_: IconProps) => createElement("rn-icon", { "data-icon": "ban" });
+export const LogOut = (_: IconProps) => createElement("rn-icon", { "data-icon": "log-out" });
+export const Reply = (_: IconProps) => createElement("rn-icon", { "data-icon": "reply" });
+export const Trash2 = (_: IconProps) => createElement("rn-icon", { "data-icon": "trash-2" });

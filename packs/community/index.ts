@@ -819,7 +819,7 @@ export default defineExtension({
       export: "GroupChats",
       width: "wide",
       place: { key: "community", order: 20 },
-      opens: ["staffChats", "staffChatOpen", "staffSay", "toCheck"],
+      opens: ["staffChats", "staffChatOpen", "staffSay"],
     },
     people: {
       label: "People in it",

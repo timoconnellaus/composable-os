@@ -196,7 +196,7 @@ export function createChatOutbox({
 }
 
 /** Every platform has these; this package is written for no one of them. */
-const { setTimeout, clearTimeout } = globalThis as unknown as {
+const platform = globalThis as unknown as {
   setTimeout: (run: () => void, ms: number) => unknown;
   clearTimeout: (timer: unknown) => void;
 };
@@ -213,7 +213,7 @@ export function keepSending(outbox: ChatOutbox, every = CHAT_RETRY_MS): () => vo
   let stopped = false;
   const later = () => {
     if (stopped || timer || !outbox.entries().some((entry) => entry.refusal === null)) return;
-    timer = setTimeout(() => {
+    timer = platform.setTimeout(() => {
       timer = null;
       void outbox
         .flush()
@@ -226,7 +226,7 @@ export function keepSending(outbox: ChatOutbox, every = CHAT_RETRY_MS): () => vo
   return () => {
     stopped = true;
     stop();
-    if (timer) clearTimeout(timer);
+    if (timer) platform.clearTimeout(timer);
   };
 }
 

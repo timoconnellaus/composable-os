@@ -8,6 +8,10 @@
 --    message of a private chat is private to that account, and is linked to no record.
 -- 3. `core_chat_opening`: an admin opened one private chat to read it, why, and until when.
 -- 4. `core_chat_report`: what one of the two sent the business: the words they chose, copied.
+--
+-- Marked breaking all the same (stage 70): a release before this one does not know the kinds, so
+-- its inbox would list who has a private chat with whom. A rollback must not cross it.
+-- cos: breaking
 ALTER TABLE core_conversation
   ADD COLUMN kind text COLLATE "C" NOT NULL DEFAULT 'inbox' CHECK (kind IN ('inbox', 'app', 'direct')),
   ADD COLUMN with_user_id text COLLATE "C",

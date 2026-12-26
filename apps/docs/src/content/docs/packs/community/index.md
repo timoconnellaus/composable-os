@@ -1,13 +1,13 @@
 ---
 title: "Community"
-description: "People and the business post, like and comment, to everyone or to one group. Anything reported is hidden until someone on the team looks. It is switched off until the business turns it on."
+description: "People and the business post, like and comment, to everyone or to one group, and a group can chat. Anything reported is hidden until someone on the team looks. It is switched off until the business turns it on."
 sidebar:
   label: "Overview"
   order: 0
 editUrl: false
 ---
 
-People and the business post, like and comment, to everyone or to one group. Anything reported is hidden until someone on the team looks. It is switched off until the business turns it on.
+People and the business post, like and comment, to everyone or to one group, and a group can chat. Anything reported is hidden until someone on the team looks. It is switched off until the business turns it on.
 
 
 ## What it is for
@@ -27,7 +27,10 @@ type.
   like on a post, however often they press.
 - **Group** (`community.group`): a name, who runs it, and who is in it: everyone, whoever joins, or
   the people staff add and the people who book a class type.
-- **Report** (`community.report`): one person's report of one post or comment, with why. It is open
+- **Chat**: a group can have one, which the business turns on for it. A **message**
+  (`community.message`) is words, a photo, or both, and can answer another. How far each person has
+  read, and which alerts they want, is a **chat mark** (`community.chatmark`).
+- **Report** (`community.report`): one person's report of one post, comment or message, with why. It is open
   until someone on the team answers it.
 - **Block** (`community.block`): neither person sees the other's posts and comments.
 - **To check**: what has an open report, what was removed whose author asked for another look, and
@@ -50,10 +53,25 @@ type.
 - **The business's own posts** show whether or not customers' posts are on, and no number of
   reports hides them. A report of one still waits under To check.
 
+- **A group's chat has the readers of its posts** (ADR 2190). Anyone may leave a chat, unless the
+  group is everyone's: then they can turn its alerts off. Turned off, a chat closes for everyone and
+  what was said is kept.
+- **A child is never in a group** (ADR 2191). Their parent is, and it says which child for. Staff who
+  look for a child to add are offered the parents. The chat of a children's class says at the top who
+  is in it.
+- **Alerts** (ADR 2192) go to whoever can read the message, as each person chose for that chat. An
+  alert has the chat's name and who wrote, never what they said.
+
 ## Main flows
 
 - **Post.** The first time, someone reads the house rules. After that a post shows at once, with
   Undo for ten seconds. They can delete their own at any time.
+- **Chat.** Someone opens a group's chat and writes. It shows at once, waits on their phone with no
+  signal, and is sent once. They can take it back: the chat then says a message was deleted. An open
+  chat is read again every few seconds.
+- **Staff in a chat.** Community, Chats lists every group's chat. Staff write under their first name,
+  marked Staff. Anyone who checks reports can remove a message from there.
+- **Who is in a group.** On the group's page, staff add someone by name or take them out.
 - **Report and answer.** The admins are told something was reported, without the words. Under To
   check, someone reads it with what is around it, then removes it, puts it back, or removes it and
   pauses its author for seven days.
@@ -67,18 +85,28 @@ type.
 ## Before you turn it on
 
 Have a lawyer look at two things first: the age people can join in from, and who answers for what
-people post. The setting says so, and it is off in every product.
+people post. The setting says so, and it is off in every product. Chats, deleting old messages and
+photos in a children's chat each have their own switch and their own warning, and start off too.
+
+## Taking a chat out
+
+Open Messages in the admin, filter by the group and export it as a file. It holds the messages of a
+chat that is closed too.
 
 ## What is built
 
-Built (stage 149): the objects above, the tools, the notices to admins, the app's feed with groups,
-reporting and blocking, and the staff screens To check and Community settings.
+Built (stages 149 and 159): the objects above, the tools, the notices to admins, the app's feed with
+groups, reporting and blocking, group chats, and the staff screens To check, Chats, who is in a group
+and Community settings.
 
 Not built, and why:
 
-- **An age rule.** Until ages and families are built, the host's own mark of a child is used, and
-  someone whose age isn't known counts as an adult.
-- **Photos** in posts (To check and the switch for children's photos are ready for them), and **group chats**: each is a piece of its own.
+- **An age rule of the business's own.** The host's age for a child is used. Someone whose age isn't
+  known counts as an adult.
+- **Photos** in posts (To check and the switch for children's photos are ready for them).
+- **One person messaging another**: left out on purpose. A chat with the business, and a private one
+  with whoever looks after you, are the platform's (stage 85), beside the groups on the same screen.
+- **A photo from staff** in a chat.
 - **Telling everyone who may check.** Notices go to the admins; an automation cannot yet address
   everyone who holds a permission.
 

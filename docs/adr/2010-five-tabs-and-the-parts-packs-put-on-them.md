@@ -3,6 +3,9 @@
 Status: accepted (owner, 2026-12-25, with the gym app plan). Amends ADR
 [1790](1790-one-phone-app-shell-a-product-gives-its-tabs.md).
 
+Amended 2026-12-26 by stage 159: Home has one more slot, `chats`: a button at the top with how many
+messages are new, and the screen it opens. An alert about a chat opens it there.
+
 ## Context
 
 The member's app had one pack to a tab: Training was Programs, Classes and Bookings were Bookings,

@@ -206,7 +206,9 @@ describe("the generic writes are for tools only", () => {
       // Stage 152 (ADR 2122): what the caller holds that could pay, for a pack's booking tool.
       "allowance.options",
       // Stage 149 (ADR 2090): a circle, posts people make for each other: whether the caller takes
-      // part, and how many replies a post has, for a pack's tool.
+      // part, how a group's chats stand (ADR 2190), and how many replies a post has, for a pack's
+      // tool.
+      "circle.chats",
       "circle.replies",
       "circle.standing",
       // Stage 143 (ADR 2031): the calling pack's own settings.
