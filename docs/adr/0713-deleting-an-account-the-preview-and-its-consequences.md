@@ -91,3 +91,12 @@ of the period already paid for, and refunds nothing: what cancelling does today.
 ## Amended 2026-12-25 (stage 155, [ADR 2154](2154-what-the-business-owes-in-credit.md))
 The preview says how much credit goes when the account is deleted, and the amount is part of what
 the customer agreed to: if it changes before they confirm, they are shown the preview again.
+
+## Amended 2026-12-26 (a refusal in the answer)
+The payments gatekeeper answers a refusal in its result and does not throw, so a refused end was
+taken for one that was asked. The answer is now read. The account is deleted only when every
+subscription's end was sent: a refusal, an end waiting for approval or no clear answer stops it,
+and the account stays as it was. `subscription.cancel` and `subscription.resume` say the same of
+themselves: a refusal is an error, and `asked` says sent, pending or unknown, as plan changes do.
+A refused end is checked against the provider's own read first: one of a subscription that has
+already ended there counts as sent. A call this host's policy denied was never sent, and says so.

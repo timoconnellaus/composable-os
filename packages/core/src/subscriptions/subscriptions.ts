@@ -41,7 +41,8 @@ import { letPast } from "../records/anyway.ts";
 import { callerOf } from "../records/transitions.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { enforceWhoPurchase, WHO_RULES } from "../who-can/enforce.ts";
-import { coolingOffDaysNow, coolOffOpen } from "./cooling-off.ts";
+import { callOutcomeOf, POLICY_DENIED } from "./changes.ts";
+import { coolingOffDaysNow, coolOffOpen, endedAtProvider } from "./cooling-off.ts";
 import {
   dealTerms,
   freeByOffer,
@@ -590,6 +591,43 @@ async function refuseWhileCoolingOff(ctx: HandlerContext, row: SubscriptionRow):
   }
 }
 
+/** What came of asking: sent, waiting for approval, or no clear answer (it may have been sent). */
+export type Asked = "sent" | "pending" | "unknown";
+
+/**
+ * Asks the provider to end `row` or keep it going, and says what came of it. The gatekeeper
+ * answers a refusal in its result and does not throw, so it is read here and thrown: a caller
+ * never takes a refused cancel for one that was asked. A cancel refused because the subscription
+ * has already ended there (its event late or lost) is one that was done, so the provider is read.
+ */
+async function askToEndOrKeep(
+  ctx: HandlerContext,
+  row: SubscriptionRow,
+  method: "cancelSubscription" | "resumeSubscription",
+  request: Record<string, unknown>,
+): Promise<Asked> {
+  const { outcome, error, denied } = callOutcomeOf(
+    await callSubscriptionGatekeeper(ctx.integrations, await targetFor(ctx, row), method, {
+      subscriptionId: row.id,
+      subscriptionRef: row.provider_ref,
+      ...request,
+    }),
+  );
+  if (outcome !== "refused") return outcome;
+  if (denied) {
+    throw new ConflictError(POLICY_DENIED, { subscription: row.id, rule: "policy_denied" });
+  }
+  const ended = method === "cancelSubscription" ? await endedAtProvider(ctx, row) : false;
+  if (ended) return "sent";
+  // Unread (null): it may have ended, so it is not said that nothing changed.
+  const refused = `The payment provider refused it${ended === false ? ", so nothing changed" : ""}`;
+  // The provider's own words are for staff.
+  throw new ConflictError(ctx.principal.kind === "staff" ? `${refused}: ${error}` : refused, {
+    subscription: row.id,
+    rule: "provider_refused",
+  });
+}
+
 /**
  * Asks the provider to end `row` when its paid period ends. The host's own call: the gatekeeper's
  * cancel action is applied at once. The record shows it once the provider's event arrives.
@@ -598,7 +636,7 @@ export async function cancelAtPeriodEnd(
   ctx: HandlerContext,
   row: SubscriptionRow,
   reason: string,
-): Promise<void> {
+): Promise<Asked> {
   await refuseWhileCoolingOff(ctx, row);
   if (!RUNNING.has(row.state)) {
     throw new ConflictError(`A subscription that is ${row.state} cannot be cancelled`, {
@@ -614,17 +652,7 @@ export async function cancelAtPeriodEnd(
       { subscription: row.id, cancelAt: row.cancel_at },
     );
   }
-  await callSubscriptionGatekeeper(
-    ctx.integrations,
-    await targetFor(ctx, row),
-    "cancelSubscription",
-    {
-      subscriptionId: row.id,
-      subscriptionRef: row.provider_ref,
-      when: "period_end",
-      reason,
-    },
-  );
+  return askToEndOrKeep(ctx, row, "cancelSubscription", { when: "period_end", reason });
 }
 
 /** States a subscription can be ended from at once: every one but the final two. */
@@ -645,7 +673,7 @@ export async function cancelNow(
   ctx: HandlerContext,
   row: SubscriptionRow,
   reason: string,
-): Promise<void> {
+): Promise<Asked> {
   await refuseWhileCoolingOff(ctx, row);
   if (ctx.principal.kind !== "staff") {
     throw new ValidationError("Only staff end a subscription at once; yours ends with its period", {
@@ -658,25 +686,19 @@ export async function cancelNow(
       state: row.state,
     });
   }
-  await callSubscriptionGatekeeper(
-    ctx.integrations,
-    await targetFor(ctx, row),
-    "cancelSubscription",
-    { subscriptionId: row.id, subscriptionRef: row.provider_ref, when: "now", reason },
-  );
+  return askToEndOrKeep(ctx, row, "cancelSubscription", { when: "now", reason });
 }
 
 /**
  * Asks the provider to keep `row` going: undoes its end at the period's end, before it comes.
  * `mayBeEnding`: the host asked for that end and the provider's event may still be on its way, so
  * one that doesn't read as ending yet is asked for too (asking for one that isn't changes nothing).
- * Gives whether the gatekeeper sent it: false when it was refused or its answer was not clear.
  */
 export async function resumeSubscription(
   ctx: HandlerContext,
   row: SubscriptionRow,
   options: { mayBeEnding?: boolean } = {},
-): Promise<boolean> {
+): Promise<Asked> {
   refuseWithoutBoth(row);
   // An end date set at the provider another way (its dashboard) is not undone by setting
   // cancel_at_period_end back, which is all resume asks (Stripe's documented way to stop a
@@ -700,16 +722,7 @@ export async function resumeSubscription(
       subscription: row.id,
     });
   }
-  const result = await callSubscriptionGatekeeper(
-    ctx.integrations,
-    await targetFor(ctx, row),
-    "resumeSubscription",
-    {
-      subscriptionId: row.id,
-      subscriptionRef: row.provider_ref,
-    },
-  );
-  return result.applied.length > 0;
+  return askToEndOrKeep(ctx, row, "resumeSubscription", {});
 }
 
 /**

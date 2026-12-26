@@ -946,7 +946,7 @@ async function recordAsk(
 }
 
 /** Whether the provider reads the subscription as ended now (an observation); null if unread. */
-async function endedAtProvider(
+export async function endedAtProvider(
   ctx: Pick<HandlerContext, "db" | "integrations">,
   row: SubscriptionRow,
 ): Promise<boolean | null> {

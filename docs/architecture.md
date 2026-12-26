@@ -276,7 +276,8 @@ client's id.
   for a read), for a write the client's advisory lock (keyed on the schema's name), the schema path
   (transaction-local, never left on a connection), then the statements. Postgres runs the group as
   one transaction: a failure anywhere rolls it all back. Every write, batched or single, holds the
-  lock; interactive transactions are refused. Booleans, `timestamptz`, `date`, `time` and `jsonb`
+  lock; interactive transactions are refused, but for the host's own short open unit
+  ([ADR 2601](adr/2601-several-saves-as-one-unit.md), `packages/db/src/open-unit.ts`). Booleans, `timestamptz`, `date`, `time` and `jsonb`
   are Postgres's own types; instants and dates come back as the strings the wire carries, never
   JavaScript `Date`; money is whole minor units in `bigint`; every `text` column is `COLLATE "C"`.
 - **Errors** are read once into a normal form (`@composable-os/db/errors`: `rule` with the code a
@@ -580,6 +581,14 @@ approvals, audit, run history, the time limit and quarantine are the same. Every
 the sandbox as below: runtime extensions, an organisation's own, an ejected or edited pack, one on
 an earlier release's version, drafts, Code Mode, saved producers, and every build and type check.
 Taking the name out puts the pack back.
+
+A pack there may save several things as one unit
+([ADR 2601](adr/2601-several-saves-as-one-unit.md)): `ctx.together` opens one transaction
+(`openUnit`, `packages/db/src/open-unit.ts`) holding the client's lock, and every operation called in
+it goes through the pipeline on that handle, with its own checks and audit row. All of it is kept, or
+none. `RunHost.together` holds it to 20 calls and 5 seconds, and `unit-operations.ts` in core lists
+what may be called in one. The sandbox refuses it, and so does a customer's call. No pack uses it
+yet.
 
 **The sandbox's security statement** ([ADR 1315](adr/1315-pack-and-extension-code-in-lambda-as-built.md),
 stage 69):
@@ -4506,7 +4515,7 @@ event counted once (`core_accounting_item`). Summaries, matching a contact the b
 hold, paid in the books and the screens are later steps.
 
 Two reasons this is the centre of the design. Extension tools cannot run several writes as one
-transaction, so anything that must be atomic (take the last place and create the order) has to be
+transaction (but for a proved pack's `ctx.together`, ADR 2601, whose lock is the host's), so anything that must be atomic (take the last place and create the order) has to be
 the host's. And a rule in the host holds for a person, an MCP client, an import and a client app
 alike, and can be simulated for approval.
 

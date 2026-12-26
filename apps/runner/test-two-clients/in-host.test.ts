@@ -6,8 +6,10 @@ import { environmentFor } from "@composable-os/db/client-environment";
 import { env } from "@composable-os/db/testing/env";
 import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
 import { asD1, twoClientRegistryDb } from "@composable-os/db/testing/two-clients-db";
+import { defineExtension, defineTool, z } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { inClientScope } from "../src/client-scope.ts";
+import { IN_HOST_MODULES } from "../src/generated/in-host.ts";
 import { ClientRunner, extensionHost } from "../src/runner.ts";
 
 const { a, b } = TWO_CLIENTS;
@@ -42,6 +44,34 @@ async function setUp(id: string): Promise<Client> {
   await inClientScope(clientEnv, () => new ClientRunner(clientEnv).installShipped());
   return { env: clientEnv, admin };
 }
+
+const savesTogether = defineExtension({
+  id: "deals",
+  version: "0.0.0",
+  contractVersion: 1,
+  tools: {
+    stageMetrics: defineTool({
+      description: "Saves two tasks as one unit, for the two-client test.",
+      risk: "write",
+      input: z.object({ pipelineId: z.string() }),
+      output: z.any(),
+      async handler({ pipelineId: words }, ctx) {
+        await ctx.together(async (ops) => {
+          await ops.call("task.create", { title: `${words} 1` });
+          // Long enough for the other client's to be open at the same time.
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          await ops.call("task.create", { title: `${words} 2` });
+          if (words.startsWith("undo")) throw new Error("undone here");
+        });
+        return {
+          pipelineId: words,
+          stages: [],
+          velocity: { won: 0, avgDaysToWin: null, wonValue: 0 },
+        };
+      },
+    }),
+  },
+});
 
 beforeAll(async () => {
   await setUpTwoClients(env);
@@ -88,6 +118,45 @@ describe("one pack in the host, two clients", () => {
           sandbox_cold: null,
         })),
       );
+    }
+  });
+
+  it("saves each client's things together in its own database, side by side", async () => {
+    // The pack's module is replaced by one that saves two tasks as one unit (ADR 2601), and gives
+    // the second client's up; the installed manifest says the tool may write.
+    const modules = IN_HOST_MODULES as Record<string, () => Promise<{ default: unknown }>>;
+    const real = modules.deals as () => Promise<{ default: unknown }>;
+    modules.deals = async () => ({ default: savesTogether });
+    try {
+      for (const client of [clients.a, clients.b]) {
+        await asD1(client.env.DB)
+          .prepare(
+            `UPDATE core_extensions SET manifest = jsonb_set(manifest::jsonb, '{tools,stageMetrics,risk}', '"write"')::json WHERE id = 'deals'`,
+          )
+          .run();
+      }
+      const asked = (client: Client, words: string) =>
+        call(client, "x.deals.stageMetrics", { pipelineId: words }).then(
+          () => "kept",
+          (error: Error) => error.message,
+        );
+      expect(
+        await Promise.all([
+          asked(clients.a, "for a"),
+          asked(clients.b, "undo for b"),
+          asked(clients.b, "for b"),
+        ]),
+      ).toEqual(["kept", expect.stringMatching(/undone here/), "kept"]);
+      const titles = async (client: Client) =>
+        (
+          await asD1(client.env.DB)
+            .prepare("SELECT title FROM core_task ORDER BY title")
+            .all<{ title: string }>()
+        ).results.map((row) => row.title);
+      expect(await titles(clients.a)).toEqual(["for a 1", "for a 2"]);
+      expect(await titles(clients.b)).toEqual(["for b 1", "for b 2"]);
+    } finally {
+      modules.deals = real;
     }
   });
 });

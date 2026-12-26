@@ -550,6 +550,11 @@ export const subscriptionList = defineOperation({
 
 const changeOutput = z.object({
   id: z.string(),
+  asked: z
+    .enum(["sent", "pending", "unknown"])
+    .describe(
+      "Whether the payment provider was asked: sent, waiting for approval, or no clear answer (it may have been sent). A refusal is an error and changes nothing",
+    ),
   requested: z
     .literal(true)
     .describe("Asked of the provider; the subscription shows it once the provider confirms"),
@@ -585,9 +590,10 @@ export const subscriptionCancel = defineOperation({
   async handler(input, ctx) {
     const row = await subscriptionForChange(ctx, input.id);
     // A cooling off under way is refused by both (ADR 0647, subscriptions/subscriptions.ts).
-    if (input.now) await cancelNow(ctx, row, input.reason);
-    else await cancelAtPeriodEnd(ctx, row, input.reason);
-    return { id: row.id, requested: true as const };
+    const asked = input.now
+      ? await cancelNow(ctx, row, input.reason)
+      : await cancelAtPeriodEnd(ctx, row, input.reason);
+    return { id: row.id, asked, requested: true as const };
   },
 });
 
@@ -614,9 +620,9 @@ export const subscriptionResume = defineOperation({
     const row = await subscriptionForChange(ctx, input.id);
     // Set to end for a birthday too old for the plan (ADR 2233): staff keep it, others choose.
     const keep = await resumeTooOld(ctx, row);
-    const sent = await resumeSubscription(ctx, row);
-    await keep?.(sent);
-    return { id: row.id, requested: true as const };
+    const asked = await resumeSubscription(ctx, row);
+    await keep?.(asked === "sent");
+    return { id: row.id, asked, requested: true as const };
   },
 });
 
