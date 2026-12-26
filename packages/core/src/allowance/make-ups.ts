@@ -31,6 +31,7 @@ import {
   spenderOf,
   type Values,
 } from "./records.ts";
+import { lastMoment } from "./starts.ts";
 
 /** Why none is given. `back`: the class goes back to what paid, which lasts longer. */
 export type NoMakeUp = "off" | "too_late" | "most" | "back" | "nothing";
@@ -67,10 +68,10 @@ async function termOf(ctx: HandlerContext, spec: Spec, date: string) {
   return { from: String(values[spec.terms.from]), until: String(values[spec.terms.until]) };
 }
 
-/** The midnight after a local date. */
-const after = (date: string, zone: string): string => {
+/** The last moment of a local date. */
+const endOf = (date: string, zone: string): string => {
   const [year, month, day] = date.split("-").map(Number) as [number, number, number];
-  return new Date(localDateStart(addLocalDays({ year, month, day }, 1), zone)).toISOString();
+  return lastMoment(localDateStart(addLocalDays({ year, month, day }, 1), zone));
 };
 
 /** When a make-up for something at `at` is over; null: never. */
@@ -82,13 +83,13 @@ async function overAt(
   zone: string,
 ): Promise<string | null> {
   if (useBy.by === "never") return null;
-  if (useBy.by === "days") return localDay(at, zone, (useBy.days ?? 30) + 1).from;
+  if (useBy.by === "days") return lastMoment(localDay(at, zone, (useBy.days ?? 30) + 1).from);
   const local = localParts(at, zone);
   // Between terms, or with none set, the end of next month: never less than they were told of.
   const term = useBy.by === "term" ? await termOf(ctx, spec, local.date) : null;
-  if (term) return after(term.until, zone);
+  if (term) return endOf(term.until, zone);
   const start = { year: local.year, month: local.month + 2, day: 1 };
-  return new Date(localDateStart(start, zone)).toISOString();
+  return lastMoment(localDateStart(start, zone));
 }
 
 /** From when the Person's make-ups count towards the most; null: those they hold and can use. */

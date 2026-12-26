@@ -1,7 +1,9 @@
 // When a holder's days begin (stage 182, ADR 2420). A pass may start the day it is bought, at the
 // first booking, at the first visit, or when staff say. Until it has, its `from` is empty and its
 // `until` is the last moment it can start; starting it writes both, as whole local days: the first
-// one counts, and it ends at the midnight after the last, whatever the clocks do between.
+// one counts, and it ends with the last one, whatever the clocks do between. An end is kept as a
+// day's last moment, never the midnight after it, so every list and email that says a date says that
+// day.
 import type { AllowanceDefinition } from "../fields/types.ts";
 import { localDay } from "../time/local.ts";
 import type { AllowanceRefusalReason } from "./reasons.ts";
@@ -29,9 +31,13 @@ export function waitingOf(
   return Number.isFinite(days) && days > 0 ? { mode, days } : null;
 }
 
-/** `days` whole local days in a row from the one `at` falls on: its midnight to the last one's. */
+/** The last moment before a midnight: how the end of a day is kept. */
+export const lastMoment = (midnight: string | number): string =>
+  new Date(new Date(midnight).getTime() - 1).toISOString();
+
+/** `days` whole local days in a row from the one `at` falls on, first moment to last. */
 export function daysFrom(at: string, days: number, zone: string): { from: string; until: string } {
-  return { from: localDay(at, zone).from, until: localDay(at, zone, days).from };
+  return { from: localDay(at, zone).from, until: lastMoment(localDay(at, zone, days).from) };
 }
 
 /** Why something at `at` cannot be paid by a holder still waiting to start, or null. */

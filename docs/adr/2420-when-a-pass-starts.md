@@ -17,8 +17,8 @@ passes for one to 30 days in a row with the first day picked.
    (months) and `firstDay` (how many days ahead the buyer may pick).
 2. **Until it starts, `from` is empty** and `until` is the last moment it can start, or empty. There is
    no second pair of dates and no new state: starting it writes both.
-3. **Days are whole local days.** The first one counts, whatever the time, and it ends at the midnight
-   after the last, across a change of clocks. A thing on sale with nothing set for `starts` keeps
+3. **Days are whole local days.** The first one counts, whatever the time, and it ends at the last moment
+   of the last (11:59 pm), across a change of clocks. A thing on sale with nothing set for `starts` keeps
    today's rule, to the same time of day, so a business already running sees no change.
 4. **At the first booking** the day of the booking is day one. **At the first visit** it is the day of
    the class someone is marked as having come to (the spender's `came` states), or the day a door or

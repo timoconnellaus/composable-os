@@ -15,6 +15,7 @@
 // again, so the declaration's checks (packages/sdk/src/sellable.ts) keep a grant from failing.
 
 import { moveOrigins } from "@composable-os/sdk";
+import { lastMoment } from "../allowance/starts.ts";
 import { NotFoundError, ValidationError } from "../errors.ts";
 import { FIELD_TYPE_REGISTRY, formulaFromStorage } from "../fields/field-types.ts";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -162,7 +163,7 @@ export async function validFrom(
       return {
         ...(valid.from ? { [valid.from]: null } : {}),
         ...(valid.until
-          ? { [valid.until]: last ? (date(valid.until) ? last.date : last.to) : null }
+          ? { [valid.until]: last ? (date(valid.until) ? last.date : lastMoment(last.to)) : null }
           : {}),
       };
     }
@@ -174,7 +175,9 @@ export async function validFrom(
       ...(valid.from
         ? { [valid.from]: date(valid.from) ? first : new Date(start).toISOString() }
         : {}),
-      ...(valid.until && end ? { [valid.until]: date(valid.until) ? end.date : end.to } : {}),
+      ...(valid.until && end
+        ? { [valid.until]: date(valid.until) ? end.date : lastMoment(end.to) }
+        : {}),
     };
   }
 }

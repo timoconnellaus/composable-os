@@ -444,9 +444,9 @@ describe("when a pass's days start (ADR 2420)", () => {
       expect(await get(PASS, id)).toMatchObject({ from: null });
       await move(visit, "attended", time);
       const started = await get(PASS, id);
-      // Midnight in Sydney at both ends: +10 before the change, +11 after it.
+      // The whole of both days in Sydney: +10 before the change, +11 after it.
       expect(iso(started.from)).toBe("2026-09-19T14:00:00.000Z");
-      expect(iso(started.until)).toBe("2026-10-19T13:00:00.000Z");
+      expect(iso(started.until)).toBe("2026-10-19T12:59:59.999Z");
       // The last minute of the last day is paid for, the next day's first is not.
       await book(who, "2026-10-19T12:59:00.000Z", {}, time);
       expect(await refused(book(who, "2026-10-19T13:00:00.000Z", {}, time))).toMatchObject({
@@ -482,7 +482,7 @@ describe("when a pass's days start (ADR 2420)", () => {
     const started = await get(PASS, id);
     expect([iso(started.from), iso(started.until)]).toEqual([
       "2026-09-04T14:00:00.000Z",
-      "2026-09-18T14:00:00.000Z",
+      "2026-09-18T13:59:59.999Z",
     ]);
   });
 
@@ -531,7 +531,7 @@ describe("when a pass's days start (ADR 2420)", () => {
     const started = await get(PASS, id);
     expect([iso(started.from), iso(started.until)]).toEqual([
       "2026-09-04T14:00:00.000Z",
-      "2026-09-05T14:00:00.000Z",
+      "2026-09-05T13:59:59.999Z",
     ]);
     const second = await pass(who, { starts: "visit", days: 7 });
     await invoke("test.door", { personId: who }, at(now));
@@ -580,7 +580,7 @@ describe("make-ups (ADR 2422)", () => {
     const early = await book(who, hours(5), {}, NOW);
     expect(
       await invoke("allowance.makeUp", { object: VISIT, id: early, to: "cancelled" }, at(NOW)),
-    ).toMatchObject({ gives: true, id: null, until: "2026-10-31T13:00:00.000Z" });
+    ).toMatchObject({ gives: true, id: null, until: "2026-10-31T12:59:59.999Z" });
     await move(early, "cancelled", NOW);
     const [id] = await makeUpsOf(who);
     expect(await get(MAKEUP, id as string)).toMatchObject({
@@ -650,8 +650,8 @@ describe("make-ups (ADR 2422)", () => {
   it("use by: after so many days, the term's last day, never; and next month between terms", async () => {
     await create(TERM, { name: "Term 3", from: "2026-07-20", until: "2026-09-25" });
     const wanted: [Row, string | null][] = [
-      [{ useBy: "days", useByDays: 14 }, "2026-09-24T14:00:00.000Z"],
-      [{ useBy: "term" }, "2026-09-25T14:00:00.000Z"],
+      [{ useBy: "days", useByDays: 14 }, "2026-09-24T13:59:59.999Z"],
+      [{ useBy: "term" }, "2026-09-25T13:59:59.999Z"],
       [{ useBy: "never" }, null],
     ];
     for (const [setting, until] of wanted) {
@@ -669,7 +669,7 @@ describe("make-ups (ADR 2422)", () => {
     const between = "2026-09-28T00:00:00.000Z";
     await move(await book(who, hours(5, between), {}, between), "cancelled", between);
     const [id] = await makeUpsOf(who);
-    expect(iso((await get(MAKEUP, id as string)).until)).toBe("2026-10-31T13:00:00.000Z");
+    expect(iso((await get(MAKEUP, id as string)).until)).toBe("2026-10-31T12:59:59.999Z");
   });
 
   it("pays for the same class type, for the same person, in time, once", async () => {
@@ -764,7 +764,7 @@ describe("a pass that is bought (grants.valid, ADR 2420)", () => {
     const buyer = await createBuyer(admin, "days");
     const picked = await buy(buyer, type, { firstDay: dayIn(10) });
     expect(local(iso(picked.from))).toBe(`${dayIn(10)} 00:00`);
-    expect(local(iso(picked.until))).toBe(`${dayIn(13)} 00:00`);
+    expect(local(iso(picked.until))).toBe(`${dayIn(12)} 23:59`);
     const today = await buy(buyer, type);
     expect(local(iso(today.from))).toBe(`${dayIn(0)} 00:00`);
     for (const firstDay of [dayIn(-1), dayIn(31)]) {
@@ -783,7 +783,7 @@ describe("a pass that is bought (grants.valid, ADR 2420)", () => {
     });
     const waiting = await buy(buyer, waits);
     expect(waiting.from).toBeNull();
-    expect(local(iso(waiting.until)).slice(11)).toBe("00:00");
+    expect(local(iso(waiting.until)).slice(11)).toBe("23:59");
     const months = Date.parse(iso(waiting.until)) - Date.now();
     expect(months).toBeGreaterThan(180 * 86_400_000);
     expect(months).toBeLessThan(186 * 86_400_000);
