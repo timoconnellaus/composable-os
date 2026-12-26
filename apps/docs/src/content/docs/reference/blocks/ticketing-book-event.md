@@ -6,7 +6,7 @@ editUrl: false
 
 Booking an event by name on a site (stage 183): the ticket, who's coming with what each pays, what they'd like to pay and a gift where the event asks, what giving a place up gives back, and one press. The same choices as the phone app's page (`useEventChoice`). Drawn in .kim/mockups/gym/events/ (book-on-the-website). What must be agreed to first, a parent's signature and a date of birth are the host's answers when it is pressed: each is asked for in place and the press is tried again. Free places are had at once (ADR 2431), so nobody is sent to a payment page for nothing. What it costs, the limits and who may have a place are the host's; for a page that sells several kinds of ticket by number, use ticketing-checkout.
 
-<img class="cos-screen" src="/screens/ticketing-book-event.png" alt="ticketing-book-event, drawn with dummy data" width="640" height="625" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/ticketing-book-event.png" alt="ticketing-book-event, drawn with dummy data" width="640" height="697" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 

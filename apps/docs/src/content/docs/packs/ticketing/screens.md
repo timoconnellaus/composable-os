@@ -22,7 +22,7 @@ Each drawn with dummy data.
 
 Web. Booking an event by name on a site (stage 183): the ticket, who's coming with what each pays, what they'd like to pay and a gift where the event asks, what giving a place up gives back, and one press. [The block](/reference/blocks/ticketing-book-event/).
 
-<img class="cos-screen" src="/screens/ticketing-book-event.png" alt="ticketing-book-event, drawn with dummy data" width="640" height="625" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/ticketing-book-event.png" alt="ticketing-book-event, drawn with dummy data" width="640" height="697" loading="lazy" decoding="async" />
 
 ### ticketing-checkout
 

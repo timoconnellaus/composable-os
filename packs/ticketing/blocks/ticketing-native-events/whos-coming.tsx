@@ -84,12 +84,22 @@ export function WhosComing({
             // biome-ignore lint/suspicious/noArrayIndexKey: a guest is the place in the list they were added at.
             <View key={i} style={styles.guest}>
               <Field
-                label={t("event.guestName", { n: i + 1 })}
+                label={t("event.guestFirstName", { n: i + 1 })}
                 need="required"
                 missing={t("event.nameGuests")}
-                error={choice.said && !guest.name.trim() ? t("event.nameGuests") : null}
-                value={guest.name}
-                onChangeText={(name) => choice.setGuest(i, { name })}
+                error={choice.said && !guest.firstName.trim() ? t("event.nameGuests") : null}
+                value={guest.firstName}
+                onChangeText={(firstName) => choice.setGuest(i, { firstName })}
+                autoCapitalize="words"
+                autoComplete="off"
+              />
+              <Field
+                label={t("event.guestLastName", { n: i + 1 })}
+                need="required"
+                missing={t("event.nameGuests")}
+                error={choice.said && !guest.lastName.trim() ? t("event.nameGuests") : null}
+                value={guest.lastName}
+                onChangeText={(lastName) => choice.setGuest(i, { lastName })}
                 autoCapitalize="words"
                 autoComplete="off"
               />

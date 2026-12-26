@@ -66,19 +66,32 @@ export function WhoIsBooked({
             <div
               // biome-ignore lint/suspicious/noArrayIndexKey: a guest is the place in the list they were added at.
               key={i}
-              className="grid gap-3 rounded-md border p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+              className="grid gap-3 rounded-md border p-3 sm:grid-cols-2 sm:items-end"
             >
               <Field need="required" missing={t("event.nameGuests")} className="gap-1">
-                <FieldLabel htmlFor={`${id}-name-${i}`}>
-                  {t("event.guestName", { n: i + 1 })}
+                <FieldLabel htmlFor={`${id}-first-${i}`}>
+                  {t("event.guestFirstName", { n: i + 1 })}
                 </FieldLabel>
                 <Input
-                  id={`${id}-name-${i}`}
+                  id={`${id}-first-${i}`}
                   className="max-md:h-11"
-                  maxLength={80}
+                  maxLength={40}
                   autoComplete="off"
-                  value={guest.name}
-                  onChange={(e) => choice.setGuest(i, { name: e.target.value })}
+                  value={guest.firstName}
+                  onChange={(e) => choice.setGuest(i, { firstName: e.target.value })}
+                />
+              </Field>
+              <Field need="required" missing={t("event.nameGuests")} className="gap-1">
+                <FieldLabel htmlFor={`${id}-last-${i}`}>
+                  {t("event.guestLastName", { n: i + 1 })}
+                </FieldLabel>
+                <Input
+                  id={`${id}-last-${i}`}
+                  className="max-md:h-11"
+                  maxLength={40}
+                  autoComplete="off"
+                  value={guest.lastName}
+                  onChange={(e) => choice.setGuest(i, { lastName: e.target.value })}
                 />
               </Field>
               <Field need="optional" className="gap-1">

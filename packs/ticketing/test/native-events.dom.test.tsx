@@ -108,9 +108,10 @@ describe("booking an event", () => {
     await at.press("Increase Leo");
     await at.press("Increase A guest");
     await at.press("Book 3 · $15");
-    says("Add each guest's name.");
+    says("Add each guest's first and last name.");
     expect(started).toHaveLength(0);
-    await at.type("Guest 1's name", "Sam Reddy");
+    await at.type("Guest 1's first name", "Sam");
+    await at.type("Guest 1's last name", "Reddy");
     await at.press("Book 3 · $15");
     expect(started[0]?.lines[0]?.people).toEqual([
       {},

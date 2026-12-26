@@ -145,7 +145,8 @@ test("a member books an event for themselves and a guest, who signs by their own
     )}`;
     await site.goto(url);
     await site.getByRole("button", { name: "Add a guest" }).click();
-    await site.getByLabel("Guest 1's name").fill("Sam Example");
+    await site.getByLabel("Guest 1's first name").fill("Sam");
+    await site.getByLabel("Guest 1's last name").fill("Example");
     await site.getByRole("button", { name: "Book 2" }).click();
     // The member signs their own, in place; the guest's is the guest's.
     const form = site.getByRole("form", { name: /Event waiver/ });

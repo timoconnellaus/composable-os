@@ -22,7 +22,8 @@ export const WORDS: Record<string, string> = {
   "event.goodToKnow": "Good to know",
   "event.guestEmail": "Guest {n}'s email",
   "event.guestEmailExtra": "Add their email",
-  "event.guestName": "Guest {n}'s name",
+  "event.guestFirstName": "Guest {n}'s first name",
+  "event.guestLastName": "Guest {n}'s last name",
   "event.guestNote":
     "Each guest gets their own link to read and sign. With an email we send it. Without one, you send it.",
   "event.guests": "A guest",
@@ -33,7 +34,7 @@ export const WORDS: Record<string, string> = {
   "event.message": "Message us",
   "event.moreThan": "For more than {count}, message us.",
   "event.moreThanGuests": "You can bring up to {count}. For more, message us.",
-  "event.nameGuests": "Add each guest's name.",
+  "event.nameGuests": "Add each guest's first and last name.",
   "event.nobody": "Choose who's coming.",
   "event.noGuests": "This one is for {term:customers} and their children.",
   "event.opens": "You can book from {when}.",

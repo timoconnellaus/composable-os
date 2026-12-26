@@ -19,7 +19,10 @@ export const click = ["Leo", "Ava", "A guest"].map((who) => ({
   role: "button",
   name: `Increase ${who}`,
 }));
-export const fill = [["Guest 1's name", "Sam Reddy"]];
+export const fill = [
+  ["Guest 1's first name", "Sam"],
+  ["Guest 1's last name", "Reddy"],
+];
 
 export default function Preview() {
   return (

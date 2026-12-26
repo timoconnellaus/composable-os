@@ -1070,62 +1070,62 @@
   "ticketing-book-event": {
     "skin": "web",
     "width": 640,
-    "height": 625,
-    "fingerprint": "3bd521e8cf9f5d76"
+    "height": 697,
+    "fingerprint": "c4584c16bc118ac9"
   },
   "ticketing-checkout": {
     "skin": "web",
     "width": 560,
     "height": 613,
-    "fingerprint": "dad9fc02305763e2"
+    "fingerprint": "7dea16ca3e4d5ecd"
   },
   "ticketing-events": {
     "skin": "web",
     "width": 720,
     "height": 930,
-    "fingerprint": "7d030478f6ed4f0f"
+    "fingerprint": "803b3db1b705b405"
   },
   "ticketing-my-tickets": {
     "skin": "web",
     "width": 640,
     "height": 580,
-    "fingerprint": "489aaeacdf43dec5"
+    "fingerprint": "2c90a69b5c5ce7a4"
   },
   "ticketing-native-events": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "10432914b2d47c19"
+    "fingerprint": "97767d77e3c7a35a"
   },
   "ticketing-native-my-tickets": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "aef60a146d840a4e"
+    "fingerprint": "c8fb6cf2e756cda0"
   },
   "ticketing-native-scanner": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "f751fd3cabf8b591"
+    "fingerprint": "4efb38fe7a697df0"
   },
   "ticketing-native-ticket": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "89e9e9854793e9ff"
+    "fingerprint": "d198245cd89ee102"
   },
   "ticketing-order": {
     "skin": "web",
     "width": 640,
     "height": 240,
-    "fingerprint": "4ad054cb33c6c2ba"
+    "fingerprint": "04e1a39ae7d659d8"
   },
   "ticketing-who-is-coming": {
     "skin": "web",
     "width": 720,
     "height": 385,
-    "fingerprint": "62703878bee4794e"
+    "fingerprint": "e2fd8bc199c23e83"
   },
   "ui-address-field": {
     "skin": "web",

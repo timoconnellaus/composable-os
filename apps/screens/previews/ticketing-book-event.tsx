@@ -17,7 +17,10 @@ export const click = [
   { role: "checkbox", name: "Leo" },
   { role: "button", name: "Add a guest" },
 ];
-export const fill = [["Guest 1's name", "Sam Reddy"]];
+export const fill = [
+  ["Guest 1's first name", "Sam"],
+  ["Guest 1's last name", "Reddy"],
+];
 
 export default function Preview() {
   return (

@@ -10,6 +10,7 @@ import {
   formatClock,
   formatDay,
   formatMajor,
+  joinName,
   type OrderPlaceFor,
   plural,
   purchaseErrorWords,
@@ -344,7 +345,8 @@ const saidByHost = (error: unknown): string | null => {
 // --- What is chosen on the page -------------------------------------------------------------------
 
 export interface GuestDraft {
-  name: string;
+  firstName: string;
+  lastName: string;
   email: string;
 }
 
@@ -395,8 +397,8 @@ export function placesOf(choice: Choice): OrderPlaceFor[] {
   return [
     ...(choice.me ? [{}] : []),
     ...choice.children.map((personId) => ({ personId })),
-    ...choice.guests.map(({ name, email }) => ({
-      name: name.trim(),
+    ...choice.guests.map(({ firstName, lastName, email }) => ({
+      name: joinName(firstName, lastName),
       ...(email.trim() ? { email: email.trim() } : {}),
     })),
   ];
@@ -419,7 +421,8 @@ function missing(
   gift: number | null,
 ): string | null {
   if (!placesOf(choice).length) return t("event.nobody");
-  if (choice.guests.some((guest) => !guest.name.trim())) return t("event.nameGuests");
+  if (choice.guests.some((guest) => !guest.firstName.trim() || !guest.lastName.trim()))
+    return t("event.nameGuests");
   if (type.payWhat) {
     const least = minorOf(type.payWhat.least, type.currency) ?? 0;
     if (choice.amount.trim() && amount === null) return t("event.giftNotAmount");
@@ -528,7 +531,7 @@ export function useEventChoice(
     },
     setGuests: (n: number) => {
       if (n > choice.guests.length) {
-        add("guest", { guests: [...choice.guests, { name: "", email: "" }] });
+        add("guest", { guests: [...choice.guests, { firstName: "", lastName: "", email: "" }] });
       } else less({ guests: choice.guests.slice(0, n) });
     },
     removeGuest: (i: number) => less({ guests: choice.guests.filter((_, j) => j !== i) }),
