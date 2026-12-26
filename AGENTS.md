@@ -31,8 +31,7 @@ product skill (`product-gym`, `product-tradies`). A change to `products/<id>/` u
   with zod schemas, a model-facing description, a permission, a risk class and its audiences
   (`staff` by default; opening one to `customer` or `public` is a reviewed change, ADR 0402). UI,
   MCP and extension code call operations, never the database.
-- **Schema.** Core tables are `core_*`, changed only by migrations in `packages/db`, which never
-  touch `x_*` tables.
+- **Schema.** Core tables are `core_*`, changed only by migrations in `packages/db`.
 - **No ambient authority.** Dynamic workers run with `globalOutbound: null` and get only host
   modules; external access goes only through gatekeepers.
 - **Identity and policy are not AI-configurable.** Auth secrets are env-only; only a human admin
