@@ -110,21 +110,29 @@ export function pageWords(page: MySidePage, tab: PlaceTab): string {
   return page.tabs.length > 1 && page.tabs[0]?.key !== tab.key ? tab.label : page.label;
 }
 
-/** A page's name for its title, and in lower case the names it had before (`PageFrame`). */
+/**
+ * A page's name for its title, and in lower case the names it had before (`PageFrame`). A tab made
+ * of several addresses gives its name to the first and leaves the others theirs. Null where a list
+ * the menu opens on one view is open on another: the menu has no name for that.
+ */
 export function pageName(
   page: MySidePage,
   tab: PlaceTab,
+  at: SideLocation,
   olderWords: (path: string) => readonly string[],
-): { label: string; was: string[] } {
-  const was = [
-    tab.label,
-    ...tab.keywords,
-    ...tab.parts.flatMap((p) => [p.label, ...olderWords(splitRoute(p.route).path)]),
-    ...page.words,
-    page.label,
-  ];
-  return { label: pageWords(page, tab), was: [...new Set(was.map((w) => w.toLowerCase()))] };
+): { label: string; was: string[] } | null {
+  const here = tab.parts.filter((p) => splitRoute(p.route).path === clean(at.pathname));
+  const part = here.find((p) => [null, at.view ?? null].includes(splitRoute(p.route).view));
+  if (!part) return null;
+  const older = olderWords(splitRoute(part.route).path);
+  if (part !== tab.parts[0]) {
+    return { label: part.label, was: lower([part.label, ...older]) };
+  }
+  const was = [tab.label, ...tab.keywords, part.label, ...older, ...page.words, page.label];
+  return { label: pageWords(page, tab), was: lower(was) };
 }
+
+const lower = (words: readonly string[]) => [...new Set(words.map((w) => w.toLowerCase()))];
 
 /** Whether a location is a page of the menu, an area's or Settings', and not a record under one. */
 export function isPage(side: MySide, at: SideLocation): boolean {

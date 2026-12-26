@@ -458,9 +458,14 @@ function PageFrame({ where, children }: { where: SideWhere | null; children: Rea
   const words = settings?.label;
   const page = where?.kind === "area" && where.exact ? where.page : null;
   const tab = where?.kind === "area" ? where.tab : null;
+  const at = useRouterState({ select: (s) => s.location.href });
+  const name = useMemo(
+    () => (page && tab ? pageName(page, tab, locationOf(at), olderNames) : null),
+    [at, page, tab],
+  );
   const value = useMemo(
     () => ({
-      ...(page && tab ? { name: pageName(page, tab, olderNames) } : {}),
+      ...(name ? { name } : {}),
       ...(route && words
         ? {
             settings: (
@@ -487,7 +492,7 @@ function PageFrame({ where, children }: { where: SideWhere | null; children: Rea
           }
         : {}),
     }),
-    [href, label, page, route, tab, words],
+    [href, label, name, route, words],
   );
   return (
     <PageFrameContext.Provider value={value}>

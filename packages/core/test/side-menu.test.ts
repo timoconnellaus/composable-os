@@ -389,6 +389,14 @@ describe("what a side menu does not name", () => {
     expect(drawn(answer).Garden).toHaveLength(1);
   });
 
+  it("goes by its own name when it is the one thing of its area", async () => {
+    await use("fixture", "on");
+    const answer = await mine(await account(ROLES[1]));
+    const kilns = pagesOf(answer).filter((p) => routes([p]).includes("/x/studio.kiln"));
+    expect(kilns.map((p) => p.label)).toEqual(["Kilns"]);
+    expect(drawn(answer).Garden).toEqual(["Garden plots"]);
+  });
+
   it("reads nothing more than the menu did", async () => {
     const counted = async (side: string) => {
       await use("fixture", side);

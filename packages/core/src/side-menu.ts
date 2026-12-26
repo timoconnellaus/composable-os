@@ -273,12 +273,23 @@ function addExtras(
       continue;
     }
     const key = freeKey(place.key);
+    // One thing goes by its own name, not its place's.
+    const only = extra.length === 1 ? extra[0] : undefined;
     areas.push({
       key,
       label: place.label,
       icon: place.icon,
       line: false,
-      pages: [{ ...place, key: freeKey(`${key}Page`), group: null, tabs: extra, words: [] }],
+      pages: [
+        {
+          ...place,
+          key: freeKey(`${key}Page`),
+          label: only?.label ?? place.label,
+          group: null,
+          tabs: extra,
+          words: [],
+        },
+      ],
       settings: null,
       packs: [],
     });

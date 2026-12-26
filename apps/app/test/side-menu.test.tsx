@@ -274,16 +274,43 @@ describe("a page's title", () => {
         <PageHeader {...head} count={false} />
       </PageFrameContext>,
     );
+  const at = (tab: PlaceTab) => locationOf(tab.parts[0]?.route ?? "/");
   const h1 = (html: string) => html.match(/<h1[^>]*>(.*?)<\/h1>/)?.[1];
 
   it("is the page's name on its first tab, and another tab's own", () => {
     const [first, second] = timetable.tabs as [PlaceTab, PlaceTab];
-    expect(pageName(timetable, first, none).label).toBe("Timetable");
-    expect(pageName(timetable, second, none).label).toBe("Bookings");
+    expect(pageName(timetable, first, at(first), none)?.label).toBe("Timetable");
+    expect(pageName(timetable, second, at(second), none)?.label).toBe("Bookings");
+  });
+
+  it("is no name for a list opened on another view than the menu's", () => {
+    const toSend = page("toSend", "Orders to send", [["To send", "/x/shop.shipment?view=toPack"]]);
+    const label = (href: string) =>
+      pageName(toSend, toSend.tabs[0] as PlaceTab, locationOf(href), none)?.label;
+    expect(label("/x/shop.shipment?view=toPack")).toBe("Orders to send");
+    expect(label("/x/shop.shipment")).toBeUndefined();
+    expect(label("/x/shop.shipment?view=late")).toBeUndefined();
+    // A page of the whole list is that page on any view of it.
+    const [, bookings] = timetable.tabs as [PlaceTab, PlaceTab];
+    const mine = { ...at(bookings), view: "mine" };
+    expect(pageName(timetable, bookings, mine, none)?.label).toBe("Bookings");
+  });
+
+  it("leaves a tab's later address its own name", () => {
+    const [review] = page("review", "To review", [["Suggested", "/suggestions"]]).tabs;
+    const parts = [
+      ...(review?.parts ?? []),
+      { kind: "core" as const, ref: "duplicates", label: "Duplicates", route: "/duplicates" },
+    ];
+    const tab = { ...review, label: "To review", parts } as PlaceTab;
+    const whole = { ...page("review", "To review", []), tabs: [tab] };
+    expect(pageName(whole, tab, locationOf("/suggestions"), none)?.label).toBe("To review");
+    expect(pageName(whole, tab, locationOf("/duplicates"), none)?.label).toBe("Duplicates");
   });
 
   it("takes the place of a name the page had before, and of no other", () => {
-    const name = pageName(everyone, everyone.tabs[0] as PlaceTab, () => ["Contacts"]);
+    const tab = everyone.tabs[0] as PlaceTab;
+    const name = pageName(everyone, tab, at(tab), () => ["Contacts"]) ?? undefined;
     for (const old of ["People", "Memberships", "Contacts", "Everyone"]) {
       expect(h1(title(name, { title: old })), old).toBe("Everyone");
     }
@@ -291,7 +318,8 @@ describe("a page's title", () => {
   });
 
   it("stands over the days a page shows, which are still said", () => {
-    const name = pageName(timetable, timetable.tabs[0] as PlaceTab, none);
+    const tab = timetable.tabs[0] as PlaceTab;
+    const name = pageName(timetable, tab, at(tab), none) ?? undefined;
     const html = title(name, { title: "Week of 28 Dec", dated: true });
     expect(h1(html)).toBe("Timetable");
     expect(html).toContain("Week of 28 Dec");
