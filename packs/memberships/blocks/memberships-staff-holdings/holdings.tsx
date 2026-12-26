@@ -30,6 +30,14 @@ import {
   SelectValue,
 } from "../ui-select/select.tsx";
 
+/** What came of asking the payment provider: `sent`, or that it waits or had no clear answer. */
+function askedWords(asked: "sent" | "pending" | "unknown", sent: string): string {
+  if (asked === "pending") return "It waits for approval. Nothing changes until it is approved.";
+  if (asked === "unknown")
+    return "The payment provider's answer was lost. Ask again if nothing changes here.";
+  return sent;
+}
+
 /**
  * The staff screen as the product's admin shows it on a Person (stage 47): `PersonHoldings` with
  * the pass types staff may give read from the host (the staff client's record list), so the
@@ -106,12 +114,12 @@ export function PersonHoldings({
   if (held.error || !held.data)
     return <FieldError>We could not load their memberships.</FieldError>;
 
-  async function act(run: () => Promise<unknown>, done: string) {
+  async function act<T>(run: () => Promise<T>, done: string | ((out: T) => string)) {
     setProblem(null);
     setSaid(null);
     try {
-      await run();
-      setSaid(done);
+      const out = await run();
+      setSaid(typeof done === "string" ? done : done(out));
     } catch (e) {
       setProblem(e instanceof Error ? e.message : "That did not work");
     }
@@ -199,7 +207,13 @@ export function PersonHoldings({
                       (why) =>
                         void act(
                           () => unpause.mutateAsync({ id: s.id, reason: why }),
-                          "Asked to end the pause. It shows here once the payment provider confirms.",
+                          (out) =>
+                            askedWords(
+                              out.asked,
+                              s.state === "paused"
+                                ? "Asked to end the pause. It shows here once the payment provider confirms."
+                                : "Asked to withdraw the pause. It shows here once the payment provider confirms.",
+                            ),
                         ),
                     )
                   }
@@ -220,7 +234,11 @@ export function PersonHoldings({
                               until: new Date(`${until}T00:00:00`).toISOString(),
                               reason: why,
                             }),
-                          "Asked to pause it. It shows paused once the payment provider confirms.",
+                          (out) =>
+                            askedWords(
+                              out.asked,
+                              "Asked to pause it. It shows paused once the payment provider confirms.",
+                            ),
                         ),
                     );
                   }}

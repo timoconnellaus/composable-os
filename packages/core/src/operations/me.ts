@@ -450,7 +450,8 @@ const deletePreviewSchema = z.object({
           .enum(["period_end", "already", "cooling_off"])
           .describe(
             "period_end: it will be set to end then. already: it already ends by then. " +
-              "cooling_off: the cooling off you asked for ends it, with its refund",
+              "cooling_off: the cooling off you asked for ends it, with its refund (the payment " +
+              "provider has taken it)",
           ),
       }),
     )
@@ -512,7 +513,8 @@ export const meDeleteAccount = defineOperation({
     "the last 15 minutes (else sign_in_again, for the preview too). Without " +
     "`confirm` it changes nothing and says what will happen: each subscription you pay ends when " +
     "the period already paid for ends (nothing refunded, nothing more charged), or with a " +
-    "cooling off you asked for; one that cannot be ended that way (an end date set later, or " +
+    "cooling off you asked for (while the provider has not confirmed that one, preview and " +
+    "confirm are refused: cooling_off_unconfirmed); one that cannot be ended that way (an end date set later, or " +
     "waiting for payment, unpaid or paused) is left for staff and may charge until they end it. " +
     "Your unpaid orders are cancelled, and your bookings, tickets and other records stay for " +
     "staff to decide when they erase your data. With `confirm: true` and the preview's `expect` " +

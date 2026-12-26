@@ -100,3 +100,13 @@ and the account stays as it was. `subscription.cancel` and `subscription.resume`
 themselves: a refusal is an error, and `asked` says sent, pending or unknown, as plan changes do.
 A refused end is checked against the provider's own read first: one of a subscription that has
 already ended there counts as sent. A call this host's policy denied was never sent, and says so.
+
+## Amended 2026-12-26 (a cooling off not confirmed)
+A cooling off under way counts as ending its subscription only once the provider has taken it (its
+ask was sent, or the provider reads as ended). While it is refused, waiting for approval or without
+a clear answer it may lapse and the subscription go on, so the preview and the confirm are both
+refused (`cooling_off_unconfirmed`), before anything is asked of the provider. The account stays as
+it was. The member tries again once it is confirmed, or after it lapses, when the subscription is
+ended at its period's end as any other. One left for staff to end (paused,
+unpaid, an end date set later) waits as well. A running one already set to end by its period's end
+does not: it stops either way.
