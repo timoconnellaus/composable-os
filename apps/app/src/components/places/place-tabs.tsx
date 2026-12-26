@@ -8,9 +8,13 @@ import { PlaceTabs as PlaceTabsPart } from "@composable-os/ui/components/app-she
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { Link } from "@tanstack/react-router";
 import { type RecordScreens, screenPath, useRecordScreens } from "#/lib/my-screens";
-import { useWhere } from "#/lib/places";
+import { type Place, useWhere } from "#/lib/places";
 import { pointAt } from "#/lib/point";
+import type { MySidePage } from "#/lib/side";
 import { RouteLink } from "./route-link.tsx";
+
+/** One page of the side menu with views: buttons under its name in place of a strip (ADR 2700). */
+const hasViews = (place: Place) => (place as Partial<MySidePage>).views === true;
 
 /**
  * Whether the page has a tab strip: a tab's own page, in a place of more than one tab, or a
@@ -19,7 +23,9 @@ import { RouteLink } from "./route-link.tsx";
 export function usePlaceTabsShown(): boolean {
   const here = useWhere();
   const beside = useRecordScreens();
-  return beside !== null || Boolean(here?.exact && here.place.tabs.length >= 2);
+  return (
+    beside !== null || Boolean(here?.exact && here.place.tabs.length >= 2 && !hasViews(here.place))
+  );
 }
 
 /** The screens on the record that is open, each a link to it on this one. */
@@ -59,7 +65,7 @@ export function PlaceTabs() {
   const here = useWhere();
   const beside = useRecordScreens();
   if (beside) return <RecordTabs beside={beside} />;
-  if (!here || !here.exact || here.place.tabs.length < 2) return null;
+  if (!here?.exact || here.place.tabs.length < 2 || hasViews(here.place)) return null;
   return (
     // The strip is packages/ui's PlaceTabs; a place with more tabs than a phone is wide scrolls
     // sideways.

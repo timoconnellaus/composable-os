@@ -10,10 +10,11 @@
 
 import { jsonColumn } from "@composable-os/db";
 import { CORE_PAGES, type CorePageId, SIDE_CREATES, SIDE_MANAGER } from "@composable-os/products";
-import type { ExtensionManifest } from "@composable-os/sdk";
+import type { ExtensionManifest, ViewFilter } from "@composable-os/sdk";
 import { z } from "zod";
 import { aiOff } from "../ai/switch.ts";
 import { extensionLabel } from "../extensions/label.ts";
+import { filterSchema } from "../filter.ts";
 import { type AnyOperation, defineOperation } from "../operation.ts";
 import { loadStaffRights, personMayCall, type StaffRights } from "../pack-roles.ts";
 import {
@@ -66,19 +67,47 @@ const partOut = z.object({
   route: z.string(),
 });
 
+const tabOut = z.object({
+  key: z.string(),
+  label: z.string(),
+  parts: z.array(partOut).min(1),
+  keywords: z.array(z.string()),
+});
+
 const placeOut = z.object({
   key: z.string(),
   label: z.string(),
   icon: z.string().nullable(),
   group: z.string().nullable(),
-  tabs: z.array(
-    z.object({
-      key: z.string(),
-      label: z.string(),
-      parts: z.array(partOut).min(1),
-      keywords: z.array(z.string()),
-    }),
-  ),
+  tabs: z.array(tabOut),
+});
+
+/** One tab of a side menu's page; `view`, how a page with views shows it. */
+const sideTabOut = tabOut.extend({
+  view: z
+    .object({
+      shown: z.enum(["always", "any", "search"]),
+      count: z.boolean(),
+      reads: z.object({ object: z.string(), filter: filterSchema.nullable() }).nullable(),
+      row: z
+        .object({
+          kind: z.string(),
+          name: z.string().nullable(),
+          cells: z.record(z.string(), z.string()),
+        })
+        .nullable(),
+    })
+    .nullable(),
+});
+
+const sidePageOut = placeOut.extend({
+  tabs: z.array(sideTabOut),
+  words: z.array(z.string()),
+  /** One page with views, a button for each, in place of tabs. */
+  views: z.boolean(),
+  /** Its first view is one list of several things: the list's columns. */
+  columns: z.array(z.object({ key: z.string(), label: z.string() })).nullable(),
+  add: z.string().nullable(),
 });
 
 /** The one side menu (ADR 2700): areas, each with its pages, the foot of a phone and Settings. */
@@ -90,7 +119,7 @@ const sideOut = z.object({
       icon: z.string().nullable(),
       line: z.boolean(),
       /** Each a place in shape: a page of several things shows them as tabs. */
-      pages: z.array(placeOut.extend({ words: z.array(z.string()) })).min(1),
+      pages: z.array(sidePageOut).min(1),
       settings: z.object({ label: z.string(), route: z.string() }).nullable(),
       packs: z.array(z.string()),
     }),
@@ -432,6 +461,7 @@ function offersOf(
         // A saved view is held only by a preset naming it: it suggests no place of its own.
         suggests: null,
         passes: object.passes,
+        filter: view.filter as ViewFilter | undefined,
       });
     }
     if (Object.keys(manifest.settings ?? {}).length > 0 && !isPackRole) {

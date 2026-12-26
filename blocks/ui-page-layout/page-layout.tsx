@@ -95,6 +95,8 @@ export interface PageFrame {
   settings?: ReactNode;
   /** Where the person came from: stands in for a page's own link back (`PageBack` with `href`). */
   back?: ReactNode;
+  /** Under the title: the other ways the menu has of seeing the open page (`PageViews`). */
+  views?: ReactNode;
   /** What the menu calls the open page. */
   name?: {
     label: string;
@@ -243,7 +245,7 @@ export function PageHeader({
   toolbar,
   className,
 }: PageHeaderProps) {
-  const { settings, name } = useContext(PageFrameContext);
+  const { settings, name, views } = useContext(PageFrameContext);
   const days = name && dated ? title : null;
   const old = typeof title === "string" && name?.was.includes(title.trim().toLowerCase());
   const heading = name && (dated || old) ? name.label : title;
@@ -280,6 +282,7 @@ export function PageHeader({
         )}
       </div>
       {description && <div className="text-sm text-muted-foreground">{description}</div>}
+      {views}
       {tabs}
       {toolbar && (
         <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="page-toolbar">

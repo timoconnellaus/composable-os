@@ -1,7 +1,8 @@
 // The fixture's side menu (ADR 2700), for the platform's own tests with the switch on. It has one
 // of each thing a side menu may have: an area of one page and areas of several, a page of several
-// tabs, a tab of two parts, a line, an area's settings link, old names, a role given some of an
-// area's pages, a role given less than it may open, and a role it does not name (Jobs' crew).
+// tabs, a page with views and one list of several things, a tab of two parts, a line, an area's
+// settings link, old names, a role given some of an area's pages, a role given less than it may
+// open, and a role it does not name (Jobs' crew).
 import type { SideMenu } from "../src/side-menu.ts";
 
 export const sideMenu: SideMenu = {
@@ -45,9 +46,44 @@ export const sideMenu: SideMenu = {
           ],
           words: ["calendar"],
         },
-        { key: "appointments", label: "Appointments", holds: [{ list: "bookings.appointment" }] },
-        { key: "allBookings", label: "All bookings", holds: [{ list: "bookings.booking" }] },
-        { key: "weekly", label: "Weekly classes", holds: [{ list: "bookings.series" }] },
+        {
+          key: "allBookings",
+          label: "All bookings",
+          views: true,
+          all: {
+            label: "Everything",
+            columns: [
+              { key: "name", label: "Booking or class" },
+              { key: "kind", label: "Kind" },
+              { key: "state", label: "State" },
+            ],
+            add: "Add",
+          },
+          holds: [
+            {
+              list: "bookings.series",
+              label: "Weekly classes",
+              row: { kind: "Weekly class", cells: { kind: "#kind", state: "state" } },
+            },
+            {
+              list: "bookings.booking",
+              label: "Class bookings",
+              row: { kind: "Class booking", cells: { kind: "#kind", state: "state" } },
+            },
+            {
+              list: "bookings.appointment",
+              view: "appointmentsToPay",
+              label: "Appointments to pay",
+              count: true,
+            },
+            {
+              list: "bookings.appointment",
+              shown: "any",
+              row: { kind: "Appointment", cells: { kind: "#kind", state: "state" } },
+            },
+          ],
+          words: ["appointments", "weekly classes"],
+        },
       ],
     },
     {

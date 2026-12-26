@@ -3,11 +3,12 @@
 // is in it for this person (`places.mine`'s `side`, a rearranging of `places`); nothing here adds
 // to it. Pure, so the rules are tested without a browser.
 import type { MyPlaces } from "@composable-os/core";
-import { type Place, type PlaceTab, splitRoute, whereIs } from "./places.ts";
+import { type Place, splitRoute, whereIs } from "./places.ts";
 
 export type MySide = NonNullable<MyPlaces["side"]>;
 export type MySideArea = MySide["areas"][number];
 export type MySidePage = MySideArea["pages"][number];
+export type MySideTab = MySidePage["tabs"][number];
 export type MySideAdd = MySide["add"][number];
 
 /** A location, as much of it as says which page it is. */
@@ -20,7 +21,7 @@ export interface SideLocation {
 
 /** Where the page is: an area's page (its own, or a record under it), or the settings menu. */
 export type SideWhere =
-  | { kind: "area"; area: MySideArea; page: MySidePage; tab: PlaceTab; exact: boolean }
+  | { kind: "area"; area: MySideArea; page: MySidePage; tab: MySideTab; exact: boolean }
   | { kind: "settings"; route: string | null; exact: boolean };
 
 /** The route a page opens, and the one an area does: its first page's. */
@@ -57,9 +58,21 @@ export function areaAt(
   if (!here) return null;
   const area = side.areas.find((a) => a.pages.some((p) => p.key === here.place.key));
   const page = area?.pages.find((p) => p.key === here.place.key);
-  if (!area || !page) return null;
+  const found = page?.tabs.find((t) => t.key === here.tab.key);
+  if (!area || !page || !found) return null;
+  const tab = page.views ? viewAt(page, found, at) : found;
   // A pack's screen open on a record is that record's page, not the menu's.
-  return { kind: "area", area, page, tab: here.tab, exact: here.exact && !at.record };
+  return { kind: "area", area, page, tab, exact: here.exact && !at.record };
+}
+
+/**
+ * The view of a page a list is open as, on a saved view that none of them is: the one that is the
+ * whole list, where the page has it, rather than another saved view of it.
+ */
+function viewAt(page: MySidePage, found: MySideTab, at: SideLocation): MySideTab {
+  const route = splitRoute(found.parts[0]?.route ?? "/");
+  if (route.view === null || route.view === (at.view ?? null)) return found;
+  return page.tabs.find((t) => t.parts[0]?.route === route.path) ?? found;
 }
 
 /** The settings line a location is, or the nearest it is under; null when none names it. */
@@ -102,14 +115,26 @@ export function sideAt(side: MySide, at: SideLocation): SideWhere | null {
   return area;
 }
 
-/** The menu's own words for what its line opens (the page's first tab), and another tab's own. */
-function pageWords(page: MySidePage, tab: PlaceTab): string {
+/** What a page with views is made of that no button opens: it goes by its own name. */
+const bySearch = (page: MySidePage, tab: MySideTab) =>
+  tab.view?.shown === "search" && page.tabs[0]?.key !== tab.key;
+
+/**
+ * The menu's own words for what its line opens (the page's first tab), and another tab's own. A
+ * page with views is one page, so its name holds on each of them.
+ */
+function pageWords(page: MySidePage, tab: MySideTab): string {
+  if (page.views) return bySearch(page, tab) ? tab.label : page.label;
   return page.tabs.length > 1 && page.tabs[0]?.key !== tab.key ? tab.label : page.label;
 }
 
-/** The part of a tab that a location is; none where a list the menu opens on one view is open on another. */
-function partAt(tab: PlaceTab, at: SideLocation) {
+/**
+ * The part of a tab that a location is; none where a list the menu opens on one view is open on
+ * another, unless the page has views: its list is the same page on any of them.
+ */
+function partAt(tab: MySideTab, at: SideLocation) {
   const here = tab.parts.filter((p) => splitRoute(p.route).path === clean(at.pathname));
+  if (tab.view) return here.find((p) => splitRoute(p.route).view === (at.view ?? null)) ?? here[0];
   return here.find((p) => [null, at.view ?? null].includes(splitRoute(p.route).view));
 }
 
@@ -118,7 +143,7 @@ function partAt(tab: PlaceTab, at: SideLocation) {
  * addresses gives its name to the first and leaves the others theirs. Null: the menu has no name
  * for it (a list on another view than the menu's).
  */
-export function pageLabel(page: MySidePage, tab: PlaceTab, at: SideLocation): string | null {
+export function pageLabel(page: MySidePage, tab: MySideTab, at: SideLocation): string | null {
   const part = partAt(tab, at);
   if (!part) return null;
   return part === tab.parts[0] ? pageWords(page, tab) : part.label;
@@ -127,7 +152,7 @@ export function pageLabel(page: MySidePage, tab: PlaceTab, at: SideLocation): st
 /** `pageLabel` for a page's title, and in lower case the names it had before (`PageFrame`). */
 export function pageName(
   page: MySidePage,
-  tab: PlaceTab,
+  tab: MySideTab,
   at: SideLocation,
   olderWords: (path: string) => readonly string[],
 ): { label: string; was: string[] } | null {
@@ -140,6 +165,36 @@ export function pageName(
   }
   const was = [tab.label, ...tab.keywords, part.label, ...older, ...page.words, page.label];
   return { label, was: lower(was) };
+}
+
+/**
+ * Whether a view is what its list shows. Not where the list is on a saved view that no button of
+ * the page opens and the page has no view of the whole list: then none of the buttons is.
+ */
+export function isView(tab: MySideTab, at: SideLocation): boolean {
+  const { view } = splitRoute(tab.parts[0]?.route ?? "/");
+  return view === null || view === (at.view ?? null);
+}
+
+/**
+ * A page's views as buttons under its name: those always there, and those there are any of, or that
+ * are open. None where only one would stand, or what is open is something only search opens.
+ * `countOf`: how many a view has; undefined while it is not known, and null where that could not
+ * be read: its button is there then, since there may be some.
+ */
+export function viewsOf(
+  page: MySidePage,
+  open: MySideTab,
+  countOf: (tab: MySideTab) => number | null | undefined,
+): MySideTab[] {
+  if (!page.views || bySearch(page, open)) return [];
+  const shown = page.tabs.filter(
+    (tab) =>
+      tab.key === open.key ||
+      tab.view?.shown === "always" ||
+      (tab.view?.shown === "any" && (countOf(tab) === null || (countOf(tab) ?? 0) > 0)),
+  );
+  return shown.length > 1 ? shown : [];
 }
 
 const lower = (words: readonly string[]) => [...new Set(words.map((w) => w.toLowerCase()))];

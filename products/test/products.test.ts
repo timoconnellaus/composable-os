@@ -820,4 +820,77 @@ describe("a side menu (ADR 2700)", () => {
       ).join("\n"),
     ).toContain('"genral" is not one of core\'s settings pages');
   });
+
+  describe("a page with views", () => {
+    const website = (change: (page: Side["areas"][0]["pages"][0]) => void) =>
+      broken((side) => {
+        const page = area(side, "marketing").pages.find((p) => p.key === "website");
+        if (page) change(page);
+      }).join("\n");
+
+    it("is only what says it is, each view one thing with a name of its own", () => {
+      expect(website((page) => delete page.views)).toContain(
+        "only a page with views has a mixed list",
+      );
+      expect(
+        website((page) => Object.assign(page.holds[1] as object, { label: "posts" })),
+      ).toContain('two of its views are "posts"');
+      expect(
+        broken((side) => {
+          const page = area(side, "money").pages[0];
+          Object.assign(page?.holds[0] as object, { shown: "any" });
+        }).join("\n"),
+      ).toContain("on a page without views");
+    });
+
+    it("has a mixed list only of several lists, each line's name in the first column", () => {
+      const one = website((page) => {
+        for (const tab of page.holds.slice(1)) delete (tab as { row?: unknown }).row;
+      });
+      expect(one).toContain("fewer than two lists");
+      const named = website((page) => {
+        const cells = page.holds.find((tab) => tab.row)?.row?.cells as Record<string, string>;
+        cells[page.all?.columns[0]?.key ?? ""] = "title";
+      });
+      expect(named).toContain("the first column, which is its name");
+    });
+
+    it("may open a list on a saved view, one the pack has", () => {
+      const view = (name: string) =>
+        broken((side) => {
+          const page = area(side, "equipment").pages[0];
+          Object.assign(page?.holds[1] as object, { view: name });
+        }).join("\n");
+      expect(view("openFaults")).toBe("");
+      expect(view("nothing")).toContain("nothing");
+      // Without views, a saved view does not stand for its list.
+      expect(
+        broken((side) => {
+          Object.assign(area(side, "equipment").pages[0] as object, { views: false });
+        }).join("\n"),
+      ).toContain("equipment.fault");
+    });
+
+    it("counts and lists only what there is", () => {
+      expect(
+        website((page) =>
+          Object.assign(page.holds[0]?.row as object, { cells: { state: "nothing" } }),
+        ),
+      ).toContain('content.post has no field "nothing"');
+      expect(
+        website((page) =>
+          Object.assign(page.holds[0]?.row as object, { cells: { price: "title" } }),
+        ),
+      ).toContain('fills "price", which is no column');
+      expect(
+        broken((side) => {
+          const page = area(side, "members").pages[0];
+          Object.assign(page?.holds[0] as object, { count: true });
+        }).join("\n"),
+      ).toContain("has nothing to count");
+      expect(website((page) => Object.assign(page, { views: "yes" }))).toContain(
+        "it is not a side menu",
+      );
+    });
+  });
 });
