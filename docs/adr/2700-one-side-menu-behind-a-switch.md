@@ -91,7 +91,7 @@ its staff must see no change until the business chooses it.
     address says the page isn't there.
     Two of the app's own pages may be in such a list, for what no list of records holds: who owes
     money, and the Inbox's conversations with its texts (`SIDE_ROW_PAGES`,
-    `products/src/side-shape.ts`). Their columns are the kind, what a line is about, the amount and
+    `products/src/side-menu.ts`). Their columns are the kind, what a line is about, the amount and
     the date (`#kind`, `#about`, `#amount`, `#when`), read through the same operations as today's
     pages. Lines are newest first, or oldest first for a page of things that wait (`oldest`), by
     the date each list says (`at`). A column that no list the person may read fills isn't drawn.

@@ -45,6 +45,8 @@ export interface SideFacts {
   missing: (item: PlaceItem) => string | null;
   /** The field of a list (`<pack>.<object>`). */
   missingField: (list: string, field: string) => string | null;
+  /** Whether a list's field holds a date. True where the catalog cannot say. */
+  isDate: (list: string, field: string) => boolean;
 }
 
 export function checkSideMenu(menu: Menu, facts?: SideFacts): ProductIssue[] {
@@ -298,7 +300,9 @@ function checkViews(
     }
     if (!says) continue;
     const named = Object.values(tab.row.cells ?? {}).filter((field) => !says.includes(field));
-    for (const field of [tab.row.name, tab.row.at, ...named]) {
+    // The host keeps when a record was made: it is no field of a pack's.
+    const since = tab.row.at === "createdAt" && list ? undefined : tab.row.at;
+    for (const field of [tab.row.name, since, ...named]) {
       if (field === undefined) continue;
       if (!list || field.startsWith("#")) {
         issue(at, `${name} has no "${field}" to show in a mixed list`);
@@ -306,6 +310,9 @@ function checkViews(
       }
       const why = facts?.missingField(list, field);
       if (why) issue(at, why);
+      else if (field === since && facts && !facts.isDate(list, field)) {
+        issue(at, `${name} stands in the list by "${field}", which is no date (row.at)`);
+      }
     }
   }
 }

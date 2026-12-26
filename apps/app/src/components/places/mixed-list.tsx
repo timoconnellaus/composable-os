@@ -1,7 +1,7 @@
 // The first view of a page made of several lists (ADR 2700, point 15): everything the page holds,
 // by date, each line opening what it is about. What is in it, its columns and what fills each are
 // the menu's (`places.mine`'s `side`); the reading is mixed-read.ts.
-import { formatDay } from "@composable-os/client";
+import { dateIn, dayWords, formatDay, todayIn } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
 import {
   DropdownMenu,
@@ -75,7 +75,7 @@ type RecordLine = Extract<Line, { from: "records" }>;
 function When({ at, oldest }: { at: string; oldest: boolean }) {
   return (
     <time dateTime={at} title={formatDateTime(at)}>
-      {oldest ? formatDay(at, { weekday: "short", year: false }) : formatRelative(at)}
+      {oldest ? dayWords(dateIn(at), todayIn()) : formatRelative(at)}
     </time>
   );
 }
@@ -358,7 +358,7 @@ export function MixedList({
   const records = sources.filter((s): s is RecordSource => s.from === "records");
   const [writing, setWriting] = useState<Owing | null>(null);
   const list = useInfiniteQuery({
-    // Under `record.list`, so what a write refreshes refreshes this too.
+    // Under `record.list`, so what a record's write refreshes refreshes this too.
     queryKey: [
       "op",
       "record.list",
@@ -372,6 +372,8 @@ export function MixedList({
     queryFn: ({ pageParam }) => readMixed(sources, pageParam, oldest),
     initialPageParam: null as Record<string, string> | null,
     getNextPageParam: (last) => (Object.keys(last.next).length ? last.next : undefined),
+    // What someone owes, and a message, change by writes of their own: never kept from before.
+    refetchOnMount: "always",
   });
   const counts = useQueries({
     queries: records.map((s) => countQueryOptions(s.info.name, s.filter ?? undefined)),

@@ -895,6 +895,13 @@ describe("a side menu (ADR 2700)", () => {
       expect(
         website((page) => Object.assign(page.holds[0]?.row as object, { at: "nothing" })),
       ).toContain('content.post has no field "nothing"');
+      // A line stands by a date. When the record was made is one, and is no field of the pack's.
+      expect(
+        website((page) => Object.assign(page.holds[0]?.row as object, { at: "title" })),
+      ).toContain('stands in the list by "title", which is no date');
+      expect(
+        website((page) => Object.assign(page.holds[0]?.row as object, { at: "createdAt" })),
+      ).toBe("");
       // A core page with no lines of its own has no place in one.
       expect(
         overdue((page) => Object.assign(page.holds[0] as object, { core: "orders" })),
