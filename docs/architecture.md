@@ -2834,6 +2834,13 @@ type) and a record someone is on declares `agesOf`; `enforceAgesEntry` (beside `
 `enforceAgesPurchase` (beside `enforcePurchase`) check them for every caller, a class on its own day
 and in its own zone. The setting `age_join_from` is the youngest age where a thing gives none. A
 person on the staff may let one person past with `anyway` (`records/anyway.ts`), kept on the record.
+`ages.adult` and `agesOf.adult` (stage 167, ADRs [2270](adr/2270-an-adult-with-a-child.md) and
+[2271](adr/2271-the-adults-place-is-made-with-the-childs.md), `ages/adults.ts`) want an adult with
+somebody under an age: `enforceAgesEntry` asks for one, counts the children each brings under the
+limits' guard, and makes the adult's own record in the same batch where they need a place. The
+business's settings are `adult_under`, `adult_most` and `adult_place`; `ages.adults` tells a screen
+what is asked and who can come. `ages.tick` holds words to tick first
+([ADR 2272](adr/2272-words-to-tick-and-people-who-watch.md)).
 
 `sellable.moves` ([ADR 0560](adr/0560-a-paid-line-moves-a-record-that-exists.md),
 `packages/core/src/orders/moves.ts` and `refund-due.ts`) is a paid line that moves a record that

@@ -269,3 +269,8 @@ as a booking is. A visitor with no account cannot be counted.
 
 A paid drop-in its buyer moves keeps its order and the price it was bought at. The buyer is refused
 one that costs more now.
+
+## Amended 2026-12-26 (stage 167, [ADR 2271](2271-the-adults-place-is-made-with-the-childs.md))
+
+Holding a child's class while it is paid for may hold their adult's place in the same batch, as a second
+line of the order.

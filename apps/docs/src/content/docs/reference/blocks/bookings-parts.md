@@ -1,12 +1,12 @@
 ---
 title: "bookings-parts"
-description: "The parts the bookings screens share: the sheet a class opens in, and the website's page, timetable and bookings at phone and desktop widths."
+description: "Which adult is coming with a child (stage 167, ADR 2270; agreed mock-up: .kim/mockups/gym/classes/, \"who-ava\"), and the business's own words to tick, on the website: shown when the host refused a booking for want of one."
 editUrl: false
 ---
 
-The parts the bookings screens share: the sheet a class opens in, and the website's page, timetable and bookings at phone and desktop widths.
+Which adult is coming with a child (stage 167, ADR 2270; agreed mock-up: .kim/mockups/gym/classes/, "who-ava"), and the business's own words to tick, on the website: shown when the host refused a booking for want of one. Me, another adult linked to the child, or someone else by name; then the booking is tried again with the answer. Who may be named, how many children each brings and whether they need a place are the host's.
 
-<img class="cos-screen" src="/screens/bookings-parts.png" alt="bookings-parts, drawn with dummy data" width="1024" height="1319" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-parts.png" alt="bookings-parts, drawn with dummy data" width="1024" height="1758" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 
@@ -15,8 +15,8 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-parts` |
-| Files | `class-sheet.tsx`, `staff-lines.tsx`, `stop-question.tsx`, `website-bookings-desktop.tsx`, `website-bookings-phone.tsx`, `website-page.tsx`, `website-timetable-desktop.tsx`, `website-timetable-phone.tsx`, `LICENSE` |
-| Depends on | [ui-alert](/reference/blocks/ui-alert/), [ui-button](/reference/blocks/ui-button/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-queue](/reference/blocks/ui-queue/), [ui-record](/reference/blocks/ui-record/), [ui-utils](/reference/blocks/ui-utils/) |
+| Files | `adult-step.tsx`, `class-sheet.tsx`, `staff-lines.tsx`, `stop-question.tsx`, `website-bookings-desktop.tsx`, `website-bookings-phone.tsx`, `website-page.tsx`, `website-timetable-desktop.tsx`, `website-timetable-phone.tsx`, `LICENSE` |
+| Depends on | [ui-alert](/reference/blocks/ui-alert/), [ui-button](/reference/blocks/ui-button/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-queue](/reference/blocks/ui-queue/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-record](/reference/blocks/ui-record/), [ui-utils](/reference/blocks/ui-utils/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings`, `lucide-react` |
 
 ## Operations it calls

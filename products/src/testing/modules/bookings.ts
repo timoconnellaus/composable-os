@@ -122,9 +122,37 @@ async function weekly(
 }
 
 /**
+ * A child under the age the business sets is booked only with an adult who comes too (stage 167):
+ * refused with the words that say so, then booked with one by name, who is on the list.
+ */
+async function withAnAdult(host: ProductHost, classId: string): Promise<void> {
+  const child = await host.staff.call<{ id: string }>("person.create", {
+    givenName: "Leo",
+  });
+  const born = new Date(Date.now() - 9 * 366 * 24 * HOUR).toISOString().slice(0, 10);
+  await host.staff.call("person.birthDate.set", { personId: child.id, birthDate: born });
+  const book = (more: object = {}) =>
+    host.staff.call<{ result: string; reason?: string; message?: string }>("x.bookings.bookFor", {
+      classId,
+      personId: child.id,
+      paidAtDesk: true,
+      ...more,
+    });
+  await host.admin.call("ages.updateSettings", { adultUnder: 13 });
+  expect(await book()).toMatchObject({ result: "refused", reason: "adult_needed" });
+  expect((await book({ adult: { name: "Priya" } })).result).toBe("booked");
+  const list = await host.staff.call<{ bookings: { adult: { name: string } | null }[] }>(
+    "x.bookings.classList",
+    { classId },
+  );
+  expect(list.bookings.map((one) => one.adult?.name)).toContain("Priya");
+  await host.admin.call("ages.updateSettings", { adultUnder: null });
+}
+
+/**
  * A session goes on the timetable, a customer books it and pays at the desk, and is ticked in. Then
  * their bookings go on hold: refused at the desk, booked anyway with a reason, and free again.
- * They have the next one every week, then stop it.
+ * They have the next one every week, then stop it. A child is booked on it with an adult (stage 167).
  * On the way in the door's code shows on their phone, and coming is one visit (stage 169).
  * Then a room is open only while someone is on, and a day the business is closed cancels that
  * day's session once the person has been told how many are booked on it (stage 145). And a room
@@ -214,6 +242,7 @@ export const bookings: Journey = async (host) => {
   expect(may.items[0]?.book).toBe(true);
 
   await weekly(host, next.id, customer);
+  await withAnAdult(host, next.id);
 
   // --- Opening hours, a room's hours and a day the business is closed ---
   const room = await create(host.admin, "bookings.room", { name: "Back room" });

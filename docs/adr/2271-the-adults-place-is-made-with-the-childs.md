@@ -1,0 +1,41 @@
+# ADR 2271: The adult's place is made with the child's
+
+Status: accepted (owner, 2026-12-25, with the gym app plan;
+[stage 167](../stages/167-an-adult-with-a-child.md)). Builds on ADRs
+[2270](2270-an-adult-with-a-child.md), [0501](0501-a-record-s-states-claim-its-place.md) (places),
+[0520](0520-a-waitlist-on-a-claimant.md) (the waitlist) and
+[0560](0560-a-paid-line-moves-a-record-that-exists.md) (a paid class).
+
+## Context
+
+Where the adult needs a place, two bookings have to stand or fall together. A screen that makes one and
+then the other can stop half way, and leaves a child alone or an adult paying for nothing.
+
+## Decision
+
+1. **The host makes the adult's booking in the child's batch.** Both are made or neither is. It is
+   marked as there with a child (`agesOf.adult.as`), copies how the child's is paid, and is paid from
+   what the adult holds. An adult already booked in keeps the booking they have.
+2. **A customer takes a place only for themselves.** Another linked adult books theirs first, since it is
+   their pass that pays. Staff may take it for anybody. Somebody not on file can't have one.
+3. **It is given back with the last child's.** A place made for a child goes when no other child there is
+   with that adult. A booking the adult made themselves stays. Moving the child brings the place along.
+4. **An adult can't leave a child behind.** Cancelling or moving their own booking is refused while a
+   child depends on it (`adult_has_children`, naming them). The screens ask once about both. What the
+   business cancels goes through.
+5. **Nobody waits for two places.** A full class with a waiting list takes no child whose adult still
+   needs a place: a place may come free for one and not the other.
+6. **On the website it is one order of two lines** at the drop-in price, since that order pays for
+   both.
+
+## Consequences
+
+- With one place left neither is booked, and they are told so.
+- A refund is of the whole order, and a person on the staff approves each one. If a second child is
+  bought in later with the same adult, and the first child is cancelled, the refund offered covers the
+  adult's place too, though they still have it for the second child. Staff see that before they approve.
+- Changing who comes books the new adult's place and gives back the old one's, in one step.
+
+## Proof
+
+`apps/runner/test/bookings-adults.test.ts` ("an adult who needs a place").

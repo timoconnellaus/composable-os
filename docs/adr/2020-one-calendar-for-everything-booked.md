@@ -72,3 +72,8 @@ phone's calendar app follows (`calendarEntry`).
 the isolation suite, `apps/runner/test/member-calendar.test.ts` (the real packs),
 `packages/client/test/calendar.test.ts`, `packs/bookings/test/native-calendar.dom.test.tsx` and
 `blocks/test/calendar.dom.test.tsx`.
+
+## Amended 2026-12-26 (stage 167, [ADR 2270](2270-an-adult-with-a-child.md))
+
+An entry may say who comes with the person it is for (`calendarEntry.with`, `withPerson`): "Ava, with
+you". `me.calendar` gives the first name. The calendar link never does.

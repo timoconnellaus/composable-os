@@ -47,3 +47,6 @@ one answer, and the person must be told what to do about it.
   Where nothing else lets them in, the reason is `owing`: "Pay for Sauna at the desk to get in." A plan
   that opens the door still does, and staff may let them past.
 - A business with no door settings goes on as it did: staff let people in.
+
+- **2026-12-26 (stage 167, [ADR 2270](2270-an-adult-with-a-child.md)).** Somebody booked in with an adult on file gets in once that adult has:
+  `with_adult`, "Priya checks in first." An adult who has already come in today counts.

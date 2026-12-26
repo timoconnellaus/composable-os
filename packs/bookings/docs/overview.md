@@ -3,7 +3,7 @@ title: Bookings
 summary: A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; one to ones and rooms, which members or staff book.
 stage: 31
 spec: docs/stages/31-bookings.md
-adrs: [0404, 0500, 0501, 0502, 0503, 0504, 0505, 0506, 0507, 0520, 0550, 0551, 0552, 0553, 0560, 0570, 0571, 0572, 0600, 0620, 0621, 0723, 0724, 0760, 0761, 0762, 0763, 0764, 0765, 0980, 1350, 2040, 2041, 2060, 2061, 2063, 2120, 2121, 2122, 2123, 2140, 2141, 2142, 2143, 2144, 2145, 2180, 2181, 2182, 2183, 2260, 2262]
+adrs: [0404, 0500, 0501, 0502, 0503, 0504, 0505, 0506, 0507, 0520, 0550, 0551, 0552, 0553, 0560, 0570, 0571, 0572, 0600, 0620, 0621, 0723, 0724, 0760, 0761, 0762, 0763, 0764, 0765, 0980, 1350, 2040, 2041, 2060, 2061, 2063, 2120, 2121, 2122, 2123, 2140, 2141, 2142, 2143, 2144, 2145, 2180, 2181, 2182, 2183, 2260, 2262, 2270, 2271, 2272]
 ---
 
 ## What it is for
@@ -44,7 +44,8 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
   ahead it opens, when booking closes, when a cancel is late, when the waitlist stops, when the
   reminder goes, whether only staff book it, a drop-in price, the set-up and pack-down
   minutes counted in its coach's pay, and the ages it is for (6 to 12, 16 and over; nobody is
-  left out until some are set).
+  left out until some are set). It may also want an adult with somebody under an age, hold a line of the
+  business's own words to tick before booking, and say whether people can come to watch.
 - **Series** (`bookings.series`): a class type on chosen weekdays at a local time, with its coach,
   room and places. The host makes its classes ahead of time. "New weekly class" asks the days and
   times as rows, one per time with its own days, and makes a series for each row: a class at 6 am
@@ -95,7 +96,7 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
 - **What a room says of being booked**: off until a person opens it to members (`bookable`). Whole or by
   the place, the most people, its photo and words, when it is open, minutes between starts and kept free
   after, how far ahead, the most one person has in a day and a week, two in a row or not, until when a
-  booking is free to change, and its ages.
+  booking is free to change, its ages, an adult with a child, and words to tick.
 - **Room length** and **room price** (`bookings.roomlength`, `bookings.roomprice`): the minutes a room is
   booked for, with a price for members, for everyone else and for each extra person; and another price for
   starts on some days between two times. Where two cover a start, the lower is charged.
@@ -133,6 +134,10 @@ the host's operations and add no rules of their own.
   on the class's own day, whoever books, onto the waitlist and off it too. Someone with no date of
   birth is asked for it once. A person on the staff may let one person past ("Book anyway"), which
   the booking keeps with the reason; the assistant cannot.
+- Under an age the business, the class type or the room sets, an adult comes too (stage 167). The booking
+  keeps who (`adult`, or `adultName` for somebody not on file), and the host counts how many children
+  each adult brings. Where the adult needs a place, the host makes it in the same batch as the child's
+  (`withChild`) and gives it back with the last child's.
 - A booking and an appointment declare
   [`personRules`](/reference/behaviours/#personrules): the host refuses someone who is on hold, or
   whom staff limited to other class types or hours, with one sentence wherever they are booked. The
@@ -222,7 +227,9 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
    class with a place (`changeOptions`) and changes in one step (`change`). A full class changes nothing.
    What paid for the old booking pays for the new.
 8. **Book for a child.** A parent with a family link books their child (`me.family`, `book`). A
-   class for some ages goes by the child's age, not the parent's.
+   class for some ages goes by the child's age, not the parent's. Where the child needs an adult with them,
+   `book` says who can come and is sent again with one; `withAdult` asks beforehand, and `setAdult`
+   changes who comes. Cancelling an adult's own place asks about the child's first.
 9. **Drop in.** A visitor, or a member with nothing to spend, pays for one class on the web
    (`buy`); a paid drop-in cancelled in time, or by the business, owes the money back, which a
    person approves.
@@ -295,6 +302,9 @@ Stage 31a's steps 3 to 9, as the code has them:
 - a class every week and changing to another time (stage 166): on the phone's class page, calendar and
   booking page, in the website's My bookings, in Class settings, and under "Every week" on a class and a
   person for the desk (`bookings-weekly`), with the Weekly bookings emails;
+- an adult with a child (stage 167): who is coming, asked on the phone, the website and at the desk; who
+  came with whom on the class lists and in the member's calendar; the rule on a class type and a room;
+  and the business's own words to tick;
 - rooms members book (stage 158): whole or by the place, prices by length and time of day, plans that
   include one, the phone, website and My account screens, the desk's day of rooms with blocked times, the
   set-up screen, and the booked and cancelled emails;

@@ -181,6 +181,16 @@ age only. The desk is warned in orange and has "Book anyway". A gym with no ages
 for anyone's date. The demo gym has Junior Movers (6 to 12), Barbell Basics (16 and over), a Kids
 plan and two families (`demo/family.ts` and `demo/ages.ts`).
 
+**An adult with a child** (stage 167, ADRs 2270 to 2272): under an age the gym picks, an adult must be
+with a child who books. Ages and families holds the age (none to begin with), how many children one
+adult brings (2) and whether the adult just stays or needs a place too; a class type and a room can
+have their own. Whoever books is asked who is staying: Me, the other parent, or someone else by name.
+Staff read "Leo, with Priya" on the class list and can book anyway. A class type's Details also hold
+the gym's own words to tick before booking (Toilet trained) and what it says to people who want to
+watch. Not under 13, an adult at 13 to 15 and a signature at 16 and 17 are three settings: the ages the
+class is for, the adult's age and the signing age. In the demo gym Junior Movers wants an adult with
+under 8s, and Priya stays with Ava.
+
 **Parents and children** (stage 163, ADRs 2230 to 2234): a parent adds a child, buys plans and
 passes for them, books, pauses and cancels, all from their own account. Every booking, plan and pass
 screen asks "Who is it for?". On the same settings page the gym says whether parents can add children
@@ -349,6 +359,10 @@ The reasons are written elsewhere; read them, do not copy them here.
   [ADR 2041](../../docs/adr/2041-ages-checked-wherever-someone-books-or-buys.md): a date of birth is
   kept apart, seen by the person, their parent and staff in person, never by the assistant; ages are
   checked by the host wherever someone books or buys.
+- [ADR 2270](../../docs/adr/2270-an-adult-with-a-child.md),
+  [2271](../../docs/adr/2271-the-adults-place-is-made-with-the-childs.md) and
+  [2272](../../docs/adr/2272-words-to-tick-and-people-who-watch.md): an adult with a child, the place
+  made with the child's, and the gym's own words to tick.
 - [ADR 1300](../../docs/adr/1300-the-class-program-builder.md): the class program builder: the
   gym's phases (Base, Build, Peak, Deload, Test), kinds of block, the set table, a coach's note no
   member sees, saved warm-ups.

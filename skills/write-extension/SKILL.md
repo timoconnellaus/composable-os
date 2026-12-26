@@ -320,6 +320,14 @@ extension declares it; it never implements it. Each behaviour the platform has i
   `anyway: "anywayRules"`, and take `anyway: anywaySchema` in your staff tool
   (it names the rules staff were shown; any other rule still refuses). See
   `packages/sdk/src/ages.ts` and `packages/sdk/src/anyway.ts`.
+  Where a child may need an adult with them, use `AGES_ADULT` with `adultFields()` as well, spread
+  `adultWithFields()` into the second object, and declare `agesOf.adult`: the fields for who comes, the
+  states that count, what they are the same in (the class) and, where the adult may need a place,
+  `as`, `copies` and `release`, so the host makes and gives back theirs with the child's. Take
+  `adult: adultInput` and `ticked: tickedInput` in every tool that books, write `adultValues(input)`,
+  and give the refusal back with `adultRefusalOf(error)` so a screen can ask who is coming. Read what
+  is asked before booking with `ages.adults`. Never make the adult's record yourself (ADRs 2270 to
+  2272).
 - **`stock`** on a sellable object: its records are things counted on a shelf (a variant of an
   item), and the host keeps how many there are from a ledger nobody edits. Declare
   `stock: { reorderAt?: "<number field>", reorderQty?: "<number field>", show?, lowAt? }`; not
@@ -522,7 +530,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
   (and a live dependant's in their guardian's), and in their own list, `me.calendar`, which the app's
   Calendar and My account draw. `says` is for that list: the word for each state, those outside `live`
   included; a state with no word is in no list. A record's page in the app is a block of yours, given to
-  `native-calendar` as an opener by its kind (`bookings-native-calendar` is one). Never put a name, note or price there that the
+  `native-calendar` as an opener by its kind (`bookings-native-calendar` is one). `with` and `withPerson` name who comes with a child (stage 167);
+  that list says it and the calendar link never does. Never put a name, note or price there that the
   customer cannot already read. See `CalendarEntrySpec` in `packages/sdk/src/calendar-entry.ts`
   and ADRs 0891 and 2020.
 - **`intake`** when the public or customers send answers (a form, its submissions, a record a

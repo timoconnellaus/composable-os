@@ -2518,6 +2518,12 @@ years, or months for little ones; empty for everyone. The host checks them where
 or buys. Shown as "Ages 6 to 12", "16 and over".
 _Avoid_: age restriction, age gate
 
+**Adult with them** (stage 167, ADR 2270)
+The adult who comes with a child under the age a business, a class type or a room wants one at: a
+person on file, or a name. The adult **just stays**, or **needs a place**, made and given back with the
+child's (ADR 2271). One adult brings so many children to a class. Shown as "Leo, with Priya".
+_Avoid_: chaperone, supervisor, guardian (the family link)
+
 **Book anyway** (stage 144, ADR 2041)
 A person on the staff letting one person past a rule they were shown (an age, a hold, a booking
 window or limit), with a reason or none, kept
