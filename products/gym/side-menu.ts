@@ -188,7 +188,7 @@ export const sideMenu: SideMenu = {
           label: "Stock",
           holds: [
             { screen: "shop/count" },
-            { list: "shop.variant", view: "stock", label: "Stock" },
+            { list: "shop.variant", view: "stock", label: "All" },
           ],
           words: ["count", "how many"],
         },
