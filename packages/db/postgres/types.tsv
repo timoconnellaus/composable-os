@@ -3763,10 +3763,11 @@ core_photo_consent	by	-	text	judgment	migration 2580 (ADR 2382): no SQLite colum
 core_photo_consent	by_person_id	-	text	judgment	migration 2580 (ADR 2382): no SQLite column
 core_photo_consent	by_user_id	-	text	judgment	migration 2580 (ADR 2382): no SQLite column
 core_photo_consent	answered_at	-	timestamptz	judgment	migration 2580 (ADR 2382): no SQLite column
+core_emergency_contact	first_name	-	text	judgment	migration 2580 (ADR 2383): no SQLite column
+core_emergency_contact	last_name	-	text	judgment	migration 2580 (ADR 2383): no SQLite column
 core_emergency_contact	person_id	-	text	judgment	migration 2580 (ADR 2383): no SQLite column
-core_emergency_contact	name	-	text	judgment	migration 2580 (ADR 2383): no SQLite column
-core_emergency_contact	relation	-	text	judgment	migration 2580 (ADR 2383): no SQLite column
 core_emergency_contact	phone	-	text	judgment	migration 2580 (ADR 2383): no SQLite column
+core_emergency_contact	relation	-	text	judgment	migration 2580 (ADR 2383): no SQLite column
 core_emergency_contact	updated_at	-	timestamptz	judgment	migration 2580 (ADR 2383): no SQLite column
 core_emergency_contact	updated_by	-	text	judgment	migration 2580 (ADR 2383): no SQLite column
 core_care_detail	person_id	-	text	judgment	migration 2580 (ADR 2383): no SQLite column

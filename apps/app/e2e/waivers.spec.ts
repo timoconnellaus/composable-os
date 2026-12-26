@@ -108,7 +108,8 @@ test("an admin sets how long a waiver lasts and asks about photos; staff write d
   await care.getByRole("button", { name: "Write down what they said" }).click();
   const dialog = page.getByRole("dialog");
   await choose(dialog.getByLabel("Photos in the app"), "No", { exact: true });
-  await dialog.getByLabel("Name").fill("Dev Nair");
+  await dialog.getByLabel("First name").fill("Dev");
+  await dialog.getByLabel("Last name").fill("Nair");
   await dialog.getByLabel("Who they are to them").fill("Brother");
   await dialog.getByLabel("Phone").fill("0400 000 000");
   await dialog.getByRole("button", { name: "Save" }).click();

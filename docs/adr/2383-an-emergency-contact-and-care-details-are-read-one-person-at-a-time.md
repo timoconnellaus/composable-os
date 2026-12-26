@@ -15,7 +15,8 @@ person who wrote it should be able to find out who looked.
 2. **One operation answers one person** (`person.care`), to a person on the staff who may see them,
    and another answers for somebody on a list a pack declares (`person.careOnList`), which the host
    checks the person is on. Both are for a human's own call, and both are recorded: who read
-   whose, never what it said. A pack role's limit to its own classes and days holds for the second.
+   whose, never what it said. A coach's account
+   opens it on the day of the class only.
 3. **A list says only that there is something to read**, never what.
 4. **The parent writes a child's care details in their own words.** Care details are for children only.
    An adult's health is the health form's (ADR 0643).

@@ -131,7 +131,9 @@ CREATE TRIGGER core_photo_consent_fixed BEFORE UPDATE ON core_photo_consent
 
 CREATE TABLE core_emergency_contact (
   person_id text COLLATE "C" PRIMARY KEY REFERENCES core_person (id) ON DELETE CASCADE,
-  name text COLLATE "C" NOT NULL CHECK (length(name) BETWEEN 1 AND 200),
+  first_name text COLLATE "C" NOT NULL CHECK (length(first_name) BETWEEN 1 AND 100),
+  -- Empty when they gave none.
+  last_name text COLLATE "C" NOT NULL CHECK (length(last_name) <= 100),
   -- What they are to the person, in their own words.
   relation text COLLATE "C" NOT NULL CHECK (length(relation) BETWEEN 1 AND 80),
   phone text COLLATE "C" NOT NULL CHECK (length(phone) BETWEEN 3 AND 40),

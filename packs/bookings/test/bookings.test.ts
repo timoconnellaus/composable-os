@@ -1576,7 +1576,12 @@ describe("bookings pack (test host)", () => {
 
   it("careOf asks the host about one person on the class, for a person's own press", async () => {
     const asked: unknown[] = [];
-    const contact = { name: "Priya Nair", relation: "Mother", phone: "0400 000 000" };
+    const contact = {
+      firstName: "Priya",
+      lastName: "Nair",
+      relation: "Mother",
+      phone: "0400 000 000",
+    };
     const h = host({
       "person.careOnList": (input) => {
         asked.push(input);
@@ -1584,7 +1589,10 @@ describe("bookings pack (test host)", () => {
       },
     });
     const ask = { classId: "cls_1", personId: "per_ann" };
-    expect(await h.runTool("careOf", ask, { caller: STAFF })).toEqual({ contact, details: null });
+    expect(await h.runTool("careOf", ask, { caller: STAFF })).toEqual({
+      contact: { name: "Priya Nair", relation: "Mother", phone: "0400 000 000" },
+      details: null,
+    });
     expect(asked).toEqual([{ records: "bookings.booking", value: "cls_1", personId: "per_ann" }]);
     // An AI reading a list is given no marks, and the list is as it was.
     const none = await host({

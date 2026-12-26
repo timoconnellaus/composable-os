@@ -649,7 +649,12 @@ describe("the account's section", () => {
 });
 
 describe("whom to call, and a child's care details", () => {
-  const contact = { name: "Priya Nair", relation: "Mother", phone: "0400 000 000" };
+  const contact = {
+    firstName: "Priya",
+    lastName: "Nair",
+    relation: "Mother",
+    phone: "0400 000 000",
+  };
   const details = { allergies: "Peanuts", medicine: "", collect: "Priya or Sam" };
 
   it("refuses a member's own booking until there is somebody to call, where that is needed", async () => {

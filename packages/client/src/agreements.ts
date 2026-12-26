@@ -312,9 +312,15 @@ export async function forgetAfter<I, O>(
   }
 }
 
+/** The business needs somebody to call before a booking or a purchase (stage 178, ADR 2383). */
+const CONTACT_NEEDED_WORDS =
+  "Tell us who to call in an emergency first. Add them in Account, then try again.";
+const CHILD_CONTACT_NEEDED_WORDS =
+  "Tell us who to call for them in an emergency first. Add them in Account, then try again.";
+
 /**
- * What to tell a person whose purchase or booking did not go through, as far as agreements and the
- * connection go: null for anything else (the screen says its own words).
+ * What to tell a person whose purchase or booking did not go through, as far as agreements, an
+ * emergency contact and the connection go: null for anything else (the screen says its own words).
  */
 export function purchaseErrorWords(error: unknown): string | null {
   const refusal = agreementRefusal(error);
@@ -322,6 +328,10 @@ export function purchaseErrorWords(error: unknown): string | null {
     return "What must be agreed to changed just now. Please start again and read it once more.";
   }
   if (refusal?.kind === "minor_payer") return refusal.message;
+  const details = hostDetails(error);
+  if (details?.rule === "emergency_contact_needed") {
+    return details.self === false ? CHILD_CONTACT_NEEDED_WORDS : CONTACT_NEEDED_WORDS;
+  }
   if (record(error)?.name === "NetworkError") {
     return "We could not reach the business just now. Check your connection and try again: what you entered is still here.";
   }

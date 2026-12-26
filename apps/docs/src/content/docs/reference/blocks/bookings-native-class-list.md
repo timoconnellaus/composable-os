@@ -25,6 +25,7 @@ Through its hooks; the host decides what each caller may do.
 
 - [`x.bookings.day`](/packs/bookings/tools/#day)
 - [`x.bookings.roster`](/packs/bookings/tools/#roster)
+- [`x.bookings.careOf`](/packs/bookings/tools/#careof)
 - [`x.bookings.markAttended`](/packs/bookings/tools/#markattended)
 - [`x.bookings.undoAttended`](/packs/bookings/tools/#undoattended)
 - [`x.bookings.markNoShow`](/packs/bookings/tools/#marknoshow)

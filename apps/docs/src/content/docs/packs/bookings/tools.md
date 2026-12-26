@@ -891,6 +891,12 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `bookings[].promotedAt` | string or null | yes |   | When they were moved in from the waitlist |
 | `bookings[].cancelBy` | string or null | yes |   | While booked: until when a cancel is in time and gives the use back (ISO 8601), as the host says (as on mine); null once a cancel would be late, or when not booked |
 | `bookings[].healthNote` | boolean or null | yes |   | A yes on their current health form: a mark only (staff who may read health answers open it from the Person page). Null when not shown. |
+| `bookings[].care` | object or null | yes |   | Photos, signing and whether there is somebody to call: marks only. Null when not shown |
+| `bookings[].care.photos` | object or null | yes |   | Whether photos of them may be used; null: not answered, or not asked here |
+| `bookings[].care.photos.app` | boolean or null | yes |   |   |
+| `bookings[].care.photos.ads` | boolean or null | yes |   |   |
+| `bookings[].care.sign` | `"due"`, `"witness"` or null | yes |   | What a signature still waits for |
+| `bookings[].care.care` | boolean | yes |   | There is somebody to call, or a child's care details (careOf) |
 | `bookings[].onHold` | boolean or null | yes |   | They are on hold: a mark only, never why. Null when not shown. |
 | `bookings[].passedOver` | string or null | yes |   | While waiting: why a free place could not be theirs (what they hold) |
 | `bookings[].online` | boolean | yes |   | They join online, and take no place in the room |
@@ -974,6 +980,12 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `bookings[].markedBy` | string or null | yes |   | The name of who marked it |
 | `bookings[].promotedAt` | string or null | yes |   | When they were moved in from the waitlist |
 | `bookings[].healthNote` | boolean or null | yes |   | A yes on their current health form: a mark only (staff who may read health answers open it from the Person page). Null when not shown. |
+| `bookings[].care` | object or null | yes |   | Photos, signing and whether there is somebody to call: marks only. Null when not shown |
+| `bookings[].care.photos` | object or null | yes |   | Whether photos of them may be used; null: not answered, or not asked here |
+| `bookings[].care.photos.app` | boolean or null | yes |   |   |
+| `bookings[].care.photos.ads` | boolean or null | yes |   |   |
+| `bookings[].care.sign` | `"due"`, `"witness"` or null | yes |   | What a signature still waits for |
+| `bookings[].care.care` | boolean | yes |   | There is somebody to call, or a child's care details (careOf) |
 | `bookings[].online` | boolean | yes |   | They join online, and take no place in the room |
 | `bookings[].onHold` | boolean or null | yes |   | They are on hold: a mark only, never why. Null when not shown. |
 | `bookings[].gear` | array of object | yes |   |   |
@@ -983,6 +995,36 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `bookings[].gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` or null | yes |   | Null: they have not said |
 | `bookings[].missing` | boolean | yes |   | They do not have what the class needs now: it ran out, or staff booked them |
 | `gearLine` | string or null | yes |   | What the class needs handed over: 3 to borrow, 1 to buy. Null: nothing |
+
+### careOf
+
+Whom to call in an emergency for one person on a class's list, and for a child what they are allergic to, their medicine and who can collect them. For the staff on that class: a staff member's own login opens it on the class's day only. The host records who read whose. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:staffmember` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classId` | string | yes | min length 1, max length 64 |   |
+| `personId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `contact` | object or null | yes |   | Whom to call |
+| `contact.name` | string | yes |   |   |
+| `contact.relation` | string or null | yes |   |   |
+| `contact.phone` | string | yes |   |   |
+| `details` | object or null | yes |   | A child's care details, in their parent's words |
+| `details.allergies` | string or null | yes |   |   |
+| `details.medicine` | string or null | yes |   |   |
+| `details.collect` | string or null | yes |   |   |
 
 ### markAttended
 
@@ -3587,6 +3629,8 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`extensionSettings.list`](/reference/operations/extensionsettings/#extensionsettingslist)
 - [`notification.send`](/reference/operations/notification/#notificationsend)
 - [`agreement.listHealthNotes`](/reference/operations/agreement/#agreementlisthealthnotes)
+- [`care.listMarks`](/reference/operations/care/#carelistmarks)
+- [`person.careOnList`](/reference/operations/person/#personcareonlist)
 - [`person.may`](/reference/operations/person/#personmay)
 - [`staffing.free`](/reference/operations/staffing/#staffingfree)
 - [`staffing.week`](/reference/operations/staffing/#staffingweek)

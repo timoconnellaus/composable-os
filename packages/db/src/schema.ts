@@ -2262,7 +2262,8 @@ export interface CorePhotoConsentTable {
 /** Migration 2580 (ADR 2383): whom to call. In no `rec_*` view. */
 export interface CoreEmergencyContactTable {
   person_id: string;
-  name: string;
+  first_name: string;
+  last_name: string;
   relation: string;
   phone: string;
   updated_at: string;

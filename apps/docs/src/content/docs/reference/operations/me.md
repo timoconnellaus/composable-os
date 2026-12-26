@@ -22,6 +22,7 @@ Agree to a version of a document, as a signed-in customer: for yourself, or with
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `versionId` | string | yes | min length 1, max length 64 | The version's id (agv_…), as me.agreements.due gave it |
+| `alsoVersionIds` | array of string |   | at most 10 | The versions signed in the same step: those whose partOf is this document |
 | `forPersonId` | string |   | min length 1, max length 64 | A child linked to you (per_…); left out: yourself |
 | `typedName` | string | yes | min length 1, max length 200 | The name the person typed beside the box: personal data, never shown to an AI |
 | `signature` | object |   |   | A drawn signature as strokes in a 1000 by 400 box: personal data |
@@ -168,7 +169,7 @@ No fields.
 
 ## me.agreements.due
 
-What you, as a signed-in customer, and each child linked to you still have to agree to: each due document's version in effect, to read and agree to with me.agreements.accept. canAgree is false for someone a parent or guardian agrees for. Read-only.
+What you, as a signed-in customer, and each child linked to you still have to agree to: each due document's version in effect, to read and agree to with me.agreements.accept. canAgree is false for someone a parent or guardian agrees for. soon is what still counts and runs out within two weeks: it can be signed again now. documentIds adds what a refusal named (agreements_due), such as a document of another location. Read-only.
 
 |  |  |
 | --- | --- |
@@ -179,7 +180,9 @@ What you, as a signed-in customer, and each child linked to you still have to ag
 
 ### Input
 
-No fields.
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `documentIds` | array of string |   | at most 20 |   |
 
 ### Output
 
@@ -195,7 +198,8 @@ No fields.
 | `people[].due[].documentId` | string | yes |   |   |
 | `people[].due[].kind` | string | yes |   |   |
 | `people[].due[].title` | string | yes |   |   |
-| `people[].due[].reason` | `"never"`, `"agree_again"`, `"ask_again"`, `"guardian"` | yes |   |   |
+| `people[].due[].reason` | `"never"`, `"agree_again"`, `"ask_again"`, `"guardian"`, `"ended"`, `"witness"` | yes |   |   |
+| `people[].due[].partOf` | string or null | yes |   | Signed in one step with this document, which is in the same list (agd_…) |
 | `people[].due[].version` | object | yes |   |   |
 | `people[].due[].version.id` | string | yes |   |   |
 | `people[].due[].version.documentId` | string | yes |   |   |
@@ -213,6 +217,30 @@ No fields.
 | `people[].due[].version.how` | `"typed"`, `"drawn"` | yes |   |   |
 | `people[].due[].version.effectiveFrom` | string | yes |   |   |
 | `people[].due[].version.hash` | string | yes |   |   |
+| `people[].soon` | array of object | yes |   |   |
+| `people[].soon[].documentId` | string | yes |   |   |
+| `people[].soon[].kind` | string | yes |   |   |
+| `people[].soon[].title` | string | yes |   |   |
+| `people[].soon[].reason` | `"never"`, `"agree_again"`, `"ask_again"`, `"guardian"`, `"ended"`, `"witness"` | yes |   |   |
+| `people[].soon[].partOf` | string or null | yes |   | Signed in one step with this document, which is in the same list (agd_…) |
+| `people[].soon[].version` | object | yes |   |   |
+| `people[].soon[].version.id` | string | yes |   |   |
+| `people[].soon[].version.documentId` | string | yes |   |   |
+| `people[].soon[].version.number` | number | yes |   |   |
+| `people[].soon[].version.kind` | string | yes |   |   |
+| `people[].soon[].version.title` | string | yes |   |   |
+| `people[].soon[].version.body` | any | yes |   |   |
+| `people[].soon[].version.tickLabel` | string | yes |   |   |
+| `people[].soon[].version.childTickLabel` | string or null | yes |   | The tick label for a parent or guardian agreeing for a child, {name} for the child |
+| `people[].soon[].version.questions` | array of object or null | yes |   |   |
+| `people[].soon[].version.questions.key` | string | yes |   |   |
+| `people[].soon[].version.questions.text` | string | yes |   |   |
+| `people[].soon[].version.questions.childText` | string |   |   | As a parent or guardian is asked it, {name} where the child's first name goes |
+| `people[].soon[].version.questions.noteOnYes` | boolean | yes |   |   |
+| `people[].soon[].version.how` | `"typed"`, `"drawn"` | yes |   |   |
+| `people[].soon[].version.effectiveFrom` | string | yes |   |   |
+| `people[].soon[].version.hash` | string | yes |   |   |
+| `people[].soon[].endsOn` | string | yes |   |   |
 
 ## me.agreements.get
 
@@ -250,6 +278,8 @@ One of your acceptances, or a linked child's, as a signed-in customer: the versi
 | `recordedBy` | string or null | yes |   | Paper: the staff user who recorded it |
 | `signedOn` | string or null | yes |   | Paper: the date on the form |
 | `counts` | boolean | yes |   | Whether it is the acceptance that counts for its document now |
+| `endsOn` | string or null | yes |   | The last day it counts (YYYY-MM-DD); null: for ever |
+| `byLink` | boolean | yes |   | Signed by a guest from the link emailed to them |
 | `version` | object | yes |   |   |
 | `version.id` | string | yes |   |   |
 | `version.documentId` | string | yes |   |   |
@@ -314,6 +344,8 @@ No fields.
 | `items[].recordedBy` | string or null | yes |   | Paper: the staff user who recorded it |
 | `items[].signedOn` | string or null | yes |   | Paper: the date on the form |
 | `items[].counts` | boolean | yes |   | Whether it is the acceptance that counts for its document now |
+| `items[].endsOn` | string or null | yes |   | The last day it counts (YYYY-MM-DD); null: for ever |
+| `items[].byLink` | boolean | yes |   | Signed by a guest from the link emailed to them |
 
 ## me.agreements.pdf
 
@@ -384,7 +416,7 @@ No fields.
 | `days` | number | yes |   | How many days ahead a pass or trial ending is listed |
 | `items` | array of object | yes |   |   |
 | `items[].key` | string | yes |   | Stable for the same cause: kind, record and Person |
-| `items[].kind` | `"agree"`, `"card_failing"`, `"to_pay"`, `"confirm_payment"`, `"balance_due"`, `"finish_paying"`, `"pass_expiring"`, `"pass_used_up"`, `"trial_ending"`, `"form_to_fill"` | yes |   | agree: a document to agree to (me.agreements.due has it). card_failing: a card payment for a subscription you pay failed. to_pay: an amount you owe and have not paid. confirm_payment: a payment waits for you to confirm it with your bank. balance_due: the rest of a deposit to pay. finish_paying: an order holding places you started paying for and did not finish. pass_expiring: a pass about to expire with uses still on it. pass_used_up: a pass with no uses left. trial_ending: a free trial about to end. form_to_fill: a form the business asked you (or a child linked to you) to answer, such as feedback after a class, until it is answered or its link expires. |
+| `items[].kind` | `"agree"`, `"agree_soon"`, `"card_failing"`, `"to_pay"`, `"confirm_payment"`, `"balance_due"`, `"finish_paying"`, `"pass_expiring"`, `"pass_used_up"`, `"trial_ending"`, `"form_to_fill"` | yes |   | agree: a document to agree to (me.agreements.due has it). agree_soon: one whose signature runs out within two weeks, to sign again now (its soon). card_failing: a card payment for a subscription you pay failed. to_pay: an amount you owe and have not paid. confirm_payment: a payment waits for you to confirm it with your bank. balance_due: the rest of a deposit to pay. finish_paying: an order holding places you started paying for and did not finish. pass_expiring: a pass about to expire with uses still on it. pass_used_up: a pass with no uses left. trial_ending: a free trial about to end. form_to_fill: a form the business asked you (or a child linked to you) to answer, such as feedback after a class, until it is answered or its link expires. |
 | `items[].person` | object | yes |   | Whose it is: you (self), or a child linked to you |
 | `items[].person.id` | string | yes |   |   |
 | `items[].person.name` | string | yes |   |   |
@@ -393,7 +425,7 @@ No fields.
 | `items[].record.object` | string | yes |   |   |
 | `items[].record.id` | string | yes |   |   |
 | `items[].record.title` | string | yes |   |   |
-| `items[].at` | string or null | yes |   | The moment it is about: the version taking effect, the first failed payment, the payment started, the balance due, the held order expiring, the pass or trial ending, the form's link expiring |
+| `items[].at` | string or null | yes |   | The moment it is about: the version taking effect, the last day a signature counts, the first failed payment, the payment started, the balance due, the held order expiring, the pass or trial ending, the form's link expiring |
 | `items[].amount` | number or null | yes |   | Money due or to be charged, in the currency's minor unit; null where none |
 | `items[].currency` | string or null | yes |   |   |
 | `items[].usesLeft` | number or null | yes |   | A pass's uses left; null for other kinds |
@@ -611,6 +643,100 @@ No fields.
 | --- | --- | --- | --- | --- |
 | `active` | boolean | yes |   | Whether a calendar link exists (it is never shown again) |
 | `createdAt` | string or null | yes |   | When the current link was made |
+
+## me.care.update
+
+Change what the business knows about you, as a signed-in customer, or about a child you act for: whether photos may be used (each use on its own), whom to call in an emergency, and a child's allergies, medicine and who can collect them. Only what is given changes, at once. Refused for a child's own account: their parent or guardian answers.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | A child you act for; out: yourself |
+| `photos` | object |   |   | Whether photos of them may be used, those named only |
+| `photos.app` | boolean |   |   |   |
+| `photos.ads` | boolean |   |   |   |
+| `contact` | object or null |   |   | Whom to call; null takes it off |
+| `contact.firstName` | string | yes | min length 1, max length 100 |   |
+| `contact.lastName` | string |   | max length 100, default `""` | Empty when they gave none |
+| `contact.relation` | string | yes | min length 1, max length 80 | What they are to the person: Mother, Partner, Friend |
+| `contact.phone` | string | yes | min length 1, max length 40 |   |
+| `details` | object |   |   | A child's care details, in the parent's words |
+| `details.allergies` | string or null | yes |   | Allergies, in the parent's words |
+| `details.medicine` | string or null | yes |   | Medicine, in the parent's words |
+| `details.collect` | string or null | yes |   | Who can collect them, in the parent's words |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes |   |   |
+| `firstName` | string | yes |   |   |
+| `self` | boolean | yes |   |   |
+| `child` | boolean | yes |   |   |
+| `mayChange` | boolean | yes |   | False for a child: a parent or guardian answers |
+| `photos` | object | yes |   | Whether photos of them may be used. Not asked yet is never a yes |
+| `photos.app` | boolean or null | yes |   | Photos in the business's app; null: not asked yet |
+| `photos.ads` | boolean or null | yes |   | Photos in ads and social media; null: not asked yet |
+| `contact` | object or null | yes |   |   |
+| `contact.firstName` | string | yes |   |   |
+| `contact.lastName` | string | yes |   |   |
+| `contact.relation` | string | yes |   |   |
+| `contact.phone` | string | yes |   |   |
+| `details` | object or null | yes |   | A child's; null when none are given |
+| `details.allergies` | string or null | yes |   |   |
+| `details.medicine` | string or null | yes |   |   |
+| `details.collect` | string or null | yes |   | Who can collect them |
+
+## me.care.view
+
+What you told the business about photos and emergencies, as a signed-in customer, and what you told it about each child you act for: photo answers, whom to call, and a child's allergies, medicine and who can collect them. With which of them the business asks for. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `asks` | object | yes |   |   |
+| `asks.photos` | boolean | yes |   |   |
+| `asks.emergency` | `"off"`, `"asked"`, `"needed"` | yes |   | Whom to call: off, asked, or needed before someone books or buys for themselves |
+| `people` | array of object | yes |   |   |
+| `people[].personId` | string | yes |   |   |
+| `people[].firstName` | string | yes |   |   |
+| `people[].self` | boolean | yes |   |   |
+| `people[].child` | boolean | yes |   |   |
+| `people[].mayChange` | boolean | yes |   | False for a child: a parent or guardian answers |
+| `people[].photos` | object | yes |   | Whether photos of them may be used. Not asked yet is never a yes |
+| `people[].photos.app` | boolean or null | yes |   | Photos in the business's app; null: not asked yet |
+| `people[].photos.ads` | boolean or null | yes |   | Photos in ads and social media; null: not asked yet |
+| `people[].contact` | object or null | yes |   |   |
+| `people[].contact.firstName` | string | yes |   |   |
+| `people[].contact.lastName` | string | yes |   |   |
+| `people[].contact.relation` | string | yes |   |   |
+| `people[].contact.phone` | string | yes |   |   |
+| `people[].details` | object or null | yes |   | A child's; null when none are given |
+| `people[].details.allergies` | string or null | yes |   |   |
+| `people[].details.medicine` | string or null | yes |   |   |
+| `people[].details.collect` | string or null | yes |   | Who can collect them |
 
 ## me.code
 
@@ -1591,7 +1717,7 @@ Choose your 4-digit PIN, as a signed-in customer, to check in at the business's 
 
 ## me.portal
 
-The sections of your account, as a signed-in customer, in the order they show: your orders, agreements, family, payment method (only when you pay a subscription), details and where you are signed in, and each installed pack's section (bookings, memberships and passes, courses, tickets, training) when you, or a child linked to you, have something there. `paysSubscription` says whether you pay a subscription. Read-only.
+The sections of your account, as a signed-in customer, in the order they show: your orders, agreements, photos and emergencies (where the business asks), family, payment method (only when you pay a subscription), details and where you are signed in, and each installed pack's section (bookings, memberships and passes, courses, tickets, training) when you, or a child linked to you, have something there. `paysSubscription` says whether you pay a subscription. Read-only.
 
 |  |  |
 | --- | --- |

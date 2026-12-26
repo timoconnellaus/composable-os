@@ -4152,7 +4152,12 @@ export const careOf = defineTool({
   permission: "bookings:staffmember",
   async handler(input, ctx) {
     const { contact, details } = await ctx.ops.call<{
-      contact: { name: string; relation: string | null; phone: string } | null;
+      contact: {
+        firstName: string;
+        lastName: string;
+        relation: string | null;
+        phone: string;
+      } | null;
       details: { allergies: string | null; medicine: string | null; collect: string | null } | null;
     }>("person.careOnList", {
       records: BOOKING,
@@ -4161,7 +4166,7 @@ export const careOf = defineTool({
     });
     return {
       contact: contact && {
-        name: contact.name,
+        name: `${contact.firstName} ${contact.lastName}`.trim(),
         relation: contact.relation,
         phone: contact.phone,
       },

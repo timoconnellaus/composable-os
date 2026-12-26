@@ -97,8 +97,21 @@ lawyer first) and a parent signing for a child (stage 163's switch, which stays 
 
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-f8hz01` — The host
+- **Step 1** — built — PR #PRNUM — The host: how long, who signs, locations, witness, guest links, photos,
+  contact and care details; migration 2580, ADRs 2380 to 2383
 
-- **Step 2** — not built — needs: step 1 — Settings, the person's page and the class list
+- **Step 2** — built — PR #PRNUM — Settings (Waivers and photos), the person's page, the class list, writing
+  down an accident; a new gym's starting values and the demo gym's answers
 
-- **Step 3** — not built — needs: step 1 — The member app and the website
+- **Step 3** — built — PR #PRNUM — Photos and emergencies in the account on the web and in the app, a waiver
+  about to run out, the page a guest signs on
+
+### Changes from the brief
+
+- The witness signs on their own signed-in screen, not on the tablet: the tablet knows only who is
+  signing (ADR 2380).
+- A coach's account opens a contact or care details on the day of the class only.
+- With a contact needed, booking says to add it in Account. The booking screens have no form for it.
+- An accident is written down in the staff screens on the web, not in the coach's phone app.
+- The demo gym has no waiver: its words are the gym's to write, and only a person publishes them.
+- Not yet tried on a real phone: pressing the number to call, and the form in Account.

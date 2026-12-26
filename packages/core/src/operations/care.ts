@@ -64,7 +64,12 @@ const photosIn = z
   .object({ app: z.boolean().optional(), ads: z.boolean().optional() })
   .strict()
   .describe("Whether photos of them may be used, those named only");
-const contactOut = z.object({ name: z.string(), relation: z.string(), phone: z.string() });
+const contactOut = z.object({
+  firstName: z.string(),
+  lastName: z.string(),
+  relation: z.string(),
+  phone: z.string(),
+});
 const detailsOut = z.object({
   allergies: z.string().nullable(),
   medicine: z.string().nullable(),

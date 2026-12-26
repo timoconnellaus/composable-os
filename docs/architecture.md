@@ -4317,6 +4317,20 @@ tells the child. A version's tick label and questions may have words for a paren
 (`childTickLabel`, `childText`, with `{name}`), put together by `wordedForChild`
 (`packages/sdk/src/display.ts`) for every screen and the PDF; who reads an answer outside the staff
 is `mayReadAnswers` (`agreements/answers.ts`).
+**Rules beside a document** (stage 178, migration 2580,
+[ADR 2380](adr/2380-a-waiver-ends-on-a-day-and-its-rules-sit-beside-it.md)): `core_agreement_rule`
+(months it lasts, who is asked, a witness, the document it is part of) and `core_agreement_place` (its
+locations), read by `agreements/rules.ts`; an acceptance keeps its last day (`ends_on`), a witness is a
+row of `core_agreement_witness`, and `agreements/waiver-mail.ts` emails once, 14 days before the end.
+A guest signs from an emailed link (`agreements/links.ts`,
+[ADR 2381](adr/2381-a-guest-signs-from-a-link.md)), on the public page `/waiver/<id>`.
+**Photos and emergencies** (`packages/core/src/care/`, `operations/care.ts`, ADRs
+[2382](adr/2382-photos-are-two-questions-of-their-own.md) and
+[2383](adr/2383-an-emergency-contact-and-care-details-are-read-one-person-at-a-time.md)):
+`core_photo_consent` (only grows), `core_emergency_contact` and `core_care_detail`, in no `rec_*` view.
+A pack's list gets marks only (`care.listMarks`); the words are read for one person at a time
+(`person.care`, `person.careOnList`), each read audited. `care/enforce.ts` refuses a member's own booking
+or purchase while a needed contact is missing.
 Step 8 (migration 0855,
 [ADR 0646](adr/0646-erase-merge-and-retention-for-agreements.md)) is **erase, merge and
 retention**: erase (`agreements/people.ts`) deletes an erased Person's health answers, minor mark,

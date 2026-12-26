@@ -22,7 +22,8 @@ const line = (max: number) =>
 
 export const contactSchema = z
   .object({
-    name: line(200),
+    firstName: line(100),
+    lastName: z.string().trim().max(100).default("").describe("Empty when they gave none"),
     relation: line(80).describe("What they are to the person: Mother, Partner, Friend"),
     phone: line(40).refine(
       (text) => /^\+?[\d\s().-]+$/.test(text) && text.replace(/\D/g, "").length >= 3,
@@ -69,7 +70,7 @@ export async function photosOf(
 export async function contactOf(db: Db, personId: string): Promise<EmergencyContact | null> {
   const row = await db
     .selectFrom("core_emergency_contact")
-    .select(["name", "relation", "phone"])
+    .select(["first_name as firstName", "last_name as lastName", "relation", "phone"])
     .where("person_id", "=", personId)
     .executeTakeFirst();
   return row ?? null;
@@ -125,7 +126,14 @@ export function queueContact(
     ctx.write(ctx.db.deleteFrom("core_emergency_contact").where("person_id", "=", personId));
     return;
   }
-  const values = { ...contact, updated_at: ctx.now, updated_by: by };
+  const values = {
+    first_name: contact.firstName,
+    last_name: contact.lastName,
+    relation: contact.relation,
+    phone: contact.phone,
+    updated_at: ctx.now,
+    updated_by: by,
+  };
   ctx.write(
     ctx.db
       .insertInto("core_emergency_contact")

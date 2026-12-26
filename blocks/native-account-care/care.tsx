@@ -100,43 +100,41 @@ function PersonCare({
       ) : null}
       {person.mayChange ? null : <Text tone="muted">{CARE_GUARDIAN_WORDS}</Text>}
       {asks.photos ? (
-        <>
-          <View style={styles.card}>
-            {PHOTO_QUESTIONS.map(({ use, label }, i) => (
-              <View
-                key={use}
-                accessibilityRole="radiogroup"
-                accessibilityLabel={named && !person.self ? `${label}, ${person.firstName}` : label}
-                style={[styles.question, i ? styles.divided : null]}
-              >
-                <Text weight="semibold">{label}</Text>
-                <View style={styles.answers}>
-                  {([true, false] as const).map((yes) => {
-                    const chosen = person.photos[use] === yes;
-                    return (
-                      <Pressable
-                        key={String(yes)}
-                        accessibilityRole="radio"
-                        accessibilityLabel={`${label}: ${yes ? "Yes" : "No"}`}
-                        accessibilityState={{ checked: chosen }}
-                        aria-checked={chosen}
-                        disabled={!person.mayChange || update.isPending}
-                        onPress={() => {
-                          if (!chosen) void save({ photos: { [use]: yes } });
-                        }}
-                        style={[styles.answer, chosen ? styles.chosen : null]}
-                      >
-                        <Text weight="semibold" style={chosen ? styles.chosenText : null}>
-                          {yes ? "Yes" : "No"}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
+        <View style={styles.card}>
+          {PHOTO_QUESTIONS.map(({ use, label }, i) => (
+            <View
+              key={use}
+              accessibilityRole="radiogroup"
+              accessibilityLabel={named && !person.self ? `${label}, ${person.firstName}` : label}
+              style={[styles.question, i ? styles.divided : null]}
+            >
+              <Text weight="semibold">{label}</Text>
+              <View style={styles.answers}>
+                {([true, false] as const).map((yes) => {
+                  const chosen = person.photos[use] === yes;
+                  return (
+                    <Pressable
+                      key={String(yes)}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`${label}: ${yes ? "Yes" : "No"}`}
+                      accessibilityState={{ checked: chosen }}
+                      aria-checked={chosen}
+                      disabled={!person.mayChange || update.isPending}
+                      onPress={() => {
+                        if (!chosen) void save({ photos: { [use]: yes } });
+                      }}
+                      style={[styles.answer, chosen ? styles.chosen : null]}
+                    >
+                      <Text weight="semibold" style={chosen ? styles.chosenText : null}>
+                        {yes ? "Yes" : "No"}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
-            ))}
-          </View>
-        </>
+            </View>
+          ))}
+        </View>
       ) : null}
       {asks.emergency === "off" ? null : editing ? (
         <Edit
@@ -184,12 +182,14 @@ function Edit({
   person: CarePerson;
   busy: boolean;
   onSave: (change: {
-    contact: { name: string; relation: string; phone: string };
+    contact: { firstName: string; lastName: string; relation: string; phone: string };
     details?: { allergies: string; medicine: string; collect: string };
   }) => Promise<void>;
   onCancel: () => void;
 }) {
-  const [contact, setContact] = useState(person.contact ?? { name: "", relation: "", phone: "" });
+  const [contact, setContact] = useState(
+    person.contact ?? { firstName: "", lastName: "", relation: "", phone: "" },
+  );
   const [details, setDetails] = useState({
     allergies: person.details?.allergies ?? "",
     medicine: person.details?.medicine ?? "",
@@ -200,7 +200,8 @@ function Edit({
       onSubmit={() =>
         void onSave({
           contact: {
-            name: contact.name.trim(),
+            firstName: contact.firstName.trim(),
+            lastName: contact.lastName.trim(),
             relation: contact.relation.trim(),
             phone: contact.phone.trim(),
           },
@@ -211,12 +212,19 @@ function Edit({
       <View style={styles.part}>
         <Text weight="semibold">{EMERGENCY_WORDS}</Text>
         <Field
-          label="Name"
+          label="First name"
           need="required"
-          missing="Add their name"
-          maxLength={200}
-          value={contact.name}
-          onChangeText={(name) => setContact((c) => ({ ...c, name }))}
+          missing="Add their first name"
+          maxLength={100}
+          value={contact.firstName}
+          onChangeText={(firstName) => setContact((c) => ({ ...c, firstName }))}
+        />
+        <Field
+          label="Last name"
+          need="optional"
+          maxLength={100}
+          value={contact.lastName}
+          onChangeText={(lastName) => setContact((c) => ({ ...c, lastName }))}
         />
         <Field
           label={person.self ? "Who they are to you" : `Who they are to ${person.firstName}`}

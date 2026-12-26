@@ -176,3 +176,9 @@ Migration 2240 makes the acceptance and paper-copy triggers read the same rule (
 Where a business has a parent or guardian sign before a child joins, someone with no account and no
 family link may agree for that child from a link sent to them, once. The acceptance keeps the name
 they typed, the address the link went to, and what they are to the child.
+
+## Amended 2026-12-26: an acceptance may end, be witnessed, or come from a guest's link (stage 178)
+
+An acceptance made while its document lasts for a set time keeps the day it ends, and counts through
+that day; one with no day counts as before. Staff may witness one, in a row of its own ([ADR 2380](2380-a-waiver-ends-on-a-day-and-its-rules-sit-beside-it.md)). An
+adult with no account may agree for themselves from a link staff emailed them ([ADR 2381](2381-a-guest-signs-from-a-link.md)).

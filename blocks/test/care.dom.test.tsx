@@ -83,14 +83,15 @@ it("writes down whom to call, saying what is missing first", async () => {
     act(async () => {
       const field = [...inputs].find(([name]) => name.startsWith(label))?.[1];
       if (!field) throw new Error(`no field ${label}: ${[...inputs.keys()].join(" | ")}`);
-      field.onChangeText?.(text);
+      field(text);
     });
-  await type("Name", "Sam Okafor ");
+  await type("First name", "Sam ");
+  await type("Last name", "Okafor");
   await type("Who they are to you", "Partner");
   await type("Phone", "07700 900127");
   await press("Save");
   expect(save).toHaveBeenLastCalledWith({
-    contact: { name: "Sam Okafor", relation: "Partner", phone: "07700 900127" },
+    contact: { firstName: "Sam", lastName: "Okafor", relation: "Partner", phone: "07700 900127" },
   });
 });
 

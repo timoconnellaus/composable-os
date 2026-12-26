@@ -2331,3 +2331,9 @@ on the staff origin their calls are not found, and the server answers the paths 
 The host may now hold a date of birth. Where it does, the date decides who is a minor, against the
 age the business sets (18, or 16), and a linked child stops being one on the day with nothing to
 clear. Staff's mark still makes anyone a minor.
+
+## Amended 2026-12-26: stage 178
+
+A waiver may last a set time, be asked of some people or at some locations, hold words signed with it,
+be witnessed by staff and be signed by a guest from an emailed link: stage
+[178](178-waivers-photos-emergency-contact.md).

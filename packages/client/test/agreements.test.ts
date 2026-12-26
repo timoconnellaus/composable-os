@@ -419,6 +419,10 @@ describe("after a call", () => {
       ),
     ).toMatch(/changed just now/);
     expect(purchaseErrorWords(new NetworkError("down"))).toMatch(/still here/);
+    const contact = (self: boolean) =>
+      new ApiError("invalid_input", "x", 400, { rule: "emergency_contact_needed", self });
+    expect(purchaseErrorWords(contact(true))).toMatch(/^Tell us who to call in an emergency/);
+    expect(purchaseErrorWords(contact(false))).toMatch(/^Tell us who to call for them/);
     expect(purchaseErrorWords(new ApiError("invalid_input", "x", 400, { rule: "x" }))).toBe(null);
     expect(agreementBlockedWords(new ApiError("invalid_input", "x", 400, due))).toMatch(
       /can't be given here yet/,

@@ -77,7 +77,7 @@ export const careView: CareView = {
       child: true,
       mayChange: true,
       photos: { app: true, ads: null },
-      contact: { name: "Sam Okafor", relation: "Father", phone: "07700 900127" },
+      contact: { firstName: "Sam", lastName: "Okafor", relation: "Father", phone: "07700 900127" },
       details: {
         allergies: "Peanuts. His adrenaline pen is in the front of his bag.",
         medicine: null,

@@ -319,6 +319,16 @@ Settings → Getting in holds the code, the reminder to change it (8 weeks), who
 on (18 and over to start), the after-hours number, where the defibrillator is, and when each plan gets
 in (any time, staffed hours, off-peak hours, only for bookings). A pass starts at "only for their
 bookings". A waiver for the door, or an extra one for training alone, is attached in Agreements.
+**Waivers, photos and emergencies** (stage 178, ADRs 2380 to 2383). Settings → Waivers and photos holds, for
+each waiver, how long it lasts, who signs and whether staff witness it, and for the gym the two photo
+questions, the emergency contact (off, asked, needed) and the kind of note an accident is written as. A new
+waiver starts at 12 months, for members, visitors and guests; a new gym asks about photos and a contact and has
+the note kind "Accident or near miss". A running gym has none of it until it turns it on. Members answer in
+Account, "Photos and emergencies", a parent for each child. The class list shows a crossed-out camera, what is
+still to sign, and "In an emergency", which a coach's account opens on the day of the class only. Staff send a
+guest a link to sign from the person's page. Off until a lawyer has looked: extra words by location, and a
+parent signing for a child. The demo gym has answers and contacts (`demo/care.ts`) and no waiver, because the
+words are the gym's to write.
 **Who's in now**, under Today, checks someone in, with a reason when the door would stop them, and
 lists the last three hours. A coach's account does not have it. A check-in tablet is a device enrolled
 for Check-in in Settings → Devices; it says "Welcome" and a first name, or "Please see the desk".

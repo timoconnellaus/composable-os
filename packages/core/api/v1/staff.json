@@ -93903,7 +93903,10 @@
               {
                 "type": "object",
                 "properties": {
-                  "name": {
+                  "firstName": {
+                    "type": "string"
+                  },
+                  "lastName": {
                     "type": "string"
                   },
                   "relation": {
@@ -93914,7 +93917,8 @@
                   }
                 },
                 "required": [
-                  "name",
+                  "firstName",
+                  "lastName",
                   "relation",
                   "phone"
                 ],
@@ -94016,10 +94020,16 @@
               {
                 "type": "object",
                 "properties": {
-                  "name": {
+                  "firstName": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 200
+                    "maxLength": 100
+                  },
+                  "lastName": {
+                    "default": "",
+                    "description": "Empty when they gave none",
+                    "type": "string",
+                    "maxLength": 100
                   },
                   "relation": {
                     "type": "string",
@@ -94034,7 +94044,7 @@
                   }
                 },
                 "required": [
-                  "name",
+                  "firstName",
                   "relation",
                   "phone"
                 ],
@@ -94205,7 +94215,10 @@
               {
                 "type": "object",
                 "properties": {
-                  "name": {
+                  "firstName": {
+                    "type": "string"
+                  },
+                  "lastName": {
                     "type": "string"
                   },
                   "relation": {
@@ -94216,7 +94229,8 @@
                   }
                 },
                 "required": [
-                  "name",
+                  "firstName",
+                  "lastName",
                   "relation",
                   "phone"
                 ],
@@ -94349,7 +94363,10 @@
               {
                 "type": "object",
                 "properties": {
-                  "name": {
+                  "firstName": {
+                    "type": "string"
+                  },
+                  "lastName": {
                     "type": "string"
                   },
                   "relation": {
@@ -94360,7 +94377,8 @@
                   }
                 },
                 "required": [
-                  "name",
+                  "firstName",
+                  "lastName",
                   "relation",
                   "phone"
                 ],

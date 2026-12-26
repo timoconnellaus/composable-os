@@ -10,7 +10,9 @@ export type ConsentUse = "app" | "ads";
 /** Yes, no, or null: not asked yet, which is never a yes. */
 export type PhotoAnswers = Record<ConsentUse, boolean | null>;
 export interface EmergencyContact {
-  name: string;
+  firstName: string;
+  /** Empty when they gave none. */
+  lastName: string;
   relation: string;
   phone: string;
 }
@@ -104,4 +106,4 @@ export const CARE_GUARDIAN_WORDS = "Your parent or guardian answers these for yo
 
 /** "Dev Nair, brother": whom to call, in one line. */
 export const contactLine = (contact: EmergencyContact): string =>
-  [contact.name, contact.relation].filter(Boolean).join(", ");
+  [`${contact.firstName} ${contact.lastName}`.trim(), contact.relation].filter(Boolean).join(", ");

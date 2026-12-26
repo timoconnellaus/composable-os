@@ -151,7 +151,9 @@ function Opened({
             value={
               contact ? (
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  {[contact.name, contact.relation].filter(Boolean).join(" · ")}
+                  {[`${contact.firstName} ${contact.lastName}`.trim(), contact.relation]
+                    .filter(Boolean)
+                    .join(" · ")}
                   <a
                     href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`}
                     className="inline-flex min-h-11 items-center gap-1.5 font-medium underline-offset-4 hover:underline md:min-h-0"
@@ -224,13 +226,20 @@ function WriteDown({
   const id = useId();
   const save = useOpMutation("person.care.update", { invalidates: ["x.bookings."] });
   const [photos, setPhotos] = useState(held.photos);
-  const [contact, setContact] = useState(held.contact ?? { name: "", relation: "", phone: "" });
+  const [contact, setContact] = useState(
+    held.contact ?? { firstName: "", lastName: "", relation: "", phone: "" },
+  );
   const [details, setDetails] = useState({
     allergies: held.details?.allergies ?? "",
     medicine: held.details?.medicine ?? "",
     collect: held.details?.collect ?? "",
   });
-  const some = Boolean(contact.name.trim() || contact.relation.trim() || contact.phone.trim());
+  const some = Boolean(
+    contact.firstName.trim() ||
+      contact.lastName.trim() ||
+      contact.relation.trim() ||
+      contact.phone.trim(),
+  );
   const asksContact = held.asks.emergency !== "off";
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -242,12 +251,14 @@ function WriteDown({
     const before = held.contact;
     if (some) {
       const next = {
-        name: contact.name.trim(),
+        firstName: contact.firstName.trim(),
+        lastName: contact.lastName.trim(),
         relation: contact.relation.trim(),
         phone: contact.phone.trim(),
       };
       if (
-        next.name !== before?.name ||
+        next.firstName !== before?.firstName ||
+        next.lastName !== before.lastName ||
         next.relation !== before.relation ||
         next.phone !== before.phone
       ) {
@@ -310,19 +321,30 @@ function WriteDown({
           {asksContact ? (
             <fieldset className="grid gap-3">
               <legend className="mb-1 text-sm font-medium">In an emergency, call</legend>
-              <Field
-                need={some ? "required" : "optional"}
-                missing="Add their name"
-                className="grid gap-1"
-              >
-                <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
-                <Input
-                  id={`${id}-name`}
-                  maxLength={200}
-                  value={contact.name}
-                  onChange={(e) => setContact({ ...contact, name: e.target.value })}
-                />
-              </Field>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field
+                  need={some ? "required" : "optional"}
+                  missing="Add their first name"
+                  className="grid gap-1"
+                >
+                  <FieldLabel htmlFor={`${id}-first`}>First name</FieldLabel>
+                  <Input
+                    id={`${id}-first`}
+                    maxLength={100}
+                    value={contact.firstName}
+                    onChange={(e) => setContact({ ...contact, firstName: e.target.value })}
+                  />
+                </Field>
+                <Field need="optional" className="grid gap-1">
+                  <FieldLabel htmlFor={`${id}-last`}>Last name</FieldLabel>
+                  <Input
+                    id={`${id}-last`}
+                    maxLength={100}
+                    value={contact.lastName}
+                    onChange={(e) => setContact({ ...contact, lastName: e.target.value })}
+                  />
+                </Field>
+              </div>
               <Field
                 need={some ? "required" : "optional"}
                 missing="Add who they are to them"

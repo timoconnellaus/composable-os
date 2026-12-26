@@ -30,6 +30,7 @@ Every operation in the core registry, grouped by the first part of its name. Any
 - [`build`](/reference/operations/build/)
 - [`campaign`](/reference/operations/campaign/)
 - [`capacity`](/reference/operations/capacity/)
+- [`care`](/reference/operations/care/)
 - [`carer`](/reference/operations/carer/)
 - [`changeset`](/reference/operations/changeset/)
 - [`charge`](/reference/operations/charge/)

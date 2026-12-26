@@ -186,13 +186,15 @@ function Edit({
   person: CarePerson;
   busy: boolean;
   onSave: (change: {
-    contact: { name: string; relation: string; phone: string };
+    contact: { firstName: string; lastName: string; relation: string; phone: string };
     details?: { allergies: string; medicine: string; collect: string };
   }) => Promise<void>;
   onCancel: () => void;
 }) {
   const id = useId();
-  const [contact, setContact] = useState(person.contact ?? { name: "", relation: "", phone: "" });
+  const [contact, setContact] = useState(
+    person.contact ?? { firstName: "", lastName: "", relation: "", phone: "" },
+  );
   const [details, setDetails] = useState({
     allergies: person.details?.allergies ?? "",
     medicine: person.details?.medicine ?? "",
@@ -206,7 +208,8 @@ function Edit({
         event.preventDefault();
         void onSave({
           contact: {
-            name: contact.name.trim(),
+            firstName: contact.firstName.trim(),
+            lastName: contact.lastName.trim(),
             relation: contact.relation.trim(),
             phone: contact.phone.trim(),
           },
@@ -215,15 +218,26 @@ function Edit({
       }}
     >
       <p className="font-medium">{EMERGENCY_WORDS}</p>
-      <Field need="required" missing="Add their name" className="grid gap-1">
-        <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
-        <Input
-          id={`${id}-name`}
-          maxLength={200}
-          value={contact.name}
-          onChange={(e) => setContact({ ...contact, name: e.target.value })}
-        />
-      </Field>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field need="required" missing="Add their first name" className="grid gap-1">
+          <FieldLabel htmlFor={`${id}-first`}>First name</FieldLabel>
+          <Input
+            id={`${id}-first`}
+            maxLength={100}
+            value={contact.firstName}
+            onChange={(e) => setContact({ ...contact, firstName: e.target.value })}
+          />
+        </Field>
+        <Field need="optional" className="grid gap-1">
+          <FieldLabel htmlFor={`${id}-last`}>Last name</FieldLabel>
+          <Input
+            id={`${id}-last`}
+            maxLength={100}
+            value={contact.lastName}
+            onChange={(e) => setContact({ ...contact, lastName: e.target.value })}
+          />
+        </Field>
+      </div>
       <Field need="required" missing="Add who they are" className="grid gap-1">
         <FieldLabel htmlFor={`${id}-relation`}>
           {person.self ? "Who they are to you" : `Who they are to ${person.firstName}`}

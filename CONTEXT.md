@@ -2188,8 +2188,8 @@ _Avoid_: portal section, widget, tab
 
 **Needs your attention**
 The top of My account: what a customer, or a child they act for, has to do now, answered by the
-host (`me.attention`, ADR 0711) as items of nine kinds worked out in core from agreements, orders,
-subscriptions, allowances and personal links: a document to agree to, a card payment that failed,
+host (`me.attention`, ADR 0711) as items of ten kinds worked out in core from agreements, orders,
+subscriptions, allowances and personal links: a document to agree to, one about to run out, a card payment that failed,
 a payment to confirm with the bank, a deposit's balance, an unfinished held order, a pass expiring
 or used up, a free trial ending, a form to fill in. How far ahead it looks is
 `account.attentionDays` (default 7). The blocks (`*-account-attention`) say whose each item is and
@@ -3022,6 +3022,27 @@ and app, step 5): after sign-in on **Before you go on**, inline when the host re
 a booking with what is due (the **agreement step**), and from **My agreements**.
 _Avoid_: consent (stage 43's care link word, which becomes an acceptance), signature (one way to
 accept), sign-off
+
+**Lasts**, **part** and **witness** (of an agreement document; stage 178)
+Rules kept beside a document, changed without a new version (ADR 2380). **Lasts** is how many months a
+signature counts for; the acceptance keeps its last day. A **part** is a document signed together with
+another, for a location's extra words. A **witness** is the staff account that saw somebody sign.
+_Avoid_: expiry (alone), addendum, countersign
+
+**Guest link** (stage 178)
+An emailed link that lets one adult with no account read and sign what is due for them, once, within
+two weeks. Their acceptance is their own, on the `link` channel (ADR 2381).
+_Avoid_: magic link (that signs somebody in)
+
+**Photo answers** (stage 178)
+Yes or no to photos of a person in the business's app, and to photos in ads and social media. Two
+questions, never part of a waiver; every answer is kept with its date (ADR 2382).
+_Avoid_: photo waiver, media release
+
+**Emergency contact** and **care details** (stage 178)
+Whom to call for a person; and for a child, allergies, medicine and who can collect them, in the
+parent's words. Read one person at a time, each read recorded (ADR 2383).
+_Avoid_: next of kin, medical notes (the health form's answers)
 
 **Copy** and **signed PDF** (of an acceptance; stage 44, built in step 4)
 The **copy** is the email the host sends, as its own mail, to whoever agreed, once per acceptance:

@@ -345,8 +345,8 @@ export type Operations = {
    */
   "me.care.update": {
     kind: "mutation";
-    input: { personId?: string; photos?: { app?: boolean; ads?: boolean }; contact?: ({ name: string; relation: string; phone: string }) | (null); details?: { allergies: (string) | (null); medicine: (string) | (null); collect: (string) | (null) } };
-    output: { personId: string; firstName: string; self: boolean; child: boolean; mayChange: boolean; photos: { app: (boolean) | (null); ads: (boolean) | (null) }; contact: ({ name: string; relation: string; phone: string }) | (null); details: ({ allergies: (string) | (null); medicine: (string) | (null); collect: (string) | (null) }) | (null) };
+    input: { personId?: string; photos?: { app?: boolean; ads?: boolean }; contact?: ({ firstName: string; lastName?: string; relation: string; phone: string }) | (null); details?: { allergies: (string) | (null); medicine: (string) | (null); collect: (string) | (null) } };
+    output: { personId: string; firstName: string; self: boolean; child: boolean; mayChange: boolean; photos: { app: (boolean) | (null); ads: (boolean) | (null) }; contact: ({ firstName: string; lastName: string; relation: string; phone: string }) | (null); details: ({ allergies: (string) | (null); medicine: (string) | (null); collect: (string) | (null) }) | (null) };
   };
   /**
    * What you told the business about photos and emergencies, as a signed-in customer, and what you told it about each child you act for: photo answers, whom to call, and a child's allergies, medicine and who can collect them. With which of them the business asks for. Read-only.
@@ -354,7 +354,7 @@ export type Operations = {
   "me.care.view": {
     kind: "query";
     input: Record<string, unknown>;
-    output: { asks: { photos: boolean; emergency: ("off") | ("asked") | ("needed") }; people: ({ personId: string; firstName: string; self: boolean; child: boolean; mayChange: boolean; photos: { app: (boolean) | (null); ads: (boolean) | (null) }; contact: ({ name: string; relation: string; phone: string }) | (null); details: ({ allergies: (string) | (null); medicine: (string) | (null); collect: (string) | (null) }) | (null) })[] };
+    output: { asks: { photos: boolean; emergency: ("off") | ("asked") | ("needed") }; people: ({ personId: string; firstName: string; self: boolean; child: boolean; mayChange: boolean; photos: { app: (boolean) | (null); ads: (boolean) | (null) }; contact: ({ firstName: string; lastName: string; relation: string; phone: string }) | (null); details: ({ allergies: (string) | (null); medicine: (string) | (null); collect: (string) | (null) }) | (null) })[] };
   };
   /**
    * Your check-in code, as a signed-in customer: the code to hold up at the business's check-in tablet, and one for each child linked to you (by their given name), each changing every 30 seconds. It works only while this sign-in lasts. In the native app it also carries the secret the app makes the code from offline. Made the first time it is asked for on a sign-in.
