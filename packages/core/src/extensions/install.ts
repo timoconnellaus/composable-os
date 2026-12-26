@@ -827,6 +827,33 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
         message: `A runtime extension cannot put ${name} in customers' calendar feeds. ${why}`,
       });
     }
+    // What people read of each other's (ADR 2090): a reviewed change, as what a customer reads is.
+    if (object.circle) {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `objects.${name}.circle`,
+        message: `A runtime extension cannot let customers read each other's ${name} records. ${why}`,
+      });
+    }
+    // What a customer is given of a record they may not read (ADR 2141): a reviewed change too.
+    if (object.gives) {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `objects.${name}.gives`,
+        message: `A runtime extension cannot give customers what ${name} keeps for them. ${why}`,
+      });
+    }
+    // Who may be booked, and staff's way past a refusal (ADR 2060): a reviewed change.
+    if (object.personRules) {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `objects.${name}.personRules`,
+        message: `A runtime extension cannot say that ${name} books a person. ${why}`,
+      });
+    }
     // Who works when feeds pay, and claims staff accounts' time (ADR 0621): a reviewed change.
     if (object.staffed) {
       issues.push({

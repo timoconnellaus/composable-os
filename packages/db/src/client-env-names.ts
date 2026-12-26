@@ -235,6 +235,9 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   COS_PRODUCT_DEFINITION: SHARED(
     "a single-client deployment's pinned bespoke product (sha256 of its definition in BLOBS, stage 81 step 6); a client on a shared host has its product by COS_PRODUCT",
   ),
+  COS_IN_HOST_PACKS: SHARED(
+    "the deployment's choice of which of the release's packs run in the host process (ADR 2600): code, no client's data",
+  ),
   COS_DEV_ORG_PACKS: SHARED("a development flag"),
   MCP_ACCESS_TOKEN_TTL: SHARED("a duration"),
   INTEGRATIONS_FAKE_PROVIDER: SHARED("a test flag"),

@@ -23,7 +23,7 @@ import type { Mover } from "../records/transitions.ts";
 import { assertUnique, foldUniqueValues } from "../records/unique.ts";
 import { assertRuleValues, closureWritten, seriesCreated } from "../recurring/index.ts";
 import { type ChangeMarks, CREATED, type MarkSource } from "../routine-mail/marks.ts";
-import { hostRoomFor } from "../staffing/free.ts";
+import { assertLengthOfKind, hostRoomFor, openShiftSources } from "../staffing/free.ts";
 import {
   assertFollowerRoom,
   assertRosterWrite,
@@ -32,7 +32,7 @@ import {
 } from "../staffing/index.ts";
 import { stockCounterInsert } from "../stock/index.ts";
 import { assertPrivateWriter, isPrivateRecord } from "../visibility/index.ts";
-import { applyDefaults, settingDefaults, titleOf } from "./record-defaults.ts";
+import { applyDefaults, declaredDefaults, settingDefaults, titleOf } from "./record-defaults.ts";
 import type { ReferenceCache } from "./record-references.ts";
 import { loadRecord } from "./record-shape.ts";
 import {
@@ -120,7 +120,7 @@ export async function createRecord(
         foldUniqueValues(object, foldPlaceValues(object, withDefaults, {})),
       ),
       "create",
-      options,
+      { ...options, defaulted: declaredDefaults(object, handed) },
     ),
   );
   // At most so many shifts follow one record's times (ADR 0751), counted when one is made.
@@ -147,6 +147,7 @@ export async function createRecord(
   }
   assertChoiceRequirements(object, prepared, valuesOf(prepared));
   // A booked shift with no room named takes the first of its kind's rooms free then (ADR 0764).
+  await assertLengthOfKind(ctx, object, valuesOf(prepared));
   const room = await hostRoomFor(ctx, object, valuesOf(prepared));
   if (room && object.occupies) {
     const thing = object.occupies.thing;
@@ -303,7 +304,8 @@ async function createMarks(
   const hostFilled = Object.keys(after).filter(
     (f) => (by === "host" || !Object.hasOwn(given, f)) && !copied[f] && !defaulted.includes(f),
   );
-  return { copied, hostFilled, defaulted };
+  const derived = await openShiftSources(ctx, object, after, by);
+  return { copied, derived, hostFilled, defaulted };
 }
 
 /** Whether an object is what some sellable object's paid line grants (ADR 0435). */

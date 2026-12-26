@@ -13,6 +13,7 @@ import {
   agreementRefusal,
   forgetAfter,
   formatDay,
+  type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
   withAgreements,
@@ -36,6 +37,7 @@ import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
+import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
 export type TicketAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "useGuestVersions">;
@@ -69,6 +71,7 @@ function refusal(error: unknown): string | null {
 export function TicketPicker({
   ticketing,
   agreements,
+  credit,
   event,
   signedIn,
   returnUrl,
@@ -76,6 +79,11 @@ export function TicketPicker({
 }: {
   ticketing: Pick<TicketingHooks, "useCheckout" | "useStartOrder" | "useTicketPicker">;
   agreements?: TicketAgreements;
+  /**
+   * For credit and gift cards, used before the card (`createCreditHooks`). Left out, the payment
+   * page opens straight away.
+   */
+  credit?: PayHooks | undefined;
   event: EventOnSale;
   signedIn: boolean;
   returnUrl: string;
@@ -90,6 +98,8 @@ export function TicketPicker({
   const [pay, setPay] = useState<"full" | "deposit">("full");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The order started, when credit or a gift card may pay some of it first.
+  const [paying, setPaying] = useState<PayingOrder | null>(null);
   // What the host said must be agreed to first.
   const [due, setDue] = useState<RefusedDocument[] | null>(null);
   // A visitor's agreements: this component's state only, kept if the order does not start
@@ -130,6 +140,10 @@ export function TicketPicker({
       // Recorded with the order: nothing of it is kept here any more.
       setAgreed(null);
       onStarted(order);
+      if (credit) {
+        setPaying({ id: order.id, token: order.token });
+        return;
+      }
       const page = await checkout.mutateAsync({
         id: order.id,
         ...(order.token ? { token: order.token } : {}),
@@ -174,6 +188,17 @@ export function TicketPicker({
           setAgreed(given);
           void buy(given);
         }}
+      />
+    );
+  }
+
+  if (paying && credit) {
+    return (
+      <PayOrder
+        credit={credit}
+        order={paying}
+        returnUrl={returnUrl}
+        onBack={() => setPaying(null)}
       />
     );
   }
@@ -266,22 +291,34 @@ export function TicketPicker({
  */
 export function BalancePayment({
   ticketing,
+  credit,
   order,
   returnUrl,
 }: {
   ticketing: Pick<TicketingHooks, "useCheckout" | "useOrder">;
+  /**
+   * For credit and gift cards, used before the card (`createCreditHooks`). Left out, the payment
+   * page opens straight away.
+   */
+  credit?: PayHooks | undefined;
   order: { id: string; token?: string | null };
   returnUrl: string;
 }) {
   const current = ticketing.useOrder(order);
   const checkout = ticketing.useCheckout();
   const [part, setPart] = useState("");
+  // How much is being paid, when credit may pay some of it first.
+  const [paying, setPaying] = useState<number | null>(null);
   const data = current.data;
   if (!data) return current.isPending ? <p aria-busy="true">Loading your order…</p> : null;
   if (data.state !== "part_paid") return null;
   const partAmount = minorFromInput(part, data.currency);
 
   async function open(amount: number | null) {
+    if (credit) {
+      setPaying(amount ?? data?.balance ?? null);
+      return;
+    }
     const page = await checkout.mutateAsync({
       id: order.id,
       ...(order.token ? { token: order.token } : {}),
@@ -291,6 +328,17 @@ export function BalancePayment({
     window.location.assign(page.url);
   }
 
+  if (paying !== null && credit) {
+    return (
+      <PayOrder
+        credit={credit}
+        order={order}
+        amount={paying}
+        returnUrl={returnUrl}
+        onBack={() => setPaying(null)}
+      />
+    );
+  }
   return (
     <div className="grid gap-3">
       <p>

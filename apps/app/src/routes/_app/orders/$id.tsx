@@ -37,6 +37,8 @@ import {
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { toast } from "sonner";
+import { OrderGiftCards } from "#/components/credit/gift-cards";
+import { UseCreditButton } from "#/components/credit/use-credit-button";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { OrderStateBadge } from "#/components/orders/order-state-badge";
@@ -73,6 +75,14 @@ const REFUND_STATUS_LABELS: Record<string, string> = {
   requested: "Requested",
   confirmed: "Confirmed",
 };
+
+/** How a payment was made, or a refund went back, where it was not the payment page. */
+const METHOD_LABELS: Record<string, string> = {
+  recorded: "Recorded by a person",
+  stored_value: "Credit or gift card",
+};
+const paidBy = (p: { method: string; provider?: string }): string =>
+  METHOD_LABELS[p.method] ?? p.provider ?? "Payment page";
 
 /** The end of a day (YYYY-MM-DD) in UTC, as ISO 8601. */
 function endOfDayUtc(day: string): string {
@@ -127,7 +137,7 @@ function OrderPage() {
         />
       }
     >
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <Card>
           <CardHeader>
             <CardTitle>Summary</CardTitle>
@@ -199,11 +209,13 @@ function OrderPage() {
           </CardContent>
         </Card>
 
+        <OrderGiftCards orderId={o.id} />
         <Money currency={o.currency} payments={payments} />
       </div>
       <RefundDialog
         orderId={o.id}
         currency={o.currency}
+        canCredit={o.personId !== null}
         open={refundOpen}
         onOpenChange={setRefundOpen}
       />
@@ -271,6 +283,7 @@ function OrderActions({
           Honour late payment
         </Button>
       )}
+      {open && order.personId && <UseCreditButton orderId={order.id} personId={order.personId} />}
       {order.state === "part_paid" && (
         <Button size="sm" variant="outline" onClick={() => setExtendOpen(true)}>
           Extend due date
@@ -435,7 +448,7 @@ function Money({
 }) {
   const money = (amount: number, c = currency) => formatMoney(amount, c);
   return (
-    <section aria-labelledby="order-money" className="grid gap-3">
+    <section aria-labelledby="order-money" className="grid grid-cols-1 gap-3">
       <h2 id="order-money" className="text-lg font-semibold">
         Money
       </h2>
@@ -494,7 +507,7 @@ function Money({
                       <TableHead className="text-right">Amount</TableHead>
                       <TableHead>Outcome</TableHead>
                       <TableHead>Resolved</TableHead>
-                      <TableHead>Provider</TableHead>
+                      <TableHead>Paid with</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -508,7 +521,7 @@ function Money({
                         <TableCell>
                           {p.resolved ? (RESOLVED_LABELS[p.resolved] ?? p.resolved) : ""}
                         </TableCell>
-                        <TableCell>{p.provider}</TableCell>
+                        <TableCell>{paidBy(p)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -533,6 +546,7 @@ function Money({
                       <TableHead>Asked</TableHead>
                       <TableHead className="text-right">Amount</TableHead>
                       <TableHead>Status</TableHead>
+                      <TableHead>To</TableHead>
                       <TableHead>Reason</TableHead>
                       <TableHead />
                     </TableRow>
@@ -543,6 +557,7 @@ function Money({
                         <TableCell>{formatDateTime(r.createdAt)}</TableCell>
                         <TableCell className="text-right tabular-nums">{money(r.amount)}</TableCell>
                         <TableCell>{REFUND_STATUS_LABELS[r.status] ?? r.status}</TableCell>
+                        <TableCell>{paidBy(r)}</TableCell>
                         <TableCell className="max-w-64 truncate" title={r.reason ?? undefined}>
                           {r.reason ?? ""}
                         </TableCell>

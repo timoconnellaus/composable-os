@@ -20,8 +20,17 @@ import type { ExtensionManifest, FieldManifest, ObjectManifest } from "./manifes
  * - `before`, `after` (optional): minutes the claim starts earlier and ends later than the record
  *   (a gap kept free): a number field of this object, or `relation.field`, a number field of the
  *   record a relation of this object names (a service's buffer).
- * - `only` (optional): a boolean field of the thing. Only things with it set are claimed (a room
- *   marked "one booking at a time"); without it, every thing named is.
+ * - `only` (optional): a boolean field of the thing, or several. Only things with one of them set
+ *   are claimed (a room marked "one booking at a time", or one customers book); without it, every
+ *   thing named is.
+ * - `people` (optional, ADR 2180): how many people a record brings (`field`, a number field of this
+ *   object; empty is one), the most the thing fits (`most`, a number field of the thing) and
+ *   whether it is taken by the place (`shared`, a boolean field of the thing). More than fit are
+ *   refused for every actor (`rule: "too_many_people"`). While `shared` is off a record takes the
+ *   thing whole. While it is on, records share it up to `most` people at any moment, margins
+ *   included (`rule: "room_full"`), and still never share it with a claim that takes it whole.
+ * - `open` (optional, ADR 2181): customers book the thing's free times themselves, see
+ *   OccupiesOpenSpec.
  *
  * Two keys only say how the room calendar (`rooms.week`, `rooms.check`, ADR 0844) shows a claim;
  * the claim itself is the same with or without them:
@@ -40,10 +49,46 @@ export interface OccupiesSpec {
   live: readonly string[];
   before?: { field: string };
   after?: { field: string };
-  only?: string;
+  only?: string | readonly string[];
+  people?: { field: string; most: string; shared: string };
+  open?: OccupiesOpenSpec;
   provisional?: readonly string[];
   title?: string;
 }
+
+/**
+ * A thing customers book by time (ADR 2181): the thing says when and for how long, and the host
+ * offers its free times (`rooms.free`) and refuses a customer's record on any other
+ * (`rule: "not_free_time"`, or the rule it passes). Staff are told what a booking passes and are
+ * not bound by it. When the thing's object keeps hours (`keepsHours`), a booking lies inside them,
+ * special days and closed days included; nobody having said any, every hour is offered.
+ *
+ * - `person`: the relation to the Person it is for. They hold one at a time, whatever the thing.
+ * - `when`: a boolean field of the thing: customers book it while it is on.
+ * - `length`: how long: `by` is a relation of this object to a record of this extension that is one
+ *   of the thing's lengths, `field` its number of minutes, and `of` its relation to the thing.
+ * - `step`: a number field of the thing: minutes between start times, from local midnight. Empty: 30.
+ * - `ahead`: a number field of the thing: how many days ahead a customer books, today being none.
+ *   Empty: any.
+ * - `inDay`, `inWeek`: number fields of the thing: the most one Person has of it starting on a local
+ *   day, and in a week from Monday. Empty: any.
+ * - `inRow`: a boolean field of the thing: while it is off, one Person's booking of it may not
+ *   start as another of theirs ends (the minutes kept free after it included), nor end as one starts.
+ */
+export interface OccupiesOpenSpec {
+  person: string;
+  when: string;
+  length: { by: string; field: string; of: string };
+  step?: string;
+  ahead?: string;
+  inDay?: string;
+  inWeek?: string;
+  inRow?: string;
+}
+
+/** The flags `only` names, as a list. */
+export const onlyOf = (only: string | readonly string[] | undefined): readonly string[] =>
+  only === undefined ? [] : typeof only === "string" ? [only] : only;
 
 /** Field types a calendar title may be read from: text a staff member typed or chose. */
 const TITLE_TYPES = ["text", "select"] as const;
@@ -59,7 +104,21 @@ export const occupiesManifestSchema = z
     live: z.array(z.string().min(1).max(100)).min(1).max(20),
     before: z.object({ field: path }).strict().optional(),
     after: z.object({ field: path }).strict().optional(),
-    only: fieldName.optional(),
+    only: z.union([fieldName, z.array(fieldName).min(1).max(5)]).optional(),
+    people: z.object({ field: fieldName, most: fieldName, shared: fieldName }).strict().optional(),
+    open: z
+      .object({
+        person: fieldName,
+        when: fieldName,
+        length: z.object({ by: fieldName, field: fieldName, of: fieldName }).strict(),
+        step: fieldName.optional(),
+        ahead: fieldName.optional(),
+        inDay: fieldName.optional(),
+        inWeek: fieldName.optional(),
+        inRow: fieldName.optional(),
+      })
+      .strict()
+      .optional(),
     provisional: z.array(z.string().min(1).max(100)).min(1).max(20).optional(),
     title: path.optional(),
   })
@@ -90,6 +149,42 @@ export function checkObjectOccupies(
       : undefined;
   };
 
+  // What a customer books by time: whose it is, and the lengths the thing offers.
+  function checkOpen(open: OccupiesOpenSpec, to: string): void {
+    if (own(object, occupies?.thing as string)?.many) {
+      contract(`${at}.open`, "A record customers book by time takes one thing");
+    }
+    const person = own(object, open.person);
+    if (person?.type !== "relation" || person.many || person.to !== "person") {
+      contract(
+        `${at}.open.person`,
+        `"${open.person}" must be a relation field (one record) to person`,
+      );
+    }
+    const by = own(object, open.length.by);
+    const lengths = single(by, ["relation"]) ? named(by) : undefined;
+    if (!lengths) {
+      contract(
+        `${at}.open.length.by`,
+        `"${open.length.by}" must be a relation of ${name} (one record) to another of this extension's objects`,
+      );
+      return;
+    }
+    if (!single(own(lengths, open.length.field), ["number"])) {
+      contract(
+        `${at}.open.length.field`,
+        `"${open.length.field}" must be a number field of ${by?.to}`,
+      );
+    }
+    const of = own(lengths, open.length.of);
+    if (!single(of, ["relation"]) || of?.to !== to) {
+      contract(
+        `${at}.open.length.of`,
+        `"${open.length.of}" must be a relation of ${by?.to} to ${to}`,
+      );
+    }
+  }
+
   // The thing.
   const thing = named(own(object, occupies.thing));
   if (!thing) {
@@ -97,11 +192,30 @@ export function checkObjectOccupies(
       `${at}.thing`,
       `"${occupies.thing}" must be a relation field of ${name} to another of this extension's objects`,
     );
-  } else if (occupies.only !== undefined && !single(own(thing, occupies.only), ["boolean"])) {
-    contract(
-      `${at}.only`,
-      `"${occupies.only}" must be a boolean field of ${own(object, occupies.thing)?.to as string}`,
-    );
+  } else {
+    const to = own(object, occupies.thing)?.to as string;
+    const ofThing = (key: string, local: string | undefined, type: "boolean" | "number") => {
+      if (local !== undefined && !single(own(thing, local), [type])) {
+        contract(`${at}.${key}`, `"${local}" must be a ${type} field of ${to}`);
+      }
+    };
+    for (const flag of onlyOf(occupies.only)) ofThing("only", flag, "boolean");
+    if (occupies.people) {
+      ofThing("people.most", occupies.people.most, "number");
+      ofThing("people.shared", occupies.people.shared, "boolean");
+    }
+    if (occupies.open) {
+      const { open } = occupies;
+      ofThing("open.when", open.when, "boolean");
+      ofThing("open.inRow", open.inRow, "boolean");
+      for (const key of ["step", "ahead", "inDay", "inWeek"] as const) {
+        ofThing(`open.${key}`, open[key], "number");
+      }
+      checkOpen(open, to);
+    }
+  }
+  if (occupies.people && !single(own(object, occupies.people.field), ["number"])) {
+    contract(`${at}.people.field`, `"${occupies.people.field}" must be a number field of ${name}`);
   }
 
   // The time: required, or a live record with no end would sit in the room claiming nothing.

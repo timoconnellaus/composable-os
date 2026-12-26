@@ -89,7 +89,8 @@ describe("a tick box as a condition (stage 102)", () => {
     const said = (m: ReturnType<typeof kinds>) =>
       validateManifest(m).issues.map((issue) => `${issue.path}: ${issue.message}`);
     expect(said(kinds())).toEqual([]);
-    const wrong = "public.when.is names a boolean field of kind, with no via and no in";
+    const wrong =
+      "public.when.is names a boolean field of kind, or of the record via points to, with no in";
     expect(
       said(kinds({ public: { read: ["name"], when: { field: "range", is: false } } })),
     ).toEqual([`objects.kind.public.when: ${wrong}`]);
@@ -98,6 +99,54 @@ describe("a tick box as a condition (stage 102)", () => {
         kinds({ public: { read: ["name"], when: { field: "staffOnly", is: false, in: ["x"] } } }),
       ),
     ).toEqual([`objects.kind.public.when: ${wrong}`]);
+  });
+
+  it("may be the tick box of the record a relation points to (stage 158)", async () => {
+    const other = extId("tickvia");
+    const shape = (when: Record<string, unknown>) => {
+      const object = (label: string, fields: Record<string, unknown>, more: object) => ({
+        label,
+        plural: `${label}s`,
+        titleField: "name",
+        fields: { name: { type: "text", label: "Name", required: true }, ...fields },
+        ...more,
+      });
+      return manifest(other, {
+        objects: {
+          room: object("Room", { open: { type: "boolean", label: "Open" } }, {}),
+          length: object(
+            "Length",
+            { room: { type: "relation", label: "Room", to: `${other}.room` } },
+            { public: { read: ["name"], when } },
+          ),
+        },
+      } as never);
+    };
+    const said = (m: ReturnType<typeof kinds>) => validateManifest(m).issues.map((i) => i.message);
+    expect(said(shape({ via: "room", field: "name", is: true }))).toEqual([
+      "public.when.is names a boolean field of length, or of the record via points to, with no in",
+    ]);
+    const fits = shape({ via: "room", field: "open", is: true });
+    expect(said(fits)).toEqual([]);
+    await reconcile(fits);
+    const make = async (object: string, values: Record<string, unknown>) =>
+      (await run("record.create", { object: `${other}.${object}`, values }, context(admin)))
+        .id as string;
+    const open = await make("room", { name: "Open", open: true });
+    const shut = await make("room", { name: "Shut" });
+    const shown = await make("length", { name: "An hour", room: open });
+    await make("length", { name: "Half an hour", room: shut });
+    await make("length", { name: "Nowhere" });
+    const reader = { principal: PUBLIC, db: db.query };
+    const seen = async () =>
+      (await listVisible(reader, `${other}.length`, { limit: 100 })).items.map((r) => r.id);
+    expect(await seen()).toEqual([shown]);
+    await run(
+      "record.update",
+      { object: `${other}.room`, id: open, values: { open: false } },
+      context(admin),
+    );
+    expect(await seen()).toEqual([]);
   });
 
   it("shows the public the records not ticked, an empty one too, and never a ticked one", async () => {

@@ -16,7 +16,13 @@
 import { getObject } from "../fields/index.ts";
 import type { CustomerViaDeclaration, FieldDefinition, ObjectDefinition } from "../fields/types.ts";
 import { viewColumnOf } from "../records/columns.ts";
-import { type PublicScope, publicScope, signedInScope } from "./public.ts";
+import {
+  type Condition,
+  type PublicScope,
+  publicScope,
+  resolveCondition,
+  signedInScope,
+} from "./public.ts";
 
 /** What is wrong with an object's `customerVia` declaration (empty when nothing is). */
 export function customerViaProblems(object: ObjectDefinition): string[] {
@@ -55,6 +61,8 @@ interface Link {
   readonly owner: string;
   /** The `from` object opens to guardians (ADR 0540): a live dependant's records point here too. */
   readonly dependants: boolean;
+  /** Which of a dependant's (the `from` object's `guardians.when`, ADR 2072). Null: every one. */
+  readonly dependantsWhen: readonly Condition[] | null;
 }
 
 function resolveLink(object: ObjectDefinition, declared: CustomerViaDeclaration): Link | string {
@@ -83,11 +91,16 @@ function resolveLink(object: ObjectDefinition, declared: CustomerViaDeclaration)
   if (!from.customer.read.includes(declared.field)) {
     return `customerVia.field "${declared.field}" must be one the customer of ${from.name} may read`;
   }
+  const when = from.customer.guardians
+    ? resolveCondition(from, from.customer.guardians, "customer.guardians")
+    : null;
+  if (typeof when === "string") return when;
   return {
     source: from.source,
     pointer: pointer.column,
     owner: owner.column,
     dependants: from.customer.guardians !== undefined,
+    dependantsWhen: when,
   };
 }
 
@@ -119,7 +132,7 @@ export function customerViaScope(object: ObjectDefinition, personId: string): Vi
     throw new Error(`${object.name}: invalid customerVia declaration: ${problems.join("; ")}`);
   }
   // What every signed-in customer (ADR 0447) or the public may read of it: one or the other.
-  const shared = signedInScope(object) ?? publicScope(object);
+  const shared = signedInScope(object) ?? publicScope(object, true);
   const reached = new Set(["id", ...declared.read]);
   const open = new Set(shared ? ["id", ...shared.declaration.read] : []);
   const fields = object.fields.filter((f) => reached.has(f.name) || open.has(f.name));

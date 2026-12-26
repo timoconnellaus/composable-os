@@ -78,8 +78,9 @@ describe("cos ext check on a pack's sections of My account (stage 48, ADR 0710)"
     it(`${name}'s section names its own blocks, which call only what a customer may`, async () => {
       const result = await checkExtensionDir(shipped(name));
       expect(result.issues.filter((i) => i.path.startsWith("portal"))).toEqual([]);
-      // Bookings has two (stage 96 step 8): what the member is booked into, then the timetable.
-      expect(Object.keys(result.manifest?.portal ?? {})).toHaveLength(name === "bookings" ? 2 : 1);
+      // Bookings has four (stages 96, 152 and 158): what the member is booked into, the timetable,
+      // their one to ones and the rooms they book.
+      expect(Object.keys(result.manifest?.portal ?? {})).toHaveLength(name === "bookings" ? 4 : 1);
     });
   }
 });

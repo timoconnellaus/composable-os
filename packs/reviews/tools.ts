@@ -59,7 +59,7 @@ export async function makeAsk(
   now = Date.now(),
 ): Promise<AskResult> {
   let person: { emails?: { email: string }[] };
-  let status: { minor: { marked: boolean; dependant: boolean } };
+  let status: { minor: { marked: boolean; child: boolean } };
   try {
     person = await ctx.ops.call("person.get", { id: input.personId });
     status = await ctx.ops.call("agreement.person", { personId: input.personId });
@@ -67,7 +67,7 @@ export async function makeAsk(
     if (codeOf(error) === "not_found") return { refused: "not_found" };
     throw error;
   }
-  if (status.minor.marked || status.minor.dependant) return { refused: "minor" };
+  if (status.minor.marked || status.minor.child) return { refused: "minor" };
   if (!person.emails?.length) return { refused: "no_email" };
 
   const cooldownDays = numberSetting(await settings(ctx), "cooldownDays", 180);

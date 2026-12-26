@@ -22,19 +22,31 @@
     "me.agreements.due",
     "me.agreements.list",
     "me.agreements.get",
-    "me.agreements.accept"
+    "me.agreements.accept",
+    "me.calendar",
+    "me.calendarFeed.status",
+    "me.calendarFeed.rotate",
+    "me.calendarFeed.revoke",
+    "credit.mine",
+    "giftCard.add",
+    "order.toPay",
+    "order.applyGiftCard",
+    "order.removeGiftCard"
   ],
   "files": ["account.tsx", "LICENSE"],
   "dependsOn": [
+    "web-calendar",
     "web-account-attention",
-    "web-account-delete",
     "web-account-contact",
+    "web-account-credit",
+    "web-account-delete",
     "web-account-details",
     "web-account-devices",
     "web-account-family",
     "web-account-orders",
     "web-account-payment",
-    "web-my-agreements"
+    "web-my-agreements",
+    "web-pay"
   ],
   "packages": {
     "@composable-os/client": "*"

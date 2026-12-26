@@ -320,6 +320,8 @@ export interface HandlerContext {
   readonly media?: MediaStore;
   /** The bytes a person uploaded, for `media.upload` only: from the request, never the input. */
   readonly upload?: MediaUpload;
+  /** Signs and checks a member's picture's addresses (ADR 2102): for the `photo.*` operations. */
+  readonly photoLinks?: import("./photos/links.ts").PhotoLinks;
   /** Model roles (ADR 0009), when the adapter has an AI binding. Absent: AI is not configured. */
   readonly models?: ModelRunner;
   /**
@@ -724,7 +726,12 @@ export interface OperationDefinition<
    * pending action. Such a review is the operation's own rule, so the adjudicator never
    * approves it; a `deny` still applies.
    */
-  reviewWhen?: (input: z.output<In>, db: Kysely<CoreDatabase>) => Promise<boolean>;
+  reviewWhen?: (
+    input: z.output<In>,
+    db: Kysely<CoreDatabase>,
+    /** Who is asking, for a limit of their own (credit.give, ADR 2153), and when. */
+    caller: { userId: string; now: string },
+  ) => Promise<boolean>;
   /**
    * A read that writes an audit row for every successful call, a person's included (stage 44,
    * ADR 0643: who read whose health answers). The row holds `auditSummary`'s result, never the
@@ -908,7 +915,11 @@ export function operationProblems(op: AnyOperation): string[] {
   }
   if (op.publicLimit !== undefined) {
     const limit = op.publicLimit;
-    if (!audiencesOf(op).includes("public")) {
+    // One that checks a code someone could guess is counted for signed-in customers too.
+    if (
+      !audiencesOf(op).includes("public") &&
+      !(limit.guesses !== undefined && audiencesOf(op).includes("customer"))
+    ) {
       problems.push("publicLimit is for an operation open to the public");
     }
     if (!PUBLIC_LIMIT_TIERS.includes(limit.tier)) problems.push("publicLimit.tier is unknown");

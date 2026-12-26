@@ -33,6 +33,8 @@ import { fieldStorage } from "../extensions/schema.ts";
 import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { changeOrder } from "../orders/orders.ts";
+import { eraseMemberFiles } from "../photos/store.ts";
+import { queueEraseCredit } from "../stored-value/people.ts";
 import { numberHashesOf } from "../texts/history.ts";
 import { chunk, jsonList } from "./common.ts";
 import {
@@ -403,7 +405,16 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
         kept !== undefined &&
         own &&
         (kept === true || kept === "alone" || kept.in.includes(String(row.kept_by ?? "")));
-      if ((def.required || guestOwner || theirs) && !def.many && object) {
+      // What a person made in a circle (ADR 2090) goes with them, words and shown name: its
+      // maker is optional only because the business posts there too.
+      const circleMaker = claimant?.circle !== undefined && ownColumn === column;
+      // A block of them, or a report of what they wrote, is about nobody once they are gone.
+      const part = claimant?.circle;
+      const circleAbout =
+        (part?.role === "block" || part?.role === "report") &&
+        claimant?.fields.find((f) => f.name === part.who)?.column === column;
+      const goes = def.required || guestOwner || theirs || circleMaker || circleAbout;
+      if (goes && !def.many && object) {
         gone.add(key);
         deleted.push({ object, id });
         ctx.write(CompiledQuery.raw(`DELETE FROM ${q(table)} WHERE id = ?`, [id]));
@@ -485,8 +496,11 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
     if (object) withFiles.set(object, [...(withFiles.get(object) ?? []), key.slice(at + 1)]);
   }
   for (const [object, ids] of withFiles) {
-    for (const part of chunk(ids)) ctx.write(deleteFilesOfRecords(ctx.db, object, part));
+    for (const part of chunk(ids)) ctx.write(...deleteFilesOfRecords(ctx.db, object, part));
   }
+
+  // What a member added themselves (ADR 2100): their pictures and private files, whatever holds them.
+  if (s.object === "person") eraseMemberFiles(ctx, s.recordIds);
 
   // Parties (ADR 1141): the subject's own, those on the records deleted above, and notes naming them.
   rows += await queueEraseParties(ctx, s, deleted);
@@ -1222,6 +1236,7 @@ export async function queueEraseOrders(ctx: HandlerContext, s: StoreSubject): Pr
                     "order.unadjust",
                     "order.recordPayment",
                     "order.recordRefund",
+                    "order.refundAsCredit",
                   ]),
                   sql<SqlBool>`a.input ->> 'id' IN ${orderIds}`,
                 ]),
@@ -1250,6 +1265,9 @@ export async function queueEraseOrders(ctx: HandlerContext, s: StoreSubject): Pr
       await changeOrder(ctx, row, "cancelled", { person_id: null }, "host");
     }
   }
+  // Their credit and the gift cards they bought or were sent (stage 155, ADR 2150): before the
+  // orders lose their addresses below, which say whose a guest's gift card was.
+  await queueEraseCredit(ctx, s.recordIds, s.addresses);
   // An unconfirmed checkout is closed when it is theirs, or when they are its payer (who would be
   // charged), whoever the holder is (a guardian paying for a child). A holder-only erase with a
   // live payer leaves the payer's checkout open.

@@ -77,7 +77,7 @@ procedure or a draft. The help page's address is `/help/<address>` unless the si
 `cos add web-account` (or `native-account`) copies the customer's own area: **Needs your
 attention** at the top (`me.attention`: each item says whose it is, a child's by name, and leads to
 the section that deals with it), then the sections the host lists for the customer (`me.portal`):
-each installed pack's (bookings, memberships and passes, courses, tickets, training), then orders,
+Calendar, each installed pack's (bookings, memberships and passes, courses, tickets, training), then orders,
 agreements, family, payment method, your details (with changing the sign-in address), contact
 preferences, sign-in and devices, and **Delete my account**. The page names no pack:
 `account-sections.gen.ts` lists the packs' copied section blocks.
@@ -105,6 +105,21 @@ the release's (it lacks the export the section now names) is left out of the wir
 still compiles, and named with `cos diff <block>`; the upgrade also lists every copied block that
 changed upstream.
 
+## The customer's calendar
+
+`createCalendarHooks` (`@composable-os/client`) reads everything booked for a customer and the children
+they act for (`me.calendar`), whichever pack it is. Two blocks draw it, a month over a list:
+
+- **On the web**, give `web-account` the `calendar` hooks, the host's address as `hostUrl` and, where the
+  site has a page to book on, `book`. It shows Calendar first, and "Keep my phone calendar up to date".
+- **In the app**, `native-calendar`'s `CalendarScreen` is a tab or a screen. A pressed entry opens the page
+  its pack draws, passed in as `openers` by the entry's kind; for a gym, `calendarTab`
+  (`bookings-native-calendar`) does this. `native-account` takes `calendarLink` for the phone's link.
+
+The template app has both, with "Add to phone calendar" (`src/calendar.ts`, expo-calendar) and the last
+list kept on the phone for when there is no signal. The app takes that list off the phone at sign-out and
+again at the next sign-in; an app of your own does the same with `forgetCalendar`.
+
 ## Contact preferences and the one-tap stop
 
 My account's **Contact preferences** section (`web-account-contact`, `native-account-contact`,
@@ -115,6 +130,25 @@ news and offers need a yes and never go to a child. The template web app's `/sto
 (`stopRoute` in `src/host.ts`) is where a stoppable email's one-tap stop and its List-Unsubscribe
 header point: it shows one button and posts the host's token to the public `contact.stop`, which
 can only turn that one kind off ([ADR 0675](../adr/0675-consent-to-be-contacted.md)).
+
+## Alerts on the phone
+
+The template mobile app takes the business's alerts when `product.ts` has `mobile.app.alerts`
+([ADR 2080](../adr/2080-alerts-to-the-businesss-own-app.md)). `src/alerts.ts` holds the rules and
+`src/phone.ts` the phone's own parts (`expo-notifications`):
+
+- The phone's question comes after its person first books or joins a waiting list, never as the app
+  opens. A booking operation answers `result: "booked"` or `"waiting"`, which is what the app looks for.
+- The phone remembers a no. Contact preferences then says that notifications are off on this phone, with
+  a button to the phone's settings (`native-account-contact`'s `alerts`).
+- Pressing an alert opens the record it is about, also when the app was closed. `TAB_OF` in
+  `src/alerts.ts` names the tab for each kind of record: add your own packs' there. The calendar opens a class booking,
+  a one to one and a booked room.
+- Signing out stops them on that phone.
+
+An app made before this copies `src/alerts.ts`, `src/phone.ts` and their use in `App.tsx`,
+`src/link.ts` and `src/account.tsx` from the template, adds `expo-notifications`, and needs a new build.
+What a business sends, and when, is in Settings, Messages.
 
 ## Staff screens
 

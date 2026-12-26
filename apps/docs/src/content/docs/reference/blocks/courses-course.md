@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [courses](/packs/courses/screens/) |
 | Add it | `cos add courses-course` |
 | Files | `course-page.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-input](/reference/blocks/ui-input/), [web-agree](/reference/blocks/web-agree/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-field](/reference/blocks/ui-field/), [ui-sale-page](/reference/blocks/ui-sale-page/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-toggle-group](/reference/blocks/ui-toggle-group/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-sale-page](/reference/blocks/ui-sale-page/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [web-agree](/reference/blocks/web-agree/), [web-pay](/reference/blocks/web-pay/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-courses` |
 
 ## Operations it calls
@@ -32,5 +32,8 @@ Through its hooks; the host decides what each caller may do.
 - [`agreement.guestVersions`](/reference/operations/agreement/#agreementguestversions)
 - [`x.courses.reviews`](/packs/courses/tools/#reviews)
 - [`x.courses.reviewWrite`](/packs/courses/tools/#reviewwrite)
+- [`order.toPay`](/reference/operations/order/#ordertopay)
+- [`order.applyGiftCard`](/reference/operations/order/#orderapplygiftcard)
+- [`order.removeGiftCard`](/reference/operations/order/#orderremovegiftcard)
 
 Source: [packs/courses/blocks/courses-course](https://github.com/timoconnellaus/composable-os/tree/main/packs/courses/blocks/courses-course).

@@ -28,6 +28,7 @@ import { useUserLabel } from "#/lib/users-adapter";
 import { RowList, TagInput } from "../fields.tsx";
 import { Markdown, MarkdownEditor } from "../markdown.tsx";
 import { Empty, Item, OwnerField, PrimaryToggle } from "../record/details-parts.tsx";
+import { PersonBirthDate } from "./person-birth-date.tsx";
 import { draftToUpdate, isEmptyUpdate, type PersonDraft, toDraft } from "./person-draft.ts";
 
 export interface PersonDetailsCardProps {
@@ -87,7 +88,7 @@ export function PersonDetailsCard({ person, readOnly, footer }: PersonDetailsCar
           />
         ) : (
           <>
-            <DetailsView person={person} />
+            <DetailsView person={person} readOnly={readOnly} />
             {footer}
           </>
         )}
@@ -96,7 +97,7 @@ export function PersonDetailsCard({ person, readOnly, footer }: PersonDetailsCar
   );
 }
 
-function DetailsView({ person }: { person: Person }) {
+function DetailsView({ person, readOnly }: { person: Person; readOnly?: boolean }) {
   const userLabel = useUserLabel();
   const time = localTime(person.timezone);
   return (
@@ -139,6 +140,7 @@ function DetailsView({ person }: { person: Person }) {
           <Empty />
         )}
       </Item>
+      <PersonBirthDate personId={person.id} readOnly={readOnly} />
       <Item label="Location">{person.location ?? <Empty />}</Item>
       <Item label="Time zone">
         {person.timezone ? (

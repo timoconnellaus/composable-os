@@ -1,8 +1,18 @@
 import {
+  createOpeningHoursHooks,
+  OPENING_HOURS_HOOKS_CALL,
+  type OpeningHoursOperations,
+} from "@composable-os/client";
+import {
   BOOKINGS_HOOKS_CALL,
   type BookingsOperations,
   createBookingsHooks,
 } from "@composable-os/pack-bookings/client";
+import {
+  CONTENT_HOOKS_CALL,
+  type ContentOperations,
+  createContentHooks,
+} from "@composable-os/pack-content/client";
 import {
   createProgramsHooks,
   PROGRAMS_HOOKS_CALL,
@@ -10,14 +20,18 @@ import {
 } from "@composable-os/pack-programs/client";
 import { AppShell } from "../../../blocks/native-app/app-shell.tsx";
 import { memberTabs } from "../../../packs/bookings/blocks/bookings-native-member-app/member-app.tsx";
+import { newsPart } from "../../../packs/content/blocks/content-native-news/news-part.tsx";
 import { TrainingTab } from "../../../packs/programs/blocks/programs-native-training/training-tab.tsx";
-import { fakeClient, react } from "../src/fake.ts";
+import { fakeClient, react, TIME_ZONE } from "../src/fake.ts";
 import { accountHooks, agreementsHooks, signIn } from "./data/account.ts";
 import { justMe, myWeek, week } from "./data/bookings.ts";
+import { pictureUrl } from "./data/content.ts";
+import { newsAnswers } from "./data/news.ts";
+import { hoursNow } from "./data/opening-hours.ts";
 import { ownBank, ownTraining } from "./data/own-workouts.ts";
 import { listRead, progress, today } from "./data/programs.ts";
 
-// The gym's app as it opens for a member signed in: Training, with made-up sessions.
+// The gym's app as it opens for a member signed in: Home, with their next class and the gym's news.
 const programs = createProgramsHooks(
   react,
   fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
@@ -39,6 +53,16 @@ const bookings = createBookingsHooks(
   }),
 );
 
+const hours = createOpeningHoursHooks(
+  react,
+  fakeClient<OpeningHoursOperations>(OPENING_HOURS_HOOKS_CALL, { "openingHours.now": hoursNow }),
+);
+
+const content = createContentHooks(
+  react,
+  fakeClient<ContentOperations>(CONTENT_HOOKS_CALL, newsAnswers),
+);
+
 const session = {
   signedIn: async () => true,
   requestCode: async () => true,
@@ -47,8 +71,10 @@ const session = {
 };
 
 const tabs = memberTabs({
+  home: [newsPart({ content, openUrl: () => undefined, mediaUrl: pictureUrl, zone: TIME_ZONE })],
   training: <TrainingTab programs={programs} />,
   bookings,
+  hours,
   account: accountHooks("device"),
   agreements: agreementsHooks(),
   websiteUrl: "https://www.example.com/account",

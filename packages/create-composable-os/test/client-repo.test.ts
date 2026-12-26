@@ -485,7 +485,7 @@ describe("a bespoke product's menu", () => {
     const text = read(dir, "product.ts");
     expect(text).toContain("menu:");
     expect(text).toContain('"label": "Classes"');
-    expect(text).toContain('packs: ["bookings","content","courses"');
+    expect(text).toContain('packs: ["bookings","community","content","courses"');
     // And its staff theme (ADR 1041 as amended 2026-12-11), which the host and the phone wear.
     expect(text).toContain('theme: "Gym",');
     expect(copied.output).toContain("Its staff apps wear its theme too: Gym.");
@@ -1911,6 +1911,8 @@ describe("blocks (criterion 10)", () => {
     expect([...wiring().matchAll(/key: "([^"]+)"/g)].map((m) => m[1])).toEqual([
       "bookings.mine",
       "bookings.bookings",
+      "bookings.oneToOnes",
+      "bookings.rooms",
       "memberships.memberships",
     ]);
     expect(wiring()).not.toContain("courses");

@@ -79,8 +79,27 @@ async function mine(
   return out.screens.map((s) => `${s.pack}/${s.key}`).sort();
 }
 
+// Who has a room, each day, and what is to pay (stage 158): the desk's, not a coach's.
+const ROOM_DAY = "bookings/roomDay";
 // Today's classes (stage 96 step 7) is for whoever reads the day.
-const BOOKINGS = ["bookings/classList", "bookings/desk", "bookings/timetable", "bookings/today"];
+/** What Bookings gives whoever works its classes; and with them, whoever sets the classes up. */
+const CLASSES = [
+  "bookings/classList",
+  "bookings/desk",
+  // A coach's own one to ones (stage 152).
+  "bookings/oneToOnes",
+  ROOM_DAY,
+  "bookings/timetable",
+  "bookings/today",
+];
+const BOOKINGS = [...CLASSES, "bookings/classTypeRules", "bookings/settings"].sort();
+// What one to ones there are, their lengths and prices (stage 152): whoever may change records,
+// never a coach.
+const ONE_TO_ONE_SETUP = "bookings/oneToOneSetup";
+// The rooms members book, their hours and prices (stage 158): the same people.
+const ROOM_SETUP = "bookings/roomSetup";
+// A coach has the classes, without the desk's day of rooms.
+const COACHED = CLASSES.filter((screen) => screen !== ROOM_DAY);
 const TEAM = [
   "rostering/myCalendar",
   "rostering/myShifts",
@@ -101,8 +120,14 @@ const ROSTERERS = [
 // does not see it).
 const TEAM_SETTINGS = "rostering/settings";
 const MEMBER_ELSE = [
+  // Core's own: who's in now, and checking someone in (stage 169).
+  "core/door",
+  ONE_TO_ONE_SETUP,
+  ROOM_SETUP,
   "courses/builder",
   "memberships/holdings",
+  // The plan editor (stage 151): whoever may write a plan's record, as before it.
+  "memberships/plans",
   // The memberships queue (stage 96).
   "memberships/queue",
   "programs/bank",
@@ -149,13 +174,14 @@ describe("screens.mine (ADR 0660)", () => {
       ].sort(),
     );
     const { screens } = await invoke("screens.mine", {}, context(admin));
-    expect(screens.find((s) => s.pack === "core")).toEqual({
+    expect(screens.find((s) => s.pack === "core" && s.key === "desk")).toEqual({
       pack: "core",
       key: "desk",
       label: "Sign at the desk",
       place: { key: "people", order: 80 },
       nav: { group: "People", order: 80 },
       onToday: null,
+      onSettings: false,
       route: "/s/core/desk",
       record: null,
       writes: [],
@@ -168,6 +194,7 @@ describe("screens.mine (ADR 0660)", () => {
       place: { key: "bookings", order: 10 },
       nav: { group: "Bookings", order: 10 },
       onToday: null,
+      onSettings: false,
       route: "/s/bookings/desk",
       record: null,
       writes: [],
@@ -223,7 +250,7 @@ describe("screens.mine (ADR 0660)", () => {
   // list, the desk (booking someone in, stage 79 step 12), the client tab and their own shifts,
   // whichever pack's spelling the account holds.
   const COACH = [
-    ...BOOKINGS,
+    ...COACHED,
     "programs/client",
     // The bank (adding to it) and the builder (their own clients' programs), ADR 1001.
     "programs/bank",
@@ -235,7 +262,8 @@ describe("screens.mine (ADR 0660)", () => {
     const coach = await account("viewer", "bookings.staffmember");
     expect(await mine(coach)).toEqual(COACH);
     const desk = await account("viewer", "bookings.staffmember", ["bookings:desk"]);
-    expect(await mine(desk)).toEqual(COACH);
+    // The desk grant adds the day of the rooms, where money is taken and bookings are cancelled.
+    expect(await mine(desk)).toEqual([...COACH, ROOM_DAY].sort());
     // The grant removed: gone on the next ask.
     await rawSql.run("UPDATE core_user SET granted_permissions = NULL WHERE id = ?", desk.id);
     expect(await mine(desk)).toEqual(COACH);
@@ -274,7 +302,7 @@ describe("screens.mine (ADR 0660)", () => {
     await install("programs", "disabled");
     try {
       // Without Programs: the class list and the desk, their shifts, nothing of Programs.
-      expect(await mine(coach)).toEqual([...BOOKINGS, ...TEAM].sort());
+      expect(await mine(coach)).toEqual([...COACHED, ...TEAM].sort());
     } finally {
       await install("programs");
     }
@@ -328,7 +356,25 @@ describe("screens.mine (ADR 0660)", () => {
     await install("bookings", "active", "runtime");
     expect((await mine(admin)).filter((s) => s.startsWith("bookings/"))).toEqual([]);
     await install("bookings");
-    expect((await mine(admin)).filter((s) => s.startsWith("bookings/"))).toEqual(BOOKINGS);
+    expect((await mine(admin)).filter((s) => s.startsWith("bookings/"))).toEqual(
+      [...BOOKINGS, ONE_TO_ONE_SETUP, ROOM_SETUP].sort(),
+    );
+  });
+
+  it("says which of the packs a screen can do without are installed (ADR 1385, stage 158)", async () => {
+    const admin = await createUser("admin");
+    const given = async () => {
+      const { screens } = await invoke("screens.mine", {}, context(admin, { actor: "human" }));
+      return screens.filter((s) => s.with).map((s) => [`${s.pack}/${s.key}`, s.with]);
+    };
+    expect(await given()).toEqual([[ROOM_SETUP, ["memberships"]]]);
+    await install("memberships", "disabled");
+    try {
+      // Listed without it all the same: the screen leaves out what it would show of plans.
+      expect(await given()).toEqual([[ROOM_SETUP, []]]);
+    } finally {
+      await install("memberships");
+    }
   });
 
   it("reads two statements, whatever is installed (criterion 13)", async () => {
@@ -343,7 +389,7 @@ describe("screens.mine (ADR 0660)", () => {
     meter.reset();
     const out = (await screensMine.handler({}, ctx as never)) as { screens: { key: string }[] };
     expect(out.screens.map((s) => s.key).sort()).toEqual(
-      COACH.map((ref) => ref.split("/")[1]).sort(),
+      [...COACH, ROOM_DAY].map((ref) => ref.split("/")[1]).sort(),
     );
     expect(meter.statements).toBe(2);
   });
@@ -443,8 +489,9 @@ describe("what the admin's build holds (review of PR #303)", () => {
       place: null,
       nav: null,
       onToday: null,
+      onSettings: false,
       route: "/s/memberships/holdings",
-      record: { object: "person", as: "personId", at: "tab" },
+      record: { object: "person", as: "personId", at: "tab", covers: [] },
       writes: [],
       page: null,
     });

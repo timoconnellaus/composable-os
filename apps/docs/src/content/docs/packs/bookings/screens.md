@@ -16,6 +16,12 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `desk` | Front desk | [bookings-desk](/reference/blocks/bookings-desk/) (`FrontDesk`) | `bookings`, 10 | [findPeople](/packs/bookings/tools/#findpeople), [bookFor](/packs/bookings/tools/#bookfor) |   |
 | `classList` | Class list | [bookings-class-list](/reference/blocks/bookings-class-list/) (`TodayClassList`) | `bookings`, 20 | [roster](/packs/bookings/tools/#roster), [markAttended](/packs/bookings/tools/#markattended) | `bookings.class`, tab `bookings` |
 | `today` | Today's classes | [bookings-today](/reference/blocks/bookings-today/) (`TodayClasses`) |   | [day](/packs/bookings/tools/#day) |   |
+| `oneToOnes` | My one to ones | [bookings-coach-day](/reference/blocks/bookings-coach-day/) (`CoachDay`) | `bookings`, 25 | [coachOneToOnes](/packs/bookings/tools/#coachonetoones), [coachMark](/packs/bookings/tools/#coachmark) |   |
+| `oneToOneSetup` | One to ones | [bookings-one-to-one-setup](/reference/blocks/bookings-one-to-one-setup/) (`OneToOneSetup`) | `bookings`, 60 | [oneToOneSetup](/packs/bookings/tools/#onetoonesetup), [oneToOneSave](/packs/bookings/tools/#onetoonesave) |   |
+| `settings` | Class settings | [bookings-settings](/reference/blocks/bookings-settings/) (`ClassSettings`) |   |  writes `bookings.classtype` |   |
+| `classTypeRules` | Its own rules | [bookings-settings](/reference/blocks/bookings-settings/) (`ClassTypeRules`) |   |  writes `bookings.classtype` | `bookings.classtype`, tab `overview` |
+| `roomDay` | Rooms | [bookings-room-day](/reference/blocks/bookings-room-day/) (`RoomDay`) | `bookings`, 15 | [roomDay](/packs/bookings/tools/#roomday), [roomFor](/packs/bookings/tools/#roomfor) |   |
+| `roomSetup` | Room settings | [bookings-room-setup](/reference/blocks/bookings-room-setup/) (`RoomSetup`) | `bookings`, 65 | [roomSetup](/packs/bookings/tools/#roomsetup), [roomSave](/packs/bookings/tools/#roomsave) |   |
 
 ## Blocks
 
@@ -33,6 +39,12 @@ Web. A class's list, for its coach and the desk (stage 31a step 7; stage 96 step
 
 <img class="cos-screen" src="/screens/bookings-class-list.png" alt="bookings-class-list, drawn with dummy data" width="390" height="551" loading="lazy" decoding="async" />
 
+### bookings-coach-day
+
+Web. A coach's own one to ones today, on their phone. [The block](/reference/blocks/bookings-coach-day/).
+
+<img class="cos-screen" src="/screens/bookings-coach-day.png" alt="bookings-coach-day, drawn with dummy data" width="720" height="392" loading="lazy" decoding="async" />
+
 ### bookings-desk
 
 Web. The front desk, for staff (stage 31a): one day's classes, and booking someone into one, a member on file or a walk-in. [The block](/reference/blocks/bookings-desk/).
@@ -44,6 +56,12 @@ Web. The front desk, for staff (stage 31a): one day's classes, and booking someo
 Web. Paying for one class on a gym's site (stage 31a step 8, a drop-in): the week's classes for a visitor, each with "Pay for this class". [The block](/reference/blocks/bookings-drop-in/).
 
 <img class="cos-screen" src="/screens/bookings-drop-in.png" alt="bookings-drop-in, drawn with dummy data" width="720" height="700" loading="lazy" decoding="async" />
+
+### bookings-native-calendar
+
+Native. The Calendar tab of a gym's phone app (stage 142): the shared calendar (native-calendar), with class bookings opened on their own page. [The block](/reference/blocks/bookings-native-calendar/).
+
+<img class="cos-screen cos-screen-native" src="/screens/bookings-native-calendar.png" alt="bookings-native-calendar, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
 ### bookings-native-check-in
 
@@ -59,9 +77,15 @@ Native. The coach's class list in the gym's app (stage 31a step 9, decision 10):
 
 ### bookings-native-member-app
 
-Native. A gym's phone app for its members (agreed mock-up: .kim/mockups/gym/members-app-two-themes/the-members-app.html): the four tabs a member gets on the shared app shell (native-app). [The block](/reference/blocks/bookings-native-member-app/).
+Native. A gym's phone app for its members: the five tabs a member gets on the shared app shell (native-app): Home, Book, Calendar, Training and Account (ADR 2010, the owner's drawings in .kim/mockups/gym/five-tabs/; its screens under the tabs follow .kim/mockups/gym/members-app-two-themes/the-members-app.html). [The block](/reference/blocks/bookings-native-member-app/).
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-member-app.png" alt="bookings-native-member-app, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
+### bookings-native-one-to-ones
+
+Native. One to ones on a gym's phone app: what a member can book, under Book. [The block](/reference/blocks/bookings-native-one-to-ones/).
+
+<img class="cos-screen cos-screen-native" src="/screens/bookings-native-one-to-ones.png" alt="bookings-native-one-to-ones, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
 ### bookings-native-parts
 
@@ -69,11 +93,35 @@ Native. A member's code to check in at the door: the code to scan, its digits to
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-parts.png" alt="bookings-native-parts, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
+### bookings-native-rooms
+
+Native. The rooms a member can book on a gym's phone app: a sauna, a recovery room, a court. [The block](/reference/blocks/bookings-native-rooms/).
+
+<img class="cos-screen cos-screen-native" src="/screens/bookings-native-rooms.png" alt="bookings-native-rooms, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
 ### bookings-native-timetable
 
-Native. The timetable in the gym's app (stage 31a, decision 9; drawn by ClassesView and ClassView, both written by hand to match the mock-up the owner agreed, ADR 1770): book and cancel with the membership or pass a member already holds. [The block](/reference/blocks/bookings-native-timetable/).
+Native. The timetable in the gym's app (stage 31a, decision 9; stage 154: the days, the filter, cancelled classes, stand-ins and joining online; drawn by TimetableView, FilterSheet and ClassView, all written by hand to match the mock-ups the owner agreed, ADR 1770): book and cancel with the membership or pass a member already holds. [The block](/reference/blocks/bookings-native-timetable/).
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-timetable.png" alt="bookings-native-timetable, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
+### bookings-one-to-one-parts
+
+Web. What the pages of a one to one are built from, for a member on the website and for staff: a page with its way back, one choice of a few as tiles, one of a list as rows, and a day's start times. [The block](/reference/blocks/bookings-one-to-one-parts/).
+
+<img class="cos-screen" src="/screens/bookings-one-to-one-parts.png" alt="bookings-one-to-one-parts, drawn with dummy data" width="480" height="394" loading="lazy" decoding="async" />
+
+### bookings-one-to-one-setup
+
+Web. One to ones, set up by staff under Class settings: each one there is, and whether customers can book it. [The block](/reference/blocks/bookings-one-to-one-setup/).
+
+<img class="cos-screen" src="/screens/bookings-one-to-one-setup.png" alt="bookings-one-to-one-setup, drawn with dummy data" width="1280" height="290" loading="lazy" decoding="async" />
+
+### bookings-one-to-ones
+
+Web. One to ones on a business's website, for a signed-in member: what can be booked, then their own coming up. [The block](/reference/blocks/bookings-one-to-ones/).
+
+<img class="cos-screen" src="/screens/bookings-one-to-ones.png" alt="bookings-one-to-ones, drawn with dummy data" width="720" height="475" loading="lazy" decoding="async" />
 
 ### bookings-parts
 
@@ -81,11 +129,35 @@ Web. The parts the bookings screens share: the sheet a class opens in, and the w
 
 <img class="cos-screen" src="/screens/bookings-parts.png" alt="bookings-parts, drawn with dummy data" width="1024" height="1319" loading="lazy" decoding="async" />
 
+### bookings-room-day
+
+Web. One day of the rooms at the desk: every room side by side on an hour scale, or one of them, with who has it, the classes in it and the times it is kept for something else. [The block](/reference/blocks/bookings-room-day/).
+
+<img class="cos-screen" src="/screens/bookings-room-day.png" alt="bookings-room-day, drawn with dummy data" width="1280" height="808" loading="lazy" decoding="async" />
+
+### bookings-room-setup
+
+Web. Rooms, set up by staff under Class settings: each room there is, what it is for, when it is open and how much it is booked. [The block](/reference/blocks/bookings-room-setup/).
+
+<img class="cos-screen" src="/screens/bookings-room-setup.png" alt="bookings-room-setup, drawn with dummy data" width="1180" height="446" loading="lazy" decoding="async" />
+
+### bookings-rooms
+
+Web. The rooms a member can book on a business's website, then their own bookings coming up. [The block](/reference/blocks/bookings-rooms/).
+
+<img class="cos-screen" src="/screens/bookings-rooms.png" alt="bookings-rooms, drawn with dummy data" width="720" height="577" loading="lazy" decoding="async" />
+
 ### bookings-screen-classes
 
 Web. Today's classes on a wall screen (stage 83 step 5; decision 17): from the booking system's timetable as last loaded from a file (`x.bookings.screenClasses`), not this pack's classes. [The block](/reference/blocks/bookings-screen-classes/).
 
 <img class="cos-screen" src="/screens/bookings-screen-classes.png" alt="bookings-screen-classes, drawn with dummy data" width="1248" height="723" loading="lazy" decoding="async" />
+
+### bookings-settings
+
+Web. Class settings (stage 153, ADR 2132; the mock-up .kim/mockups/gym/classes, `set`): how classes are booked, as sentences in the order they happen: Booking, Cancelling, Waitlist, On the day. [The block](/reference/blocks/bookings-settings/).
+
+<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="1761" loading="lazy" decoding="async" />
 
 ### bookings-staff-timetable
 
@@ -97,7 +169,7 @@ Web. The small card beside a class pressed on the desk's week (the owner, 2026-1
 
 Web. The timetable for a gym's site (stage 31a; drawn by TimetableView, stage 96 step 8): the week's classes, and for a signed-in member a Book or Cancel button on each. [The block](/reference/blocks/bookings-timetable/).
 
-<img class="cos-screen" src="/screens/bookings-timetable.png" alt="bookings-timetable, drawn with dummy data" width="1280" height="840" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-timetable.png" alt="bookings-timetable, drawn with dummy data" width="1280" height="792" loading="lazy" decoding="async" />
 
 ### bookings-today
 

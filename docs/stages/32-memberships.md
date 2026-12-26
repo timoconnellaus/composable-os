@@ -19,6 +19,11 @@ stage 31: steps 5 to 7 built; step 8 to come). The decisions already made at sta
 42's interview are listed below and are not asked again. Where this spec guesses, it says
 **(guess)**.
 
+> **Amended 2026-12-25 by [stage 151](151-plan-prices.md) (ADRs 2110 to 2113).** A plan has several
+> prices, each paid every week, 2 weeks, 4 weeks, month, 3 months or year, or once upfront, with or
+> without a contract. "Paid every month" and "one price a plan" below are what stage 32 built. A member
+> from before pays the same amount on the same dates.
+
 ## Status
 
 - **Step 1** — built — PR #218 — The gatekeeper's subscription checkout, events, cancel, resume and
@@ -1075,3 +1080,11 @@ details (linked, not read); the page on updating existing subscriptions for tax 
 search result); whether a credit note's tax figure reaches the host on its event; how the first
 client's current booking system and processor export card data, and how long they take; the
 gym's actual price list (question 8).
+
+## Amended 2026-12-25 (stage 160)
+
+Decision 7 and question 15, option (c): the provider's invoice items are now used. An amount that waits
+for someone's next payment is written down in the host first and then given to the provider
+([ADR 2201](../adr/2201-an-amount-waits-for-the-next-payment.md)). A late cancel still costs no money:
+that rule comes with a later piece, which adds its fee this way. Joining fees are
+[ADR 2200](../adr/2200-joining-fees-are-records-and-taken-with-the-first-payment.md).

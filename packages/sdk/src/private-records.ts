@@ -34,6 +34,13 @@ const NOT_WITH_PRIVATE = [
   "parties",
   "stages",
   "team",
+  "circle",
+  "limits",
+  "gives",
+  "keepsHours",
+  "personRules",
+  "ages",
+  "agesOf",
 ] as const satisfies readonly (keyof ObjectManifest)[];
 
 /** Reports problems with `objects.<name>.customer.private` through `contract`. */

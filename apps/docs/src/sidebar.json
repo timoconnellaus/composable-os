@@ -60,6 +60,36 @@
         ]
       },
       {
+        "label": "Community",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "packs/community"
+          },
+          {
+            "slug": "packs/community/data-model"
+          },
+          {
+            "slug": "packs/community/tools"
+          },
+          {
+            "slug": "packs/community/permissions"
+          },
+          {
+            "slug": "packs/community/screens"
+          },
+          {
+            "slug": "packs/community/messages"
+          },
+          {
+            "slug": "packs/community/settings"
+          },
+          {
+            "slug": "packs/community/decisions"
+          }
+        ]
+      },
+      {
         "label": "Content",
         "collapsed": true,
         "items": [
@@ -386,6 +416,36 @@
           },
           {
             "slug": "packs/leads/decisions"
+          }
+        ]
+      },
+      {
+        "label": "Levels and skills",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "packs/levels"
+          },
+          {
+            "slug": "packs/levels/data-model"
+          },
+          {
+            "slug": "packs/levels/tools"
+          },
+          {
+            "slug": "packs/levels/permissions"
+          },
+          {
+            "slug": "packs/levels/screens"
+          },
+          {
+            "slug": "packs/levels/messages"
+          },
+          {
+            "slug": "packs/levels/settings"
+          },
+          {
+            "slug": "packs/levels/decisions"
           }
         ]
       },
@@ -800,6 +860,30 @@
         ]
       },
       {
+        "label": "Getting in",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/getting-in"
+          },
+          {
+            "slug": "capabilities/getting-in/operations"
+          },
+          {
+            "slug": "capabilities/getting-in/permissions"
+          },
+          {
+            "slug": "capabilities/getting-in/behaviours"
+          },
+          {
+            "slug": "capabilities/getting-in/screens"
+          },
+          {
+            "slug": "capabilities/getting-in/decisions"
+          }
+        ]
+      },
+      {
         "label": "Finance",
         "collapsed": true,
         "items": [
@@ -896,6 +980,30 @@
         ]
       },
       {
+        "label": "Joining fees and late payments",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/late-payments"
+          },
+          {
+            "slug": "capabilities/late-payments/operations"
+          },
+          {
+            "slug": "capabilities/late-payments/permissions"
+          },
+          {
+            "slug": "capabilities/late-payments/behaviours"
+          },
+          {
+            "slug": "capabilities/late-payments/screens"
+          },
+          {
+            "slug": "capabilities/late-payments/decisions"
+          }
+        ]
+      },
+      {
         "label": "Parties",
         "collapsed": true,
         "items": [
@@ -920,6 +1028,54 @@
         ]
       },
       {
+        "label": "On hold",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/on-hold"
+          },
+          {
+            "slug": "capabilities/on-hold/operations"
+          },
+          {
+            "slug": "capabilities/on-hold/permissions"
+          },
+          {
+            "slug": "capabilities/on-hold/behaviours"
+          },
+          {
+            "slug": "capabilities/on-hold/screens"
+          },
+          {
+            "slug": "capabilities/on-hold/decisions"
+          }
+        ]
+      },
+      {
+        "label": "Members' photos",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/photos"
+          },
+          {
+            "slug": "capabilities/photos/operations"
+          },
+          {
+            "slug": "capabilities/photos/permissions"
+          },
+          {
+            "slug": "capabilities/photos/behaviours"
+          },
+          {
+            "slug": "capabilities/photos/screens"
+          },
+          {
+            "slug": "capabilities/photos/decisions"
+          }
+        ]
+      },
+      {
         "label": "Screen versions",
         "collapsed": true,
         "items": [
@@ -940,6 +1096,30 @@
           },
           {
             "slug": "capabilities/screen-versions/decisions"
+          }
+        ]
+      },
+      {
+        "label": "Credit and gift cards",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/credit"
+          },
+          {
+            "slug": "capabilities/credit/operations"
+          },
+          {
+            "slug": "capabilities/credit/permissions"
+          },
+          {
+            "slug": "capabilities/credit/behaviours"
+          },
+          {
+            "slug": "capabilities/credit/screens"
+          },
+          {
+            "slug": "capabilities/credit/decisions"
           }
         ]
       },
@@ -1020,6 +1200,9 @@
             "slug": "reference/operations/agentprofile"
           },
           {
+            "slug": "reference/operations/ages"
+          },
+          {
             "slug": "reference/operations/agreement"
           },
           {
@@ -1056,7 +1239,13 @@
             "slug": "reference/operations/changeset"
           },
           {
+            "slug": "reference/operations/charge"
+          },
+          {
             "slug": "reference/operations/checklist"
+          },
+          {
+            "slug": "reference/operations/circle"
           },
           {
             "slug": "reference/operations/code"
@@ -1075,6 +1264,9 @@
           },
           {
             "slug": "reference/operations/conversation"
+          },
+          {
+            "slug": "reference/operations/credit"
           },
           {
             "slug": "reference/operations/creditnote"
@@ -1102,6 +1294,9 @@
           },
           {
             "slug": "reference/operations/discount"
+          },
+          {
+            "slug": "reference/operations/door"
           },
           {
             "slug": "reference/operations/duplicate"
@@ -1132,6 +1327,9 @@
           },
           {
             "slug": "reference/operations/followup"
+          },
+          {
+            "slug": "reference/operations/giftcard"
           },
           {
             "slug": "reference/operations/handover"
@@ -1191,6 +1389,9 @@
             "slug": "reference/operations/notification"
           },
           {
+            "slug": "reference/operations/openinghours"
+          },
+          {
             "slug": "reference/operations/order"
           },
           {
@@ -1203,6 +1404,9 @@
             "slug": "reference/operations/outside"
           },
           {
+            "slug": "reference/operations/owing"
+          },
+          {
             "slug": "reference/operations/party"
           },
           {
@@ -1210,6 +1414,12 @@
           },
           {
             "slug": "reference/operations/personcode"
+          },
+          {
+            "slug": "reference/operations/phone"
+          },
+          {
+            "slug": "reference/operations/photo"
           },
           {
             "slug": "reference/operations/places"
@@ -1327,6 +1537,9 @@
           },
           {
             "slug": "reference/operations/view"
+          },
+          {
+            "slug": "reference/operations/visit"
           },
           {
             "slug": "reference/operations/voice"

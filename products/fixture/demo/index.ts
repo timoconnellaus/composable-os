@@ -60,11 +60,20 @@ function steps(o: DemoOptions): DemoStep[] {
           values: defined({
             title: "Every week",
             summary: "Every class, every week",
-            price: 45,
             per: "week",
             covers: ["classes"],
             status: "on_sale",
           }),
+        },
+      ],
+      { at: opened },
+    ),
+    ...imports(
+      "memberships.price",
+      [
+        {
+          key: "price:weekly",
+          values: { plan: ref("plan:weekly"), amount: 45, unit: "month", count: 1 },
         },
       ],
       { at: opened },

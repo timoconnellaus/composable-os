@@ -862,7 +862,10 @@ export class ConnectionHost {
       | "accounting"
       | "phone-check"
       | "person-text"
-      | "invoices";
+      | "invoices"
+      | "push"
+      | "staff-push"
+      | "gift-cards";
     origin?: string;
   }): Promise<IntegrationCallResult> {
     const meta = await this.#meta();
@@ -882,6 +885,9 @@ export class ConnectionHost {
     } else if (input.purpose === "invoices") {
       if (input.method !== "send") throw new Error("Invoices mail is one send");
       caller = { kind: "system", purpose: "invoices", user: SYSTEM_USER };
+    } else if (input.purpose === "gift-cards") {
+      if (input.method !== "send") throw new Error("A gift card's mail is one send");
+      caller = { kind: "system", purpose: "gift-cards", user: SYSTEM_USER };
     } else if (input.purpose === "accounting") {
       caller = { kind: "system", purpose: "accounting", user: SYSTEM_USER };
     } else if (input.purpose === "phone-check") {
@@ -897,6 +903,25 @@ export class ConnectionHost {
         throw new Error("A staff member's text goes through the text connection");
       }
       caller = { kind: "system", purpose: "person-text", user: SYSTEM_USER };
+    } else if (input.purpose === "push" || input.purpose === "staff-push") {
+      // One alert (ADR 2080): core decided who, what and when. The policy still has its say: a
+      // routine one goes only where a routine message needs no person, and a notice to staff
+      // unless sending outside is denied altogether. There is no approval to wait for.
+      if (input.method !== "send") throw new Error("An alert is one send");
+      if (meta.vendor !== "push") throw new Error("An alert goes through the push connection");
+      const gate = evaluateGate(
+        {
+          actor: "automation",
+          risk: "outbound",
+          outbound: { autoApprovable: false, enabled: false, routine: true },
+        },
+        await loadApprovalPolicy(this.#db.query),
+        parseFloor(this.#env.APPROVAL_FLOOR),
+      );
+      if (input.purpose === "push" ? gate.decision !== "auto" : gate.decision === "deny") {
+        throw new Error("Refused: the approval policy does not let an alert go on its own");
+      }
+      caller = { kind: "system", purpose: input.purpose, user: SYSTEM_USER };
     } else if (input.purpose === "orders") {
       caller = {
         kind: "system",

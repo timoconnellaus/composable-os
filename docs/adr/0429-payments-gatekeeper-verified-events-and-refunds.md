@@ -155,3 +155,8 @@ has for `not_for_sale` rather than "Internal error". What takes no money (passes
 bookings on them, the timetable, the lists) works as before, and the minute's orders and payouts
 steps ask no provider. The demo connects the pretend provider only where the host runs it; where it
 does not, it skips the paid parts and leaves the payments switch and connections as it found them.
+
+## Amended 2026-12-25 (stage 155, ADRs [2150](2150-credit-is-a-ledger-that-only-grows.md) to [2153](2153-a-refund-goes-back-where-it-came-from.md))
+`order.refund` still sends only the provider's payments through the gatekeeper. What credit or a
+gift card paid goes back onto it in the host, after the provider's part is asked for. A provider's
+payment can be given back as credit instead with `order.refundAsCredit`, when the buyer agreed.

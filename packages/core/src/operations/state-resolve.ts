@@ -102,7 +102,7 @@ export const stateResolve = defineOperation({
     const state = String(resolved[field]);
     return {
       ...describe(object, field, state, record.values[field]),
-      until: await windowEnd(host, object, field, record.values, state),
+      until: await windowEnd(host, object, field, record.values, state, true),
     };
   },
 });
@@ -117,6 +117,7 @@ async function windowEnd(
   field: string,
   values: Record<string, unknown>,
   to: string,
+  customer = false,
 ): Promise<string | null> {
   const states = object.states;
   const stored = values[field];
@@ -124,11 +125,12 @@ async function windowEnd(
   const move = states?.moves.find(
     (m) => m.to === to && origin !== undefined && moveOrigins(m).includes(origin),
   );
-  if (!move?.window?.until) return null;
+  const window = customer ? (move?.customerWindow ?? move?.window) : move?.window;
+  if (!window?.until) return null;
   const moment = await boundMoment(
     ctx,
     pathReader(ctx, object, { ...values, [field]: to }),
-    move.window.until,
+    window.until,
   );
   return moment === null ? null : new Date(moment).toISOString();
 }

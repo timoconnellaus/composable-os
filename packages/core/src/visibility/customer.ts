@@ -80,6 +80,8 @@ export interface CustomerScope {
    */
   readonly dependants: boolean;
   readonly dependantsWrite: boolean;
+  /** Which of a dependant's records are read (`guardians.when`, ADR 2072). Null: every one. */
+  readonly dependantsWhen: readonly Condition[] | null;
   /**
    * Records every signed-in customer reads beside their own (the object's `signedIn`, ADR
    * 0447): the condition they meet (null: every live record) and the view columns shown of
@@ -89,6 +91,8 @@ export interface CustomerScope {
     readonly condition: readonly Condition[] | null;
     readonly columns: ReadonlySet<string>;
   };
+  /** Part of a circle whose records others read too (ADR 2090): circle.ts says which. */
+  readonly circle?: true;
 }
 
 /** The customer scope of `object` for `personId`, or null when the object declares none. */
@@ -115,7 +119,13 @@ export function customerScope(object: ObjectDefinition, personId: string): Custo
     declaration: declared,
     dependants: declared.guardians !== undefined,
     dependantsWrite: declared.guardians?.write === true,
+    dependantsWhen: declared.guardians
+      ? (resolveCondition(object, declared.guardians, "customer.guardians") as
+          | readonly Condition[]
+          | null)
+      : null,
     ...(shared ? { shared } : {}),
+    ...(object.circle && "read" in object.circle && object.circle.read ? { circle: true } : {}),
   };
 }
 
@@ -143,7 +153,15 @@ function sharedPart(object: ObjectDefinition): CustomerScope["shared"] {
  * Staff-only metadata (owner, stages, timeline links) is dropped.
  */
 export function customerObject(object: ObjectDefinition, scope: CustomerScope): ObjectDefinition {
-  const names = new Set(scope.fields.map((f) => f.name));
+  return { ...shownObject(object, scope.fields), customer: scope.declaration };
+}
+
+/** The object with only `fields`, and no metadata that is staff's alone. */
+export function shownObject(
+  object: ObjectDefinition,
+  fields: readonly FieldDefinition[],
+): ObjectDefinition {
+  const names = new Set(fields.map((f) => f.name));
   const sort = names.has(object.defaultSort.field)
     ? object.defaultSort
     : ({ field: "id", direction: "asc" } as const);
@@ -151,12 +169,11 @@ export function customerObject(object: ObjectDefinition, scope: CustomerScope): 
     name: object.name,
     label: object.label,
     source: object.source,
-    fields: scope.fields,
+    fields,
     defaultSort: sort,
     ...(object.plural ? { plural: object.plural } : {}),
     ...(object.extension ? { extension: object.extension } : {}),
     ...(object.titleField && names.has(object.titleField) ? { titleField: object.titleField } : {}),
-    customer: scope.declaration,
   };
 }
 

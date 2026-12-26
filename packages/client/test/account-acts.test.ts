@@ -9,6 +9,7 @@ import {
   type AccountOrder,
   ApiError,
   type AttentionItem,
+  attentionPayUrl,
   attentionTarget,
   attentionWords,
   confirmDelete,
@@ -22,6 +23,7 @@ import {
   followableUrl,
   isPreviewChanged,
   isSignInAgain,
+  nextPaymentWords,
   payWords,
   portalSections,
   sensitive,
@@ -37,6 +39,7 @@ const preview = (extra: Partial<DeletePreview> = {}): DeletePreview => ({
       amount: 4150,
       currency: "AUD",
       interval: "month",
+      intervalCount: 1,
       endsAt: "2026-12-03T00:00:00.000Z",
       ending: "period_end",
     },
@@ -173,6 +176,55 @@ describe("needs your attention", () => {
       whose: "For Leo Okafor",
       title: "Agree to Waiver",
     });
+  });
+
+  it("says what is owed, that it stops bookings, and where to pay it", () => {
+    const owed = item({
+      kind: "card_failing",
+      record: { object: "subscription", id: "sub_1", title: "Unlimited" },
+      amount: 7400,
+      currency: "AUD",
+      payUrl: "https://pay.example/in_1",
+      stopsBookings: true,
+    });
+    expect(attentionWords(owed, "en-AU")).toMatchObject({
+      title: "Your payment didn't go through",
+      detail: expect.stringContaining("$74.00"),
+    });
+    expect(attentionWords(owed, "en-AU").detail).toMatch(/book/);
+    expect(attentionWords({ ...owed, stopsBookings: false }, "en-AU").detail).not.toMatch(/book/);
+    expect(attentionPayUrl(owed)).toBe("https://pay.example/in_1");
+    // Never an address that isn't a page to pay on.
+    expect(attentionPayUrl({ ...owed, payUrl: "javascript:alert(1)" })).toBeNull();
+    const order = item({
+      kind: "to_pay",
+      record: { object: "order", id: "ord_9", title: "Lost key" },
+      amount: 2000,
+      currency: "AUD",
+    });
+    expect(attentionTarget(order, shown)).toEqual({
+      kind: "section",
+      key: "orders",
+      order: "ord_9",
+    });
+  });
+
+  it("writes the next payment with every amount on it", () => {
+    const next = {
+      subscriptionId: "sub_1",
+      title: "Unlimited",
+      at: "2027-02-11T01:00:00.000Z",
+      currency: "AUD",
+      plan: 6400,
+      charges: [{ id: "chg_1", title: "Late cancel (Spin, Tue 2 Feb)", amount: 1000 }],
+      total: 7400,
+    };
+    expect(nextPaymentWords(next, false, "en-AU")).toBe(
+      "Next payment, Thu 11 Feb: $64.00 + $10.00 late cancel (Spin, Tue 2 Feb)",
+    );
+    expect(nextPaymentWords({ ...next, charges: [] }, true, "en-AU")).toBe(
+      "Next payment for Unlimited, Thu 11 Feb: $64.00",
+    );
   });
 
   it("leads each kind to the section the host listed for it, and nowhere else", () => {

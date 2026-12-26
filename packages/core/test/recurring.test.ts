@@ -82,7 +82,7 @@ const timetable = (id: string) =>
           copy: { coach: "coach", places: "places" },
           cancel: "cancelled",
           ended: { field: "state", in: ["ended"] },
-          closures: { object: "closure", from: "from", until: "until" },
+          closures: { object: "closure", from: "from", until: "until", copy: { why: "why" } },
           horizonDays: 56,
           horizonAtLeast: { object: "rules", field: "opensDays" },
         },
@@ -100,6 +100,7 @@ const timetable = (id: string) =>
           timezone: { type: "timezone", label: "Time zone" },
           coach: { type: "text", label: "Coach" },
           places: { type: "number", label: "Places" },
+          why: { type: "text", label: "Why" },
           changed: { type: "boolean", label: "Changed", readOnly: true },
           state: {
             type: "select",
@@ -167,6 +168,7 @@ const timetable = (id: string) =>
           name: { type: "text", label: "Name", required: true },
           from: { type: "date", label: "From" },
           until: { type: "date", label: "Until" },
+          why: { type: "text", label: "Why" },
         },
       },
     },
@@ -524,7 +526,10 @@ describe("exceptions and changes", () => {
     // 10 to 19 November inclusive, local dates.
     await invoke(
       "record.create",
-      { object: CLOSURE, values: { name: "Holidays", from: "2026-11-10", until: "2026-11-19" } },
+      {
+        object: CLOSURE,
+        values: { name: "Holidays", from: "2026-11-10", until: "2026-11-19", why: "Closed today." },
+      },
       as(now),
     );
     const classes = await made(id);
@@ -534,6 +539,8 @@ describe("exceptions and changes", () => {
         c.date,
         inside(c.date) ? "cancelled" : "scheduled",
       ]);
+      // Written with the cancel, from the closure (stage 154, ADR 2143): never on another.
+      expect(c.values.why ?? null).toBe(inside(c.date) ? "Closed today." : null);
     }
     expect(classes.filter((c) => inside(c.date)).map((c) => c.date)).toEqual([
       "2026-11-10",
@@ -842,9 +849,9 @@ describe("review fixes: guarded plans, the horizon, from a date, Trash, cost", (
     );
     const id = await series({ firstDate: "2028-03-06" }, now);
     for (let i = 0; i < 3; i += 1) await tick(new Date(Date.parse(now) + i * 60_000).toISOString());
-    // 90 days of window, plus the day it opens: up to 5 June 2028.
+    // 90 days of window, plus the day it opens and one for a clock time (ADR 2130): to 6 June 2028.
     expect((await made(id)).map((c) => c.date)).toEqual(
-      tuesdaysAndThursdays("2028-03-07", "2028-06-05"),
+      tuesdaysAndThursdays("2028-03-07", "2028-06-06"),
     );
   });
 
@@ -1405,7 +1412,7 @@ describe("field-level exceptions (ADR 0620)", () => {
     await tick(now);
     const classes = await made(id);
     expect(classes[0]?.values.coach).toBe("Coach R");
-    expect(classes.map((c) => c.date)).toEqual(tuesdaysAndThursdays("2029-08-07", "2029-11-05"));
+    expect(classes.map((c) => c.date)).toEqual(tuesdaysAndThursdays("2029-08-07", "2029-11-06"));
   });
 
   it("a series that comes to a class's own value clears its exception; an empty fields list is refused", async () => {

@@ -168,3 +168,8 @@ leaves open: a signed-in member can list the active weekly classes by id with th
 numbers (`my.list` of `bookings.series`), and nothing else of them; which class a weekly class
 made, and so its time, class type or coach, they read only of the classes they booked. The owner
 decided on 2026-12-22 that this is fine as built.
+
+**Amended 2026-12-25** (stage 141, [ADR 2011](2011-light-or-dark-is-the-gyms-choice.md)): with the
+gym app plan the owner approved a gym choosing its app's look, so `settings.memberApp`
+(`{ mode, offered }`: light, dark or not chosen) is open to customers. It is about the business's
+app and holds nothing about a person. `settings.get` stays staff only.

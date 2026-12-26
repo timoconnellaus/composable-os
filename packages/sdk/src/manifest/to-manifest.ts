@@ -170,9 +170,13 @@ export function toManifest(extension: Extension): ExtensionManifest {
                       },
                     }
                   : {}),
+                ...(screen.onSettings ? { onSettings: true } : {}),
                 opens: [...(screen.opens ?? [])],
                 ...(screen.writes?.length ? { writes: [...screen.writes] } : {}),
                 ...(screen.uses?.length ? { uses: [...screen.uses] } : {}),
+                ...(screen.usesIfInstalled?.length
+                  ? { usesIfInstalled: [...screen.usesIfInstalled] }
+                  : {}),
                 ...(screen.page ? { page: { object: screen.page.object } } : {}),
                 ...(screen.record
                   ? {
@@ -184,6 +188,9 @@ export function toManifest(extension: Extension): ExtensionManifest {
                         ...(screen.record.at !== undefined ? { at: screen.record.at } : {}),
                         ...(screen.record.order !== undefined
                           ? { order: screen.record.order }
+                          : {}),
+                        ...(screen.record.covers?.length
+                          ? { covers: [...screen.record.covers] }
                           : {}),
                       },
                     }

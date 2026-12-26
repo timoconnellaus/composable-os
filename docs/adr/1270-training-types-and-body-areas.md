@@ -90,3 +90,8 @@ person reads says "level", and the new schema does too. The spec's `stepSet`, `s
    their level and when they reached it. Each change writes its move in the same call.
 6. The coach role reads progressions and adds them as it adds to the bank, and reaches the
    positions and moves of the people it looks after.
+
+## Note, 2026-12-25 (stage 147, [ADR 2070](2070-levels-and-skills-are-one-list.md))
+
+Belts, swim levels and other levels a person moves up through are the `levels` pack's. A
+progression stays what it is here: which exercise a person does today.

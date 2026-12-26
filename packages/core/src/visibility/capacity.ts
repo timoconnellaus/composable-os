@@ -19,8 +19,9 @@ import { waitlistOf } from "../capacity/waitlist.ts";
 import { NotFoundError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { CapacityDefinition, ObjectDefinition } from "../fields/types.ts";
-import { boundMoment, pathReader } from "../records/windows.ts";
+import { boundMoment, extensionSettingValues, pathReader } from "../records/windows.ts";
 import { unknownObject } from "./customer.ts";
+import { givesFacts } from "./gives.ts";
 import {
   type AnyRow,
   orgReader,
@@ -60,6 +61,11 @@ export interface CapacityView {
    * null when that has no end or cannot be worked out.
    */
   requests?: Record<string, string | null>;
+  /**
+   * Only when what takes the record's places gives its customer something (ADR 2141, a booking's
+   * online link) and it is given for this record: when it opens and closes, never what it is.
+   */
+  gives?: Record<string, { opensAt: string | null; closesAt: string | null }>;
 }
 
 /**
@@ -78,21 +84,34 @@ async function requestEnds(
   const states = claimant?.states;
   const claims = claimant?.claims;
   if (!claimant || !states?.requests || !claims) return undefined;
+  return requestEndsOf(reader, claimant, claims.confirmed[0] ?? states.initial, {
+    [claims.on]: id,
+  });
+}
+
+/**
+ * Until when each request of `object` enters its first state for a record in `holding` with
+ * `values`, made or not (a booking about to be made, an appointment at a free time), read as the
+ * host: null for one with no end, or that cannot be worked out.
+ */
+export async function requestEndsOf(
+  reader: Reader,
+  object: ObjectDefinition,
+  holding: string | undefined,
+  values: Record<string, unknown>,
+): Promise<Record<string, string | null>> {
+  const states = object.states;
   const org = orgReader(reader.db);
-  const holding = claims.confirmed[0] ?? states.initial;
   const out: Record<string, string | null> = {};
+  if (!states?.requests) return out;
   for (const [request, into] of Object.entries(states.requests)) {
     const to = into[0];
     const move = states.moves.find(
       (m) => m.to === to && holding !== undefined && moveOrigins(m).includes(holding),
     );
-    const until = move?.window?.until;
+    const until = (move?.customerWindow ?? move?.window)?.until;
     const moment = until
-      ? await boundMoment(
-          org,
-          pathReader(org, claimant, { [claims.on]: id, [states.field]: to }),
-          until,
-        )
+      ? await boundMoment(org, pathReader(org, object, { ...values, [states.field]: to }), until)
       : null;
     out[request] = moment === null ? null : new Date(moment).toISOString();
   }
@@ -182,6 +201,21 @@ export function outsideView(
   }
 }
 
+/** The declaration with `show` as the business set it (`showSetting`, ADR 2140). */
+async function asChosen<T extends ObjectDefinition & { capacity: CapacityDefinition }>(
+  reader: Reader,
+  object: T,
+): Promise<T> {
+  const { showSetting } = object.capacity;
+  if (!showSetting || !object.extension) return object;
+  const chosen = (await extensionSettingValues(reader.db, object.extension))[showSetting];
+  const show =
+    chosen === "exact" || chosen === "low" || chosen === "availability"
+      ? chosen
+      : object.capacity.show;
+  return { ...object, capacity: { ...object.capacity, show } };
+}
+
 /** Whether an outside caller may read the record through the seam (their own or the public's). */
 async function readableBy(reader: Reader, object: ObjectDefinition, id: string): Promise<boolean> {
   let source: VisibleSource<AnyRow, string>;
@@ -211,7 +245,10 @@ export async function readCapacity(
 ): Promise<CapacityView> {
   const object = getObject(name);
   if (!object?.capacity) throw unknownObject(name);
-  const withCapacity = object as ObjectDefinition & { capacity: CapacityDefinition };
+  const withCapacity = await asChosen(
+    reader,
+    object as ObjectDefinition & { capacity: CapacityDefinition },
+  );
   // Whether the record is live, read as the organisation: the caller's own scope would hide a
   // record that is not theirs, which is every record a buyer asks about.
   const live = await orgReader(reader.db)
@@ -263,19 +300,24 @@ export async function readCapacity(
         : Math.min(own, pool.available);
   const waitlist = await waitlistFacts(reader, name, id);
   const requests = await requestEnds(reader, name, id);
-  const also = { ...(waitlist ? { waitlist } : {}), ...(requests ? { requests } : {}) };
+  const gives = await givesFacts(reader, name, id);
+  const also = {
+    ...(waitlist ? { waitlist } : {}),
+    ...(requests ? { requests } : {}),
+    ...(gives ? { gives } : {}),
+  };
   if (reader.principal.kind !== "staff") {
     return { ...outsideView(withCapacity, id, available, row?.places ?? null), ...also };
   }
   return {
     object: name,
     id,
-    status: capacityStatus(object.capacity, available),
+    status: capacityStatus(withCapacity.capacity, available),
     available,
     places: row?.places ?? null,
     held: row?.held ?? 0,
     taken: row?.taken ?? 0,
-    show: object.capacity.show,
+    show: withCapacity.capacity.show,
     lowAt: object.capacity.lowAt ?? null,
     pool,
     ...also,

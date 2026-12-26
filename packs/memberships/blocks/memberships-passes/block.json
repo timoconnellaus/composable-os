@@ -8,17 +8,23 @@
     "order.checkout",
     "me.agreements.due",
     "me.agreements.accept",
-    "agreement.guestVersions"
+    "agreement.guestVersions",
+    "order.toPay",
+    "order.applyGiftCard",
+    "order.removeGiftCard",
+    "me.birthDate.set"
   ],
   "files": ["passes.tsx", "LICENSE"],
   "dependsOn": [
     "ui-button",
     "ui-card",
+    "ui-empty-state",
+    "ui-field",
+    "ui-hooks",
     "ui-input",
     "web-agree",
-    "ui-hooks",
-    "ui-field",
-    "ui-empty-state"
+    "web-pay",
+    "web-birth-date"
   ],
   "packages": {
     "@composable-os/client": "*",

@@ -1,0 +1,48 @@
+// Dummy data of the Class settings preview: a gym whose Unlimited members book further ahead, with
+// two limits on.
+import type { BookingsOperations } from "@composable-os/pack-bookings/client";
+
+type Out<K extends keyof BookingsOperations> = BookingsOperations[K]["output"];
+
+export const bookingSettings: Out<"extensionSettings.list"> = {
+  items: [
+    {
+      extension: "bookings",
+      values: {
+        opensDays: 7,
+        opensMinute: 480,
+        closesMinutes: 0,
+        payPerClassOpensDays: 3,
+        mostAtOnce: 8,
+        overlapAllowed: false,
+        lateMinutes: 240,
+        promotionMinutes: 120,
+        reminderMinutes: 180,
+        dropInPrice: 28,
+        dropInHoldPercent: 50,
+        appointmentOpensDays: 28,
+        appointmentClosesMinutes: 720,
+        appointmentLateMinutes: 1440,
+        appointmentReminderMinutes: 1440,
+        feedbackMinutes: 180,
+        timetableFor: "everyone",
+        placesLeft: "low",
+        onlineOpensMinutes: 15,
+        tellCoachChange: true,
+      },
+    },
+  ],
+};
+
+const RECORDS: Record<string, Out<"record.list">["items"]> = {
+  "memberships.plan": [
+    { id: "pln_unlimited", values: { title: "Unlimited", opensDays: 14 } },
+    { id: "pln_three", values: { title: "3 a week" } },
+  ],
+  "memberships.passtype": [{ id: "pst_ten", values: { title: "10-class pass" } }],
+  "bookings.classtype": [{ id: "ct_strength", values: { name: "Strength" } }],
+};
+
+export const onSale = (input: { object: string }): Out<"record.list"> => ({
+  items: RECORDS[input.object] ?? [],
+});

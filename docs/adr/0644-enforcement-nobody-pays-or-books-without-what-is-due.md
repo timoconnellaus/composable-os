@@ -217,3 +217,9 @@ and the cron promoting a waiter, and the waiter's next booking asked.
 - **The native apps have no step at these points**, because they never buy a ticket or a course
   (`noPurchase`); the points are asked only at a purchase.
 
+## Amended 2026-12-25: a hold is asked first (stage 146)
+
+A record that books a Person is asked whether they may book now
+([ADR 2060](2060-one-place-that-says-whether-a-person-may-book.md)) before its agreements are: someone
+on hold is never sent to agree to a document for a booking they can't make. The check sits beside
+`enforceEntry`, with the same guard on its batch.

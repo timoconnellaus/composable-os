@@ -74,3 +74,8 @@ rostering. See [ADR 0764](0764-appointments-in-the-bookings-pack.md).
 
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands.
+
+## Amended 2026-12-25: a customer's free time in a room (stage 158, [ADR 2181](2181-a-customer-books-a-rooms-free-time.md))
+
+A room customers book by time is judged the same way, with no staff member in it (`occupies.open`). One
+question is new: `rooms.passes` says what a booking made at the desk passes, and binds staff to nothing.

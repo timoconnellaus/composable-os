@@ -195,7 +195,13 @@ export async function queueEraseAgreements(
       UNION SELECT m.pending_action_id FROM core_agreement_ask_mail m
       JOIN core_agreement_ask k ON k.id = m.ask_id
       WHERE (k.person_id IN ${people} OR m.person_id IN ${people})
-        AND m.pending_action_id IS NOT NULL`.execute(ctx.db),
+        AND m.pending_action_id IS NOT NULL
+      -- An email about a hold on them, or to them as a parent of who it is on (ADR 2062).
+      UNION SELECT s.pending_action_id FROM core_person_stop_mail s
+      WHERE s.person_id IN ${people} AND s.pending_action_id IS NOT NULL
+      -- An email to them about money owed (ADR 2202).
+      UNION SELECT w.pending_action_id FROM core_owing_mail w
+      WHERE w.person_id IN ${people} AND w.pending_action_id IS NOT NULL`.execute(ctx.db),
   ]);
   const guests = await buyerAcceptances(ctx, personIds, addresses);
   // Their dependants (any family link of theirs, live or ended; read before erase deletes the

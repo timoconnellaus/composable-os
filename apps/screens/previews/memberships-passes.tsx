@@ -5,11 +5,12 @@ import {
 } from "@composable-os/pack-memberships/client";
 import { Passes } from "../../../packs/memberships/blocks/memberships-passes/passes.tsx";
 import { fakeClient, react } from "../src/fake.ts";
-import { passTypes } from "./data/memberships.ts";
+import { family, passTypes } from "./data/memberships.ts";
 
 const memberships = createMembershipsHooks(
   react,
   fakeClient<MembershipsOperations>(MEMBERSHIPS_HOOKS_CALL, {
+    "me.family": family,
     "x.memberships.passTypes": passTypes,
   }),
 );

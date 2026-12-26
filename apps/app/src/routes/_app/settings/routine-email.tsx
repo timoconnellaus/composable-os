@@ -1,8 +1,9 @@
-// Settings → Routine email (admins; ADR 0590): the fixed emails the shipped packs send members
-// without a person's approval (a booking's confirmation, a class reminder), each kind with its
-// switch and what it sent in the last week; the business's own site, the only place they link
-// to; and the log of what went out on its own and what was held for a person. Changing a switch
-// or the site is a human admin's only (routineMail.settings.update).
+// Settings → Messages (admins; ADRs 0590, 0670, 2082): what the shipped packs send members without
+// a person's approval (a booking's confirmation, a class reminder), each kind with the ways it goes
+// (app, email, text) and what it emailed in the last week; quiet hours; the business's own site, the
+// only place they link to; and the log of what went out on its own and what was held for a person.
+// Changing any of it is a human admin's only (routineMail.settings.update).
+// Mock-up: .kim/mockups/gym/phone-alerts/ (Settings, Messages).
 import { say } from "@composable-os/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
@@ -13,10 +14,19 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Checkbox } from "@composable-os/ui/components/checkbox";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Switch } from "@composable-os/ui/components/switch";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@composable-os/ui/components/table";
 import { createFileRoute } from "@tanstack/react-router";
 import { LockIcon } from "lucide-react";
 import type { FormEvent } from "react";
@@ -24,6 +34,13 @@ import { toast } from "sonner";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime } from "#/lib/format";
+import {
+  goesBy,
+  MESSAGE_WAYS,
+  type MessageKind,
+  type MessageWay,
+  wayChange,
+} from "#/lib/message-ways";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/routine-email")({
@@ -35,16 +52,17 @@ function RoutineEmailPage() {
   const { isAdmin } = Route.useRouteContext();
   return (
     <PageLayout
-      title="Routine email"
+      title="Messages"
       back={{ to: "/settings", label: "Settings" }}
       description={say(
-        "The fixed emails your packs send {term:customers} on their own: confirmations, changes, cancellations and reminders.",
+        "What {term:customers} are sent without anyone pressing send: confirmations, changes, cancellations and reminders.",
       )}
     >
       {isAdmin ? (
         <div className="grid gap-6">
           <PacksCard />
           <KindsCard />
+          <QuietHoursCard />
           <SiteCard />
           <ReplyToCard />
           <LogCard />
@@ -55,7 +73,7 @@ function RoutineEmailPage() {
           role="note"
         >
           <LockIcon className="size-4" aria-hidden />
-          Only admins can see routine email.
+          Only admins can see these settings.
         </p>
       )}
     </PageLayout>
@@ -63,31 +81,53 @@ function RoutineEmailPage() {
 }
 
 const POLICY: Record<"auto" | "review" | "deny", string> = {
-  auto: "Routine email goes out on its own. Everything else a pack or the assistant sends still waits for approval.",
-  review:
-    "Each routine email waits for approval now: your approval policy is Cautious, or this deployment's floor reviews outbound actions.",
-  deny: "No routine email is sent: this deployment's floor refuses outbound actions.",
+  auto: "What you turned on above goes out on its own. A message with anything unusual in it (a link in a name, words an AI wrote) waits in Approvals instead.",
+  review: "Each of these waits for approval now, because your approval policy is Cautious.",
+  deny: "Nothing is sent: sending is switched off here.",
 };
 
 function KindsCard() {
   const state = useOp("routineMail.get", {});
+  const settings = useOp("settings.get", {});
   const update = useOpMutation("routineMail.settings.update");
   if (state.isPending) return <Skeleton className="h-48" />;
   if (state.isError) {
     return (
       <ErrorState
-        title="Could not load routine email"
+        title="Could not load messages"
         error={state.error}
         onRetry={() => void state.refetch()}
       />
     );
   }
-  const { kinds, sendsOnItsOwn } = state.data;
+  const { kinds, sendsOnItsOwn, alertsReady, quietZone } = state.data;
+  const textsReady = Boolean(
+    state.data.senderName &&
+      state.data.textLimitMinor > 0 &&
+      state.data.textSegmentPriceMinor &&
+      state.data.textCountries.length,
+  );
+  const ready: Record<MessageWay, boolean> = {
+    email: true,
+    push: alertsReady,
+    text: textsReady,
+  };
 
-  async function toggle(id: string, on: boolean) {
+  // Never a guess: until the business's own zone is known, a way that needs it can't be turned on.
+  const zoneKnown = Boolean(quietZone ?? settings.data?.timezone);
+
+  async function toggle(kind: MessageKind, way: MessageWay, on: boolean) {
+    const change = wayChange(kind, way, on);
     try {
-      await update.mutateAsync({ kinds: { [id]: on } });
-      toast.success(on ? "Turned on" : "Turned off: it is not sent, and not queued");
+      await update.mutateAsync({
+        ...change,
+        // Quiet hours are read in a zone an admin set: the first tick sets the business's own.
+        ...(on && way !== "email" && !quietZone && settings.data
+          ? { quietZone: settings.data.timezone }
+          : {}),
+      });
+      const off = change.kinds?.[kind.id] === false;
+      toast.success(off ? `${kind.label}: not sent at all` : "Saved");
     } catch (error) {
       toast.error(errorMessage(error));
     }
@@ -96,15 +136,11 @@ function KindsCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>What is sent on its own</CardTitle>
+        <CardTitle>What we send</CardTitle>
         <CardDescription>
-          Each email's words are fixed by its pack, and it goes only to the person the record is
-          about (and their parents or guardians), or to the address an order was paid from. It is
-          sent on its own only when a person stands behind everything it shows: what an AI wrote or
-          changed is held. Turning a kind off means it is not sent at all, not even for approval.
-          One with anything unusual in it (a link in a name, more than 20 to one person in a day, a
-          change an AI wrote that nobody approved, more than the organisation's daily limit) waits
-          in Approvals instead.
+          {say(
+            "Messages about bookings and payments are always emailed while they are on. {Term:customers} can turn off texts and app alerts for themselves.",
+          )}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -116,40 +152,140 @@ function KindsCard() {
           {POLICY[sendsOnItsOwn]}
         </p>
         {kinds.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No installed pack sends routine email.</p>
+          <p className="text-sm text-muted-foreground">Nothing is sent on its own here.</p>
         ) : (
-          <ul className="grid gap-3">
-            {kinds.map((kind) => (
-              <li
-                key={kind.id}
-                className="flex items-start justify-between gap-4 rounded-md border p-3"
-                data-testid={`routine-kind-${kind.id}`}
-              >
-                <div className="grid gap-1">
-                  <Field orientation="horizontal" className="flex flex-wrap items-center gap-2">
-                    <FieldLabel htmlFor={`routine-${kind.id}`} className="font-medium">
-                      {kind.label}
-                    </FieldLabel>
-                    <Badge variant="secondary">{kind.extensionLabel}</Badge>
-                    {!kind.on && <Badge variant="outline">Off: not sent, not queued</Badge>}
-                  </Field>
-                  <p className="text-sm text-muted-foreground">{kind.description}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Last 7 days: {kind.lastWeek.sent} sent, {kind.lastWeek.waiting} waiting for
-                    approval, {kind.lastWeek.off} not sent while off
-                    {kind.lastWeek.other ? `, ${kind.lastWeek.other} refused or failed` : ""}.
-                  </p>
-                </div>
-                <Switch
-                  id={`routine-${kind.id}`}
-                  checked={kind.on}
-                  disabled={update.isPending}
-                  onCheckedChange={(on) => void toggle(kind.id, on)}
-                  aria-label={`Send ${kind.label}`}
-                />
-              </li>
-            ))}
-          </ul>
+          <Table className="w-full text-sm">
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col" className="whitespace-normal">
+                  Message
+                </TableHead>
+                {MESSAGE_WAYS.map(({ way, label }) => (
+                  <TableHead key={way} scope="col" className="w-14 px-0 text-center">
+                    {label}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {kinds.map((kind) => (
+                <TableRow key={kind.id} data-testid={`routine-kind-${kind.id}`}>
+                  <TableHead scope="row" className="py-2 text-left font-normal whitespace-normal">
+                    <span className="block font-medium text-foreground">{kind.label}</span>
+                    {/* On a phone the name says enough, as the drawing has it. */}
+                    <span className="hidden text-muted-foreground sm:block">
+                      {kind.description}
+                    </span>
+                    {(kind.lastWeek.sent > 0 ||
+                      kind.lastWeek.waiting > 0 ||
+                      kind.lastWeek.other > 0) && (
+                      <span className="block text-xs text-muted-foreground">
+                        Emails in the last 7 days: {kind.lastWeek.sent} sent,{" "}
+                        {kind.lastWeek.waiting} waiting for approval
+                        {kind.lastWeek.other ? `, ${kind.lastWeek.other} refused or failed` : ""}.
+                      </span>
+                    )}
+                  </TableHead>
+                  {MESSAGE_WAYS.map(({ way, label }) => {
+                    const on = goesBy(kind, way);
+                    return (
+                      <TableCell key={way} className="px-0 text-center align-top">
+                        {on === null ? null : (
+                          <span className="relative mx-auto grid size-11 place-items-center">
+                            <Checkbox
+                              className="after:absolute after:inset-0"
+                              checked={on}
+                              // One already on can be turned off, whatever is set up.
+                              disabled={
+                                update.isPending ||
+                                (!on && (!ready[way] || (way !== "email" && !zoneKnown)))
+                              }
+                              onCheckedChange={(v) => void toggle(kind, way, v === true)}
+                              aria-label={`${kind.label} by ${label.toLowerCase()}`}
+                            />
+                          </span>
+                        )}
+                      </TableCell>
+                    );
+                  })}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        {(!alertsReady || !textsReady) && (
+          <p className="text-sm text-muted-foreground">
+            {!alertsReady && !textsReady
+              ? "App alerts and texts are"
+              : alertsReady
+                ? "Texts are"
+                : "App alerts are"}{" "}
+            not set up here yet.
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** When texts and app alerts wait (ADR 0676); what cannot wait, a cancelled class, goes anyway. */
+function QuietHoursCard() {
+  const state = useOp("routineMail.get", {});
+  const settings = useOp("settings.get", {});
+  const update = useOpMutation("routineMail.settings.update");
+  const quiet = state.data?.quietHours;
+  const zone = state.data?.quietZone ?? settings.data?.timezone;
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    try {
+      await update.mutateAsync({
+        quietHours: { start: String(form.get("start")), end: String(form.get("end")) },
+        quietZone: zone,
+      });
+      toast.success("Quiet hours saved");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Quiet hours</CardTitle>
+        <CardDescription>
+          {say(
+            "App alerts and texts wait until quiet hours end. A cancellation or a place that came free goes at once by the app, and email is never held. The same time twice means no quiet hours.",
+          )}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {!quiet || !zone ? (
+          <Skeleton className="h-10" />
+        ) : (
+          <Form
+            onSubmit={onSubmit}
+            className="flex flex-wrap items-end gap-2"
+            key={`${quiet.start} ${quiet.end}`}
+          >
+            <Field need="required" missing="Add a time" className="grid w-36 gap-2">
+              <FieldLabel htmlFor="quiet-start">From</FieldLabel>
+              <Input id="quiet-start" name="start" type="time" defaultValue={quiet.start} />
+            </Field>
+            <Field need="required" missing="Add a time" className="grid w-36 gap-2">
+              <FieldLabel htmlFor="quiet-end">To</FieldLabel>
+              <Input id="quiet-end" name="end" type="time" defaultValue={quiet.end} />
+            </Field>
+            <Button type="submit" variant="outline" disabled={update.isPending}>
+              {update.isPending ? "Saving…" : "Save"}
+            </Button>
+            {zone && (
+              <p className="basis-full text-sm text-muted-foreground">
+                In {zone.replaceAll("_", " ")} time.
+              </p>
+            )}
+          </Form>
         )}
       </CardContent>
     </Card>
@@ -158,17 +294,22 @@ function KindsCard() {
 
 function PacksCard() {
   const state = useOp("routineMail.get", {});
+  const settings = useOp("settings.get", {});
   const update = useOpMutation("routineMail.settings.update");
   if (!state.data) return null;
-  const { packs, orgDailyCap, retentionMonths } = state.data;
+  const { packs, orgDailyCap, retentionMonths, quietZone } = state.data;
 
   async function toggle(id: string, label: string, on: boolean) {
     try {
-      await update.mutateAsync({ packs: { [id]: on } });
+      await update.mutateAsync({
+        packs: { [id]: on },
+        // The app starts beside email, and its quiet hours need the business's zone.
+        ...(on && !quietZone && settings.data ? { quietZone: settings.data.timezone } : {}),
+      });
       toast.success(
         on
-          ? `${label}'s routine email now goes out on its own`
-          : `${label}'s emails wait for approval again`,
+          ? `${label}'s messages now go out on their own`
+          : `${label}'s messages wait for approval again`,
       );
     } catch (error) {
       toast.error(errorMessage(error));
@@ -178,13 +319,12 @@ function PacksCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Turn routine email on</CardTitle>
+        <CardTitle>Send without approval</CardTitle>
         <CardDescription>
-          Off until you turn it on. When it is on, each kind below is sent without anyone approving
-          it, to the person the record belongs to (and their parents or guardians), or to the
-          address that paid an order. Until then each of these emails waits for approval, as before.
-          At most {orgDailyCap.toLocaleString()} go out on their own in a day; the log is kept for{" "}
-          {retentionMonths} months.
+          While this is off, each message waits in Approvals for someone to send it. While it is on,
+          it goes straight to the person it is about (and a child's parents or guardians), or to the
+          address that paid an order. At most {orgDailyCap.toLocaleString()} emails go out this way
+          in a day, and the list of what was sent is kept for {retentionMonths} months.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
@@ -203,7 +343,7 @@ function PacksCard() {
               checked={pack.on}
               disabled={update.isPending}
               onCheckedChange={(on) => void toggle(pack.id, pack.label, on)}
-              aria-label={`Send ${pack.label}'s routine email without approval`}
+              aria-label={`Send ${pack.label}'s messages without approval`}
             />
           </Field>
         ))}
@@ -225,7 +365,7 @@ function SiteCard() {
     const page = String(form.get("bookingPage") ?? "").trim();
     try {
       await update.mutateAsync({ siteOrigin: value || null, bookingPage: page || null });
-      toast.success(value ? "Saved. Routine email links only there." : "Removed: no links");
+      toast.success(value ? "Saved. Messages link only there." : "Removed: no links");
     } catch (error) {
       toast.error(errorMessage(error));
     }
@@ -236,8 +376,7 @@ function SiteCard() {
       <CardHeader>
         <CardTitle>Your site</CardTitle>
         <CardDescription>
-          The only place routine email links to (a pack's "your bookings" page must be on it).
-          Empty: the emails carry no link and say to sign in.
+          The only place these messages link to. Left empty, they carry no link and say to sign in.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -292,7 +431,7 @@ function ReplyToCard() {
     const value = String(new FormData(event.currentTarget).get("replyTo") ?? "").trim();
     try {
       await update.mutateAsync({ replyTo: value || null });
-      toast.success(value ? "Saved. Replies to routine email go there." : "Removed: no Reply-To");
+      toast.success(value ? "Saved. Replies go there." : "Removed: no reply address");
     } catch (error) {
       toast.error(errorMessage(error));
     }
@@ -304,7 +443,7 @@ function ReplyToCard() {
         <CardTitle>Replies</CardTitle>
         <CardDescription>
           {say(
-            "Where a {term:customer}'s reply to a routine email goes. Empty: the emails carry no reply address. Sign-in codes never carry one.",
+            "Where a {term:customer}'s reply to one of these emails goes. Empty: the emails carry no reply address. Sign-in codes never carry one.",
           )}
         </CardDescription>
       </CardHeader>
@@ -335,13 +474,26 @@ function ReplyToCard() {
 
 const STATUS: Record<string, string> = {
   sent: "Sent",
+  delivered: "Delivered",
   waiting: "Waiting for approval",
+  held: "Not sent",
+  stopped: "They turned it off",
+  expired: "Too late to send",
+  over_limit: "Over the limit",
+  no_channel: "No way to reach them",
   off: "Not sent (off)",
   denied: "Refused",
   failed: "Failed",
   ready: "Sending",
   sending: "Sending",
 };
+const WAY: Record<string, string> = { email: "Email", text: "Text", push: "App alert" };
+
+/** What became of one: an alert or a text that waits is waiting for quiet hours, not a person. */
+function statusWords(item: { channel: string; status: string }): string {
+  if (item.status === "waiting" && item.channel !== "email") return "Waiting";
+  return STATUS[item.status] ?? item.status;
+}
 const RULE: Record<string, string> = {
   person: "their own",
   guardian: "a parent or guardian",
@@ -355,8 +507,8 @@ function LogCard() {
       <CardHeader>
         <CardTitle>Recently</CardTitle>
         <CardDescription>
-          Every routine email asked for: the record it is about, who it went to and why, what
-          started it, and what became of it.
+          Every message asked for: the record it is about, who it went to and why, what started it,
+          and what became of it.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -373,14 +525,18 @@ function LogCard() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{item.kind}</span>
                   <span className="text-muted-foreground">{item.message}</span>
+                  <Badge variant="outline">{WAY[item.channel] ?? item.channel}</Badge>
                   <Badge variant={item.status === "sent" ? "secondary" : "outline"}>
-                    {STATUS[item.status] ?? item.status}
+                    {statusWords(item)}
                   </Badge>
                   {!item.routine && item.status !== "off" && <Badge variant="outline">Held</Badge>}
                 </div>
                 <span className="text-muted-foreground">
-                  {formatDateTime(item.at)} · to {item.recipient} ({RULE[item.recipientRule]}) ·
-                  about {item.object} {item.recordId} · started by {item.trigger}
+                  {formatDateTime(item.at)} · to{" "}
+                  {item.recipient
+                    ? `${item.recipient} (${RULE[item.recipientRule]})`
+                    : RULE[item.recipientRule]}{" "}
+                  · about {item.object} {item.recordId} · started by {item.trigger}
                   {item.triggeredBy ? ` (${item.triggeredBy.actor})` : ""}
                 </span>
                 {item.heldReason && (

@@ -1,0 +1,722 @@
+// The plan editor (stage 151): a plan's name, what it includes and its prices, with what members
+// see beside it, live. Each price is one line; what a gym rarely sets sits behind a "+" link until
+// it is opened or holds something. It holds what is typed (the pack's plan-form.ts), and saves it
+// with `x.memberships.savePlan`; what may be sold, and what a member is charged, is the host's.
+//
+// Ages (stage 144) and joining fees (stage 160) have a section here. Later pieces add their own
+// sentences: cancelling and pausing each in a Section between the prices and the "+" links.
+//
+// Drawn from the mock-up .kim/mockups/gym/plan-prices/gym.html, "New plan".
+import {
+  blankPlan,
+  formOf,
+  hidesPrices,
+  inputOf,
+  type MembershipsHooks,
+  newPrice,
+  type PlanForm,
+  type PlanProblems,
+  problemsOf,
+  type ShowAs,
+  type StaffPlan,
+  withAges,
+  withoutPrice,
+  withPrice,
+} from "@composable-os/pack-memberships/client";
+import { t } from "@composable-os/pack-memberships/messages";
+import { CheckIcon, PlusIcon } from "lucide-react";
+import { type ReactNode, useId, useRef, useState } from "react";
+import { Button } from "../ui-button/button.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Input } from "../ui-input/input.tsx";
+import {
+  PageBack,
+  PageBackMark,
+  PageHeader,
+  pageWidthClass,
+} from "../ui-page-layout/page-layout.tsx";
+import { SelectItem } from "../ui-select/select.tsx";
+import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
+import { Textarea } from "../ui-textarea/textarea.tsx";
+import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
+import { cn } from "../ui-utils/utils.ts";
+import { JoiningFees } from "./joining-fees.tsx";
+import { PlanPreview } from "./plan-preview.tsx";
+import { PriceRow } from "./price-row.tsx";
+
+type Hooks = Pick<MembershipsHooks, "useSavePlan" | "usePlanChoices">;
+type Choice = { value: string; label: string };
+
+/** A part of the plan, with a line over it. Its heading is left out for the "+" links. */
+function Section({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col items-start gap-3 border-t border-border pt-5 first:border-t-0 first:pt-0">
+      {title ? <h2 className="text-base font-semibold">{title}</h2> : null}
+      {children}
+    </section>
+  );
+}
+
+/** A sentence with a choice in it, from its choices and the one held. */
+function Sentence({
+  before,
+  after,
+  choices,
+  value,
+  onPick,
+}: {
+  before: string;
+  after?: string;
+  choices: readonly Choice[];
+  value: string;
+  onPick: (value: string) => void;
+}) {
+  return (
+    <SettingSentence
+      control="pick"
+      before={before}
+      hasAfter={after !== undefined}
+      after={after ?? ""}
+      value={choices.find((c) => c.value === value)?.label ?? value}
+      selectTriggerProps={{ value, onValueChange: onPick }}
+      selectTriggerChildren={choices.map((c) => (
+        <SelectItem key={c.value} value={c.value}>
+          {c.label}
+        </SelectItem>
+      ))}
+    />
+  );
+}
+
+/** Choices to press, any number of them, each with a tick when it is chosen. */
+function Chips({
+  label,
+  choices,
+  value,
+  onChange,
+}: {
+  label: string;
+  choices: readonly Choice[];
+  value: string[];
+  onChange: (value: string[]) => void;
+}) {
+  return (
+    <ToggleGroup
+      type="multiple"
+      variant="outline"
+      spacing={2}
+      className="flex-wrap"
+      aria-label={label}
+      value={value}
+      onValueChange={onChange}
+    >
+      {choices.map((c) => (
+        <ToggleGroupItem key={c.value} value={c.value} className="rounded-full px-3.5">
+          {value.includes(c.value) ? <CheckIcon /> : null}
+          {c.label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+function AddLink({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+  return (
+    <Button type="button" variant="ghost" className="-ml-3 max-sm:h-11" onClick={onClick}>
+      <PlusIcon />
+      {children}
+    </Button>
+  );
+}
+
+const WEEKDAYS: Choice[] = [
+  "Mondays",
+  "Tuesdays",
+  "Wednesdays",
+  "Thursdays",
+  "Fridays",
+  "Saturdays",
+  "Sundays",
+].map((label, at) => ({ value: String(at + 1), label }));
+const ordinal = (n: number) =>
+  `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
+const DATES: Choice[] = Array.from({ length: 28 }, (_, at) => ({
+  value: String(at + 1),
+  label: ordinal(at + 1),
+}));
+const TRIALS = [7, 14, 21, 30];
+const UNLIMITED = "unlimited";
+const ANY_AGE = "any";
+/** The ages a gym usually sets, and the one held. */
+const agesUpTo = (unit: PlanForm["agesIn"], held: string): string[] => {
+  const usual = Array.from(
+    { length: unit === "months" ? 36 : 21 },
+    (_, at) => at + (unit === "months" ? 0 : 1),
+  );
+  const all = new Set([...usual, ...(unit === "months" ? [] : [50, 55, 60, 65, 70])]);
+  if (held) all.add(Number(held));
+  return [...all].sort((a, b) => a - b).map(String);
+};
+
+const usesChoices = (form: PlanForm): Choice[] => {
+  const usual = [
+    ...[1, 2, 3, 4, 5].map((n) => [n, "week"] as const),
+    ...[4, 8, 12].map((n) => [n, "month"] as const),
+  ];
+  const held = [Number(form.uses), form.per] as const;
+  const all =
+    form.uses && !usual.some(([n, per]) => n === held[0] && per === held[1])
+      ? [...usual, held]
+      : usual;
+  return [
+    { value: UNLIMITED, label: t("gym.memberships.plans.unlimitedClasses") },
+    ...all.map(([n, per]) => ({
+      value: `${n}:${per}`,
+      label: t(`gym.memberships.plans.per${per === "week" ? "Week" : "Month"}N`, { count: n }),
+    })),
+  ];
+};
+
+/** Names of an object's records, to choose from. */
+function useChoices(memberships: Hooks, of: "bookings.classtype" | "bookings.service"): Choice[] {
+  const { data } = memberships.usePlanChoices(of);
+  return (data?.items ?? []).map((r) => ({ value: r.id, label: String(r.values.name ?? "") }));
+}
+
+type Extra = "ages" | "trial" | "payDay" | "description" | "group" | "hide" | "showAs";
+
+export function PlanEditor({
+  memberships,
+  plan,
+  currency,
+  backHref,
+  recordHref,
+  onBack,
+  onSaved,
+}: {
+  memberships: Hooks;
+  /** The plan open; left out, a new one. */
+  plan?: StaffPlan | undefined;
+  currency: string | null;
+  backHref?: string | undefined;
+  /** The plan's own record: its days, times and pauses. */
+  recordHref?: string | undefined;
+  onBack: () => void;
+  onSaved: (form: PlanForm, status: PlanForm["status"], id: string) => void;
+}) {
+  const [form, setForm] = useState<PlanForm>(() => (plan ? formOf(plan) : blankPlan()));
+  const [problems, setProblems] = useState<PlanProblems | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
+  const [opened, setOpened] = useState<ReadonlySet<Extra>>(new Set());
+  const [someTypes, setSomeTypes] = useState(form.classTypes.length > 0);
+  const save = memberships.useSavePlan();
+  const classTypes = useChoices(memberships, "bookings.classtype");
+  const services = useChoices(memberships, "bookings.service");
+  const body = useRef<HTMLDivElement>(null);
+  const nameId = useId();
+
+  const set = (change: Partial<PlanForm>) => {
+    setForm((f) => ({ ...f, ...change }));
+    setProblems(null);
+    setRefused(null);
+  };
+  const open = (extra: Extra) => setOpened((was) => new Set([...was, extra]));
+  const shows: Record<Extra, boolean> = {
+    ages: opened.has("ages") || form.agesFrom !== "" || form.agesTo !== "",
+    trial: opened.has("trial") || form.trialDays !== "",
+    payDay: opened.has("payDay") || form.payDay !== null,
+    description: opened.has("description") || form.summary !== "" || form.description !== "",
+    group: opened.has("group") || form.group !== "",
+    hide: opened.has("hide") || hidesPrices(form),
+    showAs: opened.has("showAs") || form.showAs !== "weeks",
+  };
+  const onSale = form.status === "on_sale";
+  const byWeek = form.prices.some((p) => p.unit === "week");
+  const byMonth = form.prices.some((p) => p.unit === "month" || p.unit === "year");
+
+  async function saveAs(status: PlanForm["status"]) {
+    const missing = problemsOf(form, status === "on_sale");
+    setProblems(missing);
+    setRefused(null);
+    if (missing) {
+      // The first thing to put right, once it is drawn as wrong.
+      requestAnimationFrame(() =>
+        body.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus(),
+      );
+      return;
+    }
+    try {
+      const saved = await save.mutateAsync(inputOf(form, status));
+      onSaved(form, status, saved.planId);
+    } catch (e) {
+      setRefused(e instanceof Error && e.message ? e.message : t("gym.memberships.plans.notSaved"));
+    }
+  }
+
+  const covers = [
+    ...(form.classes ? ["classes"] : []),
+    ...(form.sessions ? ["sessions"] : []),
+    ...(form.includesOnline ? ["online"] : []),
+  ];
+  const includes: Choice[] = [
+    { value: "classes", label: t("gym.memberships.plans.classes") },
+    ...(services.length || form.sessions
+      ? [{ value: "sessions", label: t("gym.memberships.plans.oneToOne") }]
+      : []),
+    { value: "online", label: t("gym.memberships.plans.online") },
+  ];
+
+  return (
+    <div className="flex flex-col">
+      <PageHeader
+        title={plan ? plan.title : t("gym.memberships.plans.newPlan")}
+        back={
+          <PageBack
+            href={backHref ?? "#"}
+            onClick={(e) => {
+              e.preventDefault();
+              onBack();
+            }}
+          >
+            <PageBackMark />
+            {t("gym.memberships.plans.title")}
+          </PageBack>
+        }
+        actions={
+          onSale ? (
+            <>
+              <Button
+                variant="outline"
+                className="max-sm:h-11"
+                disabled={save.isPending}
+                onClick={() => void saveAs("retired")}
+              >
+                {t("gym.memberships.plans.stopSelling")}
+              </Button>
+              <Button
+                className="max-sm:h-11"
+                disabled={save.isPending}
+                onClick={() => void saveAs("on_sale")}
+              >
+                {t("gym.memberships.plans.save")}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                variant="outline"
+                className="max-sm:h-11"
+                disabled={save.isPending}
+                onClick={() => void saveAs(form.status)}
+              >
+                {t(
+                  form.status === "retired"
+                    ? "gym.memberships.plans.save"
+                    : "gym.memberships.plans.saveDraft",
+                )}
+              </Button>
+              <Button
+                className="max-sm:h-11"
+                disabled={save.isPending}
+                onClick={() => void saveAs("on_sale")}
+              >
+                {t("gym.memberships.plans.putOnSale")}
+              </Button>
+            </>
+          )
+        }
+      />
+      <div
+        ref={body}
+        className={cn(
+          pageWidthClass("standard"),
+          "grid gap-8 px-4 pt-5 pb-10 sm:px-6 desk:grid-cols-[minmax(0,1fr)_20rem]",
+        )}
+      >
+        <div className="flex min-w-0 flex-col gap-5">
+          {refused ? <FieldError>{refused}</FieldError> : null}
+          <Section>
+            <Field className="w-full gap-2">
+              <FieldLabel htmlFor={nameId}>{t("gym.memberships.plans.name")}</FieldLabel>
+              <Input
+                id={nameId}
+                autoComplete="off"
+                maxLength={200}
+                aria-invalid={problems?.title ? true : undefined}
+                value={form.title}
+                onChange={(e) => set({ title: e.target.value })}
+              />
+              {problems?.title ? <FieldError>{problems.title}</FieldError> : null}
+            </Field>
+            <span className="text-sm font-medium">{t("gym.memberships.plans.includes")}</span>
+            <Chips
+              label={t("gym.memberships.plans.includes")}
+              choices={includes}
+              value={covers}
+              onChange={(value) =>
+                set({
+                  // A plan pays for classes or sessions: taking the last away leaves classes.
+                  classes: value.includes("classes") || !value.includes("sessions"),
+                  sessions: value.includes("sessions"),
+                  includesOnline: value.includes("online"),
+                })
+              }
+            />
+            <Sentence
+              before={t("gym.memberships.plans.membersTake")}
+              choices={usesChoices(form)}
+              value={form.uses ? `${Number(form.uses)}:${form.per}` : UNLIMITED}
+              onPick={(value) => {
+                const [n, per] = value.split(":");
+                set(
+                  value === UNLIMITED
+                    ? { uses: "" }
+                    : { uses: n ?? "", per: per === "month" ? "month" : "week" },
+                );
+              }}
+            />
+            {form.classes && classTypes.length > 1 ? (
+              <>
+                <Sentence
+                  before={t("gym.memberships.plans.of")}
+                  choices={[
+                    { value: "all", label: t("gym.memberships.plans.allTypes") },
+                    { value: "some", label: t("gym.memberships.plans.someTypes") },
+                  ]}
+                  value={someTypes ? "some" : "all"}
+                  onPick={(value) => {
+                    setSomeTypes(value === "some");
+                    if (value === "all") set({ classTypes: [] });
+                  }}
+                />
+                {someTypes ? (
+                  <Chips
+                    label={t("gym.memberships.plans.classTypes")}
+                    choices={classTypes}
+                    value={form.classTypes}
+                    onChange={(value) => set({ classTypes: value })}
+                  />
+                ) : null}
+              </>
+            ) : null}
+            {form.sessions && services.length > 1 ? (
+              <>
+                <span className="text-sm font-medium">
+                  {t("gym.memberships.plans.sessionsKinds")}
+                </span>
+                <Chips
+                  label={t("gym.memberships.plans.sessionsKinds")}
+                  choices={services}
+                  value={form.services}
+                  onChange={(value) => set({ services: value })}
+                />
+              </>
+            ) : null}
+          </Section>
+
+          <Section title={t("gym.memberships.plans.price")}>
+            <div className="flex w-full flex-col gap-3">
+              {form.prices.map((price, at) => (
+                <PriceRow
+                  key={price.key}
+                  form={form}
+                  price={price}
+                  at={at}
+                  currency={currency}
+                  problem={problems?.prices[price.key]}
+                  onChange={(change) => {
+                    setForm((f) => withPrice(f, price.key, change));
+                    setProblems(null);
+                    setRefused(null);
+                  }}
+                  onRemove={
+                    form.prices.length > 1
+                      ? () => {
+                          setForm((f) => withoutPrice(f, price.key));
+                          setProblems(null);
+                        }
+                      : undefined
+                  }
+                />
+              ))}
+            </div>
+            {problems?.noPrice ? <FieldError>{problems.noPrice}</FieldError> : null}
+            {shows.hide ? (
+              <SettingSentence
+                control="switch"
+                before={t("gym.memberships.plans.hidePrice")}
+                hasAfter={false}
+                hasSays
+                says={t("gym.memberships.plans.hidePriceSays")}
+                switchProps={{
+                  checked: hidesPrices(form),
+                  onCheckedChange: (on) => {
+                    open("hide");
+                    set({ prices: form.prices.map((p) => ({ ...p, shown: !on })) });
+                  },
+                }}
+              />
+            ) : null}
+            {shows.showAs ? (
+              <Sentence
+                before={t("gym.memberships.plans.showAsBefore")}
+                choices={[
+                  { value: "weeks", label: t("gym.memberships.plans.showAsWeeks") },
+                  { value: "always", label: t("gym.memberships.plans.showAsAlways") },
+                  { value: "never", label: t("gym.memberships.plans.showAsNever") },
+                ]}
+                value={form.showAs}
+                onPick={(value) => {
+                  open("showAs");
+                  set({ showAs: value as ShowAs });
+                }}
+              />
+            ) : null}
+            <div className="flex flex-wrap gap-x-4">
+              <AddLink
+                onClick={() =>
+                  setForm((f) => ({ ...f, prices: [...f.prices, newPrice(f.prices)] }))
+                }
+              >
+                {t(
+                  form.prices.length
+                    ? "gym.memberships.plans.add"
+                    : "gym.memberships.plans.addPrice",
+                )}
+              </AddLink>
+              {shows.hide ? null : (
+                <AddLink onClick={() => open("hide")}>
+                  {t("gym.memberships.plans.hidePrice")}
+                </AddLink>
+              )}
+              {shows.showAs ? null : (
+                <AddLink onClick={() => open("showAs")}>
+                  {t("gym.memberships.plans.showAsAdd")}
+                </AddLink>
+              )}
+            </div>
+            {plan?.members ? (
+              <p className="text-sm text-muted-foreground">
+                {plan.members === 1
+                  ? t("gym.memberships.plans.heldByOne")
+                  : t("gym.memberships.plans.heldBy", { count: plan.members })}
+              </p>
+            ) : null}
+          </Section>
+
+          <Section title={t("gym.memberships.plans.joining")}>
+            <JoiningFees
+              form={form}
+              currency={currency}
+              problems={problems?.fees}
+              onChange={(fees) => set({ fees })}
+            />
+          </Section>
+
+          {shows.ages ? (
+            <Section title={t("gym.memberships.plans.ages")}>
+              <Sentence
+                before={t("gym.memberships.plans.youngest")}
+                choices={[
+                  { value: ANY_AGE, label: t("gym.memberships.plans.anyAge") },
+                  ...agesUpTo(form.agesIn, form.agesFrom).map((n) => ({ value: n, label: n })),
+                ]}
+                value={form.agesFrom || ANY_AGE}
+                onPick={(value) => {
+                  open("ages");
+                  set(withAges(form, { agesFrom: value === ANY_AGE ? "" : value }));
+                }}
+              />
+              <Sentence
+                before={t("gym.memberships.plans.oldest")}
+                choices={[
+                  { value: ANY_AGE, label: t("gym.memberships.plans.anyAge") },
+                  ...agesUpTo(form.agesIn, form.agesTo)
+                    .filter((n) => !form.agesFrom || Number(n) >= Number(form.agesFrom))
+                    .map((n) => ({ value: n, label: n })),
+                ]}
+                value={form.agesTo || ANY_AGE}
+                onPick={(value) => {
+                  open("ages");
+                  set(withAges(form, { agesTo: value === ANY_AGE ? "" : value }));
+                }}
+              />
+              <Sentence
+                before={t("gym.memberships.plans.agesIn")}
+                choices={[
+                  { value: "years", label: t("gym.memberships.plans.agesYears") },
+                  { value: "months", label: t("gym.memberships.plans.agesMonths") },
+                ]}
+                value={form.agesIn}
+                onPick={(value) => {
+                  open("ages");
+                  // 6 years is not 6 months: they are picked again.
+                  set({
+                    agesIn: value === "months" ? "months" : "years",
+                    agesFrom: "",
+                    agesTo: "",
+                  });
+                }}
+              />
+            </Section>
+          ) : null}
+
+          {shows.trial ? (
+            <Section title={t("gym.memberships.plans.trial")}>
+              <Sentence
+                before={t("gym.memberships.plans.trialBefore")}
+                after={t("gym.memberships.plans.trialAfter")}
+                choices={[
+                  { value: "0", label: t("gym.memberships.plans.noDays") },
+                  ...[...new Set([...TRIALS, Number(form.trialDays) || 7])]
+                    .sort((a, b) => a - b)
+                    .map((n) => ({
+                      value: String(n),
+                      label: t("gym.memberships.plans.trialDays", { count: n }),
+                    })),
+                ]}
+                value={form.trialDays || "0"}
+                onPick={(value) => {
+                  open("trial");
+                  set({ trialDays: value === "0" ? "" : value });
+                }}
+              />
+            </Section>
+          ) : null}
+
+          {shows.payDay ? (
+            <Section title={t("gym.memberships.plans.payDay")}>
+              <Sentence
+                before={t("gym.memberships.plans.payOn")}
+                choices={[
+                  { value: "settings", label: t("gym.memberships.plans.payOnSettings") },
+                  { value: "joined", label: t("gym.memberships.plans.payOnJoined") },
+                  { value: "shared", label: t("gym.memberships.plans.payOnShared") },
+                ]}
+                value={form.payDay ?? "settings"}
+                onPick={(value) => {
+                  open("payDay");
+                  set(
+                    value === "shared"
+                      ? {
+                          payDay: "shared",
+                          payWeekday: form.payWeekday ?? "1",
+                          payDate: form.payDate ?? 1,
+                          payFirst: form.payFirst ?? "days",
+                        }
+                      : { payDay: value === "joined" ? "joined" : null },
+                  );
+                }}
+              />
+              {form.payDay === "shared" ? (
+                <>
+                  {byWeek ? (
+                    <Sentence
+                      before={t("gym.memberships.plans.payWeekday")}
+                      choices={WEEKDAYS}
+                      value={form.payWeekday ?? "1"}
+                      onPick={(payWeekday) => set({ payWeekday })}
+                    />
+                  ) : null}
+                  {byMonth ? (
+                    <Sentence
+                      before={t("gym.memberships.plans.payDate")}
+                      choices={DATES}
+                      value={String(form.payDate ?? 1)}
+                      onPick={(value) => set({ payDate: Number(value) })}
+                    />
+                  ) : null}
+                  <Sentence
+                    before={t("gym.memberships.plans.payFirst")}
+                    choices={[
+                      { value: "days", label: t("gym.memberships.plans.payFirstDays") },
+                      { value: "full", label: t("gym.memberships.plans.payFirstFull") },
+                    ]}
+                    value={form.payFirst ?? "days"}
+                    onPick={(value) => set({ payFirst: value === "full" ? "full" : "days" })}
+                  />
+                </>
+              ) : null}
+            </Section>
+          ) : null}
+
+          {shows.description ? (
+            <Section title={t("gym.memberships.plans.description")}>
+              <Field need="optional" className="w-full gap-2">
+                <FieldLabel htmlFor={`${nameId}-line`}>
+                  {t("gym.memberships.plans.line")}
+                </FieldLabel>
+                <Input
+                  id={`${nameId}-line`}
+                  maxLength={300}
+                  value={form.summary}
+                  onChange={(e) => set({ summary: e.target.value })}
+                />
+              </Field>
+              <Field need="optional" className="w-full gap-2">
+                <FieldLabel htmlFor={`${nameId}-more`}>
+                  {t("gym.memberships.plans.more")}
+                </FieldLabel>
+                <Textarea
+                  id={`${nameId}-more`}
+                  rows={3}
+                  maxLength={5000}
+                  value={form.description}
+                  onChange={(e) => set({ description: e.target.value })}
+                />
+              </Field>
+            </Section>
+          ) : null}
+
+          {shows.group ? (
+            <Section title={t("gym.memberships.plans.group")}>
+              <Field className="w-full gap-2">
+                <FieldLabel htmlFor={`${nameId}-group`}>
+                  {t("gym.memberships.plans.groupIn")}
+                </FieldLabel>
+                <Input
+                  id={`${nameId}-group`}
+                  maxLength={60}
+                  value={form.group}
+                  onChange={(e) => set({ group: e.target.value })}
+                />
+              </Field>
+            </Section>
+          ) : null}
+
+          <Section>
+            <div className="flex flex-wrap gap-x-4">
+              {shows.ages ? null : (
+                <AddLink onClick={() => open("ages")}>{t("gym.memberships.plans.ages")}</AddLink>
+              )}
+              {shows.payDay ? null : (
+                <AddLink onClick={() => open("payDay")}>
+                  {t("gym.memberships.plans.payDay")}
+                </AddLink>
+              )}
+              {shows.trial ? null : (
+                <AddLink onClick={() => open("trial")}>{t("gym.memberships.plans.trial")}</AddLink>
+              )}
+              {shows.description ? null : (
+                <AddLink onClick={() => open("description")}>
+                  {t("gym.memberships.plans.description")}
+                </AddLink>
+              )}
+              {shows.group ? null : (
+                <AddLink onClick={() => open("group")}>{t("gym.memberships.plans.group")}</AddLink>
+              )}
+            </div>
+            {recordHref ? (
+              <Button asChild variant="link" className="h-auto p-0 max-sm:min-h-11">
+                <a href={recordHref}>{t("gym.memberships.plans.manageRecord")}</a>
+              </Button>
+            ) : null}
+          </Section>
+        </div>
+        <aside className="desk:sticky desk:top-4 desk:self-start">
+          <PlanPreview form={form} currency={currency} />
+        </aside>
+      </div>
+    </div>
+  );
+}

@@ -17,6 +17,7 @@ import { List } from "../native-base/list.tsx";
 import { Banner, Notice } from "../native-base/notice.tsx";
 import { NumberTile, NumberTiles } from "../native-base/number-tile.tsx";
 import { Screen } from "../native-base/screen.tsx";
+import { TabParts } from "../native-base/tab-parts.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import { GoalCard } from "../programs-native-own/own-parts.tsx";
@@ -122,6 +123,7 @@ export function TrainingView({
             title={t("gym.training.noSessionsThisWeek")}
             line={t("gym.training.noProgram", { coachName })}
           />
+          <TabParts />
         </Screen>
       </View>
     );
@@ -218,6 +220,7 @@ export function TrainingView({
             </List>
           </>
         ) : null}
+        <TabParts />
         <GroupHeading tone="default" label={t("gym.training.before")} hasCount={false} />
         <List>
           <ItemRow

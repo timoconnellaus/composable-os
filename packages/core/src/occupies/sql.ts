@@ -15,6 +15,11 @@
 // re-derives its claims (marking a room "one booking at a time" claims it for everything in it);
 // on the margins' table, a changed margin re-derives the claims of the records naming it.
 //
+// A thing may be taken by the place (ADR 2180): while its `shared` flag is on, what an object that
+// brings people claims of it is a share (core_thing_share, migration 2380) instead: how many people,
+// of how many places. Shares may overlap each other up to the places, and never a whole claim. The
+// same triggers write both, so turning the flag moves an object's claims from one to the other.
+//
 // A claim that has ended (by the database's clock) is written only when it overlaps nothing: what
 // happened before the room was claimed is history, never a reason to refuse an edit of it. Every
 // claim that has not ended meets core_thing_time's own triggers, which refuse an overlap for every
@@ -45,8 +50,10 @@ export interface OccupiesTables {
   /** The thing's relation column, and whether it holds many (a JSON list of ids). */
   thing: string;
   many: boolean;
-  /** The thing's object, its table and its `only` flag's column. */
-  holder: { object: string; table: string; only?: string | undefined };
+  /** The thing's object, its table and the columns of its `only` flags (any of them set). */
+  holder: { object: string; table: string; only?: readonly string[] | undefined };
+  /** How many people a record brings, and the thing's columns for the most and for sharing. */
+  people?: { column: string; most: string; shared: string } | undefined;
   starts: string;
   ends: string;
   /** The states column and the live states. */
@@ -72,9 +79,15 @@ function marginExpr(m: MarginColumn | undefined): string {
   return `CAST(trunc(greatest(0, coalesce(${value}, 0)) * 60) AS bigint)`;
 }
 
-/** The thing's flag set (`only`), over its row `h`: SQLite's 1, Postgres's `true`. */
+/** One of the thing's `only` flags set, over its row `h`. */
 const onlyFlag = (t: OccupiesTables) =>
-  t.holder.only ? ` AND h.${ident(t.holder.only)}${""}` : "";
+  t.holder.only?.length ? ` AND (${t.holder.only.map((c) => `h.${ident(c)}`).join(" OR ")})` : "";
+
+/** Whether the thing is taken whole by this object's records, or by the place. */
+const takenAs = (t: OccupiesTables, as: "whole" | "shared") =>
+  t.people
+    ? ` AND ${as === "whole" ? "NOT " : ""}coalesce(h.${ident(t.people.shared)}, false)`
+    : "";
 
 /** The relation columns a margin is read through (each gets its own triggers and index). */
 export function marginVias(
@@ -102,9 +115,14 @@ function thingsJoin(t: OccupiesTables): string {
 
 /**
  * The claims the rows of `t` meeting `where` (over the row `r` and its thing `h`) give, as a
- * SELECT of object_type, record_id, thing_object, thing_record, starts, ends.
+ * SELECT of object_type, record_id, thing_object, thing_record, starts, ends; the shares (`as`)
+ * with people and places after them.
  */
-export function selectClaims(t: OccupiesTables, where: string): string {
+export function selectClaims(
+  t: OccupiesTables,
+  where: string,
+  as: "whole" | "shared" = "whole",
+): string {
   const only = onlyFlag(t);
   const s = (column: string) => seconds(column);
   return (
@@ -112,8 +130,12 @@ export function selectClaims(t: OccupiesTables, where: string): string {
     `${literal(t.holder.object)} AS thing_object, h.id AS thing_record, ` +
     `${s(t.starts)} - ${marginExpr(t.before)} AS starts, ` +
     `${s(t.ends)} + ${marginExpr(t.after)} AS ends ` +
+    (t.people && as === "shared"
+      ? `, CAST(greatest(1, coalesce(trunc(r.${ident(t.people.column)}), 1)) AS bigint) AS people, ` +
+        `CAST(greatest(1, coalesce(trunc(h.${ident(t.people.most)}), 1)) AS bigint) AS places `
+      : "") +
     `FROM ${ident(t.table)} r${thingsJoin(t)} ` +
-    `WHERE (${where}) AND r.deleted_at IS NULL${only} ` +
+    `WHERE (${where}) AND r.deleted_at IS NULL${only}${takenAs(t, as)} ` +
     `AND r.${ident(t.state)} IN (${t.live.map(literal).join(", ")}) ` +
     `AND ${s(t.starts)} IS NOT NULL AND ${s(t.ends)} IS NOT NULL ` +
     `AND ${s(t.ends)} > ${s(t.starts)}`
@@ -164,6 +186,19 @@ export function deriveClaims(t: OccupiesTables, where: string, now = nowSeconds(
   );
 }
 
+/**
+ * The shares of the rows of `t` meeting `where`, written in order of start (ADR 2180), or nothing
+ * for an object that brings no people. Those that have ended are written too, for the calendar:
+ * the database counts and refuses only what is still to come.
+ */
+export function deriveShares(t: OccupiesTables, where: string): string[] {
+  if (!t.people) return [];
+  return [
+    "INSERT INTO core_thing_share (object_type, record_id, thing_object, thing_record, starts, ends, people, places) " +
+      `SELECT * FROM (${selectClaims(t, where, "shared")}) d ORDER BY starts`,
+  ];
+}
+
 /** The trigger names one occupying object owns: on its table, its thing's and its margins'. */
 function occupiesTriggerNamesUnfitted(t: OccupiesTables): string[] {
   return [
@@ -209,8 +244,13 @@ export function createOccupiesTriggers(t: OccupiesTables): string[] {
     string,
     string,
   ];
+  // Only an object that brings people has shares to clear.
+  const tables = t.people ? ["core_thing_time", "core_thing_share"] : ["core_thing_time"];
   const clear = (keys: string) =>
-    `DELETE FROM core_thing_time WHERE object_type = ${object} AND record_id IN (${keys})`;
+    tables.map(
+      (from) => `DELETE FROM ${from} WHERE object_type = ${object} AND record_id IN (${keys})`,
+    );
+  const derive = (where: string) => [deriveClaims(t, where), ...deriveShares(t, where)];
   const vias = marginVias(t);
   // Every column the claims read, and the id (an id update moves them).
   const columns = [
@@ -222,6 +262,7 @@ export function createOccupiesTriggers(t: OccupiesTables): string[] {
       t.ends,
       t.state,
       ...[t.before, t.after].flatMap((m) => (m ? [m.via?.column ?? m.column] : [])),
+      ...(t.people ? [t.people.column] : []),
     ]),
   ].map(ident);
   const s = (column: string) => seconds(column);
@@ -250,7 +291,7 @@ export function createOccupiesTriggers(t: OccupiesTables): string[] {
       timing: "AFTER",
       event: "INSERT",
       table: t.table,
-      steps: [...backwards, clear("NEW.id"), deriveClaims(t, "r.id = NEW.id")],
+      steps: [...backwards, ...clear("NEW.id"), ...derive("r.id = NEW.id")],
     }),
     createTrigger({
       name: upd,
@@ -258,24 +299,34 @@ export function createOccupiesTriggers(t: OccupiesTables): string[] {
       event: "UPDATE",
       of: columns,
       table: t.table,
-      steps: [...backwards, clear("OLD.id, NEW.id"), deriveClaims(t, "r.id = NEW.id")],
+      steps: [...backwards, ...clear("OLD.id, NEW.id"), ...derive("r.id = NEW.id")],
     }),
     createTrigger({
       name: del,
       timing: "AFTER",
       event: "DELETE",
       table: t.table,
-      steps: [clear("OLD.id")],
+      steps: clear("OLD.id"),
     }),
   ];
   // The thing: its claims derived again when it comes, goes, changes id or its flag changes.
   const thingObject = literal(t.holder.object);
   const naming = (ids: string) => (t.many ? `h.id IN (${ids})` : `r.${ident(t.thing)} IN (${ids})`);
   const rederiveThing = (ids: string) => [
-    `DELETE FROM core_thing_time WHERE object_type = ${object} AND thing_object = ${thingObject} AND thing_record IN (${ids})`,
-    deriveClaims(t, naming(ids)),
+    ...tables.map(
+      (from) =>
+        `DELETE FROM ${from} WHERE object_type = ${object} AND thing_object = ${thingObject} AND thing_record IN (${ids})`,
+    ),
+    ...derive(naming(ids)),
   ];
-  const holderColumns = ["id", ...(t.holder.only ? [t.holder.only] : [])].map(ident);
+  // The margins read from the thing itself (a room's minutes kept free) are watched below.
+  const holderColumns = [
+    ...new Set([
+      "id",
+      ...(t.holder.only ?? []),
+      ...(t.people ? [t.people.shared, t.people.most] : []),
+    ]),
+  ].map(ident);
   const holder = t.holder.table;
   out.push(
     createTrigger({
@@ -308,8 +359,8 @@ export function createOccupiesTriggers(t: OccupiesTables): string[] {
     // A record in the Trash holds no claim, so the clear reads only the others, through the
     // partial index on the relation (`… WHERE deleted_at IS NULL`), never the whole table.
     const rederive = (ids: string) => [
-      clear(`SELECT r.id FROM ${table} r WHERE ${via} IN (${ids}) AND r.deleted_at IS NULL`),
-      deriveClaims(t, `${via} IN (${ids})`),
+      ...clear(`SELECT r.id FROM ${table} r WHERE ${via} IN (${ids}) AND r.deleted_at IS NULL`),
+      ...derive(`${via} IN (${ids})`),
     ];
     const watched = ["id", ...v.fields].map(ident);
     out.push(
@@ -349,14 +400,17 @@ export function createOccupiesTriggers(t: OccupiesTables): string[] {
  */
 export function resyncClaims(t: OccupiesTables, now: number): CompiledQuery[] {
   return [
-    CompiledQuery.raw("DELETE FROM core_thing_time WHERE object_type = ?", [t.object]),
+    ...dropClaims(t.object),
     CompiledQuery.raw(deriveClaims(t, "1 = 1", String(Math.floor(now)))),
+    ...deriveShares(t, "1 = 1").map((statement) => CompiledQuery.raw(statement)),
   ];
 }
 
 /** An object's claims dropped (its declaration removed, or the object hidden or renamed). */
-export function dropClaims(object: string): CompiledQuery {
-  return CompiledQuery.raw("DELETE FROM core_thing_time WHERE object_type = ?", [object]);
+export function dropClaims(object: string): CompiledQuery[] {
+  return ["core_thing_time", "core_thing_share"].map((from) =>
+    CompiledQuery.raw(`DELETE FROM ${from} WHERE object_type = ?`, [object]),
+  );
 }
 
 /** A record that would share a thing with an earlier one once `t`'s claims are derived. */

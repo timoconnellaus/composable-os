@@ -56,7 +56,7 @@ No fields.
 | `settings[].place` | string | yes |   |   |
 | `settings[].label` | string | yes |   |   |
 | `settings[].entries` | array of object | yes |   |   |
-| `settings[].entries[].kind` | `"packSettings"`, `"list"`, `"core"` | yes |   |   |
+| `settings[].entries[].kind` | `"packSettings"`, `"list"`, `"screen"`, `"core"` | yes |   |   |
 | `settings[].entries[].ref` | string | yes |   |   |
 | `settings[].entries[].label` | string | yes |   |   |
 | `settings[].entries[].route` | string | yes |   |   |

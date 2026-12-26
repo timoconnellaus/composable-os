@@ -1,4 +1,4 @@
-// The Account tab (stage 48): My account's native shell (`native-account`), with "Needs your
+// What the Account tab is made of (stage 48): My account's native shell (`native-account`), with "Needs your
 // attention" at the top and then the customer's sections, each the host's answer. `cos create
 // --with-mobile` copies the shell and its sections into src/blocks/ (they are yours: restyle them,
 // `cos diff native-account` shows what changes upstream) and writes src/blocks/
@@ -9,61 +9,100 @@
 // order open the business's website account page (`websiteUrl`). Changing the sign-in address and
 // deleting the account work here; when the host asks for a recent sign-in they sign in again in
 // place with the app's own sign-in by code, which ends the session it replaces on the host.
-// Deleting the account ends this device's session at once (`endSession`), then `onSignedOut`.
+// Deleting the account ends this device's session at once (`endSession`), then `onDeleted`, which
+// src/tabs.tsx gives with Sign out: both are the phone shell's.
 import {
   type AccountSignIn,
   createAccountHooks,
   createAgreementsHooks,
+  createCreditHooks,
 } from "@composable-os/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { type ComponentProps, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Linking } from "react-native";
+import type { PhoneAlerts } from "./alerts.ts";
 import { ACCOUNT_SECTIONS } from "./blocks/account-sections.gen.ts";
-import { AccountScreen, usePackSections } from "./blocks/native-account/account-screen.tsx";
+import { type AccountScreen, usePackSections } from "./blocks/native-account/account-screen.tsx";
+import { calendarHooks } from "./calendar.ts";
 import type { HostSession } from "./host.ts";
 
 /** The React functions the packs' hooks are made with: at module level, so they are made once. */
 const react = { useQuery, useMutation, useState, useEffect };
 
-export function AccountTab({
-  session,
-  websiteUrl,
-  onSignedOut,
-  openUrl,
-}: {
-  session: Pick<HostSession, "api" | "requestCode" | "signIn" | "signOut">;
+/** What the app gives its tabs (App.tsx). */
+export interface AppParts {
+  session: HostSession;
+  /** The business's alerts on this phone (src/alerts.ts). */
+  alerts: PhoneAlerts;
+  /** The host's own address (`extra.hostUrl`), which a link for a calendar app starts with. */
+  hostUrl: string;
   /** The business's website account page (`extra.websiteUrl`, from product.ts by app.config.ts). */
   websiteUrl: string;
-  /** This device is signed out (or the account deleted): back to sign-in. */
-  onSignedOut: () => void;
-  /** Opens an address in the browser; React Native's `Linking.openURL` by default. */
-  openUrl?: (url: string) => void;
-}) {
-  const api = session.api;
-  // `useQueryClient` lets a deletion forget the cache at once.
-  const account = useMemo(
-    () => createAccountHooks({ useQuery, useMutation, useQueryClient }, api),
-    [api],
+  /** A picture of the host's media library, at a width (`mediaUrlFor`). */
+  mediaUrl: (id: string, width: number) => string;
+}
+
+/** An app with no alerts: a state that never changes. */
+const NOTHING: Pick<PhoneAlerts, "state" | "subscribe"> = {
+  state: () => "none",
+  subscribe: () => () => undefined,
+};
+
+/** The account's hooks, sections and sign-in, made once: what `AccountScreen` takes. */
+export function useAccount({
+  session,
+  alerts,
+  hostUrl,
+  websiteUrl,
+}: Pick<AppParts, "hostUrl" | "websiteUrl"> & {
+  /** Without them Account says nothing of alerts. */
+  alerts?: PhoneAlerts;
+  session: Pick<HostSession, "api" | "requestCode" | "signIn" | "signOut">;
+}): Pick<
+  ComponentProps<typeof AccountScreen>,
+  | "account"
+  | "agreements"
+  | "alerts"
+  | "credit"
+  | "sections"
+  | "websiteUrl"
+  | "signIn"
+  | "endSession"
+> & { calendarLink: { calendar: ReturnType<typeof calendarHooks>; hostUrl: string } } {
+  const sections = usePackSections(ACCOUNT_SECTIONS, react, session.api);
+  const state = useSyncExternalStore(
+    alerts?.subscribe ?? NOTHING.subscribe,
+    alerts?.state ?? NOTHING.state,
+    NOTHING.state,
   );
-  const agreements = useMemo(() => createAgreementsHooks({ useQuery, useMutation }, api), [api]);
-  const sections = usePackSections(ACCOUNT_SECTIONS, react, api);
-  const signIn = useMemo<AccountSignIn>(
-    () => ({
+  return useMemo(() => {
+    const signIn: AccountSignIn = {
       requestCode: (email) => session.requestCode(email),
-      confirm: (email, code) => session.signIn(email, code),
-    }),
-    [session],
-  );
-  return (
-    <AccountScreen
-      account={account}
-      agreements={agreements}
-      sections={sections}
-      websiteUrl={websiteUrl}
-      signIn={signIn}
-      endSession={() => session.signOut()}
-      onSignOut={() => void session.signOut().then(onSignedOut, onSignedOut)}
-      onDeleted={onSignedOut}
-      {...(openUrl ? { openUrl } : {})}
-    />
-  );
+      confirm: async (email, code) => {
+        const done = await session.signIn(email, code);
+        // The new sign-in takes the old one's place on the host, and its alerts with it.
+        if (done) void alerts?.refresh();
+        return done;
+      },
+    };
+    return {
+      // `useQueryClient` lets a deletion forget the cache at once.
+      account: createAccountHooks({ useQuery, useMutation, useQueryClient }, session.api),
+      agreements: createAgreementsHooks({ useQuery, useMutation }, session.api),
+      credit: createCreditHooks({ useQuery, useMutation }, session.api),
+      // The link a calendar app follows; its hooks are the Calendar tab's too.
+      calendarLink: { calendar: calendarHooks(session), hostUrl },
+      sections,
+      websiteUrl,
+      signIn,
+      endSession: () => session.signOut(),
+      alerts:
+        alerts && (state === "off" || state === "blocked")
+          ? {
+              blocked: state === "blocked",
+              onTurnOn: () => void (state === "blocked" ? Linking.openSettings() : alerts.turnOn()),
+            }
+          : undefined,
+    };
+  }, [session, alerts, state, sections, hostUrl, websiteUrl]);
 }

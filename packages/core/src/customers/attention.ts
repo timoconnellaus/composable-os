@@ -6,7 +6,9 @@
 // The kinds are a fixed vocabulary in core (decision 2 of the stage's interview):
 //
 //   agree            a document to agree to, for them or a live dependant (as me.agreements.due)
-//   card_failing     a subscription they pay in past_due or unpaid, or with failing_since
+//   card_failing     a subscription they pay in past_due or unpaid, or with failing_since: what is
+//                    owed on it, the page to pay it on, and whether it stops their bookings
+//   to_pay           an amount owed with nothing paid yet: an order past its date (ADR 2201)
 //   confirm_payment  a subscription they pay in incomplete: their bank waits for them
 //   balance_due      an order of theirs part paid, with the balance's due date
 //   finish_paying    an order of theirs pending, holding places, with an expiry
@@ -26,7 +28,8 @@
 // the caller's facts, one for the family's acceptances, one for the versions due, checked
 // intact), one for subscriptions, three for orders through the seam (the open ones, their held
 // places, their first lines), one for allowance holders and one through the seam for the passes
-// listed, every holder object in the same statement. No statement binds a list of the family or
+// listed, every holder object in the same statement; four for what is owed (owing/owed.ts), and
+// whether it stops bookings only while something is. No statement binds a list of the family or
 // of the documents; the orders and passes read at most 50 ids each. Personal links: one statement
 // for the family's live links (soonest to expire, at most ten), then their forms together.
 
@@ -39,8 +42,9 @@ import {
   attachedDocuments,
   countingAcceptance,
   familyAcceptances,
-  type PersonFacts,
-  personFacts,
+  isMinor,
+  NO_PERSON,
+  peopleFacts,
 } from "../agreements/due.ts";
 import { boundOf } from "../allowance/periods.ts";
 import { holderOf } from "../allowance/records.ts";
@@ -50,6 +54,8 @@ import type { ObjectDefinition } from "../fields/types.ts";
 import { type OpenForm, openForms } from "../intake/forms.ts";
 import type { HandlerContext } from "../operation.ts";
 import { ORDER_CLAIM_TYPE } from "../orders/holds.ts";
+import { type Debt, debts, totals } from "../owing/owed.ts";
+import { personMay } from "../person-stops/may.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { dependantsSql } from "../visibility/guardians.ts";
 import { visibleSource } from "../visibility/index.ts";
@@ -58,6 +64,7 @@ import { loadAttentionDays } from "./settings.ts";
 export const ATTENTION_KINDS = [
   "agree",
   "card_failing",
+  "to_pay",
   "confirm_payment",
   "balance_due",
   "finish_paying",
@@ -93,6 +100,10 @@ export interface AttentionItem {
    * to. Null for other kinds.
    */
   link: string | null;
+  /** The provider's page to pay it on (card_failing), when it gave one. */
+  payUrl: string | null;
+  /** What is owed keeps them from booking until it is paid (card_failing and to_pay). */
+  stopsBookings: boolean;
 }
 
 const DAY_MS = 86_400_000;
@@ -109,17 +120,6 @@ const ORDERS_READ = 50;
 
 /** The most personal links listed: each reads its form. */
 const LINKS_READ = 10;
-
-/**
- * A live dependant from the seam's family (ADR 0540): in no Trash, and a minor by the link, so a
- * guardian agrees for them. Nothing else of their facts changes what counts.
- */
-const DEPENDANT_FACTS: PersonFacts = {
-  exists: true,
-  inTrash: false,
-  marked: false,
-  dependant: true,
-};
 
 /**
  * Whether a holder object's passes may be listed to a customer, and the view column of its title
@@ -166,15 +166,15 @@ export async function attentionOf(
 
   const items: AttentionItem[] = [];
   const add = (
-    item: Omit<AttentionItem, "key" | "usesLeft" | "link"> & {
-      usesLeft?: number | null;
-      link?: string | null;
-    },
+    item: Omit<AttentionItem, "key" | "usesLeft" | "link" | "payUrl" | "stopsBookings"> &
+      Partial<Pick<AttentionItem, "usesLeft" | "link" | "payUrl" | "stopsBookings">>,
   ) =>
     items.push({
       ...item,
       usesLeft: item.usesLeft ?? null,
       link: item.link ?? null,
+      payUrl: item.payUrl ?? null,
+      stopsBookings: item.stopsBookings ?? false,
       // One item per link: a member may have two classes' feedback waiting on one form.
       key: `${item.kind}:${item.record.object}:${item.record.id}:${item.person.id}${item.link ? `:${item.link}` : ""}`,
     });
@@ -183,15 +183,17 @@ export async function attentionOf(
   const docs = await attachedDocuments(ctx.db, null);
   if (docs.length) {
     const accepted = await familyAcceptances(ctx.db, me);
-    const own = await personFacts(ctx.db, me);
+    const facts = await peopleFacts(ctx.db, [...people.keys()], ctx.now);
     const due: { person: typeof self; doc: (typeof docs)[number] }[] = [];
     for (const person of people.values()) {
-      const facts = person.self ? own : DEPENDANT_FACTS;
+      const theirs = facts.get(person.id) ?? NO_PERSON;
+      // A dependant old enough by their date of birth agrees for themselves (ADR 2040).
+      if (!person.self && !isMinor(theirs)) continue;
       for (const doc of docs) {
-        if (!appliesTo(doc, facts)) continue;
+        if (!appliesTo(doc, theirs)) continue;
         const { acceptance } = countingAcceptance(
           doc,
-          facts,
+          theirs,
           accepted.get(acceptanceKey(person.id, doc.id)) ?? [],
           now,
         );
@@ -223,6 +225,16 @@ export async function attentionOf(
       }
     }
   }
+
+  // --- what the caller owes, and whether it stops their bookings -------------------------------
+  const owed = await debts(ctx.db, now, [me]);
+  const stopsBookings =
+    owed.length > 0 &&
+    (await personMay(ctx.db, me, now)).reasons.some(
+      (reason) => reason.kind === "owing" && reason.covers !== "door",
+    );
+  const owedOn = (subscriptionId: string): Debt[] =>
+    owed.filter((debt) => debt.subscriptionId === subscriptionId);
 
   // --- subscriptions the caller pays -----------------------------------------------------------
   const subscriptions = await sql<{
@@ -257,6 +269,11 @@ export async function attentionOf(
         record,
         at: row.failing_since ?? row.current_period_end,
         ...money,
+        // What is owed on it, once a payment of it failed: more than the plan's price when an
+        // amount was on the same payment.
+        ...totals(owedOn(row.id))[0],
+        payUrl: owedOn(row.id).find((debt) => debt.payUrl)?.payUrl ?? null,
+        stopsBookings,
       });
     }
     // A trial they chose to cancel ends as they asked: not listed (decision 2).
@@ -335,6 +352,20 @@ export async function attentionOf(
         currency: typeof v.currency === "string" ? v.currency : null,
       });
     }
+  }
+
+  // An amount with nothing paid yet and no payment to join: not among the orders above.
+  for (const debt of owed) {
+    if (debt.kind !== "order" || orders.some((order) => order.id === debt.id)) continue;
+    add({
+      kind: "to_pay",
+      person: self,
+      record: { object: "order", id: debt.id, title: debt.title || "Order" },
+      at: debt.since,
+      amount: debt.amount,
+      currency: debt.currency,
+      stopsBookings,
+    });
   }
 
   // --- passes: holders of N uses in all, the caller's and their live dependants' ---------------

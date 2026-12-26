@@ -47,7 +47,7 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { OrderStateBadge } from "#/components/orders/order-state-badge";
 import { SubscriptionStateBadge } from "#/components/subscriptions/subscription-state-badge";
 import { formatDate, formatDateTime } from "#/lib/format";
-import { formatMoney } from "#/lib/money";
+import { formatMoney, paidEvery } from "#/lib/money";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/subscriptions/$id")({
@@ -98,8 +98,16 @@ function SubscriptionPage() {
           <CardContent>
             <dl className="grid gap-2 text-sm">
               <Detail label="Price">
-                {`${formatMoney(s.amount, s.currency)} every ${s.interval}${s.taxed ? ", tax included" : ""}`}
+                {`${formatMoney(s.amount, s.currency)} ${paidEvery(s.interval, s.intervalCount)}${s.taxed ? ", tax included" : ""}`}
               </Detail>
+              {s.committedUntil && (
+                <Detail label="Contract to">{formatDate(s.committedUntil)}</Detail>
+              )}
+              {s.movesAt && s.movesTo && (
+                <Detail label="Then">
+                  {`${formatMoney(s.movesTo.amount, s.currency)} ${paidEvery(s.movesTo.interval, s.movesTo.intervalCount)} from ${formatDate(s.movesAt)}, as agreed at joining`}
+                </Detail>
+              )}
               <Detail label="Payer">
                 <PersonLink id={s.payerPersonId ?? null} fallback={s.email ?? ""} />
               </Detail>
@@ -158,7 +166,11 @@ function changeText(s: SubscriptionData): string {
       ? `Paused until ${formatDateTime(c.pauseUntil)}.${ending}`
       : `Pause asked: from ${c.pauseFrom ? formatDateTime(c.pauseFrom) : "now"} until ${formatDateTime(c.pauseUntil)}.${answer}${ending}`;
   }
-  const to = `${c.toPlanTitle} (${formatMoney(c.toAmount ?? 0, s.currency)})`;
+  const price = `${formatMoney(c.toAmount ?? 0, s.currency)} ${paidEvery(c.toInterval ?? s.interval, c.toIntervalCount ?? s.intervalCount)}`;
+  if (c.kind === "move") {
+    return `The payment provider was asked to charge ${price} from ${formatDateTime(c.effectiveAt)}, as agreed at joining.${answer}`;
+  }
+  const to = `${c.toPlanTitle} (${price})`;
   // A withdraw whose undo at the provider did not finish keeps the change open (second review).
   const withdrawing =
     c.endOutcome === "refused"

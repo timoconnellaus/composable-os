@@ -126,6 +126,72 @@ export function titleBackfill(state: SchemaState, ext: string): CompiledQuery[] 
   return statements;
 }
 
+/**
+ * A plan object that starts keeping its prices as records (stage 151, ADR 2110): each plan that has
+ * a price of its own becomes a plan with one price of the same amount, every one of the plan's
+ * interval, with no contract, shown to members. Only when the price object is new here, and only
+ * for a plan with no price record, so a price staff later delete stays deleted. Nothing already
+ * running reads it: a subscription keeps the price it was agreed at.
+ */
+export function planPriceBackfill(
+  current: SchemaState,
+  next: SchemaState,
+  ext: string,
+  now: string,
+): CompiledQuery[] {
+  const statements: CompiledQuery[] = [];
+  for (const plan of next.objects) {
+    const sellable = plan.definition.sellable;
+    const recurring = sellable?.recurring;
+    const prices = recurring?.prices;
+    if (plan.extensionId !== ext || plan.status !== "active" || !prices || !recurring) continue;
+    const kept = next.objects.find(
+      (o) => o.status === "active" && o.extensionId === ext && o.localName === prices.object,
+    );
+    if (!kept) continue;
+    if (current.objects.some((o) => o.name === kept.name && o.status === "active")) continue;
+    const columnIn = (object: ObjectState, local: string | undefined) => {
+      const found = next.fields.find(
+        (f) =>
+          f.object === object.name &&
+          f.localName === local &&
+          f.tableName === object.tableName &&
+          f.status === "active",
+      );
+      return found?.columnName ? ident(found.columnName) : null;
+    };
+    const old = columnIn(plan, sellable.price);
+    const columns = [prices.plan, prices.amount, prices.unit, prices.count].map((name) =>
+      columnIn(kept, name),
+    );
+    if (!old || columns.some((c) => !c)) continue;
+    const lengthUnit = columnIn(kept, prices.lengthUnit);
+    const shown = columnIn(kept, prices.shown);
+    const extra: [string, string][] = [];
+    if (lengthUnit) extra.push([lengthUnit, "none"]);
+    if (shown) extra.push([shown, "shown"]);
+    const into = ["id", "created_at", "updated_at", ...columns, ...extra.map(([c]) => c)];
+    const values = [
+      // One each, from the plan's own id: running it twice adds nothing.
+      "'rec_price_' || t.id",
+      "CAST(? AS timestamptz)",
+      "CAST(? AS timestamptz)",
+      "t.id",
+      `t.${old}`,
+      "?",
+      "1",
+      ...extra.map(() => "?"),
+    ];
+    statements.push(
+      CompiledQuery.raw(
+        `INSERT INTO ${ident(kept.tableName)} (${into.join(", ")}) SELECT ${values.join(", ")} FROM ${ident(plan.tableName)} t WHERE t.${old} IS NOT NULL AND t.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM ${ident(kept.tableName)} p WHERE p.${columns[0]} = t.id) ON CONFLICT DO NOTHING`,
+        [now, now, recurring.interval, ...extra.map(([, v]) => v)],
+      ),
+    );
+  }
+  return statements;
+}
+
 export function capacityBackfill(
   state: SchemaState,
   ext: string,

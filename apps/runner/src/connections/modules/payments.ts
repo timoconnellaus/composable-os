@@ -62,6 +62,7 @@ import {
   MERCHANT_URL_PATTERN,
   merchantUrl,
   PROVIDER_NAMES,
+  parseAddChargeInput,
   parseCancelSubscriptionInput,
   parseChangeSubscriptionInput,
   parseCheckoutInput,
@@ -73,6 +74,7 @@ import {
   parsePresentInput,
   parseRefundInput,
   parseRegisterReaderInput,
+  parseRemoveChargeInput,
   parseRemoveReaderInput,
   parseResumeSubscriptionInput,
   parseSubscriptionCheckoutInput,
@@ -91,7 +93,7 @@ import type {
   Store,
 } from "../gatekeeper.ts";
 import { stateStore } from "../store.ts";
-import { ACTIONS, type ActionName, type StoredAction } from "./payments-actions.ts";
+import { ACTIONS, type ActionName, every, type StoredAction } from "./payments-actions.ts";
 
 /** The names the client's Stripe keys are sealed under. */
 const STRIPE_SECRET_KEY = "stripe:secret-key";
@@ -473,10 +475,10 @@ function paymentsSession(context: SessionContext): Session {
       await ready();
       const amount = formatMinor(parsed.amount, parsed.currency);
       await observe(queue, {
-        title: sanitizeTitle(`Open a subscription checkout of ${amount} a ${parsed.interval}`),
+        title: sanitizeTitle(`Open a subscription checkout of ${amount} every ${every(parsed)}`),
         description:
           `Opened ${title}'s hosted page to start subscription ` +
-          `${parsed.subscriptionId} at ${amount} every ${parsed.interval}. Nothing is charged ` +
+          `${parsed.subscriptionId} at ${amount} every ${every(parsed)}. Nothing is charged ` +
           "until the payer submits that page, and then only on the provider's own schedule." +
           (parsed.trialDays || parsed.trialEnd
             ? " The first period is free; the card is taken."
@@ -484,6 +486,20 @@ function paymentsSession(context: SessionContext): Session {
         fields: [
           { label: "Subscription", kind: "inline", value: parsed.subscriptionId },
           { label: "Price", kind: "inline", value: `${amount} (${parsed.amount} minor units)` },
+          ...(parsed.firstPart
+            ? [
+                {
+                  label: "Paid at the start",
+                  kind: "inline" as const,
+                  value: `${formatMinor(parsed.firstPart.amount, parsed.currency)} until ${parsed.firstPart.until}`,
+                },
+              ]
+            : []),
+          ...(parsed.fees ?? []).map((fee) => ({
+            label: "Charged once at the start",
+            kind: "inline" as const,
+            value: `${formatMinor(fee.amount, parsed.currency)} ${fee.description}`,
+          })),
           ...(parsed.trialEnd
             ? [{ label: "Free until", kind: "inline" as const, value: parsed.trialEnd }]
             : parsed.trialDays
@@ -520,6 +536,20 @@ function paymentsSession(context: SessionContext): Session {
       return { ref: checked, status: await use((p) => p.getSubscriptionCheckout(checked)) };
     },
 
+    async expireSubscriptionCheckout(ref: unknown) {
+      const checked = assertProviderRef(ref);
+      // Only the host, for the page it opened itself: anyone else could close a member's page.
+      if (!(await isHostOrdersQueue(queue))) {
+        throw new Error("A subscription checkout is closed only by the host, which opened it.");
+      }
+      await ready();
+      await observe(queue, {
+        title: "Close a subscription checkout",
+        description: `Closed the open page of subscription checkout \`${checked}\` on ${title}: another price was chosen. No money moved.`,
+      });
+      return { ref: checked, status: await use((p) => p.expireSubscriptionCheckout(checked)) };
+    },
+
     async getSubscription(ref: unknown) {
       const checked = assertProviderRef(ref);
       await ready();
@@ -554,6 +584,36 @@ function paymentsSession(context: SessionContext): Session {
       const parsed = parseUnpauseSubscriptionInput(input);
       await requireHostQueue(queue);
       return change("unpause", parsed);
+    },
+
+    async addCharge(input: unknown) {
+      const parsed = parseAddChargeInput(input);
+      await requireHostQueue(queue);
+      await ready();
+      const amount = formatMinor(parsed.amount, parsed.currency);
+      await observe(queue, {
+        title: sanitizeTitle(`Add ${amount} to a subscription's next payment`),
+        description:
+          `Put ${amount} on the next payment of subscription \`${parsed.subscriptionRef}\` on ` +
+          `${title}. Nothing is charged until that payment is made, and it can be taken off until then.`,
+        fields: [
+          { label: "Charge", kind: "inline", value: parsed.chargeId },
+          { label: "Amount", kind: "inline", value: `${amount} (${parsed.amount} minor units)` },
+          { label: "For", kind: "inline", value: parsed.description },
+        ],
+      });
+      return use((p) => p.addCharge(parsed));
+    },
+
+    async removeCharge(input: unknown) {
+      const parsed = parseRemoveChargeInput(input);
+      await requireHostQueue(queue);
+      await ready();
+      await observe(queue, {
+        title: "Take a charge off a subscription's next payment",
+        description: `Took charge \`${parsed.chargeId}\` off the next payment on ${title}. No money moved.`,
+      });
+      return use((p) => p.removeCharge(parsed));
     },
 
     /**
