@@ -10,7 +10,7 @@ import { DetailItem, DetailList } from "@composable-os/ui/components/record";
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { formatDateTime, holdDay } from "#/lib/format";
 import { callOp } from "#/lib/operations";
@@ -157,8 +157,15 @@ function Talk({
   zone: string | undefined;
 }) {
   const [words, setWords] = useState("");
+  const [missed, setMissed] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
   const reply = useOpMutation("warning.reply");
   async function onSend() {
+    if (!words.trim()) {
+      setMissed(true);
+      box.current?.focus();
+      return;
+    }
     try {
       await reply.mutateAsync({ id: warning.id, words: words.trim() });
       setWords("");
@@ -181,16 +188,23 @@ function Talk({
         <FieldLabel htmlFor="warning-reply">{`Write to ${name}`}</FieldLabel>
         <Textarea
           id="warning-reply"
+          ref={box}
+          aria-invalid={missed || undefined}
+          aria-describedby={missed ? "warning-reply-missed" : undefined}
           rows={3}
           maxLength={2000}
           value={words}
-          onChange={(event) => setWords(event.target.value)}
+          onChange={(event) => {
+            setWords(event.target.value);
+            setMissed(false);
+          }}
         />
+        {missed ? <FieldError id="warning-reply-missed">Write something first</FieldError> : null}
       </Field>
       <Button
         className="justify-self-start max-md:h-11"
         variant="outline"
-        disabled={!words.trim() || reply.isPending}
+        disabled={reply.isPending}
         onClick={() => void onSend()}
       >
         Send

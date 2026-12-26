@@ -262,7 +262,7 @@ describe("bookings pack (test host)", () => {
     expect(states?.follows).toEqual({
       relation: "class",
       when: { cancelled: "cancelled_by_us" },
-      from: ["booked", "waiting", "pending", "attended", "no_show", "late_cancelled"],
+      from: ["booked", "waiting", "pending", "attended", "no_show", "late_cancelled", "lost"],
     });
     // A member joins a waitlist (step 5, the host checks the class is full); nothing a customer
     // does creates a booking held while paying (step 8).
@@ -1617,6 +1617,8 @@ describe("bookings pack (test host)", () => {
       "attended",
       "no_show",
       "late_cancelled",
+      // Lost in a suspension (stage 180): the class's cancel gives it back all the same.
+      "lost",
     ]);
     // A late cancel is not final: the class's cancel gives its kept use back.
     expect(states?.moves.find((x) => x.to === "late_cancelled")?.final).toBeUndefined();
