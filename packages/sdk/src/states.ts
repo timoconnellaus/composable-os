@@ -77,8 +77,11 @@ export interface TimedMove {
   /** The state, or states, the record moves from. */
   from: string | readonly string[];
   to: string;
-  /** A datetime field of the record, or `<relation>.<field>` one relation away (`class.endsAt`). */
-  at: string;
+  /**
+   * A datetime field of the record, or `<relation>.<field>` one relation away (`class.endsAt`).
+   * Left out only with `ifFree`: the move is due as soon as there is one.
+   */
+  at?: string;
   /** Minutes after `at` the move is due (0 to 10,080). */
   minutesAfter?: number;
   /**
@@ -91,6 +94,15 @@ export interface TimedMove {
    * whose coach left is never marked attended for a session nobody gave.
    */
   ifSet?: readonly string[];
+  /**
+   * Only while what a relation of the record points at can be had (ADR 2450): somebody asked to be
+   * told when a size is back or a place comes free. `of` names the relation (one record) to an
+   * object of this extension with `stock` or a `capacity`; there is one to be had while its counter
+   * has one left, and always while it is not counted. `in`: and only while that record is in one of
+   * these states of its own. A move with `ifFree` waits as long as it takes: the 14 days the host
+   * looks back do not bind it.
+   */
+  ifFree?: { of: string; in?: readonly string[] };
 }
 
 /**
@@ -311,10 +323,14 @@ export const statesManifestSchema = z.object({
         .object({
           from: z.union([stateValue, z.array(stateValue).min(1).max(20)]),
           to: stateValue,
-          at: fieldPath,
+          at: fieldPath.optional(),
           minutesAfter: z.number().int().min(0).max(10_080).optional(),
           ifAnyIn: z.array(stateValue).min(1).max(20).optional(),
           ifSet: z.array(fieldName).min(1).max(5).optional(),
+          ifFree: z
+            .object({ of: fieldName, in: z.array(stateValue).min(1).max(20).optional() })
+            .strict()
+            .optional(),
         })
         .strict(),
     )
@@ -649,11 +665,16 @@ export function checkObjectStates(
         contract(`${tp}.from`, `${name} needs a host move from "${from}" to "${rule.to}"`);
       }
     }
-    const parts = rule.at.split(".");
-    const at = parts.length <= 2 ? resolveFieldPath(m, object, rule.at) : undefined;
+    const parts = rule.at?.split(".") ?? [];
+    const at = rule.at && parts.length <= 2 ? resolveFieldPath(m, object, rule.at) : undefined;
     const via = parts.length === 2 ? fieldOf(parts[0] as string) : undefined;
     const ownTarget = via?.type === "relation" && !via.many && via.to?.startsWith(`${m.id}.`);
-    if (at?.type !== "datetime" || at.many || (parts.length === 2 && !ownTarget)) {
+    if (rule.at === undefined) {
+      if (!rule.ifFree) contract(`${tp}.at`, "Say when: at is left out only with ifFree");
+      if (rule.minutesAfter !== undefined) {
+        contract(`${tp}.minutesAfter`, "minutesAfter counts from at: name it");
+      }
+    } else if (at?.type !== "datetime" || at.many || (parts.length === 2 && !ownTarget)) {
       contract(
         `${tp}.at`,
         `"${rule.at}" must be a datetime field of ${name}, or <relation>.<field> on another of this extension's objects`,
@@ -661,6 +682,26 @@ export function checkObjectStates(
     }
     for (const f of rule.ifSet ?? []) {
       if (!fieldOf(f)) contract(`${tp}.ifSet`, `"${f}" is not a field of ${name}`);
+    }
+    if (rule.ifFree) {
+      const of = fieldOf(rule.ifFree.of);
+      const thing =
+        of?.type === "relation" && !of.many && of.to?.startsWith(`${m.id}.`)
+          ? m.objects[of.to.slice(m.id.length + 1)]
+          : undefined;
+      if (!thing?.stock && !thing?.capacity) {
+        contract(
+          `${tp}.ifFree.of`,
+          `"${rule.ifFree.of}" must be a relation (one record) to another of this extension's objects with stock or a capacity`,
+        );
+      }
+      const field = thing?.states?.field;
+      const options = field ? (thing?.fields[field]?.options ?? []).map((o) => o.value) : [];
+      for (const state of rule.ifFree.in ?? []) {
+        if (!options.includes(state)) {
+          contract(`${tp}.ifFree.in`, `"${state}" is not a state of what ${rule.ifFree.of} names`);
+        }
+      }
     }
     if (rule.ifAnyIn) {
       if (parts.length !== 2) {

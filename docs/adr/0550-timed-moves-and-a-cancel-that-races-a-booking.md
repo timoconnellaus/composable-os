@@ -86,3 +86,7 @@ counter guard taken out it fails every run).
 - **A tick's cascades share one budget** of records they may move (`FOLLOWERS_MAX`, ADR 0841):
   a move whose followers do not fit what the tick has left stays due, is not counted as failed,
   and moves on a later tick; a move that fails gives its followers back.
+
+## Amended 2026-12-26 (stage 185, ADR 2450)
+- **A move may wait for a thing to have one left** (`ifFree`), with or without a moment, and the
+  look-back does not bind it ([ADR 2450](2450-told-when-there-is-one-to-be-had.md)).
