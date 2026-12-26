@@ -11,6 +11,10 @@
 //   the customer's balance; more; or in another currency, or on a subscription whose terms were
 //   changed at the provider) is an order for what was actually paid, flagged (`period_flag`), and
 //   staff are told once for the subscription.
+// - Joining fees and charges that waited for this payment (stage 160, ADRs 2200 and 2201) are lines
+//   of their own after the plan's: what is left once they are counted is what the plan was paid,
+//   and only that is compared with what was agreed. An order of fees alone (a free start) covers no
+//   period.
 // - The provider's tax is kept only for a subscription opened with tax, and only while it fits
 //   (no more than what was paid), as for a checkout (ADR 0479).
 import { getObject } from "../fields/index.ts";
@@ -21,9 +25,12 @@ import { type HandlerContext, recordHostChange } from "../operation.ts";
 import type { PaymentsEvent, ProviderInvoice } from "../orders/gateway.ts";
 import { hashOrderToken, newOrderToken } from "../orders/guests.ts";
 import { changeOrder, formatMoney, type OrderRow, orderSnapshot } from "../orders/orders.ts";
+import { splitInProportion } from "../orders/tax.ts";
+import { type InvoiceExtras, NO_EXTRAS } from "../owing/owed.ts";
 import { applyTransition } from "../records/lifecycle.ts";
 import { offOf } from "./deals.ts";
 import type { SubscriptionRow } from "./events.ts";
+import { FEE_LINE } from "./fees.ts";
 import { readableInstant } from "./trial.ts";
 
 type SubscriptionEvent = Extract<PaymentsEvent, { kind: "subscription" }>;
@@ -62,6 +69,28 @@ export function periodFlag(
   return null;
 }
 
+/** What of a paid invoice was for the plan, once its fees are counted. */
+export function planPart(
+  invoice: Pick<ProviderInvoice, "amountPaid">,
+  extras: Pick<InvoiceExtras, "total">,
+): number {
+  return Math.max(0, invoice.amountPaid - extras.total);
+}
+
+/** As `periodFlag`, of an invoice with fees: fees alone are as agreed when the plan started free. */
+function paidFlag(
+  sub: Pick<PeriodTerms, "amount" | "currency">,
+  invoice: ProviderInvoice,
+  extras: InvoiceExtras,
+  termsChanged: boolean,
+): PeriodFlag | null {
+  const plan = planPart(invoice, extras);
+  const flag = periodFlag(sub, { amountPaid: plan, currency: invoice.currency }, termsChanged);
+  return flag === "paid_less" && extras.total > 0 && invoice.amountPaid === extras.total
+    ? null
+    : flag;
+}
+
 const FLAG_WORDS: Record<PeriodFlag, string> = {
   paid_less: "less than its price (a coupon or the payer's balance at the provider, say)",
   paid_more: "more than its price",
@@ -83,13 +112,38 @@ export async function recordPaidPeriod(
    * period after a pause, the days before a shared payment day or before the price moves. Recorded for what was paid, with this title and plan, not flagged.
    */
   part: ExpectedPart | null = null,
+  /** What it carries beside the plan: joining fees and waiting charges. */
+  extras: InvoiceExtras = NO_EXTRAS,
 ): Promise<PaidPeriod> {
   const none = (outcome: PaidPeriod["outcome"], orderId: string | null = null): PaidPeriod => ({
     outcome,
     orderId,
     confirmation: null,
   });
-  if (invoice.amountPaid === 0) return none("period_free");
+  const take = (orderId: string | null) => {
+    if (!extras.charges.length) return;
+    ctx.write(
+      ctx.db
+        .updateTable("core_pending_charge")
+        .set({
+          state: "taken",
+          settled_at: ctx.now,
+          invoice_ref: invoice.ref,
+          order_id: orderId,
+        })
+        .where(
+          "id",
+          "in",
+          extras.charges.map((c) => c.id),
+        )
+        .where("state", "=", "waiting"),
+    );
+  };
+  if (invoice.amountPaid === 0) {
+    // Settled from the payer's balance at the provider: nothing is waiting any more.
+    if (invoice.status === "paid") take(null);
+    return none("period_free");
+  }
   const seen = await ctx.db
     .selectFrom("core_order")
     .select("id")
@@ -100,13 +154,46 @@ export async function recordPaidPeriod(
 
   const amount = invoice.amountPaid;
   const currency = invoice.currency;
-  const flag = part ? null : periodFlag(sub, invoice, termsChanged);
+  const plan = planPart(invoice, extras);
+  const flag = part ? null : paidFlag(sub, invoice, extras, termsChanged);
   // Only a taxed subscription's figure is kept, as the provider said it, and only while it fits.
   const tax = sub.tax_code && invoice.tax && invoice.tax.amount <= amount ? invoice.tax : null;
   // The usual price and the one offer that came off it, by name (stage 170).
-  const off = part || flag ? null : await offOf(ctx.db, sub, amount);
+  const off = part || flag || plan <= 0 ? null : await offOf(ctx.db, sub, plan);
   const id = newId("order");
   const lineId = newId("orderLine");
+  // What the plan was paid, then each fee. Paid less than the fees alone: each its share of it.
+  const extraAmounts =
+    plan > 0 || amount === extras.total
+      ? extras.lines.map((line) => line.amount)
+      : splitInProportion(
+          amount,
+          extras.lines.map((line) => line.amount),
+        );
+  const lines = [
+    ...(plan > 0
+      ? [
+          {
+            object_type: sub.plan_object,
+            record_id: part?.planId ?? sub.plan_id,
+            title: part?.title ?? sub.plan_title,
+            amount: plan,
+          },
+        ]
+      : []),
+    ...extras.lines.map((line, i) => ({
+      object_type: FEE_LINE,
+      record_id: line.recordId,
+      title: line.title,
+      amount: extraAmounts[i] ?? 0,
+    })),
+  ].filter((line) => line.amount > 0);
+  const lineTax = tax
+    ? splitInProportion(
+        tax.amount,
+        lines.map((line) => line.amount),
+      )
+    : [];
   const pending: OrderRow = {
     id,
     person_id: sub.payer_person_id,
@@ -131,9 +218,9 @@ export async function recordPaidPeriod(
     tax_refunded: 0,
     tax_country: null,
     subscription_id: sub.id,
-    period_start: invoice.periodStart,
+    period_start: plan > 0 ? invoice.periodStart : null,
     // Days charged by the day end when they do, not when a whole period would.
-    period_end: part?.until ?? invoice.periodEnd,
+    period_end: plan > 0 ? (part?.until ?? invoice.periodEnd) : null,
     invoice_ref: invoice.ref,
     period_flag: flag,
     paid_at: null,
@@ -148,25 +235,30 @@ export async function recordPaidPeriod(
     channel: null,
     invoice_id: null,
     credited: 0,
+    for_person_id: sub.holder_person_id === sub.payer_person_id ? null : sub.holder_person_id,
   };
   const order = getObject("order") ?? orderObject;
   // Created as the host, then paid as the host: two history rows, one batch.
   const started = await applyTransition(ctx, order, id, null, { state: "pending" }, { by: "host" });
   ctx.write(
     ctx.db.insertInto("core_order").values(pending),
-    ctx.db.insertInto("core_order_line").values({
-      id: lineId,
-      order_id: id,
-      position: 0,
-      object_type: sub.plan_object,
-      record_id: part?.planId ?? sub.plan_id,
-      title: part?.title ?? sub.plan_title,
-      quantity: 1,
-      unit_price: amount + (off?.amount ?? 0),
-      line_total: amount + (off?.amount ?? 0),
-      line_discount: off?.amount ?? 0,
-      created_at: ctx.now,
-      ...(tax ? { tax_amount: tax.amount, tax_code: sub.tax_code } : {}),
+    ...lines.map((line, position) => {
+      // The plan's line shows its usual price and the offer that came off it.
+      const taken = off && position === 0 ? off.amount : 0;
+      return ctx.db.insertInto("core_order_line").values({
+        id: position === 0 ? lineId : newId("orderLine"),
+        order_id: id,
+        position,
+        object_type: line.object_type,
+        record_id: line.record_id,
+        title: line.title,
+        quantity: 1,
+        unit_price: line.amount + taken,
+        line_total: line.amount + taken,
+        line_discount: taken,
+        created_at: ctx.now,
+        ...(tax ? { tax_amount: lineTax[position] ?? 0, tax_code: sub.tax_code } : {}),
+      });
     }),
     ...started.history,
     ...(off
@@ -198,8 +290,9 @@ export async function recordPaidPeriod(
     }),
   );
   recordHostChange(ctx, { object: "order", id, action: "create", after: orderSnapshot(pending) });
+  take(id);
   if (flag) {
-    const plan = await notifyStatements(
+    const notice = await notifyStatements(
       ctx.db,
       {
         to: [{ role: "admin" }],
@@ -217,7 +310,7 @@ export async function recordPaidPeriod(
       },
       ctx.now,
     );
-    ctx.write(...plan.statements);
+    ctx.write(...notice.statements);
   }
   // The confirmation email's own way back to this one order (ADR 0428), as for any paid order.
   const token = sub.email ? newOrderToken() : null;

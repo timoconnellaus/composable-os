@@ -8,7 +8,7 @@ import {
   random,
 } from "@composable-os/demo-data";
 import { agedSteps } from "./ages.ts";
-import { attendanceSteps, waitlistSteps } from "./attendance.ts";
+import { attendanceSteps, waitlistSteps, weeklySteps } from "./attendance.ts";
 import {
   appointmentSteps,
   duplicateSteps,
@@ -21,23 +21,31 @@ import {
   waitingSteps,
   websiteSteps,
 } from "./business.ts";
+import { communitySteps } from "./community.ts";
 import { doorSteps } from "./door.ts";
 import { familySteps } from "./family.ts";
+import { levelSteps } from "./levels.ts";
 import { holdSteps, memberSteps, members } from "./members.ts";
 import { offerSteps } from "./offers.ts";
 import { paymentSteps } from "./payments.ts";
-import { plannedClasses, timetableSteps } from "./timetable.ts";
+import { roomSteps } from "./rooms.ts";
+import { calledOff, plannedClasses, thisWeekSteps, timetableSteps } from "./timetable.ts";
 import { courseSteps, trainingSteps } from "./training.ts";
 
 function steps(o: DemoOptions): DemoStep[] {
   const r = random(o.seed);
   const people = members(r);
-  const classes = plannedClasses(o, 21);
+  const planned = plannedClasses(o, 21);
+  // Nobody is booked on the class that was called off, so nobody is emailed about it.
+  const off = calledOff(planned);
+  const classes = planned.filter((c) => c !== off);
   return [
     ...timetableSteps(o),
     ...memberSteps(o, r, people),
+    ...thisWeekSteps(planned),
     ...attendanceSteps(r, people, classes),
     ...waitlistSteps(people, classes),
+    ...weeklySteps(people, classes),
     ...holdSteps(o, people),
     ...doorSteps(o, people),
     ...agedSteps(o),
@@ -48,10 +56,13 @@ function steps(o: DemoOptions): DemoStep[] {
     ...teamSteps(o, r),
     ...equipmentSteps(o),
     ...websiteSteps(o),
+    ...communitySteps(o),
     ...formAnswerSteps(o, r, people),
     ...todaySteps(o, r, people),
     ...appointmentSteps(o, r, people),
     ...familySteps(o, classes),
+    ...roomSteps(o, random(o.seed + 2), people),
+    ...levelSteps(o),
     ...duplicateSteps(o),
     ...waitingSteps(),
     ...paymentSteps(random(o.seed + 1), people),
@@ -64,10 +75,15 @@ export const gym: DemoDataset = {
   label: "Demo gym",
   summary:
     "About 180 members with memberships and passes, a weekly timetable with eight weeks of " +
-    "classes and attendance and two weeks booked ahead, a parent with two children, programs, courses, an event, a shop, " +
-    "the team's roster, equipment, procedures, a form and tasks, and offers with a price for students; and memberships, orders and " +
+    "classes and attendance and two weeks booked ahead, a parent with two children, children " +
+    "working through their belts, programs, courses, an event, a shop, " +
+    "the team's roster, equipment, procedures, a form and tasks, and offers with a price for " +
+    "students; and memberships, orders and " +
     "tickets paid through a pretend payment provider when no real one is connected.",
-  gaps: ["The Inbox is empty: it fills from email the business receives."],
+  gaps: [
+    "The Inbox is empty: it fills from email the business receives.",
+    "Community shows the gym's own posts: members' posts are off until you turn them on, and only a member can write one.",
+  ],
   paidGap:
     "Members → Memberships, Events → Tickets, Shop → To send, and Payments → Orders and Recurring payments are empty: this business has a real payment provider connected, and the demo pays for nothing for real. Members hold class packs given at the desk instead, and pay for other classes at the desk.",
   release: {
@@ -86,6 +102,8 @@ export const gym: DemoDataset = {
       { field: "state", from: ["booked"], to: "cancel" },
       { field: "state", from: ["waiting"], to: "left" },
     ],
+    // Stopped first, so that nothing more is booked while the demo is cleared.
+    "bookings.repeat": [{ field: "state", from: ["active", "asking"], to: "ended" }],
     "bookings.appointment": [{ field: "state", from: ["booked"], to: "cancel" }],
     "memberships.pass": [
       {

@@ -51,6 +51,22 @@ export function paymentSteps(r: Random, list: Member[]): DemoStep[] {
       tolerate: ["refused"],
     });
   }
+  // Leo's plan (stage 163): his mother pays for it from her account, and he holds it.
+  steps.push({
+    key: "subscription:leo",
+    op: "subscription.start",
+    input: {
+      plan: { object: "memberships.plan", id: ref("plan:kids") },
+      priceId: ref("price:kids"),
+      returnUrl: DEMO_RETURN,
+      email: "priya.nair@example.com",
+      holderPersonId: ref("family:leo"),
+    },
+    makes: { object: "subscription", idField: "subscriptionId" },
+    paid: true,
+    pay: true,
+    tolerate: ["refused"],
+  });
   // Shop orders to collect at the desk: some waiting to be packed.
   const buyers = list.filter((m) => m.habit === "regular").slice(30, 40);
   const goods = [
@@ -124,6 +140,18 @@ export function paymentSteps(r: Random, list: Member[]): DemoStep[] {
       key: `credit:${m.n}`,
       op: "credit.give",
       input: { personId: ref(m.key), ...credit },
+      paid: true,
+      tolerate: ["refused"],
+    });
+  }
+  // An amount waiting for one member's next payment (stage 160): seen on their page, and in their
+  // account before it is taken.
+  const late = list.find((m) => m.holding?.kind === "membership" && m.holding.status === "active");
+  if (late) {
+    steps.push({
+      key: `charge:${late.n}`,
+      op: "charge.add",
+      input: { personId: ref(late.key), title: "Late cancel (Spin)", amount: 1000 },
       paid: true,
       tolerate: ["refused"],
     });

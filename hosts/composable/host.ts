@@ -33,6 +33,7 @@ export const host = defineHost({
   // these, the non-optional ones installed (Deals, Leads, Ticketing) and the rest offered.
   packs: [
     "bookings",
+    "community",
     "content",
     "courses",
     "dailychecks",
@@ -43,6 +44,7 @@ export const host = defineHost({
     "invoicing",
     "jobs",
     "knowledge",
+    "levels",
     "leads",
     "lifecycle",
     "memberships",

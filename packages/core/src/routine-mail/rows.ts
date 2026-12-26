@@ -172,7 +172,7 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
     } else if ("each" in slot) {
       fill.values[name] = await eachSlot(db, records, p.extensionId, name, slot, p.record, fill);
     } else if ("business" in slot) {
-      // The business's name (ADR 0724): the one a human admin gave in Settings → Routine email
+      // The business's name (ADR 0724): the one a human admin gave in Settings → Messages
       // (routineMail.settings.update, human only), never the general settings others may change.
       const business = settings.senderName?.trim() || null;
       fill.values[name] = business;
@@ -180,13 +180,24 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
       if (!business) {
         fill.problems.push({
           slot: name,
-          why: "the business's name is not set (Settings → Routine email)",
+          why: "the business's name is not set (Settings → Messages)",
         });
       } else if (why) fill.problems.push({ slot: name, why: `${name} holds ${why}` });
     }
   }
   const zoneFor = async (slot: RoutineSlotManifest) =>
     "at" in slot && slot.zone ? zoneOf(await walk(records, object, record, slot.zone)) : null;
+  // A kind's slots are for all its messages: a choice this one's words never use is not asked for
+  // ("a place is free" has no reason, "we could not move you in" has one).
+  const said = new Set(
+    [message, message.guardian].flatMap((m) =>
+      m
+        ? [m.subject, m.text, m.textMessage, m.push?.title, m.push?.body].flatMap((words) =>
+            words ? [...parseTemplate(words).slots] : [],
+          )
+        : [],
+    ),
+  );
   const packValues = async (guardian: boolean) => {
     const out: Record<string, string | null> = {};
     for (const [name, slot] of Object.entries(spec.slots)) {
@@ -198,6 +209,7 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
         "business" in slot
       )
         continue;
+      if ("choice" in slot && p.values?.[name] === undefined && !said.has(name)) continue;
       records.context = name;
       out[name] = packValue(name, slot, p.values?.[name], await zoneFor(slot), guardian);
     }
@@ -526,8 +538,8 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
   // or for follow-ups on email. Only on the business's site; without one it has no link.
   const stopScope = stopScopeOf(p.kindId, spec);
 
-  const rows: Insertable<CoreDatabase["core_routine_mail"]>[] = [];
-  const keys: string[] = [];
+  let rows: Insertable<CoreDatabase["core_routine_mail"]>[] = [];
+  let keys: string[] = [];
   const common = (recipient: Recipient) => ({
     kind: p.kindId,
     message: p.messageName,
@@ -656,7 +668,7 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
             ? reasons.join("; ").slice(0, 1000)
             : null,
       // An address the host cannot send to is kept, failed with the reason, in the log staff
-      // read (Settings → Routine email), never dropped in silence (the fourth review).
+      // read (Settings → Messages), never dropped in silence (the fourth review).
       // One the person stopped (or whose address is suppressed) is `stopped`: kept in the log,
       // never sent and never held (ADR 0675).
       status: !on
@@ -711,7 +723,9 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
       const version: Version | undefined = guardian ? message.guardian : message;
       if (!version) continue;
       const values = guardian ? guardianValues : selfValues;
-      let pushReached = false;
+      // The push a text of the same message waits for ("text only without the app").
+      let pushKey: string | null = null;
+      const urgent = message.urgent === true || spec.urgent === true;
       for (const channel of ["push", "text"] as const) {
         if (!switches[channel]) continue;
         // A guardian is texted or pushed only in words declared for a guardian.
@@ -731,9 +745,9 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
         let tooLong: string | null = null;
         // Not set up: no zone for quiet hours, or (a text) no name to begin with.
         const unset = !zone
-          ? "set the time zone quiet hours are read in (Settings → Routine email)"
+          ? "set the time zone quiet hours are read in (Settings → Messages)"
           : channel === "text" && !sender
-            ? "set the name texts begin with (Settings → Routine email)"
+            ? "set the name texts begin with (Settings → Messages)"
             : null;
         if (channel === "push") {
           subject = renderTemplate(parseTemplate(words[0] as string), values);
@@ -756,27 +770,20 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
         }
         // The one question (ADR 0675): their choices for the kind and its purpose on this
         // channel, the suppression list, whether they can be reached, its moment, quiet hours.
-        const decision: ContactDecision =
-          channel === "text" && pushReached && settings.textOnlyWithoutApp
-            ? {
-                send: false,
-                reason: "no_device",
-                detail: "reached by push (text only without the app)",
-              }
-            : await contactDecision(
-                db,
-                {
-                  person: personId,
-                  channel,
-                  purpose,
-                  kind: p.kindId,
-                  essential,
-                  moment: untilAt,
-                  urgent: spec.urgent === true,
-                  at: now,
-                },
-                { choices, settings, reach: p.reach },
-              );
+        const decision: ContactDecision = await contactDecision(
+          db,
+          {
+            person: personId,
+            channel,
+            purpose,
+            kind: p.kindId,
+            essential,
+            moment: untilAt,
+            urgent,
+            at: now,
+          },
+          { choices, settings, reach: p.reach },
+        );
         const reached: Reached = decision.send
           ? { to: decision.to, key: decision.key }
           : { reason: decision.detail };
@@ -804,9 +811,25 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
           // PR #339). A person's decision is the text and push steps' review.
           status = reasons.length ? "held" : waitUntil ? "waiting" : "ready";
         }
-        if (channel === "push" && (status === "ready" || status === "waiting")) pushReached = true;
-        const live = status === "ready" || status === "waiting" || status === "held";
         const key = `${p.keyPrefix}:${p.kindId}:${p.messageName}:${p.record}:${channel}:${personId}`;
+        if (channel === "push" && (status === "ready" || status === "waiting")) pushKey = key;
+        // A text that could go waits to hear whether the push was taken (ADR 2081): decided then
+        // (`releaseTextsAfterPush`), its quiet hours too.
+        let afterPush: string | null = null;
+        if (
+          channel === "text" &&
+          pushKey &&
+          settings.textOnlyWithoutApp &&
+          (status === "ready" || status === "waiting" || status === "held")
+        ) {
+          afterPush = pushKey;
+          status = "waiting";
+          waitUntil = null;
+        }
+        // A push nobody stands behind the words of is not sent, so they are not kept: the email
+        // waits for a person (pushes.ts).
+        const live =
+          status === "ready" || status === "waiting" || (status === "held" && channel === "text");
         keys.push(key);
         rows.push({
           ...common(recipient),
@@ -829,12 +852,39 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
           segments,
           wait_until: waitUntil,
           until_at: untilAt === null ? null : new Date(untilAt).toISOString(),
+          // The push row's key until the rows are written, then its id (below).
+          after_push_id: afterPush,
         });
       }
     }
   }
 
+  // Email switched off for this kind (ADR 2082): only for whoever its push or text is on its way
+  // to. One they turned off, one that failed and one held for a person all leave them the email.
+  if (phoneOn && !switches.email) {
+    const told = new Set(
+      rows.flatMap((r) =>
+        r.channel !== "email" && r.routine && (r.status === "ready" || r.status === "waiting")
+          ? [r.recipient_person_id]
+          : [],
+      ),
+    );
+    rows = rows.filter(
+      (r) => r.channel !== "email" || !r.recipient_person_id || !told.has(r.recipient_person_id),
+    );
+    keys = rows.map((r) => r.idempotency_key);
+  }
+
   for (const row of rows) {
+    if (row.after_push_id) {
+      // The row as it is stored: a retry finds the first try's push, not the one made here.
+      const push = await db
+        .selectFrom("core_routine_mail")
+        .select("id")
+        .where("idempotency_key", "=", row.after_push_id)
+        .executeTakeFirst();
+      row.after_push_id = push?.id ?? "";
+    }
     await db
       .insertInto("core_routine_mail")
       .values(row)

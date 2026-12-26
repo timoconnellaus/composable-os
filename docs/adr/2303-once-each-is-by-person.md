@@ -27,4 +27,6 @@ An intro is once each. A past member with a second email address could take it a
 
 - Two people who share a mobile, are not linked and have no dates of birth on file count as one. Staff
   can let the second one past.
+- A child who turned 18 is still not their parent: point 3 reads every link there was. Who counts as a
+  child for a family price reads only the links that are open (ADR 2230).
 - "Once every 12 months" is not built: once each is for good.

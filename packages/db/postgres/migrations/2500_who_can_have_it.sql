@@ -40,8 +40,6 @@ CREATE TABLE core_person_proof (
   person_id text COLLATE "C" NOT NULL REFERENCES core_person (id) ON DELETE CASCADE,
   kind_id text COLLATE "C" NOT NULL REFERENCES core_proof_kind (id),
   state text COLLATE "C" NOT NULL CHECK (state IN ('waiting', 'approved', 'refused', 'ended')),
-  -- The picture of the card, while someone still has to look at it. Deleted with the decision.
-  file_id text COLLATE "C",
   sent_by text COLLATE "C" NOT NULL CHECK (sent_by IN ('person', 'guardian', 'staff')),
   sent_at timestamptz NOT NULL,
   -- The last day it counts, in the business's calendar.
@@ -180,6 +178,9 @@ CREATE FUNCTION core_folded_email(email text) RETURNS text LANGUAGE sql IMMUTABL
     ELSE email END
 $$;
 
+-- A parent and child, or two children of one parent: people who may share a mobile and are not one
+-- person. A child who turned 18 is asked about here too, link kept or not (core_person_link_open is
+-- for what a link opens): a birthday does not make them their parent.
 CREATE FUNCTION core_one_family(a text, b text) RETURNS boolean LANGUAGE sql STABLE AS $$
   SELECT EXISTS (
     SELECT 1 FROM core_person_link l WHERE l.ended_at IS NULL

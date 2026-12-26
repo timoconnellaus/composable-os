@@ -19,11 +19,12 @@ import { context, createUser, db, unique } from "./helpers.ts";
 import { type Buyer, CURRENCY, createBuyer, outside, refusal, run } from "./order-fixtures.ts";
 import { paymentsDouble } from "./payments-double.ts";
 import { planPricesFixture } from "./plan-prices-fixture.ts";
-import { plusDays, Schedule } from "./plan-schedule.ts";
+import { plusDays, type ScheduleEnv, schedules } from "./plan-schedule.ts";
 
 const GYM = extId("whocan");
 const PLAN = `${GYM}.plan`;
 const PRICE = `${GYM}.price`;
+const FEE = `${GYM}.fee`;
 const PASS_TYPE = `${GYM}.passtype`;
 const PASS = `${GYM}.pass`;
 const OFFER = `${GYM}.offer`;
@@ -38,19 +39,23 @@ let student: string;
 
 let now = START;
 const clock = () => new Date(now);
-const time = {
+const env: ScheduleEnv = {
   get now() {
     return now;
   },
-  set now(at: string) {
+  set now(at) {
     now = at;
   },
-  minute: () => runPlanPriceSweep(db, { integrations: runtime, events, clock }),
+  payments,
+  events: () => events,
 };
+const Schedule = schedules(env);
+type Schedule = InstanceType<typeof Schedule>;
+const minute = () => runPlanPriceSweep(db, { integrations: runtime, events, clock });
 /** The host's minute steps of a few minutes, one after another. */
 const minutes = async (schedule?: Schedule) => {
   for (let n = 0; n < 3; n += 1) {
-    await time.minute();
+    await minute();
     await schedule?.asked();
     now = plusDays(now, 1 / 1440);
   }
@@ -106,7 +111,7 @@ const start = (
   );
 async function join(buyer: Buyer, planId: string, priceId: string, more = {}) {
   const started = await start(as(buyer), planId, priceId, more);
-  return { started, schedule: await new Schedule(started.subscriptionId, payments, time).paid() };
+  return { started, schedule: await new Schedule(started.subscriptionId).paid() };
 }
 
 interface Quote {
@@ -165,7 +170,7 @@ async function buyFor(parent: Buyer, kid: Buyer, planId: string, priceId: string
     email: parent.email,
     holderPersonId: idOf(kid),
   });
-  return { started, schedule: await new Schedule(started.subscriptionId, payments, time).paid() };
+  return { started, schedule: await new Schedule(started.subscriptionId).paid() };
 }
 
 const WHO = "who_can";
@@ -188,7 +193,7 @@ const passesOf = (buyer: Buyer) =>
 
 beforeAll(async () => {
   admin = await createUser("admin");
-  const m: ExtensionManifest = planPricesFixture(GYM, { who: true });
+  const m: ExtensionManifest = planPricesFixture(GYM, { who: true, fees: true });
   expect(validateManifest(m).issues).toEqual([]);
   await reconcile(m);
   const at = new Date().toISOString();
@@ -418,7 +423,7 @@ describe("a price that needs proof (criterion 2)", () => {
     await schedule.renew();
     now = plusDays(now, 1);
     // Two looks at once write it once: the one from an older read is refused whole.
-    await Promise.allSettled([time.minute(), time.minute()]);
+    await Promise.allSettled([minute(), minute()]);
     await minutes(schedule);
     expect(await mailOf(idOf(ana), "price_changing")).toHaveLength(1);
     now = "2027-02-28T00:00:00.000Z";
@@ -559,6 +564,28 @@ describe("an offer on a plan (criteria 3 and 5)", () => {
     expect(await paid(started.subscriptionId)).toEqual([6000]);
   });
 
+  it("takes nothing off a joining fee, by itself or by a code", async () => {
+    const { id, price: usual } = await plan("Unlimited", 50);
+    await create(FEE, { name: "Joining fee", plan: id, amount: 75, position: 0 });
+    await offer("Half", { kind: "percent", percent: 50, payments: 2, plans: [id] });
+    const code = unique("ALL")
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "");
+    // Off anything in the shop, a joining fee aside.
+    await offer("Shop", { kind: "percent", percent: 90, automatic: false, code });
+    const shown = await run<Quote & { fees: { amount: number }[] }>(
+      "subscription.quote",
+      { plan: { object: PLAN, id }, priceId: usual, code },
+      as(ana),
+    );
+    expect(shown.fees).toMatchObject([{ amount: 7500 }]);
+    expect(shown.today).toBe(2500 + 7500);
+    const { started, schedule } = await join(ana, id, usual);
+    expect(started.today).toBe(10_000);
+    await schedule.run(2);
+    expect(await paid(started.subscriptionId)).toEqual([10_000, 2500, 5000]);
+  });
+
   it("takes a code once each, and a wrong one is refused with one answer", async () => {
     const { id, price: usual } = await plan("Strength", 40);
     const code = unique("FRIEND")
@@ -611,7 +638,7 @@ describe("an offer on a plan (criteria 3 and 5)", () => {
     expect(shown).toMatchObject({ today: 9000, offer: { gift: "One to one" } });
     const started = await start(as(ana), id, usual);
     expect(await passesOf(ana)).toHaveLength(0);
-    await new Schedule(started.subscriptionId, payments, time).paid();
+    await new Schedule(started.subscriptionId).paid();
     expect(await passesOf(ana)).toMatchObject([{ title: "One to one", uses: 1 }]);
     expect(await paid(started.subscriptionId)).toEqual([9000]);
   });
@@ -740,6 +767,42 @@ describe("a family (criterion 4)", () => {
     await minutes(second.schedule);
     await second.schedule.renew();
     expect(await paid(second.started.subscriptionId)).toEqual([2800, 2800, 4000]);
+  });
+
+  it("asks the child, not the parent who buys, who a price is for", async () => {
+    const { id, price: usual } = await plan("Kids", 40);
+    const cheap = await price(id, 30, { whoCan: ["proof"], whoProofs: [student], after: usual });
+    const parent = await createBuyer(admin, unique("priya"));
+    const leo = await child(parent, "leo", "2017-06-01");
+    const forLeo = { holderPersonId: idOf(leo) };
+    await run("proof.give", { personId: idOf(parent), kindId: student }, staff());
+    expect(await refusal(start(as(parent), id, cheap, forLeo))).toMatchObject({
+      details: { rule: WHO, personId: idOf(leo), needs: "proof" },
+    });
+    await run("proof.give", { personId: idOf(leo), kindId: student }, staff());
+    expect(await quote(parent, id, cheap, { personId: idOf(leo) })).toMatchObject({ today: 3000 });
+    expect(await start(as(parent), id, cheap, forLeo)).toMatchObject({ today: 3000 });
+  });
+
+  it("stops counting a child at 18, unless they agreed to stay linked", async () => {
+    const { id, price: usual } = await plan("Kids", 40);
+    await offer("Family", { kind: "percent", second: 30, third: 50, later: 50, plans: [id] });
+    const parent = await createBuyer(admin, unique("priya"));
+    // Leo turns 18 on 10 February, nine days after he joins.
+    const leo = await child(parent, "leo", "2009-02-10");
+    const ava = await child(parent, "ava", "2017-09-01");
+    await buyFor(parent, leo, id, usual);
+    const today = async () =>
+      (await quote(parent, id, usual, { personId: idOf(ava) })).payments[0]?.amount;
+    expect(await today()).toBe(2800);
+    now = "2027-02-12T00:00:00.000Z";
+    expect(await today()).toBe(4000);
+    await rawSql.run(
+      "UPDATE core_person_link SET kept_at = ? WHERE dependant_id = ?",
+      now,
+      idOf(leo),
+    );
+    expect(await today()).toBe(2800);
   });
 
   it("says so first when the third child becomes the second", async () => {

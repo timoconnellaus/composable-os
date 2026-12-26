@@ -85,6 +85,12 @@ const WHY = {
    * a yes or no and never the order.
    */
   owing: "on hold: whether a Person the host was given owes money past its date",
+  /**
+   * Parents and children (ADRs 2230 to 2234): the names, date of birth and address of a child a
+   * parent added or a live link covers, read after the operation checked that link (or staff's
+   * permission), and the host's own birthday jobs. A parent is never shown a match.
+   */
+  family: "parents and children: a Person reached through a checked family link or a host job",
   /** Scheduled and background work for the whole org, with no caller (ADR 0244: org-wide). */
   org: "org-wide: a job or check with no caller",
   /** A staff write reading what it is about to change: uniqueness, snapshots, merge, import, erase. */
@@ -392,9 +398,6 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "stored-value/pay.ts": [1, WHY.host],
   "stored-value/people.ts": [1, WHY.write],
   "outside/match.ts": [1, WHY.outside],
-  // Programs' coach role (ADR 0889): the People an account looks after (its team's live records)
-  // and whether a record is one of theirs; it only narrows what a staff read reaches.
-  "pack-role-looks-after.ts": [4, WHY.role],
   "pack-role-mine.ts": [8, WHY.role],
   // ADR 1001: which records a pack role making or changing them itself may change (its own and
   // those of the People it looks after), and `access.mine` asking it for a screen.
@@ -405,6 +408,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Which lines of an order are plans paid once, upfront (stage 151, ADR 2113).
   "orders/upfront.ts": [1, WHY.host],
   "people-codes/identify.ts": [3, WHY.codes],
+  // Members' photos (stage 150, ADR 2100): the daily purge's check that the record a file is on
+  // has been in the Trash for a day, or is gone. No caller.
+  "photos/store.ts": [1, WHY.host],
   // What holds a record out of the Trash (ADR 1340): the documents and published versions that
   // name it, whoever the caller is (what they cannot see still holds it); ids and where, and a
   // title only through the seam. And a replacement followed from a deleted record.
@@ -493,7 +499,18 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // live Person, and the staff report's names (subscriptions:manage); the customer's own offers
   // read only rows of their own account and Person.
   "subscriptions/offers.ts": [3, WHY.write],
-  "person-stops/computed.ts": [1, WHY.owing],
+  "family/requests.ts": [5, WHY.family],
+  "family/signing.ts": [2, WHY.family],
+  "family/too-old.ts": [1, WHY.family],
+  "family/turning.ts": [3, WHY.family],
+  "operations/family.ts": [4, WHY.family],
+  // What is owed (stage 160, ADR 2203): the orders owed by the People the host was given, or by
+  // everybody for the staff list, whose operation asks for `subscriptions:manage`.
+  "owing/owed.ts": [3, WHY.owing],
+  // The hourly notice to admins about money owed too long.
+  "owing/sweep.ts": [1, WHY.org],
+  // The joining fees of the plan being bought (stage 160, ADR 2200): the host prices the start.
+  "subscriptions/fees.ts": [2, WHY.host],
   "sync/ingest.ts": [8, WHY.org],
 };
 

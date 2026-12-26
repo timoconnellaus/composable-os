@@ -5,7 +5,7 @@
 // is charged again.
 //
 //   paid                  the order's period is that time (finance earns it over the period), and
-//                         the granted record is made by the host, active, for the order's Person,
+//                         the granted record is made by the host, active, for whoever the order is for,
 //                         with `core_order_grant.ends_at` saying when it stops
 //   its length is over    the plan price sweep moves the record to the plan's ended state. The record's
 //                         own `until` already stopped it being spent at that moment
@@ -91,7 +91,7 @@ export function grantedObjects(): string[] {
 export async function grantUpfront(
   ctx: HandlerContext,
   orderId: string,
-  personId: string | null,
+  who: { payer: string | null; holder: string | null },
 ): Promise<void> {
   for (const line of await upfrontLines(ctx.db, orderId)) {
     const plan = getObject(line.object_type);
@@ -105,8 +105,9 @@ export async function grantUpfront(
     const from = (source: string): unknown => {
       if (source === "item") return line.record_id;
       if (source.startsWith("item.")) return grantFieldValue(plan, planRow, source.slice(5));
-      // Whoever the order is for holds it and paid for it. There is no subscription.
-      if (source === "subscription.holder" || source === "subscription.payer") return personId;
+      // There is no subscription: the order says who paid and who it is for.
+      if (source === "subscription.holder") return who.holder;
+      if (source === "subscription.payer") return who.payer;
       return null;
     };
     const values: Record<string, unknown> = {

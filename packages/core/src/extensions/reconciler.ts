@@ -86,6 +86,7 @@ import {
   loadSchemaState,
   type ObjectState,
   type SchemaState,
+  teamDefinition,
 } from "./schema.ts";
 import { seedStatements } from "./seed.ts";
 
@@ -229,6 +230,7 @@ export function planFromState(
       ...(object.claims ? { claims: object.claims } : {}),
       ...(object.unique?.length ? { unique: object.unique } : {}),
       ...(object.limits ? { limits: object.limits } : {}),
+      ...(object.repeats ? { repeats: object.repeats } : {}),
       ...(object.recurring ? { recurring: object.recurring } : {}),
       ...(object.staffed ? { staffed: object.staffed } : {}),
       ...(object.workedOn ? { workedOn: object.workedOn } : {}),
@@ -239,10 +241,13 @@ export function planFromState(
       ...(object.located ? { located: object.located } : {}),
       ...(object.agree?.length ? { agree: object.agree } : {}),
       ...(object.calendarEntry ? { calendarEntry: object.calendarEntry } : {}),
+      ...(object.circle ? { circle: object.circle } : {}),
+      ...(object.gives ? { gives: object.gives } : {}),
       ...(object.intake ? { intake: object.intake } : {}),
       ...(object.checklists ? { checklists: object.checklists } : {}),
       ...(object.owner ? { owner: object.owner } : {}),
       ...(object.customer ? { customer: object.customer } : {}),
+      ...teamDefinition(object),
       ...(object.public ? { public: object.public } : {}),
       ...(object.signedIn ? { signedIn: object.signedIn } : {}),
       ...(object.customerVia ? { customerVia: object.customerVia } : {}),
@@ -285,6 +290,8 @@ export function planFromState(
           "core_restricted_value",
           // And a record's files (ADR 0834, amended 2026-12-16; its trigger lets this through).
           "core_record_file",
+          // And what members added to it (ADR 2100).
+          "core_member_file",
         ]) {
           dataStatements.push(
             CompiledQuery.raw(`UPDATE ${table} SET object_type = ? WHERE object_type = ?`, [
@@ -463,12 +470,14 @@ export function planFromState(
           changes.push({ kind: "rename_field", object: target, field: name, from: old.name });
           // A file field's files follow its name (ADR 0834, amended 2026-12-16).
           if (old.type === "file") {
-            dataStatements.push(
-              CompiledQuery.raw(
-                "UPDATE core_record_file SET field = ? WHERE object_type = ? AND field = ?",
-                [name, target, old.name],
-              ),
-            );
+            for (const table of ["core_record_file", "core_member_file"]) {
+              dataStatements.push(
+                CompiledQuery.raw(
+                  `UPDATE ${table} SET field = ? WHERE object_type = ? AND field = ?`,
+                  [name, target, old.name],
+                ),
+              );
+            }
           }
           old.localName = local;
           old.name = name;
@@ -1071,19 +1080,19 @@ export async function planDropHidden(
   ]);
   // A dropped object's or file field's files (ADR 0834, amended 2026-12-16): the rows here, their
   // R2 objects by trigger.
-  const fileDrops = [
+  const fileDrops = ["core_record_file", "core_member_file"].flatMap((table) => [
     ...droppedObjects.map((o) =>
-      CompiledQuery.raw("DELETE FROM core_record_file WHERE object_type = ?", [o.name]),
+      CompiledQuery.raw(`DELETE FROM ${table} WHERE object_type = ?`, [o.name]),
     ),
     ...droppedFields
       .filter((f) => !droppedTables.has(f.tableName) && f.type === "file")
       .map((f) =>
-        CompiledQuery.raw("DELETE FROM core_record_file WHERE object_type = ? AND field = ?", [
+        CompiledQuery.raw(`DELETE FROM ${table} WHERE object_type = ? AND field = ?`, [
           f.object,
           f.name,
         ]),
       ),
-  ];
+  ]);
   // A dropped object's or restricted field's values in the restricted store (ADR 0811).
   const restrictedDrops = [
     ...droppedObjects.map((o) =>

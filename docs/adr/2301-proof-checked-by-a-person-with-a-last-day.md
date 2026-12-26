@@ -20,11 +20,13 @@ ran out.
 5. **They are told four weeks before the last day** with what their price becomes, and again when the
    price changes (ADR 2302). A child's parents are told.
 6. **Ending one early** (they left the company) has the same effect as its day passing.
-7. A picture of a card is private and deleted with the decision (the column is there; see
-   Consequences).
+7. **A picture of a card is private and deleted with the answer.** It is a private file of the person's
+   (ADR 2100), sent with `me.proof.send` from the phone app. Who sent it, a parent for their child, and
+   staff who hold `proof:check` can open it, and nobody else. A yes, a no, a card shown at the desk
+   instead, a merge that drops the asking and an erase each delete it.
 
 ## Consequences
 
-- Sending a photo waits for members' photos (piece 10, PR 1299). Until then the person asks in the app and
-  shows the card at the desk, and the screens say so.
+- A photo is never needed: the person can ask and show the card at the desk. The website offers only
+  that, since members' files are sent from the phone app (stage 150).
 - Merging two people keeps the good proof with the later day. Erasing someone removes theirs.

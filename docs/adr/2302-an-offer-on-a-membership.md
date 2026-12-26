@@ -43,6 +43,7 @@ price the host only expects, and could not follow a family whose first child lea
 
 ## Consequences
 
-- Money off a joining fee needs the joining fee (piece 20 of the gym app plan).
+- An offer never takes anything off a joining fee (ADR 2200): not one that applies by itself, not a code
+  put in later. Offers that do are left for their own change.
 - Not run against the real payment provider: the fake provider only. Part 9 of
   `docs/subscriptions-stripe-runbook.md` must be run in test mode before a gym sells with an offer.

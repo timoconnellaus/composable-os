@@ -13,9 +13,9 @@ ADRs 2300 to 2309.
 
 - **All steps** — built — PR #1334 — Offers: who can have a plan, a price, a pass, a ticket or an offer; proof and the staff who check it; offers on memberships, families included; the Offers screen and its editor; member screens on the web and the phone; migration 2500, ADRs 2300-2303
 
-Left out, and where it goes: money off a joining fee (piece 20 adds the fee); a photo of the card (hooked
-on once members' photos, PR 1299, are on main); locals by distance (the host has no coordinates);
-"once every 12 months"; joining a child to a plan online (piece 23).
+Left out, and where it goes: money off a joining fee (the fee is built in stage 160; offers leave it
+alone); a photo of the card from the website (the phone app sends one, the website says to show it at
+the desk); locals by distance (the host has no coordinates); "once every 12 months".
 
 ## Goal
 

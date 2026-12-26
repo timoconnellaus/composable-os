@@ -29,6 +29,7 @@ import {
   type RateLimitBinding,
   rateLimit,
   reportCodeLimitReached,
+  reportTooYoungToSignIn,
   watchSubscriberSignup,
 } from "@composable-os/core";
 import type { CrmDb } from "@composable-os/db";
@@ -188,6 +189,15 @@ export function createCustomerAuth(options: CustomerAuthOptions) {
           // host-wide, and without the limit's binding none is sent (shut, not open). Over it,
           // this address is answered as one that may not get a code, and admins are told.
           let allowed = reason !== null;
+          if (type === "sign-in" && !allowed) {
+            // A parent's address on their child's record: staff are told, the answer is the same.
+            await reportTooYoungToSignIn(crm, email, now).catch((error: unknown) =>
+              console.error(
+                "customer sign-in: could not tell staff of a child's address",
+                error instanceof Error ? error.message : error,
+              ),
+            );
+          }
           if (reason === "subscription") {
             if (!options.codeNewRateLimit) {
               allowed = false;

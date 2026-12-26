@@ -425,8 +425,9 @@ describe("the place and the clock", () => {
       staff(),
     );
     expect(live.items).toEqual([]);
-    // And the other way round: cancelled first, the buy is refused (the public no longer sees it).
-    expect(await buyAsGuest(id)).toMatchObject({ result: "refused", reason: "not_found" });
+    // And the other way round: cancelled first, the buy is refused (it stays on the timetable,
+    // crossed out: ADR 2143).
+    expect(await buyAsGuest(id)).toMatchObject({ result: "refused", reason: "not_running" });
   });
 
   it("a buyer cancelling the unpaid order gives the place back", async () => {
@@ -992,6 +993,44 @@ describe("refunds through approval (decision 15, criterion 6's drop-in part)", (
       as(who),
     );
     expect(await owed(bought.orderId)).toEqual({ state: "due", entered: "cancelled" });
+  });
+
+  it("a paid one its member changes keeps its price and order; to a dearer time it says so", async () => {
+    const type = await create("bookings.classtype", { name: unique("Barre"), dropInPrice: 25 });
+    const priced = (dropInPrice: number) =>
+      run(
+        "record.update",
+        { object: "bookings.classtype", id: type, values: { dropInPrice } },
+        staff(),
+      );
+    const who = await member("changer");
+    const bought = await buy(await klass(type, 5 * HOUR), as(who));
+    await pay(bought, as(who));
+    await waitForBooked(bought.bookingId);
+    const toClassId = await klass(type, 7 * HOUR);
+    const change = () =>
+      run<{ result: string; reason?: string; bookingId: string }>(
+        "x.bookings.change",
+        { bookingId: bought.bookingId, toClassId },
+        as(who),
+      );
+
+    await priced(30);
+    expect(await change()).toMatchObject({ result: "refused", reason: "dearer" });
+    expect((await get(BOOKING, bought.bookingId)).state).toBe("booked");
+    expect(await places(toClassId)).toMatchObject({ available: 10 });
+
+    await priced(20);
+    const changed = await change();
+    expect(changed).toMatchObject({ result: "changed" });
+    expect((await get(BOOKING, bought.bookingId)).state).toBe("moved");
+    expect(await get(BOOKING, changed.bookingId)).toMatchObject({
+      state: "booked",
+      dropInOrder: bought.orderId,
+      dropInPrice: 25,
+      paidOtherwise: true,
+    });
+    expect(await owed(bought.orderId)).toBeNull();
   });
 
   it("a refund staff already made by hand is not asked for twice", async () => {

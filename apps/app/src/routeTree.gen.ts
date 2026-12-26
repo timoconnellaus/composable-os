@@ -25,6 +25,7 @@ import { Route as AppAssistantRouteImport } from './routes/_app/assistant'
 import { Route as AppDuplicatesRouteImport } from './routes/_app/duplicates'
 import { Route as AppImportRouteImport } from './routes/_app/import'
 import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
+import { Route as AppOwingRouteImport } from './routes/_app/owing'
 import { Route as AppProofsRouteImport } from './routes/_app/proofs'
 import { Route as AppSetupRouteImport } from './routes/_app/setup'
 import { Route as AppStatusRouteImport } from './routes/_app/status'
@@ -37,6 +38,7 @@ import { Route as GatekeeperSplatRouteImport } from './routes/gatekeeper/$'
 import { Route as InvoiceIdRouteImport } from './routes/invoice.$id'
 import { Route as OrderIdRouteImport } from './routes/order.$id'
 import { Route as QuoteIdRouteImport } from './routes/quote.$id'
+import { Route as SignIdRouteImport } from './routes/sign.$id'
 import { Route as AppAssistantCardsRouteImport } from './routes/_app/assistant_.cards'
 import { Route as AppAutomationsIndexRouteImport } from './routes/_app/automations/index'
 import { Route as AppAutomationsIdRouteImport } from './routes/_app/automations/$id'
@@ -190,6 +192,11 @@ const AppNotificationsRoute = AppNotificationsRouteImport.update({
   path: '/notifications',
   getParentRoute: () => AppRoute,
 } as any)
+const AppOwingRoute = AppOwingRouteImport.update({
+  id: '/owing',
+  path: '/owing',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppProofsRoute = AppProofsRouteImport.update({
   id: '/proofs',
   path: '/proofs',
@@ -248,6 +255,11 @@ const OrderIdRoute = OrderIdRouteImport.update({
 const QuoteIdRoute = QuoteIdRouteImport.update({
   id: '/quote/$id',
   path: '/quote/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignIdRoute = SignIdRouteImport.update({
+  id: '/sign/$id',
+  path: '/sign/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppAssistantCardsRoute = AppAssistantCardsRouteImport.update({
@@ -649,6 +661,7 @@ export interface FileRoutesByFullPath {
   '/duplicates': typeof AppDuplicatesRoute
   '/import': typeof AppImportRoute
   '/notifications': typeof AppNotificationsRoute
+  '/owing': typeof AppOwingRoute
   '/proofs': typeof AppProofsRoute
   '/setup': typeof AppSetupRoute
   '/status': typeof AppStatusRoute
@@ -661,6 +674,7 @@ export interface FileRoutesByFullPath {
   '/invoice/$id': typeof InvoiceIdRoute
   '/order/$id': typeof OrderIdRoute
   '/quote/$id': typeof QuoteIdRoute
+  '/sign/$id': typeof SignIdRoute
   '/assistant/cards': typeof AppAssistantCardsRoute
   '/automations/$id': typeof AppAutomationsIdRoute
   '/dashboards/$id': typeof AppDashboardsIdRoute
@@ -750,6 +764,7 @@ export interface FileRoutesByTo {
   '/duplicates': typeof AppDuplicatesRoute
   '/import': typeof AppImportRoute
   '/notifications': typeof AppNotificationsRoute
+  '/owing': typeof AppOwingRoute
   '/proofs': typeof AppProofsRoute
   '/setup': typeof AppSetupRoute
   '/status': typeof AppStatusRoute
@@ -762,6 +777,7 @@ export interface FileRoutesByTo {
   '/invoice/$id': typeof InvoiceIdRoute
   '/order/$id': typeof OrderIdRoute
   '/quote/$id': typeof QuoteIdRoute
+  '/sign/$id': typeof SignIdRoute
   '/': typeof AppIndexRoute
   '/assistant/cards': typeof AppAssistantCardsRoute
   '/automations/$id': typeof AppAutomationsIdRoute
@@ -854,6 +870,7 @@ export interface FileRoutesById {
   '/_app/duplicates': typeof AppDuplicatesRoute
   '/_app/import': typeof AppImportRoute
   '/_app/notifications': typeof AppNotificationsRoute
+  '/_app/owing': typeof AppOwingRoute
   '/_app/proofs': typeof AppProofsRoute
   '/_app/setup': typeof AppSetupRoute
   '/_app/status': typeof AppStatusRoute
@@ -866,6 +883,7 @@ export interface FileRoutesById {
   '/invoice/$id': typeof InvoiceIdRoute
   '/order/$id': typeof OrderIdRoute
   '/quote/$id': typeof QuoteIdRoute
+  '/sign/$id': typeof SignIdRoute
   '/_app/': typeof AppIndexRoute
   '/_app/assistant_/cards': typeof AppAssistantCardsRoute
   '/_app/automations/$id': typeof AppAutomationsIdRoute
@@ -959,6 +977,7 @@ export interface FileRouteTypes {
     | '/duplicates'
     | '/import'
     | '/notifications'
+    | '/owing'
     | '/proofs'
     | '/setup'
     | '/status'
@@ -971,6 +990,7 @@ export interface FileRouteTypes {
     | '/invoice/$id'
     | '/order/$id'
     | '/quote/$id'
+    | '/sign/$id'
     | '/assistant/cards'
     | '/automations/$id'
     | '/dashboards/$id'
@@ -1060,6 +1080,7 @@ export interface FileRouteTypes {
     | '/duplicates'
     | '/import'
     | '/notifications'
+    | '/owing'
     | '/proofs'
     | '/setup'
     | '/status'
@@ -1072,6 +1093,7 @@ export interface FileRouteTypes {
     | '/invoice/$id'
     | '/order/$id'
     | '/quote/$id'
+    | '/sign/$id'
     | '/'
     | '/assistant/cards'
     | '/automations/$id'
@@ -1163,6 +1185,7 @@ export interface FileRouteTypes {
     | '/_app/duplicates'
     | '/_app/import'
     | '/_app/notifications'
+    | '/_app/owing'
     | '/_app/proofs'
     | '/_app/setup'
     | '/_app/status'
@@ -1175,6 +1198,7 @@ export interface FileRouteTypes {
     | '/invoice/$id'
     | '/order/$id'
     | '/quote/$id'
+    | '/sign/$id'
     | '/_app/'
     | '/_app/assistant_/cards'
     | '/_app/automations/$id'
@@ -1267,6 +1291,7 @@ export interface RootRouteChildren {
   InvoiceIdRoute: typeof InvoiceIdRoute
   OrderIdRoute: typeof OrderIdRoute
   QuoteIdRoute: typeof QuoteIdRoute
+  SignIdRoute: typeof SignIdRoute
   ApiAssistantThreadRoute: typeof ApiAssistantThreadRouteWithChildren
   ApiAssistantTurnRoute: typeof ApiAssistantTurnRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -1388,6 +1413,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppNotificationsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/owing': {
+      id: '/_app/owing'
+      path: '/owing'
+      fullPath: '/owing'
+      preLoaderRoute: typeof AppOwingRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/proofs': {
       id: '/_app/proofs'
       path: '/proofs'
@@ -1470,6 +1502,13 @@ declare module '@tanstack/react-router' {
       path: '/quote/$id'
       fullPath: '/quote/$id'
       preLoaderRoute: typeof QuoteIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign/$id': {
+      id: '/sign/$id'
+      path: '/sign/$id'
+      fullPath: '/sign/$id'
+      preLoaderRoute: typeof SignIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/assistant_/cards': {
@@ -1993,6 +2032,7 @@ interface AppRouteChildren {
   AppDuplicatesRoute: typeof AppDuplicatesRoute
   AppImportRoute: typeof AppImportRoute
   AppNotificationsRoute: typeof AppNotificationsRoute
+  AppOwingRoute: typeof AppOwingRoute
   AppProofsRoute: typeof AppProofsRoute
   AppSetupRoute: typeof AppSetupRoute
   AppStatusRoute: typeof AppStatusRoute
@@ -2073,6 +2113,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppDuplicatesRoute: AppDuplicatesRoute,
   AppImportRoute: AppImportRoute,
   AppNotificationsRoute: AppNotificationsRoute,
+  AppOwingRoute: AppOwingRoute,
   AppProofsRoute: AppProofsRoute,
   AppSetupRoute: AppSetupRoute,
   AppStatusRoute: AppStatusRoute,
@@ -2191,6 +2232,7 @@ const rootRouteChildren: RootRouteChildren = {
   InvoiceIdRoute: InvoiceIdRoute,
   OrderIdRoute: OrderIdRoute,
   QuoteIdRoute: QuoteIdRoute,
+  SignIdRoute: SignIdRoute,
   ApiAssistantThreadRoute: ApiAssistantThreadRouteWithChildren,
   ApiAssistantTurnRoute: ApiAssistantTurnRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

@@ -8,6 +8,7 @@ import { VERDICT_OPERATION } from "../adjudicator/review.ts";
 import { CONTACT_REFUSED_OPERATION } from "../integrations/consent.ts";
 import { decodeCursor, encodeCursor, pageSchema } from "../list.ts";
 import { AUDITED_READS, defineOperation, PEOPLE_ONLY_AUDIT } from "../operation.ts";
+import { anyPrivate, notPrivateChange } from "../pipeline/private-changes.ts";
 import { ALL_ACTORS } from "../principals.ts";
 import { jsonList } from "../records/common.ts";
 import { recordRefSchema } from "../records/links.ts";
@@ -127,6 +128,12 @@ export const auditList = defineOperation({
     query = query.where(
       sql<boolean>`NOT EXISTS (SELECT 1 FROM core_audit_changes kc WHERE kc.audit_id = a.id AND kc.object_type = 'activity' AND kc.record_id IN ${hiddenNoteIds(ctx as NoteViewer)})`,
     );
+    // A private record's change (ADR 2030) is nobody's on the staff to read, an admin included.
+    if (anyPrivate()) {
+      query = query.where(
+        sql<boolean>`NOT EXISTS (SELECT 1 FROM core_audit_changes pc WHERE pc.audit_id = a.id AND NOT (${notPrivateChange("pc")}))`,
+      );
+    }
     if (input.userId) query = query.where("a.user_id", "=", input.userId);
     if (input.actor) query = query.where("a.actor", "=", input.actor);
     if (input.outcome) query = query.where("a.outcome", "=", input.outcome);
@@ -271,7 +278,8 @@ export const auditListForRecord = defineOperation({
         userName,
       ])
       .where("c.object_type", "=", input.object)
-      .where("c.record_id", "=", input.recordId);
+      .where("c.record_id", "=", input.recordId)
+      .where(notPrivateChange("c"));
     if (input.cursor) {
       const c = decodeCursor(input.cursor, HISTORY_SORT);
       query = query.where("c.id", "<", Number(c.v));

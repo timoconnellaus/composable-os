@@ -17,6 +17,7 @@ import { ConflictError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { orderLineObject } from "../fields/order.ts";
 import type { HandlerContext } from "../operation.ts";
+import { FEE_LINE } from "../subscriptions/fees.ts";
 import { planLine } from "../subscriptions/prices.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 import { type AdjustmentShare, applyAdjustments } from "./adjustments.ts";
@@ -98,7 +99,8 @@ async function storedLines(
       quantity: row.quantity,
       total: row.line_total,
       delivery: row.id === deliveryLine,
-      plan: kinds.get(row.id) ?? false,
+      // A joining fee is the plan's: money off goods never reaches it.
+      plan: kinds.get(row.id) ?? row.object_type === FEE_LINE,
     }),
   );
 }
@@ -121,8 +123,11 @@ function sameDeal(live: readonly AdjustmentRow[], deal: Deal | null): boolean {
   );
 }
 
-/** Who the order is for, as it was started: the person a held record on it is, or the order's own. */
+/**
+/** Who the order is for, as it was started: the child it was bought for, the person a held record on
+ * it is, or the order's own. */
 async function orderHolder(ctx: HandlerContext, row: OrderRow): Promise<string | null> {
+  if (row.for_person_id) return row.for_person_id;
   const lines = await ctx.db
     .selectFrom("core_order_line")
     .select(["object_type", "record_id"])

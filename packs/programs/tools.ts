@@ -85,6 +85,11 @@ import {
 import { BODY_AREAS, defaultMeasure, TRAINING_TYPES } from "./training.ts";
 
 const EXERCISE = "programs.exercise";
+/**
+ * The gym's bank: never a member's own exercise (stage 143), which their coach may read but nobody
+ * builds a program from, counts or changes.
+ */
+export const BANK_ONLY: Filter = { field: "source", op: "is_null" };
 const PROGRAM = "programs.program";
 const ASSIGNMENT = "programs.assignment";
 const SESSION = "programs.session";
@@ -248,7 +253,12 @@ async function memberSeriesOn(
   const ids = page.items
     .filter((c) => {
       const starts = text(c.values.startsAt);
-      return starts !== null && dateInZone(new Date(starts), zone) === day;
+      // A member reads a cancelled class too (stage 154), and it runs no session.
+      return (
+        text(c.values.state) !== "cancelled" &&
+        starts !== null &&
+        dateInZone(new Date(starts), zone) === day
+      );
     })
     .map((c) => text(c.values.series))
     .filter((id): id is string => Boolean(id));
@@ -945,6 +955,7 @@ const loggedSet = z.object({
     reps: z.number().nullable(),
     seconds: z.number().nullable(),
     load: z.number().nullable(),
+    metres: z.number().nullable().optional().describe("A set of a workout of their own"),
   }),
   rpe: z.number().nullable(),
   note: z.string().nullable(),
@@ -979,6 +990,8 @@ const sessionOut = z.object({
   classTypeName: z.string().nullable(),
   focus: z.string().nullable(),
   state: z.string().nullable(),
+  own: z.boolean().optional().describe("The person's own workout: no program and no coach set it"),
+  ownKey: z.string().nullable().optional(),
   plan: z
     .record(z.string(), z.unknown())
     .nullable()
@@ -1004,6 +1017,7 @@ function sessionOf(record: RecordShape): SessionOut {
     classTypeName: text(v.classTypeName),
     focus: text(v.focus),
     state: text(v.state),
+    ...(v.source === "own" ? { own: true, ownKey: text(v.ownKey) } : {}),
     plan: (v.plan as Record<string, unknown> | null) ?? null,
   };
 }
@@ -1019,7 +1033,12 @@ function loggedOf(record: RecordShape): z.infer<typeof loggedSet> {
     progression: text(v.progression),
     progressionLevel: num(v.progressionLevel),
     target: { reps: num(v.targetReps), seconds: num(v.targetSeconds), load: num(v.targetLoad) },
-    actual: { reps: num(v.actualReps), seconds: num(v.actualSeconds), load: num(v.actualLoad) },
+    actual: {
+      reps: num(v.actualReps),
+      seconds: num(v.actualSeconds),
+      load: num(v.actualLoad),
+      ...(num(v.actualDistance) !== null ? { metres: num(v.actualDistance) } : {}),
+    },
     rpe: num(v.rpe),
     note: text(v.note),
     recordedAs: text(v.recordedAs),
@@ -1163,7 +1182,7 @@ export const today = defineTool({
   description:
     "A person's own sessions on a date (default today, the gym's day); for " +
     "an online program, done in order on any day, its next session not yet done and any done " +
-    "that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses " +
+    "that day. A workout of their own is not here (ownTraining). Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses " +
     "and the numbers of the last time they did each. A member sees their own; staff name the " +
     "person. A class type's sessions are programs.classToday. coachName is who assigned the " +
     "person's latest active program, when someone did, so an empty day can name who programs " +
@@ -1190,7 +1209,9 @@ export const today = defineTool({
       limit: 50,
     });
     const sessions = [];
-    for (const record of await withNumbered(ctx, page.items, person, day)) {
+    // A workout of the member's own is not one a coach set: `ownTraining` has those.
+    const set = page.items.filter((r) => r.values.source !== "own");
+    for (const record of await withNumbered(ctx, set, person, day)) {
       // A progression item is the person's own level of it.
       const session = await resolvedSession(ctx, sessionOf(record), person);
       sessions.push({ ...session, exercises: await exercisesFor(ctx, session, person) });
@@ -1924,6 +1945,7 @@ const best = z.object({
   load: z.number().nullable().describe("Heaviest load in one set"),
   reps: z.number().nullable().describe("Most reps in one set"),
   seconds: z.number().nullable().describe("Longest time in one set"),
+  metres: z.number().nullable().optional().describe("Furthest in one set, when one had a distance"),
 });
 
 /** Bests over sets: the heaviest, the most reps, the longest. */
@@ -1932,7 +1954,13 @@ function bestOf(sets: RecordShape[]): z.infer<typeof best> {
     const values = sets.map((s) => num(s.values[field])).filter((n): n is number => n !== null);
     return values.length ? Math.max(...values) : null;
   };
-  return { load: max("actualLoad"), reps: max("actualReps"), seconds: max("actualSeconds") };
+  const metres = max("actualDistance");
+  return {
+    load: max("actualLoad"),
+    reps: max("actualReps"),
+    seconds: max("actualSeconds"),
+    ...(metres !== null ? { metres } : {}),
+  };
 }
 
 export const history = defineTool({
@@ -2060,7 +2088,7 @@ export const progress = defineTool({
   description:
     "A person's training at a glance: for each exercise they logged, how many sets, the first " +
     "and last date, and their bests; for each of their assignments, sessions planned, done " +
-    "and skipped; and `tally`, the sessions they trained this week (Monday to Sunday, in the " +
+    "and skipped; the workouts of their own they finished; and `tally`, the sessions they trained this week (Monday to Sunday, in the " +
     "business's time zone), the weeks in a row they trained, and their sessions in all. " +
     "A session counts on the date its sets carry: a planned session's own date, a weekly " +
     "class's day. " +
@@ -2088,6 +2116,7 @@ export const progress = defineTool({
         planned: z.number(),
       }),
     ),
+    own: z.number().optional().describe("Workouts of their own they finished"),
     tally: z.object({
       thisWeek: z.number().describe("Sessions trained this week, Monday to Sunday"),
       weeksInARow: z
@@ -2175,6 +2204,21 @@ export const progress = defineTool({
         planned: count("planned"),
       });
     }
+    const own = input.assignmentId
+      ? 0
+      : (
+          await all(
+            ctx,
+            SESSION,
+            and(
+              person,
+              { field: "source", op: "eq", value: "own" },
+              { field: "state", op: "eq", value: "done" },
+            ),
+            { field: "date", direction: "desc" },
+            1000,
+          )
+        ).items.length;
     return {
       exercises: ids.map((exerciseId) => {
         const mine = byExercise.get(exerciseId) ?? [];
@@ -2188,6 +2232,7 @@ export const progress = defineTool({
         };
       }),
       assignments: summaries,
+      own,
       tally: { ...tally, capped: trained.capped },
       capped: sets.capped,
     };
@@ -2391,7 +2436,7 @@ function standingOf(sets: RecordShape[], percents: readonly number[]) {
 
 /** The bank, as a draft and a saved program find exercises in it. */
 async function bankOf(ctx: ExtensionContext): Promise<BankExercise[]> {
-  const rows = await all(ctx, EXERCISE, undefined, { field: "name", direction: "asc" }, 2000);
+  const rows = await all(ctx, EXERCISE, BANK_ONLY, { field: "name", direction: "asc" }, 2000);
   return rows.items.map((e) => ({
     id: e.id,
     name: text(e.values.name) ?? "",
@@ -3063,7 +3108,7 @@ export const exercisesUpsert = defineTool({
   risk: "bulk-write",
   permission: BANK,
   async handler(input, ctx) {
-    const rows = await all(ctx, EXERCISE, undefined, { field: "name", direction: "asc" }, 5000);
+    const rows = await all(ctx, EXERCISE, BANK_ONLY, { field: "name", direction: "asc" }, 5000);
     const byId = new Map(rows.items.map((r) => [r.id, r]));
     const byName = new Map<string, RecordShape[]>();
     for (const r of rows.items) {

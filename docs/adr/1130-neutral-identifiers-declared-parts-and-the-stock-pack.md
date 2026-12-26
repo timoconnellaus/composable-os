@@ -246,3 +246,9 @@ running one does.
 
 **Amended 2026-12-25** (stage 170): Offers declares a part for Memberships (`whoPlans`, `plans` and
 `giftPass` on an offer). Without Memberships the fields are not there and the editor does not ask.
+
+**Amended 2026-12-25 (stage 147).** A part's field on the pack's own object may say `readWith:
+["signedIn"]` or `["customerVia"]`. The object's declaration cannot list a field that is there only
+while the part is on, so until now a customer could not read one. Merging the part adds the field to
+that declaration's `read`, on the records it already opens. The object must have the declaration.
+Levels uses it for the number of classes a level needs.

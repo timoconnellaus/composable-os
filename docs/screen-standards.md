@@ -22,11 +22,11 @@ used).
 - **A finding about a screen cites the line it misses** ("misses L2"), as a finding against a UI
   rule cites the rule.
 - **Primitives are shared; patterns are chosen; generic screens are a deliberate choice** (ADR
-  1081). No screen hand-writes a primitive a shared part holds (a select, a labelled field, an
-  error line, a button, a sheet); when the part is missing, adding it to the shared set is part of
-  the work. Patterns (a queue row, a catalogue card, a calendar) are reused where they fit, chosen
-  in the screen's design (its agreed mock-up, U33), and a part made for one screen is fine. A generic screen made from an
-  object's fields is used only for set-up lists, and only where the design chose it.
+  1081). No screen hand-writes a primitive a shared part holds, a sheet or a dialog included; when
+  the part is missing, adding it to the shared set is part of the work. Patterns (a queue row, a
+  catalogue card, a calendar) are reused where they fit, chosen in the screen's design (its agreed
+  mock-up, U33), and a part made for one screen is fine. A generic screen made from an object's
+  fields is used only for set-up lists, and only where the design chose it.
 - **A screen that fits a named pattern is a binding** (U37, ADR 1120, added 2026-12-03): the pack
   declares what fills each of the pattern's slots ([screen-patterns.md](screen-patterns.md)). The
   pattern meets its kind's lines that are about behaviour (D2's undo, D4, L3, L4, E2, E5, R4); the
@@ -35,9 +35,7 @@ used).
   a hand-written block, designed in a mock-up the same way (amended 2026-12-23, ADRs 1770 and
   1830: the mock-up takes the place of the FigCraft frame).
 - **Every screen passes the tailoring tests (U34)** and is built from a mock-up the owner
-  agreed (U33). The mock-up is drawn from the shared parts, and the built screen is checked against it. Money, dates and clock times come from
-  the display helpers (`packages/sdk/src/display.ts`), never a formatter of the screen's own:
-  `pnpm lint` refuses one (`scripts/check-display.mjs`).
+  agreed (U33). The mock-up is drawn from the shared parts, and the built screen is checked against it.
 - **Before a place is built or rebuilt,** its screens get a short "what good looks like", written
   from these standards and agreed with the owner.
 
@@ -71,9 +69,6 @@ A page has one of three widths, by its kind ([ADR 1316](adr/1316-three-page-widt
   (`staticData: { pageWidth }`); a pack's screen says it in the pack's manifest
   (`screens.<key>.width`). The page frame (`PageLayout`) applies it to the header, the body and
   the save bar, and the loading page takes the same one.
-- **No width is written by hand.** A page outside the frame takes `pageWidthClass` from
-  `packages/ui`. `pnpm lint` refuses a column centred at a `max-w-*` of its own in the app or a
-  web block (`scripts/check-page-widths.mjs`).
 - **A PR that adds a page names its width** beside its kind.
 - **A design shows the page at 1440 px or wider** as well as at 1024 px.
 

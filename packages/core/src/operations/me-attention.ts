@@ -14,7 +14,8 @@ const item = z.object({
     .enum(ATTENTION_KINDS)
     .describe(
       "agree: a document to agree to (me.agreements.due has it). card_failing: a card payment " +
-        "for a subscription you pay failed. confirm_payment: a payment waits for you to confirm " +
+        "for a subscription you pay failed. to_pay: an amount you owe and have not paid. " +
+        "confirm_payment: a payment waits for you to confirm " +
         "it with your bank. balance_due: the rest of a deposit to pay. finish_paying: an order " +
         "holding places you started paying for and did not finish. pass_expiring: a pass about " +
         "to expire with uses still on it. pass_used_up: a pass with no uses left. " +
@@ -52,13 +53,20 @@ const item = z.object({
       "form_to_fill: the personal link's id, sent back as linkId to open and answer the form " +
         "(signed in only); null for other kinds",
     ),
+  payUrl: z
+    .string()
+    .nullable()
+    .describe("card_failing: the payment provider's page to pay it on, with any card"),
+  stopsBookings: z
+    .boolean()
+    .describe("You can't book until this is paid (card_failing and to_pay)"),
 });
 
 export const meAttention = defineOperation({
   name: "me.attention",
   description:
     "What needs your attention, as a signed-in customer, soonest first: a document to agree to " +
-    "(for you or a child linked to you), a card payment that failed, a payment waiting for you " +
+    "(for you or a child linked to you), a card payment that failed, an amount you owe, a payment waiting for you " +
     "to confirm with your bank, the rest of a deposit to pay, an order you started paying for " +
     "and did not finish, a pass about to expire with uses left or with none left (yours or a " +
     "child's), a free trial about to end, and a form you were asked to answer (yours or a " +

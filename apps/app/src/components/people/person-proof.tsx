@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { GoodUntil } from "../proof/good-until.tsx";
 import { useProofAccess } from "../proof/proof-access.tsx";
+import { ProofCard } from "../proof/proof-card.tsx";
 import { Item } from "../record/details-parts.tsx";
 
 type Proof = CoreOutput<"proof.ofPerson">["items"][number];
@@ -114,6 +115,7 @@ function Proofs({
                     </Button>
                   ) : null}
                 </span>
+                {proof.cardId ? <ProofCard id={proof.cardId} whose={`${name}'s`} /> : null}
                 {proof.state === "waiting" && !readOnly ? (
                   <GoodUntil
                     suggested={proof.suggestedUntil}

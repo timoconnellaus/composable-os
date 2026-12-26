@@ -61,7 +61,7 @@ describe("the shipped products", () => {
     }
   });
 
-  it("give a gym owner the 19 places (ADR 1000's, Screens, and Classes and People split as the slices need) and a coach the 6, in order", () => {
+  it("give a gym owner the 20 places (ADR 1000's, Screens, and Classes and People split as the slices need) and a coach the 6, in order", () => {
     const label = (key: string) => gym.menu.places.find((p) => p.key === key)?.label;
     expect(gym.menu.menus.admin?.map(label)).toEqual([
       "Today",
@@ -73,6 +73,7 @@ describe("the shipped products", () => {
       "Programs",
       "Members",
       "Inbox",
+      "Community",
       "Events",
       "Shop",
       "Courses",
@@ -122,6 +123,7 @@ describe("the shipped products", () => {
     expect(slices.find((s) => s.key === "members")?.places.map(label)).toEqual([
       "Members",
       "Inbox",
+      "Community",
     ]);
     // Today is where everyone lands; People, Payments, Reports and Settings are across them all.
     expect(gym.menu.landing).toBe("today");
@@ -257,7 +259,7 @@ describe("the check refuses", () => {
     const p = copy(gym);
     p.menu.places[1]?.holds.push({ screen: "bookings/frontDesk" });
     expect(messages(p)).toEqual([
-      'places.timetable.holds[4]: pack bookings has no screen "frontDesk"',
+      'places.timetable.holds[5]: pack bookings has no screen "frontDesk"',
     ]);
   });
 
@@ -271,11 +273,11 @@ describe("the check refuses", () => {
       { core: "home" },
     );
     expect(messages(p)).toEqual([
-      'places.timetable.holds[4]: pack bookings has no object "lesson"',
-      "places.timetable.holds[5]: saved view bookings.lateCancels lists bookings.booking, not bookings.class",
-      'places.timetable.holds[6]: no pack "salon" is carried (list salon.chair)',
-      "places.timetable.holds[6]: names pack salon, which the product does not list",
-      'places.timetable.holds[7]: core has no page "home"',
+      'places.timetable.holds[5]: pack bookings has no object "lesson"',
+      "places.timetable.holds[6]: saved view bookings.lateCancels lists bookings.booking, not bookings.class",
+      'places.timetable.holds[7]: no pack "salon" is carried (list salon.chair)',
+      "places.timetable.holds[7]: names pack salon, which the product does not list",
+      'places.timetable.holds[8]: core has no page "home"',
       // The gym leaves bookings.class to search (its timetable is the way in): a view of it held.
       "leaves: bookings.class is both held and left to search",
     ]);
@@ -480,20 +482,22 @@ describe("the product check (stage 81 step 2)", () => {
     p.menu.places[1]?.holds.push({ list: "deals.deal" });
     p.menu.settings = { ...p.menu.settings, classes: { packs: ["bookings", "deals"] } };
     expect(messages(p)).toEqual([
-      "places.timetable.holds[4]: names pack deals, which the product does not list",
+      "places.timetable.holds[5]: names pack deals, which the product does not list",
       "settings.classes: names pack deals, which the product does not list",
       "packs.bookings: screen bookings/oneToOneSetup suggests a place and the product neither holds nor leaves it",
+      "packs.bookings: screen bookings/roomSetup suggests a place and the product neither holds nor leaves it",
       // Taking classes' set-up lists away leaves them unplaced, as it should.
       ...[
         "bookings.classtype",
         "bookings.stream",
-        "bookings.room",
+        "bookings.label",
         "bookings.staffmember",
         "bookings.closure",
       ].map(
         (list) =>
           `packs.bookings: set-up list ${list} has a place and the product neither holds nor leaves it`,
       ),
+      "packs.levels: set-up list levels.set has a place and the product neither holds nor leaves it",
     ]);
   });
 

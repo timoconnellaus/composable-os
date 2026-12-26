@@ -5,8 +5,7 @@ fallbacks, and a React renderer that takes an injected component map and action 
 
 Part of the assistant packages described in
 [ADR 0350](../../docs/adr/0350-agent-package-boundary.md). MIT licensed (see `LICENSE`), unlike the
-rest of the repository. It may import only other `@composable-os/agent-*` packages, `zod`, `ai`,
-`agents` and React (as a peer); `pnpm lint` checks this.
+rest of the repository.
 
 Three entries, so a Worker never loads React:
 

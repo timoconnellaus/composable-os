@@ -1,0 +1,16 @@
+{
+  "name": "bookings-weekly",
+  "pack": "bookings",
+  "skin": "web",
+  "operations": [
+    "x.bookings.repeatsFor",
+    "x.bookings.repeatSetFor",
+    "x.bookings.repeatStopFor",
+    "x.bookings.findPeople"
+  ],
+  "files": ["weekly-staff.tsx", "LICENSE"],
+  "dependsOn": ["bookings-parts", "ui-button", "ui-field", "ui-queue", "ui-search-select"],
+  "packages": {
+    "@composable-os/pack-bookings": "*"
+  }
+}

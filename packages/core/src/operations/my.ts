@@ -2,8 +2,8 @@
 // that declares a customer, through the visibility seam. The seam decides which rows (the ones
 // whose customer field is the caller's Person) and which fields (the ones the object lists): these
 // handlers never filter by customer themselves. An object that declares no customer, no
-// `signedIn` (ADR 0447), no `customerVia` (ADR 0439) and no `access` (ADR 0477) is an unknown
-// object here.
+// `signedIn` (ADR 0447), no `customerVia` (ADR 0439), no `access` (ADR 0477) and is no group of a circle (ADR
+// 2090) is an unknown object here.
 import { z } from "zod";
 import { getObject } from "../fields/index.ts";
 import { filterSchema } from "../filter.ts";
@@ -22,7 +22,13 @@ function ownObject(name: string): string {
   const object = getObject(name);
   // An object with holders' parts (ADR 0477) is read here too: what the caller may read of it,
   // with the parts they hold access to.
-  if (!object?.customer && !object?.signedIn && !object?.customerVia && !object?.access) {
+  if (
+    !object?.customer &&
+    !object?.signedIn &&
+    !object?.customerVia &&
+    !object?.access &&
+    object?.circle?.role !== "group"
+  ) {
     throw unknownObject(name);
   }
   return name;
@@ -89,4 +95,31 @@ export const myGet = defineOperation({
   },
 });
 
-export const myOperations = [myList, myGet] as const;
+export const myGiven = defineOperation({
+  name: "my.given",
+  description:
+    "What you are given for one of your own records (a booked class's online link), as a " +
+    "signed-in customer: the value from the moment it opens until it closes, by the host's clock, " +
+    "and both moments; the value is null before, after and when the business has filled in none. " +
+    "Not found for a record that is not yours or no longer gives it (a cancelled booking). " +
+    "Read-only.",
+  input: z.object({
+    object: objectName,
+    id: z.string().min(1).max(64),
+    key: z.string().min(1).max(40).describe("What is given, as the object declares it"),
+  }),
+  output: z.object({
+    value: z.string().nullable(),
+    opensAt: z.string().nullable(),
+    closesAt: z.string().nullable(),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["customer"],
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    return ctx.records.given(input.object, input.id, input.key, ctx.now);
+  },
+});
+
+export const myOperations = [myList, myGet, myGiven] as const;

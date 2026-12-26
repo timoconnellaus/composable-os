@@ -107,7 +107,7 @@ export function PlansAndPasses({
         key={open}
         memberships={memberships}
         plan={plan}
-        plans={plans.data.plans.map((p) => ({ value: p.id, label: p.title }))}
+        plans={plans.data.plans}
         currency={currency}
         proofsHref={links ? "/settings/proof" : undefined}
         backHref={links?.screen("plans")}

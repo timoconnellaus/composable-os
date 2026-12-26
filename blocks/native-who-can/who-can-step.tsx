@@ -1,8 +1,16 @@
 // What opens a price that is not for everyone, for the mobile app (stage 170, ADRs 2300 and 2301;
 // agreed mock-up: .kim/mockups/gym/offers/member.html): the whole phone, asking which card they
 // have, which staff then check, or their postcode. The price is theirs once staff say yes. Who it is
-// for, and what counts, is the host's.
-import { forgetAfter, type WhoAsk, type WhoHooks, whoErrorWords } from "@composable-os/client";
+// for, and what counts, is the host's. With the phone's camera (`photos`), a photo of the card goes
+// with it, private and deleted once staff have answered; without, or with none taken, they show the
+// card at the desk.
+import {
+  forgetAfter,
+  type PhotoUpload,
+  type WhoAsk,
+  type WhoHooks,
+  whoErrorWords,
+} from "@composable-os/client";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { ActionBar } from "../native-base/action-bar.tsx";
@@ -13,11 +21,14 @@ import { List } from "../native-base/list.tsx";
 import { Banner } from "../native-base/notice.tsx";
 import { OptionRow } from "../native-base/option-row.tsx";
 import { Screen } from "../native-base/screen.tsx";
+import { Text } from "../native-base/text.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
+import { AddPhoto, type PhotoDevice } from "../native-photos/add-photo.tsx";
 
 export function WhoCanStep({
   asked,
   hooks,
+  photos,
   back,
   onBack,
   onGiven,
@@ -25,6 +36,8 @@ export function WhoCanStep({
 }: {
   asked: WhoAsk;
   hooks: WhoHooks;
+  /** The phone's camera and how a photo is sent (the native-photos block). */
+  photos?: { device: PhotoDevice; upload: PhotoUpload } | undefined;
   /** Where the way back goes: the plan's name. */
   back: string;
   onBack: () => void;
@@ -41,6 +54,9 @@ export function WhoCanStep({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(asked.needs === "proof_waiting");
+  // The photo of the card the host has, and whether one is on its way.
+  const [photoId, setPhotoId] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
   const forPostcode = asked.needs === "postcode";
   const person = asked.self ? {} : { personId: asked.personId };
 
@@ -57,7 +73,7 @@ export function WhoCanStep({
         await forgetAfter(give, { postcode: postcode.trim(), ...person });
         onGiven();
       } else {
-        await send.mutateAsync({ kindId: kind, ...person });
+        await send.mutateAsync({ kindId: kind, ...person, ...(photoId ? { photoId } : {}) });
         setSent(true);
         onSent?.();
       }
@@ -72,9 +88,13 @@ export function WhoCanStep({
   const [title, line] = sent
     ? [
         "We'll check it today",
-        `Show ${whose} card at the desk next time you're in. ${asked.title} is ${
-          asked.self ? "yours" : "theirs"
-        } once we've seen it, and we'll email you.`,
+        photoId
+          ? `We have the photo of ${whose} card. ${asked.title} is ${
+              asked.self ? "yours" : "theirs"
+            } once we've looked at it, and we'll email you.`
+          : `Show ${whose} card at the desk next time you're in. ${asked.title} is ${
+              asked.self ? "yours" : "theirs"
+            } once we've seen it, and we'll email you.`,
       ]
     : forPostcode
       ? [
@@ -118,16 +138,35 @@ export function WhoCanStep({
               }}
             />
           ) : (
-            <List>
-              {asked.proofs.map((proof) => (
-                <OptionRow
-                  key={proof.id}
-                  title={proof.name}
-                  selected={kind === proof.id}
-                  onPress={() => setKind(proof.id)}
-                />
-              ))}
-            </List>
+            <>
+              <List>
+                {asked.proofs.map((proof) => (
+                  <OptionRow
+                    key={proof.id}
+                    title={proof.name}
+                    selected={kind === proof.id}
+                    onPress={() => setKind(proof.id)}
+                  />
+                ))}
+              </List>
+              {photos ? (
+                <>
+                  <AddPhoto
+                    use="private"
+                    person={asked.self ? undefined : asked.personId}
+                    device={photos.device}
+                    upload={photos.upload}
+                    onAdded={(photo) => setPhotoId(photo.id)}
+                    onRemoved={() => setPhotoId(null)}
+                    onSending={setSending}
+                  />
+                  <Text size="small" tone="muted">
+                    Only our staff see it, and it's deleted once they've checked it. You can show{" "}
+                    {whose} card at the desk instead.
+                  </Text>
+                </>
+              ) : null}
+            </>
           )}
         </Screen>
       </View>
@@ -139,7 +178,7 @@ export function WhoCanStep({
             <Button
               size="large"
               label={forPostcode ? "Continue" : "Ask us to check it"}
-              busy={busy}
+              busy={busy || sending}
               onPress={() => void keep()}
             />
           )

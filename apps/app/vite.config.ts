@@ -1,6 +1,7 @@
 import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { textModules } from "@composable-os/config/text-modules";
+import { pictureThread } from "@composable-os/pictures/vite";
 import { hostAlias, productsAlias } from "@composable-os/product/node";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
@@ -68,5 +69,7 @@ export default defineConfig(({ command }) => ({
     configuratorSpecs(),
     tanstackStart(),
     viteReact(),
+    // The thread that makes members' pictures again (stage 150, ADR 2101), beside the server.
+    pictureThread(here("./dist/server/pictures")),
   ],
 }));

@@ -17,6 +17,7 @@ import {
   pastSessionsHook,
   type Session,
   type SessionDetail,
+  sessionFrom,
   sessionSets,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
@@ -53,7 +54,7 @@ export function historyProps(
       detail:
         s.state === "skipped"
           ? "Skipped"
-          : [`${s.setsDone} of ${plural(s.setsPlanned, "set")}`, s.programTitle]
+          : [`${s.setsDone} of ${plural(s.setsPlanned, "set")}`, sessionFrom(s)]
               .filter(Boolean)
               .join(" · "),
       divider: group.itemRows.length > 0,
@@ -73,7 +74,17 @@ const short = (logged: LoggedSet, target: ReturnType<typeof sessionSets>[number]
 /** A past session's props: its sets by exercise, in the plan's order, each as it was logged. */
 export function pastSessionProps(
   detail: SessionDetail,
-  { onCorrect, onBack }: { onCorrect: (set: LoggedSet) => void; onBack: () => void },
+  {
+    onCorrect,
+    onBack,
+    onDelete,
+  }: {
+    /** Left out where the sets are read and not changed: a client's own workout, for their coach. */
+    onCorrect?: ((set: LoggedSet) => void) | undefined;
+    onBack: () => void;
+    /** Deletes a workout of the member's own. */
+    onDelete?: (() => void) | undefined;
+  },
 ): PastSessionViewProps {
   const { session, exercises, logged } = detail;
   const names = new Map(exercises.map((e) => [e.id, e.name]));
@@ -98,7 +109,11 @@ export function pastSessionProps(
       state: !set ? "waiting" : isShort ? "problem" : "checked",
       mark: isShort && s.target ? `Planned ${describeSet(s.target)}` : undefined,
       divider: group.checkRows.length > 0,
-      onPress: set ? () => onCorrect(set) : undefined,
+      // A distance has no number the correction takes.
+      onPress:
+        set && onCorrect && typeof set.actual.metres !== "number"
+          ? () => onCorrect(set)
+          : undefined,
     });
   }
   return {
@@ -106,6 +121,7 @@ export function pastSessionProps(
     line: pastSessionLine(session),
     historyBack: onBack,
     groupHeadings: groups,
+    ...(onDelete ? { deletePress: onDelete } : {}),
   };
 }
 
@@ -114,6 +130,7 @@ export function HistoryScreen({
   personId,
   until,
   onBack,
+  onDelete,
 }: {
   /** A member's hooks (`usePastSessions`), or a coach's (`useClientPastSessions`). */
   programs: HistoryHooks;
@@ -123,6 +140,8 @@ export function HistoryScreen({
   until?: string;
   /** Back to where the history was opened from (Training). */
   onBack: () => void;
+  /** Deletes a workout of the member's own (`TrainingTab` gives it, with its Undo). */
+  onDelete?: ((own: { key: string; name: string; date: string }) => void) | undefined;
 }) {
   const usePastPage = pastSessionsHook(programs, personId);
   const page = usePastPage(until ? { until } : {});
@@ -133,6 +152,7 @@ export function HistoryScreen({
         programs={programs}
         sessionId={open}
         personId={personId}
+        onDelete={onDelete}
         onBack={() => {
           setOpen(null);
           page.refetch?.();
@@ -162,11 +182,13 @@ function PastSessionScreen({
   sessionId,
   personId,
   onBack,
+  onDelete,
 }: {
   programs: Pick<ProgramsHooks, "useSession" | "useUpdateSet" | "useRemoveSet">;
   sessionId: string;
   personId: string | undefined;
   onBack: () => void;
+  onDelete: ((own: { key: string; name: string; date: string }) => void) | undefined;
 }) {
   const detail = programs.useSession({ sessionId, ...(personId ? { personId } : {}) });
   const [correcting, setCorrecting] = useState<LoggedSet | null>(null);
@@ -192,8 +214,19 @@ function PastSessionScreen({
         }}
       />
     );
+  const { own, ownKey, name, date } = detail.data.session;
   return (
-    <PastSessionView {...pastSessionProps(detail.data, { onCorrect: setCorrecting, onBack })} />
+    <PastSessionView
+      {...pastSessionProps(detail.data, {
+        // A member's own workout is theirs to change: their coach reads it.
+        onCorrect: own && personId ? undefined : setCorrecting,
+        onBack,
+        onDelete:
+          own && ownKey && !personId && onDelete
+            ? () => onDelete({ key: ownKey, name: name ?? "", date: date ?? "" })
+            : undefined,
+      })}
+    />
   );
 }
 

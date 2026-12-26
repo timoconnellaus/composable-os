@@ -9,7 +9,6 @@
 import {
   askFor,
   formatDay,
-  formatMinor,
   forWords,
   openWords,
   priceWords,
@@ -20,6 +19,7 @@ import {
   afterWords,
   allowsWords,
   everyOf,
+  feeRows,
   leadPrice,
   leadPriceWords,
   lengthWords,
@@ -31,9 +31,10 @@ import {
   rateWords,
   shownPrice,
   thenWords,
+  todayWords,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Fact } from "../native-base/fact.tsx";
@@ -43,11 +44,17 @@ import { List } from "../native-base/list.tsx";
 import { OptionRow } from "../native-base/option-row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
+import { WhoFor } from "../native-family/who-for.tsx";
 import { WhoCanStep } from "../native-who-can/who-can-step.tsx";
 
-/** The optional ones are a signed-in member's. */
+/**
+ * The optional ones are a signed-in member's. `useFamily` (stage 163): someone with children on
+ * their account is asked who it is for.
+ */
 type Hooks = Pick<MembershipsHooks, "usePlans" | "useQuote"> &
-  Partial<Pick<MembershipsHooks, "useSendProof" | "useGivePostcode">>;
+  Partial<Pick<MembershipsHooks, "useFamily" | "useSendProof" | "useGivePostcode">>;
+type WhoCanPhotos = Parameters<typeof WhoCanStep>[0]["photos"];
+type Join = (plan: { planId: string; priceId: string; personId?: string }) => void;
 
 /** What a plan gives, in a line, with who it is for. */
 const linesOf = (plan: Plan) =>
@@ -55,54 +62,69 @@ const linesOf = (plan: Plan) =>
 
 export function PlansScreen({
   memberships,
+  photos,
   planId,
   onJoin,
   onContact,
 }: {
   memberships: Hooks;
+  /** The phone's camera and how a photo is sent, for a card a price asks for. */
+  photos?: WhoCanPhotos;
   /** The plan open first. */
   planId?: string;
-  /** Opens the plan's page on the business's website, where people join. */
-  onJoin?: (plan: { planId: string; priceId: string }) => void;
+  /** Opens the plan's page on the business's website, where people join; `personId`: the child. */
+  onJoin?: Join;
   /** Opens the way to ask the business, for a plan whose price is not shown. */
   onContact?: () => void;
 }) {
-  const { data, isPending, error, refetch } = memberships.usePlans();
+  const [childId, setChildId] = useState<string | null>(null);
+  const { data, isPending, error, refetch } = memberships.usePlans(
+    childId ? { personId: childId } : {},
+  );
   const [open, setOpen] = useState<string | null>(planId ?? null);
   const plans = plansShown(data?.plans ?? []);
   const plan = plans.find((p) => p.id === open);
+  const child = data?.for && !data.for.self ? data.for : null;
+  // A child's list holds only the plans that are for them, by age.
+  const shown = plans.filter((p) => !child || p.fits !== false);
+  const who = memberships.useFamily ? (
+    <Who useFamily={memberships.useFamily} value={childId} onChange={setChildId} />
+  ) : null;
   if (data && plan) {
     return (
       <PlanPage
         key={plan.id}
         memberships={memberships}
+        photos={photos}
         plan={plan}
         currency={data.currency}
         person={data.for}
         onChanged={() => void refetch?.()}
+        who={who}
         onBack={() => setOpen(null)}
         onJoin={onJoin}
         onContact={onContact}
       />
     );
   }
-  const groups = [...new Set(plans.map((p) => p.group))];
+  const groups = [...new Set(shown.map((p) => p.group))];
   return (
     <Screen title={t("gym.memberships.plans.plans")}>
+      {who}
       {isPending ? (
         <Text tone="muted" accessibilityRole="progressbar">
           {t("gym.memberships.plans.loading")}
         </Text>
       ) : null}
       {error ? <Text accessibilityRole="alert">{t("gym.memberships.plans.notLoaded")}</Text> : null}
-      {data && !plans.length ? (
+      {data && !shown.length ? (
         <List empty={t("gym.memberships.plans.noneOnSale")}>{[]}</List>
       ) : null}
       {groups.map((group) => (
         <Group
           key={group ?? ""}
           group={group}
-          plans={plans.filter((p) => p.group === group)}
+          plans={shown.filter((p) => p.group === group)}
           currency={data?.currency ?? null}
           onOpen={setOpen}
         />
@@ -117,6 +139,19 @@ function offerLine(plan: Plan, currency: string | null): string | null {
   if (!offer) return null;
   const free = offer.gift ? `Free: ${offer.gift}` : null;
   return `${offer.title}: ${[offer.cheaper ? offer.now : null, free].filter(Boolean).join(". ")}`;
+}
+
+/** Their children, asked for only where the app can read the family. */
+function Who({
+  useFamily,
+  value,
+  onChange,
+}: {
+  useFamily: MembershipsHooks["useFamily"];
+  value: string | null;
+  onChange: (personId: string | null) => void;
+}) {
+  return <WhoFor people={useFamily().data?.dependants ?? []} value={value} onChange={onChange} />;
 }
 
 function Group({
@@ -155,23 +190,27 @@ function Group({
 
 function PlanPage({
   memberships,
+  photos,
   plan,
   currency,
   person,
+  who,
   onChanged,
   onBack,
   onJoin,
   onContact,
 }: {
   memberships: Hooks;
+  photos: WhoCanPhotos;
   plan: Plan;
   currency: string | null;
   /** Whom the list is for; null: a visitor. */
   person: { personId: string; name: string | null; self: boolean } | null;
+  who: ReactNode;
   /** They sent a card or gave a postcode: the list is read again. */
   onChanged: () => void;
   onBack: () => void;
-  onJoin?: (plan: { planId: string; priceId: string }) => void;
+  onJoin?: Join;
   onContact?: () => void;
 }) {
   const [priceId, setPriceId] = useState(
@@ -179,11 +218,14 @@ function PlanPage({
   );
   const [opening, setOpening] = useState<WhoAsk | null>(null);
   const price = plan.prices.find((p) => p.id === priceId) ?? null;
+  // The child who will hold it; null: the reader.
+  const child = person && !person.self ? person : null;
   // What must come first for this price: signing in, a card, a postcode.
   const need = needOf(plan, price);
   const quote = memberships.useQuote(
     plan.id,
     price && !need ? { id: price.id, once: price.unit === "once" } : null,
+    child?.personId,
   );
   const comes = quote.data && quote.data.priceId === price?.id ? quote.data : null;
   const rows = comes ? paymentRows(comes) : [];
@@ -205,6 +247,7 @@ function PlanPage({
           useSendProof: memberships.useSendProof,
           useGivePostcode: memberships.useGivePostcode,
         }}
+        photos={photos}
         back={plan.title ?? ""}
         onBack={() => setOpening(null)}
         onSent={onChanged}
@@ -224,6 +267,7 @@ function PlanPage({
         line={linesOf(plan)}
       />
       {plan.description ? <Text>{plan.description}</Text> : null}
+      {who}
       {price ? (
         <>
           <List>
@@ -259,6 +303,10 @@ function PlanPage({
                   value={priceWords(price.amount, currency, everyOf(price))}
                 />
               ) : null}
+              {feeRows(comes).map((r, at) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: two fees may share a name.
+                <Fact key={at} label={r.label} value={r.value} />
+              ))}
               {comes.offer ? (
                 <Fact
                   label={comes.offer.title}
@@ -302,16 +350,7 @@ function PlanPage({
             <Text accessibilityRole="alert">{t("gym.memberships.plans.noQuote")}</Text>
           ) : null}
           {comes ? (
-            <Text weight="semibold">
-              {[
-                t("gym.memberships.plans.today", {
-                  amount: formatMinor(comes.today, comes.currency),
-                }),
-                then,
-              ]
-                .filter(Boolean)
-                .join(", ")}
-            </Text>
+            <Text weight="semibold">{[todayWords(comes), then].filter(Boolean).join(", ")}</Text>
           ) : null}
           {need ? (
             ask && memberships.useSendProof ? (
@@ -327,7 +366,13 @@ function PlanPage({
             <Button
               size="large"
               label={t("gym.memberships.plans.joinOnWebsite")}
-              onPress={() => onJoin({ planId: plan.id, priceId: price.id })}
+              onPress={() =>
+                onJoin({
+                  planId: plan.id,
+                  priceId: price.id,
+                  ...(child ? { personId: child.personId } : {}),
+                })
+              }
             />
           ) : (
             <Text tone="muted">{t("gym.memberships.plans.joinOnWebsiteSays")}</Text>

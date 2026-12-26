@@ -156,6 +156,7 @@ Start an order for one pass (a class pack, a drop-in or an intro offer). A signe
 | `passTypeId` | string | yes | min length 1, max length 64 |   |
 | `code` | string |   | min length 1, max length 64 | A promo code, as the buyer typed it |
 | `email` | string |   | max length 320 | A guest's email address |
+| `forPersonId` | string |   | min length 1, max length 64 | The child it is for, linked to the signed-in parent buying it: the parent pays |
 | `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first. |
 
 #### Output
@@ -185,6 +186,7 @@ Start an order for a membership plan at a price paid once, upfront (a price whos
 | `priceId` | string | yes | min length 1, max length 64 |   |
 | `code` | string |   | min length 1, max length 64 | A promo code, as the buyer typed it |
 | `email` | string |   | max length 320 | A guest's email address |
+| `forPersonId` | string |   | min length 1, max length 64 | The child it is for, linked to the signed-in parent buying it: the parent pays |
 | `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are |
 
 #### Output
@@ -337,7 +339,7 @@ Void a pass by hand, with the reason: it pays for no more classes; classes alrea
 
 ### staffPlans
 
-For staff: every membership plan, on sale, draft or no longer sold, in the business's order, with what it includes, its payment day, every price (hidden ones too) and how many people hold it now. Prices are in the major unit of `currency`. Read-only.
+For staff: every membership plan, on sale, draft or no longer sold, in the business's order, with what it includes, its payment day, every price (hidden ones too), its joining fees and how many people hold it now. Prices are in the major unit of `currency`. Read-only.
 
 |  |  |
 | --- | --- |
@@ -380,6 +382,9 @@ No fields.
 | `plans[].whoPostcodes` | string or null | yes |   |   |
 | `plans[].whoProofs` | array of string | yes |   |   |
 | `plans[].whoPlans` | array of string | yes |   |   |
+| `plans[].tooOld` | `"move"`, `"end"`, `"ask"` or null | yes |   |   |
+| `plans[].tooOldPlan` | string or null | yes |   |   |
+| `plans[].tooOldPrice` | string or null | yes |   |   |
 | `plans[].prices` | array of object | yes |   |   |
 | `plans[].prices[].amount` | number | yes |   | In the major unit of `currency` |
 | `plans[].prices[].unit` | `"week"`, `"month"`, `"year"`, `"once"` | yes |   | Paid by the week, month or year; `once`: paid upfront |
@@ -397,11 +402,16 @@ No fields.
 | `plans[].prices[].whoAfterId` | string or null | yes |   | The plan's price they move to once it is not theirs; null: the usual one |
 | `plans[].prices[].saleFrom` | string or null | yes |   |   |
 | `plans[].prices[].saleTo` | string or null | yes |   |   |
+| `plans[].fees` | array of object | yes |   | Taken once, with the first payment |
+| `plans[].fees[].id` | string | yes |   |   |
+| `plans[].fees[].name` | string | yes |   |   |
+| `plans[].fees[].amount` | number | yes |   | In the major unit of `currency` |
+| `plans[].fees[].priceId` | string or null | yes |   | The one price it is charged with; null: every price |
 | `currency` | string or null | yes |   | The currency prices are in (ISO 4217), the deployment's one; null until it is set |
 
 ### savePlan
 
-For staff: save a membership plan with all of its prices, a new one or one there is. Give the whole plan: a field left out is emptied, and a price left out is removed. Changing or removing a price changes nothing for people who joined at it: they keep what they agreed to. Each price says how much, how often (every 2 weeks: week and 2; once: paid upfront for its length), its contract (12 months; none), and, by its place in the list, the price it moves to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff only, and a plan showing none says to contact the business. For a person with the memberships:plans permission; anyone else's waits for a person to approve. Returns the plan's id.
+For staff: save a membership plan with all of its prices and joining fees, a new one or one there is. Give the whole plan: a field left out is emptied, and a price or a fee left out is removed. A joining fee is taken once, with the first payment, and never from someone moving between plans; one with `price` goes with that price only. Changing or removing a price changes nothing for people who joined at it: they keep what they agreed to. Each price says how much, how often (every 2 weeks: week and 2; once: paid upfront for its length), its contract (12 months; none), and, by its place in the list, the price it moves to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff only, and a plan showing none says to contact the business. For a person with the memberships:plans permission; anyone else's waits for a person to approve. Returns the plan's id.
 
 |  |  |
 | --- | --- |
@@ -439,6 +449,9 @@ For staff: save a membership plan with all of its prices, a new one or one there
 | `whoPostcodes` | string or null |   | default `null` |   |
 | `whoProofs` | array of string |   | at most 50, default `[]` | The kinds of proof taken; empty: any |
 | `whoPlans` | array of string |   | at most 50, default `[]` | On these plans; empty: any |
+| `tooOld` | `"move"`, `"end"`, `"ask"` or null |   | default `null` | On the birthday that makes someone too old for it: move them to tooOldPlan at tooOldPrice, end it, or ask the family; null: as Settings, Ages and families, says |
+| `tooOldPlan` | string or null |   | default `null` | With move: the plan they move to |
+| `tooOldPrice` | string or null |   | default `null` | With move: that plan's price |
 | `status` | `"draft"`, `"on_sale"`, `"retired"` |   | default `"draft"` |   |
 | `prices` | array of object | yes | at most 12 |   |
 | `prices[].id` | string |   | min length 1, max length 64 | One of the plan's prices to change; left out, a new price |
@@ -455,6 +468,11 @@ For staff: save a membership plan with all of its prices, a new one or one there
 | `prices[].whoProofs` | array of string |   | at most 50, default `[]` | The kinds of proof taken; empty: any |
 | `prices[].whoPlans` | array of string |   | at most 50, default `[]` | On these plans; empty: any |
 | `prices[].whoAfter` | integer or null |   | default `null` | The place in this list of the price they move to once this one is not theirs; null: the plan's usual one |
+| `fees` | array of object |   | at most 10, default `[]` | Joining fees, in the order members see them |
+| `fees[].id` | string |   | min length 1, max length 64 | One of the plan's fees to change; left out, a new fee |
+| `fees[].name` | string | yes | min length 1, max length 60 | What members see: Joining fee, Key |
+| `fees[].amount` | number | yes | &gt; 0, ≤ 100000 | In the major unit |
+| `fees[].price` | integer or null |   | default `null` | The place in `prices` (from 0) of the only price it goes with; null: all |
 
 #### Output
 
@@ -463,6 +481,63 @@ For staff: save a membership plan with all of its prices, a new one or one there
 | `planId` | string | yes |   |   |
 | `status` | `"draft"`, `"on_sale"`, `"retired"` | yes |   |   |
 | `priceIds` | array of string | yes |   |   |
+
+### roomPlans
+
+Which membership plans include which rooms, for the Rooms set-up screen: each plan with the rooms its members book at no extra cost, and how many bookings a week. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `memberships:plans` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `plans` | array of object | yes |   |   |
+| `plans[].id` | string | yes |   |   |
+| `plans[].title` | string | yes |   |   |
+| `plans[].onSale` | boolean | yes |   |   |
+| `plans[].roomIds` | array of string | yes |   | The rooms it includes |
+| `plans[].uses` | number or null | yes |   | Room bookings a week, all its rooms together; null: any number |
+
+### roomPlansSave
+
+Say which membership plans include a room, and how many room bookings a week each of them gives (all its rooms together). Every plan left out no longer includes it. It reaches everyone on the plan at once; what is booked already stays. A person at the screen only: what a plan gives is never set by the assistant or other code.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `memberships:plans` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomId` | string | yes | min length 1, max length 64 |   |
+| `plans` | array of object | yes | at most 100 |   |
+| `plans[].id` | string | yes | min length 1, max length 64 |   |
+| `plans[].uses` | integer or null |   | default `null` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"saved"` | yes |   |   |
+| `plans` | array of object | yes |   |   |
+| `plans[].id` | string | yes |   |   |
+| `plans[].title` | string | yes |   |   |
+| `plans[].onSale` | boolean | yes |   |   |
+| `plans[].roomIds` | array of string | yes |   | The rooms it includes |
+| `plans[].uses` | number or null | yes |   | Room bookings a week, all its rooms together; null: any number |
 
 ## Automations
 

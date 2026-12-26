@@ -42,6 +42,28 @@ export async function usableAddress(ctx: HandlerContext, address: string): Promi
 }
 
 /**
+ * The calling operation's context as a staff author's, for a Person the host creates or changes in
+ * its batch for a caller outside the org. `core_person.created_by` names a staff user, so it is the
+ * admin who invited `address` (null: nobody did) or the first active admin, as at a customer's
+ * first sign-in.
+ */
+export async function asPersonCreator(
+  ctx: HandlerContext,
+  address: string | null,
+): Promise<HandlerContext> {
+  const creator = await creatorFor(ctx.db, address ?? "");
+  if (!creator) throw new ConfigError("There is no admin to create the Person for");
+  // Not a spread: on an outside call the context has members that throw when read.
+  return Object.create(ctx, {
+    user: { value: creator },
+    actor: { value: "automation" },
+    principal: { value: staffPrincipal(creator) },
+    // The Person is the host's to create for the caller: not the caller's write.
+    recordChange: { value: (change: RecordChange) => recordHostChange(ctx, change) },
+  }) as HandlerContext;
+}
+
+/**
  * Whose `address` is. Queues, in the calling operation's batch, the Person it creates (no match)
  * or the notice to admins (several matches). Refuses an address that is not one, and an erased
  * person's address, with the same words for both.
@@ -73,21 +95,10 @@ export async function personForAddress(
   }
 
   // No one has the address: a Person is created with it, in this batch, by the code person.create
-  // runs. `core_person.created_by` names a staff user, so it is created for the admin who invited
-  // the address or the first active admin, as at a customer's first sign-in.
-  const creator = await creatorFor(ctx.db, email);
-  if (!creator) throw new ConfigError("There is no admin to create the Person for");
+  // runs.
+  const asCreator = await asPersonCreator(ctx, email);
   // Loaded lazily: operations/person.ts is reachable from the modules that import this one.
   const { personCreate } = await import("../operations/person.ts");
-  // A view of the context with a staff author. Not a spread: on an outside call the context has
-  // members that throw when read.
-  const asCreator = Object.create(ctx, {
-    user: { value: creator },
-    actor: { value: "automation" },
-    principal: { value: staffPrincipal(creator) },
-    // The Person is the host's to create for the caller: not the caller's write.
-    recordChange: { value: (change: RecordChange) => recordHostChange(ctx, change) },
-  }) as HandlerContext;
   const { displayName, phone } = options.create ?? {};
   const input = personCreate.input.parse({
     emails: [{ email, primary: true }],

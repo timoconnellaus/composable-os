@@ -47,7 +47,8 @@ host holds to it wherever that is sold: on the web, in the app, at the desk and 
 ## Main flows
 
 - **A student price.** The business adds Student in Settings, Proof for prices, and a price on a plan for
-  people with that proof. A member asks for it and shows their card. Staff press Yes in Cards to
+  people with that proof. A member asks for it, and sends a photo of their card from the phone app or
+  shows it at the desk. Staff press Yes in Cards to
   check. The member joins at the price. Four weeks before the last day they are told what it
   becomes, and the first payment after that day is the usual price.
 - **A family.** The first child on a plan pays the usual price and the next ones less. When the first
@@ -59,4 +60,5 @@ host holds to it wherever that is sold: on the web, in the app, at the desk and 
 ## What is built
 
 The rule on plans, prices, passes, tickets and offers; proof and its pages; offers and family prices on
-memberships; the emails. A photo of the card, money off a joining fee and locals by distance are not built.
+memberships; the emails; a photo of the card from the phone app, private to the person and the staff
+who check it, and deleted with the answer. Money off a joining fee and locals by distance are not built.

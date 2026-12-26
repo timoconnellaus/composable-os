@@ -42,7 +42,7 @@ import { type Principal, placedAs } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { type MoveHook, onEveryRecordMove, onRecordMove } from "../records/lifecycle.ts";
 import { assertCreateRules } from "../records/states.ts";
-import { boundMoment, pathReader, UNREADABLE } from "../records/windows.ts";
+import { boundMoment, type PathReader, pathReader, UNREADABLE } from "../records/windows.ts";
 import { guardStatement } from "../recurring/bookkeeping.ts";
 import { erasedAddresses } from "../sync/ingest.ts";
 import { isLiveDependant, linkGuardStatement } from "../visibility/guardians.ts";
@@ -86,6 +86,41 @@ export interface StartedHeld {
   codeApplied: boolean | null;
   recordId: string;
   token: string | null;
+}
+
+/** The price of one now, in the major unit: the declared path, else the setting (ADR 0505). */
+async function priceNow(reader: PathReader, moves: MovesDefinition): Promise<unknown> {
+  const price = moves.price?.field === undefined ? null : await reader.read(moves.price.field);
+  if ((price === null || price === "") && moves.price?.setting !== undefined) {
+    return reader.setting(moves.price.setting);
+  }
+  return price;
+}
+
+/**
+ * A paid one its customer moves to another time keeps what it cost (ADR 2262). One that costs more
+ * now is refused with both prices: they cancel it, in time for a refund, and buy the other.
+ */
+export async function assertNotDearer(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  after: Record<string, unknown>,
+  paid: unknown,
+): Promise<void> {
+  const moves = movesOf(object);
+  if (!moves) return;
+  const now = await priceNow(pathReader(ctx, object, after), moves);
+  const price = now === null || now === "" || now === UNREADABLE ? Number.NaN : Number(now);
+  if (price <= Number(paid ?? 0)) return;
+  throw new ValidationError(
+    `This ${object.label.toLowerCase()} costs more than the one it would replace. Cancel that one and book this.`,
+    {
+      rule: "dearer",
+      paid: Number(paid ?? 0),
+      price: Number.isNaN(price) ? null : price,
+      currency: await loadOrderCurrency(ctx.db),
+    },
+  );
 }
 
 const notForSale = () => new ValidationError("This cannot be bought", { rule: "not_for_sale" });
@@ -297,12 +332,8 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
 
   // The price of one: the declared path, else the setting, read now (ADR 0505's reader).
   const reader = pathReader(host, object, after);
-  let price: unknown = null;
-  if (moves.price?.field !== undefined) price = await reader.read(moves.price.field);
+  const price = await priceNow(reader, moves);
   if (price === UNREADABLE) throw notForSale();
-  if ((price === null || price === "") && moves.price?.setting !== undefined) {
-    price = await reader.setting(moves.price.setting);
-  }
   const unitPrice = toMinorUnits(typeof price === "string" ? Number(price) : price, currency);
   if (unitPrice === null || unitPrice <= 0) {
     throw new ValidationError("This has no price yet", { rule: "no_price" });

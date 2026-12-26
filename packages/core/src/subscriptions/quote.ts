@@ -2,6 +2,8 @@
 // what is taken today, every payment after it, the contract's last day and the price it moves to.
 // Worked out by the same function `subscription.start` keeps its terms with (terms.ts), from the
 // same priced line, so what the page says and what is charged cannot differ. Reads only.
+
+import { wouldHold } from "../family/held-by.ts";
 import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { priceLines } from "../orders/orders.ts";
@@ -17,6 +19,7 @@ import {
   openHolds,
   standing,
 } from "./deals.ts";
+import { feesFor, feesTotal, type JoiningFee } from "./fees.ts";
 import type { PlanPrice, PriceInterval } from "./prices.ts";
 import { addLocalLength, addPeriods, type JoiningTerms } from "./terms.ts";
 import { hasContinuation, trialUsed } from "./trial.ts";
@@ -42,6 +45,8 @@ export interface PlanQuote {
   today: number;
   trialDays: number | null;
   freeUntil: string | null;
+  /** Charged once, today, inside `today` (ADR 2200): none for someone already on a plan. */
+  fees: JoiningFee[];
   payments: QuotedPayments[];
   committedUntil: string | null;
   movesAt: string | null;
@@ -102,7 +107,8 @@ export async function quotePlan(
     priceId?: string | undefined;
     once?: boolean;
     code?: string | undefined;
-    forPersonId?: string | undefined;
+    /** Who would hold it, for the offers, the trial and the fees: staff, anyone; a customer, their child. */
+    personId?: string | undefined;
   },
 ): Promise<PlanQuote> {
   const currency = await loadOrderCurrency(ctx.db);
@@ -132,7 +138,12 @@ export async function quotePlan(
   // As `subscription.start` would answer this caller: a guest gets no trial, a customer one, once.
   let trialDays = plan.recurring?.trialDays ?? null;
   if (trialDays && caller.kind === "public") trialDays = null;
-  const personId = caller.kind === "customer" ? caller.personId : (input.forPersonId ?? null);
+  const personId = await wouldHold(
+    ctx,
+    caller.kind === "customer" ? caller.personId : null,
+    input.personId,
+    "personId",
+  );
   if (trialDays && personId) {
     if (
       (await trialUsed(ctx, personId, plan.object)) ||
@@ -162,7 +173,16 @@ export async function quotePlan(
       })
     : { price: usual, usual, deal: null, forSome: null, code: { given: false } };
   const { price } = joined;
+  const fees = definition
+    ? await feesFor(
+        ctx.db,
+        definition,
+        { planId: plan.recordId, priceId: usual.id, currency, now: ctx.now },
+        { personId },
+      )
+    : [];
   const terms = dealTerms(joined, {
+    fees: feesTotal(fees),
     now: ctx.now,
     trialDays,
     freeUntil: null,
@@ -179,6 +199,7 @@ export async function quotePlan(
     today: terms.today,
     trialDays,
     freeUntil: terms.freeUntil,
+    fees,
     payments: paymentsOf(freeByOffer(joined) ? usual : price, terms, ctx.now),
     committedUntil: terms.committedUntil,
     movesAt: terms.move?.at ?? null,

@@ -23,6 +23,7 @@ import {
   type ProducerResult,
   type ProducerRun,
   parseFloor,
+  phoneMessagesDue,
   type RunToolInput,
   type RunToolResult,
   releaseWaitingRoutineMessages,
@@ -34,12 +35,14 @@ import {
   runDuplicateCron,
   runFollowUpsDue,
   runOutsideListsDue,
+  runOwingDue,
   runPayoutsDue,
   runProductSetup,
   runPublishDue,
   runQuotesDue,
   runRecurringDue,
   runReindexDue,
+  runRepeatsDue,
   runStaffingDue,
   runTimedMovesDue,
   runWaitlistDue,
@@ -49,8 +52,10 @@ import {
   type StartRunInput,
   sendAgreementAskMail,
   sendAgreementCopies,
+  sendFamilyMail,
   sendOfferMail,
   sendPersonStopMail,
+  sendReadyPushes,
   sendReadyTexts,
   sendScheduledTexts,
   setDeployedProduct,
@@ -83,6 +88,7 @@ import { answerCallback } from "./connections/callback-door.ts";
 import { connectionsOf, passInbound } from "./connections/client.ts";
 import { connectionsClient, startConnections } from "./connections/node.ts";
 import { Executor, type ExecutorOptions } from "./executor/executor.ts";
+import { inHostProblem } from "./executor/in-host.ts";
 import { packsProblem } from "./extensions/shipped-list.ts";
 import { recordInstall, stampedInstall } from "./extensions/shipped-stamp.ts";
 import { extensionWorkspace } from "./extensions/workspace.ts";
@@ -125,6 +131,11 @@ export function startRunner(workerEnv: Env): void {
     workerEnv,
   );
   if (problem) console.error(`cos-runner: ${problem}`);
+  // Said once, and nothing worse: a pack not proved in the host runs in the sandbox (ADR 2600).
+  const inHost = inHostProblem(
+    (workerEnv as unknown as Record<string, string | undefined>).COS_IN_HOST_PACKS,
+  );
+  if (inHost) console.warn(`cos-runner: ${inHost}`);
 }
 
 export {
@@ -582,6 +593,7 @@ export async function minuteTick(env: Env, at: Date) {
       reindex: null,
       recurring: null,
       waitlist: null,
+      repeats: null,
       timedMoves: null,
       acknowledgements: null,
       agreements: null,
@@ -589,6 +601,8 @@ export async function minuteTick(env: Env, at: Date) {
       agreementAsks: null,
       personStopMail: null,
       offerMail: null,
+      familyMail: null,
+      owing: null,
       quotes: null,
       customerSignup: null,
       deferredRuns: null,
@@ -650,6 +664,14 @@ export async function minuteTick(env: Env, at: Date) {
   // The real clock, not the tick's: a tick that runs late must not promote after the cut-off.
   const waitlist = await minuteStep("waitlist", () =>
     runWaitlistDue(env.DB, {
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      events: jobsEventSink(jobScopeOf(env)),
+    }),
+  );
+  // Repeats (stage 166, ADR 2260): someone's place every week, booked by the host a little before
+  // booking opens for them. After the waitlists, whose places are promised already.
+  const repeats = await minuteStep("repeats", () =>
+    runRepeatsDue(env.DB, {
       floor: parseFloor(env.APPROVAL_FLOOR),
       events: jobsEventSink(jobScopeOf(env)),
     }),
@@ -731,6 +753,21 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.prices },
     ),
   );
+  // Emails to families (stage 163): a parent's link to sign, a birthday too old for a plan, 18.
+  const familyMail = await minuteStep("family emails", () =>
+    sendFamilyMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.family },
+    ),
+  );
+  // Money owed (stage 160, ADRs 2201 and 2202): emails about it, and amounts to give the payment
+  // provider for someone's next payment.
+  const owing = await minuteStep("money owed", () =>
+    runOwingDue(
+      { crm: env.DB, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.owing },
+    ),
+  );
   // Quotes (stage 35 step 6, ADR 0736): sent quotes past their valid-until expire. A quiet minute
   // is one indexed read.
   const quotes = await minuteStep("quotes", () =>
@@ -746,24 +783,22 @@ export async function minuteTick(env: Env, at: Date) {
     return { opened };
   });
   // Quiet hours (stage 30, ADR 0676): texts and pushes that waited for them to end are ready to
-  // go, or expired when their moment passed. Then every text ready to go (released now, back
-  // after a full pending pool, or held and not yet put to a person) is handed to the text
-  // connection (ADR 0672); pushes are their gatekeeper's (a later step). A quiet minute is two
-  // indexed reads.
+  // go, or expired when their moment passed. Then every push ready to go is handed to the push
+  // connection (ADR 2080), and every text ready to go (released now, its push not taken, back
+  // after a full pending pool, or held and not yet put to a person) to the text connection (ADR
+  // 0672). A quiet minute is one read of whether there is any.
   const routineMessages = await minuteStep("routine messages", async () => {
     const db = env.DB.query;
-    const released = await releaseWaitingRoutineMessages(db, at.toISOString());
-    const texts = await sendReadyTexts(
-      { db, integrations: integrationRuntime(env) },
-      { now: at.toISOString() },
-    );
+    const now = at.toISOString();
+    const deps = { db, integrations: integrationRuntime(env) };
+    const due = await phoneMessagesDue(db, now);
+    const released = due ? await releaseWaitingRoutineMessages(db, now) : { ready: [], expired: 0 };
+    const pushes = due ? await sendReadyPushes(deps, { now }) : { sent: 0, other: 0 };
+    const texts = due ? await sendReadyTexts(deps, { now }) : { sent: 0, waiting: 0, other: 0 };
     // A staff member's texts scheduled for the end of quiet hours (ADR 1320 decision 11), each
     // check asked again. A quiet minute is one indexed read.
-    const scheduled = await sendScheduledTexts(
-      { db, integrations: integrationRuntime(env) },
-      at.toISOString(),
-    );
-    return { ready: released.ready.length, expired: released.expired, texts, scheduled };
+    const scheduled = await sendScheduledTexts(deps, now);
+    return { ready: released.ready.length, expired: released.expired, pushes, texts, scheduled };
   });
   // Follow-ups (stage 103, ADR 1370): what a step lined up for a card and is due now. A task is
   // made; a text is decided at this moment (the register, quiet hours, the limit shared with
@@ -799,6 +834,7 @@ export async function minuteTick(env: Env, at: Date) {
     reindex,
     recurring,
     waitlist,
+    repeats,
     timedMoves,
     staffing,
     checklists,
@@ -809,6 +845,8 @@ export async function minuteTick(env: Env, at: Date) {
     agreementAsks,
     personStopMail,
     offerMail,
+    familyMail,
+    owing,
     quotes,
     customerSignup,
 

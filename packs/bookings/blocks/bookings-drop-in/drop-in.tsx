@@ -22,12 +22,19 @@ import {
   type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
+  type SigningHooks,
+  type SigningRefusal,
+  signingHooksOf,
+  signingRefusal,
   withAgreements,
 } from "@composable-os/client";
 import type { BookingsHooks, TimetableClass } from "@composable-os/pack-bookings/client";
 import {
+  cancelledLine,
   classTime,
+  coachOf,
   formatAmount,
+  onlinePart,
   opensLabel,
   placesLabel,
   refusalMessage,
@@ -40,6 +47,7 @@ import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
+import { SignStep } from "../web-family/sign-step.tsx";
 import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
@@ -47,7 +55,7 @@ export type DropInAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "u
 
 /** `useGiveBirthDate` is a signed-in member's: a visitor signs in for a class with ages. */
 type Hooks = Pick<BookingsHooks, "useTimetable" | "useBuy"> &
-  Partial<Pick<BookingsHooks, "useGiveBirthDate">>;
+  Partial<Pick<BookingsHooks, "useGiveBirthDate"> & SigningHooks>;
 
 /** What the buyer is shown before they leave for the provider's page. */
 export interface StartedDropIn {
@@ -106,34 +114,39 @@ export function DropIn({
       />
     );
   }
+  // One on now is still on the timetable, but there is no paying for it any more.
+  const classes = timetable.data.classes.filter((klass) => !klass.running);
   return (
     <section className="grid gap-4" aria-label="Pay for a class">
-      {timetable.data.classes.length === 0 ? (
-        <EmptyState title="No classes in these days." />
-      ) : null}
+      {classes.length === 0 ? <EmptyState title="No classes in these days." /> : null}
       <ul className="grid gap-2">
-        {timetable.data.classes.map((klass) => (
+        {classes.map((klass) => (
           <li
             key={klass.id}
             className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
           >
             <div className="grid gap-1">
-              <strong>{klass.title ?? "Class"}</strong>
+              <strong className={klass.state === "cancelled" ? "line-through" : undefined}>
+                {klass.title ?? "Class"}
+              </strong>
               <span>{classTime(klass)}</span>
               <span className="text-muted-foreground text-sm">
-                {[
-                  opensLabel(klass),
-                  klass.ages,
-                  klass.staffMember?.name,
-                  klass.room?.name,
-                  placesLabel(klass.places),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+                {klass.state === "cancelled"
+                  ? cancelledLine(klass)
+                  : [
+                      opensLabel(klass),
+                      klass.ages,
+                      coachOf(klass),
+                      klass.room?.name,
+                      onlinePart(klass),
+                      placesLabel(klass.places),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
               </span>
             </div>
-            {/* Nothing to pay for until it opens. */}
-            {opensLabel(klass) ? null : (
+            {/* Nothing to pay for until it opens, or once it is off. */}
+            {klass.state === "cancelled" || opensLabel(klass) ? null : (
               <Button variant="outline" className="max-md:h-11" onClick={() => setChosen(klass)}>
                 Pay for {klass.title ?? "this class"}
               </Button>
@@ -175,6 +188,9 @@ function PayForm({
   const [minor, setMinor] = useState<string | null>(null);
   // A class for some ages, and no date of birth held: asked for here, once (stage 144).
   const [needs, setNeeds] = useState<(AgeRefusal & { personId: string }) | null>(null);
+  // A parent or guardian signs first (ADR 2232).
+  const [signs, setSigns] = useState<SigningRefusal | null>(null);
+  const signing = signingHooksOf(bookings);
   // A visitor's agreements for this attempt: in this component's state only (never the app's
   // cache), kept if the payment cannot start so nothing is typed twice, forgotten once it starts,
   // when they go back, and when they leave the page.
@@ -239,6 +255,11 @@ function PayForm({
       });
       window.location.assign(page.url);
     } catch (error) {
+      const sign = signingRefusal(error);
+      if (sign && signing) {
+        setSigns(sign);
+        return;
+      }
       const refusal = agreementRefusal(error);
       if (refusal?.kind === "read_again" || refusal?.kind === "changed") setAgreed(null);
       setProblem(purchaseErrorWords(error) ?? "We could not start the payment. Try again soon.");
@@ -281,6 +302,19 @@ function PayForm({
         onCancel={() => setNeeds(null)}
         onGiven={() => {
           setNeeds(null);
+          void pay();
+        }}
+      />
+    );
+  }
+  if (signs && signing) {
+    return (
+      <SignStep
+        asked={signs}
+        hooks={signing}
+        onCancel={() => setSigns(null)}
+        onSigned={() => {
+          setSigns(null);
           void pay();
         }}
       />

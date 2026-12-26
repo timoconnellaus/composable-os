@@ -108,6 +108,8 @@ const CONTEXT_KEYS = {
   media: "runtime",
   // The bytes a person uploaded with the request: data the handler is given, not a store.
   upload: "data",
+  // Key arithmetic only: it signs an address and checks one (ADR 2102).
+  photoLinks: "data",
   models: "runtime",
   judge: "runtime",
   personsWords: "data",

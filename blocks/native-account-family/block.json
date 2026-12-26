@@ -2,9 +2,21 @@
   "name": "native-account-family",
   "pack": null,
   "skin": "native",
-  "operations": ["me.family"],
+  "operations": [
+    "me.family",
+    "me.family.view",
+    "me.family.add",
+    "me.family.remove",
+    "me.family.signIn",
+    "me.family.statement",
+    "me.family.sign",
+    "me.family.askToSign",
+    "me.family.keepParent",
+    "me.family.tooOldOptions",
+    "me.family.tooOldAnswer"
+  ],
   "files": ["family.tsx", "LICENSE"],
-  "dependsOn": ["native-base"],
+  "dependsOn": ["native-base", "native-family"],
   "packages": {
     "@composable-os/client": "*"
   }

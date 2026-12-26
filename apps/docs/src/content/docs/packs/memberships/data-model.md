@@ -42,6 +42,9 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | `untilMinute` | `number` | Classes before |   | min 1; max 1440 | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
 | `opensDays` | `number` | Booking opens (days before) |   | min 0; max 56; a person's to change | People on it may book this many days before a class. Empty: the usual number. Someone holding more than one gets the longest. |
 | `closesMinutes` | `number` | Booking closes (minutes before) |   | min 0; max 10080; a person's to change | People on it may book until this many minutes before a class (0: until it starts). Empty: the usual time. |
+| `repeatsClasses` | `boolean` | Can repeat a class every week |   | a person's to change | Asked only when the Class settings let chosen plans repeat a class. Then people on it can have the same class booked for them every week. |
+| `rooms` | `relation` | Rooms it includes |   | to `bookings.room`, many; a person's to change | Rooms customers on this plan book at no extra cost. Empty: none. A change reaches everyone on the plan at once. |
+| `roomUses` | `number` | Room bookings a week |   | min 1; max 100; a person's to change | All its rooms together. Empty: as often as each room allows. |
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
 | `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
@@ -58,6 +61,9 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | `payWeekday` | `select` | Weekday, for prices paid by the week |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7` |   |
 | `payDate` | `number` | Date, for prices paid by the month or year |   | min 1; max 28 |   |
 | `payFirst` | `select` | The first payment is |   | one of `days`, `full` |   |
+| `tooOld` | `select` | When someone is too old for it |   | one of `move`, `end`, `ask` | Empty: as Settings, Ages and families, says. |
+| `tooOldPlan` | `relation` | The plan they move to |   | to `memberships.plan` |   |
+| `tooOldPrice` | `relation` | At this price |   | to `memberships.price` |   |
 | `showAs` | `select` | Show its prices as |   | one of `weeks`, `always`, `never` |   |
 | `status` | `select` | Status |   | one of `draft`, `on_sale`, `retired`; default `"draft"` |   |
 
@@ -65,8 +71,11 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 
 - `services` → `bookings.service` (many)
 - `classTypes` → `bookings.classtype` (many)
+- `rooms` → `bookings.room` (many)
 - `whoProofs` → `proof` (many)
 - `whoPlans` → `memberships.plan` (many)
+- `tooOldPlan` → `memberships.plan`
+- `tooOldPrice` → `memberships.price`
 
 ### Behaviour declarations
 
@@ -102,6 +111,8 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
       "weekdays",
       "fromMinute",
       "untilMinute",
+      "rooms",
+      "roomUses",
       "agesFrom",
       "agesTo",
       "agesIn",
@@ -160,6 +171,19 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
           "date": "payDate",
           "first": "payFirst"
         }
+      },
+      "tooOld": {
+        "what": "tooOld",
+        "plan": "tooOldPlan",
+        "price": "tooOldPrice"
+      },
+      "joiningFees": {
+        "object": "fee",
+        "plan": "plan",
+        "price": "price",
+        "name": "name",
+        "amount": "amount",
+        "order": "position"
       },
       "trialDays": "trialDays",
       "pause": {
@@ -302,6 +326,32 @@ One price of a membership plan: how much, how often it is paid, how long it last
 ```
 
 </details>
+
+## Joining fee (`memberships.fee`)
+
+A fee taken once, with the first payment on a membership plan. A customer who moves between plans without a break is not charged it again.
+
+|  |  |
+| --- | --- |
+| Plural | Joining fees |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Indexes | `plan` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   |   |
+| `plan` | `relation` | Plan | yes | to `memberships.plan` |   |
+| `price` | `relation` | Only with this price |   | to `memberships.price` | Empty: with every price of the plan. |
+| `amount` | `currency` | Amount | yes | min 0 |   |
+| `position` | `number` | Order |   | min 0; max 1000 |   |
+
+### Relations
+
+- `plan` → `memberships.plan`
+- `price` → `memberships.price`
 
 ## Membership (`memberships.membership`)
 
@@ -529,11 +579,26 @@ A member's membership: granted by the host when their subscription to a plan sta
               "below": "untilMinute"
             }
           ]
+        },
+        {
+          "object": "bookings.roombooking",
+          "when": [
+            {
+              "field": "roomId",
+              "in": "plan.rooms",
+              "empty": "none"
+            }
+          ],
+          "apart": {
+            "uses": "plan.roomUses",
+            "per": "week"
+          }
         }
       ],
       "windows": {
         "opensDays": "plan.opensDays",
-        "closesMinutes": "plan.closesMinutes"
+        "closesMinutes": "plan.closesMinutes",
+        "repeats": "plan.repeatsClasses"
       }
     }
   }
@@ -572,6 +637,7 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
 | `untilMinute` | `number` | Classes before |   | min 1; max 1440 | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
 | `opensDays` | `number` | Booking opens (days before) |   | min 0; max 56; a person's to change | People on it may book this many days before a class. Empty: the usual number. Someone holding more than one gets the longest. |
 | `closesMinutes` | `number` | Booking closes (minutes before) |   | min 0; max 10080; a person's to change | People on it may book until this many minutes before a class (0: until it starts). Empty: the usual time. |
+| `repeatsClasses` | `boolean` | Can repeat a class every week |   | a person's to change | Asked only when the Class settings let chosen plans repeat a class. Then people on it can have the same class booked for them every week. |
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
 | `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
@@ -882,7 +948,8 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
       ],
       "windows": {
         "opensDays": "passtype.opensDays",
-        "closesMinutes": "passtype.closesMinutes"
+        "closesMinutes": "passtype.closesMinutes",
+        "repeats": "passtype.repeatsClasses"
       }
     }
   }

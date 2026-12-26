@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-native-one-to-ones` |
 | Files | `one-to-ones-part.tsx`, `book-one-to-one.tsx`, `my-one-to-one.tsx`, `choices.tsx`, `calendar-opener.tsx`, `page.tsx`, `LICENSE` |
-| Depends on | [native-agree](/reference/blocks/native-agree/), [native-base](/reference/blocks/native-base/), [native-birth-date](/reference/blocks/native-birth-date/), [native-calendar](/reference/blocks/native-calendar/) |
+| Depends on | [native-agree](/reference/blocks/native-agree/), [native-base](/reference/blocks/native-base/), [native-birth-date](/reference/blocks/native-birth-date/), [native-family](/reference/blocks/native-family/), [native-calendar](/reference/blocks/native-calendar/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings` |
 
 ## Operations it calls
@@ -25,6 +25,9 @@ Through its hooks; the host decides what each caller may do.
 
 - [`me.birthDate.set`](/reference/operations/me/#mebirthdateset)
 - [`me.family`](/reference/operations/me/#mefamily)
+- [`me.family.statement`](/reference/operations/me/#mefamilystatement)
+- [`me.family.sign`](/reference/operations/me/#mefamilysign)
+- [`me.family.askToSign`](/reference/operations/me/#mefamilyasktosign)
 - [`x.bookings.oneToOnes`](/packs/bookings/tools/#onetoones)
 - [`x.bookings.oneToOneTimes`](/packs/bookings/tools/#onetoonetimes)
 - [`x.bookings.oneToOneCheck`](/packs/bookings/tools/#onetoonecheck)

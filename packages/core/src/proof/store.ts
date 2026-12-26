@@ -8,6 +8,7 @@ import { type Kysely, type Selectable, sql } from "kysely";
 import { businessDayAt } from "../ages/store.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
+import { dropProofCards } from "../photos/store.ts";
 import { jsonList } from "../records/common.ts";
 import { lookAgain } from "../subscriptions/deals.ts";
 import { addLocalDays, parseLocalDate } from "../time/local.ts";
@@ -86,7 +87,6 @@ export async function queueProofYes(
     good_until: yes.until,
     decided_by: yes.by,
     decided_at: ctx.now,
-    file_id: null,
     words: null,
     told_at: toldNow(yes.until, yes.today, ctx.now),
   };
@@ -104,7 +104,7 @@ export async function queueProofYes(
     ctx.write(
       ctx.db
         .updateTable("core_person_proof")
-        .set((eb) => ({ state: "ended", file_id: null, rev: eb("rev", "+", 1) }))
+        .set((eb) => ({ state: "ended", rev: eb("rev", "+", 1) }))
         .where("person_id", "=", yes.personId)
         .where("kind_id", "=", yes.kind.id)
         .where("state", "=", "waiting"),
@@ -118,6 +118,8 @@ export async function queueProofYes(
       }),
     );
   }
+  // The picture of the card goes with the answer: nothing of it is kept.
+  dropProofCards(ctx, [yes.personId]);
   lookAgain(ctx, [yes.personId]);
   if (proof) await queueProofMail(ctx, "proof_approved", { id, personId: yes.personId });
   return id;
@@ -186,7 +188,7 @@ export async function sweepProofs(ctx: HandlerContext): Promise<{ ended: number;
  */
 export function queueMergeProof(ctx: HandlerContext, survivorId: string, mergedId: string): void {
   ctx.write(
-    sql`UPDATE core_person_proof m SET state = 'ended', file_id = NULL, rev = rev + 1
+    sql`UPDATE core_person_proof m SET state = 'ended', rev = rev + 1
       WHERE m.person_id = ${mergedId} AND m.state IN ('waiting', 'approved') AND EXISTS (
         SELECT 1 FROM core_person_proof s WHERE s.person_id = ${survivorId}
           AND s.kind_id = m.kind_id AND s.state = m.state)`.compile(ctx.db),
@@ -203,6 +205,7 @@ export function queueMergeProof(ctx: HandlerContext, survivorId: string, mergedI
       WHERE person_id = ${mergedId} ON CONFLICT (person_id) DO NOTHING`.compile(ctx.db),
     ctx.db.deleteFrom("core_person_postcode").where("person_id", "=", mergedId),
   );
+  dropProofCards(ctx, [survivorId, mergedId]);
   lookAgain(ctx, [survivorId, mergedId]);
 }
 
@@ -215,4 +218,5 @@ export function queueEraseProof(ctx: HandlerContext, personIds: readonly string[
     ctx.db.deleteFrom("core_person_proof").where("person_id", "in", erased),
     ctx.db.deleteFrom("core_person_postcode").where("person_id", "in", erased),
   );
+  dropProofCards(ctx, personIds);
 }

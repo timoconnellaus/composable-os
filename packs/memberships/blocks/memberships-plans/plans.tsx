@@ -22,7 +22,8 @@
 // A plan may be for some ages (stage 144; agreed mock-up: .kim/mockups/gym/ages/member.html): it says
 // so, and the host goes by the age of the person who will hold it. A member with no date of birth is
 // asked for it here, once. One it is not for is told why and shown the plans that are, and a parent
-// sees the plans for each child linked to them, which staff start for the child.
+// sees the plans for each child linked to them, joins the child and pays: the child holds it (stage
+// 163, ADR 2231). Where a parent signs first (ADR 2232), they sign here and the join goes on.
 //
 // A plan or a price may be for some people only, and may have an offer (stage 170; agreed mock-up:
 // .kim/mockups/gym/offers/member.html): what is for others is left out, what they could open says
@@ -39,13 +40,16 @@ import {
   asksWho,
   forgetAfter,
   formatDay,
-  formatMinor,
   forWords,
   openWords,
   priceWords,
   purchaseErrorWords,
   type RefusedDocument,
+  type SigningHooks,
+  type SigningRefusal,
   say,
+  signingHooksOf,
+  signingRefusal,
   type WhoAsk,
   whoRefusal,
   withAgreements,
@@ -61,6 +65,7 @@ import {
   afterWords,
   allowsWords,
   everyOf,
+  feeRows,
   leadPrice,
   leadPriceWords,
   lengthWords,
@@ -73,10 +78,11 @@ import {
   rateWords,
   shownPrice,
   thenWords,
+  todayWords,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { ChevronRightIcon } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { Alert, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
@@ -86,15 +92,10 @@ import { Input } from "../ui-input/input.tsx";
 import { PageBack, PageBackMark } from "../ui-page-layout/page-layout.tsx";
 import { Pressable } from "../ui-pressable/pressable.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../ui-select/select.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
+import { SignStep } from "../web-family/sign-step.tsx";
+import { WhoFor } from "../web-family/who-for.tsx";
 import { PromoCode } from "../web-who-can/promo-code.tsx";
 import { WhoCanStep } from "../web-who-can/who-can-step.tsx";
 
@@ -130,7 +131,8 @@ function noTrialWords(reason: NoTrial): string {
 /** The optional ones are a signed-in customer's: a visitor's client has none of them. */
 type Hooks = Pick<MembershipsHooks, "usePlans" | "useQuote" | "useSubscribe" | "useBuyPlan"> &
   Partial<
-    Pick<MembershipsHooks, "useFamily" | "useGiveBirthDate" | "useSendProof" | "useGivePostcode">
+    Pick<MembershipsHooks, "useFamily" | "useGiveBirthDate" | "useSendProof" | "useGivePostcode"> &
+      SigningHooks
   >;
 
 export interface PlansProps {
@@ -145,6 +147,8 @@ export interface PlansProps {
   signIn?: PlansSignIn;
   /** The plan open first: a link to one plan's page. */
   planId?: string;
+  /** The child it is for first: a link from the app, where a parent chose them. */
+  forPersonId?: string;
   /** Where "Contact us" goes, for a plan whose price is not shown. Left out, only the words. */
   contactUrl?: string;
 }
@@ -160,16 +164,33 @@ function grouped(plans: readonly Plan[]): { group: string | null; plans: Plan[] 
   return out;
 }
 
-export function Plans({ planId, ...props }: PlansProps) {
+export function Plans({ planId, forPersonId, ...props }: PlansProps) {
   // Whose ages the plans go by: the member's own unless they pick a child.
-  const [childId, setChildId] = useState<string | null>(null);
+  const [childId, setChildId] = useState<string | null>(forPersonId ?? null);
   // The host's refusal of a plan that is not for their age.
   const [age, setAge] = useState<AgeRefusal | null>(null);
   const { data, isPending, error, refetch } = props.memberships.usePlans(
     childId ? { personId: childId } : {},
   );
   const [open, setOpen] = useState<string | null>(planId ?? null);
-  if (isPending) return <p aria-busy="true">Loading the memberships…</p>;
+  const who = props.memberships.useFamily ? (
+    <WhoForFamily
+      useFamily={props.memberships.useFamily}
+      value={childId}
+      onChange={(id) => {
+        setChildId(id);
+        setAge(null);
+      }}
+    />
+  ) : null;
+  if (isPending) {
+    return (
+      <section className="grid gap-6" aria-label="Memberships">
+        {childId ? who : null}
+        <p aria-busy="true">Loading the memberships…</p>
+      </section>
+    );
+  }
   if (error || !data) return <FieldError>We could not load the memberships.</FieldError>;
   if (!data.plans.length) return <EmptyState title="No memberships are on sale yet." />;
   // Once someone is told a plan is not for them, only those that are stay; a child's list starts so.
@@ -185,7 +206,8 @@ export function Plans({ planId, ...props }: PlansProps) {
         plan={plan}
         currency={data.currency}
         person={data.for}
-        forChild={forChild?.name ?? null}
+        forChild={forChild}
+        who={who}
         onChanged={() => void refetch?.()}
         onBack={() => setOpen(null)}
         onNotForAge={(refusal) => {
@@ -200,17 +222,7 @@ export function Plans({ planId, ...props }: PlansProps) {
   }
   return (
     <section className="grid gap-6" aria-label="Memberships">
-      {/* Whose they are matters once one of them is for some ages only. */}
-      {props.memberships.useFamily && data.plans.some((p) => p.ages !== null) ? (
-        <WhoFor
-          useFamily={props.memberships.useFamily}
-          value={childId}
-          onChange={(id) => {
-            setChildId(id);
-            setAge(null);
-          }}
-        />
-      ) : null}
+      {who}
       {age ? (
         <Alert variant="warning" data-age={age.rule}>
           <AlertTitle className="line-clamp-none">{age.message}</AlertTitle>
@@ -291,8 +303,8 @@ function OfferLine({ plan, currency }: { plan: Plan; currency: string | null }) 
   );
 }
 
-/** Whose plans are shown: the member's, or a child's linked to them. Nothing with no children. */
-function WhoFor({
+/** Whose plans are shown, and who holds the one joined: the member, or a child linked to them. */
+function WhoForFamily({
   useFamily,
   value,
   onChange,
@@ -300,27 +312,8 @@ function WhoFor({
   value: string | null;
   onChange: (childId: string | null) => void;
 }) {
-  const id = useId();
   const family = useFamily();
-  const children = family.data?.dependants ?? [];
-  if (!children.length) return null;
-  return (
-    <Field className="max-w-sm gap-1.5">
-      <FieldLabel htmlFor={id}>Who is it for?</FieldLabel>
-      <Select value={value ?? ""} onValueChange={(next) => onChange(next || null)} none="Me">
-        <SelectTrigger id={id}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {children.map((child) => (
-            <SelectItem key={child.personId} value={child.personId}>
-              {child.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </Field>
-  );
+  return <WhoFor people={family.data?.dependants ?? []} value={value} onChange={onChange} />;
 }
 
 /** A line of the plan's page: what it is, and its value. */
@@ -397,6 +390,7 @@ function PlanPage({
   currency,
   person,
   forChild,
+  who,
   onBack,
   onChanged,
   onNotForAge,
@@ -405,8 +399,10 @@ function PlanPage({
   currency: string | null;
   /** Whom the list is for; null: a visitor. */
   person: { personId: string; name: string | null; self: boolean } | null;
-  /** The child it is looked at for, whom staff start it for; null: the reader. */
-  forChild: string | null;
+  /** The child who will hold it, while the reader joins them and pays; null: the reader. */
+  forChild: { personId: string; name: string | null } | null;
+  /** "Who is it for?", for someone with children. */
+  who: ReactNode;
   onBack: () => void;
   /** Something about them changed (a card sent, a postcode given): the list is read again. */
   onChanged: () => void;
@@ -426,6 +422,7 @@ function PlanPage({
   const quote = memberships.useQuote(
     plan.id,
     price && !need ? { id: price.id, once } : null,
+    forChild?.personId,
     promo ?? undefined,
   );
   const [email, setEmail] = useState("");
@@ -443,6 +440,9 @@ function PlanPage({
   const [opening, setOpening] = useState<WhoAsk | null>(null);
   // A guest signs in first: why, in words.
   const [signInFirst, setSignInFirst] = useState<string | null>(null);
+  // A parent or guardian signs first (ADR 2232).
+  const [signs, setSigns] = useState<SigningRefusal | null>(null);
+  const signing = signingHooksOf(memberships);
   // A visitor's agreements for this plan: this component's state only, kept if the membership does
   // not start (nothing typed twice), forgotten once it starts and when they leave the page.
   const [agreed, setAgreed] = useState<AgreeInput[] | null>(null);
@@ -472,6 +472,7 @@ function PlanPage({
                 planId: plan.id,
                 priceId: price.id,
                 ...code,
+                ...(forChild ? { forPersonId: forChild.personId } : {}),
                 ...who,
               }),
             }
@@ -481,6 +482,7 @@ function PlanPage({
                 priceId: price.id,
                 returnUrl,
                 ...code,
+                ...(forChild ? { holderPersonId: forChild.personId } : {}),
                 ...who,
               }),
             };
@@ -528,6 +530,11 @@ function PlanPage({
         if (asksWho(other) && memberships.useSendProof) setOpening(other);
         else if (other.needs === "sign_in" && signIn) setSignInFirst(other.message);
         else setProblem(other.message);
+        return;
+      }
+      const sign = signingRefusal(e);
+      if (sign && signing) {
+        setSigns(sign);
         return;
       }
       const refusal = agreementRefusal(e);
@@ -601,6 +608,20 @@ function PlanPage({
         onGiven={() => {
           setOpening(null);
           onChanged();
+        }}
+      />
+    );
+  }
+
+  if (signs && signing) {
+    return (
+      <SignStep
+        asked={signs}
+        hooks={signing}
+        onCancel={() => setSigns(null)}
+        onSigned={() => {
+          setSigns(null);
+          void onJoin();
         }}
       />
     );
@@ -725,6 +746,7 @@ function PlanPage({
         <p className="text-muted-foreground">{linesOf(plan)}</p>
       </div>
       {plan.description ? <p className="whitespace-pre-line">{plan.description}</p> : null}
+      {who}
       {price ? (
         <Form
           className="grid gap-4"
@@ -773,6 +795,12 @@ function PlanPage({
                 value={priceWords(price.amount, currency, everyOf(price))}
               />
             )}
+            {comes
+              ? feeRows(comes).map((row, at) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: two fees may share a name.
+                  <Line key={at} label={row.label} value={row.value} />
+                ))
+              : null}
             {comes?.offer ? (
               <Line
                 label={comes.offer.title}
@@ -812,7 +840,7 @@ function PlanPage({
               <Line label={t("gym.memberships.plans.endsOn")} value={formatDay(comes.endsAt)} />
             ) : null}
           </dl>
-          {need || forChild ? null : (
+          {need ? null : (
             <PromoCode
               value={promo}
               answer={comes?.code ?? null}
@@ -851,9 +879,7 @@ function PlanPage({
               {comes ? (
                 <>
                   <span className="font-medium" data-cos="part:memberships.plan.today">
-                    {t("gym.memberships.plans.today", {
-                      amount: formatMinor(comes.today, comes.currency),
-                    })}
+                    {todayWords(comes)}
                   </span>
                   <span
                     className="text-sm text-muted-foreground"
@@ -864,26 +890,25 @@ function PlanPage({
                 </>
               ) : null}
             </div>
-            {forChild ? (
-              <p>{say(`Ask the {term:business} to start this one for ${forChild}.`)}</p>
-            ) : (
-              <Button
-                type="submit"
-                size="touch"
-                disabled={pending || Boolean(quote.error) || (promo !== null && quote.isPending)}
-                {...(ask ? { type: "button" as const, onClick: () => setOpening(ask) } : {})}
-              >
-                {need
-                  ? openWords(need.needs)
-                  : asCustomer && trial && (!comes || comes.trialDays)
-                    ? `Start your ${trial}-day free trial`
+            <Button
+              type="submit"
+              size="touch"
+              disabled={pending || Boolean(quote.error) || (promo !== null && quote.isPending)}
+              {...(ask ? { type: "button" as const, onClick: () => setOpening(ask) } : {})}
+            >
+              {need
+                ? openWords(need.needs)
+                : asCustomer && trial && (!comes || comes.trialDays)
+                  ? `Start ${forChild?.name ? `${forChild.name}'s` : "your"} ${trial}-day free trial`
+                  : forChild?.name
+                    ? `Join ${forChild.name}`
                     : "Join"}
-              </Button>
-            )}
-            {!forChild && !need && asCustomer && trial && (!comes || comes.trialDays) ? (
+            </Button>
+            {!need && asCustomer && trial && (!comes || comes.trialDays) ? (
               <p className="text-sm">
-                Your card is taken now and charged when the trial ends, unless you cancel. One free
-                trial per person.
+                {comes?.fees.length
+                  ? t("gym.memberships.plans.trialWithFee")
+                  : "Your card is taken now and charged when the trial ends, unless you cancel. One free trial per person."}
               </p>
             ) : null}
           </div>

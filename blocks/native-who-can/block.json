@@ -2,9 +2,9 @@
   "name": "native-who-can",
   "pack": null,
   "skin": "native",
-  "operations": ["me.proof.send", "me.postcode.set"],
+  "operations": ["me.proof.send", "me.postcode.set", "photo.checkUpload"],
   "files": ["who-can-step.tsx", "LICENSE"],
-  "dependsOn": ["native-base"],
+  "dependsOn": ["native-base", "native-photos"],
   "packages": {
     "@composable-os/client": "*"
   }

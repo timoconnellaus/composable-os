@@ -42,7 +42,16 @@ import { membershipsAutomations } from "./automations.ts";
 import { membershipsDashboards } from "./dashboards.ts";
 import { buyPlan, plans, savePlan, staffPlans } from "./plan-tools.ts";
 import { membershipsRoutineMail } from "./routine-mail.ts";
-import { buy, givePass, holdings, mine, passTypes, voidPass } from "./tools.ts";
+import {
+  buy,
+  givePass,
+  holdings,
+  mine,
+  passTypes,
+  roomPlans,
+  roomPlansSave,
+  voidPass,
+} from "./tools.ts";
 
 /** Who a plan or pass is for by age, which anyone deciding on one reads (ADR 2041). */
 const AGE_READS = [AGES.from, AGES.to, AGES.in];
@@ -84,6 +93,13 @@ const PAY_NAMES = {
   date: "payDate",
   first: "payFirst",
 };
+
+/** What happens to a plan someone is getting too old for (stage 163, ADR 2233). */
+const TOO_OLD = [
+  { value: "move", label: "Move them to another plan" },
+  { value: "end", label: "End it" },
+  { value: "ask", label: "Ask the family" },
+];
 
 /** How a price is shown to members: by the week, or as it is paid. */
 const SHOW_AS = [
@@ -191,7 +207,7 @@ const limits = (readOnly: boolean) =>
   }) as const;
 
 /**
- * A plan's or a pass type's own booking window (stage 153, ADR 2130), read from the plan itself, not
+ * A plan's or a pass type's own booking rules (stage 153, ADR 2130), read from the plan itself, not
  * copied onto what it grants: a gym that opens booking further ahead does so for everyone on it.
  */
 const WINDOW = {
@@ -215,6 +231,15 @@ const WINDOW = {
     min: 0,
     max: 10_080,
     step: 1,
+    personApproves: true,
+  },
+  // The same class every week (stage 166, ADR 2260), where Bookings leaves it to chosen plans.
+  repeatsClasses: {
+    type: "boolean",
+    label: "Can repeat a class every week",
+    description:
+      "Asked only when the Class settings let chosen plans repeat a class. Then people on it can " +
+      "have the same class booked for them every week.",
     personApproves: true,
   },
 } as const;
@@ -252,6 +277,17 @@ const SPENDS_ON_SESSIONS = {
 };
 
 const SPENDS_ON = [SPENDS_ON_CLASSES, SPENDS_ON_SESSIONS];
+
+/**
+ * A room its member books for themselves (`bookings.roombooking`, stage 158), when their plan
+ * includes the room. Counted on its own, so a sauna never uses up a class, and against the plan as it
+ * is now: a room added to a plan is every member's on it, new and old (ADR 2182).
+ */
+const SPENDS_ON_ROOMS = {
+  object: "bookings.roombooking",
+  when: [{ field: "roomId", in: "plan.rooms", empty: "none" as const }],
+  apart: { uses: "plan.roomUses", per: "week" as const },
+};
 
 const RUNNING = ["trialing", "active", "past_due", "unpaid", "paused"] as const;
 
@@ -357,6 +393,26 @@ export default defineExtension({
         },
         ...limits(false),
         ...WINDOW,
+        // Set beside the room, on Bookings' Rooms screen (roomPlansSave).
+        rooms: {
+          type: "relation",
+          label: "Rooms it includes",
+          to: "bookings.room",
+          many: true,
+          description:
+            "Rooms {term:customers} on this plan book at no extra cost. Empty: none. A change " +
+            "reaches everyone on the plan at once.",
+          personApproves: true,
+        },
+        roomUses: {
+          type: "number",
+          label: "Room bookings a week",
+          min: 1,
+          max: 100,
+          step: 1,
+          description: "All its rooms together. Empty: as often as each room allows.",
+          personApproves: true,
+        },
         ...ageFields(),
         ...whoCanFields(),
         trialDays: {
@@ -411,6 +467,15 @@ export default defineExtension({
           step: 1,
         },
         payFirst: { type: "select", label: "The first payment is", options: PAY_FIRST_OPTIONS },
+        // When someone on it gets too old for it (ADR 2233): empty, as Ages and families says.
+        tooOld: {
+          type: "select",
+          label: "When someone is too old for it",
+          options: TOO_OLD,
+          description: "Empty: as Settings, Ages and families, says.",
+        },
+        tooOldPlan: { type: "relation", label: "The plan they move to", to: "memberships.plan" },
+        tooOldPrice: { type: "relation", label: "At this price", to: "memberships.price" },
         showAs: {
           type: "select",
           label: "Show its prices as",
@@ -434,6 +499,8 @@ export default defineExtension({
           "weekdays",
           "fromMinute",
           "untilMinute",
+          "rooms",
+          "roomUses",
           ...AGE_READS,
           "trialDays",
           "opensDays",
@@ -466,6 +533,16 @@ export default defineExtension({
             saleWindow: { from: "saleFrom", until: "saleTo" },
           },
           payDay: { settings: PAY_NAMES, plan: PAY_NAMES },
+          tooOld: { what: "tooOld", plan: "tooOldPlan", price: "tooOldPrice" },
+          // Taken once with the first payment, each as its own line (stage 160, ADR 2200).
+          joiningFees: {
+            object: "fee",
+            plan: "plan",
+            price: "price",
+            name: "name",
+            amount: "amount",
+            order: "position",
+          },
           trialDays: "trialDays",
           // Staff pause a membership for a set time (decision 10, ADR 0531): nothing charged, no
           // classes, until the provider resumes it on its date.
@@ -609,6 +686,31 @@ export default defineExtension({
       },
       indexes: [["plan"]],
     },
+    // One joining fee of one plan, or of one of its prices (stage 160, ADR 2200). Not public: what
+    // someone is charged on joining is the host's answer for them (`subscription.quote`).
+    fee: {
+      label: "Joining fee",
+      plural: "Joining fees",
+      icon: "tag",
+      titleField: "name",
+      navigation: "none",
+      description:
+        "A fee taken once, with the first payment on a membership plan. A {term:customer} who " +
+        "moves between plans without a break is not charged it again.",
+      fields: {
+        name: { type: "text", label: "Name", required: true, maxLength: 60 },
+        plan: { type: "relation", label: "Plan", to: "memberships.plan", required: true },
+        price: {
+          type: "relation",
+          label: "Only with this price",
+          to: "memberships.price",
+          description: "Empty: with every price of the plan.",
+        },
+        amount: { type: "currency", label: "Amount", required: true, min: 0 },
+        position: { type: "number", label: "Order", min: 0, max: 1000, step: 1 },
+      },
+      indexes: [["plan"]],
+    },
     membership: {
       label: "Membership",
       plural: "Memberships",
@@ -695,9 +797,13 @@ export default defineExtension({
           live: ["trialing", "active", "past_due"],
           // An unlimited plan: empty uses is unlimited here, and only here.
           emptyIsUnlimited: true,
-          spendsOn: SPENDS_ON,
+          spendsOn: [...SPENDS_ON, SPENDS_ON_ROOMS],
           // The plan's own booking window (ADR 2130), for as long as they hold it.
-          windows: { opensDays: "plan.opensDays", closesMinutes: "plan.closesMinutes" },
+          windows: {
+            opensDays: "plan.opensDays",
+            closesMinutes: "plan.closesMinutes",
+            repeats: "plan.repeatsClasses",
+          },
         },
       },
       timelineLinks: ["person"],
@@ -898,7 +1004,11 @@ export default defineExtension({
           live: ["active"],
           spendsOn: SPENDS_ON,
           // The plan's own booking window (ADR 2130), for as long as they hold it.
-          windows: { opensDays: "passtype.opensDays", closesMinutes: "passtype.closesMinutes" },
+          windows: {
+            opensDays: "passtype.opensDays",
+            closesMinutes: "passtype.closesMinutes",
+            repeats: "passtype.repeatsClasses",
+          },
         },
       },
       timelineLinks: ["person"],
@@ -1167,6 +1277,8 @@ export default defineExtension({
     voidPass,
     staffPlans,
     savePlan,
+    roomPlans,
+    roomPlansSave,
   },
   dashboards: membershipsDashboards,
   // Staff screens in the product's admin (stage 47, ADR 0660): a person's memberships and passes,

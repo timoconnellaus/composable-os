@@ -24,7 +24,7 @@ import { context, createUser, db, unique } from "./helpers.ts";
 import { type Buyer, CURRENCY, createBuyer, outside, refusal, run } from "./order-fixtures.ts";
 import { paymentsDouble } from "./payments-double.ts";
 import { planPricesFixture } from "./plan-prices-fixture.ts";
-import { plusDays, Schedule } from "./plan-schedule.ts";
+import { plusDays, type ScheduleEnv, schedules } from "./plan-schedule.ts";
 
 const GYM = extId("planprices");
 const PLAN = `${GYM}.plan`;
@@ -41,15 +41,6 @@ let ana: Buyer;
 /** The moment every call runs at, in this test. */
 let now = "2027-02-01T00:00:00.000Z";
 const clock = () => new Date(now);
-const time = {
-  get now() {
-    return now;
-  },
-  set now(at: string) {
-    now = at;
-  },
-  minute: () => runPlanPriceSweep(db, { integrations: runtime, events, clock }),
-};
 
 const staff = () => context(admin, { integrations: runtime, events, clock });
 const as = (buyer: Buyer) => outside(buyer.principal, { integrations: runtime, events, clock });
@@ -73,6 +64,18 @@ const newPrice = (plan: string, amount: number, values: Record<string, unknown> 
     shown: "shown",
     ...values,
   });
+
+const env: ScheduleEnv = {
+  get now() {
+    return now;
+  },
+  set now(at) {
+    now = at;
+  },
+  payments,
+  events: () => events,
+};
+const Schedule = schedules(env);
 
 async function orders(subscriptionId: string) {
   return (
@@ -129,7 +132,7 @@ async function join(buyer: Buyer, plan: string, priceId?: string) {
     { plan: { object: PLAN, id: plan }, returnUrl: RETURN, ...(priceId ? { priceId } : {}) },
     as(buyer),
   );
-  return { started, schedule: await new Schedule(started.subscriptionId, payments, time).paid() };
+  return { started, schedule: await new Schedule(started.subscriptionId).paid() };
 }
 
 interface Quote {

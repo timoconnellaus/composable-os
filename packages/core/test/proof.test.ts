@@ -8,6 +8,7 @@ import {
   goodUntil,
   type InvocationContext,
   newId,
+  photoLinks,
   sendOfferMail,
 } from "../src/index.ts";
 import { mailDouble } from "./agreement-mail-double.ts";
@@ -209,6 +210,93 @@ describe("a child", () => {
     expect(mailTo(parent)).toHaveLength(1);
     expect(await listOf(parent, { personId: idOf(kid) })).toMatchObject({ state: "approved" });
     expect((await listOf(parent))?.state).toBe("none");
+  });
+});
+
+describe("a photo of the card", () => {
+  const links = photoLinks({ secret: "the-photo-links-secret-of-this-test", client: "" });
+  const store = { put: async () => {}, get: async () => null, delete: async () => {} };
+  const more = { clock, photoLinks: links, media: store } as unknown as Partial<InvocationContext>;
+  const bytes = new TextEncoder().encode(
+    "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< >>\n%%EOF\n",
+  );
+  const add = async (buyer: Buyer, input: Record<string, unknown> = {}) =>
+    (
+      await run<{ id: string }>("photo.upload", { use: "private", ...input }, {
+        ...as(buyer),
+        ...more,
+        upload: { bytes },
+      } as never)
+    ).id;
+  const sees = async (who: InvocationContext | ReturnType<typeof as>, photo: string) =>
+    (await run<{ items: unknown[] }>("photo.open", { ids: [photo] }, { ...who, ...more } as never))
+      .items.length === 1;
+  const kept = async (photo: string) =>
+    Boolean(await rawSql.first("SELECT 1 FROM core_member_file WHERE id = ?", photo));
+  const cardOf = async (proof: string) =>
+    (
+      await run<{ items: { id: string; cardId: string | null }[] }>("proof.toCheck", {}, staff())
+    ).items.find((item) => item.id === proof)?.cardId;
+
+  it("is seen by who sent it and by staff who check cards, and deleted with the answer", async () => {
+    const [ana, other] = [
+      await createBuyer(admin, unique("ana")),
+      await createBuyer(admin, unique("other")),
+    ];
+    for (const answer of [{ yes: true }, { yes: false }]) {
+      const photoId = await add(ana);
+      // Not yet on a proof: nobody opens it, staff included.
+      expect(await sees(staff(), photoId)).toBe(false);
+      const { id } = await send(ana, { photoId });
+      expect(await cardOf(id)).toBe(photoId);
+      expect(await sees(as(ana), photoId)).toBe(true);
+      expect(await sees(staff(), photoId)).toBe(true);
+      expect(await sees(as(other), photoId)).toBe(false);
+      expect(await sees(staff(member), photoId)).toBe(false);
+      await decide(id, answer);
+      expect(await kept(photoId)).toBe(false);
+    }
+  });
+
+  it("is only the sender's own, of whoever the proof is for, and used once", async () => {
+    const [parent, kid, other] = [
+      await createBuyer(admin, unique("priya")),
+      await createBuyer(admin, unique("leo")),
+      await createBuyer(admin, unique("other")),
+    ];
+    await run("person.birthDate.set", { personId: idOf(kid), birthDate: "2017-06-01" }, staff());
+    await run("person.link.add", { guardianId: idOf(parent), dependantId: idOf(kid) }, staff());
+    const photoId = await add(parent, { person: idOf(kid) });
+    const rule = async (sending: Promise<unknown>) => (await refusal(sending)).details.rule;
+    expect(await rule(send(other, { photoId }))).toBe("file_not_found");
+    expect(await rule(send(parent, { photoId }))).toBe("file_not_found");
+    const { id } = await send(parent, { photoId, personId: idOf(kid) });
+    expect(await rule(send(parent, { photoId, personId: idOf(kid) }, senior))).toBe(
+      "file_not_found",
+    );
+    // Shown at the desk before anyone looked: the one waiting is over, and its photo goes.
+    await run("proof.give", { personId: idOf(kid), kindId: student }, staff());
+    expect(await cardOf(id)).toBeUndefined();
+    expect(await kept(photoId)).toBe(false);
+  });
+
+  it("goes with a merge's second one, and with an erase", async () => {
+    const [stays, goes] = [
+      await createBuyer(admin, unique("stays")),
+      await createBuyer(admin, unique("goes")),
+    ];
+    const [first, second] = [await add(stays), await add(goes)];
+    await send(stays, { photoId: first });
+    await send(goes, { photoId: second });
+    await run(
+      "customer.disable",
+      { id: goes.principal.customerId, reason: "Two accounts" },
+      staff(),
+    );
+    await run("person.merge", { survivorId: idOf(stays), mergedId: idOf(goes) }, staff());
+    expect([await kept(first), await kept(second)]).toEqual([true, false]);
+    await run("person.erase", { id: idOf(stays) }, staff());
+    expect(await kept(first)).toBe(false);
   });
 });
 

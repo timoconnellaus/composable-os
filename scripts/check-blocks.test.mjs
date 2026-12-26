@@ -13,6 +13,7 @@ import {
   lintDependsOn,
   lintNativeColour,
   lintNoPurchase,
+  lintReach,
   lintSource,
   lintUnlisted,
 } from "./check-blocks.mjs";
@@ -107,9 +108,10 @@ test("a billing operation named as a string, in a subfolder, and unlisted is cau
   assert.deepEqual(lintUnlisted('call("x.courses.buy")', ["x.courses.buy"]), []);
 });
 
-// The one to ones say what a service given in person costs, paid for at the business (ADR 2122):
+// The one to ones and the rooms say what something given in person costs, paid for at the business
+// (ADRs 2122 and 2183):
 // not marked, so held to buying nothing by its operations here.
-const SAYS_A_PRICE = /bookings-native-one-to-ones$/;
+const SAYS_A_PRICE = /bookings-native-(one-to-ones|rooms)$/;
 
 test("every native bookings block is marked noPurchase, and none can buy a drop-in", async () => {
   const { readFileSync } = await import("node:fs");
@@ -306,4 +308,34 @@ test("a block and its block.json list the same files: one missing from either fa
   assert.match(problems[2], /lists gone\.tsx in files, which is not in the block/);
   assert.match(problems[0], /web-form\/block\.json:1: files: the block has form\.css/);
   assert.match(problems[1], /has parts\/row\.tsx, which its block\.json does not list in files/);
+});
+
+test("a block that reaches into another pack, or imports the other skin, fails", () => {
+  const dir = scratchDir("block-reach-");
+  const write = (path, text) => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  };
+  write(
+    "packs/a/blocks/a-list/list.tsx",
+    'import { Row } from "../../../b/blocks/b-parts/row.tsx";\nimport { useList } from "../../client/index.ts";\nimport { View } from "react-native";\nimport { Star } from "lucide-react-native";',
+  );
+  const block = join(dir, "packs/a/blocks/a-list");
+  const rules = (skin, reaches) =>
+    lintReach(block, { skin }, dir, reaches).map((p) => `${p.rule}:${p.line}`);
+  assert.deepEqual(rules("web", {}), ["other-pack:1", "other-skin:3"]);
+  assert.deepEqual(rules("native", { "a-list": "b" }), []);
+  write(
+    "packs/a/blocks/a-list/list.tsx",
+    'import { Button } from "@composable-os/ui/components/button";',
+  );
+  assert.deepEqual(rules("native", { "a-list": "b" }), ["other-skin:1", "other-pack:1"]);
+  // The block beside it, when it is the other skin's, listed in dependsOn or not.
+  write(
+    "packs/a/blocks/a-native-row/block.json",
+    manifest("a-native-row", []).replace("web", "native"),
+  );
+  write("packs/a/blocks/a-list/list.tsx", 'import { Row } from "../a-native-row/row.tsx";');
+  assert.deepEqual(rules("web", {}), ["other-skin:1"]);
+  assert.deepEqual(rules("native", {}), []);
 });

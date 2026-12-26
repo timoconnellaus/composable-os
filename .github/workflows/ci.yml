@@ -200,6 +200,8 @@ jobs:
       # Every stage spec's Status section in the format `pnpm stage:status` reads.
       - run: node scripts/stage-status.mjs --check
       - run: node scripts/check-skills-version.mjs
+      # The decision records, the UI rules' numbers, the owner's corrections and the skills' table.
+      - run: node scripts/check-rules.mjs records
       # The docs site's pages made from Markdown alone (guides, overviews, the glossary): current,
       # and their links whole (ADR 0930). Node alone, like the checks above.
       - run: node apps/docs/scripts/generate.mjs --check --markdown-only
@@ -220,6 +222,26 @@ jobs:
         run: pnpm --filter @composable-os/docs test
       - if: needs.changes.outputs.docs_site == 'true'
         run: pnpm --filter @composable-os/docs build
+
+  # What a change may add to and never take back, read against the merge base: decision records,
+  # migrations on main and the counts of old finds (scripts/check-kept.mjs). Node alone.
+  kept:
+    name: Kept records
+    needs: changes
+    if: needs.changes.outputs.base != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: node scripts/check-kept.mjs "$BASE" "$HEAD"
+        env:
+          BASE: ${{ needs.changes.outputs.base }}
+          HEAD: ${{ needs.changes.outputs.head }}
 
   # Lint, typecheck and unit tests run as parallel jobs (the unit tests as a matrix of shards). The
   # job named "Lint, typecheck, unit tests" (`check`, below) only gathers their results, so the
@@ -374,22 +396,26 @@ jobs:
           done
 
   # The required check. It runs even when a job it needs failed or was skipped (`always()`), and
-  # passes only if lint and typecheck passed, and the unit shards, the screens and the npm packages
-  # passed or were not run (nothing the change reaches; the npm packages outside the full suite). On a
-  # documents-only change it is skipped, as the jobs are, which branch protection counts as
-  # passing (as before the split).
+  # passes only if lint and typecheck passed, and the kept records, the documents, the unit shards, the
+  # screens and the npm packages passed or were not run (nothing the change reaches; the npm packages
+  # outside the full suite). On a documents-only change it is skipped, as the jobs are, which branch
+  # protection counts as passing (as before the split), unless the kept records or the documents' own checks did
+  # not pass: a deleted decision record, or two with one number, is a documents-only change.
   check:
     name: Lint, typecheck, unit tests
-    needs: [changes, lint, typecheck, unit, screens, npm]
-    if: always() && needs.changes.outputs.docs_only != 'true'
+    needs: [changes, kept, docs, lint, typecheck, unit, screens, npm]
+    if: >-
+      always() &&
+      (needs.changes.outputs.docs_only != 'true' || needs.kept.result != 'success' ||
+      needs.docs.result != 'success')
     runs-on: ubuntu-latest
     steps:
       - name: All of them passed
         env:
           RESULTS: ${{ needs.lint.result }} ${{ needs.typecheck.result }}
-          OPTIONAL: ${{ needs.unit.result }} ${{ needs.screens.result }} ${{ needs.npm.result }}
+          OPTIONAL: ${{ needs.kept.result }} ${{ needs.docs.result }} ${{ needs.unit.result }} ${{ needs.screens.result }} ${{ needs.npm.result }}
         run: |
-          echo "lint, typecheck: $RESULTS; unit tests, screens, npm packages: $OPTIONAL"
+          echo "lint, typecheck: $RESULTS; kept records, documents, unit tests, screens, npm packages: $OPTIONAL"
           for result in $RESULTS; do
             [ "$result" = success ] || exit 1
           done

@@ -11,6 +11,8 @@ const PLAN = "'memberships.plan'";
 const IN = (column: string) => `${column} >= :dates_from AND ${column} < :dates_to`;
 const MEMBERS = (states: string) =>
   `SELECT count(*) AS value FROM rec_x_memberships_membership m WHERE m.status IN (${states})`;
+// A plan counts rooms apart from its classes (stage 158): a sauna is not a class taken.
+const CLASSES = "u.spender_type <> 'bookings.roombooking'";
 const statusIs = (values: string[]) => ({
   object: "memberships.membership",
   filter: { field: "status", op: "in" as const, value: values },
@@ -112,10 +114,11 @@ WHERE s.plan_object = ${PLAN} AND o.state IN ('paid', 'part_paid', 'refunded') A
       id: "uses",
       type: "kpi",
       title: "Classes taken",
-      description: "Uses of memberships and passes for classes in the period, not given back.",
+      description:
+        "Uses of memberships and passes for classes in the period, not given back. Room bookings are not counted.",
       sql: `SELECT count(*) AS value FROM rec_allowance_use u
 WHERE u.object_type IN ('memberships.membership', 'memberships.pass') AND u.returned_at IS NULL
-AND ${IN("u.at")}`,
+AND ${CLASSES} AND ${IN("u.at")}`,
       mapping: { value: "value" },
       options: { compare: true },
       layout: { w: 3, h: 1 },
@@ -153,11 +156,12 @@ AND s.canceled_at >= :dates_from AND s.canceled_at < :dates_to GROUP BY month, r
       id: "uses-by-week",
       type: "line",
       title: "Classes taken by week",
-      description: "Uses of memberships and passes per week of the classes, not given back.",
+      description:
+        "Uses of memberships and passes per week of the classes, not given back. Room bookings are not counted.",
       sql: `SELECT to_char(date_trunc('week', u.at_date), 'YYYY-MM-DD') AS week, count(*) AS uses
 FROM rec_allowance_use u
 WHERE u.object_type IN ('memberships.membership', 'memberships.pass') AND u.returned_at IS NULL
-AND u.at >= :dates_from AND u.at < :dates_to GROUP BY week ORDER BY week`,
+AND ${CLASSES} AND u.at >= :dates_from AND u.at < :dates_to GROUP BY week ORDER BY week`,
       mapping: { x: "week", y: ["uses"] },
       layout: { w: 6, h: 2 },
     },

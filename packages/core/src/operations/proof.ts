@@ -25,6 +25,7 @@ import { PROOF_KIND_STATES, PROOF_LASTS } from "../fields/proof.ts";
 import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { attachProofCard, dropProofCards, proofCards } from "../photos/store.ts";
 import { queueProofMail } from "../proof/mail.ts";
 import { goodUntil, type ProofKindRow, type ProofRow, queueProofYes } from "../proof/store.ts";
 import { packPermissionHolders } from "../staffing/rosterers.ts";
@@ -200,6 +201,10 @@ const proofOut = z.object({
   suggestedUntil: z.string().describe("The last day of a yes given today"),
   words: z.string().nullable().describe("Why not, as they read it"),
   decidedAt: z.string().nullable(),
+  cardId: z
+    .string()
+    .nullable()
+    .describe("The photo of the card (mfl_…, opened with photo.open), until it is answered"),
 });
 
 async function proofsWhere(
@@ -234,7 +239,12 @@ async function proofsWhere(
     : query.orderBy("p.sent_at", "desc");
   if (where.personId) query = query.where("p.person_id", "=", where.personId);
   const today = await businessDayAt(ctx.db, ctx.now);
-  return (await query.execute()).map((row) => ({
+  const rows = await query.execute();
+  const cards = await proofCards(
+    ctx.db,
+    rows.filter((row) => row.state === "waiting").map((row) => row.id),
+  );
+  return rows.map((row) => ({
     id: row.id,
     personId: row.person_id,
     personName: row.display_name,
@@ -249,6 +259,7 @@ async function proofsWhere(
     suggestedUntil: goodUntil(row, today),
     words: row.words,
     decidedAt: row.decided_at,
+    cardId: cards.get(row.id) ?? null,
   }));
 }
 
@@ -335,7 +346,6 @@ export const proofDecide = defineOperation({
           .updateTable("core_person_proof")
           .set((eb) => ({
             state: "refused",
-            file_id: null,
             words: input.words || null,
             decided_by: rowUserId(ctx.user),
             decided_at: ctx.now,
@@ -344,6 +354,7 @@ export const proofDecide = defineOperation({
           .where("id", "=", row.id)
           .where("state", "=", "waiting"),
       );
+      dropProofCards(ctx, [row.person_id]);
       await queueProofMail(ctx, "proof_refused", { id: row.id, personId: row.person_id });
       return { id: row.id, goodUntil: null };
     }
@@ -507,9 +518,21 @@ export const meProofSend = defineOperation({
   name: "me.proof.send",
   description:
     "Ask for a price that needs proof, for yourself or someone you act for, as a signed-in " +
-    "customer: the business is told to check your card, which you show at the desk. The price is " +
-    "yours once they say yes. One at a time for each kind.",
-  input: z.object({ kindId: z.string().min(1).max(64), personId: forPerson }).strict(),
+    "customer: with a private photo of your card, or none when you will show it at the desk. The " +
+    "business is told to check it, and the photo is deleted once they have. The price is yours " +
+    "once they say yes. One at a time for each kind.",
+  input: z
+    .object({
+      kindId: z.string().min(1).max(64),
+      personId: forPerson,
+      photoId: z
+        .string()
+        .startsWith("mfl_")
+        .max(64)
+        .optional()
+        .describe("A photo of the card, sent first as a private file of whoever it is for"),
+    })
+    .strict(),
   output: z.object({ id: z.string() }),
   permission: "records:write",
   risk: "write",
@@ -541,6 +564,10 @@ export const meProofSend = defineOperation({
         sent_at: ctx.now,
       }),
     );
+    if (input.photoId && ctx.principal.kind === "customer") {
+      const { customerId } = ctx.principal;
+      await attachProofCard(ctx, input.photoId, { id: proof, personId: id, customerId });
+    }
     // Whoever checks them is told once a day at most for each kind: the queue holds the rest.
     const checkers = await packPermissionHolders(ctx.db, [CHECK], null);
     const notice = await notifyStatements(

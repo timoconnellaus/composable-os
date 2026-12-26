@@ -124,7 +124,8 @@ async function joinedOf(
 /**
  * Which child of their family someone is, by when each started: 1 for the first. The family is
  * everyone with a parent in common; one counts while they are on a plan (`plans`; empty: any) that
- * is still running at `at`, so a child who is leaving is not counted from the day they have left.
+ * is still running at `at`, so a child who is leaving is not counted from the day they have left. A
+ * child of 18 whose link was not kept is out of it (ADR 2230), on the day of `at` too.
  * Somebody with no plan yet comes after everyone who has one.
  */
 export async function childNumber(
@@ -134,11 +135,14 @@ export async function childNumber(
   at: string,
   now: string,
 ): Promise<number> {
+  const open = (link: "mine" | "theirs") =>
+    sql`${sql.ref(`${link}.ended_at`)} IS NULL AND core_person_link_open(${sql.ref(`${link}.dependant_id`)},
+      ${sql.ref(`${link}.kept_at`)}, CAST(${at} AS timestamptz))`;
   const { rows } = await sql<{ id: string }>`SELECT DISTINCT theirs.dependant_id AS id
     FROM core_person_link mine
-    JOIN core_person_link theirs ON theirs.guardian_id = mine.guardian_id AND theirs.ended_at IS NULL
+    JOIN core_person_link theirs ON theirs.guardian_id = mine.guardian_id AND ${open("theirs")}
     JOIN core_person p ON p.id = theirs.dependant_id AND p.deleted_at IS NULL
-    WHERE mine.dependant_id = ${personId} AND mine.ended_at IS NULL`.execute(db);
+    WHERE mine.dependant_id = ${personId} AND ${open("mine")}`.execute(db);
   const children = rows.map((row) => row.id);
   if (!children.length) return 1;
   const started = new Map<string, string>();
@@ -164,7 +168,6 @@ export class PersonFacts {
   private held?: Promise<Map<string, string>>;
   private sent?: Promise<Set<string>>;
   private code?: Promise<string | null>;
-  private kin?: Promise<boolean>;
   private born?: Promise<string | null>;
 
   constructor(db: Db, personId: string, now: string) {
@@ -262,15 +265,19 @@ export class PersonFacts {
     return this.born;
   }
 
-  /** Whether someone acts for them, or they act for someone: a parent, or a parent's child. */
-  family(): Promise<boolean> {
-    this.kin ??= sql<{ one: number }>`SELECT 1 AS one FROM core_person_link l
+  /**
+   * Whether someone acts for them, or they act for someone, at `at` (now, unless said): a parent, or
+   * a parent's child. A child of 18 is nobody's unless the link was kept (ADR 2230).
+   */
+  family(at: string = this.now): Promise<boolean> {
+    const read = sql<{ one: number }>`SELECT 1 AS one FROM core_person_link l
       JOIN core_person d ON d.id = l.dependant_id AND d.deleted_at IS NULL
       JOIN core_person g ON g.id = l.guardian_id AND g.deleted_at IS NULL
-      WHERE l.ended_at IS NULL AND ${this.personId} IN (l.guardian_id, l.dependant_id) LIMIT 1`
+      WHERE l.ended_at IS NULL AND ${this.personId} IN (l.guardian_id, l.dependant_id)
+        AND core_person_link_open(l.dependant_id, l.kept_at, CAST(${at} AS timestamptz)) LIMIT 1`
       .execute(this.db)
       .then(({ rows }) => rows.length > 0);
-    return this.kin;
+    return read;
   }
 }
 

@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { GoodUntil } from "#/components/proof/good-until";
+import { ProofCard } from "#/components/proof/proof-card";
 import { formatDate } from "#/lib/format";
 import { errorMessage, preloadOp, useOp, useOpMutation } from "#/lib/query";
 
@@ -92,6 +93,11 @@ function ToCheck({ proof }: { proof: Proof }) {
             .join(" · ")}
         </span>
       </div>
+      {proof.cardId ? (
+        <ProofCard id={proof.cardId} whose={`${proof.personName}'s`} />
+      ) : (
+        <p className="text-sm">No photo: they'll show it at the desk.</p>
+      )}
       <GoodUntil
         suggested={proof.suggestedUntil}
         about={`${proof.personName}, ${proof.kind}`}

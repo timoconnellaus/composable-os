@@ -67,3 +67,8 @@ start early, so the window is the business's to set. Journeys will use the same 
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
 the code as they are.
+
+## Amended 2026-12-25 (stage 148, ADR 2082)
+
+An urgent **push** goes at once, whatever the hour and whenever its moment is. An urgent **text** keeps
+the rule above. Staff alerts wait through the same window (ADR 2083), not one of each person's own.

@@ -527,6 +527,7 @@ derived: payments' `BASE_URL` is `https://<the environment's host>/gatekeeper/pa
 | `email-send` | none since stage 73 step 6: a module of the connections process, not a Worker the release carries; `ALLOWED_SENDER_DOMAINS` and `INTERNAL_DOMAINS` are the process's settings | none: SES is called with the box's role |
 | `payments` | none since stage 73 step 4: a module of the connections process, not a Worker the release carries | none: the business's Stripe keys are set on its Payments connection (`setStripeKeys`) and sealed there; see "Stripe (payments), in a client repo" |
 | `text` | none since stage 73 step 5: a module of the connections process; `TEXT_PROVIDER` (`fake` only where `live: false`) and `TEXT_SENDER_NUMBER` are the process's settings | the provider's keys, and the fake's `TEXT_FAKE_WEBHOOK_SECRET`, on the process |
+| `push` | `PUSH_PROVIDER`: `direct`, or `fake` only where `live: false`. A setting of the connections process | `PUSH_APPLE_KEY`, `PUSH_APPLE_KEY_ID`, `PUSH_APPLE_TEAM_ID`, `PUSH_APPLE_APP_ID` for iPhones; `PUSH_GOOGLE_KEY` for Android; the fake's `PUSH_FAKE_SECRET`; on the process |
 
 Secrets never go in `product.ts`: `cos deploy` refuses one there. After a deploy it names each
 missing secret and the command to set it, for example
@@ -1014,6 +1015,9 @@ cos fleet install $P --env staging --domain staging.<fleet domain> \
 # A client: its registry rows, its schema, its sandbox function and its sender
 # gym-a.<mail domain>; gym-a-admin.<domain> and gym-a-preview.<domain> need no DNS of their own.
 cos client add gym-a $P --env staging --product gym --name "Gym A"   # --add <pack> for an addition
+# The gym product's own domain: from then on a gym is added as <id>.gymproduct.example
+# (docs/second-customer-runbook.md).
+cos fleet product-domain set gym gymproduct.example $P --env staging
 # Its own domain: two records printed for its DNS; verify once they are in (Client domains).
 cos client hostname add gym-a www.gym-a.example $P --env staging
 cos client hostname verify gym-a www.gym-a.example $P --env staging
@@ -1202,7 +1206,7 @@ cos client remove gym-a $P --env staging
   `COS_PRODUCT` var (`COS_PRESET`, its old name, still read), else its host's `defaultProduct`
   (`crm` for the CRM), and `COS_PACKS="*"` installs that product's packs. A client repository's
   deployment with a bespoke product takes the one `COS_PRODUCT_DEFINITION` pins.
-- **Routine mail's reply address** is the client's admin's (Settings → Your business → Routine email, "Replies"):
+- **Routine mail's reply address** is the client's admin's (Settings → Your business → Messages, "Replies"):
   routine email (a booking's confirmation, a reminder) carries it as its Reply-To and still goes on
   its own. A Reply-To from anywhere else makes an email an ordinary send that waits for a person;
   sign-in codes never carry one.

@@ -15,7 +15,11 @@
     "order.quote",
     "me.birthDate.set",
     "me.proof.send",
-    "me.postcode.set"
+    "me.postcode.set",
+    "me.family.statement",
+    "me.family.sign",
+    "me.family.askToSign",
+    "me.family"
   ],
   "files": ["passes.tsx", "LICENSE"],
   "dependsOn": [
@@ -29,7 +33,8 @@
     "web-agree",
     "web-pay",
     "web-birth-date",
-    "web-who-can"
+    "web-who-can",
+    "web-family"
   ],
   "packages": {
     "@composable-os/client": "*",

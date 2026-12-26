@@ -6,7 +6,9 @@
 // sources (index.ts), its write helpers (writes.ts) and the family a customer is shown
 // (`familyOf`) all ask here.
 //
-// A link is live while it has not ended and both its People are out of the Trash. Everything here is
+// A link is live while it has not ended, both its People are out of the Trash, and the dependant is
+// not 18 yet by their date of birth, unless they said the link may stay (`kept_at`, ADR 2234; the
+// database's `core_person_link_open`). Everything here is
 // read at the moment of the read or the write, never cached, so ending a link (or erasing either
 // Person, which deletes it) stops the guardian's reads at once; their writes carry a guard in
 // their own batch (`linkGuardStatement`), so a link ended a moment before cannot be written
@@ -18,6 +20,7 @@ import { listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { Principal } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
+import { resolveCondition } from "./public.ts";
 
 /** The one kind of link today. */
 export const GUARDIAN_LINK = "guardian";
@@ -29,6 +32,15 @@ export function guardianProblems(object: ObjectDefinition): string[] {
   const problems: string[] = [];
   if (object.name === "person") {
     problems.push("a Person's own record cannot open to their guardians");
+  }
+  if (declared.when !== undefined) {
+    const condition = resolveCondition(object, declared, "customer.guardians");
+    if (typeof condition === "string") problems.push(condition);
+    if (declared.write) {
+      problems.push(
+        "customer.guardians.when limits what a guardian reads: it is not declared with write",
+      );
+    }
   }
   if (declared.madeBy !== undefined) {
     const name = declared.madeBy;
@@ -57,24 +69,28 @@ export function guardianProblems(object: ObjectDefinition): string[] {
 
 /**
  * The live dependants of `personId`, as a subquery of ids: links not ended, of kind guardian,
- * whose guardian and dependant are both out of the Trash. The id is a bound parameter.
+ * whose guardian and dependant are both out of the Trash, the dependant under 18 or keeping it. The id is a bound parameter.
  */
 export function dependantsSql(personId: string): RawBuilder<unknown> {
-  return sql`SELECT l.dependant_id FROM core_person_link l JOIN core_person d ON d.id = l.dependant_id AND d.deleted_at IS NULL JOIN core_person g ON g.id = l.guardian_id AND g.deleted_at IS NULL WHERE l.guardian_id = ${personId} AND l.kind = ${GUARDIAN_LINK} AND l.ended_at IS NULL`;
+  return sql`SELECT l.dependant_id FROM core_person_link l JOIN core_person d ON d.id = l.dependant_id AND d.deleted_at IS NULL JOIN core_person g ON g.id = l.guardian_id AND g.deleted_at IS NULL WHERE l.guardian_id = ${personId} AND l.kind = ${GUARDIAN_LINK} AND l.ended_at IS NULL AND core_person_link_open(l.dependant_id, l.kept_at, now())`;
 }
 
 /**
  * Whose records these are, as a predicate on the view column `column`: the caller's own Person,
- * and with `dependants`, a live dependant's too. Columns are trusted registry identifiers; the
- * person id is bound.
+ * and with `dependants`, a live dependant's too, only those meeting `only` where one is given (the
+ * object's `guardians.when`, ADR 2072; never asked of the caller's own). Columns are trusted
+ * registry identifiers; the person id is bound.
  */
 export function ownersWhere(
   column: string,
   personId: string,
   dependants: boolean,
+  only?: RawBuilder<unknown> | null,
 ): RawBuilder<unknown> {
   const own = sql`${sql.ref(column)} = ${personId}`;
-  return dependants ? sql`(${own} OR ${sql.ref(column)} IN (${dependantsSql(personId)}))` : own;
+  if (!dependants) return own;
+  const theirs = sql`${sql.ref(column)} IN (${dependantsSql(personId)})`;
+  return only ? sql`(${own} OR (${theirs} AND ${only}))` : sql`(${own} OR ${theirs})`;
 }
 
 /** Whether `personId` is a live dependant of `guardianId` now. */
@@ -145,7 +161,7 @@ export async function familyOf(reader: {
     sql<{
       id: string;
       name: string;
-    }>`SELECT p.id AS id, p.display_name AS name FROM core_person_link l JOIN core_person p ON p.id = l.guardian_id AND p.deleted_at IS NULL JOIN core_person me ON me.id = l.dependant_id AND me.deleted_at IS NULL WHERE l.dependant_id = ${me} AND l.kind = ${GUARDIAN_LINK} AND l.ended_at IS NULL ORDER BY p.display_name, p.id`.execute(
+    }>`SELECT p.id AS id, p.display_name AS name FROM core_person_link l JOIN core_person p ON p.id = l.guardian_id AND p.deleted_at IS NULL JOIN core_person me ON me.id = l.dependant_id AND me.deleted_at IS NULL WHERE l.dependant_id = ${me} AND l.kind = ${GUARDIAN_LINK} AND l.ended_at IS NULL AND core_person_link_open(l.dependant_id, l.kept_at, now()) ORDER BY p.display_name, p.id`.execute(
       reader.db,
     ),
   ]);

@@ -458,7 +458,7 @@ async function standsOn(
     if (await query.limit(1).executeTakeFirst()) return { stands: true, child: null };
   }
   const facts = new PersonFacts(db, holder, now);
-  if (holds.families && (await facts.family())) return { stands: true, child: null };
+  if (holds.families && (await facts.family(at))) return { stands: true, child: null };
   if (holds.plans) {
     const others = await db
       .selectFrom("core_subscription")

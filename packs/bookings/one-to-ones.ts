@@ -351,6 +351,8 @@ export function refusalOf(error: unknown, what: "book" | "move" | "cancel" | "ma
   const code = typeof details.rule === "string" ? details.rule : null;
   // What must be agreed first goes back as it is, for the app to show (stage 44, ADR 0644).
   if (code === "agreements_due" || code === "agreements_changed") throw error;
+  // A parent or guardian signs first (ADR 2232): back as it is too, and their screen answers it.
+  if (code === "guardian_signs") throw error;
   // About the person, not the time: on hold, outside what they can book, or their age. A booking
   // being moved is not touched by it, and they are told so.
   const stays = what === "move" ? " This booking stays as it is." : "";

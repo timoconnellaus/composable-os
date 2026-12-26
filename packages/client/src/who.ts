@@ -167,7 +167,12 @@ export function ownProofWords(proof: OwnProof): string {
 /** The hooks a "who can have it" step calls, as the client of the pack that asks has them. */
 export interface WhoHooks {
   useSendProof(): {
-    mutateAsync(input: { kindId: string; personId?: string | undefined }): Promise<unknown>;
+    mutateAsync(input: {
+      kindId: string;
+      personId?: string | undefined;
+      /** A photo of the card, sent first as a private file. */
+      photoId?: string | undefined;
+    }): Promise<unknown>;
   };
   useGivePostcode(): {
     mutateAsync(input: { postcode: string; personId?: string | undefined }): Promise<unknown>;

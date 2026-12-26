@@ -5,7 +5,7 @@ foundation (PR #823) found: every test file of `packages/core` run on Postgres, 
 one fails, the areas and the files each owns, and the type-map rows the run showed wrong. How core
 runs on both databases until the switch is in
 [`packages/db/postgres/README.md`](../../packages/db/postgres/README.md),
-"Core during the overlap"; how a file joins its area's list is in
+"How core reads and writes a column"; how a file joins its area's list is in
 [`packages/core/test/postgres/areas/README.md`](../../packages/core/test/postgres/areas/README.md).
 
 ## The run
@@ -274,7 +274,7 @@ form wherever the two differ, SQLite's kept beside it only where no common form 
    (`dialectSql`,
    deleted at the switch); Kysely's types stay SQLite's until every area is done, then one swap to
    `schema-postgres.ts`; three things done once in the handle instead of at every call (`jsonList`,
-`.orIgnore()`, a raw statement's `?`). `packages/db/postgres/README.md`, "Core during the overlap".
+`.orIgnore()`, a raw statement's `?`). `packages/db/postgres/README.md`, "How core reads and writes a column".
 2. **Step 7 first, or beside the areas.** 69 files fail first on a pack's install (the reconciler's
 SQLite DDL and the generated `rec_x_*` views); `staffing` (20 of its 35), `outside`, `bookings` and
    `extensions` can bring few files green without it. Recommended: start step 7 now, beside the

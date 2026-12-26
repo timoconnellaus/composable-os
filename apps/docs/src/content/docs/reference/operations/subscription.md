@@ -696,7 +696,6 @@ What a plan costs at one of its prices, before anyone pays: what is taken today,
 | Risk | `read` |
 | Audiences | `staff`, `customer`, `public` |
 | Also | host-internal (`hostInternal`) |
-| Staff-only input | `forPersonId` |
 
 ### Input
 
@@ -708,7 +707,7 @@ What a plan costs at one of its prices, before anyone pays: what is taken today,
 | `priceId` | string |   | min length 1, max length 64 | Which of the plan's prices; needed when it has several |
 | `once` | boolean |   | default `false` | The price is one paid once, upfront |
 | `code` | string |   | min length 1, max length 64 | A promo code to try |
-| `forPersonId` | string |   | min length 1, max length 64 | Staff only: who it would be for, whose offers and trial are counted |
+| `personId` | string |   | min length 1, max length 64 | Who would hold it, whose offers and trial are counted: for staff, anyone; for a signed-in customer, a child on their account. Someone already on such a plan pays no joining fee. |
 
 ### Output
 
@@ -722,7 +721,11 @@ What a plan costs at one of its prices, before anyone pays: what is taken today,
 | `every` | object or null | yes |   | How often it is paid; null: once |
 | `every.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
 | `every.count` | number | yes |   |   |
-| `today` | number | yes |   | Taken today, in minor units |
+| `today` | number | yes |   | Taken today, joining fees with it, in minor units |
+| `fees` | array of object | yes |   | Joining fees inside `today`, charged once and never again while the person stays |
+| `fees[].id` | string | yes |   | The fee's record |
+| `fees[].name` | string | yes |   |   |
+| `fees[].amount` | number | yes |   | In minor units, tax included |
 | `trialDays` | number or null | yes |   |   |
 | `freeUntil` | string or null | yes |   | Free until then: nothing is taken today |
 | `payments` | array of object | yes |   | Every payment, in the order they are taken |
@@ -750,7 +753,7 @@ What a plan costs at one of its prices, before anyone pays: what is taken today,
 
 ## subscription.resume
 
-Keep a subscription going that was set to end when its period does, before that happens: the provider charges the next period as usual. A signed-in customer resumes their own; staff any, with the subscriptions:manage permission. An end date set at the provider another way is refused: staff change it there. Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.
+Keep a subscription going that was set to end when its period does, before that happens: the provider charges the next period as usual. A signed-in customer resumes their own; staff any, with the subscriptions:manage permission. An end date set at the provider another way is refused: staff change it there. One ending because its holder gets too old for the plan carries on when staff resume it; a customer chooses another plan instead (me.family.tooOldAnswer). Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.
 
 |  |  |
 | --- | --- |
@@ -783,7 +786,7 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | Risk | `write` |
 | Audiences | `staff`, `customer`, `public` |
 | Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
-| Staff-only input | `holderPersonId`, `anyway` |
+| Staff-only input | `anyway`, `leaveOutFees` |
 
 ### Input
 
@@ -796,7 +799,7 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `returnUrl` | string | yes | min length 1, max length 2000 | Where the payer comes back to |
 | `email` | string |   | max length 320 | The payer's email. Required unless the caller is a signed-in customer. |
 | `offerId` | string |   | min length 1, max length 64 | Take your continuation offer (subscription.offer.mine): free until its date, then charged. A signed-in customer's own offer only. |
-| `holderPersonId` | string |   | min length 1, max length 64 | Staff only: the Person who holds what it gives (a child whose parent pays), when not the payer. The payer, named by email, is billed; the trial and access are the holder's. |
+| `holderPersonId` | string |   | min length 1, max length 64 | The Person who holds what it gives, when not the payer: a child whose parent pays. A signed-in customer names a child linked to them; staff anyone. The payer is billed; the trial and access are the holder's. |
 | `agreements` | array of object |   | at most 20 | A visitor without an account only: what they agreed to on the way to paying, one entry per document the host says is due (each document's current version, the name they typed, a signature for a document agreed to by drawing, every answer for a health form). A signed-in customer agrees first (me.agreements.accept); staff never agree for anyone. |
 | `agreements[].versionId` | string | yes | min length 1, max length 64 | The version's id (agv_…) the visitor read |
 | `agreements[].typedName` | string | yes | min length 1, max length 200 | The name the person typed beside the box: personal data, never shown to an AI |
@@ -812,6 +815,7 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
 | `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 11 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
+| `leaveOutFees` | array of string |   | at most 10 | Staff only: joining fees not charged to this person, by id |
 
 ### Output
 
@@ -823,7 +827,11 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `currency` | string | yes |   |   |
 | `interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
 | `intervalCount` | number | yes |   | Paid every this many of `interval` |
-| `today` | number | yes |   | Paid on the provider's page now, in minor units |
+| `today` | number | yes |   | Paid on the provider's page now, joining fees with it, in minor units |
+| `fees` | array of object | yes |   | Joining fees inside `today`, charged once; none for someone already on such a plan |
+| `fees[].id` | string | yes |   | The fee's record |
+| `fees[].name` | string | yes |   |   |
+| `fees[].amount` | number | yes |   | In minor units, tax included |
 | `committedUntil` | string or null | yes |   | The contract's last moment, or null |
 | `trialDays` | number or null | yes |   | The free days given; null: charged from the start |
 | `freeUntil` | string or null | yes |   | Free until this moment (a continuation offer taken), then charged; else null |

@@ -122,3 +122,4 @@ How many places a record of an object with a capacity has left (a ticket type, a
 | `waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
 | `waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when it cannot be worked out |
 | `requests` | map of string or null |   |   | Only when what takes the places declares requests (a booking's cancel): until when each, made by one holding a place, enters its first state (cancelled in time), ISO 8601; null when that has no end or cannot be worked out |
+| `gives` | map of object |   |   | Only when one holding a place is given something on the day (a class's online link): when it opens and closes (ISO 8601), never what it is (my.given answers whom it is for) |

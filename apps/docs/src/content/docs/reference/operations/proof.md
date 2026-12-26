@@ -220,6 +220,7 @@ One person's proof, newest first: what counts now and until when, what waits to 
 | `items[].suggestedUntil` | string | yes |   | The last day of a yes given today |
 | `items[].words` | string or null | yes |   | Why not, as they read it |
 | `items[].decidedAt` | string or null | yes |   |   |
+| `items[].cardId` | string or null | yes |   | The photo of the card (mfl_…, opened with photo.open), until it is answered |
 
 ## proof.toCheck
 
@@ -254,3 +255,4 @@ No fields.
 | `items[].suggestedUntil` | string | yes |   | The last day of a yes given today |
 | `items[].words` | string or null | yes |   | Why not, as they read it |
 | `items[].decidedAt` | string or null | yes |   |   |
+| `items[].cardId` | string or null | yes |   | The photo of the card (mfl_…, opened with photo.open), until it is answered |

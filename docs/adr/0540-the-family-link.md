@@ -148,3 +148,15 @@ Bookings' `useFamily` hook, which its timetable blocks use to pick whom a member
 the host's own `me.family` and gives it in the `family` tool's shape. The `family` tool stays and
 answers as before, for the API contract; no block calls it. The Memberships section reads
 `me.family` too, to show a linked child's memberships and passes under the child's name.
+
+## Amended 2026-12-25: parents add children, and 18 ends a link (stage 163)
+Staff are no longer the only ones who make a link: where a business lets them, a parent adds a new
+child, and asks staff to link one already on file (ADR [2230](2230-a-parent-adds-their-own-child.md)). A live link gives nothing from
+the dependant's 18th birthday unless they said it may stay (ADR [2234](2234-turning-18-ends-a-parents-access.md)). A parent may buy a
+plan or a pass that their child holds (ADR [2231](2231-a-parent-buys-and-the-child-holds.md)). One hop, one direction and the one seam
+stand.
+
+## Amended 2026-12-25: a condition on what a guardian reads (stage 147, [ADR 2072](2072-what-a-guardian-reads-can-have-a-condition.md))
+
+`customer.guardians.when` limits which of a dependant's records their guardian reads. Left out,
+every one, as before.

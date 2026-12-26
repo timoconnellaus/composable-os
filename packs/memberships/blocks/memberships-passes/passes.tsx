@@ -33,7 +33,11 @@ import {
   type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
+  type SigningHooks,
+  type SigningRefusal,
   showsWho,
+  signingHooksOf,
+  signingRefusal,
   type WhoAsk,
   whoRefusal,
   withAgreements,
@@ -50,6 +54,8 @@ import { Input } from "../ui-input/input.tsx";
 import { OfferPrice } from "../ui-offer-price/offer-price.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
+import { SignStep } from "../web-family/sign-step.tsx";
+import { WhoFor } from "../web-family/who-for.tsx";
 import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 import { PromoCode } from "../web-who-can/promo-code.tsx";
 import { WhoCanStep } from "../web-who-can/who-can-step.tsx";
@@ -67,7 +73,13 @@ export function Passes({
 }: {
   /** The optional ones are a signed-in customer's: a visitor's client does not have them. */
   memberships: Pick<MembershipsHooks, "usePassTypes" | "useBuyPass" | "usePassQuote"> &
-    Partial<Pick<MembershipsHooks, "useGiveBirthDate" | "useSendProof" | "useGivePostcode">>;
+    Partial<
+      Pick<
+        MembershipsHooks,
+        "useFamily" | "useGiveBirthDate" | "useSendProof" | "useGivePostcode"
+      > &
+        SigningHooks
+    >;
   /** For what must be agreed to first, shown inline. Without it, the refusal is only named. */
   agreements?: PassesAgreements;
   /**
@@ -82,7 +94,11 @@ export function Passes({
   /** Where a guest signs in for an intro offer. */
   signInUrl?: string;
 }) {
-  const { data, isPending, error, refetch } = memberships.usePassTypes();
+  // Who will hold it: the member, or a child linked to them, whose parent pays (ADR 2231).
+  const [childId, setChildId] = useState<string | null>(null);
+  const { data, isPending, error, refetch } = memberships.usePassTypes(
+    childId ? { personId: childId } : {},
+  );
   const { start, checkout } = memberships.useBuyPass();
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState<{ id: string; words: string } | null>(null);
@@ -97,8 +113,11 @@ export function Passes({
   const [opening, setOpening] = useState<WhoAsk | null>(null);
   // A promo code, for one pass.
   const [promo, setPromo] = useState<{ id: string; code: string } | null>(null);
-  const priced = memberships.usePassQuote(promo?.id ?? "", promo?.code ?? null);
+  const priced = memberships.usePassQuote(promo?.id ?? "", promo?.code ?? null, childId);
   const answer = promo ? orderCode(priced.data) : null;
+  // A parent or guardian signs first (ADR 2232), for which pass.
+  const [signs, setSigns] = useState<{ id: string; asked: SigningRefusal } | null>(null);
+  const signing = signingHooksOf(memberships);
   // A visitor's agreements for one pass: this component's state only, kept if the purchase does
   // not start (nothing typed twice), forgotten once it starts and when they leave the page.
   const [agreed, setAgreed] = useState<{ id: string; given: AgreeInput[] } | null>(null);
@@ -135,6 +154,7 @@ export function Passes({
           passTypeId,
           // A code that was refused, or is not needed, is not sent: the price shown is the one paid.
           ...(promo?.id === passTypeId && answer === "applied" ? { code: promo.code } : {}),
+          ...(childId ? { forPersonId: childId } : {}),
           ...(signedIn ? {} : { email }),
           ...(!signedIn && given && previous?.kind !== "read_again" ? { agreements: given } : {}),
         }),
@@ -183,6 +203,11 @@ export function Passes({
         else setProblem({ id: passTypeId, words: other.message });
         return;
       }
+      const sign = signingRefusal(e);
+      if (sign && signing) {
+        setSigns({ id: passTypeId, asked: sign });
+        return;
+      }
       const refusal = agreementRefusal(e);
       if (refusal) setAgreed(null);
       const details = (e as { details?: { rule?: unknown; reason?: unknown } }).details;
@@ -229,6 +254,21 @@ export function Passes({
     );
   }
 
+  if (signs && signing) {
+    const { id, asked } = signs;
+    return (
+      <SignStep
+        asked={asked}
+        hooks={signing}
+        onCancel={() => setSigns(null)}
+        onSigned={() => {
+          setSigns(null);
+          void onBuy(id);
+        }}
+      />
+    );
+  }
+
   if (due && agreements) {
     const back = () => setDue(null);
     const passTypeId = due.id;
@@ -261,6 +301,16 @@ export function Passes({
 
   return (
     <section className="grid gap-4" aria-label="Passes">
+      {memberships.useFamily ? (
+        <WhoForFamily
+          useFamily={memberships.useFamily}
+          value={childId}
+          onChange={(id) => {
+            setChildId(id);
+            setProblem(null);
+          }}
+        />
+      ) : null}
       {passTypes.map((type) => {
         const coded = promo?.id === type.id && answer === "applied" ? priced.data : null;
         const { offer, who } = type;
@@ -365,4 +415,17 @@ export function Passes({
       })}
     </section>
   );
+}
+
+/** The member, or a child linked to them. */
+function WhoForFamily({
+  useFamily,
+  value,
+  onChange,
+}: Pick<MembershipsHooks, "useFamily"> & {
+  value: string | null;
+  onChange: (childId: string | null) => void;
+}) {
+  const family = useFamily();
+  return <WhoFor people={family.data?.dependants ?? []} value={value} onChange={onChange} />;
 }

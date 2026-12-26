@@ -60,6 +60,36 @@
         ]
       },
       {
+        "label": "Community",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "packs/community"
+          },
+          {
+            "slug": "packs/community/data-model"
+          },
+          {
+            "slug": "packs/community/tools"
+          },
+          {
+            "slug": "packs/community/permissions"
+          },
+          {
+            "slug": "packs/community/screens"
+          },
+          {
+            "slug": "packs/community/messages"
+          },
+          {
+            "slug": "packs/community/settings"
+          },
+          {
+            "slug": "packs/community/decisions"
+          }
+        ]
+      },
+      {
         "label": "Content",
         "collapsed": true,
         "items": [
@@ -386,6 +416,36 @@
           },
           {
             "slug": "packs/leads/decisions"
+          }
+        ]
+      },
+      {
+        "label": "Levels and skills",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "packs/levels"
+          },
+          {
+            "slug": "packs/levels/data-model"
+          },
+          {
+            "slug": "packs/levels/tools"
+          },
+          {
+            "slug": "packs/levels/permissions"
+          },
+          {
+            "slug": "packs/levels/screens"
+          },
+          {
+            "slug": "packs/levels/messages"
+          },
+          {
+            "slug": "packs/levels/settings"
+          },
+          {
+            "slug": "packs/levels/decisions"
           }
         ]
       },
@@ -920,6 +980,30 @@
         ]
       },
       {
+        "label": "Joining fees and late payments",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/late-payments"
+          },
+          {
+            "slug": "capabilities/late-payments/operations"
+          },
+          {
+            "slug": "capabilities/late-payments/permissions"
+          },
+          {
+            "slug": "capabilities/late-payments/behaviours"
+          },
+          {
+            "slug": "capabilities/late-payments/screens"
+          },
+          {
+            "slug": "capabilities/late-payments/decisions"
+          }
+        ]
+      },
+      {
         "label": "Parties",
         "collapsed": true,
         "items": [
@@ -964,6 +1048,30 @@
           },
           {
             "slug": "capabilities/on-hold/decisions"
+          }
+        ]
+      },
+      {
+        "label": "Members' photos",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/photos"
+          },
+          {
+            "slug": "capabilities/photos/operations"
+          },
+          {
+            "slug": "capabilities/photos/permissions"
+          },
+          {
+            "slug": "capabilities/photos/behaviours"
+          },
+          {
+            "slug": "capabilities/photos/screens"
+          },
+          {
+            "slug": "capabilities/photos/decisions"
           }
         ]
       },
@@ -1155,7 +1263,13 @@
             "slug": "reference/operations/changeset"
           },
           {
+            "slug": "reference/operations/charge"
+          },
+          {
             "slug": "reference/operations/checklist"
+          },
+          {
+            "slug": "reference/operations/circle"
           },
           {
             "slug": "reference/operations/code"
@@ -1225,6 +1339,9 @@
           },
           {
             "slug": "reference/operations/extensionsettings"
+          },
+          {
+            "slug": "reference/operations/family"
           },
           {
             "slug": "reference/operations/fieldoptions"
@@ -1314,6 +1431,9 @@
             "slug": "reference/operations/outside"
           },
           {
+            "slug": "reference/operations/owing"
+          },
+          {
             "slug": "reference/operations/party"
           },
           {
@@ -1321,6 +1441,12 @@
           },
           {
             "slug": "reference/operations/personcode"
+          },
+          {
+            "slug": "reference/operations/phone"
+          },
+          {
+            "slug": "reference/operations/photo"
           },
           {
             "slug": "reference/operations/places"
@@ -1351,6 +1477,9 @@
           },
           {
             "slug": "reference/operations/recurring"
+          },
+          {
+            "slug": "reference/operations/repeat"
           },
           {
             "slug": "reference/operations/residency"
@@ -1387,6 +1516,9 @@
           },
           {
             "slug": "reference/operations/setup"
+          },
+          {
+            "slug": "reference/operations/signing"
           },
           {
             "slug": "reference/operations/staffing"
