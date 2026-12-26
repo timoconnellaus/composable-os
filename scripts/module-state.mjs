@@ -51,6 +51,7 @@ export const MODULE_STATE = {
   // The way back from a record and search's "Opened lately" (ADR 2700): never written to the browser.
   "apps/app/src/lib/back-trail.ts#trails": ["call", BROWSER],
   "apps/app/src/lib/back-trail.ts#opened": ["call", BROWSER],
+  "apps/app/src/lib/back-trail.ts#whose": ["call", BROWSER],
   // The tab's one live socket and the queries it watches (stage 74 step 3).
   "apps/app/src/lib/live.ts#hub": ["call", BROWSER],
   "apps/app/src/lib/live.ts#liveKeys": ["call", BROWSER],

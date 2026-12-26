@@ -168,15 +168,19 @@ function PageLinks({ area, where, id }: Pick<MenuProps, "where" | "id"> & { area
 }
 
 /** The areas down the side of a desk, their pages under each that is open. */
-function DeskAreas({ side, where, waitsIn, id }: MenuProps) {
-  const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
+function DeskAreas({
+  side,
+  where,
+  waitsIn,
+  id,
+  shown,
+  toggle,
+}: MenuProps & {
+  /** The areas an arrow opened: the frame's, so they are as they were after the settings menu. */
+  shown: ReadonlySet<string>;
+  toggle: (key: string) => void;
+}) {
   const here = where?.kind === "area" ? where.area.key : null;
-  const toggle = (key: string) =>
-    setShown((was) => {
-      const next = new Set(was);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
   return (
     <ul {...named("part", "side-areas")}>
       {side.areas.map((area) => {
@@ -273,7 +277,7 @@ function PhoneMenu({
 }: Omit<MenuProps, "id"> & {
   tools?: ReactNode;
   /** Something in it was pressed: it goes, and what was opened takes the focus. */
-  onGone: () => void;
+  onGone: (pathname?: string) => void;
   onEscape: () => void;
 }) {
   const box = useRef<HTMLElement>(null);
@@ -292,7 +296,8 @@ function PhoneMenu({
       }}
       // A link to the page that is open changes no address: the menu closes all the same.
       onClick={(event) => {
-        if ((event.target as HTMLElement).closest("a")) onGone();
+        const link = (event.target as HTMLElement).closest("a");
+        if (link) onGone(link.pathname);
       }}
     >
       {settings ? (
@@ -337,7 +342,7 @@ function PhoneMenu({
             // biome-ignore lint/a11y/useKeyWithClickEvents: the buttons inside handle their own keys.
             <div
               className="mt-2 flex flex-wrap gap-2 border-t border-topbar-foreground/10 pt-2 empty:hidden [&_[data-variant=ghost]]:hover:bg-topbar-muted [&_[data-variant=ghost]]:hover:text-topbar-foreground [&>*]:min-h-11"
-              onClick={onGone}
+              onClick={() => onGone()}
             >
               {tools}
             </div>
@@ -556,6 +561,22 @@ export function SideFrame({
     document.querySelector<HTMLElement>(`[${COS_ATTRIBUTE}="${FOOT_MENU}"]`)?.focus();
   };
 
+  // Another tab of the same page is no change of page (`useFocusOnNavigate`): its title is focused.
+  const gone = (pathname?: string) => {
+    setMenu(false);
+    if (pathname !== window.location.pathname) return;
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>("[data-page-title]")?.focus({ preventScroll: true }),
+    );
+  };
+  const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (key: string) =>
+    setShown((was) => {
+      const next = new Set(was);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+
   const settings = where?.kind === "settings";
   const panel = !side ? (
     <SideMenuPanel aria-label="Main" aria-busy {...named("part", "side-menu")}>
@@ -577,7 +598,14 @@ export function SideFrame({
       {...named("part", "side-menu")}
       foot={side.settings ? <SettingsLink side={side} id="side" /> : undefined}
     >
-      <DeskAreas side={side} where={where} waitsIn={waitsIn} id="side" />
+      <DeskAreas
+        side={side}
+        where={where}
+        waitsIn={waitsIn}
+        id="side"
+        shown={shown}
+        toggle={toggle}
+      />
     </SideMenuPanel>
   );
 
@@ -632,7 +660,7 @@ export function SideFrame({
             where={where}
             waitsIn={waitsIn}
             tools={tools}
-            onGone={() => setMenu(false)}
+            onGone={gone}
             onEscape={closeMenu}
           />
         ) : undefined

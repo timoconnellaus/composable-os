@@ -52,6 +52,7 @@ test("an owner moves round by one menu that stays put", async ({ page }) => {
 test("the settings of an area are one press away, and one press back", async ({ page }) => {
   await open(page, "/people");
   const menu = byName(page, "part:side-menu");
+  await menu.getByRole("button", { name: "Show what is in Money" }).click();
   await byName(page, "part:area-settings").click();
   await expect(menu).toHaveAccessibleName("Settings");
   await expect(menu.getByRole("link", { name: "Members", exact: true })).toHaveAttribute(
@@ -64,16 +65,32 @@ test("the settings of an area are one press away, and one press back", async ({ 
   await expect(page).toHaveURL(/\/settings\/general/);
   await menu.getByRole("link", { name: "Back to work" }).click();
   await expect(menu).toHaveAccessibleName("Main");
+  // What an arrow had opened is open still.
+  await expect(byName(menu, "part:side-page-payments")).toBeVisible();
   await expect(byName(menu, "part:side-areas")).toBeVisible();
 });
 
 test("a record's way back names the page it was opened from", async ({ page }) => {
   const given = unique("Wren");
+  const other = unique("Robin");
+  await createPerson(page, { given: other });
+  await open(page, "/people");
   const id = await createPerson(page, { given });
   await open(page, "/people");
   await page.getByRole("link", { name: given }).first().click();
   await expect(page).toHaveURL(new RegExp(id));
   const back = page.getByTestId("record-page").getByRole("link", { name: "Everyone" });
+  await expect(back).toBeVisible();
+  // The browser's own back and forward keep each page's: it never names the page it is on.
+  await open(page, `/people/${id}`);
+  await expect(back).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+k");
+  const search = page.getByRole("dialog", { name: "Search" });
+  await search.getByRole("combobox").fill(other);
+  await byName(search, "part:side-search-result").filter({ hasText: other }).first().click();
+  await expect(page.getByRole("heading", { name: other }).first()).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: given }).first()).toBeVisible();
   await expect(back).toBeVisible();
   await back.click();
   await expect(page).toHaveURL(/\/people\/?(\?.*)?$/);
@@ -129,6 +146,44 @@ test("search and Add are worked from the keyboard, and the menu read aloud", asy
   await expect(byName(page, "part:side-add-customer")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "New person" })).toBeVisible();
+});
+
+test("Add opens the form of what was asked for, from another list", async ({ page }) => {
+  await open(page, "/x/shop.item");
+  await expect(page.getByRole("button", { name: "New item" }).first()).toBeVisible();
+  // As Add opens a list (`useAddAsked`): the fixture's own, Leads, is a feature these leave off.
+  await page.evaluate(() =>
+    window.history.pushState(
+      { add: true, key: "added", __TSR_key: "added", __TSR_index: 1 },
+      "",
+      "/x/ticketing.event",
+    ),
+  );
+  await expect(page.getByRole("dialog", { name: "New event" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "New item" })).toHaveCount(0);
+});
+
+test("search keeps what has no page, and says when records could not be searched", async ({
+  page,
+}) => {
+  await open(page, "/");
+  await byName(page, "part:open-palette").click();
+  const search = page.getByRole("dialog", { name: "Search" });
+  const box = search.getByRole("combobox");
+  await box.fill("keyboard shortcuts");
+  await expect(byName(search, "part:side-search-result").first()).toContainText(
+    "Keyboard shortcuts",
+  );
+  await page.route("**", (route) =>
+    route.request().postData()?.includes("search.global") ||
+    route.request().url().includes("search.global")
+      ? route.abort()
+      : route.fallback(),
+  );
+  await box.fill(unique("nobody"));
+  await expect(search.getByText("Couldn't search people and records. Try again.")).toBeVisible({
+    timeout: 20_000,
+  });
 });
 
 test("the front desk has its own menu, and finds the rest it may open by search", async ({

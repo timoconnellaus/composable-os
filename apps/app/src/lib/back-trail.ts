@@ -26,13 +26,8 @@ const MAX_OPENED = 8;
 /** A record's name in a way back: a long one is cut, the link stays one line. */
 const LABEL_MAX = 40;
 
-interface Entry {
-  /** The page the trail leads to: a page still leaving the screen keeps its own. */
-  pathname: string;
-  steps: Step[];
-}
-
-const trails = new Map<string, Entry>();
+/** By history entry, the steps that led to it. */
+const trails = new Map<string, Step[]>();
 const opened: Step[] = [];
 /** Whose they are: the person and the role they have. */
 let whose = "";
@@ -62,11 +57,19 @@ const keyOf = (state: unknown, href: string): string =>
 const short = (label: string) =>
   label.length > LABEL_MAX ? `${label.slice(0, LABEL_MAX - 1).trimEnd()}…` : label;
 
-/** Where the page is among the areas, and the words a step back to it has. */
-function stepFrom(side: MySide, href: string): Step | null {
-  const words =
-    wordsAt(side, locationOf(href)) ??
-    document.querySelector("#main [data-page-title]")?.textContent?.trim();
+const same = (a: string, b: string) => a.replace(/\/$/, "") === b.replace(/\/$/, "");
+
+/**
+ * Where the page is among the areas, and the words a step back to it has: a page left before it
+ * was drawn (`drawn`: the page on screen) has none of its own, the title there being another's.
+ */
+function stepFrom(side: MySide, href: string, drawn: string | undefined): Step | null {
+  const at = locationOf(href);
+  const title = () =>
+    drawn && same(drawn, at.pathname)
+      ? document.querySelector("#main [data-page-title]")?.textContent?.trim()
+      : undefined;
+  const words = wordsAt(side, at) ?? title();
   return words ? { href, label: short(words) } : null;
 }
 
@@ -100,10 +103,10 @@ export function useKeepTrail(side: MySide | null): void {
       const left = from;
       from = to;
       if (action.type !== "PUSH" && action.type !== "REPLACE") return;
-      const step = stepFrom(side, left.href);
+      const step = stepFrom(side, left.href, router.state.matches.at(-1)?.pathname);
       const at = locationOf(to.href);
       if (step && action.type === "PUSH") remember(step);
-      const before = trails.get(keyOf(left.state, left.href))?.steps ?? [];
+      const before = trails.get(keyOf(left.state, left.href)) ?? [];
       const steps = step
         ? nextTrail(before, step, {
             href: to.href,
@@ -114,7 +117,7 @@ export function useKeepTrail(side: MySide | null): void {
         : [];
       const key = keyOf(to.state, to.href);
       trails.delete(key);
-      trails.set(key, { pathname: at.pathname, steps });
+      trails.set(key, steps);
       if (trails.size > MAX_ENTRIES) {
         const oldest = trails.keys().next().value;
         if (oldest !== undefined) trails.delete(oldest);
@@ -127,12 +130,12 @@ export function useKeepTrail(side: MySide | null): void {
 export function useTrail(): readonly Step[] {
   const pathname = useMatches({ select: (matches) => matches.at(-1)?.pathname });
   const key = useRouterState({ select: (s) => keyOf(s.location.state, s.location.href) });
+  const address = useRouterState({ select: (s) => s.location.pathname });
   const kept = useRef<{ whose: string; steps: readonly Step[] }>({ whose, steps: [] });
-  const entry = trails.get(key);
-  const same = (a: string, b: string) => a.replace(/\/$/, "") === b.replace(/\/$/, "");
   // The address changes before the page does: the page that is leaving keeps the way back it had.
-  if (entry && pathname && same(entry.pathname, pathname)) {
-    kept.current = { whose, steps: entry.steps };
+  // One with nothing kept (the first page opened) has none, whatever page was drawn before it.
+  if (pathname && same(address, pathname)) {
+    kept.current = { whose, steps: trails.get(key) ?? [] };
   }
   return kept.current.whose === whose ? kept.current.steps : [];
 }
@@ -162,7 +165,14 @@ export function useWayBack(own: () => Step | null): Step | null {
  */
 export function useAddAsked(open: () => void): void {
   const router = useRouter();
-  const asked = useRouterState({ select: (s) => (s.location.state as MoveState).add === true });
+  const pathname = useMatches({ select: (matches) => matches.at(-1)?.pathname });
+  // The address changes before the page does: a list that is leaving does not answer for the next.
+  const asked = useRouterState({
+    select: (s) =>
+      (s.location.state as MoveState).add === true &&
+      pathname !== undefined &&
+      same(s.location.pathname, pathname),
+  });
   const ref = useRef(open);
   ref.current = open;
   useEffect(() => {

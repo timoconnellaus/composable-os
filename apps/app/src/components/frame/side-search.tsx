@@ -140,7 +140,11 @@ export function SideSearch({
   }, [side, others]);
   const order: Record<SideResult["kind"], number> = { page: 0, settings: 1, add: 2, other: 3 };
   const pages = findResults(known, typed).sort((a, b) => order[a.kind] - order[b.kind]);
-  const found = typed && debounced ? people(hits.data ?? []) : [];
+  // While the next words are asked for, only what still answers them stays: Enter opens the first.
+  const answers = (hit: SearchHit) =>
+    debounced === typed || hit.title.toLowerCase().includes(typed.toLowerCase());
+  const found = typed && debounced ? people(hits.data ?? []).filter(answers) : [];
+  const failed = typed !== "" && hits.isError && !hits.isFetching;
   const shownRecords = found.slice(
     0,
     Math.max(MAX_RECORDS_BESIDE_PAGES, MAX_RESULTS - pages.length),
@@ -262,7 +266,12 @@ export function SideSearch({
                 ))}
               </CommandGroup>
             )}
-            {typed !== "" && count === 0 && (
+            {failed && (
+              <p className="px-4 py-5 text-sm text-muted-foreground" role="status">
+                Couldn't search people and records. Try again.
+              </p>
+            )}
+            {typed !== "" && count === 0 && !failed && (
               <p className="px-4 py-5 text-sm text-muted-foreground" role="status">
                 {waiting
                   ? "Searching…"

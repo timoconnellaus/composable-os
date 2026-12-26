@@ -141,10 +141,14 @@ export function useSide(): NonNullable<MyPlaces["side"]> | "loading" | null {
     from: "/_app",
   });
   const on = Boolean(sideMenu && user);
-  const mine = useQuery({ ...myPlacesQuery(user?.id ?? ""), enabled: on });
+  const { data } = useQuery({
+    ...myPlacesQuery(user?.id ?? ""),
+    enabled: on,
+    notifyOnChangeProps: ["data"],
+  });
   if (!on) return null;
-  if (mine.data) return mine.data.side ?? null;
-  return mine.isPending ? "loading" : null;
+  // A menu that could not be read is still to be read: the frame stays, and a page in it is kept.
+  return data ? (data.side ?? null) : "loading";
 }
 
 /**
