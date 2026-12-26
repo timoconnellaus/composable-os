@@ -2,7 +2,13 @@
   "name": "community-settings",
   "pack": "community",
   "skin": "web",
-  "operations": ["extensionSettings.list", "extensionSettings.update", "x.community.starterWords"],
+  "operations": [
+    "extensionSettings.list",
+    "extensionSettings.update",
+    "x.community.starterWords",
+    "photo.settings.get",
+    "photo.settings.set"
+  ],
   "files": ["settings-screen.tsx", "settings-view.tsx", "LICENSE"],
   "dependsOn": [
     "ui-alert",

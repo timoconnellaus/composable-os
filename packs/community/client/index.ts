@@ -59,6 +59,27 @@ export interface ExtensionSettings {
   values: Record<string, SettingValue>;
 }
 
+/** A photo someone in it asked to be taken down, as core's `photo.toCheck` answers it. */
+export interface PhotoToCheck {
+  id: string;
+  /** Its addresses on the host, for whoever is looking and only for a few minutes. */
+  url: string;
+  smallUrl: string | null;
+  /** The record it is on. */
+  object: string;
+  record: string;
+  askedAt: string;
+  askedByName: string | null;
+  /** Null: the business added it. */
+  addedBy: { id: string; name: string | null } | null;
+  hidden: boolean;
+}
+/** Whether children's accounts may share photos, and what is said beside the switch. */
+export interface PhotoSettings {
+  childrenMayShare: boolean;
+  warning: string;
+}
+
 /** The operations this entry calls, as the generated client types them. */
 export type CommunityOperations = {
   "x.community.feed": Read<typeof feed>;
@@ -92,6 +113,19 @@ export type CommunityOperations = {
     kind: "mutation";
     input: { extension: string; values: Record<string, SettingValue> };
     output: ExtensionSettings;
+  };
+  "photo.toCheck": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { items: PhotoToCheck[] };
+  };
+  "photo.putBack": { kind: "mutation"; input: { id: string }; output: { id: string } };
+  "photo.remove": { kind: "mutation"; input: { id: string }; output: { id: string } };
+  "photo.settings.get": { kind: "query"; input: Record<string, never>; output: PhotoSettings };
+  "photo.settings.set": {
+    kind: "mutation";
+    input: { childrenMayShare: boolean };
+    output: PhotoSettings;
   };
 };
 
@@ -246,6 +280,11 @@ export const COMMUNITY_HOOKS_CALL = {
   useGymPost: ["x.community.gymPost"],
   useSettings: ["extensionSettings.list"],
   useSaveSettings: ["extensionSettings.update"],
+  usePhotosToCheck: ["photo.toCheck"],
+  usePutPhotoBack: ["photo.putBack"],
+  useRemovePhoto: ["photo.remove"],
+  usePhotoSettings: ["photo.settings.get"],
+  useSavePhotoSettings: ["photo.settings.set"],
 } as const;
 
 /** `const community = createCommunityHooks({ useQuery, useMutation }, api)`. */
@@ -295,6 +334,12 @@ function allHooks(
     useGymPost: () => useMutation(api.mutation("x.community.gymPost")),
     useSettings: () => useQuery(api.query("extensionSettings.list", { extension: "community" })),
     useSaveSettings: () => useMutation(api.mutation("extensionSettings.update")),
+    /** Photos someone in them asked to be taken down, whichever record each is on. */
+    usePhotosToCheck: () => useQuery(api.query("photo.toCheck", {})),
+    usePutPhotoBack: () => useMutation(api.mutation("photo.putBack")),
+    useRemovePhoto: () => useMutation(api.mutation("photo.remove")),
+    usePhotoSettings: () => useQuery(api.query("photo.settings.get", {})),
+    useSavePhotoSettings: () => useMutation(api.mutation("photo.settings.set")),
   };
 }
 

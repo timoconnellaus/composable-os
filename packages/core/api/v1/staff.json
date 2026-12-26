@@ -96156,7 +96156,7 @@
     },
     {
       "name": "photo.toCheck",
-      "description": "The photos someone in them asked to be taken down and nobody has checked yet, the oldest first (at most 50): which record each is on, when and by whom it was asked, whether it is hidden, and addresses to look at it by. Read-only.",
+      "description": "The photos someone in them asked to be taken down and nobody has checked yet, the oldest first (at most 50): which record each is on, who added it, when and by whom it was asked, whether it is hidden, and addresses to look at it by. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -96239,6 +96239,40 @@
                     "null"
                   ]
                 },
+                "askedByName": {
+                  "description": "Their name; null when they are gone",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "addedBy": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The person who added it, with no name when they are in the Trash; null for one the business added"
+                },
                 "hidden": {
                   "type": "boolean"
                 }
@@ -96255,6 +96289,8 @@
                 "record",
                 "askedAt",
                 "askedBy",
+                "askedByName",
+                "addedBy",
                 "hidden"
               ],
               "additionalProperties": false

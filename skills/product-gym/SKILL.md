@@ -140,10 +140,11 @@ the sidebar with its settings link, then the places across the business. The own
 - **Members**: Members (everyone, levels (`levels/people`: who is at each level of a set and who is ready; a
   class's own are the "Levels" tab beside its list, and a person's are on their page), pipelines, campaigns, memberships to sort, memberships, passes), Inbox and Community; Member
   settings. **Community** (stage 149, ADR 2090; mock-ups `.kim/mockups/gym/community/`) holds To
-  check (what members reported, for admins and whoever they give `community:check` to; it also
-  shows on Today while something waits), Posts, Groups and Settings. Members' posts ship off, and
+  check (what members reported, for admins and whoever they give `community:check` to, and photos
+  someone in them wants down, for whoever holds `photos:check` too; it also shows on Today while
+  something waits), Posts, Groups and Settings. Members' posts ship off, and
   its settings say to have a lawyer look first: the age people join in from, and who answers for
-  what members post. The member app's feed is the pack's `community-native-feed`; no tab of the
+  what members post. They also hold the host's switch for children sharing photos, off. The member app's feed is the pack's `community-native-feed`; no tab of the
   member app holds it yet. The Inbox has three tabs: Conversations, **Texts** (everyone the gym has texts with;
   a person opens their whole text history as a chat, with the shared message writer under it) and
   **Saved messages** (the texts the gym keeps to use again). Texts are read and sent by admins
