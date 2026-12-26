@@ -18,6 +18,11 @@ export function queueMergeNotices(ctx: HandlerContext, survivorId: string, merge
       .updateTable("core_notice_person")
       .set({ about_id: survivorId })
       .where("about_id", "=", mergedId),
+    // One still to go to people picked by hand goes to the survivor.
+    sql`UPDATE core_notice SET audience = jsonb_set(audience, '{people}', (
+        SELECT jsonb_agg(DISTINCT CASE WHEN p = ${mergedId} THEN ${survivorId} ELSE p END)
+        FROM jsonb_array_elements_text(audience -> 'people') p))
+      WHERE audience ->> 'kind' = 'people' AND audience -> 'people' ? ${mergedId}`.compile(ctx.db),
   );
 }
 

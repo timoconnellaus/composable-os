@@ -15,6 +15,9 @@ export interface NoticeFor {
   child: string | null;
   business: string;
   zone: string;
+  /** When it is read, and the business's date then. */
+  now: string;
+  today: string;
   /** YYYY-MM-DD, or null. */
   startsOn: string | null;
 }
@@ -40,15 +43,25 @@ const EVERY = {
 const every = ({ interval, count }: RiseFacts["every"]) =>
   count === 1 ? EVERY[interval][0] : `every ${count} ${EVERY[interval][1]}`;
 
-/** What a new price means for one person, a sentence each. */
-export function priceLines(facts: RiseFacts, to: Pick<NoticeFor, "child" | "zone">): string[] {
+/**
+ * What a new price means for one person, a sentence each. The day they can leave by is not said once
+ * it has come, and after the first payment it is what happened.
+ */
+export function priceLines(
+  facts: RiseFacts,
+  to: Pick<NoticeFor, "child" | "zone" | "now" | "today">,
+): string[] {
   const whose = to.child ? `${to.child}'s` : "Your";
   const day = formatDay(facts.on, { zone: to.zone, weekday: "short", year: false });
   const money = (amount: number) => formatMinor(amount, facts.currency);
+  const change = `from ${money(facts.from)} to ${money(facts.to)} ${every(facts.every)} on ${day}.`;
+  if (facts.on <= to.now) return [`${whose} ${facts.plan} price went ${change}`];
   return [
-    `${whose} ${facts.plan} price goes from ${money(facts.from)} to ${money(facts.to)} ${every(facts.every)} on ${day}.`,
+    `${whose} ${facts.plan} price goes ${change}`,
     "That is the first payment at the new price.",
-    `You can leave before ${dayWords(facts.leaveBefore)} with no fee.`,
+    ...(to.today < facts.leaveBefore
+      ? [`You can leave before ${dayWords(facts.leaveBefore)} with no fee.`]
+      : []),
   ];
 }
 
@@ -94,13 +107,19 @@ export const noticeAlert = (said: NoticeSaid) => ({
   body: cut((said.lines[0] ?? said.words).replace(/\s+/g, " "), 140),
 });
 
-/** The text, two at most: the words when they fit, else where to read them. */
+/**
+ * The text, two at most: the words when they fit, else where to read them. For a new price the
+ * shortest still has its amounts, its day and the day to leave by.
+ */
 export function noticeText(said: NoticeSaid, to: NoticeFor): { text: string; segments: number } {
   const start = `${to.business}: ${said.title}.`;
   const all = [
     `${start} ${(said.lines.length ? said.lines : [said.words]).join(" ")}`,
-    ...(said.lines[0] ? [`${to.business}: ${said.lines[0]} ${said.lines[2]}`] : []),
-    `${start} Read it in your account.`,
+    ...(said.lines[0]
+      ? [to.business, cut(to.business, 20)].map((from) =>
+          [`${from}:`, said.lines[0], said.lines[2]].filter(Boolean).join(" "),
+        )
+      : [`${start} Read it in your account.`]),
   ].map((words) => fillText(words.replace(/\s+/g, " "), {}).text);
   const text =
     all.find((t) => textSegments(t).segments <= TEXT_MAX_SEGMENTS) ?? (all.at(-1) as string);

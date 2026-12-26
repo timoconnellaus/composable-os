@@ -23,6 +23,7 @@ import {
   runPlanPriceSweep,
   suppress,
 } from "../src/index.ts";
+import { noticeSaid, noticeText } from "../src/notices/words.ts";
 import { rawSql } from "./database.ts";
 import { extId, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
@@ -627,7 +628,375 @@ describe("a new price for people who have already joined", () => {
   });
 });
 
+describe("a notice of a price that doesn't go as planned", () => {
+  const channel = (email: string | null) =>
+    run("notification.updateDeliverySettings", { email }, context(admin));
+  const bounced = async (buyer: Buyer) =>
+    suppress(
+      db.query,
+      "email",
+      await addressHash(db.query, buyer.email),
+      "provider_unsubscribed",
+      new Date(now).toISOString(),
+    );
+  const born = (personId: string, birthDate: string) =>
+    run("person.birthDate.set", { personId, birthDate }, staff());
+  const child = async (name: string) => {
+    const { id } = await run<{ id: string }>(
+      "person.create",
+      { givenName: name, familyName: unique("Nair") },
+      staff(),
+    );
+    await born(id, "2017-05-01");
+    return id;
+  };
+  const only = (...people: string[]) => ({ audience: { kind: "people", people } });
+  interface Read {
+    items: { id: string; words: string; price: { on: string; lines: string[] } | null }[];
+  }
+  const reads = async (buyer: Buyer, id: string) =>
+    (await run<Read>("me.notices.list", {}, as(buyer))).items.find((n) => n.id === id);
+
+  it("tries again somebody no message reached, and gives them the whole notice", async () => {
+    const plan = await newPlan(64);
+    const [priya, kai] = [await member(), await member()];
+    const a = await join(priya, plan);
+    await join(kai, plan);
+    await bounced(priya);
+    const { id } = await send(riseOf(plan, 6800, "2027-03-10"));
+    await minutes(3);
+    expect(await rowOf(id, priya)).toMatchObject({ state: "not_told", reason: "no_way" });
+    // Put right at the desk.
+    await rawSql.run(
+      "DELETE FROM core_contact_suppression WHERE value_hash = ?",
+      await addressHash(db.query, priya.email),
+    );
+    now = plusDays(now, 20);
+    expect(await get(id)).toMatchObject({ rest: 2 });
+    await run("notice.again", { id }, staff());
+    await minutes(4);
+    const row = await rowOf(id, priya);
+    expect(row).toMatchObject({ state: "told", reason: null });
+    expect(mails(priya)).toHaveLength(1);
+    // 30 days from now, and not from when the others were told.
+    expect((row?.price?.on ?? "") >= "2027-03-23").toBe(true);
+    expect((await sub(a.id))?.moves_at).toBe(row?.price?.on);
+  });
+
+  it("works out the days again when the email only goes weeks later", async () => {
+    const plan = await newPlan(64);
+    const priya = await member();
+    const schedule = await join(priya, plan);
+    const { email } = await run<{ email: string }>(
+      "notification.deliverySettings",
+      {},
+      context(admin),
+    );
+    await channel(null);
+    let id: string;
+    try {
+      ({ id } = await send(riseOf(plan, 6800, "2027-03-10")));
+      await minutes(1);
+      const first = await rowOf(id, priya);
+      expect(first).toMatchObject({ state: "queued" });
+      for (let i = 0; i < 2; i += 1) await schedule.renew();
+      now = plusDays(START, 40);
+      await minutes(1);
+      expect((await sub(schedule.id))?.moves_at).toBeNull();
+    } finally {
+      await channel(email);
+    }
+    now = plusDays(START, 41);
+    await minutes(3);
+    const row = await rowOf(id, priya);
+    expect(row).toMatchObject({ state: "told" });
+    // Told on 14 March: 30 days on, and two weeks to leave.
+    expect((row?.price?.on ?? "") >= "2027-04-13").toBe(true);
+    const text = mails(priya)[0]?.text ?? "";
+    expect(text).toContain("You can leave before Mon 29 Mar with no fee.");
+    const { formatDay } = await import("@composable-os/sdk/display");
+    expect(text).toContain(
+      `on ${formatDay(row?.price?.on ?? "", { zone: "UTC", weekday: "short", year: false })}.`,
+    );
+    expect((await sub(schedule.id))?.moves_at).toBe(row?.price?.on);
+  });
+
+  it("changes no price when somebody approves the email too late", async () => {
+    const plan = await newPlan(64);
+    const priya = await member();
+    const schedule = await join(priya, plan);
+    gw.nextEmail = "pending";
+    const { id } = await send(riseOf(plan, 6800, "2027-03-10"));
+    await minutes();
+    expect(await rowOf(id, priya)).toMatchObject({ state: "queued" });
+    now = plusDays(START, 20);
+    await minutes(3);
+    // It goes in the words that were approved, so its days can't be moved.
+    expect(mails(priya)[0]?.text).toContain("You can leave before Tue 16 Feb with no fee.");
+    expect(await rowOf(id, priya)).toMatchObject({ state: "not_told", reason: "late" });
+    expect(await sub(schedule.id)).toMatchObject({ moves_at: null });
+    await run("notice.again", { id }, staff());
+    // Asked again, it isn't told by the first email.
+    await minutes(4);
+    const row = await rowOf(id, priya);
+    expect(row).toMatchObject({ state: "told" });
+    expect(mails(priya)).toHaveLength(2);
+    expect((row?.price?.on ?? "") >= "2027-03-23").toBe(true);
+    expect((await sub(schedule.id))?.moves_at).toBe(row?.price?.on);
+  });
+
+  it("is called off for everyone though somebody has a pause set for later", async () => {
+    const plan = await newPlan(64);
+    const [priya, kai] = [await member(), await member()];
+    const a = await join(priya, plan);
+    const b = await join(kai, plan);
+    const { id } = await send(riseOf(plan, 6800, "2027-03-10"));
+    await minutes();
+    const pause = newId("subscriptionChange");
+    await rawSql.run(
+      `INSERT INTO core_subscription_change (id, subscription_id, kind, state, from_plan_id,
+        from_plan_title, from_amount, pause_from, pause_until, expires_at, reason, requested_by,
+        requested_at, updated_at) VALUES (?, ?, 'pause', 'waiting', ?, 'Unlimited', 6400, ?, ?, ?,
+        'A holiday', ?, ?, ?)`,
+      pause,
+      a.id,
+      plan.plan,
+      plusDays(now, 5),
+      plusDays(now, 12),
+      plusDays(now, 30),
+      admin.id,
+      now,
+      now,
+    );
+    expect(await run("notice.stop", { id, reason: "Not this year" }, staff())).toEqual({ told: 2 });
+    for (const s of [a, b])
+      expect(await sub(s.id)).toMatchObject({ moves_at: null, then_amount: null });
+    expect(
+      await rawSql.first("SELECT state FROM core_subscription_change WHERE id = ?", pause),
+    ).toEqual({ state: "waiting" });
+    // It says it was called off, and that it can't be sent again.
+    expect(await get(id)).toMatchObject({
+      calledOff: true,
+      canStop: false,
+      rest: 0,
+      price: { started: false },
+    });
+    now = plusDays(now, 2);
+    expect(await refusal(run("notice.again", { id }, staff()))).toMatchObject({
+      details: { rule: "called_off" },
+    });
+  });
+
+  it("turns down an email still waiting for approval when the price is called off", async () => {
+    const plan = await newPlan(64);
+    const priya = await member();
+    await join(priya, plan);
+    gw.nextEmail = "pending";
+    const { id } = await send(riseOf(plan, 6800, "2027-03-10"));
+    await minutes();
+    const set = newId("changeSet");
+    await rawSql.run(
+      "INSERT INTO core_change_set (id, user_id, actor, origin, created_at, updated_at) VALUES (?, ?, 'human', '{}', ?, ?)",
+      set,
+      admin.id,
+      now,
+      now,
+    );
+    await rawSql.run(
+      `INSERT INTO core_pending_action (id, change_set_id, operation, risk, input, reason, actor,
+        user_id, origin, preview, simulated, status, created_at, expires_at)
+       VALUES ('pac_mail', ?, 'outbound', 'outbound', '{}', '', 'human', ?, '{}', '[]', '{}', 'pending', ?, ?)`,
+      set,
+      admin.id,
+      now,
+      plusDays(now, 30),
+    );
+    expect(await run("notice.stop", { id, reason: "Not this year" }, staff())).toEqual({ told: 0 });
+    expect(
+      await rawSql.first("SELECT status FROM core_pending_action WHERE id = 'pac_mail'"),
+    ).toEqual({ status: "rejected" });
+    now = plusDays(now, 1);
+    await minutes(3);
+    expect(mails(priya)).toEqual([]);
+  });
+
+  it("doesn't count an alert alone, until they open it", async () => {
+    const plan = await newPlan(64);
+    const priya = await member();
+    const schedule = await join(priya, plan);
+    await bounced(priya);
+    const { id } = await send(riseOf(plan, 6800, "2027-03-10"));
+    // The alert reached their phone; the email didn't go.
+    await rawSql.run("UPDATE core_notice_person SET app_state = 'sent' WHERE notice_id = ?", id);
+    await minutes(3);
+    expect(await rowOf(id, priya)).toMatchObject({ state: "not_told", reason: "alert_only" });
+    expect(await sub(schedule.id)).toMatchObject({ moves_at: null });
+
+    // They open it ten days later: what they read has the whole notice from then.
+    now = plusDays(START, 10);
+    const read = await reads(priya, id);
+    expect(read?.price?.lines.at(-1)).toBe("You can leave before Fri 26 Feb with no fee.");
+    await run("me.notices.open", { id }, as(priya));
+    await minutes(1);
+    expect(await rowOf(id, priya)).toMatchObject({ state: "told", reason: null });
+    expect((await sub(schedule.id))?.moves_at).toBe(read?.price?.on);
+    expect((read?.price?.on ?? "") >= "2027-03-13").toBe(true);
+  });
+
+  it("shows an alerted price to nobody it isn't for any more", async () => {
+    const plan = await newPlan(64);
+    const priya = await member();
+    await join(priya, plan);
+    await bounced(priya);
+    const { id } = await send(riseOf(plan, 6800, "2027-03-10"));
+    await rawSql.run("UPDATE core_notice_person SET app_state = 'sent' WHERE notice_id = ?", id);
+    await minutes(3);
+    await run("notice.settings.update", { riseOn: false }, staff());
+    expect(await reads(priya, id)).toBeUndefined();
+    expect((await refusal(run("me.notices.open", { id }, as(priya)))).code).toBe("not_found");
+  });
+
+  it("says the day to leave by only while it is ahead", async () => {
+    const plan = await newPlan(64);
+    const priya = await member();
+    await join(priya, plan);
+    const { id } = await send(riseOf(plan, 6800, "2027-04-01"));
+    await minutes();
+    now = plusDays(START, 16);
+    await run("notice.again", { id }, staff());
+    await minutes();
+    const [first, second] = mails(priya).map((m) => m.text);
+    expect(first).toContain("You can leave before Tue 16 Feb with no fee.");
+    expect(second).toContain("$68.00");
+    expect(second).not.toContain("You can leave");
+    expect((await reads(priya, id))?.price?.lines).toHaveLength(2);
+  });
+
+  it("keeps the day to leave by in a text, however long the names", () => {
+    const facts = {
+      plan: "Unlimited classes and open gym",
+      from: 6400,
+      to: 6800,
+      currency: "AUD",
+      every: { interval: "week" as const, count: 2 },
+      on: "2027-03-15T00:00:00.000Z",
+      leaveBefore: "2027-02-16",
+    };
+    const to = {
+      firstName: "Priya",
+      child: null,
+      business: "Kestrel Lane Gym and Movement Centre of the Northern Beaches",
+      zone: "UTC",
+      startsOn: "2027-03-10",
+      now: START,
+      today: "2027-02-01",
+    };
+    const said = noticeSaid(
+      { title: "Your price is changing", words: "Our costs have gone up. ".repeat(20) },
+      facts,
+      to,
+    );
+    const { text, segments } = noticeText(said, to);
+    expect(segments).toBeLessThanOrEqual(2);
+    expect(text).toContain("$68.00");
+    expect(text).toContain("You can leave before Tue 16 Feb");
+  });
+
+  it("leaves out a plan a child pays for, and never writes to them", async () => {
+    const plan = await newPlan(64);
+    const ava = await member();
+    await join(ava, plan);
+    await born(ava.principal.personId, "2020-05-01");
+    const rise = riseOf(plan, 6800, "2027-03-10");
+    expect(await check(rise)).toMatchObject({
+      count: 0,
+      leftOut: [{ personId: ava.principal.personId, reason: "child" }],
+    });
+    const { id } = await send(rise);
+    await minutes(3);
+    expect(await rowOf(id, ava)).toMatchObject({ state: "left_out", reason: "child" });
+    expect(mails(ava)).toEqual([]);
+  });
+
+  it("shows a child with no parent on file as not told", async () => {
+    const priya = await member();
+    const leo = await child("Leo");
+    const about = only(priya.principal.personId, leo);
+    expect(await check(draft(about))).toMatchObject({
+      count: 1,
+      leftOut: [{ personId: leo, reason: "no_parent" }],
+    });
+    const { id, count } = await send(draft(about));
+    expect(count).toBe(1);
+    await minutes();
+    const { people, notTold } = await get(id);
+    expect(notTold).toBe(1);
+    expect(people.find((p) => p.personId === leo)).toMatchObject({
+      state: "not_told",
+      reason: "no_parent",
+    });
+    // Sending it again doesn't write to them either.
+    now = plusDays(now, 2);
+    expect(await get(id)).toMatchObject({ rest: 1 });
+    expect(await run("notice.again", { id }, staff())).toEqual({ count: 1 });
+    expect(await refusal(send(draft(only(leo))))).toMatchObject({ details: { rule: "nobody" } });
+  });
+});
+
 describe("someone merged or erased", () => {
+  it("keeps nobody's name with a notice, so erasing them leaves none", async () => {
+    const name = unique("Whitlock");
+    const { id: dana } = await run<{ id: string }>(
+      "person.create",
+      {
+        givenName: "Dana",
+        familyName: name,
+        emails: [{ email: `${name.toLowerCase()}@buyers.example` }],
+      },
+      staff(),
+    );
+    const about = draft({ audience: { kind: "people", people: [dana] } });
+    expect(await run("notice.check", about, staff())).toMatchObject({ label: `Dana ${name}` });
+    const { id } = await send(about);
+    expect(await get(id)).toMatchObject({ who: `Dana ${name}` });
+    await minutes();
+    await run("person.erase", { id: dana }, staff());
+    expect(await get(id)).toMatchObject({ who: "1 person" });
+    const kept = await rawSql.first<{ all: number; named: number }>(
+      `SELECT count(*)::int AS "all",
+          count(*) FILTER (WHERE diff::text LIKE '%' || CAST(? AS text) || '%')::int AS named
+        FROM core_audit_changes WHERE object_type = 'notice' AND record_id = ?`,
+      name,
+      id,
+    );
+    expect(kept).toEqual({ all: 1, named: 0 });
+  });
+
+  it("tells the one who remains, when somebody picked for later is merged", async () => {
+    const [priya, twin] = [await member(), await member()];
+    const at = plusDays(now, 1);
+    const { id } = await send(
+      draft({
+        audience: { kind: "people", people: [priya, twin].map((b) => b.principal.personId) },
+        sendAt: at,
+      }),
+    );
+    await rawSql.run("DELETE FROM core_customer WHERE id = ?", twin.principal.customerId);
+    const other = await send(
+      draft({ audience: { kind: "people", people: [twin.principal.personId] }, sendAt: at }),
+    );
+    await run(
+      "person.merge",
+      { survivorId: priya.principal.personId, mergedId: twin.principal.personId },
+      staff(),
+    );
+    now = at;
+    await minutes();
+    for (const n of [id, other.id])
+      expect((await get(n)).people.map((p) => p.personId)).toEqual([priya.principal.personId]);
+    expect(mails(priya)).toHaveLength(2);
+  });
+
   it("takes what they were told with them, or leaves nothing of it", async () => {
     const [priya, twin] = [await member(), await member()];
     const { id } = await send(

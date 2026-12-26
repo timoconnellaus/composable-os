@@ -2,10 +2,12 @@
 // goes on at what is paid, and whoever was told of the new price is told that theirs stays. A
 // payment at the new price that has already been taken is not undone here.
 import { jsonColumn } from "@composable-os/db";
+import { sql } from "kysely";
 import { ConflictError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import { type HandlerContext, recordHostChange } from "../operation.ts";
-import { moveUnderWay, writeMove } from "../subscriptions/plan-move.ts";
+import { ERASED } from "../records/erase-subject.ts";
+import { priceMoving, writeMove } from "../subscriptions/plan-move.ts";
 import type { RiseFacts } from "./rise.ts";
 import { channelsOf, type NoticePersonRow, type NoticeRow, startNotice } from "./start.ts";
 
@@ -38,20 +40,19 @@ export async function keepPrices(
       row.state === "told" &&
       facts !== null &&
       sub !== undefined &&
-      sub.moves_at === facts.on &&
+      sub.moves_at !== null &&
       Number(sub.then_amount) === facts.to;
-    if (moving && facts && sub && facts.on > ctx.now) {
-      const open = await moveUnderWay(ctx, sub.id, {
-        message: "Another change of their plan is under way. Try again when it is done.",
-        rule: "change_open",
-      });
+    // Its day is the membership's own: a pause can have moved it since they were told.
+    if (moving && facts && sub?.moves_at && sub.moves_at > ctx.now) {
+      // A pause set for later, or another change of theirs, goes on as it is.
+      const open = await priceMoving(ctx, sub.id);
       writeMove(
         ctx,
         {
           subscriptionId: sub.id,
           was: facts.from,
           amount: facts.from,
-          from: facts.on,
+          from: sub.moves_at,
           priceId: sub.price_id ?? "",
           every: facts.every,
         },
@@ -66,6 +67,14 @@ export async function keepPrices(
       );
     } else if (row.state === "told") continue;
     ctx.write(
+      // One held for a person's approval is turned down first, so nobody releases it.
+      sql`UPDATE core_pending_action SET
+          input = ${JSON.stringify(ERASED)}, reason = ${ERASED}, preview = '[]',
+          simulated = ${JSON.stringify({ output: null, records: [] })},
+          status = 'rejected', status_reason = 'Rejected: the price is not changing any more',
+          decided_by = ${ctx.user.id}, decided_at = ${ctx.now}
+        WHERE status = 'pending' AND id IN (SELECT pending_action_id FROM core_notice_mail
+          WHERE recipient_id = ${row.id} AND state = 'waiting')`.compile(ctx.db),
       ctx.db
         .updateTable("core_notice_person")
         .set({

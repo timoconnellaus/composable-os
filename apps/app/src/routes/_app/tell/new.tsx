@@ -255,6 +255,7 @@ function Writer({ options }: { options: NoticeOptions }) {
   const channels = CHANNELS.map((c) => c.value).filter(
     (c) => form.channels.includes(c) || (isPrice && c === "email"),
   );
+  const price = options.prices.find((p) => priceKey(p) === form.price);
   const count = checked?.count ?? 0;
   const nobody = isPrice ? AT.to : AT.who;
   const problem: { missing: string; at: At } | null =
@@ -353,7 +354,17 @@ function Writer({ options }: { options: NoticeOptions }) {
                 />
               )}
               {/* Always there, so that nothing moves while the price is typed. */}
-              {isPrice && <RiseWho checked={checked} onList={() => setListing(true)} />}
+              {isPrice && (
+                <RiseWho
+                  checked={checked}
+                  joining={
+                    price && form.startsOn
+                      ? `People who join before ${dayWords(form.startsOn)} pay ${formatMoney(price.amount, price.currency)} and keep it.`
+                      : null
+                  }
+                  onList={() => setListing(true)}
+                />
+              )}
               <Card>
                 <CardHeader>
                   <CardTitle>The message</CardTitle>
@@ -557,7 +568,16 @@ function PriceCard({ form, set, options, checked }: PartProps & { checked: Notic
 }
 
 /** Who a new price reaches now, later and not at all, with the names a press away. */
-function RiseWho({ checked, onList }: { checked: NoticeChecked | null; onList: () => void }) {
+function RiseWho({
+  checked,
+  joining,
+  onList,
+}: {
+  checked: NoticeChecked | null;
+  /** What somebody who joins before its day pays: they are not told. */
+  joining: string | null;
+  onList: () => void;
+}) {
   if (!checked) {
     return (
       <Card data-cos="part:notice.who">
@@ -582,6 +602,7 @@ function RiseWho({ checked, onList }: { checked: NoticeChecked | null; onList: (
     checked.leftOut.length
       ? `${peopleWords(checked.leftOut.length)} keep the price they pay.`
       : null,
+    joining,
   ].filter(Boolean);
   return (
     <Card data-cos="part:notice.who">
@@ -792,12 +813,19 @@ function WhoCard({
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-          <span>{checked ? peopleWords(checked.count) : "Pick who to see how many"}</span>
+          <span>
+            {checked ? peopleWords(checked.count) : "Pick who to see how many"}
+            {checked && checked.leftOut.length > 0 && (
+              <span className="block text-muted-foreground">
+                {`${peopleWords(checked.leftOut.length)} can't be told`}
+              </span>
+            )}
+          </span>
           <Button
             variant="outline"
             size="sm"
             className="max-sm:h-11"
-            disabled={!checked?.count}
+            disabled={!checked || checked.count + checked.leftOut.length === 0}
             onClick={onList}
           >
             See who

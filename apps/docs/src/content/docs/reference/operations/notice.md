@@ -74,13 +74,13 @@ Who a notice would reach and what it would say, before it is sent: how many peop
 | `later[].personId` | string | yes |   |   |
 | `later[].name` | string | yes |   |   |
 | `later[].about` | string or null | yes |   | The child it is about, when a parent hears |
-| `later[].reason` | `"contract"`, `"changing"`, `"paused"`, `"leaving"`, `"own_price"`, `"joined_lately"`, `"no_one"`, `"no_way"`, `"changed_since"`, `"kept"` | yes |   |   |
+| `later[].reason` | `"contract"`, `"changing"`, `"paused"`, `"leaving"`, `"own_price"`, `"joined_lately"`, `"no_one"`, `"child"`, `"no_way"`, `"changed_since"`, `"kept"`, `"no_parent"`, `"alert_only"`, `"late"` | yes |   |   |
 | `later[].again` | string | yes |   |   |
 | `leftOut` | array of object | yes |   |   |
 | `leftOut[].personId` | string | yes |   |   |
 | `leftOut[].name` | string | yes |   |   |
 | `leftOut[].about` | string or null | yes |   | The child it is about, when a parent hears |
-| `leftOut[].reason` | `"contract"`, `"changing"`, `"paused"`, `"leaving"`, `"own_price"`, `"joined_lately"`, `"no_one"`, `"no_way"`, `"changed_since"`, `"kept"` | yes |   |   |
+| `leftOut[].reason` | `"contract"`, `"changing"`, `"paused"`, `"leaving"`, `"own_price"`, `"joined_lately"`, `"no_one"`, `"child"`, `"no_way"`, `"changed_since"`, `"kept"`, `"no_parent"`, `"alert_only"`, `"late"` | yes |   |   |
 | `soonest` | string or null | yes |   | The first day a new price can start |
 | `tooSoon` | boolean | yes |   | The day picked is before that |
 | `message` | object | yes |   |   |
@@ -154,6 +154,8 @@ One notice with everyone it is for: who was told and opened it, who is told late
 | `price.to` | number | yes |   |   |
 | `price.currency` | string | yes |   |   |
 | `price.started` | boolean | yes |   |   |
+| `rest` | number | yes |   | Those who would get it if it were sent again |
+| `calledOff` | boolean | yes |   | Its new price or rule was stopped before its day |
 | `againAt` | string or null | yes |   | When it can be sent again; null: now |
 | `canStop` | boolean | yes |   |   |
 | `people` | array of object | yes |   |   |
@@ -162,7 +164,7 @@ One notice with everyone it is for: who was told and opened it, who is told late
 | `people[].about` | string or null | yes |   | The child it is about, when a parent hears |
 | `people[].id` | string | yes |   |   |
 | `people[].state` | `"queued"`, `"waiting"`, `"told"`, `"not_told"`, `"left_out"`, `"stopped"` | yes |   |   |
-| `people[].reason` | `"contract"`, `"changing"`, `"paused"`, `"leaving"`, `"own_price"`, `"joined_lately"`, `"no_one"`, `"no_way"`, `"changed_since"`, `"kept"` or null | yes |   |   |
+| `people[].reason` | `"contract"`, `"changing"`, `"paused"`, `"leaving"`, `"own_price"`, `"joined_lately"`, `"no_one"`, `"child"`, `"no_way"`, `"changed_since"`, `"kept"`, `"no_parent"`, `"alert_only"`, `"late"` or null | yes |   |   |
 | `people[].toldAt` | string or null | yes |   |   |
 | `people[].openedAt` | string or null | yes |   |   |
 | `people[].again` | string or null | yes |   | When someone told later is looked at again |
@@ -240,6 +242,8 @@ No fields.
 | `items[].price.to` | number | yes |   |   |
 | `items[].price.currency` | string | yes |   |   |
 | `items[].price.started` | boolean | yes |   |   |
+| `items[].rest` | number | yes |   | Those who would get it if it were sent again |
+| `items[].calledOff` | boolean | yes |   | Its new price or rule was stopped before its day |
 | `items[].againAt` | string or null | yes |   | When it can be sent again; null: now |
 | `items[].canStop` | boolean | yes |   |   |
 

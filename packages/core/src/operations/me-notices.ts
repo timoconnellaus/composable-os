@@ -10,6 +10,7 @@ import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { OperationError } from "../errors.ts";
+import { factsNow } from "../notices/again.ts";
 import { saidTo, toldSince } from "../notices/send.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import type { CustomerPrincipal } from "../principals.ts";
@@ -54,11 +55,15 @@ async function mine(ctx: HandlerContext, only?: string) {
         .onRef("p.notice_id", "=", "n.id")
         .on("p.person_id", "=", me.personId)
         .on("p.state", "in", ["queued", "told", "not_told"])
-        // A new price only once they were told of it and it holds: nobody else is charged it.
+        // A child nobody could be told for: the notice is not sent to them.
+        .on((eb) => eb.or([eb("p.reason", "is", null), eb("p.reason", "!=", "no_parent")]))
+        // A new price once they were told of it and it holds, or when an alert led them here:
+        // opening it is then how they are told. Nobody else is charged it.
         .on((eb) =>
           eb.or([
             eb("p.facts", "is", null),
             eb.and([eb("p.state", "=", "told"), eb("p.reason", "is", null)]),
+            eb.and([eb("p.state", "!=", "told"), eb("p.app_state", "=", "sent")]),
           ]),
         ),
     )
@@ -66,7 +71,7 @@ async function mine(ctx: HandlerContext, only?: string) {
     .select("s.plan_object")
     .select(["n.id", "n.title", "n.words", "n.starts_on", "n.sent_at", "n.audience", "n.what"])
     .select(["p.id as row_id", "p.about_id", "p.subscription_id", "p.facts", "p.told_at"])
-    .select(["p.opened_at"])
+    .select(["p.opened_at", "p.state", "p.text_state", "p.sends"])
     .where("n.state", "=", "sent")
     .where("n.sent_at", ">", toldSince(ctx.now))
     .$if(only !== undefined, (q) => q.where("n.id", "=", only ?? ""))
@@ -82,15 +87,35 @@ async function mine(ctx: HandlerContext, only?: string) {
     .orderBy("n.sent_at", "desc")
     .limit(LISTED)
     .execute();
-  return Promise.all(
+  const read = await Promise.all(
     rows.map(async (r) => {
-      const { said, facts } = await saidTo(db, r, {
-        person_id: me.personId,
-        about_id: r.about_id,
-        facts: r.facts,
-      });
+      const { row_id, state, sends, text_state } = r;
+      // Not told yet: what they read now is what they are told, with the whole notice from now.
+      const telling =
+        row_id && r.facts !== null && state && state !== "told" && r.opened_at === null
+          ? { id: row_id, notice_id: r.id, state, sends: sends ?? 1, text_state }
+          : null;
+      const fresh = telling
+        ? await factsNow(
+            db,
+            { ...telling, subscription_id: r.subscription_id, facts: r.facts },
+            ctx.now,
+          )
+        : null;
+      if (telling && !fresh) return null;
+      const { said, facts } = await saidTo(
+        db,
+        r,
+        {
+          person_id: me.personId,
+          about_id: r.about_id,
+          facts: fresh ? JSON.stringify(fresh) : r.facts,
+        },
+        ctx.now,
+      );
       return {
         row: r.row_id,
+        telling: fresh,
         out: {
           id: r.id,
           title: said.title,
@@ -115,6 +140,7 @@ async function mine(ctx: HandlerContext, only?: string) {
       };
     }),
   );
+  return read.filter((r) => r !== null);
 }
 
 export const meNoticesList = defineOperation({
@@ -148,13 +174,24 @@ export const meNoticesOpen = defineOperation({
   async handler(input, ctx) {
     const found = await mine(ctx, input.id);
     if (!found.length) throw new OperationError("not_found", "Not found", { object: "notice" });
-    const rows = found.flatMap((n) => (n.row && n.out.isNew ? [n.row] : []));
-    if (rows.length) {
+    for (const { row, out, telling } of found) {
+      if (!row || !out.isNew) continue;
       ctx.write(
         ctx.db
           .updateTable("core_notice_person")
-          .set({ opened_at: ctx.now })
-          .where("id", "in", rows)
+          .set({
+            opened_at: ctx.now,
+            // Told by reading it: the host's next minute writes the price they just read.
+            ...(telling
+              ? {
+                  facts: JSON.stringify(telling),
+                  state: "queued" as const,
+                  reason: null,
+                  next_at: ctx.now,
+                }
+              : {}),
+          })
+          .where("id", "=", row)
           .where("person_id", "=", customerOf(ctx).personId)
           .where("opened_at", "is", null),
       );

@@ -3,7 +3,6 @@
 // alert goes to every phone they are signed in on; a text waits for quiet hours to end, and each is
 // asked of the one contact question at the moment it goes (`service`).
 import type { CoreDatabase, CrmDb } from "@composable-os/db";
-import { jsonColumn } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { businessName, firstNameOf } from "../agreements/copy.ts";
 import { sendDueMail } from "../agreements/due-mail.ts";
@@ -17,8 +16,10 @@ import { phonesOf, pushTarget } from "../push/devices.ts";
 import { PUSH_RETRY_MS, sendPush } from "../push/send.ts";
 import { deliverText, textStanding } from "../texts/send.ts";
 import { SYSTEM_USER } from "../users.ts";
+import { factsOf, freshen, handedOver } from "./again.ts";
 import type { RiseFacts } from "./rise.ts";
-import type { NoticePersonRow } from "./start.ts";
+import { dateAfter } from "./rise.ts";
+import { type NoticePersonRow, sendKey } from "./start.ts";
 import {
   type NoticeFor,
   type NoticeSaid,
@@ -48,11 +49,12 @@ export interface NoticeDeps {
 export const toldSince = (now: string): string =>
   new Date(Date.parse(now) - 366 * 86_400_000).toISOString();
 
-/** What a notice says to one person told of it. */
+/** What a notice says to one person who reads it at `now`. */
 export async function saidTo(
   db: Db,
   notice: { title: string; words: string; starts_on: string | null },
   row: Pick<NoticePersonRow, "person_id" | "about_id" | "facts">,
+  now: string,
 ): Promise<{ said: NoticeSaid; to: NoticeFor; facts: RiseFacts | null }> {
   const [business, firstName, child] = await Promise.all([
     businessName(db),
@@ -64,9 +66,11 @@ export async function saidTo(
     child: child || null,
     business: business.name,
     zone: business.timezone,
+    now,
+    today: dateAfter(now, 0, business.timezone),
     startsOn: notice.starts_on ? String(notice.starts_on).slice(0, 10) : null,
   };
-  const facts = row.facts === null ? null : (jsonColumn(row.facts) as RiseFacts);
+  const facts = factsOf(row);
   return { said: noticeSaid(notice, facts, to), to, facts };
 }
 
@@ -79,8 +83,9 @@ const load = (db: Db, recipientId: string) =>
     .where("r.id", "=", recipientId)
     .executeTakeFirst();
 
-async function sendAlert(deps: NoticeDeps, row: NonNullable<Loaded>, now: string) {
+async function sendAlert(deps: NoticeDeps, queued: NonNullable<Loaded>, now: string) {
   const db = deps.crm.query as Kysely<CoreDatabase>;
+  let row = queued;
   const set = (app_state: "sent" | "skipped" | "failed") =>
     db
       .updateTable("core_notice_person")
@@ -100,7 +105,10 @@ async function sendAlert(deps: NoticeDeps, row: NonNullable<Loaded>, now: string
   if (!decided.send) return set("skipped");
   // Quiet hours hold it; it is looked at again next minute (`next_at`).
   if (decided.waitUntil) return undefined;
-  const { said } = await saidTo(db, row, row);
+  const fresh = await freshen(db, row, { now, attempted: await handedOver(db, row) });
+  if (!fresh) return undefined;
+  row = fresh;
+  const { said } = await saidTo(db, row, row, now);
   const answer = await sendPush({ db, integrations: deps.integrations }, target, {
     purpose: "push",
     phones,
@@ -121,8 +129,9 @@ async function sendAlert(deps: NoticeDeps, row: NonNullable<Loaded>, now: string
 }
 type Loaded = Awaited<ReturnType<typeof load>>;
 
-async function sendText(deps: NoticeDeps, row: NonNullable<Loaded>, now: string) {
+async function sendText(deps: NoticeDeps, queued: NonNullable<Loaded>, now: string) {
   const db = deps.crm.query as Kysely<CoreDatabase>;
+  let row = queued;
   const set = (from: "queued" | "sending", text_state: "sending" | "sent" | "skipped" | "failed") =>
     db
       .updateTable("core_notice_person")
@@ -133,7 +142,10 @@ async function sendText(deps: NoticeDeps, row: NonNullable<Loaded>, now: string)
   const standing = await textStanding(db, row.person_id, now, "service");
   if (!standing.ok) return set("queued", "skipped");
   if (standing.quietUntil) return undefined;
-  const { said, to } = await saidTo(db, row, row);
+  const fresh = await freshen(db, row, { now, attempted: await handedOver(db, row) });
+  if (!fresh) return undefined;
+  row = fresh;
+  const { said, to } = await saidTo(db, row, row, now);
   const { text, segments } = noticeText(said, to);
   const claimed = await set("queued", "sending");
   if (!Number(claimed.numUpdatedRows)) return undefined;
@@ -186,7 +198,9 @@ async function sendPhones(deps: NoticeDeps, now: string): Promise<void> {
     const row = await load(db, id);
     if (!row) continue;
     if (row.app_state === "queued") await sendAlert(deps, row, now);
-    if (row.text_state === "queued") await sendText(deps, row, now);
+    // Read again: the alert may have worked its facts out afresh, or found it is for later.
+    const after = await load(db, id);
+    if (after?.text_state === "queued") await sendText(deps, after, now);
   }
 }
 
@@ -207,11 +221,11 @@ function sendMail(deps: NoticeDeps) {
       message: async (id, to, now) => {
         const mail = await db
           .selectFrom("core_notice_mail")
-          .select("recipient_id")
+          .select(["recipient_id", "attempts", "created_at", "send_key"])
           .where("id", "=", id)
           .executeTakeFirst();
         const row = mail ? await load(db, mail.recipient_id) : undefined;
-        if (!row || row.notice_state !== "sent" || row.state === "stopped") return null;
+        if (!mail || !row || row.notice_state !== "sent" || row.state === "stopped") return null;
         const decided = await contactDecision(db, {
           person: row.person_id,
           channel: "email",
@@ -220,7 +234,13 @@ function sendMail(deps: NoticeDeps) {
           at: now,
         });
         if (!decided.send) return null;
-        const { said, to: reader, facts } = await saidTo(db, row, row);
+        // Sent again since, and this one never went: the later one is enough.
+        if (mail.send_key !== sendKey(row) && Number(mail.attempts) === 1) return null;
+        const fresh = await freshen(db, row, { now, attempted: await handedOver(db, row, id) });
+        if (!fresh) return null;
+        // Asked for again (an approval, a lost answer): the same words, which it goes by.
+        const at = Number(mail.attempts) > 1 ? mail.created_at : now;
+        const { said, to: reader, facts } = await saidTo(db, fresh, fresh, at);
         return noticeEmail(said, reader, facts !== null);
       },
     },

@@ -72,7 +72,6 @@ function ToldPage() {
   }
   const n = notice.data;
   const heard = n.told + n.sending;
-  const rest = n.told - n.opened + n.notTold;
   return (
     <PageLayout
       title={n.title}
@@ -86,7 +85,7 @@ function ToldPage() {
             </Button>
           )}
           {/* Once a day at most: the button is there once it can be pressed. */}
-          {n.state === "sent" && rest > 0 && n.againAt === null && (
+          {n.rest > 0 && n.againAt === null && (
             <Button
               disabled={again.isPending}
               onClick={() =>
@@ -103,7 +102,7 @@ function ToldPage() {
                 )
               }
             >
-              {`Send again to ${rest}`}
+              {`Send again to ${n.rest}`}
             </Button>
           )}
         </>
@@ -126,14 +125,37 @@ function ToldPage() {
                 </span>
               </p>
             )}
-            {n.price && (
+            {n.calledOff && (
+              <p>
+                <strong className="font-medium">
+                  {n.price ? "The new price was called off." : "The change was called off."}
+                </strong>
+                {n.price && (
+                  <>
+                    <br />
+                    <span className="text-muted-foreground">
+                      Everyone goes on paying what they pay now.
+                    </span>
+                  </>
+                )}
+              </p>
+            )}
+            {n.price && !n.calledOff && (
               <p>
                 {`${n.price.plan} goes from ${formatMoney(n.price.from, n.price.currency)} to ${formatMoney(n.price.to, n.price.currency)}`}
                 {n.startsOn ? ` from ${dayWords(n.startsOn)}` : ""}.
+                {!n.price.started && (
+                  <>
+                    <br />
+                    <span className="text-muted-foreground">
+                      {`People who join before then pay ${formatMoney(n.price.from, n.price.currency)} and keep it.`}
+                    </span>
+                  </>
+                )}
               </p>
             )}
             <p className="whitespace-pre-wrap">{n.words}</p>
-            {!n.price && n.startsOn && (
+            {!n.price && !n.calledOff && n.startsOn && (
               <p className="text-muted-foreground">{`Starts on ${dayWords(n.startsOn)}`}</p>
             )}
           </CardContent>

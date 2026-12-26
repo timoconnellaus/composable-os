@@ -7,12 +7,14 @@
 //   told now      it is paid at the price as it was, and nothing stands in the way
 //   told later    in a contract, on hold, or with another change under way: looked at again when
 //                 that is over, and given the whole notice from then
-//   left out      leaving; paying a price of their own (kept, or an offer); joined too lately
+//   left out      leaving; paying a price of their own (kept, or an offer); joined too lately; paid
+//                 for by a child, who is never written to
 //
 // Nothing is written on a membership until its payer has been told (`follow.ts`), and somebody no
 // channel reached goes on paying what they paid.
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely, Selectable } from "kysely";
+import { peopleFacts } from "../agreements/due.ts";
 import { rowValues } from "../allowance/records.ts";
 import { ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -41,6 +43,7 @@ export const RISE_REASONS = [
   "own_price",
   "joined_lately",
   "no_one",
+  "child",
 ] as const;
 export type RiseReason = (typeof RISE_REASONS)[number];
 
@@ -165,7 +168,9 @@ export async function judgeRiders(
   const out = new Map<string, RiseAnswer>();
   if (!rows.length) return out;
   const ids = rows.map((r) => r.id);
-  const [changes, deals] = await Promise.all([
+  const payerOf = (row: SubscriptionRow) => row.payer_person_id ?? row.holder_person_id;
+  const [people, changes, deals] = await Promise.all([
+    peopleFacts(db, [...new Set(rows.flatMap((r) => payerOf(r) ?? []))], now),
     db
       .selectFrom("core_subscription_change")
       .select(["subscription_id"])
@@ -189,9 +194,11 @@ export async function judgeRiders(
   const least = dayStart(soonestStart(now, Number(rise.notice_days), zone), zone);
   const day = least > rise.starts_at ? least : rise.starts_at;
   for (const row of rows) {
-    const payer = row.payer_person_id ?? row.holder_person_id;
+    const payer = payerOf(row);
+    const person = payer ? people.get(payer) : undefined;
     const never = (reason: RiseReason) => out.set(row.id, { tell: "never", payer, reason });
     if (!payer) never("no_one");
+    else if (person?.child || person?.marked) never("child");
     else if (Number(row.cancel_at_period_end) || row.cancel_at) never("leaving");
     else if (lately && row.created_at > lately) never("joined_lately");
     else if (dealt.has(row.id)) never("own_price");

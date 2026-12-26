@@ -11,10 +11,11 @@ import { currencyDecimals } from "../orders/settings.ts";
 import { loadTimezone } from "../settings.ts";
 import { moveUnderWay, writeMove } from "../subscriptions/plan-move.ts";
 import { priceAt, pricesOf } from "../subscriptions/prices.ts";
+import { wasInTime } from "./again.ts";
 import { judgeRiders, type RiseFacts, type RiseRow } from "./rise.ts";
 import { NOTICE_MINUTE } from "./send.ts";
 import { loadNoticeSettings } from "./settings.ts";
-import { channelsOf, loadRise, type NoticePersonRow, queueSends, rowOf } from "./start.ts";
+import { channelsOf, loadRise, type NoticePersonRow, queueSends, rowOf, sendKey } from "./start.ts";
 
 const MINUTE = 60_000;
 const DAY = 86_400_000;
@@ -59,11 +60,16 @@ async function writeRise(ctx: HandlerContext, rise: RiseRow, row: NoticePersonRo
   return true;
 }
 
-/** Whether somebody's sends are all settled, and whether any reached them. */
+/**
+ * Whether somebody's sends are all settled, and whether any reached them. A new price has to reach
+ * them in writing, with the day they can leave by: an email, a text, or their opening it. An alert
+ * has no room for that day, so alone it is not enough.
+ */
 function outcome(row: NoticePersonRow, mails: readonly string[]) {
   const states = [row.app_state, row.text_state, ...mails].filter((s) => s !== null);
+  const written = row.facts === null ? states : [row.text_state, ...mails];
   return {
-    reached: states.includes("sent"),
+    reached: written.includes("sent") || row.opened_at !== null,
     open: states.some((s) => s === "queued" || s === "sending" || s === "waiting"),
   };
 }
@@ -73,7 +79,7 @@ async function followQueued(ctx: HandlerContext, rows: readonly NoticePersonRow[
   if (!rows.length) return 0;
   const mails = await ctx.db
     .selectFrom("core_notice_mail")
-    .select(["recipient_id", "state"])
+    .select(["recipient_id", "state", "send_key"])
     .where(
       "recipient_id",
       "in",
@@ -82,10 +88,12 @@ async function followQueued(ctx: HandlerContext, rows: readonly NoticePersonRow[
     .execute();
   const rises = new Map<string, RiseRow | null>();
   let told = 0;
+  let zone: string | null = null;
   for (const row of rows) {
     const { reached, open } = outcome(
       row,
-      mails.flatMap((m) => (m.recipient_id === row.id ? [m.state] : [])),
+      // This send's own: an earlier one said something else.
+      mails.flatMap((m) => (m.send_key === sendKey(row) ? [m.state] : [])),
     );
     const set = (
       values: Partial<Pick<NoticePersonRow, "state" | "told_at" | "reason" | "next_at">>,
@@ -104,11 +112,21 @@ async function followQueued(ctx: HandlerContext, rows: readonly NoticePersonRow[
       continue;
     }
     if (!reached) {
-      set(open ? { next_at } : { state: "not_told", reason: "no_way", next_at: null });
+      const reason = row.app_state === "sent" ? "alert_only" : "no_way";
+      set(open ? { next_at } : { state: "not_told", reason, next_at: null });
       continue;
     }
     if (!rises.has(row.notice_id)) rises.set(row.notice_id, await loadRise(ctx.db, row.notice_id));
     const rise = rises.get(row.notice_id);
+    // It reached them too late to give the whole notice (an approval that took days): nobody is
+    // charged by it, and Send again starts afresh.
+    if (rise && row.facts !== null) {
+      zone ??= (await loadTimezone(ctx.db)).timezone;
+      if (!wasInTime(jsonColumn(row.facts) as RiseFacts, rise, ctx.now, zone)) {
+        set({ state: "not_told", reason: "late", next_at });
+        continue;
+      }
+    }
     const kept = rise && row.facts !== null ? await writeRise(ctx, rise, row) : true;
     set({ state: "told", told_at: ctx.now, reason: kept ? null : "changed_since", next_at });
     told += 1;
@@ -157,7 +175,9 @@ async function followWaiting(ctx: HandlerContext, rows: readonly NoticePersonRow
     const channels = channelsOf(notice);
     save(rowOf(answer, channels, ctx.now));
     if (answer.tell === "now") {
-      await queueSends(ctx, channels, { id: row.id, personId: row.person_id, sends: 1 });
+      // Its own count: one tried before has a first email with that key.
+      const sends = Number(row.sends);
+      await queueSends(ctx, channels, { id: row.id, personId: row.person_id, sends });
     }
   }
 }

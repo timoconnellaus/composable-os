@@ -64,6 +64,9 @@ Each is a test (`packages/core/test/notices.test.ts`, `bookings-platform.test.ts
 4. Each member's next charge equals what their message said.
 5. A booking made before a rule changes keeps the old rule.
 6. Somebody no message reached goes on paying what they paid.
+7. A message that goes late still gives the full notice, and the charge matches it.
+8. A price can be called off for everybody, whatever else is changing on one person's plan.
+9. A child is never written to. One with no parent or guardian on file is shown as not told.
 
 ## Not here
 
@@ -85,6 +88,13 @@ What the build settled or left:
   the members' list. They are made from the parts the screens beside them use.
 - **A new permission, `notices:send`.** Admins have it and can give it to a role.
 - A new price always goes by email as well, so that people have it in writing.
+- An alert alone doesn't count as being told of a new price, since it has no room for the day to leave by.
+  It counts once they open it.
+- An email that waited for somebody's approval goes in the words they approved. When that leaves less than
+  the full notice, no price changes and staff can send it again.
+- Somebody who joins between the send and the day pays the price then and keeps it. Staff read that before
+  they send.
+- A plan a child pays for is left out of a new price.
 - Opened is counted when somebody opens it signed in. Reading the email isn't counted.
 - **Leaving with no fee.** The message says so and leads to the plan in My account. Notice and leaving fees
   (stage 161) are not on main yet, so there is no fee to waive today; the join is to be done with it.

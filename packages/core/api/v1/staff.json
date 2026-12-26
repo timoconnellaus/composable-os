@@ -75066,9 +75066,13 @@
                     "own_price",
                     "joined_lately",
                     "no_one",
+                    "child",
                     "no_way",
                     "changed_since",
-                    "kept"
+                    "kept",
+                    "no_parent",
+                    "alert_only",
+                    "late"
                   ]
                 },
                 "again": {
@@ -75113,9 +75117,13 @@
                     "own_price",
                     "joined_lately",
                     "no_one",
+                    "child",
                     "no_way",
                     "changed_since",
-                    "kept"
+                    "kept",
+                    "no_parent",
+                    "alert_only",
+                    "late"
                   ]
                 }
               },
@@ -75356,6 +75364,14 @@
               }
             ]
           },
+          "rest": {
+            "type": "number",
+            "description": "Those who would get it if it were sent again"
+          },
+          "calledOff": {
+            "type": "boolean",
+            "description": "Its new price or rule was stopped before its day"
+          },
           "againAt": {
             "description": "When it can be sent again; null: now",
             "type": [
@@ -75410,9 +75426,13 @@
                         "own_price",
                         "joined_lately",
                         "no_one",
+                        "child",
                         "no_way",
                         "changed_since",
-                        "kept"
+                        "kept",
+                        "no_parent",
+                        "alert_only",
+                        "late"
                       ]
                     },
                     {
@@ -75517,6 +75537,8 @@
           "notTold",
           "leftOut",
           "price",
+          "rest",
+          "calledOff",
           "againAt",
           "canStop",
           "people"
@@ -75713,6 +75735,14 @@
                     }
                   ]
                 },
+                "rest": {
+                  "type": "number",
+                  "description": "Those who would get it if it were sent again"
+                },
+                "calledOff": {
+                  "type": "boolean",
+                  "description": "Its new price or rule was stopped before its day"
+                },
                 "againAt": {
                   "description": "When it can be sent again; null: now",
                   "type": [
@@ -75743,6 +75773,8 @@
                 "notTold",
                 "leftOut",
                 "price",
+                "rest",
+                "calledOff",
                 "againAt",
                 "canStop"
               ],

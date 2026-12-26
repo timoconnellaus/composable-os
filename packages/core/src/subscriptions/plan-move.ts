@@ -41,6 +41,21 @@ export async function moveUnderWay(
   return open ?? null;
 }
 
+/** The price already moving on a subscription, or null; any other change of theirs is let be. */
+export async function priceMoving(
+  ctx: Pick<HandlerContext, "db">,
+  subscriptionId: string,
+): Promise<Pick<ChangeRow, "id"> | null> {
+  const open = await ctx.db
+    .selectFrom("core_subscription_change")
+    .select("id")
+    .where("subscription_id", "=", subscriptionId)
+    .where("state", "in", ["requested", "waiting"])
+    .where("kind", "=", "move")
+    .executeTakeFirst();
+  return open ?? null;
+}
+
 /** Queues the move, and asks the provider again when it was asked for the last one already. */
 export function writeMove(
   ctx: HandlerContext,

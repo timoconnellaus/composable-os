@@ -33,6 +33,7 @@ import {
 import { followNotices } from "../notices/follow.ts";
 import { keepPrices } from "../notices/keep.ts";
 import {
+  dateAfter,
   dayStart,
   judgeRiders,
   RISE_REASONS,
@@ -393,17 +394,30 @@ async function labelOf(ctx: HandlerContext, audience: Audience): Promise<string>
         .execute();
       const missing = audience.people.find((id) => !seen.some((s) => s.id === id));
       if (missing) throw new NotFoundError("person", missing);
-      return seen.length === 1 ? cut(String(seen[0]?.display_name)) : `${seen.length} people`;
+      // Never a name: this is kept, and erasing somebody would leave it. `whoIn` reads it.
+      return seen.length === 1 ? "1 person" : `${seen.length} people`;
     }
   }
 }
+
+/** The one person a notice is for, when it is for one picked by hand. */
+const onePerson = (audience: Audience | { kind: "price" } | null): string | null =>
+  audience?.kind === "people" && audience.people.length === 1 ? (audience.people[0] ?? null) : null;
 
 const personRow = z.object({
   personId: z.string(),
   name: z.string(),
   about: z.string().nullable().describe("The child it is about, when a parent hears"),
 });
-const reasonSchema = z.enum([...RISE_REASONS, "no_way", "changed_since", "kept"]);
+const reasonSchema = z.enum([
+  ...RISE_REASONS,
+  "no_way",
+  "changed_since",
+  "kept",
+  "no_parent",
+  "alert_only",
+  "late",
+]);
 const messageOut = z.object({
   title: z.string(),
   email: z.string(),
@@ -460,13 +474,18 @@ export const noticeCheck = defineOperation({
         } else leftOut.push({ ...who, reason: answer.reason });
       }
     } else if (input.audience) {
-      now.push(...(await hearersOf(db, input.audience, ctx.now)));
+      const heard = await hearersOf(db, input.audience, ctx.now);
+      now.push(...heard.hearers);
+      for (const child of heard.noParent) {
+        leftOut.push({ personId: child, aboutId: null, reason: "no_parent" });
+      }
     }
     const shown = [...now.slice(0, LISTED), ...later.slice(0, LISTED), ...leftOut.slice(0, LISTED)];
-    const names = await namesFor(
-      ctx,
-      shown.flatMap((p) => (p.aboutId ? [p.personId, p.aboutId] : [p.personId])),
-    );
+    const one = onePerson(input.audience);
+    const names = await namesFor(ctx, [
+      ...shown.flatMap((p) => (p.aboutId ? [p.personId, p.aboutId] : [p.personId])),
+      ...(one ? [one] : []),
+    ]);
     const row = (p: { personId: string; aboutId: string | null }) => ({
       personId: p.personId,
       name: names.get(p.personId) ?? "",
@@ -481,10 +500,12 @@ export const noticeCheck = defineOperation({
       business: business.name,
       zone: plan.zone,
       startsOn: input.startsOn,
+      now: plan.sendAt,
+      today: dateAfter(plan.sendAt, 0, plan.zone),
     };
     const said = noticeSaid(input, facts, to);
     return {
-      label: plan.label,
+      label: (one && names.get(one)) || plan.label,
       count: now.length,
       people: now.slice(0, LISTED).map(row),
       later: later
@@ -529,6 +550,8 @@ export const noticeTest = defineOperation({
       business: (await businessName(db)).name,
       zone: plan.zone,
       startsOn: input.startsOn,
+      now: plan.sendAt,
+      today: dateAfter(plan.sendAt, 0, plan.zone),
     };
     const { rise } = plan;
     const facts: RiseFacts | null = rise
@@ -715,12 +738,25 @@ const noticeOut = z.object({
       started: z.boolean(),
     })
     .nullable(),
+  rest: z.number().describe("Those who would get it if it were sent again"),
+  calledOff: z.boolean().describe("Its new price or rule was stopped before its day"),
   againAt: z.string().nullable().describe("When it can be sent again; null: now"),
   canStop: z.boolean(),
 });
 
 /** Sent again to the rest, at most once a day. */
 const AGAIN_MS = 86_400_000;
+
+/** Who a notice sent again would go to: not opened yet, and there is a way to tell them. */
+const restOf = (db: Db, notices: readonly string[]) =>
+  db
+    .selectFrom("core_notice_person as p")
+    .leftJoin("core_subscription as s", "s.id", "p.subscription_id")
+    .where("p.notice_id", "in", notices)
+    .where("p.opened_at", "is", null)
+    .where("p.state", "in", ["told", "not_told"])
+    .where((eb) => eb.or([eb("p.reason", "is", null), eb("p.reason", "!=", "no_parent")]))
+    .where("s.ended_at", "is", null);
 
 async function noticesOut(ctx: HandlerContext, id?: string) {
   const db = ctx.db as Db;
@@ -743,7 +779,8 @@ async function noticesOut(ctx: HandlerContext, id?: string) {
     .execute();
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
-  const [counts, rules] = await Promise.all([
+  const alone = rows.flatMap((r) => onePerson(jsonColumn(r.audience) as Audience) ?? []);
+  const [counts, rests, names, rules] = await Promise.all([
     db
       .selectFrom("core_notice_person")
       .select((eb) => ["notice_id", "state", eb.fn.countAll<number>().as("n")])
@@ -751,6 +788,11 @@ async function noticesOut(ctx: HandlerContext, id?: string) {
       .where("notice_id", "in", ids)
       .groupBy(["notice_id", "state"])
       .execute(),
+    restOf(db, ids)
+      .select((eb) => ["p.notice_id", eb.fn.countAll<number>().as("n")])
+      .groupBy("p.notice_id")
+      .execute(),
+    namesFor(ctx, alone),
     db
       .selectFrom("core_rule_change")
       .select(["notice_id", "applied_at"])
@@ -762,6 +804,8 @@ async function noticesOut(ctx: HandlerContext, id?: string) {
     const of = (state: string) => Number(mine.find((c) => c.state === state)?.n ?? 0);
     const again = r.again_at ?? r.sent_at;
     const next = again ? new Date(Date.parse(again) + AGAIN_MS).toISOString() : null;
+    const one = onePerson(jsonColumn(r.audience) as Audience);
+    const calledOff = r.state === "sent" && r.stopped_at !== null;
     const undone =
       (r.from_amount !== null && r.applied_at === null) ||
       rules.some((c) => c.notice_id === r.id && c.applied_at === null);
@@ -772,7 +816,7 @@ async function noticesOut(ctx: HandlerContext, id?: string) {
       words: r.words,
       startsOn: r.starts_on ? String(r.starts_on).slice(0, 10) : null,
       channels: channelsOf(r),
-      who: r.audience_label,
+      who: (one && names.get(one)) || r.audience_label,
       state: r.state as "scheduled" | "sent" | "stopped",
       sendAt: r.send_at,
       sentAt: r.sent_at,
@@ -791,10 +835,12 @@ async function noticesOut(ctx: HandlerContext, id?: string) {
               from: Number(r.from_amount),
               to: Number(r.to_amount),
               currency: r.currency ?? "",
-              started: r.applied_at !== null,
+              started: r.applied_at !== null && !calledOff,
             },
+      rest: calledOff ? 0 : Number(rests.find((x) => x.notice_id === r.id)?.n ?? 0),
+      calledOff,
       againAt: next && next > ctx.now ? next : null,
-      canStop: r.state === "scheduled" || (r.state === "sent" && undone),
+      canStop: r.state === "scheduled" || (r.state === "sent" && undone && !calledOff),
     };
   });
 }
@@ -928,6 +974,11 @@ export const noticeAgain = defineOperation({
         rule: "not_sent",
       });
     }
+    if (notice.stopped_at) {
+      throw new ConflictError("This change was called off, so there is nothing to send again.", {
+        rule: "called_off",
+      });
+    }
     const last = notice.again_at ?? notice.sent_at;
     if (last && Date.parse(last) + AGAIN_MS > Date.parse(ctx.now)) {
       throw new ConflictError("This went out less than a day ago. Try again tomorrow.", {
@@ -936,17 +987,11 @@ export const noticeAgain = defineOperation({
     }
     const channels = channelsOf(notice);
     const rise = await loadRise(ctx.db as Db, notice.id);
-    const rest = await ctx.db
-      .selectFrom("core_notice_person as p")
-      .leftJoin("core_subscription as s", "s.id", "p.subscription_id")
+    const rest = await restOf(ctx.db as Db, [notice.id])
       .selectAll("p")
-      .where("p.notice_id", "=", notice.id)
-      .where("p.opened_at", "is", null)
-      .where("p.state", "in", ["told", "not_told"])
-      .where("s.ended_at", "is", null)
       .execute();
     if (!rest.length) {
-      throw new ConflictError("Everyone has opened it.", { rule: "all_opened" });
+      throw new ConflictError("Nobody is left to send it to.", { rule: "all_opened" });
     }
     for (const row of rest) {
       const sends = Number(row.sends) + 1;

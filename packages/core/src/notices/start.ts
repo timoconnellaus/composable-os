@@ -24,6 +24,10 @@ export const channelsOf = (notice: Pick<NoticeRow, "channels">) =>
 
 const ROWS_A_WRITE = 200;
 
+/** The key of one send to one person; a later send has its own. */
+export const sendKey = (row: { id: string; sends: number | string | bigint }) =>
+  `notice:${row.id}:${row.sends}`;
+
 /** Queues a person's sends on the channels a notice goes by. */
 export async function queueSends(
   ctx: HandlerContext,
@@ -40,7 +44,7 @@ export async function queueSends(
       recipient_id: person.id,
       to_address: address,
       state: "queued",
-      send_key: `notice:${person.id}:${person.sends}`,
+      send_key: sendKey(person),
       next_at: ctx.now,
       created_at: ctx.now,
     }),
@@ -127,11 +131,10 @@ export async function startNotice(
 ): Promise<number> {
   if (rise) return startRise(ctx, notice, rise);
   const channels = channelsOf(notice);
-  const hearers = await hearersOf(ctx.db, jsonColumn(notice.audience) as Audience, ctx.now);
-  await writePeople(
-    ctx,
-    channels,
-    hearers.map((h) => ({
+  const audience = jsonColumn(notice.audience) as Audience;
+  const { hearers, noParent } = await hearersOf(ctx.db, audience, ctx.now);
+  await writePeople(ctx, channels, [
+    ...hearers.map((h) => ({
       id: newId("noticePerson"),
       notice_id: notice.id,
       person_id: h.personId,
@@ -141,7 +144,17 @@ export async function startNotice(
       created_at: ctx.now,
       ...queuedOn(channels, ctx.now),
     })),
-  );
+    // Kept, so staff see who still has to be told another way. Never sent to.
+    ...noParent.map((child) => ({
+      id: newId("noticePerson"),
+      notice_id: notice.id,
+      person_id: child,
+      subscription_id: null,
+      state: "not_told" as const,
+      reason: "no_parent",
+      created_at: ctx.now,
+    })),
+  ]);
   return hearers.length;
 }
 

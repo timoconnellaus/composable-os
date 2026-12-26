@@ -25,8 +25,10 @@ joined, each told what they pay now, what they will pay and when.
   child's message goes to their parent or guardian.
 - **Told later**: for a new price, somebody in a contract, on a pause or with another change under way.
   They are told when that is over, with the full notice from then.
-- **Left out**: somebody leaving, somebody with a price of their own, and those who joined lately if staff
-  say so. Their price doesn't change.
+- **Left out**: somebody leaving, somebody with a price of their own, a plan a child pays for, and those who
+  joined lately if staff say so. Their price doesn't change.
+- **Not told**: nothing reached them, or they are a child with no parent or guardian on file. For a new
+  price, an alert on the phone isn't enough until they open it. Their price doesn't change either.
 - **Opened**: opened in the app or on the website, signed in. Reading the email isn't counted.
 
 ## How the pieces fit
@@ -35,7 +37,8 @@ joined, each told what they pay now, what they will pay and when.
   price and its terms, and `core_rule_change` a rule with its old and new values.
 - The people are worked out when it goes, by the runner's minute step, which also sends it, follows what
   became of each message and starts what is due.
-- A new price is written on a subscription only after a message to its payer was taken. The payment
+- A new price is written on a subscription only after an email or a text to its payer was taken, or they
+  opened it signed in. A message that goes late has its days worked out again first. The payment
   provider is then asked for the new amount at that person's next payment, as for any price that moves
   ([subscriptions](/reference/operations/subscription/)).
 - A booking keeps the rule that stood when it was made. The host reads the setting as it was then, and a
@@ -51,6 +54,7 @@ joined, each told what they pay now, what they will pay and when.
   who haven't, once a day at most.
 - **Change your mind.** Keep one person's price, or call the new price off, with a reason. Those already
   told get a message saying that their price stays the same.
+- **Join before the day.** Somebody who joins before the new price starts pays the price then and keeps it.
 - **Read it later.** People find what they were told in My account, under "What's changed".
 
 ## What is built

@@ -14,7 +14,8 @@ hear that their price changes.
 
 1. **A new purpose, `service`**: a notice about somebody's own plan, or about the place they belong to.
    It needs no yes to news and offers and has no stop link. It is still refused to an address on the
-   suppression list, and it never goes to a child: their parent or guardian is told.
+   suppression list, and it never goes to a child: their parent or guardian is told. A child with nobody on file is
+   shown to staff as not told, and Send again leaves them out.
 2. **Only the host sends one.** No pack, tool, automation or assistant can declare the purpose. A person
    with the permission `notices:send` (admins have it, and can give it) presses Send. A rule that changes
    with it also needs `extensions:manage`.

@@ -158,14 +158,21 @@ async function membersOf(db: Db, audience: Audience, now: string): Promise<strin
   }
 }
 
+/** Who is told, and the children nobody can be told for. */
+export interface Heard {
+  hearers: Hearer[];
+  /** Children with no parent or guardian on file. */
+  noParent: string[];
+}
+
 /** Who is told: each person once, a child's parents in their place, nobody in the Trash. */
-export async function hearersOf(db: Db, audience: Audience, now: string): Promise<Hearer[]> {
+export async function hearersOf(db: Db, audience: Audience, now: string): Promise<Heard> {
   const ids = [...new Set(await membersOf(db, audience, now))].slice(0, NOTICE_MAX_PEOPLE);
   return tellParents(db, ids, now);
 }
 
 /** Each person, or a child's parents or guardians in their place, once each. */
-export async function tellParents(db: Db, ids: readonly string[], now: string): Promise<Hearer[]> {
+export async function tellParents(db: Db, ids: readonly string[], now: string): Promise<Heard> {
   const facts = new Map<string, { child: boolean }>();
   for (let i = 0; i < ids.length; i += 500) {
     for (const [person, f] of await peopleFacts(db, ids.slice(i, i + 500), now)) {
@@ -177,15 +184,18 @@ export async function tellParents(db: Db, ids: readonly string[], now: string): 
   for (const person of ids) {
     if (facts.get(person)?.child === false) out.set(person, { personId: person, aboutId: null });
   }
+  const noParent: string[] = [];
   for (const child of ids) {
     if (!facts.get(child)?.child) continue;
-    for (const parent of await guardiansToAsk(db, child)) {
+    const parents = await guardiansToAsk(db, child);
+    if (!parents.length) noParent.push(child);
+    for (const parent of parents) {
       if (!out.has(parent.personId)) {
         out.set(parent.personId, { personId: parent.personId, aboutId: child });
       }
     }
   }
-  return [...out.values()];
+  return { hearers: [...out.values()], noParent };
 }
 
 /** Names for people, as the caller may read them. */

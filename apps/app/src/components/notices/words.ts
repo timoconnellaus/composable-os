@@ -97,7 +97,11 @@ const REASONS: Record<NonNullable<NoticePerson["reason"]>, string> = {
   own_price: "They pay a price of their own",
   joined_lately: "They joined lately",
   no_one: "Nobody pays for it",
+  child: "A child pays for it, so they keep their price",
+  no_parent: "A child with no parent or guardian on file",
   no_way: "No message reached them",
+  alert_only: "They only got an alert, so their price stays until they open it",
+  late: "The message went too late for the full notice, so their price stays",
   changed_since: "Their plan changed before the message went",
   kept: "You let them keep their price",
 };
