@@ -376,7 +376,11 @@ export function MixedList({
     refetchOnMount: "always",
   });
   const counts = useQueries({
-    queries: records.map((s) => countQueryOptions(s.info.name, s.filter ?? undefined)),
+    queries: records.map((s) => ({
+      ...countQueryOptions(s.info.name, s.filter ?? undefined),
+      // Asked again with the lines, so the two agree.
+      refetchOnMount: "always" as const,
+    })),
   });
   const pages = list.data?.pages ?? [];
   // The core pages' own lines are counted as they are read.
