@@ -1,6 +1,8 @@
 // The coach's view of one client, for the staff app (stage 41): their sessions, newest first;
 // pressing one opens it to log on their behalf (`onOpen`, to the session screen with `personId`).
-// Logging for a client is the host's; the row records the coach.
+// Logging for a client is the host's; the row records the coach. Above them, the client's progress
+// (stage 172): their lifts, tests, body scans and goals (`onProgress`, to the progress screen with
+// `personId`).
 import { formatDay, type ProgramsHooks } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
 import { List } from "../native-base/list.tsx";
@@ -13,16 +15,24 @@ export function CoachClientScreen({
   personId,
   name,
   onOpen,
+  onProgress,
 }: {
   programs: Pick<ProgramsHooks, "useClientSessions">;
   personId: string;
   name: string;
   /** Opens a session to log on it; one of the client's own (`own`) opens in their history, to read. */
   onOpen: (sessionId: string, own: boolean) => void;
+  /** Opens their progress (`ProgressScreen`); no row without it. */
+  onProgress?: (() => void) | undefined;
 }) {
   const sessions = programs.useClientSessions(personId);
   return (
     <Screen title={name}>
+      {onProgress ? (
+        <List>
+          <Row title={t("gym.training.progress")} onPress={onProgress} />
+        </List>
+      ) : null}
       {sessions.isPending ? (
         <Text tone="muted" accessibilityRole="progressbar">
           Loading…

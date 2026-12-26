@@ -402,6 +402,11 @@ function typeErrors(): string[] {
       "@composable-os/pack-*/messages": source("packs/*/messages/en.ts"),
       "lucide-react-native": source("blocks/node_modules/lucide-react-native"),
       "react-native-svg": source("blocks/node_modules/react-native-svg"),
+      // The camera, the pickers and the share sheet, which `cos add` says to install.
+      "expo-document-picker": source("blocks/node_modules/expo-document-picker"),
+      "expo-image-picker": source("blocks/node_modules/expo-image-picker"),
+      "expo-media-library": source("blocks/node_modules/expo-media-library"),
+      "expo-sharing": source("blocks/node_modules/expo-sharing"),
     },
   });
   return ts
@@ -447,6 +452,8 @@ describe("the app's tabs (stage 141)", () => {
     expect(read("blocks.lock.json")).toContain('"levels-native-mine"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-one-to-ones"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-rooms"');
+    // The picture or PDF kept with a body scan (stage 172), from the phone's camera or files.
+    expect(added.output).toContain("expo-image-picker");
     expect((await cos(["client", "generate"])).code).toBe(0);
     expect(typeErrors()).toEqual([]);
   }, 120_000);

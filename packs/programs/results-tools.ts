@@ -10,6 +10,7 @@ import {
   type Better,
   beats,
   bestOfResults,
+  exerciseCount,
   goalPercent,
   nextTestWeek,
   RESULT_MEASURES,
@@ -676,17 +677,6 @@ const goalOut = z.object({
 });
 type Goal = z.infer<typeof goalOut>;
 
-/** What a goal on an exercise counts, from how the bank measures it. */
-const COUNTS: Record<string, { measure: ResultMeasure; field: string }> = {
-  weight_reps: { measure: "weight", field: "actualLoad" },
-  reps: { measure: "reps", field: "actualReps" },
-  time: { measure: "time", field: "actualSeconds" },
-  hold: { measure: "time", field: "actualSeconds" },
-  distance: { measure: "distance", field: "actualDistance" },
-};
-const countOf = (bankMeasure: unknown) =>
-  COUNTS[String(bankMeasure)] ?? (COUNTS.weight_reps as (typeof COUNTS)[string]);
-
 /** Every figure a goal is judged by, oldest first, with which way is better. */
 interface Figures {
   name: string;
@@ -713,7 +703,7 @@ async function exerciseFigures(
     ),
   ]);
   for (const e of bank.items) {
-    const { measure: kind, field } = countOf(e.values.measure);
+    const { measure: kind, field } = exerciseCount(e.values.measure);
     out.set(e.id, {
       name: text(e.values.name) ?? "",
       measure: kind,

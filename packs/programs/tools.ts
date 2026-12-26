@@ -62,7 +62,7 @@ import {
 } from "./library.ts";
 import { onlineStart, type PersonDates, type StartSettings, startSettingsOf } from "./online.ts";
 import { dataOf, layoutOf, PROGRAM_DATA, type ProgramData } from "./program-data.ts";
-import { percentKg, plateStepOf } from "./results.ts";
+import { exerciseCount, percentKg, plateStepOf, RESULT_MEASURES } from "./results.ts";
 import {
   currentOf,
   dateInZone,
@@ -2198,6 +2198,10 @@ export const progress = defineTool({
         first: z.string().nullable(),
         last: z.string().nullable(),
         best,
+        counts: z
+          .enum(RESULT_MEASURES)
+          .optional()
+          .describe("What a goal on it counts: its heaviest weight, most reps, longest time"),
       }),
     ),
     assignments: z.array(
@@ -2260,12 +2264,16 @@ export const progress = defineTool({
     }
     const ids = [...byExercise.keys()];
     const names = new Map<string, string | null>();
+    const measures = new Map<string, unknown>();
     for (let start = 0; start < ids.length; start += 200) {
       const page = await list(ctx, EXERCISE, {
         filter: { field: "id", op: "in", value: ids.slice(start, start + 200) },
         limit: 200,
       });
-      for (const e of page.items) names.set(e.id, text(e.values.name));
+      for (const e of page.items) {
+        names.set(e.id, text(e.values.name));
+        measures.set(e.id, e.values.measure);
+      }
     }
     const assignments = await all(
       ctx,
@@ -2323,6 +2331,7 @@ export const progress = defineTool({
           first: text(mine[0]?.values.date),
           last: text(mine.at(-1)?.values.date),
           best: bestOf(mine),
+          counts: exerciseCount(measures.get(exerciseId)).measure,
         };
       }),
       assignments: summaries,

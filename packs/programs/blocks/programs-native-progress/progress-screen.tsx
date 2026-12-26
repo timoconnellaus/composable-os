@@ -3,6 +3,10 @@
 // shows its trend and each day's heaviest set. The views draw it; this file holds their data: the
 // host's reads (x.programs.progress, x.programs.history, the person's sessions this week), nothing
 // worked out here that the host decides.
+//
+// Stage 172 puts tests, body scans and goals beside the lifts, with a switch between them
+// (drawing: .kim/mockups/gym/tests-scans-goals, "See your progress"). Tests and Scans are there
+// only where the gym uses them; an app built before them shows the lifts alone.
 import { addDays, formatDay, plural, weekOf } from "@composable-os/client";
 import {
   type HistoryOut,
@@ -13,14 +17,26 @@ import {
   pastSessionsHook,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Screen } from "../native-base/screen.tsx";
-import { Text } from "../native-base/text.tsx";
+import { Segments } from "../native-base/segments.tsx";
 import { ExerciseProgressView, type ExerciseProgressViewProps } from "./exercise-progress-view.tsx";
+import { aimsOf, type GoalsHooks, GoalsTab } from "./goals-tab.tsx";
+import { NotYet, ProgressFrame } from "./progress-frame.tsx";
 import { ProgressView, type ProgressViewProps } from "./progress-view.tsx";
+import { type ScanFiles, type ScansHooks, ScansTab } from "./scans-tab.tsx";
+import { type TestsHooks, TestsTab } from "./tests-tab.tsx";
 
-type Hooks = PastSessionsHooks & Pick<ProgramsHooks, "useHistory" | "useProgress" | "useGymToday">;
+type LiftHooks = PastSessionsHooks &
+  Pick<ProgramsHooks, "useHistory" | "useProgress" | "useGymToday">;
+type ResultHooks = TestsHooks & ScansHooks & GoalsHooks;
+
+/** An app built before tests, scans and goals has the lifts' hooks alone. */
+export type ProgressHooks = LiftHooks & Partial<ResultHooks>;
+
+const hasResults = (hooks: ProgressHooks): hooks is LiftHooks & ResultHooks =>
+  Boolean(hooks.useTests && hooks.useScans && hooks.useGoals);
 
 /** A day near today, as a row says it: "Tue 8 Dec". */
 const shortDay = (date: string | null) => formatDay(date, { weekday: "short", year: false });
@@ -151,48 +167,109 @@ export function exerciseProgressProps(
 /** The line under Progress: since the member's first session ("Since Mon 3 Aug"). */
 const since = (date: string | null) => (date ? `Since ${shortDay(date)}` /* TODO-words */ : "");
 
-export function ProgressScreen({
-  programs,
-  personId,
-  today,
-  onBack,
-}: {
-  programs: Hooks;
-  personId?: string;
-  /** The day shown. Default today, the gym's day. */
-  today?: string;
+interface ScreenProps<H> {
+  programs: H;
+  /** The client whose progress a coach reads. Default the signed-in person's own. */
+  personId?: string | undefined;
+  /** Where back goes: the client's name, for a coach. Default Training. */
+  back?: string | undefined;
   /** Back to where progress was opened from (Training). */
   onBack: () => void;
+  /** The phone's camera and files, for the picture or PDF kept with a body scan. */
+  files?: ScanFiles | undefined;
+}
+
+export function ProgressScreen({
+  today,
+  ...props
+}: ScreenProps<ProgressHooks> & {
+  /** The day shown. Default today, the gym's day. */
+  today?: string;
 }) {
+  const { programs } = props;
   const gymToday = programs.useGymToday();
   const day = today ?? gymToday;
   // Not drawn until the gym's day is read: the week's sessions are counted on it.
-  if (!day) return <Loading onBack={onBack} />;
-  return <ProgressFor programs={programs} personId={personId} day={day} onBack={onBack} />;
-}
-
-function Loading({ onBack }: { onBack: () => void }) {
-  return (
-    <Screen>
-      <BackHeader back={t("gym.training.training")} onBack={onBack} title="Progress" />
-      <Text tone="muted" accessibilityRole="progressbar">
-        Loading…
-      </Text>
-    </Screen>
+  if (!day)
+    return (
+      <ProgressFrame
+        back={props.back ?? t("gym.training.training")}
+        onBack={props.onBack}
+        tabs={null}
+      >
+        <NotYet error={null} />
+      </ProgressFrame>
+    );
+  // An app's hooks are fixed for its life, so which of the two is drawn never changes.
+  return hasResults(programs) ? (
+    <WithResults {...props} programs={programs} day={day} />
+  ) : (
+    <Lifts {...props} day={day} tabs={null} />
   );
 }
 
-function ProgressFor({
+type Tab = "lifts" | "tests" | "scans" | "goals";
+
+function WithResults({
+  programs,
+  personId,
+  back = t("gym.training.training"),
+  onBack,
+  files,
+  day,
+}: ScreenProps<LiftHooks & ResultHooks> & { day: string }) {
+  const [tab, setTab] = useState<Tab>("lifts");
+  const progress = programs.useProgress(personId ? { personId } : {});
+  const tests = programs.useTests(personId);
+  const scans = programs.useScans(personId);
+  // Which parts there are is known before any is drawn, so the switch never changes under a thumb.
+  // One that could not be read keeps its place and says so when it is opened.
+  const read = (q: { data?: unknown; error: unknown }) => Boolean(q.data || q.error);
+  if (!read(progress) || !read(tests) || !read(scans))
+    return (
+      <ProgressFrame back={back} onBack={onBack} tabs={null}>
+        <NotYet error={null} />
+      </ProgressFrame>
+    );
+  const hasTests = !tests.data || tests.data.tests.length + tests.data.workouts.length > 0;
+  const hasScans = !scans.data || scans.data.state === "on" || scans.data.scans.length > 0;
+  const frame = {
+    back,
+    onBack,
+    tabs: (
+      <Segments
+        segments={[
+          { key: "lifts" as Tab, label: t("gym.results.lifts") },
+          ...(hasTests ? [{ key: "tests" as Tab, label: t("gym.results.tests") }] : []),
+          ...(hasScans ? [{ key: "scans" as Tab, label: t("gym.results.scans") }] : []),
+          { key: "goals" as Tab, label: t("gym.results.goals") },
+        ]}
+        current={tab}
+        onChange={setTab}
+      />
+    ),
+  };
+  const shared = { ...frame, programs, personId, today: day };
+  if (tab === "tests" && hasTests) return <TestsTab {...shared} />;
+  if (tab === "scans" && hasScans) return <ScansTab {...shared} files={files} />;
+  if (tab === "goals")
+    return (
+      <GoalsTab
+        {...shared}
+        aims={aimsOf(progress.data?.exercises ?? [], tests.data?.tests ?? [])}
+      />
+    );
+  return <Lifts {...shared} day={day} />;
+}
+
+function Lifts({
   programs,
   personId,
   day,
+  back = t("gym.training.training"),
   onBack,
-}: {
-  programs: Hooks;
-  personId?: string | undefined;
-  day: string;
-  onBack: () => void;
-}) {
+  tabs,
+}: ScreenProps<LiftHooks> & { day: string; tabs: ReactNode }) {
   const progress = programs.useProgress(personId ? { personId } : {});
   const usePastPage = pastSessionsHook(programs, personId);
   const week = usePastPage({ until: addDays(weekOf(day), 6) });
@@ -207,24 +284,22 @@ function ProgressFor({
         {...exerciseProgressProps(history.data, { onBack: () => setExercise(null) })}
       />
     );
-  if (!progress.data || (exercise && history.error))
+  if (exercise)
     return (
       <Screen>
         <BackHeader
-          back={exercise ? "Progress" : t("gym.training.training")}
-          onBack={exercise ? () => setExercise(null) : onBack}
-          title={exercise ? "Exercise" : "Progress"}
+          back={t("gym.training.progress")}
+          onBack={() => setExercise(null)}
+          title={progress.data?.exercises.find((e) => e.id === exercise)?.name ?? "Exercise"}
         />
-        {progress.error || history.error ? (
-          <Text tone="danger" accessibilityRole="alert">
-            We could not load your progress. Check the connection and try again.
-          </Text>
-        ) : (
-          <Text tone="muted" accessibilityRole="progressbar">
-            Loading…
-          </Text>
-        )}
+        <NotYet error={history.error} />
       </Screen>
+    );
+  if (!progress.data)
+    return (
+      <ProgressFrame back={back} onBack={onBack} tabs={tabs}>
+        <NotYet error={progress.error} />
+      </ProgressFrame>
     );
   return (
     <ProgressView
@@ -232,6 +307,8 @@ function ProgressFor({
         { progress: progress.data, week: week.data?.sessions, today: day },
         { onOpen: setExercise, onBack },
       )}
+      back={back}
+      tabs={tabs}
     />
   );
 }

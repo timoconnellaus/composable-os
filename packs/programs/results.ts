@@ -259,6 +259,17 @@ export const bodyText = (value: number, unit: string | null | undefined) =>
 
 // --- Goals ------------------------------------------------------------------------------------------
 
+const COUNTS: Record<string, { measure: ResultMeasure; field: string }> = {
+  weight_reps: { measure: "weight", field: "actualLoad" },
+  reps: { measure: "reps", field: "actualReps" },
+  time: { measure: "time", field: "actualSeconds" },
+  hold: { measure: "time", field: "actualSeconds" },
+  distance: { measure: "distance", field: "actualDistance" },
+};
+/** What a goal on an exercise counts, from how the bank measures it: always more is better. */
+export const exerciseCount = (bankMeasure: unknown) =>
+  COUNTS[String(bankMeasure)] ?? (COUNTS.weight_reps as (typeof COUNTS)[string]);
+
 /**
  * How far along a number goal is, from 0 to 100: from where they stood when it was set to the
  * number they want. With nothing to start from it is the share of the number, which only makes

@@ -3,7 +3,10 @@
   "pack": "programs",
   "skin": "native",
   "operations": [],
-  "files": ["photo-row.tsx", "photo-tile.tsx", "LICENSE"],
+  "files": ["photo-row.tsx", "photo-tile.tsx", "result-form.tsx", "LICENSE"],
   "dependsOn": ["native-base"],
-  "noPurchase": true
+  "noPurchase": true,
+  "packages": {
+    "@composable-os/pack-programs": "*"
+  }
 }

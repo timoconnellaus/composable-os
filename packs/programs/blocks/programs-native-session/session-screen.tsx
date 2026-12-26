@@ -14,6 +14,10 @@
 // (`Running`): they are right after the phone was locked or the app was in the background, and
 // they are still there when the session is left and opened again. It holds no rules: targets, whose session it is and what may be logged are the
 // host's, and a set it refuses is shown with its reason.
+//
+// A session whose last part is done for time, or for as many rounds as possible, has one result
+// for the whole workout (stage 172): a row at the foot and on the session done, with theirs last
+// time, and its form. An app built before it goes on without.
 import { plural } from "@composable-os/client";
 import {
   type DemoVideoProps,
@@ -32,6 +36,7 @@ import {
   levelOf,
   nothingRunning,
   notTicked,
+  outOfReach,
   type ProgramsHooks,
   progressOf,
   type Running,
@@ -57,14 +62,17 @@ import { Screen } from "../native-base/screen.tsx";
 import { Stepper } from "../native-base/stepper.tsx";
 import { Text } from "../native-base/text.tsx";
 import { VideoStrip } from "../native-base/video-strip.tsx";
+import { howDone, ResultForm } from "../programs-native-parts/result-form.tsx";
 import { DoneView, type DoneViewProps } from "./done-view.tsx";
 import { ExerciseView, type ExerciseViewProps } from "./exercise-view.tsx";
 import { FinishView, type FinishViewProps } from "./finish-view.tsx";
 import { HoldView } from "./hold-view.tsx";
 import { SessionView, type SessionViewProps } from "./session-view.tsx";
 import { SetView, type SetViewProps } from "./set-view.tsx";
+import type { WholeRow } from "./whole-row.tsx";
 
-type Programs = Pick<ProgramsHooks, "useMarkSession" | "useSessionLog">;
+type ResultHooks = Pick<ProgramsHooks, "useSaveResult" | "useWorkoutResult">;
+type Programs = Pick<ProgramsHooks, "useMarkSession" | "useSessionLog"> & Partial<ResultHooks>;
 type Log = ReturnType<Programs["useSessionLog"]>["log"];
 
 /** One exercise of the session as it is done: its item, the exercise and its planned sets. */
@@ -80,7 +88,8 @@ type At =
   | { on: "session" }
   | { on: "exercise"; step: number }
   | { on: "set"; step: number; setNumber: number }
-  | { on: "finish" };
+  | { on: "finish" }
+  | { on: "result" };
 
 /** Seconds as a clock: 90 is "1:30". */
 export function clockText(seconds: number): string {
@@ -147,7 +156,7 @@ export function sessionProps(
     onBack?: () => void;
     onFinish: () => void;
   },
-): Omit<SessionViewProps, "rest" | "problem" | "finishing"> {
+): Omit<SessionViewProps, "rest" | "problem" | "finishing" | "whole"> {
   const steps = stepsOf(plan, state);
   return {
     line: [sessionFrom(session), session.classTypeName, formatDay(session.date)]
@@ -204,16 +213,13 @@ interface SessionData {
   names: Map<string, SessionExercise>;
 }
 
-export function SessionScreen({
-  programs,
-  sessionId,
-  personId,
-  onBack,
-  onRestDone,
-  onHoldDone,
-  DemoVideo,
-  defaultRest = 90,
-}: {
+/** The whole workout's result: its row, and the form a press opens. */
+interface Whole {
+  row: Omit<WholeRow, "onPress">;
+  form: (onLeave: () => void) => ReactNode;
+}
+
+interface SessionScreenProps {
   programs: Programs;
   sessionId: string;
   personId?: string;
@@ -230,7 +236,90 @@ export function SessionScreen({
   DemoVideo?: (props: DemoVideoProps) => ReactNode;
   /** Seconds of rest after a set whose plan names none. */
   defaultRest?: number;
-}) {
+}
+
+export function SessionScreen(props: SessionScreenProps) {
+  const { useSaveResult, useWorkoutResult } = props.programs;
+  // An app's hooks are fixed for its life, so which of the two is drawn never changes.
+  return useSaveResult && useWorkoutResult ? (
+    <WithResult {...props} hooks={{ useSaveResult, useWorkoutResult }} />
+  ) : (
+    <SessionDo {...props} whole={null} />
+  );
+}
+
+function WithResult({ hooks, ...props }: SessionScreenProps & { hooks: ResultHooks }) {
+  const { sessionId, personId } = props;
+  const who = personId ? { personId } : {};
+  const read = hooks.useWorkoutResult({ sessionId, ...who });
+  const save = hooks.useSaveResult();
+  const [problem, setProblem] = useState<string | null>(null);
+  const { measure, result, last } = read.data ?? { measure: null, result: null, last: null };
+  const theirs = Boolean(personId);
+  const title = t(theirs ? "gym.results.theirResult" : "gym.results.yourResult");
+  const whole: Whole | null = measure
+    ? {
+        row: {
+          title: result ? title : t(theirs ? "gym.results.addTheirs" : "gym.results.addYours"),
+          detail: result
+            ? howDone(result)
+            : last
+              ? [t("gym.results.lastTime", { result: last.text }), howDone(last)]
+                  .filter(Boolean)
+                  .join(" · ")
+              : t(measure === "time" ? "gym.results.time" : "gym.results.rounds"),
+          value: result?.text ?? null,
+        },
+        form: (onLeave) => (
+          <ResultForm
+            back={t("gym.training.session")}
+            onBack={() => {
+              setProblem(null);
+              onLeave();
+            }}
+            title={title}
+            measure={measure}
+            whole
+            theirs={theirs}
+            before={result}
+            last={last?.text ?? null}
+            // The host gives it the session's day.
+            today=""
+            busy={save.isPending}
+            problem={problem}
+            onSave={(values) => {
+              setProblem(null);
+              save.mutateAsync({ sessionId, ...values, ...who }).then(
+                async () => {
+                  await read.refetch?.();
+                  onLeave();
+                },
+                (error: unknown) =>
+                  setProblem(
+                    outOfReach(error) || !(error as { message?: string })?.message
+                      ? t("gym.results.notSaved")
+                      : (error as { message: string }).message,
+                  ),
+              );
+            }}
+          />
+        ),
+      }
+    : null;
+  return <SessionDo {...props} whole={whole} />;
+}
+
+function SessionDo({
+  programs,
+  sessionId,
+  personId,
+  onBack,
+  onRestDone,
+  onHoldDone,
+  DemoVideo,
+  defaultRest = 90,
+  whole,
+}: SessionScreenProps & { whole: Whole | null }) {
   const { detail, log, state } = programs.useSessionLog({
     sessionId,
     ...(personId ? { personId } : {}),
@@ -438,9 +527,15 @@ export function SessionScreen({
     }
   };
 
+  if (at.on === "result" && whole) return whole.form(toSession);
+  const wholeRow: WholeRow | null = whole
+    ? { ...whole.row, onPress: () => setAt({ on: "result" }) }
+    : null;
+
   if (finished || session.state === "done")
     return (
       <DoneView
+        whole={wholeRow}
         {...doneProps(data, setsDone, Math.round((Date.now() - startedAt) / 60000), { onBack })}
       />
     );
@@ -463,10 +558,11 @@ export function SessionScreen({
       />
     );
 
-  const step = at.on === "session" ? undefined : steps[at.step];
-  if (!step || at.on === "session")
+  const step = at.on === "exercise" || at.on === "set" ? steps[at.step] : undefined;
+  if (!step || at.on === "session" || at.on === "result")
     return (
       <SessionView
+        whole={wholeRow}
         {...sessionProps(data, {
           onOpen: (i) => {
             setSaid(null);
@@ -773,7 +869,7 @@ function doneProps(
   setsDone: string,
   minutes: number,
   { onBack }: { onBack?: () => void },
-): DoneViewProps {
+): Omit<DoneViewProps, "whole"> {
   let heaviest: { load: number; exercise: string } | null = null;
   let longest: { seconds: number; exercise: string } | null = null;
   for (const step of stepsOf(plan, state))
