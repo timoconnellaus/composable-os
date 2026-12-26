@@ -24,6 +24,7 @@ import {
   type MembershipsOperations,
 } from "@composable-os/pack-memberships/client";
 import { at, dayAfter, fakeClient, react } from "../../src/fake.ts";
+import { forAnyone } from "./memberships.ts";
 
 type Out<N extends keyof AccountOperations> = AccountOperations[N]["output"];
 type AgreementsOut<N extends keyof AgreementsOperations> = AgreementsOperations[N]["output"];
@@ -687,11 +688,13 @@ export const memberships: {
             lengthUnit: "none",
             length: null,
             next: null,
+            ...forAnyone,
           },
         ],
         uses: null,
         ages: null,
         fits: true,
+        who: forAnyone.who,
         per: null,
         trialDays: 7,
         classTypes: [],
@@ -716,11 +719,13 @@ export const memberships: {
             lengthUnit: "none",
             length: null,
             next: null,
+            ...forAnyone,
           },
         ],
         uses: null,
         ages: null,
         fits: true,
+        who: forAnyone.who,
         per: null,
         trialDays: 7,
         classTypes: [],

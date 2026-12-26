@@ -97,6 +97,7 @@ Every operation in the core registry, grouped by the first part of its name. Any
 - [`plan`](/reference/operations/plan/)
 - [`policy`](/reference/operations/policy/)
 - [`practitioner`](/reference/operations/practitioner/)
+- [`proof`](/reference/operations/proof/)
 - [`public`](/reference/operations/public/)
 - [`query`](/reference/operations/query/)
 - [`quote`](/reference/operations/quote/)

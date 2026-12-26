@@ -227,6 +227,12 @@ export const ID_PREFIXES = {
   outsideList: "osl",
   /** A place the business works from (stage 64, ADR 0910). */
   location: "loc",
+  /** A kind of proof a business takes (stage 170, ADR 2301). */
+  proof: "prf",
+  /** One person's proof (stage 170, ADR 2301). */
+  personProof: "ppf",
+  /** One email about proof, or a price that will change (stage 170, ADRs 2301 and 2302). */
+  offerMail: "ofm",
   /** A date that differs at a location (stage 145, ADR 2050). */
   specialDay: "spd",
   /** A version of a client's screens: built outside the host, sealed, never changed (stage 75, ADR 0961). */

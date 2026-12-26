@@ -27,6 +27,7 @@ import {
   type IntakeManifest,
   isDocumentType,
   isRestrictedField,
+  type JoinedManifest,
   type KeepsHoursManifest,
   type LimitsManifest,
   type LocatedManifest,
@@ -47,6 +48,7 @@ import {
   spendsOnList,
   type TeamManifest,
   type UniqueManifest,
+  type WhoCanManifest,
   type WorkedOnManifest,
 } from "@composable-os/sdk";
 import {
@@ -132,6 +134,9 @@ export interface ObjectDefinitionJson {
   /** Who it is for by age, and what a record is checked against (stage 144, ADR 2041). */
   ages?: AgesManifest;
   agesOf?: AgesOfManifest;
+  /** Who can have it, and records that mean someone has been here (stage 170, ADR 2300). */
+  whoCan?: WhoCanManifest;
+  joined?: JoinedManifest;
   /** A health-note list (stage 44, ADR 0643), as declared. */
   healthNotes?: { list: string; person: string };
   /** Records that book a Person (stage 146, ADR 2060), as declared. */
@@ -1851,6 +1856,8 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.agreements ? { agreements: object.definition.agreements } : {}),
       ...(object.definition.ages ? { ages: object.definition.ages } : {}),
       ...(object.definition.agesOf ? { agesOf: object.definition.agesOf } : {}),
+      ...(object.definition.whoCan ? { whoCan: object.definition.whoCan } : {}),
+      ...(object.definition.joined ? { joined: object.definition.joined } : {}),
       ...(object.definition.healthNotes ? { healthNotes: object.definition.healthNotes } : {}),
       ...(object.definition.personRules ? { personRules: object.definition.personRules } : {}),
       ...(restricted.length ? { restricted } : {}),

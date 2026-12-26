@@ -1842,6 +1842,109 @@
       "invalidates": []
     },
     {
+      "name": "discount.onSale",
+      "description": "What the offers that apply by themselves take off things on sale, for a list of them: the usual price and the price with the one offer that is best for this person, and for a plan how many first payments it is on (null: every payment). Only things with an offer are answered. A visitor is told of offers for anyone. A signed-in customer asks for themselves or someone they act for; staff name a person. What a purchase comes to is order.quote's and subscription.quote's. Amounts are in the currency's minor unit. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "What is sold, e.g. memberships.plan"
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "personId": {
+            "description": "Who it is for (per_…)",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "object",
+          "ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "priceId": {
+                  "description": "The plan's price it is on; null: its own price",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "description": "The offer"
+                },
+                "usual": {
+                  "type": "number"
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "With the offer; 0: free, for so many payments"
+                },
+                "payments": {
+                  "description": "Of a plan's first payments; null: every one",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "gift": {
+                  "description": "What is given free with it",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "priceId",
+                "title",
+                "usual",
+                "amount",
+                "payments",
+                "gift"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "giftCard.add",
       "description": "Add what is left on a gift card to someone's credit, by its code: a signed-in customer's own, or a child's they act for (forPersonId); staff name the person. A card is added once. It keeps the date it had to run out. A code that doesn't work has one answer, rule gift_code_not_valid, whatever the reason. Returns what was added.",
       "risk": "write",
@@ -2737,6 +2840,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -2975,6 +3080,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -3179,6 +3286,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -4462,6 +4571,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -4634,6 +4745,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -4863,6 +4976,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -4921,6 +5036,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -5071,6 +5188,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -5323,6 +5442,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -5663,6 +5784,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -6078,6 +6201,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -6148,6 +6273,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -6324,6 +6451,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -6411,6 +6540,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -6479,6 +6610,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -6547,6 +6680,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -6641,6 +6776,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -6715,6 +6852,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -6841,6 +6980,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -7849,6 +7990,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -8046,6 +8189,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -8125,6 +8270,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -8179,6 +8326,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -8256,6 +8405,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -8310,6 +8461,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -8374,6 +8527,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -8490,6 +8645,287 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "me.postcode.get",
+      "description": "The postcode the business has for you, or for someone you act for, as a signed-in customer. Null when none is held. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "description": "Someone you act for (per_…); leave out for yourself",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "postcode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "postcode"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.postcode.set",
+      "description": "Give the postcode you live in, or that of someone you act for, as a signed-in customer, for prices that are for locals. Given once: the business changes it after that.",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "postcode": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 12,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9 -]*$"
+          },
+          "personId": {
+            "description": "Someone you act for (per_…); leave out for yourself",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "postcode"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "postcode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "postcode"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.getIn",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.proof.list",
+      "description": "The kinds of proof this business takes for its prices, and where yours is with each, or that of someone you act for, as a signed-in customer. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "description": "Someone you act for (per_…); leave out for yourself",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kindId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "ask": {
+                  "description": "What to show",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "waiting",
+                    "approved",
+                    "refused",
+                    "ended"
+                  ],
+                  "description": "Where theirs is: none sent yet, being checked, good, not accepted, or over"
+                },
+                "goodUntil": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "words": {
+                  "description": "Why it was not accepted",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "checking": {
+                  "type": "boolean",
+                  "description": "A newer one is being checked while this one still counts"
+                }
+              },
+              "required": [
+                "kindId",
+                "name",
+                "ask",
+                "state",
+                "goodUntil",
+                "words",
+                "checking"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Each kind of proof the business takes, with yours"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.proof.send",
+      "description": "Ask for a price that needs proof, for yourself or someone you act for, as a signed-in customer: with a private photo of your card, or none when you will show it at the desk. The business is told to check it, and the photo is deleted once they have. The price is yours once they say yes. One at a time for each kind.",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "kindId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "personId": {
+            "description": "Someone you act for (per_…); leave out for yourself",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "photoId": {
+            "description": "A photo of the card, sent first as a private file of whoever it is for",
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^mfl_.*"
+          }
+        },
+        "required": [
+          "kindId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.getIn",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list"
+      ]
     },
     {
       "name": "me.sessions.list",
@@ -8625,6 +9061,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -8678,6 +9116,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -8803,6 +9243,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -13583,6 +14025,128 @@
       "invalidates": []
     },
     {
+      "name": "person.whoFits",
+      "description": "Which of some records that say who can have them (plans, prices, passes, tickets, offers) are for a person today. fits says so; words says who each is for, null when anyone; needs says what would open one that is not: a proof to send, one being checked, or a postcode. Staff ask about anyone they see; a customer about themselves or someone they act for; a visitor is told who each is for. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "The object, e.g. x.memberships.plan"
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "personId": {
+            "description": "Who; a customer may leave it out for themselves",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "object",
+          "ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "description": "Who it is about; null for a visitor",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fits": {
+                  "type": "boolean"
+                },
+                "needs": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sign_in",
+                        "proof",
+                        "proof_waiting",
+                        "postcode"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "proofs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "The kinds of proof that would open it"
+                }
+              },
+              "required": [
+                "id",
+                "words",
+                "fits",
+                "needs",
+                "proofs"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "personId",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "photo.checkUpload",
       "description": "Whether a photo or private file of this size may be added now: whose it is, whether you may share pictures, 30 a day and 500 MB for each customer, and the business's storage. The upload route asks it before reading the file. Read-only.",
       "risk": "read",
@@ -17305,8 +17869,14 @@
             "description": "The price is one paid once, upfront",
             "type": "boolean"
           },
+          "code": {
+            "description": "A promo code to try",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "personId": {
-            "description": "Who would hold it: for staff, anyone; for a signed-in customer, a child on their account. Someone already on such a plan pays no joining fee.",
+            "description": "Who would hold it, whose offers and trial are counted: for staff, anyone; for a signed-in customer, a child on their account. Someone already on such a plan pays no joining fee.",
             "type": "string",
             "minLength": 1,
             "maxLength": 64
@@ -17489,6 +18059,116 @@
               "string",
               "null"
             ]
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "The offer, or the price for some people"
+                  },
+                  "usual": {
+                    "type": "number",
+                    "description": "One payment without it, in minor units"
+                  },
+                  "gift": {
+                    "description": "Something given free with it",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "standing": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "until": {
+                            "description": "The last day of the proof it stands on; null: no day is known",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "after": {
+                            "type": "object",
+                            "properties": {
+                              "amount": {
+                                "type": "number"
+                              },
+                              "every": {
+                                "type": "object",
+                                "properties": {
+                                  "interval": {
+                                    "type": "string",
+                                    "enum": [
+                                      "week",
+                                      "month",
+                                      "year"
+                                    ]
+                                  },
+                                  "count": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "interval",
+                                  "count"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "amount",
+                              "every"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "until",
+                          "after"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Theirs only while something stays true; what is paid once it does not"
+                  }
+                },
+                "required": [
+                  "title",
+                  "usual",
+                  "gift",
+                  "standing"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What makes this cheaper than the usual price; null: nothing does"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "applied",
+                  "better_offer",
+                  "not_valid"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What came of the code: it applies, a better offer already does, or it does not"
           }
         },
         "required": [
@@ -17505,7 +18185,9 @@
           "payments",
           "committedUntil",
           "movesAt",
-          "endsAt"
+          "endsAt",
+          "offer",
+          "code"
         ],
         "additionalProperties": false
       },
@@ -17724,6 +18406,12 @@
               "additionalProperties": false
             },
             "description": "A visitor without an account only: what they agreed to on the way to paying, one entry per document the host says is due (each document's current version, the name they typed, a signature for a document agreed to by drawing, every answer for a health form). A signed-in customer agrees first (me.agreements.accept); staff never agree for anyone."
+          },
+          "code": {
+            "description": "A promo code: refused when it does not apply to this plan for this person",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           }
         },
         "required": [
@@ -18249,6 +18937,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -18387,6 +19077,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -18713,6 +19405,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -19053,6 +19747,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -19385,6 +20081,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -19690,6 +20388,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -19955,6 +20655,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -20206,6 +20908,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -20661,6 +21365,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -22524,6 +23230,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -23112,6 +23820,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -23426,6 +24136,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -24786,6 +25498,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -25375,6 +26089,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -25668,6 +26384,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -25953,6 +26671,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -27776,6 +28496,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -27853,6 +28575,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -27971,6 +28695,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -28469,6 +29195,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -28537,6 +29265,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -28609,6 +29339,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -28697,6 +29429,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -28756,6 +29490,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -28832,6 +29568,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -28900,6 +29638,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -28974,6 +29714,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -29143,6 +29885,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -30321,6 +31065,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -30418,6 +31164,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -30677,6 +31425,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -30991,6 +31741,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -31090,6 +31842,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -31540,6 +32294,12 @@
             "minLength": 1,
             "maxLength": 64
           },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A promo code, as the buyer typed it"
+          },
           "email": {
             "type": "string",
             "maxLength": 320,
@@ -31625,6 +32385,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -31655,6 +32417,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A promo code, as the buyer typed it"
           },
           "email": {
             "type": "string",
@@ -31742,6 +32510,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -31931,7 +32701,7 @@
     },
     {
       "name": "x.memberships.passTypes",
-      "description": "The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for from the day it is bought (null: it does not expire), the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId. Read-only. (Extension tool from Memberships 0.1.0.)",
+      "description": "The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for from the day it is bought (null: it does not expire), the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId, who else it is for (`who`) and the offer on it. Read-only. (Extension tool from Memberships 0.1.0.)",
       "risk": "read",
       "audiences": [
         "customer"
@@ -32040,6 +32810,112 @@
                     "boolean",
                     "null"
                   ]
+                },
+                "who": {
+                  "type": "object",
+                  "properties": {
+                    "words": {
+                      "description": "Who it is for: \"new people\", \"people with proof (Senior)\"; null: anyone",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "fits": {
+                      "type": "boolean",
+                      "description": "Whether it is for the person asked about; a visitor signs in first"
+                    },
+                    "needs": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "sign_in",
+                            "proof",
+                            "proof_waiting",
+                            "postcode"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "When it does not fit, what would open it: sign_in, proof (send it), proof_waiting (being checked), postcode; null: it is for other people"
+                    },
+                    "proofs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The kinds of proof it takes"
+                    }
+                  },
+                  "required": [
+                    "words",
+                    "fits",
+                    "needs",
+                    "proofs"
+                  ],
+                  "additionalProperties": false
+                },
+                "offer": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "usual": {
+                          "type": "number",
+                          "description": "Without it, in the minor unit"
+                        },
+                        "amount": {
+                          "type": "number",
+                          "description": "With it, in the minor unit"
+                        },
+                        "payments": {
+                          "description": "Of a plan's first payments, then `usual`; null: every one, while it is theirs",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "gift": {
+                          "description": "What is given free with it",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "usual",
+                        "amount",
+                        "payments",
+                        "gift"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The offer that applies by itself, if there is one. What is charged is the quote's"
                 }
               },
               "required": [
@@ -32056,7 +32932,9 @@
                 "validDays",
                 "onePerPerson",
                 "ages",
-                "fits"
+                "fits",
+                "who",
+                "offer"
               ],
               "additionalProperties": false
             }
@@ -32117,7 +32995,7 @@
     },
     {
       "name": "x.memberships.plans",
-      "description": "The membership plans on sale, in the business's order: each plan's title, group, a line on what it gives, description, its prices (how much, in the major unit of `currency`, how often it is paid, how long its contract is and the price it moves to after), classes per week or month (null: unlimited), the class types, days and times it allows, and the days of its free trial. Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId. A plan with no price here has one only the business can give: say to contact them. What a price comes to for one person, today and after, is subscription.quote's; whether they get the trial is the host's, when they subscribe (subscription.start). Read-only. (Extension tool from Memberships 0.1.0.)",
+      "description": "The membership plans on sale, in the business's order: each plan's title, group, a line on what it gives, description, its prices (how much, in the major unit of `currency`, how often it is paid, how long its contract is and the price it moves to after), classes per week or month (null: unlimited), the class types, days and times it allows, and the days of its free trial. Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId; a plan and each price say who else they are for (`who`: new people, people with proof), and a price the offer on it. A plan with no price here has one only the business can give: say to contact them. What a price comes to for one person, today and after, is subscription.quote's; whether they get the trial is the host's, when they subscribe (subscription.start). Read-only. (Extension tool from Memberships 0.1.0.)",
       "risk": "read",
       "audiences": [
         "customer"
@@ -32340,6 +33218,113 @@
                           }
                         ],
                         "description": "The price it moves to by itself after its length; null: it keeps going at this one"
+                      },
+                      "who": {
+                        "type": "object",
+                        "properties": {
+                          "words": {
+                            "description": "Who it is for: \"new people\", \"people with proof (Senior)\"; null: anyone",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "fits": {
+                            "type": "boolean",
+                            "description": "Whether it is for the person asked about; a visitor signs in first"
+                          },
+                          "needs": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "sign_in",
+                                  "proof",
+                                  "proof_waiting",
+                                  "postcode"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "When it does not fit, what would open it: sign_in, proof (send it), proof_waiting (being checked), postcode; null: it is for other people"
+                          },
+                          "proofs": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "The kinds of proof it takes"
+                          }
+                        },
+                        "required": [
+                          "words",
+                          "fits",
+                          "needs",
+                          "proofs"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Who this price is for, beside who the plan is for"
+                      },
+                      "offer": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "usual": {
+                                "type": "number",
+                                "description": "Without it, in the minor unit"
+                              },
+                              "amount": {
+                                "type": "number",
+                                "description": "With it, in the minor unit"
+                              },
+                              "payments": {
+                                "description": "Of a plan's first payments, then `usual`; null: every one, while it is theirs",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "gift": {
+                                "description": "What is given free with it",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "title",
+                              "usual",
+                              "amount",
+                              "payments",
+                              "gift"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The offer that applies by itself, if there is one. What is charged is the quote's"
                       }
                     },
                     "required": [
@@ -32349,7 +33334,9 @@
                       "lengthUnit",
                       "length",
                       "id",
-                      "next"
+                      "next",
+                      "who",
+                      "offer"
                     ],
                     "additionalProperties": false
                   },
@@ -32368,6 +33355,66 @@
                     "boolean",
                     "null"
                   ]
+                },
+                "who": {
+                  "type": "object",
+                  "properties": {
+                    "words": {
+                      "description": "Who it is for: \"new people\", \"people with proof (Senior)\"; null: anyone",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "fits": {
+                      "type": "boolean",
+                      "description": "Whether it is for the person asked about; a visitor signs in first"
+                    },
+                    "needs": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "sign_in",
+                            "proof",
+                            "proof_waiting",
+                            "postcode"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "When it does not fit, what would open it: sign_in, proof (send it), proof_waiting (being checked), postcode; null: it is for other people"
+                    },
+                    "proofs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The kinds of proof it takes"
+                    }
+                  },
+                  "required": [
+                    "words",
+                    "fits",
+                    "needs",
+                    "proofs"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -32387,7 +33434,8 @@
                 "showAs",
                 "prices",
                 "ages",
-                "fits"
+                "fits",
+                "who"
               ],
               "additionalProperties": false
             }
@@ -32844,6 +33892,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -33214,6 +34264,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -33339,6 +34391,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -33462,6 +34516,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -33916,6 +34972,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -34027,6 +35085,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -34286,6 +35346,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -34504,6 +35566,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -34735,6 +35799,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -35578,6 +36644,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -36477,6 +37545,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -36661,6 +37731,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -36880,6 +37952,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",
@@ -37271,7 +38345,7 @@
     },
     {
       "name": "x.ticketing.eventsOnSale",
-      "description": "The events on sale now, soonest first, each with its ticket types (name, price and its currency, sale window, most per order, deposit) and whether places are left. Prices and deposits are in the major unit of `currency` (45.5 is 45.50). For an event page or a list of events. Only what the public may read: an event that is not on sale is not here. Read-only. (Extension tool from Ticketing 0.1.0.)",
+      "description": "The events on sale now, soonest first, each with its ticket types (name, price and its currency, sale window, most per order, deposit) and whether places are left. Prices and deposits are in the major unit of `currency` (45.5 is 45.50). For an event page or a list of events. Each ticket type says who it is for (`who`) and the offer on it, whose amounts are in the minor unit. Only what the public may read: an event that is not on sale is not here. Read-only. (Extension tool from Ticketing 0.1.0.)",
       "risk": "read",
       "audiences": [
         "customer"
@@ -37460,6 +38534,112 @@
                           "status"
                         ],
                         "additionalProperties": false
+                      },
+                      "who": {
+                        "type": "object",
+                        "properties": {
+                          "words": {
+                            "description": "Who it is for: \"new people\", \"people with proof (Senior)\"; null: anyone",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "fits": {
+                            "type": "boolean",
+                            "description": "Whether it is for the person asked about; a visitor signs in first"
+                          },
+                          "needs": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "sign_in",
+                                  "proof",
+                                  "proof_waiting",
+                                  "postcode"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "When it does not fit, what would open it: sign_in, proof (send it), proof_waiting (being checked), postcode; null: it is for other people"
+                          },
+                          "proofs": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "The kinds of proof it takes"
+                          }
+                        },
+                        "required": [
+                          "words",
+                          "fits",
+                          "needs",
+                          "proofs"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "offer": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "usual": {
+                                "type": "number",
+                                "description": "Without it, in the minor unit"
+                              },
+                              "amount": {
+                                "type": "number",
+                                "description": "With it, in the minor unit"
+                              },
+                              "payments": {
+                                "description": "Of a plan's first payments, then `usual`; null: every one, while it is theirs",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "gift": {
+                                "description": "What is given free with it",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "title",
+                              "usual",
+                              "amount",
+                              "payments",
+                              "gift"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The offer that applies by itself, if there is one. What is charged is the quote's"
                       }
                     },
                     "required": [
@@ -37473,7 +38653,9 @@
                       "maxPerOrder",
                       "deposit",
                       "balanceDue",
-                      "availability"
+                      "availability",
+                      "who",
+                      "offer"
                     ],
                     "additionalProperties": false
                   }
@@ -37723,6 +38905,12 @@
               "additionalProperties": {}
             },
             "description": "A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first."
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A promo code, as the buyer typed it"
           }
         },
         "required": [
@@ -37855,6 +39043,8 @@
         "me.may",
         "me.phone.alerts",
         "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
         "me.sessions.list",
         "my.get",
         "my.given",

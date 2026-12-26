@@ -1237,6 +1237,55 @@ Merge a duplicate person (mergedId) into another (survivorId). The survivor keep
 | `familyLinks.deleted` | number | yes |   | Links between the two People, deleted |
 | `familyLinks.history` | number | yes |   | Links that had already ended, moved as history |
 
+## person.postcode.get
+
+The postcode someone lives in, which decides what is theirs of the things for locals. Null when nobody has given it. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `postcode` | string or null | yes |   |   |
+
+## person.postcode.set
+
+Record or change the postcode someone lives in (null removes it). It decides what is theirs of the things for locals, from the next purchase. Only a person on the staff.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+| `postcode` | string or null | yes |   |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `postcode` | string or null | yes |   |   |
+
 ## person.restore
 
 Restore a person from Trash, including one that was merged away (they come back without what the merge moved to the survivor). Fails with a conflict if one of their emails now belongs to another live person (edit or delete that person first). Returns the restored person.
@@ -1461,3 +1510,36 @@ Set the same fields on many people at once: owner, location, timezone, and tags 
 | --- | --- | --- | --- | --- |
 | `ids` | array of string | yes |   |   |
 | `count` | number | yes |   |   |
+
+## person.whoFits
+
+Which of some records that say who can have them (plans, prices, passes, tickets, offers) are for a person today. fits says so; words says who each is for, null when anyone; needs says what would open one that is not: a proof to send, one being checked, or a postcode. Staff ask about anyone they see; a customer about themselves or someone they act for; a visitor is told who each is for. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer`, `public` |
+| Also | host-internal (`hostInternal`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 | The object, e.g. x.memberships.plan |
+| `ids` | array of string | yes | at least 1, at most 200 |   |
+| `personId` | string |   | min length 1, max length 64 | Who; a customer may leave it out for themselves |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string or null | yes |   | Who it is about; null for a visitor |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].words` | string or null | yes |   |   |
+| `items[].fits` | boolean | yes |   |   |
+| `items[].needs` | `"sign_in"`, `"proof"`, `"proof_waiting"`, `"postcode"` or null | yes |   |   |
+| `items[].proofs` | array of object | yes |   | The kinds of proof that would open it |
+| `items[].proofs[].id` | string | yes |   |   |
+| `items[].proofs[].name` | string | yes |   |   |

@@ -227,6 +227,15 @@
       }
     },
     {
+      "name": "discount.onSale",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "extensionSettings.mine",
       "audiences": ["staff", "customer"],
       "risk": "read",
@@ -639,6 +648,30 @@
       "hostInternal": true
     },
     {
+      "name": "me.postcode.get",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.postcode.set",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.proof.list",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.proof.send",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "me.sessions.list",
       "audiences": ["customer"],
       "risk": "read",
@@ -864,6 +897,15 @@
       "audiences": ["staff", "customer"],
       "risk": "read",
       "hostInternal": true
+    },
+    {
+      "name": "person.whoFits",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
+      }
     },
     {
       "name": "photo.checkUpload",
@@ -1138,7 +1180,8 @@
       "perAddress": {
         "tier": "read",
         "perCaller": {},
-        "group": "subscription.quote"
+        "group": "subscription.quote",
+        "guesses": "code"
       }
     },
     {
@@ -1155,7 +1198,8 @@
       "perAddress": {
         "tier": "write",
         "perCaller": {},
-        "group": "subscription.start"
+        "group": "subscription.start",
+        "guesses": "code"
       }
     },
     {

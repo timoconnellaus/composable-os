@@ -28,6 +28,7 @@ interface UpfrontLine {
   id: string;
   object_type: string;
   record_id: string;
+  price_id: string | null;
   lasts_unit: "weeks" | "months";
   lasts: number;
 }
@@ -39,7 +40,7 @@ export async function upfrontLines(
 ): Promise<UpfrontLine[]> {
   const rows = await db
     .selectFrom("core_order_line")
-    .select(["id", "object_type", "record_id", "lasts_unit", "lasts"])
+    .select(["id", "object_type", "record_id", "price_id", "lasts_unit", "lasts"])
     .where("order_id", "=", orderId)
     .where("price_id", "is not", null)
     .execute();

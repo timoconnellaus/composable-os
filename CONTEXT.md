@@ -2518,6 +2518,25 @@ years, or months for little ones; empty for everyone. The host checks them where
 or buys. Shown as "Ages 6 to 12", "16 and over".
 _Avoid_: age restriction, age gate
 
+**Who can have it** (stage 170, ADR 2300)
+Who a plan, a price, a pass, a ticket or an offer is for: **new people** (never a plan, a pass or a class),
+**coming back** (nothing now, and away so many months), **locals** (by postcode), **people with proof**,
+**families** and people on a plan, with the ages beside it. Nothing ticked is anyone. Checked by the host
+wherever it is bought.
+_Avoid_: eligibility, audience (who an operation is open to), segment
+
+**Offer** (the Offers pack's)
+Money off, or something free, for who can have it: what staff make on the Offers screen. In the code it is a
+**discount**. Not a continuation offer (a subscription moved from another provider) or a shift offer, which
+are always said in full.
+_Avoid_: promotion, deal (the one offer a purchase used), special
+
+**Proof** (stage 170, ADR 2301)
+What someone shows for a price that is only for some people: a student card, a seniors card, a pass from a
+company. A **kind of proof** is the business's own (`core_proof_kind`); one person's is good until a day,
+once a person on the staff says yes.
+_Avoid_: verification, concession (a kind may be called that), ID
+
 **Book anyway** (stage 144, ADR 2041)
 A person on the staff letting one person past a rule they were shown (an age, a hold, a booking
 window or limit), with a reason or none, kept
@@ -3483,7 +3502,8 @@ organisation, a tag), when, and how often (uses in all, per person, a minimum sp
 by a **promo code** the buyer types, or **automatically** (a **member's price**, a customer
 rate), only while in a live state a person moved it to. The host works it out when it prices an
 order (ADR 0693); a caller sends at most a code, never an amount.
-_Avoid_: coupon, offer (taken: a continuation offer, a shift offer)
+On every screen it is an **offer**.
+_Avoid_: coupon
 
 **Promo code**
 A word a buyer types (`JANUARY`), compared without case: a discount's own word, or a code record
@@ -3503,7 +3523,7 @@ the buyer (decision 9 of stage 34). It is written as `code` or `automatic` adjus
 **use** is held while the order is unpaid, used when it is paid, given back when it ends unpaid; a
 refund keeps it used (`core_discount_use`, limits kept by the database, ADR 0693). A staff discount
 is not a deal and goes on top. Not a **Deal** of the Deals extension.
-_Avoid_: offer
+_Avoid_: offer (it is the one offer used)
 
 **Paid another way** (an order's)
 An order paid, in whole or part, by something other than the provider's verified payment: today a

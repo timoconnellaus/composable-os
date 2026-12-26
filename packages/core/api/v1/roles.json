@@ -874,6 +874,12 @@
         "label": "Classes",
         "needs": ["bookings"]
       }
+    },
+    "offers": {
+      "memberships": {
+        "label": "Offers on memberships and passes",
+        "needs": ["memberships"]
+      }
     }
   },
   "portal": {

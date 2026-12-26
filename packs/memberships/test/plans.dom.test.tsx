@@ -23,9 +23,9 @@ async function mount(node: ReactNode) {
   await act(async () => root?.render(node));
 }
 async function press(words: string, nth = 0) {
-  const found = [...document.body.querySelectorAll("button, a")].filter(
-    (b) => b.textContent?.trim() === words,
-  )[nth] as HTMLElement | undefined;
+  const found = [...document.body.querySelectorAll("button, a")]
+    .filter((b) => b.textContent?.trim() === words)
+    .at(nth) as HTMLElement | undefined;
   if (!found) throw new Error(`no button says "${words}": ${document.body.textContent}`);
   await act(async () => found.click());
 }
@@ -40,6 +40,7 @@ async function openPlan(title: string) {
 const says = (words: string) => expect(document.body.textContent).toContain(words);
 const saysNo = (words: string) => expect(document.body.textContent).not.toContain(words);
 
+const anyone = { words: null, fits: true, needs: null, proofs: [] };
 const plan = (id: string, title: string, ages: string | null, fits: boolean | null) => ({
   id,
   title,
@@ -57,6 +58,8 @@ const plan = (id: string, title: string, ages: string | null, fits: boolean | nu
       lengthUnit: "none",
       length: null,
       next: null,
+      who: anyone,
+      offer: null,
     },
   ],
   uses: null,
@@ -68,6 +71,7 @@ const plan = (id: string, title: string, ages: string | null, fits: boolean | nu
   untilMinute: null,
   ages,
   fits,
+  who: anyone,
 });
 const answered = (data: unknown) => ({
   data,
@@ -242,4 +246,116 @@ it("a child nobody has signed for stops at the signature, then the same plan goe
     expect.objectContaining({ personId: "per_leo", typedName: "Sam Fox", relationship: "Father" }),
   );
   expect(subscribe).toHaveBeenCalledTimes(2);
+});
+
+/** The gym with one plan, its price changed as the host answers it. */
+function withPrice(change: Record<string, unknown>, more: Record<string, unknown> = {}) {
+  const full = plan("p_full", "Full Gym", null, true);
+  const hooks = {
+    ...gym({}).hooks,
+    usePlans: () =>
+      answered({
+        currency: "AUD",
+        for: { personId: "per_me", name: "Sam", self: true, age: 25 },
+        plans: [{ ...full, prices: full.prices.map((price) => ({ ...price, ...change })) }],
+      }),
+    ...more,
+  } as unknown as MembershipsHooks;
+  return hooks;
+}
+
+it("an offer is shown with the usual price crossed out and what comes after it", async () => {
+  await mount(
+    page(
+      withPrice({
+        offer: { title: "New here", usual: 5000, amount: 1400, payments: 2, gift: "Drink bottle" },
+      }),
+    ),
+  );
+  says("New here: $14.00 a month for 2 payments, then $50.00. Free: Drink bottle");
+  expect(document.querySelector("s")?.textContent).toBe("Usually $50 a month");
+});
+
+it("a price for people with proof asks which card, and is not bought before staff say yes", async () => {
+  const subscribe = vi.fn();
+  const send = vi.fn(async () => ({ id: "pp_1" }));
+  await mount(
+    page(
+      withPrice(
+        {
+          who: {
+            words: "people with proof (Student or Senior)",
+            fits: false,
+            needs: "proof",
+            proofs: [
+              { id: "pk_student", name: "Student" },
+              { id: "pk_senior", name: "Senior" },
+            ],
+          },
+        },
+        {
+          useSubscribe: () => ({ mutateAsync: subscribe, isPending: false }),
+          useSendProof: () => ({ mutateAsync: send }),
+          useGivePostcode: () => ({ mutateAsync: async () => ({}) }),
+        },
+      ),
+    ),
+  );
+  await openPlan("Full Gym");
+  await expect(press("Join")).rejects.toThrow("no button");
+  await press("Show us your card", -1);
+  await press("Ask us to check it");
+  expect(send).toHaveBeenCalledWith({ kindId: "pk_student" });
+  says("We'll check it today");
+  expect(subscribe).not.toHaveBeenCalled();
+});
+
+it("a code is priced by the host, and one that is not needed is not sent", async () => {
+  const subscribe = vi.fn(async () => ({ url: "https://pay.example.com" }));
+  const asked = vi.fn();
+  const quoteFor = (answer: string) => ({
+    useSubscribe: () => ({ mutateAsync: subscribe, isPending: false }),
+    useQuote: (_plan: string, _price: unknown, _forPersonId?: string, code?: string) => {
+      asked(code);
+      return {
+        ...answered({
+          currency: "AUD",
+          priceId: "p_full_price",
+          today: 1400,
+          fees: [],
+          payments: [{ amount: 1400, from: null, every: { unit: "month", count: 1 }, times: null }],
+          trialDays: null,
+          freeUntil: null,
+          endsAt: null,
+          offer: null,
+          code: code ? answer : null,
+        }),
+      };
+    },
+  });
+  const type = async (words: string) => {
+    const box = document.querySelector("input[maxlength='64']") as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(box, words);
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+  await mount(page(withPrice({}, quoteFor("better_offer"))));
+  await openPlan("Full Gym");
+  await press("Promo code");
+  await type("SUMMER");
+  await press("Use it");
+  expect(asked).toHaveBeenLastCalledWith("SUMMER");
+  says("You already have a better offer, so your code isn't used.");
+  await press("Join");
+  expect(subscribe).toHaveBeenLastCalledWith(expect.not.objectContaining({ code: "SUMMER" }));
+  act(() => root?.unmount());
+  document.body.innerHTML = "";
+  await mount(page(withPrice({}, quoteFor("applied"))));
+  await openPlan("Full Gym");
+  await press("Promo code");
+  await type("SUMMER");
+  await press("Use it");
+  await press("Join");
+  expect(subscribe).toHaveBeenLastCalledWith(expect.objectContaining({ code: "SUMMER" }));
 });

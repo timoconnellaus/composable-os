@@ -1,7 +1,7 @@
 // The fixture extension of the plan prices tests (stage 151): a plan with prices of their own
 // records, one payment day for everybody, and the membership a plan grants.
 import type { ExtensionManifest } from "@composable-os/sdk";
-import { AGES, ageFields } from "@composable-os/sdk";
+import { AGES, ageFields, WHO_CAN_FIELDS, whoFields, whoPlansField } from "@composable-os/sdk";
 import { manifest } from "./extension-helpers.ts";
 import { CURRENCY } from "./order-fixtures.ts";
 
@@ -19,15 +19,128 @@ const PAY_DAY = {
 };
 const PAY_NAMES = { day: "payDay", weekday: "payWeekday", date: "payDate", first: "payFirst" };
 
+/** The pass, and the offers, of the tests of who can have what (stage 170). */
+const offersFixture = (id: string): Partial<ExtensionManifest["objects"]> => ({
+  passtype: {
+    label: "Pass type",
+    plural: "Pass types",
+    titleField: "title",
+    fields: {
+      title: { type: "text", label: "Title", required: true },
+      price: { type: "currency", label: "Price", currency: CURRENCY },
+      uses: { type: "number", label: "Uses" },
+      days: { type: "number", label: "Days" },
+      ...whoFields(),
+      ...whoPlansField(`${id}.plan`),
+    },
+    whoCan: WHO_CAN_FIELDS,
+    public: { read: ["title", "price"] },
+    sellable: {
+      price: "price",
+      grants: {
+        object: "pass",
+        set: { person: "order.person", title: "line.title", order: "order", uses: "item.uses" },
+        void: "void",
+        valid: { from: "from", until: "until", days: "item.days" },
+      },
+    },
+  },
+  pass: {
+    label: "Pass",
+    plural: "Passes",
+    titleField: "title",
+    fields: {
+      title: { type: "text", label: "Title", readOnly: true },
+      person: { type: "relation", label: "Member", to: "person", readOnly: true },
+      order: { type: "text", label: "Order", readOnly: true },
+      uses: { type: "number", label: "Uses", readOnly: true },
+      from: { type: "datetime", label: "From", readOnly: true },
+      until: { type: "datetime", label: "Until", readOnly: true },
+      status: select("Status", ["active", "void"]),
+    },
+    states: {
+      field: "status",
+      initial: "active",
+      moves: [{ from: "active", to: "void", by: ["host"], final: true }],
+    },
+    joined: { person: "person", states: ["active"], live: ["active"], until: "until" },
+  },
+  offer: {
+    label: "Offer",
+    plural: "Offers",
+    titleField: "name",
+    fields: {
+      name: { type: "text", label: "Name", required: true },
+      kind: select("Kind", ["percent", "amount", "price", "free"]),
+      percent: { type: "number", label: "Percent" },
+      amount: { type: "currency", label: "Amount", currency: CURRENCY },
+      automatic: { type: "boolean", label: "By itself" },
+      code: { type: "text", label: "Code" },
+      on: {
+        type: "multiSelect",
+        label: "On",
+        options: [`${id}.plan`, `${id}.passtype`].map((value) => ({ value, label: value })),
+      },
+      plans: { type: "relation", label: "Plans", to: `${id}.plan`, many: true },
+      payments: { type: "number", label: "First payments" },
+      second: { type: "number", label: "Second child" },
+      third: { type: "number", label: "Third child" },
+      later: { type: "number", label: "Later children" },
+      gift: { type: "text", label: "Given at the desk" },
+      giftPass: { type: "relation", label: "A pass", to: `${id}.passtype` },
+      totalUses: { type: "number", label: "In all" },
+      perPerson: { type: "number", label: "Each" },
+      state: { ...select("State", ["draft", "active", "ended"]), personApproves: true },
+      ...whoFields(),
+      ...whoPlansField(`${id}.plan`),
+      ...ageFields(),
+    },
+    states: {
+      field: "state",
+      initial: "draft",
+      moves: [
+        { from: "draft", to: "active", by: ["staff"] },
+        { from: ["draft", "active"], to: "ended", by: ["staff"], final: true },
+      ],
+    },
+    whoCan: WHO_CAN_FIELDS,
+    ages: AGES,
+    discount: {
+      kind: "kind",
+      percent: "percent",
+      amount: "amount",
+      live: ["active"],
+      automatic: "automatic",
+      code: "code",
+      objects: "on",
+      records: ["plans"],
+      payments: "payments",
+      steps: { second: "second", third: "third", later: "later" },
+      gift: "gift",
+      giftRecord: "giftPass",
+      totalUses: "totalUses",
+      perPerson: "perPerson",
+    },
+  },
+});
+
 /**
  * `prices: false`: the plan as it was before, with one price of its own a month. `fees`: joining
  * fees of their own records, on a plan or one of its prices (stage 160). `point`: where the business
- * asks for its documents when a plan is started.
+ * asks for its documents when a plan is started. `who`: the plan and its prices say who can have
+ * them, with offers and passes beside.
  */
 export function planPricesFixture(
   id: string,
-  { prices = true, fees = false, point }: { prices?: boolean; fees?: boolean; point?: string } = {},
+  {
+    prices = true,
+    fees = false,
+    who = false,
+    point,
+  }: { prices?: boolean; fees?: boolean; who?: boolean; point?: string } = {},
 ): ExtensionManifest {
+  const forWhom = who ? { whoCan: WHO_CAN_FIELDS } : {};
+  const whoCanFields = who ? { ...whoFields(), ...whoPlansField(`${id}.plan`) } : {};
   return manifest(id, {
     ...(prices ? { settings: PAY_DAY } : {}),
     objects: {
@@ -42,6 +155,7 @@ export function planPricesFixture(
           status: select("Status", ["draft", "on_sale", "retired"]),
           ...ageFields(),
           ...(prices ? PAY_DAY : {}),
+          ...whoCanFields,
           ...(prices
             ? {
                 tooOld: select("When someone is too old for it", ["move", "end", "ask"]),
@@ -51,6 +165,7 @@ export function planPricesFixture(
             : {}),
         },
         ages: AGES,
+        ...forWhom,
         ...(point ? { agreements: { point, label: "Starting a plan" } } : {}),
         public: { read: ["title", "uses"], when: { field: "status", in: ["on_sale"] } },
         sellable: {
@@ -68,6 +183,7 @@ export function planPricesFixture(
                     lengthUnit: "lengthUnit",
                     length: "length",
                     next: "next",
+                    ...(who ? { after: "after" } : {}),
                     shown: "shown",
                     order: "position",
                     saleWindow: { from: "saleFrom", until: "saleTo" },
@@ -141,7 +257,12 @@ export function planPricesFixture(
                 position: { type: "number" as const, label: "Order" },
                 saleFrom: { type: "date" as const, label: "On sale from" },
                 saleTo: { type: "date" as const, label: "On sale to" },
+                ...(who
+                  ? { after: { type: "relation" as const, label: "After", to: `${id}.price` } }
+                  : {}),
+                ...whoCanFields,
               },
+              ...forWhom,
               public: {
                 read: ["title", "plan", "amount", "unit", "count", "lengthUnit", "length", "next"],
                 when: [{ field: "shown", in: ["shown"] }, { via: "plan" }],
@@ -207,7 +328,19 @@ export function planPricesFixture(
           write: [],
           guardians: {},
         },
+        ...(who
+          ? {
+              joined: {
+                person: "person",
+                states: [...RUNNING, "ended"],
+                live: [...RUNNING],
+                until: "until",
+                plan: "plan",
+              },
+            }
+          : {}),
       },
+      ...(who ? offersFixture(id) : {}),
     },
   });
 }

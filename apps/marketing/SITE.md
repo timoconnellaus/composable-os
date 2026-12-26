@@ -88,8 +88,9 @@ and nothing stronger than the repository shows:
 - Paying for a one-to-one session by card (stage 49 step 8) is built: the Bookings cards in row 5 and
   G4 say a session may be paid for on the site.
 - Packs that are merged in part and not on the site until their spec's site step: Forms (stage
-  29 step 8, with feedback after a class), Offers, promo codes and member prices (stage 34 step
-  10), the Shop (stage 37 step 9, once built end to end), Equipment (stage 59 step 8), Jobs
+  29 step 8, with feedback after a class), the rest of Offers: promo codes in the shop, vouchers and
+  referrals (stage 34 step 10; offers on memberships, stage 170, are in the Memberships card), the
+  Shop (stage 37 step 9, once built end to end), Equipment (stage 59 step 8), Jobs
   (stage 39 step 7), texts and pushes (stage 30 step 7), Community (stage 149, until a lawyer has
   looked at members' posts), outside practitioners (stage 43) and Levels and skills (stage
   147, once the member's screen has been tried on a phone). The member's

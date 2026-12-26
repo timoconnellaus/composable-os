@@ -10,7 +10,12 @@ import {
   defineTool,
   type ExtensionContext,
   OpsCallError,
+  offerOut,
+  offersOn,
+  promoCode,
   throughAnyway,
+  whoFor,
+  whoOut,
   z,
 } from "@composable-os/sdk";
 
@@ -145,7 +150,8 @@ export const passTypes = defineTool({
     "how many days it is valid for from the day it is bought (null: it does not expire), the " +
     "class types, days and times it allows, and whether it is an intro offer (one per person, " +
     "bought signed in; the host refuses a second). Each says who it is for by age, and whether " +
-    "it is for the signed-in customer, or the child of theirs named by personId. Read-only.",
+    "it is for the signed-in customer, or the child of theirs named by personId, who else it is " +
+    "for (`who`) and the offer on it. Read-only.",
   input: forPersonInput,
   output: z.object({
     passTypes: z.array(
@@ -159,6 +165,8 @@ export const passTypes = defineTool({
         validDays: z.number().nullable(),
         onePerPerson: z.boolean(),
         ...agesOut,
+        who: whoOut,
+        offer: offerOut,
       }),
     ),
     for: forWhom,
@@ -172,7 +180,12 @@ export const passTypes = defineTool({
       sort: { field: "price", direction: "asc" },
       limit: 50,
     });
-    const ages = await agesFor(ctx, PASSTYPE, page.items, input.personId);
+    const ids = page.items.map((p) => p.id);
+    const [ages, who, offer] = await Promise.all([
+      agesFor(ctx, PASSTYPE, page.items, input.personId),
+      whoFor(ctx, PASSTYPE, ids, input.personId),
+      offersOn(ctx, PASSTYPE, ids, input.personId),
+    ]);
     return {
       passTypes: page.items.map((p) => ({
         ...onSale(p),
@@ -180,6 +193,8 @@ export const passTypes = defineTool({
         validDays: num(p.values.validDays),
         onePerPerson: p.values.onePerPerson === true,
         ...ages.of(p),
+        who: who(p.id),
+        offer: offer(p.id),
       })),
       for: ages.person,
       currency: page.currency ?? null,
@@ -198,6 +213,7 @@ export const buy = defineTool({
     "confirms the payment. Amounts in the minor unit.",
   input: z.object({
     passTypeId: id,
+    code: promoCode,
     email: z.string().trim().max(320).optional().describe("A guest's email address"),
     forPersonId: id
       .optional()
@@ -231,6 +247,7 @@ export const buy = defineTool({
     }>("order.start", {
       lines: [{ object: PASSTYPE, id: input.passTypeId, quantity: 1 }],
       pay: "full",
+      ...(input.code === undefined ? {} : { code: input.code }),
       ...(input.email === undefined ? {} : { email: input.email }),
       ...(input.forPersonId === undefined ? {} : { forPersonId: input.forPersonId }),
       ...(input.agreements === undefined ? {} : { agreements: input.agreements }),

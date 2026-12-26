@@ -11,6 +11,7 @@ import {
   DoorOpenIcon,
   HandCoinsIcon,
   HomeIcon,
+  IdCardIcon,
   InboxIcon,
   LayoutDashboardIcon,
   type LucideIcon,
@@ -52,6 +53,7 @@ export interface NavItem {
     | "/approvals"
     | "/suggested-contacts"
     | "/duplicates"
+    | "/proofs"
     | "/trash"
     | "/settings"
     | "/settings/approval-policy"
@@ -152,6 +154,13 @@ export const MAIN_NAV: NavItem[] = [
     label: "Duplicates",
     icon: CopyIcon,
     keywords: ["merge", "dedupe", "same name", "possible duplicates", "clean up"],
+  },
+  {
+    to: "/proofs",
+    label: "Cards to check",
+    icon: IdCardIcon,
+    keywords: ["proof", "student", "senior", "concession", "price", "verify"],
+    permission: "proof:check",
   },
   { to: "/activity", label: "Activity", icon: ActivityIcon, keywords: ["timeline", "notes"] },
   { to: "/trash", label: "Trash", icon: Trash2Icon, keywords: ["deleted", "restore"] },

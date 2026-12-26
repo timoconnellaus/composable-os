@@ -151,7 +151,7 @@
 - [Memberships: operations and tools](https://docs.composableos.dev/packs/memberships/tools/)
 - [Offers: data model](https://docs.composableos.dev/packs/offers/data-model/)
 - [Offers: decisions](https://docs.composableos.dev/packs/offers/decisions/)
-- [Offers](https://docs.composableos.dev/packs/offers/): Money off, as discounts the host applies when it prices an order - promo codes, batches of single-use codes, members' prices and customer rates - each with its dates and limits, made live by a person.
+- [Offers](https://docs.composableos.dev/packs/offers/): Money off or something free, for new people, locals, families, people with proof or anyone, by itself or with a promo code, each with its dates and limits, made live by a person.
 - [Offers: messages](https://docs.composableos.dev/packs/offers/messages/)
 - [Offers: permissions and roles](https://docs.composableos.dev/packs/offers/permissions/)
 - [Offers: screens](https://docs.composableos.dev/packs/offers/screens/)
@@ -315,6 +315,12 @@
 - [Today: operations](https://docs.composableos.dev/capabilities/today/operations/)
 - [Today: permissions](https://docs.composableos.dev/capabilities/today/permissions/)
 - [Today: screens](https://docs.composableos.dev/capabilities/today/screens/)
+- [Who can have it: behaviours](https://docs.composableos.dev/capabilities/who-can-have-it/behaviours/)
+- [Who can have it: decisions](https://docs.composableos.dev/capabilities/who-can-have-it/decisions/)
+- [Who can have it](https://docs.composableos.dev/capabilities/who-can-have-it/): One rule for who may buy a plan, a price, a pass, a ticket or an offer, the proof people show for it, and one deal on a membership.
+- [Who can have it: operations](https://docs.composableos.dev/capabilities/who-can-have-it/operations/)
+- [Who can have it: permissions](https://docs.composableos.dev/capabilities/who-can-have-it/permissions/)
+- [Who can have it: screens](https://docs.composableos.dev/capabilities/who-can-have-it/screens/)
 
 ## Solutions
 
@@ -435,6 +441,8 @@
 - [native-opening-hours](https://docs.composableos.dev/reference/blocks/native-opening-hours/): Opening hours for a customer's phone app (stage 145, ADR 2050): whether the business is open now and whether someone is on, the usual week, each room that keeps hours of its own, and the special days coming up.
 - [native-photos](https://docs.composableos.dev/reference/blocks/native-photos/): Adding one photo or private file (stage 150; the mock-ups .kim/mockups/gym/members-photos/community/member-app.html#newpost and running/index.html#health-3): \"Add a photo\" for a post or a profile picture, \"Take a photo of it\" and \"Choose a file\" for a private one.
 - [native-sign-in](https://docs.composableos.dev/reference/blocks/native-sign-in/): Sign-in with a code by email, for the mobile app.
+- [native-who-can](https://docs.composableos.dev/reference/blocks/native-who-can/): What opens a price that is not for everyone, for the mobile app (stage 170, ADRs 2300 and 2301; agreed mock-up: .kim/mockups/gym/offers/member.html): the whole phone, asking which card they have, which staff then check, or their postcode.
+- [offers-editor](https://docs.composableos.dev/reference/blocks/offers-editor/): Offers (stage 170, ADR 2302): every offer with how many used it and what they paid after, in three groups: on sale, drafts and paused ones, and ended ones.
 - [pipelines-board](https://docs.composableos.dev/reference/blocks/pipelines-board/): A pipeline's board (stage 103 step 4, ADR 1370): a column for each step with its cards, the endings in a column of their own, a card opened to its person, and a new enquiry added.
 - [pipelines-campaigns](https://docs.composableos.dev/reference/blocks/pipelines-campaigns/): Campaigns (stage 103 step 7, ADR 1370 decision 13): one text written once for the people on a pipeline.
 - [pipelines-offers](https://docs.composableos.dev/reference/blocks/pipelines-offers/): A person's answer to offers by text (marketing, in a trade's words): yes or no with where it came from, when and the words they were shown, or not asked, with the button that records what they say now, unless they stopped these themselves.
@@ -532,6 +540,7 @@
 - [ui-let-past](https://docs.composableos.dev/reference/blocks/ui-let-past/): \"Book anyway\" (stage 144, ADR 2041; agreed mock-up: .kim/mockups/gym/ages/gym.html, \"Book someone in\"): the host said no to someone, and a person on the staff may let them past it.
 - [ui-message-writer](https://docs.composableos.dev/reference/blocks/ui-message-writer/)
 - [ui-messages](https://docs.composableos.dev/reference/blocks/ui-messages/): A text message as it was sent or received, and a message drafted for someone, with who it goes to and what is attached.
+- [ui-offer-price](https://docs.composableos.dev/reference/blocks/ui-offer-price/): A price with an offer on it (stage 170, ADR 2302): the usual one crossed out, the offer's beside it, and under them what follows, so a low price never stands without it.
 - [ui-option-card](https://docs.composableos.dev/reference/blocks/ui-option-card/): A choice drawn as a card with a title and a line about it, for one choice of several (a radio button) or any number (a tick box).
 - [ui-outline](https://docs.composableos.dev/reference/blocks/ui-outline/): The document a person builds, as rows that open: a label, a name, facts and a note, with sub-rows and text under them.
 - [ui-page-header](https://docs.composableos.dev/reference/blocks/ui-page-header/)
@@ -578,6 +587,7 @@
 - [ui-wall](https://docs.composableos.dev/reference/blocks/ui-wall/): The parts of a wall screen (stage 83 step 5): what every view on a TV draws the same way, whichever pack's it is: the header with the time, the remote's keys at the foot, an empty state, the time ticking, and a view's keys handed to the page.
 - [ui-week](https://docs.composableos.dev/reference/blocks/ui-week/): The frame of a week shown by day: its head, the row of days, and each day's column.
 - [ui-weekly-times](https://docs.composableos.dev/reference/blocks/ui-weekly-times/): When something is on each week (the owner, 2026-12-17): one row per time, with the days it is on as buttons, as a repeating event in a calendar app.
+- [ui-who-pick](https://docs.composableos.dev/reference/blocks/ui-who-pick/): Who can have something, as staff tick it (stage 170, ADR 2300; agreed mock-up: .kim/mockups/gym/offers/gym.html, \"New offer\"): anyone, or any of six kinds of people, and under them what each ticked one needs: how long away, which postcodes, which proof, which plans.
 - [web-account-attention](https://docs.composableos.dev/reference/blocks/web-account-attention/): Needs your attention (stage 48), for the web: the top of My account.
 - [web-account-contact](https://docs.composableos.dev/reference/blocks/web-account-contact/): Contact preferences (stage 30, ADR 0675), for the web: each kind of message the signed-in customer may get, on each channel it goes by, and the same for each child they act for.
 - [web-account-credit](https://docs.composableos.dev/reference/blocks/web-account-credit/): Credit (stage 155), for the web: what the signed-in customer has to spend with the business, what is kept for an order they haven't paid yet, what runs out next, and what went in and out, newest first, in plain words.
@@ -601,6 +611,7 @@
 - [web-note-composer](https://docs.composableos.dev/reference/blocks/web-note-composer/): The note composer (stage 56 step 2), for the web: a staff screen writes a note about a Person (and, beside them, a class, a session, a job): it picks a kind, fills the kind's template (or writes the note, for a kind with none) and picks who reads it from the levels the host lists for that kind.
 - [web-pay](https://docs.composableos.dev/reference/blocks/web-pay/): The step before the payment page (stage 155), for the web: what is due, what a gift card and the customer's own credit pay of it, and what is left for the card.
 - [web-sign-in](https://docs.composableos.dev/reference/blocks/web-sign-in/): Sign-in with a code by email, for the web app, built on the web base layer.
+- [web-who-can](https://docs.composableos.dev/reference/blocks/web-who-can/): What opens a price that is not for everyone (stage 170, ADRs 2300 and 2301), asked for in place by a web block that sells something: which card they have, which staff then check, or their postcode.
 - [The cos command](https://docs.composableos.dev/reference/cli/): Every command of the cos CLI, as its own help gives them.
 - [accounting](https://docs.composableos.dev/reference/gatekeepers/accounting/): The accounting contract every accounting gatekeeper implements: its types, input checks, action descriptions, a fake accounting system and the conformance suite, run as a module of the connections process.
 - [configurator-ui](https://docs.composableos.dev/reference/gatekeepers/configurator-ui/): The authoring API gatekeeper resource-configurator modules import (type-only stubs from cloudflare-os packages/configurator-ui). The upstream sandbox runtime and frame build are not vendored.
@@ -704,6 +715,7 @@
 - [plan.* operations](https://docs.composableos.dev/reference/operations/plan/): The core operations named plan.*
 - [policy.* operations](https://docs.composableos.dev/reference/operations/policy/): The core operations named policy.*
 - [practitioner.* operations](https://docs.composableos.dev/reference/operations/practitioner/): The core operations named practitioner.*
+- [proof.* operations](https://docs.composableos.dev/reference/operations/proof/): The core operations named proof.*
 - [public.* operations](https://docs.composableos.dev/reference/operations/public/): The core operations named public.*
 - [query.* operations](https://docs.composableos.dev/reference/operations/query/): The core operations named query.*
 - [quote.* operations](https://docs.composableos.dev/reference/operations/quote/): The core operations named quote.*

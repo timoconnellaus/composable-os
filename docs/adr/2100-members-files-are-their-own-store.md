@@ -69,3 +69,9 @@ of the promises ADR 0834 makes.
   pictures.
 - Adding the table is the only change to the database. An older host runs beside it.
 - The screen that lists what to check is the Community piece's (09); the operations are here.
+
+## Amendment, 2026-12-26 (stage 170, ADR 2301)
+
+A private file can be attached to one thing of the host's own: a proof waiting to be checked
+(`personProof`, `card`). It is opened by the person it belongs to, their parent or guardian, and staff who
+hold `proof:check` and may read the person. It is deleted when staff answer, not a day later.

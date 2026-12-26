@@ -35,5 +35,7 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2200](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2200-joining-fees-are-records-and-taken-with-the-first-payment.md) | Joining fees are records, taken with the first payment |
 | [ADR 2231](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2231-a-parent-buys-and-the-child-holds.md) | A parent buys, and the child holds it |
 | [ADR 2233](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2233-a-child-too-old-for-their-plan.md) | A child too old for their plan |
+| [ADR 2300](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2300-one-rule-for-who-can-have-something.md) | One rule for who can have something |
+| [ADR 2302](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2302-an-offer-on-a-membership.md) | An offer on a membership |
 
 The specification is stage 32's, [32-memberships.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/32-memberships.md).

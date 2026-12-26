@@ -112,6 +112,9 @@ export type Role = (typeof ROLES)[number];
  * - `people:hold` put a person on hold, end it, and limit what one person can book (stage 146,
  *   ADR 2060): it also opens why someone is on hold and the private note. Admins only by default,
  *   grantable as `orders:refund` is, and a person only whatever is granted.
+ * - `proof:check` check the proof people send for a price (a student card) and record one shown at
+ *   the desk (stage 170, ADR 2301). Admins only by default, grantable, and a person only whatever
+ *   is granted.
  * - `agreements:manage` write agreement documents, and publish, attach, detach and retire them
  *   (stage 44, ADR 0640). Admins only by default, grantable as `orders:refund` is. Publishing,
  *   attaching, detaching and retiring are a person's whatever is granted (`actors: ["human"]`);
@@ -218,6 +221,7 @@ export const PERMISSIONS = [
   "subscriptions:manage",
   "people:link",
   "people:hold",
+  "proof:check",
   "agreements:manage",
   "agreements:paper",
   "agreements:health",
@@ -293,6 +297,7 @@ export const GRANTABLE_PERMISSIONS = [
   "subscriptions:manage",
   "people:link",
   "people:hold",
+  "proof:check",
   "agreements:manage",
   "agreements:paper",
   "agreements:health",

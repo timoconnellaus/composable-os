@@ -1,6 +1,6 @@
 // Stage 151 (ADRs 2110 to 2113): a plan's prices, in the host, with a fixture extension shaped like
 // the Memberships pack and a small provider that keeps a subscription's schedule as the real one
-// does (`Schedule` below). The clock is each test's own: a year of periods runs in a moment.
+// does (`Schedule`, plan-schedule.ts). The clock is each test's own: a year of periods runs in a moment.
 //
 // What is checked, by the spec's acceptance criteria:
 //   1  $54 every 2 weeks for 12 months and $64 every 2 weeks with no contract, on one plan: six
@@ -460,11 +460,13 @@ describe("a plan paid once, upfront (criterion 4)", () => {
     expect(await runPlanPriceSweep(db, { integrations: runtime, events, clock })).toEqual({
       asked: 0,
       ended: 0,
+      repriced: 0,
     });
     now = plusDays(end.toISOString(), 1);
     expect(await runPlanPriceSweep(db, { integrations: runtime, events, clock })).toEqual({
       asked: 0,
       ended: 1,
+      repriced: 0,
     });
     expect((await membershipsOf(ana.principal.personId))[0]?.values.status).toBe("ended");
   });
@@ -484,6 +486,7 @@ describe("a plan paid once, upfront (criterion 4)", () => {
     expect(await runPlanPriceSweep(db, { integrations: runtime, events, clock })).toEqual({
       asked: 0,
       ended: 1,
+      repriced: 0,
     });
     expect((await membershipsOf(ana.principal.personId))[0]?.values.status).toBe("ended");
     // Theirs are still there to end once it is back.

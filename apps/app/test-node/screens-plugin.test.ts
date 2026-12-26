@@ -140,6 +140,7 @@ describe("the screens registry (ADR 0660)", () => {
       "memberships/holdings",
       "memberships/plans",
       "memberships/queue",
+      "offers/offers",
       "pipelines/board",
       "pipelines/campaigns",
       "pipelines/followUps",

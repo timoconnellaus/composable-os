@@ -28,6 +28,7 @@ import { changeOrder, formatMoney, type OrderRow, orderSnapshot } from "../order
 import { splitInProportion } from "../orders/tax.ts";
 import { type InvoiceExtras, NO_EXTRAS } from "../owing/owed.ts";
 import { applyTransition } from "../records/lifecycle.ts";
+import { offOf } from "./deals.ts";
 import type { SubscriptionRow } from "./events.ts";
 import { FEE_LINE } from "./fees.ts";
 import { readableInstant } from "./trial.ts";
@@ -157,7 +158,10 @@ export async function recordPaidPeriod(
   const flag = part ? null : paidFlag(sub, invoice, extras, termsChanged);
   // Only a taxed subscription's figure is kept, as the provider said it, and only while it fits.
   const tax = sub.tax_code && invoice.tax && invoice.tax.amount <= amount ? invoice.tax : null;
+  // The usual price and the one offer that came off it, by name (stage 170).
+  const off = part || flag || plan <= 0 ? null : await offOf(ctx.db, sub, plan);
   const id = newId("order");
+  const lineId = newId("orderLine");
   // What the plan was paid, then each fee. Paid less than the fees alone: each its share of it.
   const extraAmounts =
     plan > 0 || amount === extras.total
@@ -227,7 +231,7 @@ export async function recordPaidPeriod(
     created_at: ctx.now,
     updated_at: ctx.now,
     version: 0,
-    discount: 0,
+    discount: off?.amount ?? 0,
     channel: null,
     invoice_id: null,
     credited: 0,
@@ -238,22 +242,40 @@ export async function recordPaidPeriod(
   const started = await applyTransition(ctx, order, id, null, { state: "pending" }, { by: "host" });
   ctx.write(
     ctx.db.insertInto("core_order").values(pending),
-    ...lines.map((line, position) =>
-      ctx.db.insertInto("core_order_line").values({
-        id: newId("orderLine"),
+    ...lines.map((line, position) => {
+      // The plan's line shows its usual price and the offer that came off it.
+      const taken = off && position === 0 ? off.amount : 0;
+      return ctx.db.insertInto("core_order_line").values({
+        id: position === 0 ? lineId : newId("orderLine"),
         order_id: id,
         position,
         object_type: line.object_type,
         record_id: line.record_id,
         title: line.title,
         quantity: 1,
-        unit_price: line.amount,
-        line_total: line.amount,
+        unit_price: line.amount + taken,
+        line_total: line.amount + taken,
+        line_discount: taken,
         created_at: ctx.now,
         ...(tax ? { tax_amount: lineTax[position] ?? 0, tax_code: sub.tax_code } : {}),
-      }),
-    ),
+      });
+    }),
     ...started.history,
+    ...(off
+      ? [
+          ctx.db.insertInto("core_order_adjustment").values({
+            id: newId("orderAdjustment"),
+            order_id: id,
+            line_id: lineId,
+            kind: off.kind,
+            source_object: off.object,
+            source_id: off.id,
+            percent: off.percent,
+            amount: off.amount,
+            created_at: ctx.now,
+          }),
+        ]
+      : []),
     ctx.db.insertInto("core_order_payment").values({
       provider: event.provider,
       event_id: event.eventId,

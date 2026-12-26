@@ -8,7 +8,8 @@
 //   shared    whoever may read the record it is on, now, through the visibility seam, while its
 //             field still holds it and nobody in it has asked for it to be taken down
 //   private   the person it belongs to or their live guardian, while the record is live; and staff
-//             who may read the record and hold the permission the field names
+//             who may read the record and hold the permission the field names. A picture of a card
+//             sent as proof (ADR 2301) is one: its staff are those with proof:check
 //   profile   the person, their live guardian, and staff who may read the person. Nobody else, until
 //             a person can say what others see of them
 import type { CoreDatabase } from "@composable-os/db";
@@ -77,6 +78,9 @@ export async function memberFile(
     .executeTakeFirst()) as MemberFileRow | undefined;
 }
 
+/** What a picture of a card sent as proof is on (ADR 2301): `core_person_proof`, no pack's record. */
+const PROOF_CARD = { object: "personProof", field: "card" } as const;
+
 /** The field of `object` that holds members' files of this use, by name. */
 function memberField(
   row: MemberFileRow,
@@ -109,6 +113,13 @@ export async function mayOpen(
     if (!row.person_id || !person) return false;
     if (caller.kind === "customer") return actsFor(ctx, row.person_id);
     return (await loadRecord(ctx, person, row.person_id)) !== null;
+  }
+  if (row.object_type === PROOF_CARD.object) {
+    const person = getObject("person");
+    if (!row.person_id || !person) return false;
+    if (caller.kind === "customer") return actsFor(ctx, row.person_id);
+    const may = ctx.user.role === "admin" || (ctx.permissionGrants ?? []).includes("proof:check");
+    return may && (await loadRecord(ctx, person, row.person_id)) !== null;
   }
   const at = memberField(row);
   if (!at || !row.record_id) return false;
@@ -243,32 +254,97 @@ export async function attachMemberFile(
   const use = field.options?.members as "shared" | "private";
   const mine =
     "customer" in sender ? sql`customer_id = ${sender.customer}` : sql`user_id = ${sender.user}`;
-  const waiting = sql<boolean>`id = ${file} AND use = ${use} AND attached_at IS NULL AND ${mine} AND created_at >= ${waitingSince(ctx.now)}`;
-  const found = await ctx.db
-    .selectFrom("core_member_file")
-    .select(["id", "person_id"])
-    .where(waiting)
-    .executeTakeFirst();
+  const placed = await placeFile(ctx, file, sql`use = ${use} AND ${mine}`, {
+    object: object.name,
+    id,
+    field: field.name,
+  });
   const owner = object.customer ? record[object.customer.field] : undefined;
-  if (!found || (use === "private" && found.person_id !== owner)) {
+  if (!placed || (use === "private" && placed.personId !== owner)) {
     throw new ValidationError(
       `${object.name}.${field.name}: no file of yours is waiting to be added: send it again`,
       { field: field.name, rule: "file_not_found" },
     );
   }
   if (use === "shared" && "customer" in sender) await assertMayShare(ctx, sender.person);
-  return [
-    memberFileGuard(
+  return placed.statements;
+}
+
+/** A waiting file's Person, and the statements that put it where it goes; null when none is. */
+async function placeFile(
+  ctx: HandlerContext,
+  file: string,
+  is: ReturnType<typeof sql>,
+  to: { object: string; id: string; field: string },
+): Promise<{ personId: string | null; statements: CompiledQuery[] } | null> {
+  const waiting = sql<boolean>`id = ${file} AND attached_at IS NULL AND created_at >= ${waitingSince(ctx.now)} AND ${is}`;
+  const found = await ctx.db
+    .selectFrom("core_member_file")
+    .select("person_id")
+    .where(waiting)
+    .executeTakeFirst();
+  if (!found) return null;
+  return {
+    personId: found.person_id,
+    statements: [
+      memberFileGuard(
+        ctx.db,
+        "attach",
+        sql`(SELECT count(*) = 1 FROM core_member_file WHERE ${waiting})`,
+      ),
+      ctx.db
+        .updateTable("core_member_file")
+        .set({ object_type: to.object, record_id: to.id, field: to.field, attached_at: ctx.now })
+        .where(waiting)
+        .compile(),
+    ],
+  };
+}
+
+/** Puts the picture of a card on the proof a customer sends with it, in the proof's batch. */
+export async function attachProofCard(
+  ctx: HandlerContext,
+  file: string,
+  proof: { id: string; personId: string; customerId: string },
+): Promise<void> {
+  const placed = await placeFile(
+    ctx,
+    file,
+    sql`use = 'private' AND customer_id = ${proof.customerId} AND person_id = ${proof.personId}`,
+    { ...PROOF_CARD, id: proof.id },
+  );
+  if (!placed) {
+    throw new ValidationError("That photo isn't here any more. Add it again.", {
+      field: "photoId",
+      rule: "file_not_found",
+    });
+  }
+  ctx.write(...placed.statements);
+}
+
+/** The picture of its card, for each proof that has one, by proof. */
+export async function proofCards(
+  db: Kysely<CoreDatabase>,
+  proofIds: readonly string[],
+): Promise<Map<string, string>> {
+  const rows = await db
+    .selectFrom("core_member_file")
+    .select(["id", "record_id"])
+    .where("object_type", "=", PROOF_CARD.object)
+    .where("record_id", "in", jsonList(proofIds))
+    .execute();
+  return new Map(rows.map((row) => [String(row.record_id), row.id]));
+}
+
+/** Deletes the pictures of these People's cards that nobody has to look at any more. */
+export function dropProofCards(ctx: HandlerContext, personIds: readonly string[]): void {
+  ctx.write(
+    sql`DELETE FROM core_member_file f WHERE f.object_type = ${PROOF_CARD.object}
+      AND f.person_id IN ${jsonList(personIds)} AND NOT EXISTS (
+        SELECT 1 FROM core_person_proof p WHERE p.id = f.record_id AND p.state = 'waiting')`.compile(
       ctx.db,
-      "attach",
-      sql`(SELECT count(*) = 1 FROM core_member_file WHERE ${waiting})`,
     ),
-    ctx.db
-      .updateTable("core_member_file")
-      .set({ object_type: object.name, record_id: id, field: field.name, attached_at: ctx.now })
-      .where(waiting)
-      .compile(),
-  ];
+  );
 }
 
 // --- Deleting ------------------------------------------------------------------------------------

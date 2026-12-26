@@ -109,6 +109,11 @@ const OPENED = [
   "me.pin.set",
   // Stage 48 step 5 (ADR 0710): which sections of My account the caller has.
   "me.portal",
+  // Stage 170 (ADR 2301): the caller's own postcode and proofs, or a dependant's.
+  "me.postcode.get",
+  "me.postcode.set",
+  "me.proof.list",
+  "me.proof.send",
   "me.sessions.list",
   "me.sessions.revoke",
   "me.signOut",
@@ -183,6 +188,10 @@ describe("what this step opens", () => {
           "me.pin.clear",
           "me.pin.set",
           "me.portal",
+          "me.postcode.get",
+          "me.postcode.set",
+          "me.proof.list",
+          "me.proof.send",
           "me.sessions.list",
           "me.sessions.revoke",
           "me.signOut",

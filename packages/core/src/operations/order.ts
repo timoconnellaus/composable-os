@@ -46,6 +46,7 @@ import { isMinor, personFacts } from "../agreements/due.ts";
 import { enforcePurchase, guestAcceptancesSchema, pointsOfObjects } from "../agreements/enforce.ts";
 import { sameEmailPeople } from "../customers/accounts.ts";
 import { CODE_MAX_LENGTH, type Deal } from "../discounts/deal.ts";
+import { giftsFollowPerson } from "../discounts/uses.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { heldBy, wouldHold } from "../family/held-by.ts";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -160,6 +161,7 @@ import { creditFor, creditOn, creditRefused, planCredit } from "../stored-value/
 import { MAX_JOINING_FEES } from "../subscriptions/fees.ts";
 import type { VisibleRecord } from "../visibility/records.ts";
 import { outsideStockView, stockStatus } from "../visibility/stock.ts";
+import { WHO_RULES } from "../who-can/enforce.ts";
 
 /** A post delivery's address, as its buyer and staff read it. */
 const deliveryAddressOutput = z.object({
@@ -596,6 +598,7 @@ export const orderStart = defineOperation({
       forPersonId: await heldBy(ctx, personId, input.forPersonId, "forPersonId"),
       agreements: input.agreements,
       agesPast: letPast(ctx, input.anyway, AGE_RULES),
+      whoPast: letPast(ctx, input.anyway, WHO_RULES),
       leaveOutFees: input.leaveOutFees,
       delivery: input.delivery,
       code: input.code,
@@ -719,6 +722,12 @@ export const orderQuote = defineOperation({
     // Whose basket it is, for who a discount is for: a signed-in customer's own Person; staff
     // and guests are nobody proved (order.start, for a Person, may find more).
     const caller = ctx.principal;
+    const forPersonId = await wouldHold(
+      ctx,
+      caller.kind === "customer" ? caller.personId : null,
+      input.forPersonId,
+      "forPersonId",
+    );
     const outcome = await priceOrder(
       ctx.db,
       input.lines,
@@ -732,14 +741,13 @@ export const orderQuote = defineOperation({
         guesses: ctx.guesses,
         dealBuyer:
           caller.kind === "customer"
-            ? { personId: caller.personId, placedAs: "customer" }
-            : { personId: null, placedAs: caller.kind === "staff" ? "staff" : "public" },
-        forPersonId: await wouldHold(
-          ctx,
-          caller.kind === "customer" ? caller.personId : null,
-          input.forPersonId,
-          "forPersonId",
-        ),
+            ? { personId: caller.personId, holderId: forPersonId, placedAs: "customer" }
+            : {
+                personId: null,
+                holderId: forPersonId,
+                placedAs: caller.kind === "staff" ? "staff" : "public",
+              },
+        forPersonId,
       },
     );
     const deliveryLine = outcome.delivery?.line;
@@ -1127,6 +1135,7 @@ export const orderSetPerson = defineOperation({
     // What the order already granted to its buyer (a ticket's holder) follows, in this batch; so
     // does a paid guest drop-in still held for it (ADR 0560).
     await grantsFollowPerson(ctx, row.id, input.personId);
+    await giftsFollowPerson(ctx, row, input.personId);
     await movesFollowPerson(ctx, row.id, input.personId);
     return fromRow(next, await linesOf(ctx, row.id), true);
   },

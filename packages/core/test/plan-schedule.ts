@@ -44,6 +44,7 @@ export function schedules(env: ScheduleEnv) {
         firstPart?: { amount: number; until: string };
         trialDays?: number;
         trialEnd?: string;
+        fees?: { amount: number }[];
       };
       const free = page.trialDays ? plusDays(env.now, page.trialDays) : (page.trialEnd ?? null);
       this.sub = {
@@ -68,8 +69,10 @@ export function schedules(env: ScheduleEnv) {
         observedAt: env.now,
       };
       this.first = page.firstPart?.amount ?? page.amount;
+      this.fees = (page.fees ?? []).reduce((sum, fee) => sum + fee.amount, 0);
     }
     private first: number;
+    private fees: number;
 
     private deliver(
       trigger: Extract<PaymentsEvent, { kind: "subscription" }>["trigger"],
@@ -113,12 +116,14 @@ export function schedules(env: ScheduleEnv) {
       return invoice;
     }
 
-    /** The page is paid: the subscription starts, and its first invoice unless it starts free. */
+    /**
+     * The page is paid: the subscription starts, and its first invoice with the joining fees. One
+     * that starts free is charged its fees alone.
+     */
     async paid() {
       await this.deliver("checkout_completed");
-      if (!this.sub.trialEnd) {
-        await this.deliver("invoice_paid", this.invoice(this.first, "subscription_create"));
-      }
+      const first = (this.sub.trialEnd ? 0 : this.first) + this.fees;
+      if (first) await this.deliver("invoice_paid", this.invoice(first, "subscription_create"));
       return this;
     }
 
@@ -145,6 +150,18 @@ export function schedules(env: ScheduleEnv) {
     async ending(on: boolean) {
       this.sub = { ...this.sub, cancelAtPeriodEnd: on };
       await this.deliver("updated");
+    }
+
+    /** The subscription is over, now. */
+    async ended() {
+      this.sub = {
+        ...this.sub,
+        status: "canceled",
+        canceledAt: env.now,
+        endedAt: env.now,
+        endReason: "cancelled",
+      };
+      await this.deliver("deleted");
     }
 
     /** The host's minute step, at the test's time, and the provider doing what it asked. */

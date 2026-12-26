@@ -13,6 +13,8 @@
     "agreement.guestVersions",
     "me.family",
     "me.birthDate.set",
+    "me.proof.send",
+    "me.postcode.set",
     "me.family.statement",
     "me.family.sign",
     "me.family.askToSign"
@@ -29,6 +31,7 @@
     "ui-radio-group",
     "web-agree",
     "web-birth-date",
+    "web-who-can",
     "ui-alert",
     "web-family"
   ],

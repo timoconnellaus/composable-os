@@ -12,7 +12,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 
 | Permission | Tools | Restricted | Grantable | Roles holding it | What a grant gives |
 | --- | --- | --- | --- | --- | --- |
-| `offers:manage` | [draftDiscount](/packs/offers/tools/#draftdiscount), [changeDiscount](/packs/offers/tools/#changediscount), [activateDiscount](/packs/offers/tools/#activatediscount), [pauseDiscount](/packs/offers/tools/#pausediscount), [endDiscount](/packs/offers/tools/#enddiscount), [generateCodes](/packs/offers/tools/#generatecodes), [voidBatch](/packs/offers/tools/#voidbatch), [voidCodes](/packs/offers/tools/#voidcodes) |   |   |   |   |
+| `offers:manage` | [draftDiscount](/packs/offers/tools/#draftdiscount), [changeDiscount](/packs/offers/tools/#changediscount), [saveOffer](/packs/offers/tools/#saveoffer), [activateDiscount](/packs/offers/tools/#activatediscount), [pauseDiscount](/packs/offers/tools/#pausediscount), [endDiscount](/packs/offers/tools/#enddiscount), [generateCodes](/packs/offers/tools/#generatecodes), [voidBatch](/packs/offers/tools/#voidbatch), [voidCodes](/packs/offers/tools/#voidcodes) |   |   |   |   |
 
 ## Roles
 
@@ -23,6 +23,7 @@ This pack declares no roles.
 | Tool | A person only | A person approves | Every staff account | Core permission |
 | --- | --- | --- | --- | --- |
 | [changeDiscount](/packs/offers/tools/#changediscount) |   | yes |   |   |
+| [saveOffer](/packs/offers/tools/#saveoffer) |   | yes |   |   |
 | [activateDiscount](/packs/offers/tools/#activatediscount) |   | yes |   |   |
 | [pauseDiscount](/packs/offers/tools/#pausediscount) |   | yes |   |   |
 | [endDiscount](/packs/offers/tools/#enddiscount) |   | yes |   |   |
