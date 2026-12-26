@@ -10,8 +10,13 @@ import { releasePackExtensions } from "./release-packs.ts";
 
 /** Each object: "<button words> | <fields asked>", or no New button and how its records are made. */
 const MADE_BY_HAND: Record<string, string | { none: string }> = {
-  "community.group": "New group | name, lead, people, posts",
-  "community.member": "Add someone | group, person",
+  "community.group": "New group | name, lead, people, posts, chat",
+  "community.member": { none: "added on the group's own page (People in it), or by a booking" },
+  "community.message": { none: "sent in a group's chat, or by the business with its tool" },
+  "community.messagelike": { none: "pressed by whoever likes the message" },
+  "community.chatmark": {
+    none: "kept by the host's tools: how far someone read, and their alerts",
+  },
   "community.post": { none: "posted in the app, or by the business with its tool" },
   "community.comment": { none: "written under a post, by whoever wrote it" },
   "community.like": { none: "pressed by whoever likes the post" },

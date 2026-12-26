@@ -206,6 +206,8 @@ export const ID_PREFIXES = {
   accountingReadback: "acr",
   /** A conversation in the shared inbox (stage 36, ADR 0740). */
   conversation: "cnv",
+  chatOpening: "cho",
+  chatReport: "crp",
   /** A saved reply in the shared inbox, a staff member's own or shared (stage 36, ADR 0749). */
   savedReply: "svr",
   /** A journey: steps the host takes for one Person at a time (stage 53, ADR 0800). */

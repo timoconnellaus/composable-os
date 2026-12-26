@@ -44,7 +44,7 @@ const ON_TODAY = 3;
 /** An item in an address: its kind and its id. */
 const keyOf = (of: { kind: Kind; id: string }) => `${of.kind}-${of.id}`;
 function itemOf(key: string | null | undefined): { kind: Kind; id: string } | null {
-  const [, kind, id] = /^(post|comment)-(.+)$/.exec(key ?? "") ?? [];
+  const [, kind, id] = /^(post|comment|message)-(.+)$/.exec(key ?? "") ?? [];
   return kind && id ? { kind: kind as Kind, id } : null;
 }
 

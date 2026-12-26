@@ -31,6 +31,9 @@ People who read and post to each other: everyone, the people who book a class ty
 | `lead` | `text` | Who runs it |   |   | A first name people know, such as the staff member who runs it. |
 | `people` | `select` | Who is in it |   | one of `everyone`, `rule`, `join`; default `"join"` |   |
 | `posts` | `boolean` | Customers post in it |   | default `true` | Off, only the business posts and people comment. |
+| `chat` | `boolean` | Chat |   | default `false` | The people in it chat together. It also needs Chat in groups, in Community settings. |
+| `chatOpen` | `boolean` | Everyone in it writes in the chat |   | default `true` | Off, only the business writes in it. |
+| `children` | `boolean` | For a children's class |   | default `false` | Its chat is for parents and staff members. Children are never in it, whatever this says. |
 | `state` | `select` | State |   | one of `active`, `archived`; default `"active"` |   |
 
 ### Behaviour declarations
@@ -46,7 +49,8 @@ People who read and post to each other: everyone, the people who book a class ty
       "name",
       "lead",
       "people",
-      "posts"
+      "posts",
+      "chat"
     ]
   },
   "circle": {
@@ -55,7 +59,10 @@ People who read and post to each other: everyone, the people who book a class ty
       "name",
       "lead",
       "people",
-      "posts"
+      "posts",
+      "chat",
+      "chatOpen",
+      "children"
     ],
     "when": {
       "field": "state",
@@ -75,7 +82,11 @@ People who read and post to each other: everyone, the people who book a class ty
         "join"
       ]
     },
-    "posting": "posts"
+    "posting": "posts",
+    "chat": {
+      "on": "chat",
+      "writing": "chatOpen"
+    }
   }
 }
 ```
@@ -91,7 +102,7 @@ One person's place in one group, kept when they leave so nothing adds them back.
 | Plural | People in groups |
 | Title field | `state` |
 | Listed in | no menu: reached by links and search |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer), [`circle`](/reference/behaviours/#circle) |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer), [`circle`](/reference/behaviours/#circle) |
 | Indexes | `person`; `group` |
 
 ### Fields
@@ -100,12 +111,14 @@ One person's place in one group, kept when they leave so nothing adds them back.
 | --- | --- | --- | --- | --- | --- |
 | `group` | `relation` | Group | yes | to `community.group` |   |
 | `person` | `relation` | Person | yes | to `person` |   |
+| `forChild` | `relation` | Here for |   | to `person`; read-only | The child they are in the group for. The child is never in it. |
 | `state` | `select` | State |   | one of `in`, `left`; default `"in"` |   |
 
 ### Relations
 
 - `group` → `community.group`
 - `person` → `person`
+- `forChild` → `person`
 
 ### Behaviour declarations
 
@@ -114,13 +127,6 @@ One person's place in one group, kept when they leave so nothing adds them back.
 
 ```json
 {
-  "byHand": {
-    "label": "Add someone",
-    "fields": [
-      "group",
-      "person"
-    ]
-  },
   "unique": [
     {
       "fields": [
@@ -133,6 +139,7 @@ One person's place in one group, kept when they leave so nothing adds them back.
     "field": "person",
     "read": [
       "group",
+      "forChild",
       "state"
     ],
     "write": []
@@ -145,7 +152,8 @@ One person's place in one group, kept when they leave so nothing adds them back.
       "in": [
         "in"
       ]
-    }
+    },
+    "for": "forChild"
   }
 }
 ```
@@ -237,7 +245,8 @@ What someone, or the business, posted to everyone or a group.
         "houseRules",
         "blockedWords",
         "allowedWords",
-        "contact"
+        "contact",
+        "childrenPhotos"
       ]
     },
     "group": {
@@ -383,9 +392,229 @@ One person's like of one post.
 
 </details>
 
+## Chat message (`community.message`)
+
+What someone said in a group's chat.
+
+|  |  |
+| --- | --- |
+| Plural | Chat messages |
+| Title field | `shownName` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer), [`circle`](/reference/behaviours/#circle) |
+| Indexes | `group`; `author`; `state` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `words` | `longText` | Words |   | read-only |   |
+| `author` | `relation` | Written by |   | to `person`; read-only | Never shown to other customers. Empty on the business's own. |
+| `shownName` | `text` | Name shown |   | read-only | First name and last initial, as others see them, set when it was posted. |
+| `state` | `select` | State |   | one of `shown`, `gone`, `removed`, `cleared`; default `"shown"`; read-only |   |
+| `askedAgainAt` | `datetime` | Asked for another look |   |   | When its author asked the business to look again after it was removed. |
+| `lookedAgainAt` | `datetime` | Looked at again |   | read-only |   |
+| `photo` | `file` | Photo |   | read-only |   |
+| `group` | `relation` | Group |   | to `community.group`; read-only |   |
+| `answers` | `relation` | Answers |   | to `community.message`; read-only |   |
+| `kind` | `select` | Written by |   | one of `member`, `staff`; default `"member"`; read-only |   |
+| `key` | `text` | Sent as |   | read-only | The phone's own name for it, so one sent twice is kept once. |
+
+### Relations
+
+- `author` → `person`
+- `group` → `community.group`
+- `answers` → `community.message`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "group",
+        "key"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "author",
+    "read": [
+      "words",
+      "photo",
+      "author",
+      "shownName",
+      "group",
+      "answers",
+      "kind",
+      "key",
+      "state",
+      "askedAgainAt",
+      "lookedAgainAt",
+      "createdAt"
+    ],
+    "write": []
+  },
+  "circle": {
+    "role": "message",
+    "to": "group",
+    "read": [
+      "words",
+      "photo",
+      "shownName",
+      "group",
+      "answers",
+      "kind",
+      "state",
+      "createdAt"
+    ],
+    "name": "shownName",
+    "when": {
+      "field": "state",
+      "in": [
+        "shown",
+        "gone"
+      ]
+    },
+    "gone": {
+      "field": "state",
+      "in": [
+        "gone"
+      ]
+    },
+    "always": {
+      "field": "kind",
+      "in": [
+        "staff"
+      ]
+    },
+    "on": "chats",
+    "answers": "answers"
+  }
+}
+```
+
+</details>
+
+## Chat like (`community.messagelike`)
+
+One person's like of one message.
+
+|  |  |
+| --- | --- |
+| Plural | Chat likes |
+| Title field | `kind` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer), [`circle`](/reference/behaviours/#circle) |
+| Indexes | `message`; `person` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `kind` | `select` | Kind |   | one of `like`; default `"like"`; read-only |   |
+| `message` | `relation` | Message |   | to `community.message`; read-only |   |
+| `person` | `relation` | Liked by |   | to `person`; read-only |   |
+
+### Relations
+
+- `message` → `community.message`
+- `person` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "message",
+        "person"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "message"
+    ],
+    "write": [],
+    "delete": true
+  },
+  "circle": {
+    "role": "reply",
+    "to": "message"
+  }
+}
+```
+
+</details>
+
+## Chat read mark (`community.chatmark`)
+
+When one person last read one chat, and which of its messages alert them.
+
+|  |  |
+| --- | --- |
+| Plural | Chat read marks |
+| Title field | `alerts` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `group`; `person` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `group` | `relation` | Group |   | to `community.group`; read-only |   |
+| `person` | `relation` | Person |   | to `person`; read-only |   |
+| `readAt` | `datetime` | Read up to |   |   |   |
+| `alerts` | `select` | Alerts |   | one of `all`, `replies`, `none`; default `"all"` |   |
+
+### Relations
+
+- `group` → `community.group`
+- `person` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "group",
+        "person"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "group",
+      "readAt",
+      "alerts"
+    ],
+    "write": []
+  }
+}
+```
+
+</details>
+
 ## Community report (`community.report`)
 
-One person's report of one post or comment, open until someone answers it.
+One person's report of a post, a comment or a message, open until someone answers it.
 
 |  |  |
 | --- | --- |
@@ -393,7 +622,7 @@ One person's report of one post or comment, open until someone answers it.
 | Title field | `reason` |
 | Listed in | no menu: reached by links and search |
 | Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer), [`circle`](/reference/behaviours/#circle) |
-| Indexes | `state`; `post`; `comment`; `person` |
+| Indexes | `state`; `post`; `comment`; `message`; `person` |
 
 ### Fields
 
@@ -402,6 +631,8 @@ One person's report of one post or comment, open until someone answers it.
 | `reason` | `select` | Why |   | one of `unkind`, `no_consent`, `spam`, `unsafe`, `other`, `in_photo`; read-only |   |
 | `post` | `relation` | Post |   | to `community.post`; read-only |   |
 | `comment` | `relation` | Comment |   | to `community.comment`; read-only |   |
+| `message` | `relation` | Message |   | to `community.message`; read-only |   |
+| `said` | `longText` | What it said |   | read-only | A message's words when it was reported: its writer can delete it after. |
 | `person` | `relation` | Reported by |   | to `person`; read-only |   |
 | `who` | `relation` | Written by |   | to `person`; read-only |   |
 | `state` | `select` | State |   | one of `open`, `kept`, `removed`; default `"open"`; read-only |   |
@@ -410,6 +641,7 @@ One person's report of one post or comment, open until someone answers it.
 
 - `post` → `community.post`
 - `comment` → `community.comment`
+- `message` → `community.message`
 - `person` → `person`
 - `who` → `person`
 
@@ -432,6 +664,12 @@ One person's report of one post or comment, open until someone answers it.
         "person",
         "comment"
       ]
+    },
+    {
+      "fields": [
+        "person",
+        "message"
+      ]
     }
   ],
   "customer": {
@@ -440,6 +678,7 @@ One person's report of one post or comment, open until someone answers it.
       "reason",
       "post",
       "comment",
+      "message",
       "createdAt"
     ],
     "write": []
@@ -448,7 +687,8 @@ One person's report of one post or comment, open until someone answers it.
     "role": "report",
     "of": [
       "post",
-      "comment"
+      "comment",
+      "message"
     ],
     "who": "who",
     "open": {
@@ -484,6 +724,7 @@ One person who chose not to see another, or be seen by them, in Community.
 | `shownName` | `text` | Name shown |   | read-only |   |
 | `post` | `relation` | From a post |   | to `community.post`; read-only |   |
 | `comment` | `relation` | From a comment |   | to `community.comment`; read-only |   |
+| `message` | `relation` | From a message |   | to `community.message`; read-only |   |
 | `report` | `relation` | From a report |   | to `community.report`; read-only |   |
 
 ### Relations
@@ -492,6 +733,7 @@ One person who chose not to see another, or be seen by them, in Community.
 - `who` → `person`
 - `post` → `community.post`
 - `comment` → `community.comment`
+- `message` → `community.message`
 - `report` → `community.report`
 
 ### Behaviour declarations
@@ -515,6 +757,7 @@ One person who chose not to see another, or be seen by them, in Community.
       "shownName",
       "post",
       "comment",
+      "message",
       "report"
     ],
     "write": [],
@@ -525,6 +768,7 @@ One person who chose not to see another, or be seen by them, in Community.
     "of": [
       "post",
       "comment",
+      "message",
       "report"
     ],
     "who": "who",
@@ -554,7 +798,7 @@ That a person read the house rules, and until when they are paused.
 | `state` | `select` | State |   | one of `in`; default `"in"`; read-only |   |
 | `person` | `relation` | Person |   | to `person`; read-only |   |
 | `rulesSeenAt` | `datetime` | Read the house rules |   |   |   |
-| `pausedUntil` | `datetime` | Paused until |   | read-only | Until then they read, and can't post or comment. |
+| `pausedUntil` | `datetime` | Paused until |   | read-only | Until then they read, and can't post, comment or chat. |
 
 ### Relations
 

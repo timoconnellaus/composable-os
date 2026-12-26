@@ -5,7 +5,10 @@
 // It holds no rules: who takes part, what is hidden and what a person may read are the host's. A
 // screen shows its answer and its refusals, and never works one out.
 import {
+  CHATS_HOOKS_CALL,
+  type ChatsOperations,
   type ClientHolding,
+  chatsHooksOver,
   dateIn,
   formatClock,
   formatDay,
@@ -44,6 +47,7 @@ import type {
   unblock,
   write,
 } from "../tools.ts";
+import { STAFF_CHAT_HOOKS_CALL, type StaffChatOperations, staffChatHooks } from "./chats.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   input: z.input<T["input"]>;
@@ -81,53 +85,54 @@ export interface PhotoSettings {
 }
 
 /** The operations this entry calls, as the generated client types them. */
-export type CommunityOperations = {
-  "x.community.feed": Read<typeof feed>;
-  "x.community.comments": Read<typeof comments>;
-  "x.community.groups": Read<typeof groups>;
-  "x.community.blocked": Read<typeof blocked>;
-  "x.community.write": Write<typeof write>;
-  "x.community.comment": Write<typeof comment>;
-  "x.community.like": Write<typeof like>;
-  "x.community.takeBack": Write<typeof takeBack>;
-  "x.community.report": Write<typeof report>;
-  "x.community.block": Write<typeof block>;
-  "x.community.unblock": Write<typeof unblock>;
-  "x.community.join": Write<typeof join>;
-  "x.community.leave": Write<typeof leave>;
-  "x.community.rulesRead": Write<typeof rulesRead>;
-  "x.community.askAgain": Write<typeof askAgain>;
-  "x.community.toCheck": Read<typeof toCheck>;
-  "x.community.checkItem": Read<typeof checkItem>;
-  "x.community.starterWords": Read<typeof starterWords>;
-  "x.community.removeIt": Write<typeof removeIt>;
-  "x.community.putBack": Write<typeof putBack>;
-  "x.community.removeAndPause": Write<typeof removeAndPause>;
-  "x.community.gymPost": Write<typeof gymPost>;
-  "extensionSettings.list": {
-    kind: "query";
-    input: { extension?: string };
-    output: { items: ExtensionSettings[] };
+export type CommunityOperations = StaffChatOperations &
+  Pick<ChatsOperations, "chat.list" | "chat.get" | "chat.send" | "chat.markRead"> & {
+    "x.community.feed": Read<typeof feed>;
+    "x.community.comments": Read<typeof comments>;
+    "x.community.groups": Read<typeof groups>;
+    "x.community.blocked": Read<typeof blocked>;
+    "x.community.write": Write<typeof write>;
+    "x.community.comment": Write<typeof comment>;
+    "x.community.like": Write<typeof like>;
+    "x.community.takeBack": Write<typeof takeBack>;
+    "x.community.report": Write<typeof report>;
+    "x.community.block": Write<typeof block>;
+    "x.community.unblock": Write<typeof unblock>;
+    "x.community.join": Write<typeof join>;
+    "x.community.leave": Write<typeof leave>;
+    "x.community.rulesRead": Write<typeof rulesRead>;
+    "x.community.askAgain": Write<typeof askAgain>;
+    "x.community.toCheck": Read<typeof toCheck>;
+    "x.community.checkItem": Read<typeof checkItem>;
+    "x.community.starterWords": Read<typeof starterWords>;
+    "x.community.removeIt": Write<typeof removeIt>;
+    "x.community.putBack": Write<typeof putBack>;
+    "x.community.removeAndPause": Write<typeof removeAndPause>;
+    "x.community.gymPost": Write<typeof gymPost>;
+    "extensionSettings.list": {
+      kind: "query";
+      input: { extension?: string };
+      output: { items: ExtensionSettings[] };
+    };
+    "extensionSettings.update": {
+      kind: "mutation";
+      input: { extension: string; values: Record<string, SettingValue> };
+      output: ExtensionSettings;
+    };
+    "photo.toCheck": {
+      kind: "query";
+      input: Record<string, never>;
+      output: { items: PhotoToCheck[] };
+    };
+    "photo.putBack": { kind: "mutation"; input: { id: string }; output: { id: string } };
+    "photo.remove": { kind: "mutation"; input: { id: string }; output: { id: string } };
+    "photo.settings.get": { kind: "query"; input: Record<string, never>; output: PhotoSettings };
+    "photo.settings.set": {
+      kind: "mutation";
+      input: { childrenMayShare: boolean };
+      output: PhotoSettings;
+    };
   };
-  "extensionSettings.update": {
-    kind: "mutation";
-    input: { extension: string; values: Record<string, SettingValue> };
-    output: ExtensionSettings;
-  };
-  "photo.toCheck": {
-    kind: "query";
-    input: Record<string, never>;
-    output: { items: PhotoToCheck[] };
-  };
-  "photo.putBack": { kind: "mutation"; input: { id: string }; output: { id: string } };
-  "photo.remove": { kind: "mutation"; input: { id: string }; output: { id: string } };
-  "photo.settings.get": { kind: "query"; input: Record<string, never>; output: PhotoSettings };
-  "photo.settings.set": {
-    kind: "mutation";
-    input: { childrenMayShare: boolean };
-    output: PhotoSettings;
-  };
-};
 
 type Name = keyof CommunityOperations & string;
 type In<N extends Name> = CommunityOperations[N]["input"];
@@ -206,6 +211,8 @@ const REFUSALS = [
   "business",
   "blocked_word",
   "house_rules",
+  "children_photos",
+  "chat_off",
 ] as const;
 export type RefusalKind =
   | (typeof REFUSALS)[number]
@@ -285,6 +292,12 @@ export const COMMUNITY_HOOKS_CALL = {
   useRemovePhoto: ["photo.remove"],
   usePhotoSettings: ["photo.settings.get"],
   useSavePhotoSettings: ["photo.settings.set"],
+  ...STAFF_CHAT_HOOKS_CALL,
+  // Their own private chats, on the same page (core's, ADR 2194).
+  useStaffChats: CHATS_HOOKS_CALL.useStaffChats,
+  useChat: CHATS_HOOKS_CALL.useChat,
+  useSendChat: CHATS_HOOKS_CALL.useSendChat,
+  useReadChat: CHATS_HOOKS_CALL.useReadChat,
 } as const;
 
 /** `const community = createCommunityHooks({ useQuery, useMutation }, api)`. */
@@ -299,7 +312,15 @@ function allHooks(
   { useQuery, useMutation }: { useQuery: UseQuery; useMutation: UseMutation },
   api: CommunityClient,
 ) {
+  const own = chatsHooksOver(
+    { useQuery, useMutation },
+    api as unknown as PackClient<ChatsOperations>,
+  );
   return {
+    useStaffChats: own.useStaffChats,
+    useChat: own.useChat,
+    useSendChat: own.useSendChat,
+    useReadChat: own.useReadChat,
     useFeed: (input: FeedInput = {}) => useQuery(api.query("x.community.feed", input)),
     /** The comments on a post, while it is open (`null`: none is). */
     useComments: (postId: string | null) =>
@@ -340,7 +361,10 @@ function allHooks(
     useRemovePhoto: () => useMutation(api.mutation("photo.remove")),
     usePhotoSettings: () => useQuery(api.query("photo.settings.get", {})),
     useSavePhotoSettings: () => useMutation(api.mutation("photo.settings.set")),
+    ...staffChatHooks({ useQuery, useMutation }, api as unknown as PackClient<StaffChatOperations>),
   };
 }
 
 export type CommunityHooks = ReturnType<typeof allHooks>;
+
+export * from "./chats.ts";

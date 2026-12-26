@@ -97,6 +97,12 @@ describe("default closed (criterion 1)", () => {
       // Stage 153 (ADR 2130): when they may take a place, and the limits they would pass.
       "capacity.entry",
       "capacity.get",
+      // Stage 159 (ADRs 2193 and 2194): their chat with the business, and with who looks after them.
+      "chat.get",
+      "chat.markRead",
+      "chat.mine",
+      "chat.report",
+      "chat.send",
       // Stage 30 step 5 (ADR 0675): the one-tap stop a stoppable email links to; turns off only.
       "contact.stop",
       // Stage 28 (ADR 0442): what the public reads of content, a customer reads too.
@@ -583,6 +589,14 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 152 (ADR 2122): the counters of what a person holds, before a booking is made; the
       // person is the caller or their child, and the seam decides which holders are shown.
       "allowance.options",
+      // Stage 159 (ADRs 2193 and 2194): a person's own chats, each asked again who may read it; and
+      // how a group's chats stand, for a pack's tool.
+      "chat.get",
+      "chat.markRead",
+      "chat.mine",
+      "chat.report",
+      "chat.send",
+      "circle.chats",
       // Stage 149 (ADR 2090): plans, the child mark and replies nobody lists.
       "circle.replies",
       "circle.standing",

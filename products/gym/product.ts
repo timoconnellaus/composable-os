@@ -187,6 +187,7 @@ export const gym = defineProduct({
           { screen: "community/check" },
           { list: "community.post", label: "Posts" },
           { list: "community.group", label: "Groups" },
+          { screen: "community/chats" },
           { screen: "community/settings", label: "Settings" },
         ],
       },
@@ -306,8 +307,9 @@ export const gym = defineProduct({
       member: OWNER,
       viewer: OWNER,
       // A coach (`staffmember`): a pack role's small shell holds screens, never a list, so its
-      // Classes is the timetable and Team its own shifts and reading.
-      staffmember: ["today", "timetable", "programs", "members", "myShifts", "toRead"],
+      // Classes is the timetable, Community the chats of the groups it can answer in (stage 159)
+      // and Team its own shifts and reading.
+      staffmember: ["today", "timetable", "programs", "members", "community", "myShifts", "toRead"],
     },
     // Slices (stage 86, ADR 1080): the gym design's Classes, Programs and Members, with Events,
     // Shop, Online, Team and Website after them (docs/design/decisions.md, 2026-12-11).

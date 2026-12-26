@@ -1,6 +1,6 @@
 // What the business does in Community (stage 149): post as itself, and answer what was reported.
 //
-// "To check" is every post and comment with an open report, and every one that was removed whose
+// "To check" is every post, comment and chat message with an open report, and every one that was removed whose
 // author asked for another look. Reading it needs `community:check`, a restricted permission:
 // admins hold it and choose who else does. Answering is a person's own act (`humanOnly`): an
 // assistant never decides what somebody may say. Each answer closes every open report on the item,
@@ -14,6 +14,7 @@ import {
   GROUP,
   type HostRecord,
   MAX_WORDS,
+  MESSAGE,
   PAUSE_DAYS,
   type Page,
   POST,
@@ -73,13 +74,16 @@ const item = z.object({
   group: z.string().nullable().describe("The group's name; null for everyone"),
   at: z.string().nullable().describe("When it was posted"),
   reports: z.array(reported).describe("Open reports, the newest first"),
+  photo: z.string().nullable().describe("A message's photo, opened with photo.open"),
+  deleted: z.boolean().describe("Its writer deleted it after it was reported"),
   askedAgainAt: z.string().nullable().describe("Removed, and its author asked for another look"),
   since: z.string().nullable().describe("When it last needed a look"),
 });
 type Item = z.infer<typeof item>;
 
 /** Names by id: of people, or of groups. */
-async function namesOf(
+/** The names of people or groups, by id: someone in the Trash has none. */
+export async function namesOf(
   ctx: ExtensionContext,
   of: "person" | typeof GROUP,
   ids: readonly (string | null)[],
@@ -105,10 +109,12 @@ async function namesOf(
   return names;
 }
 
-/** What each report is about: the post, or the comment. */
+/** What each report is about: the post, the comment or the message. */
 const about = (record: HostRecord): { kind: Kind; id: string } | null => {
   const postId = text(record.values.post);
   const commentId = text(record.values.comment);
+  const messageId = text(record.values.message);
+  if (messageId) return { kind: "message", id: messageId };
   if (commentId) return { kind: "comment", id: commentId };
   return postId ? { kind: "post", id: postId } : null;
 };
@@ -133,7 +139,11 @@ async function itemsFor(
     }
     return out;
   };
-  const [posts, comments] = await Promise.all([read("post"), read("comment")]);
+  const [posts, comments, messages] = await Promise.all([
+    read("post"),
+    read("comment"),
+    read("message"),
+  ]);
   // A comment is in its post's group.
   const missing = comments
     .map((c) => text(c.values.post))
@@ -152,13 +162,17 @@ async function itemsFor(
   const found = [
     ...posts.map((record) => ({ kind: "post" as const, record })),
     ...comments.map((record) => ({ kind: "comment" as const, record })),
+    ...messages.map((record) => ({ kind: "message" as const, record })),
   ];
   const [people, groups] = await Promise.all([
     namesOf(ctx, "person", [
       ...found.map((f) => text(f.record.values.author)),
       ...reports.map((r) => text(r.values.person)),
     ]),
-    namesOf(ctx, GROUP, [...groupOfPost.values()]),
+    namesOf(ctx, GROUP, [
+      ...groupOfPost.values(),
+      ...messages.map((message) => text(message.values.group)),
+    ]),
   ]);
   const byItem = new Map<string, HostRecord[]>();
   for (const report of reports) {
@@ -168,13 +182,17 @@ async function itemsFor(
   return found.map(({ kind: of, record }) => {
     const v = record.values;
     const author = text(v.author);
-    const groupId = of === "post" ? text(v.group) : (groupOfPost.get(text(v.post) ?? "") ?? null);
+    const groupId =
+      of !== "comment" ? text(v.group) : (groupOfPost.get(text(v.post) ?? "") ?? null);
     const open = byItem.get(keyOf({ kind: of, id: record.id })) ?? [];
     const askedAgainAt = v.state === "removed" && !v.lookedAgainAt ? text(v.askedAgainAt) : null;
     return {
       kind: of,
       id: record.id,
-      words: text(v.words) ?? "",
+      // What was reported stays readable here once its writer deletes it.
+      words: text(v.words) ?? open.map((r) => text(r.values.said)).find(Boolean) ?? "",
+      photo: of === "message" ? text(v.photo) : null,
+      deleted: v.state === "gone",
       author: {
         id: author,
         name: (author && people.get(author)) || text(v.shownName) || "Someone",
@@ -201,7 +219,7 @@ const openReports = (ctx: ExtensionContext, filter: unknown[] = [], limit = 100)
 
 export const toCheck = defineTool({
   description:
-    "Posts and comments waiting for someone on the staff to look: each one reported, with why, " +
+    "Posts, comments and chat messages waiting for someone on the staff to look: each one reported, with why, " +
     "who by and when, and each one removed whose author asked for another look. Newest first. " +
     "Hidden from whoever reported it until it is answered. Read-only.",
   input: z.object({}),
@@ -220,21 +238,25 @@ export const toCheck = defineTool({
         },
         limit: 50,
       });
-    const [reports, posts, comments] = await Promise.all([
+    const [reports, posts, comments, messages] = await Promise.all([
       openReports(ctx),
       asked(POST),
       asked(COMMENT),
+      asked(MESSAGE),
     ]);
     const wanted = [
       ...reports.items.map(about).filter((of): of is { kind: Kind; id: string } => of !== null),
       ...posts.items.map((r) => ({ kind: "post" as const, id: r.id })),
       ...comments.items.map((r) => ({ kind: "comment" as const, id: r.id })),
+      ...messages.items.map((r) => ({ kind: "message" as const, id: r.id })),
     ];
     const items = await itemsFor(ctx, wanted, reports.items);
     items.sort((a, b) => (b.since ?? "").localeCompare(a.since ?? ""));
     return {
       items,
-      more: Boolean(reports.nextCursor ?? posts.nextCursor ?? comments.nextCursor),
+      more: Boolean(
+        reports.nextCursor ?? posts.nextCursor ?? comments.nextCursor ?? messages.nextCursor,
+      ),
     };
   },
 });
@@ -247,10 +269,60 @@ async function one(ctx: ExtensionContext, of: { kind: Kind; id: string }): Promi
   return found;
 }
 
+/** What of theirs was removed before, and whether they are paused now. */
+async function before(ctx: ExtensionContext, author: string | null, except: string) {
+  if (!author) return { removedBefore: 0, pausedUntil: null };
+  const removed = (object: string) =>
+    all(ctx, object, { filter: { and: [is("author", author), is("state", "removed")] } });
+  const [posts, comments, messages, profile] = await Promise.all([
+    removed(POST),
+    removed(COMMENT),
+    removed(MESSAGE),
+    all(ctx, PROFILE, { filter: is("person", author), limit: 1 }),
+  ]);
+  const until = text(profile.items[0]?.values.pausedUntil);
+  return {
+    removedBefore: [...posts.items, ...comments.items, ...messages.items].filter(
+      (r) => r.id !== except,
+    ).length,
+    pausedUntil: until && Date.parse(until) > Date.now() ? until : null,
+  };
+}
+
+/** A message among the five nearest it in its chat: three before and two after. */
+async function inChat(ctx: ExtensionContext, record: HostRecord, words: string) {
+  const at = atOf(record);
+  const beside = (op: "lt" | "gt", limit: number) =>
+    all(ctx, MESSAGE, {
+      filter: {
+        and: [
+          is("group", record.values.group),
+          { field: "state", op: "in", value: ["shown", "gone"] },
+          { field: "createdAt", op, value: at },
+        ],
+      },
+      sort: { field: "createdAt", direction: op === "lt" ? "desc" : "asc" },
+      limit,
+    });
+  const [earlier, later] = at
+    ? await Promise.all([beside("lt", 5), beside("gt", 5)])
+    : [{ items: [] }, { items: [] }];
+  // Five in all: more from one side where the other has too few.
+  const after = later.items.slice(0, Math.max(2, 5 - earlier.items.length));
+  const first = earlier.items.slice(0, 5 - after.length).reverse();
+  return [...first, record, ...after].map((r) => ({
+    id: r.id,
+    name: text(r.values.shownName) ?? "Someone",
+    words: r.id === record.id ? words : (text(r.values.words) ?? ""),
+    at: atOf(r),
+    this: r.id === record.id,
+  }));
+}
+
 export const checkItem = defineTool({
   description:
-    "One post or comment that waits for a look, with what is around it (the post it answers and " +
-    "the comments beside it), who reported it and why, and how many of its author's posts and " +
+    "One post, comment or chat message that waits for a look, with what is around it (the post " +
+    "and the comments beside it, or five messages of the chat), who reported it and why, and how many of its author's posts and " +
     "comments were removed before. Read-only.",
   input: z.object({ kind, id }),
   output: z.object({
@@ -275,6 +347,13 @@ export const checkItem = defineTool({
       object: objectOf(input.kind),
       id: input.id,
     });
+    if (input.kind === "message") {
+      return {
+        item: found,
+        around: await inChat(ctx, record, found.words),
+        ...(await before(ctx, found.author.id, input.id)),
+      };
+    }
     const postId = input.kind === "post" ? input.id : text(record.values.post);
     const [top, replies] = postId
       ? await Promise.all([
@@ -292,15 +371,6 @@ export const checkItem = defineTool({
       at < 0 ? replies.items.slice(0, 3) : replies.items.slice(Math.max(0, at - 2), at + 3);
     const around = [...top.items, ...near];
     if (!around.some((r) => r.id === input.id)) around.push(record);
-    const author = found.author.id;
-    const [posts, comments, profile] = author
-      ? await Promise.all([
-          all(ctx, POST, { filter: { and: [is("author", author), is("state", "removed")] } }),
-          all(ctx, COMMENT, { filter: { and: [is("author", author), is("state", "removed")] } }),
-          all(ctx, PROFILE, { filter: is("person", author), limit: 1 }),
-        ])
-      : [{ items: [] }, { items: [] }, { items: [] }];
-    const until = text(profile.items[0]?.values.pausedUntil);
     return {
       item: found,
       around: around.map((r) => ({
@@ -310,8 +380,7 @@ export const checkItem = defineTool({
         at: atOf(r),
         this: r.id === input.id,
       })),
-      removedBefore: [...posts.items, ...comments.items].filter((r) => r.id !== input.id).length,
-      pausedUntil: until && Date.parse(until) > Date.now() ? until : null,
+      ...(await before(ctx, found.author.id, input.id)),
     };
   },
 });
@@ -350,7 +419,7 @@ const answered = z.object({ id: z.string(), state: z.enum(["shown", "removed"]) 
 
 export const removeIt = defineTool({
   description:
-    "Removes a post or comment for everyone and answers its reports. Its author is told in one " +
+    "Removes a post, comment or chat message for everyone and answers its reports. Its author is told in one " +
     "line and may ask for another look. It can be put back.",
   input: z.object({ kind, id }),
   output: answered,
@@ -365,7 +434,7 @@ export const removeIt = defineTool({
 
 export const putBack = defineTool({
   description:
-    "Shows a reported or removed post or comment to everyone again, with its likes and comments, " +
+    "Shows a reported or removed post, comment or message to everyone again, with its likes and comments, " +
     "and answers its reports. Whoever reported it still doesn't see it.",
   input: z.object({ kind, id }),
   output: answered,
@@ -380,7 +449,7 @@ export const putBack = defineTool({
 
 export const removeAndPause = defineTool({
   description:
-    `Removes a post or comment, and stops its author posting and commenting for ${PAUSE_DAYS} ` +
+    `Removes a post, comment or message, and stops its author posting, commenting and chatting for ${PAUSE_DAYS} ` +
     "days. They can still read, report and block, and are told until when. The business's own " +
     "posts have nobody to pause.",
   input: z.object({ kind, id }),
@@ -439,7 +508,7 @@ export const endPause = defineTool({
 
 export const starterWords = defineTool({
   description:
-    "The starter list of words refused in posts and comments, so whoever looks after the " +
+    "The starter list of words refused in posts, comments and chats, so whoever looks after the " +
     "community can allow one. The words added and allowed here are in the settings. Read-only.",
   input: z.object({}),
   output: z.object({ words: z.array(z.string()) }),

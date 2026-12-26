@@ -1,8 +1,8 @@
 // One conversation (stage 36 step 3): its messages and staff notes in order (conversation.get),
 // the reply box, and beside them who has it (take, assign), its status, category and private mark,
 // who it is with (an unknown sender is linked to a Person here), what it is about, and the
-// person's other conversations. Asked again every 15 seconds while open, so two staff on one
-// conversation see who took it; a write carries the version it read and is refused when the
+// person's other conversations. Asked again every 15 seconds while open (a chat
+// from the app every 5), so two staff on one conversation see who took it; a write carries the version it read and is refused when the
 // conversation changed meanwhile.
 //
 // Messages are what people wrote: shown as plain text (React escapes it), never as HTML, and the
@@ -69,7 +69,14 @@ function ConversationPage() {
   const { id } = Route.useParams();
   const { user } = Route.useRouteContext();
   const { reads, works } = useInboxAccess();
-  const read = useOp("conversation.get", { id }, { refetchInterval: 15_000, enabled: reads });
+  const read = useOp(
+    "conversation.get",
+    { id },
+    {
+      refetchInterval: (query) => (query.state.data?.conversation.app ? 5_000 : 15_000),
+      enabled: reads,
+    },
+  );
   const users = useOp("user.list", ALL_USERS_INPUT, { staleTime: 60_000, enabled: reads });
   // Who may have a conversation: staff who work the inbox (the host checks again).
   const workers: StaffOption[] = useMemo(
@@ -138,7 +145,7 @@ function ConversationPage() {
       description={
         <span className="flex items-center gap-1">
           <ChannelIcon channel={conversation.channel} />
-          {conversation.subject ?? "(no subject)"}
+          {conversation.subject ?? (conversation.app ? "Chat from the app" : "(no subject)")}
         </span>
       }
       back={{ to: "/inbox", label: "Inbox" }}
@@ -159,6 +166,7 @@ function ConversationPage() {
               key={`composer:${conversation.id}`}
               conversationId={conversation.id}
               channel={conversation.channel}
+              app={conversation.app}
               staff={readers}
             />
           )}

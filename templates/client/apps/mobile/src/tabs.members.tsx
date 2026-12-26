@@ -7,8 +7,13 @@
 // react-native-qrcode-svg), and TrainingTab's `DemoVideo`, `onRestDone` and `onHoldDone` play an
 // exercise's video and buzz. `storage` (getItem and setItem, for example AsyncStorage) keeps what a
 // member filters classes by; without it the filter lasts while the app is open.
-import { createDoorHooks, createOpeningHoursHooks } from "@composable-os/client";
+import { createChatsHooks, createDoorHooks, createOpeningHoursHooks } from "@composable-os/client";
 import { createBookingsHooks } from "@composable-os/pack-bookings/client";
+import {
+  createCommunityHooks,
+  createGroupChatHooks,
+  sendToGroup,
+} from "@composable-os/pack-community/client";
 import { createContentHooks } from "@composable-os/pack-content/client";
 import { createLevelsHooks } from "@composable-os/pack-levels/client";
 import { createProgramsHooks } from "@composable-os/pack-programs/client";
@@ -22,11 +27,13 @@ import { oneToOneOpener } from "./blocks/bookings-native-one-to-ones/calendar-op
 import { useOneToOnesPart } from "./blocks/bookings-native-one-to-ones/one-to-ones-part.tsx";
 import { roomOpener } from "./blocks/bookings-native-rooms/calendar-opener.tsx";
 import { useRoomsPart } from "./blocks/bookings-native-rooms/rooms-part.tsx";
+import { chatsPart } from "./blocks/community-native-chats/chats-part.tsx";
 import { newsPart } from "./blocks/content-native-news/news-part.tsx";
 import { levelsPart } from "./blocks/levels-native-mine/my-levels.tsx";
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
 import { addToPhone } from "./calendar.ts";
+import { chatOutbox } from "./chats.ts";
 
 export type TabKey = MemberTab;
 
@@ -43,6 +50,14 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     () => ({
       bookings: createBookingsHooks(react, session.api),
       content: createContentHooks(react, session.api),
+      chats: {
+        chats: {
+          ...createCommunityHooks(react, session.api),
+          ...createGroupChatHooks(react, session.api),
+        },
+        own: createChatsHooks(react, session.api),
+        outbox: chatOutbox(session, { group: sendToGroup(session.api) }),
+      },
       levels: createLevelsHooks(react, session.api),
       programs: createProgramsHooks(react, session.api),
       hours: createOpeningHoursHooks(react, session.api),
@@ -74,6 +89,8 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
           }),
         ],
         book: oneToOnes ? (rooms ? [oneToOnes, rooms] : [oneToOnes]) : rooms ? [rooms] : [],
+        // Their groups' chats, the business and whoever looks after them, from Home's title.
+        chats: chatsPart(hooks.chats),
         calendar: calendarTab({
           calendar: account.calendarLink.calendar,
           bookings: hooks.bookings,

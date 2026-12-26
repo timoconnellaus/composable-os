@@ -30,6 +30,7 @@ Give a conversation to a staff member who works the inbox (an admin or a member)
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
 | `channel` | `"email"`, `"chat"` | yes |   |   |
+| `app` | boolean | yes |   | Their chat from the app: message.send answers it |
 | `subject` | string or null | yes |   |   |
 | `status` | `"open"`, `"waiting"`, `"closed"` | yes |   |   |
 | `person` | object or null | yes |   | The Person it is with; null while the sender is unknown |
@@ -84,6 +85,7 @@ One conversation: who it is with, who has it, its status, what it is about, and 
 | `conversation` | object | yes |   |   |
 | `conversation.id` | string | yes |   |   |
 | `conversation.channel` | `"email"`, `"chat"` | yes |   |   |
+| `conversation.app` | boolean | yes |   | Their chat from the app: message.send answers it |
 | `conversation.subject` | string or null | yes |   |   |
 | `conversation.status` | `"open"`, `"waiting"`, `"closed"` | yes |   |   |
 | `conversation.person` | object or null | yes |   | The Person it is with; null while the sender is unknown |
@@ -164,6 +166,7 @@ Link a conversation from an unknown sender to a Person: an existing one (personI
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
 | `channel` | `"email"`, `"chat"` | yes |   |   |
+| `app` | boolean | yes |   | Their chat from the app: message.send answers it |
 | `subject` | string or null | yes |   |   |
 | `status` | `"open"`, `"waiting"`, `"closed"` | yes |   |   |
 | `person` | object or null | yes |   | The Person it is with; null while the sender is unknown |
@@ -219,6 +222,7 @@ Say what a conversation is about: a record (a booking, a membership, a lead, a p
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
 | `channel` | `"email"`, `"chat"` | yes |   |   |
+| `app` | boolean | yes |   | Their chat from the app: message.send answers it |
 | `subject` | string or null | yes |   |   |
 | `status` | `"open"`, `"waiting"`, `"closed"` | yes |   |   |
 | `person` | object or null | yes |   | The Person it is with; null while the sender is unknown |
@@ -273,6 +277,7 @@ File a conversation under one of the inbox's categories (inbox.categories lists 
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
 | `channel` | `"email"`, `"chat"` | yes |   |   |
+| `app` | boolean | yes |   | Their chat from the app: message.send answers it |
 | `subject` | string or null | yes |   |   |
 | `status` | `"open"`, `"waiting"`, `"closed"` | yes |   |   |
 | `person` | object or null | yes |   | The Person it is with; null while the sender is unknown |
@@ -328,6 +333,7 @@ Mark a conversation private (only admins and whoever has it see it, its messages
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
 | `channel` | `"email"`, `"chat"` | yes |   |   |
+| `app` | boolean | yes |   | Their chat from the app: message.send answers it |
 | `subject` | string or null | yes |   |   |
 | `status` | `"open"`, `"waiting"`, `"closed"` | yes |   |   |
 | `person` | object or null | yes |   | The Person it is with; null while the sender is unknown |
@@ -381,6 +387,7 @@ Set a conversation's status: 'open', 'waiting' (on them: it opens again when the
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
 | `channel` | `"email"`, `"chat"` | yes |   |   |
+| `app` | boolean | yes |   | Their chat from the app: message.send answers it |
 | `subject` | string or null | yes |   |   |
 | `status` | `"open"`, `"waiting"`, `"closed"` | yes |   |   |
 | `person` | object or null | yes |   | The Person it is with; null while the sender is unknown |
@@ -433,6 +440,7 @@ Take a conversation: you have it from now on, and everyone sees that you do. Ref
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
 | `channel` | `"email"`, `"chat"` | yes |   |   |
+| `app` | boolean | yes |   | Their chat from the app: message.send answers it |
 | `subject` | string or null | yes |   |   |
 | `status` | `"open"`, `"waiting"`, `"closed"` | yes |   |   |
 | `person` | object or null | yes |   | The Person it is with; null while the sender is unknown |

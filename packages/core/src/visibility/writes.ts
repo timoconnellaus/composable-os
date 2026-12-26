@@ -175,7 +175,7 @@ export interface RecordWriter {
     object: ObjectDefinition,
     id: string,
     values: Record<string, unknown>,
-    options?: { from?: string | undefined; toolSet?: ReadonlySet<string> },
+    options?: { from?: string | undefined; toolSet?: ReadonlySet<string>; takenBack?: boolean },
   ): Promise<boolean>;
   /** Moves a record to Trash with every rule `record.delete` holds. */
   delete(ctx: HandlerContext, object: ObjectDefinition, id: string): Promise<void>;
@@ -433,7 +433,7 @@ export async function updateVisible(
     .where("id", "=", id)
     .executeTakeFirst()) as AnyRow | undefined;
   if (!row) throw new NotFoundError(object.name, id);
-  await circleUpdate(writer.reader, object, id, values);
+  const takenBack = await circleUpdate(writer.reader, object, id, values);
   // A restricted field (ADR 0811): its author's own record only, kept by the store, not the record.
   const { plain, restricted } = splitRestricted(object, values);
   assertAuthor(object, restricted, String(row.owner) === scope.personId);
@@ -466,10 +466,13 @@ export async function updateVisible(
   // `from` is passed by the tool and judged by the record code: a move made from a current read.
   const from = options.from === undefined ? {} : { from: options.from };
   // The fields the calling tool lists go to the record code as on a create, which refuses the
-  // read-only ones on an update: a tool sets them once, when it makes the record (ADR 0862).
+  // read-only ones on an update: a tool sets them once, when it makes the record (ADR 0862). Only
+  // a message its writer takes back is emptied after (ADR 2190).
   const widened = writer.widened?.get(object.name);
   const toolSet = new Set(Object.keys(plain).filter((field) => widened?.has(field)));
-  await recording(writer, (host) => update(host, object, id, plain, { ...from, toolSet }));
+  await recording(writer, (host) =>
+    update(host, object, id, plain, { ...from, toolSet, takenBack }),
+  );
 }
 
 /**

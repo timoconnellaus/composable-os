@@ -1,5 +1,5 @@
 // Community (stage 149, ADR 2090): people and the business post, comment and like, to everyone or
-// a group. A general pack: any business with people who come back can turn it on, and it needs no
+// a group, and a group's people chat (stage 159, ADR 2190). A general pack: any business with people who come back can turn it on, and it needs no
 // other pack (a group for a class type waits for Bookings, `parts.classGroups`).
 //
 // Everything that is a rule is the host's, declared here as one circle (`circle`, ADR 2090):
@@ -21,13 +21,29 @@
 import { defineExtension } from "@composable-os/sdk";
 import {
   addBooked,
+  clearOld,
   commentAskedAgain,
   commentDeleted,
   fillGroup,
+  messageAskedAgain,
+  messageDeleted,
   postAskedAgain,
   postDeleted,
+  tellChat,
   tellOfReport,
 } from "./automations.ts";
+import {
+  chat,
+  chatAlerts,
+  chats,
+  likeMessage,
+  readChat,
+  say,
+  staffChatOpen,
+  staffChats,
+  staffSay,
+  unsend,
+} from "./chat.ts";
 import {
   checkItem,
   endPause,
@@ -38,7 +54,8 @@ import {
   starterWords,
   toCheck,
 } from "./check.ts";
-import { CHECK, COMMENT, GROUP, POST, REASONS, REPORT } from "./names.ts";
+import { CHATS, CHECK, COMMENT, GROUP, MESSAGE, POST, REASONS, REPORT } from "./names.ts";
+import { addPerson, findPeople, groupPeople, takeOut } from "./people.ts";
 import {
   askAgain,
   block,
@@ -61,6 +78,7 @@ const HOUSE_RULES = [
   "Be kind. Talk to people here as you would in the room.",
   "Only post photos of people who said yes.",
   "No selling.",
+  "The {term:business}'s team can read the group chats.",
 ].join("\n");
 
 /** What a post and a comment share: the words, who wrote them, and where they stand. */
@@ -108,9 +126,22 @@ export default defineExtension({
     "a group. Anything reported is hidden until someone on your team looks.",
   permissions: {
     // person: the names of who wrote and who reported, for whoever checks. circle.*: whether the
-    // caller takes part, and counts. settings.get: the business's name on its own posts.
+    // caller takes part, their chats, who joins for a child, and who a new message alerts.
+    // settings.get: the business's name on its own posts. me.family: the child a parent is in a
+    // chat for. extensionSettings.list: whether chats are on, for the staff's own screen.
     read: ["person"],
-    operations: ["circle.replies", "circle.standing", "notification.send", "settings.get"],
+    operations: [
+      "circle.chats",
+      "circle.replies",
+      "circle.standing",
+      "circle.tell",
+      "circle.whoJoins",
+      "extensionSettings.list",
+      "me.family",
+      "notification.send",
+      "person.find",
+      "settings.get",
+    ],
     modules: ["ops"],
   },
   grantable: [CHECK],
@@ -125,6 +156,42 @@ export default defineExtension({
         "People post, comment and like. Off, only the {term:business}'s news shows. Before you " +
         "turn it on, have a lawyer look at your age rule and at who answers for what people post.",
       default: false,
+      personApproves: true,
+    },
+    chats: {
+      type: "boolean",
+      label: "Chat in groups",
+      description:
+        "You make the groups. Turn a chat on in each group that should have one. Off, every chat " +
+        "is closed, and nothing in them is deleted. Before you turn it on, have a lawyer look at " +
+        "your age rule.",
+      default: false,
+      personApproves: true,
+    },
+    childrenPhotos: {
+      type: "boolean",
+      label: "Photos in children's chats",
+      description:
+        "Parents and {term:staffmembers} can send photos in the chat of a children's " +
+        "{term:class}. Before you turn it on, have a lawyer look at photos of children.",
+      default: false,
+      personApproves: true,
+    },
+    clearOldChats: {
+      type: "boolean",
+      label: "Delete old chat messages",
+      description:
+        "Deletes what was said in a group chat after the number of months below. It can't be " +
+        "undone. Before you turn it on, have a lawyer look at how long you must keep messages.",
+      default: false,
+      personApproves: true,
+    },
+    keepChatsMonths: {
+      type: "number",
+      label: "Keep chat messages for this many months",
+      default: 24,
+      min: 1,
+      max: 120,
       personApproves: true,
     },
     likeAndComment: {
@@ -187,7 +254,7 @@ export default defineExtension({
       plural: "Community groups",
       icon: "users",
       titleField: "name",
-      byHand: { label: "New group", fields: ["name", "lead", "people", "posts"] },
+      byHand: { label: "New group", fields: ["name", "lead", "people", "posts", "chat"] },
       description:
         "People who read and post to each other: everyone, the people who book a class type, or " +
         "whoever joins.",
@@ -215,6 +282,27 @@ export default defineExtension({
           description: "Off, only the {term:business} posts and people comment.",
           default: true,
         },
+        chat: {
+          type: "boolean",
+          label: "Chat",
+          description:
+            "The people in it chat together. It also needs Chat in groups, in Community settings.",
+          default: false,
+        },
+        chatOpen: {
+          type: "boolean",
+          label: "Everyone in it writes in the chat",
+          description: "Off, only the {term:business} writes in it.",
+          default: true,
+        },
+        children: {
+          type: "boolean",
+          label: "For a children's {term:class}",
+          description:
+            "Its chat is for parents and {term:staffmembers}. Children are never in it, whatever " +
+            "this says.",
+          default: false,
+        },
         state: {
           type: "select",
           label: "State",
@@ -227,11 +315,12 @@ export default defineExtension({
       },
       circle: {
         role: "group",
-        read: ["name", "lead", "people", "posts"],
+        read: ["name", "lead", "people", "posts", "chat", "chatOpen", "children"],
         when: { field: "state", in: ["active"] },
         everyone: { field: "people", in: ["everyone"] },
         open: { field: "people", in: ["join"] },
         posting: "posts",
+        chat: { on: "chat", writing: "chatOpen" },
       },
       indexes: [["state"], ["people"]],
     },
@@ -240,12 +329,19 @@ export default defineExtension({
       plural: "People in groups",
       icon: "user",
       titleField: "state",
-      byHand: { label: "Add someone", fields: ["group", "person"] },
+      // Added on the group's own page (People), which never offers a child.
       description:
         "One person's place in one group, kept when they leave so nothing adds them back.",
       fields: {
         group: { type: "relation", label: "Group", to: GROUP, required: true },
         person: { type: "relation", label: "Person", to: "person", required: true },
+        forChild: {
+          type: "relation",
+          label: "Here for",
+          to: "person",
+          readOnly: true,
+          description: "The child they are in the group for. The child is never in it.",
+        },
         state: {
           type: "select",
           label: "State",
@@ -257,8 +353,13 @@ export default defineExtension({
         },
       },
       unique: [{ fields: ["group", "person"] }],
-      customer: { field: "person", read: ["group", "state"], write: [] },
-      circle: { role: "member", of: "group", in: { field: "state", in: ["in"] } },
+      customer: { field: "person", read: ["group", "forChild", "state"], write: [] },
+      circle: {
+        role: "member",
+        of: "group",
+        in: { field: "state", in: ["in"] },
+        for: "forChild",
+      },
       indexes: [["person"], ["group"]],
     },
     post: {
@@ -314,7 +415,7 @@ export default defineExtension({
           always: { field: "kind", in: ["business"] },
           holders: "holders",
           hideAfter: "hideAfter",
-          tell: ["houseRules", "blockedWords", "allowedWords", "contact"],
+          tell: ["houseRules", "blockedWords", "allowedWords", "contact", "childrenPhotos"],
         },
         group: { field: "group", everyone: "postToHome" },
       },
@@ -377,16 +478,143 @@ export default defineExtension({
       circle: { role: "reply", to: "post", on: "likeAndComment" },
       indexes: [["post"], ["person"]],
     },
+    message: {
+      label: "Chat message",
+      plural: "Chat messages",
+      icon: "message-circle",
+      titleField: "shownName",
+      description: "What someone said in a group's chat.",
+      fields: {
+        ...SAID,
+        state: {
+          type: "select",
+          label: "State",
+          default: "shown",
+          readOnly: true,
+          options: [
+            { value: "shown", label: "Shown", color: "green" },
+            { value: "gone", label: "Deleted by whoever wrote it", color: "gray" },
+            { value: "removed", label: "Removed", color: "red" },
+            { value: "cleared", label: "Cleared after its time", color: "gray" },
+          ],
+        },
+        photo: { type: "file", label: "Photo", members: "shared", readOnly: true },
+        group: { type: "relation", label: "Group", to: GROUP, readOnly: true },
+        answers: { type: "relation", label: "Answers", to: MESSAGE, readOnly: true },
+        kind: {
+          type: "select",
+          label: "Written by",
+          default: "member",
+          readOnly: true,
+          options: [
+            { value: "member", label: "{Term:customer}" },
+            { value: "staff", label: "Staff" },
+          ],
+        },
+        key: {
+          type: "text",
+          label: "Sent as",
+          readOnly: true,
+          description: "The phone's own name for it, so one sent twice is kept once.",
+        },
+      },
+      unique: [{ fields: ["group", "key"] }],
+      customer: {
+        field: "author",
+        read: [
+          "words",
+          "photo",
+          "author",
+          "shownName",
+          "group",
+          "answers",
+          "kind",
+          "key",
+          "state",
+          "askedAgainAt",
+          "lookedAgainAt",
+          "createdAt",
+        ],
+        write: [],
+      },
+      circle: {
+        role: "message",
+        to: "group",
+        read: ["words", "photo", "shownName", "group", "answers", "kind", "state", "createdAt"],
+        name: "shownName",
+        when: { field: "state", in: ["shown", "gone"] },
+        gone: { field: "state", in: ["gone"] },
+        always: { field: "kind", in: ["staff"] },
+        on: "chats",
+        answers: "answers",
+      },
+      indexes: [["group"], ["author"], ["state"]],
+    },
+    messagelike: {
+      label: "Chat like",
+      plural: "Chat likes",
+      icon: "heart",
+      titleField: "kind",
+      description: "One person's like of one message.",
+      fields: {
+        kind: {
+          type: "select",
+          label: "Kind",
+          default: "like",
+          readOnly: true,
+          options: [{ value: "like", label: "Like" }],
+        },
+        message: { type: "relation", label: "Message", to: MESSAGE, readOnly: true },
+        person: { type: "relation", label: "Liked by", to: "person", readOnly: true },
+      },
+      unique: [{ fields: ["message", "person"] }],
+      customer: { field: "person", read: ["message"], write: [], delete: true },
+      circle: { role: "reply", to: "message" },
+      indexes: [["message"], ["person"]],
+    },
+    chatmark: {
+      label: "Chat read mark",
+      plural: "Chat read marks",
+      icon: "check",
+      titleField: "alerts",
+      description: "When one person last read one chat, and which of its messages alert them.",
+      fields: {
+        group: { type: "relation", label: "Group", to: GROUP, readOnly: true },
+        person: { type: "relation", label: "Person", to: "person", readOnly: true },
+        readAt: { type: "datetime", label: "Read up to" },
+        alerts: {
+          type: "select",
+          label: "Alerts",
+          default: "all",
+          options: [
+            { value: "all", label: "Every message" },
+            { value: "replies", label: "Only replies to them" },
+            { value: "none", label: "None" },
+          ],
+        },
+      },
+      unique: [{ fields: ["group", "person"] }],
+      customer: { field: "person", read: ["group", "readAt", "alerts"], write: [] },
+      indexes: [["group"], ["person"]],
+    },
     report: {
       label: "Community report",
       plural: "Community reports",
       icon: "flag",
       titleField: "reason",
-      description: "One person's report of one post or comment, open until someone answers it.",
+      description:
+        "One person's report of a post, a comment or a message, open until someone answers it.",
       fields: {
         reason: { type: "select", label: "Why", readOnly: true, options: [...REASONS] },
         post: { type: "relation", label: "Post", to: POST, readOnly: true },
         comment: { type: "relation", label: "Comment", to: COMMENT, readOnly: true },
+        message: { type: "relation", label: "Message", to: MESSAGE, readOnly: true },
+        said: {
+          type: "longText",
+          label: "What it said",
+          readOnly: true,
+          description: "A message's words when it was reported: its writer can delete it after.",
+        },
         person: { type: "relation", label: "Reported by", to: "person", readOnly: true },
         who: { type: "relation", label: "Written by", to: "person", readOnly: true },
         state: {
@@ -401,15 +629,23 @@ export default defineExtension({
           ],
         },
       },
-      unique: [{ fields: ["person", "post"] }, { fields: ["person", "comment"] }],
-      customer: { field: "person", read: ["reason", "post", "comment", "createdAt"], write: [] },
+      unique: [
+        { fields: ["person", "post"] },
+        { fields: ["person", "comment"] },
+        { fields: ["person", "message"] },
+      ],
+      customer: {
+        field: "person",
+        read: ["reason", "post", "comment", "message", "createdAt"],
+        write: [],
+      },
       circle: {
         role: "report",
-        of: ["post", "comment"],
+        of: ["post", "comment", "message"],
         who: "who",
         open: { field: "state", in: ["open"] },
       },
-      indexes: [["state"], ["post"], ["comment"], ["person"]],
+      indexes: [["state"], ["post"], ["comment"], ["message"], ["person"]],
     },
     block: {
       label: "Community block",
@@ -423,18 +659,19 @@ export default defineExtension({
         shownName: { type: "text", label: "Name shown", readOnly: true },
         post: { type: "relation", label: "From a post", to: POST, readOnly: true },
         comment: { type: "relation", label: "From a comment", to: COMMENT, readOnly: true },
+        message: { type: "relation", label: "From a message", to: MESSAGE, readOnly: true },
         report: { type: "relation", label: "From a report", to: REPORT, readOnly: true },
       },
       unique: [{ fields: ["person", "who"] }],
       customer: {
         field: "person",
-        read: ["shownName", "post", "comment", "report"],
+        read: ["shownName", "post", "comment", "message", "report"],
         write: [],
         delete: true,
       },
       circle: {
         role: "block",
-        of: ["post", "comment", "report"],
+        of: ["post", "comment", "message", "report"],
         who: "who",
         name: "shownName",
       },
@@ -463,7 +700,7 @@ export default defineExtension({
           type: "datetime",
           label: "Paused until",
           readOnly: true,
-          description: "Until then they read, and can't post or comment.",
+          description: "Until then they read, and can't post, comment or chat.",
         },
       },
       unique: [{ fields: ["person"] }],
@@ -523,6 +760,20 @@ export default defineExtension({
     leave,
     rulesRead,
     askAgain,
+    chats,
+    chat,
+    say,
+    unsend,
+    likeMessage,
+    readChat,
+    chatAlerts,
+    staffChats,
+    staffChatOpen,
+    staffSay,
+    groupPeople,
+    findPeople,
+    addPerson,
+    takeOut,
     gymPost,
     toCheck,
     checkItem,
@@ -532,7 +783,27 @@ export default defineExtension({
     endPause,
     starterWords,
   },
-  automations: { tellOfReport, postAskedAgain, commentAskedAgain, postDeleted, commentDeleted },
+  roles: {
+    staffmember: {
+      label: "{Term:staffmember}",
+      description:
+        "Community: reads the group chats, a children's {term:class} chat too, and writes in " +
+        "them under their first name, marked Staff; no reports, posts or settings.",
+      permissions: [CHATS],
+      read: [],
+    },
+  },
+  automations: {
+    tellOfReport,
+    postAskedAgain,
+    commentAskedAgain,
+    messageAskedAgain,
+    postDeleted,
+    commentDeleted,
+    messageDeleted,
+    tellChat,
+    clearOld,
+  },
   screens: {
     check: {
       label: "To check",
@@ -542,7 +813,23 @@ export default defineExtension({
       place: { key: "community", order: 10 },
       opens: ["toCheck", "putBack"],
     },
-    // The same, on Today: only for those who look at reports, and only when something waits.
+    chats: {
+      label: "Chats",
+      block: "community-chats",
+      export: "GroupChats",
+      width: "wide",
+      place: { key: "community", order: 20 },
+      opens: ["staffChats", "staffChatOpen", "staffSay"],
+    },
+    people: {
+      label: "People in it",
+      block: "community-people",
+      export: "GroupPeople",
+      width: "standard",
+      record: { object: GROUP, as: "groupId", tab: "overview" },
+      opens: ["groupPeople", "findPeople", "addPerson", "takeOut"],
+    },
+    // The same as To check, on Today: only for those who look at reports, and only when something waits.
     today: {
       label: "To check in Community",
       block: "community-check",

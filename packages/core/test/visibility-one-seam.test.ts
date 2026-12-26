@@ -315,6 +315,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "follow-ups/index.ts": [2, WHY.texts],
   "operations/follow-up.ts": [1, WHY.texts],
   "inbox/index.ts": [2, WHY.inbox],
+  // Stage 159 (ADRs 2193 and 2194): a private chat's own messages, read by its two people alone.
+  "chat/private.ts": [7, WHY.inbox],
+  "operations/chat.ts": [5, WHY.inbox],
   // Stage 36 step 2 (ADR 0741): the host matches an inbound email's sender to the one Person who
   // holds the address, and finds the conversation a reply names. It answers no reader.
   "inbox/email-in.ts": [4, WHY.inbox],

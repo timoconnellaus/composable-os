@@ -16,6 +16,7 @@ import {
   LIKE,
   MAX_WORDS,
   MEMBER,
+  MESSAGE,
   type Page,
   POST,
   PROFILE,
@@ -29,8 +30,12 @@ export const atOf = (record: HostRecord) =>
 export const codeOf = (error: unknown) => (error instanceof OpsCallError ? error.code : null);
 
 export const id = z.string().min(1).max(64);
-export const kind = z.enum(["post", "comment"]);
-export const objectOf = (of: z.infer<typeof kind>) => (of === "post" ? POST : COMMENT);
+/** What can be reported, checked and asked about: a post, a comment, a message in a chat. */
+export const kind = z.enum(["post", "comment", "message"]);
+const OBJECT = { post: POST, comment: COMMENT, message: MESSAGE } as const;
+export const objectOf = (of: z.infer<typeof kind>) => OBJECT[of];
+/** What its author deletes whole. A message is taken back with `unsend`, which leaves its place. */
+const posted = z.enum(["post", "comment"]);
 const words = z.string().trim().min(1).max(MAX_WORDS);
 const customer = ["customer"] as const;
 
@@ -39,11 +44,13 @@ export interface Standing {
   refusal: "age" | "no_plan" | null;
   pausedUntil: string | null;
   everyone: boolean;
+  /** Chats are on, and they may be in one. */
+  chats: boolean;
   replies: Record<string, boolean>;
   settings: Record<string, unknown>;
 }
 
-const standingOf = (ctx: ExtensionContext) =>
+export const standingOf = (ctx: ExtensionContext) =>
   ctx.ops.call<Standing>("circle.standing", { object: POST });
 
 const mine = (ctx: ExtensionContext, object: string, input: Record<string, unknown> = {}) =>
@@ -52,7 +59,7 @@ const mine = (ctx: ExtensionContext, object: string, input: Record<string, unkno
 const is = (field: string, value: unknown) => ({ field, op: "eq", value });
 
 /** The caller's own settings record (the house rules they read, a pause), or none yet. */
-async function profileOf(ctx: ExtensionContext): Promise<HostRecord | null> {
+export async function profileOf(ctx: ExtensionContext): Promise<HostRecord | null> {
   return (await mine(ctx, PROFILE, { limit: 1 })).items[0] ?? null;
 }
 
@@ -60,17 +67,23 @@ async function profileOf(ctx: ExtensionContext): Promise<HostRecord | null> {
  * Refuses a blocked word, and a first post before the house rules were shown. Someone who may not
  * post at all is refused by the host with its own reason: the rules are no use to them.
  */
-async function mayWrite(ctx: ExtensionContext, said: string): Promise<void> {
+export async function mayWrite(
+  ctx: ExtensionContext,
+  said: string,
+  change = "Change this before you post it",
+): Promise<Standing> {
   const [standing, profile] = await Promise.all([standingOf(ctx), profileOf(ctx)]);
   const { settings } = standing;
-  if (standing.refusal || !standing.on || standing.pausedUntil) return;
+  // Whoever takes no part anywhere is refused by the host, for its own reason.
+  if ((!standing.chats && (standing.refusal || !standing.on)) || standing.pausedUntil)
+    return standing;
   const found = blockedWord(
     said,
     [...STARTER_WORDS, ...listOf(text(settings.blockedWords))],
     listOf(text(settings.allowedWords)),
   );
   if (found) {
-    throw new OpsCallError("invalid_input", "Change this before you post it", {
+    throw new OpsCallError("invalid_input", change, {
       rule: "blocked_word",
       word: found,
     });
@@ -78,6 +91,7 @@ async function mayWrite(ctx: ExtensionContext, said: string): Promise<void> {
   if (text(settings.houseRules) && !profile?.values.rulesSeenAt) {
     throw new OpsCallError("invalid_input", "Read the house rules first", { rule: "house_rules" });
   }
+  return standing;
 }
 
 const count = z.object({ count: z.number(), mine: z.boolean() });
@@ -372,7 +386,7 @@ export const takeBack = defineTool({
   description:
     "Deletes one of the signed-in {term:customer}'s own posts or comments. Another person's is " +
     "not found.",
-  input: z.object({ kind, id }),
+  input: z.object({ kind: posted, id }),
   output: z.object({ deleted: z.boolean() }),
   risk: "write",
   audiences: customer,
@@ -384,18 +398,26 @@ export const takeBack = defineTool({
 
 export const report = defineTool({
   description:
-    "Reports a post or a comment to the {term:business} for the signed-in {term:customer}. It is " +
+    "Reports a post, a comment or a message in a chat to the {term:business} for the signed-in {term:customer}. It is " +
     "hidden for them at once, and for everyone after the number of reports the {term:business} " +
     "set. Whoever wrote it is never told who reported it.",
   input: z.object({ kind, id, reason: z.enum(REASON_VALUES) }),
   output: z.object({ reportId: z.string() }),
   risk: "write",
   audiences: customer,
-  customerFields: { [REPORT]: ["post", "comment", "reason"] },
+  customerFields: { [REPORT]: ["post", "comment", "message", "said", "reason"] },
   async handler(input, ctx) {
+    // A message can be taken back by whoever wrote it: what it said is kept with the report.
+    const said =
+      input.kind === "message"
+        ? text(
+            (await ctx.ops.call<HostRecord>("my.get", { object: MESSAGE, id: input.id })).values
+              .words,
+          )
+        : null;
     const made = await ctx.ops.call<HostRecord>("my.create", {
       object: REPORT,
-      values: { [input.kind]: input.id, reason: input.reason },
+      values: { [input.kind]: input.id, reason: input.reason, ...(said ? { said } : {}) },
     });
     return { reportId: made.id };
   },
@@ -403,14 +425,14 @@ export const report = defineTool({
 
 export const block = defineTool({
   description:
-    "Blocks whoever wrote a post or a comment, for the signed-in {term:customer}: neither sees " +
-    "the other's posts and comments. Name the post or comment, or the caller's own report of it. " +
+    "Blocks whoever wrote a post, a comment or a message, for the signed-in {term:customer}: neither sees " +
+    "the other's posts, comments and messages. Name one of them, or the caller's own report of it. " +
     "The {term:business}'s own posts can't be blocked. The other person is not told.",
-  input: z.object({ of: z.enum(["post", "comment", "report"]), id }),
+  input: z.object({ of: z.enum(["post", "comment", "message", "report"]), id }),
   output: z.object({ blocked: z.boolean() }),
   risk: "write",
   audiences: customer,
-  customerFields: { [BLOCK]: ["post", "comment", "report"] },
+  customerFields: { [BLOCK]: ["post", "comment", "message", "report"] },
   async handler(input, ctx) {
     try {
       await ctx.ops.call("my.create", { object: BLOCK, values: { [input.of]: input.id } });
@@ -523,13 +545,17 @@ export const rulesRead = defineTool({
 
 export const askAgain = defineTool({
   description:
-    "Asks the {term:business} to look again at one of the signed-in {term:customer}'s own posts " +
-    "or comments that was removed. Asking twice changes nothing.",
+    "Asks the {term:business} to look again at one of the signed-in {term:customer}'s own posts, " +
+    "comments or messages that was removed. Asking twice changes nothing.",
   input: z.object({ kind, id }),
   output: z.object({ asked: z.boolean() }),
   risk: "write",
   audiences: customer,
-  customerFields: { [POST]: ["askedAgainAt"], [COMMENT]: ["askedAgainAt"] },
+  customerFields: {
+    [POST]: ["askedAgainAt"],
+    [COMMENT]: ["askedAgainAt"],
+    [MESSAGE]: ["askedAgainAt"],
+  },
   async handler(input, ctx) {
     const object = objectOf(input.kind);
     const record = await ctx.ops.call<HostRecord>("my.get", { object, id: input.id });

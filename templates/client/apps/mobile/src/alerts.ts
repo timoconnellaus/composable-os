@@ -182,12 +182,15 @@ export function openOf(response: unknown): AlertOpen | null {
 
 /**
  * The tab that shows a record an alert is about, and what opens it there. Add your own packs'
- * records. The calendar takes a class booking by its id alone and any other entry as `kind:id`.
+ * records. The calendar takes a class booking by its id alone and any other entry as `kind:id`;
+ * Home opens a group's chat and a private one over itself.
  */
 const TAB_OF: Readonly<Record<string, { tab: string; at: (id: string) => string }>> = {
   "bookings.booking": { tab: "calendar", at: (id) => id },
   "bookings.appointment": { tab: "calendar", at: (id) => `bookings.appointment:${id}` },
   "bookings.roombooking": { tab: "calendar", at: (id) => `bookings.roombooking:${id}` },
+  "community.group": { tab: "home", at: (id) => `group:${id}` },
+  conversation: { tab: "home", at: (id) => `chat:${id}` },
 };
 
 /** Where a pressed alert goes among the app's tabs; null for one with no screen here. */

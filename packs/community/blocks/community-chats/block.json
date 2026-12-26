@@ -1,0 +1,34 @@
+{
+  "name": "community-chats",
+  "pack": "community",
+  "skin": "web",
+  "operations": [
+    "x.community.staffChats",
+    "x.community.staffChatOpen",
+    "x.community.staffSay",
+    "x.community.toCheck",
+    "photo.open",
+    "chat.list",
+    "chat.get",
+    "chat.send",
+    "chat.markRead"
+  ],
+  "files": ["chats-screen.tsx", "chats-view.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-alert",
+    "ui-avatar",
+    "ui-badge",
+    "ui-button",
+    "ui-conversation",
+    "ui-empty-state",
+    "ui-field",
+    "ui-message-writer",
+    "ui-page-layout",
+    "ui-utils"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-community": "*",
+    "lucide-react": "1.67.0"
+  }
+}

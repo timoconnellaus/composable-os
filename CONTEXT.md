@@ -350,6 +350,14 @@ _Avoid_: notification (that is a notice to staff)
 A staff-only `note` Activity on a **Conversation**, never sent and never shown to the person; it may
 mention staff, who are told. Not on the person's timeline.
 
+**Private chat** (stage 159, ADRs 1070 and 2194)
+What one person and one staff account say to each other, open while that account looks after the
+person: a **Conversation** of the kind `direct`. Nobody else reads it, by any door. An admin may open
+one for a day, for a reason both people see. The person's chat with the business is another kind,
+`app`, which staff answer in the Inbox.
+_Avoid_: coach chat, direct message, **private conversation** (an inbox one only admins and whoever
+has it see)
+
 **Private conversation**
 A **Conversation** only admins and whoever has it see, with its messages and notes, in every read
 path; it leaves search, the `rec_*` views, embeddings and summaries for everyone. Anyone working the
@@ -1720,7 +1728,9 @@ _Avoid_: hook, trigger (a trigger starts an automation), plugin
 One extension's records that customers make for each other to read: posts, the comments and likes
 on them, and the groups, reports, blocks and pauses that decide who reads what. A person **takes
 part** in one when they hold a live plan or pass (where the business asks for it) and are not a
-child. Community is a circle.
+child. Community is a circle. A group in one may have a **group chat** (stage 159, ADR 2190): its
+messages have the readers of a post in that group. A child is never in a group: their parent is, for
+them (ADR 2191).
 _Avoid_: feed (the screen that lists one), forum, audience (who may call an operation)
 
 **Pack**

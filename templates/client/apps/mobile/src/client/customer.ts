@@ -61,6 +61,46 @@ export type Operations = {
     output: { object: string; id: string; status: ("available") | ("low") | ("sold_out"); available?: (number) | (null); places?: (number) | (null); held?: number; taken?: number; show?: ("exact") | ("low") | ("availability"); lowAt?: (number) | (null); pool?: ({ object: string; id: string; places: (number) | (null); held: number; taken: number; available: (number) | (null) }) | (null); waitlist?: { waiting: number; closesAt: (string) | (null) }; requests?: Record<string, (string) | (null)>; gives?: Record<string, { opensAt: (string) | (null); closesAt: (string) | (null) }> };
   };
   /**
+   * One of the caller's own chats with a page of its messages, newest first: for the person it belongs to, or for the member of staff a private one is with while they look after them. `openings` says when an admin opened it to read, and why. Anyone else's is not found.
+   */
+  "chat.get": {
+    kind: "query";
+    input: { chatId: string; cursor?: string };
+    output: { kind: ("business") | ("private"); name: string; personId: (string) | (null); canWrite: boolean; messages: ({ id: string; words: string; at: string; yours: boolean; name: string; key: (string) | (null) })[]; openings: { name: string; reason: string; at: string; until: string }[]; nextCursor: (string) | (null) };
+  };
+  /**
+   * The caller has read one of their own chats up to now. The other side is not told.
+   */
+  "chat.markRead": {
+    kind: "mutation";
+    input: { chatId: string };
+    output: { read: boolean };
+  };
+  /**
+   * For a signed-in customer: their chat with the business, and one with each member of staff who looks after them or did, each with its last message and how many are new. `chatId` is null before anything was said: chat.send makes it. `canWrite` is false where the business turned it off or that person no longer looks after them. A child has none, whoever asks.
+   */
+  "chat.mine": {
+    kind: "query";
+    input: Record<string, unknown>;
+    output: { refusal: ("age") | (null); business: ({ chatId: (string) | (null); name: string; canWrite: boolean; unread: number; last: ({ words: string; at: string; yours: boolean }) | (null) }) | (null); people: ({ chatId: (string) | (null); userId: string; name: string; canWrite: boolean; unread: number; last: ({ words: string; at: string; yours: boolean }) | (null) })[] };
+  };
+  /**
+   * Sends the business one message of a private chat the caller is in, with up to ten before it if they choose, and a note. Admins read those words and no more of the chat. The other person is not told.
+   */
+  "chat.report": {
+    kind: "mutation";
+    input: { chatId: string; messageId: string; include?: number; note?: string };
+    output: { reportId: string };
+  };
+  /**
+   * Says something in a private chat, or to the business. A customer names `to`: `business`, or the member of staff who looks after them. A member of staff names the person they look after. The first message makes the chat. Sent again with the same `key`, it is kept once. The other side is told that there is a message, never what it says.
+   */
+  "chat.send": {
+    kind: "mutation";
+    input: { to: ("business") | (string); key: string; words: string };
+    output: { id: string; chatId: string };
+  };
+  /**
    * The one-tap stop in an email: turns off the one kind of message, on the one channel, that the link's token names, for the one Person it names. It can only turn something off. The answer is the same whether the token was good or not.
    */
   "contact.stop": {
@@ -879,6 +919,11 @@ export const operations = {
   "allowance.list": { kind: "query", invalidates: [] },
   "capacity.entry": { kind: "query", invalidates: [] },
   "capacity.get": { kind: "query", invalidates: [] },
+  "chat.get": { kind: "query", invalidates: [] },
+  "chat.markRead": { kind: "mutation", invalidates: ["chat.get","chat.mine"] },
+  "chat.mine": { kind: "query", invalidates: [] },
+  "chat.report": { kind: "mutation", invalidates: ["chat.get","chat.mine"] },
+  "chat.send": { kind: "mutation", invalidates: ["chat.get","chat.mine"] },
   "contact.stop": { kind: "mutation", invalidates: [] },
   "content.get": { kind: "query", invalidates: [] },
   "content.list": { kind: "query", invalidates: [] },

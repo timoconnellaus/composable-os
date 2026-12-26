@@ -27,6 +27,7 @@ import {
   conversationWho,
   StatusBadge,
 } from "#/components/inbox/labels";
+import { ChatReports } from "#/components/inbox/private-chats";
 import { InboxTabs } from "#/components/inbox/tabs";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime, formatRelative } from "#/lib/format";
@@ -134,6 +135,7 @@ function InboxPage() {
         </>
       }
     >
+      <ChatReports />
       <ConversationList
         view={view}
         status={STATUS_FILTERS[status].status}

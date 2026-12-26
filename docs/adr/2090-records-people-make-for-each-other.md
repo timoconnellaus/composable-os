@@ -6,6 +6,11 @@ Status: accepted, 2026-12-25 (stage 149). Adds to
 [ADR 0447](0447-the-signed-in-scope.md) (what a customer reads beside their own
 records).
 
+Amended 2026-12-26 by ADRs [2190](2190-a-groups-people-chat.md) and
+[2191](2191-a-childs-place-in-a-chat-is-their-parents.md) (stage 159): a circle may have a `message`
+part, a group's chat, under the same rules as a post in that group. A group's member may be there for
+a child, and is never the child.
+
 ## Context
 
 Until now a customer read their own records, records shared with everyone signed in, and records

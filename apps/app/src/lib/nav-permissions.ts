@@ -19,6 +19,8 @@ export const NAV_PERMISSIONS = [
   "texts:read",
   "texts:send",
   "people:hold",
+  "chat:private",
+  "chat:open",
   "subscriptions:manage",
   "orders:discount",
   "orders:payments",

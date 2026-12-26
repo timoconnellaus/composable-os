@@ -12393,6 +12393,145 @@
       "theme": "light"
     },
     {
+      "folder": "gym/chats",
+      "name": "list",
+      "title": "Chats",
+      "view": "packs/community/blocks/community-native-chats/chats-screen.tsx#ChatsScreen",
+      "fixture": "apps/screens/previews/frames/chats.ts#list",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/chats",
+      "name": "run-club",
+      "title": "A group's chat",
+      "view": "packs/community/blocks/community-native-chats/chats-screen.tsx#ChatsScreen",
+      "fixture": "apps/screens/previews/frames/chats.ts#run",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/chats",
+      "name": "little-movers",
+      "title": "A children's class's chat",
+      "view": "packs/community/blocks/community-native-chats/chats-screen.tsx#ChatsScreen",
+      "fixture": "apps/screens/previews/frames/chats.ts#kids",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/chats",
+      "name": "the-gym",
+      "title": "Message the gym",
+      "view": "packs/community/blocks/community-native-chats/chats-screen.tsx#ChatsScreen",
+      "fixture": "apps/screens/previews/frames/chats.ts#gym",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/chats",
+      "name": "a-coach",
+      "title": "Message a coach",
+      "view": "packs/community/blocks/community-native-chats/chats-screen.tsx#ChatsScreen",
+      "fixture": "apps/screens/previews/frames/chats.ts#coach",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/chats",
+      "name": "staff-chats",
+      "title": "Chats, for staff",
+      "view": "packs/community/blocks/community-chats/chats-view.tsx#ChatsView",
+      "fixture": "apps/screens/previews/frames/chats.ts#staff",
+      "width": 1280,
+      "height": 720,
+      "brand": "Gym",
+      "shell": "kestrel-members-desk",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Posts", "Groups", "Chats", "Settings"],
+        "tab": "Chats"
+      }
+    },
+    {
+      "folder": "gym/chats",
+      "name": "staff-chats-phone",
+      "title": "Chats, for staff · phone",
+      "view": "packs/community/blocks/community-chats/chats-view.tsx#ChatsView",
+      "fixture": "apps/screens/previews/frames/chats.ts#staff",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "shell": "kestrel-members-phone",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Posts", "Groups", "Chats", "Settings"],
+        "tab": "Chats"
+      }
+    },
+    {
+      "folder": "gym/chats",
+      "name": "staff-chat",
+      "title": "A group's chat, for staff",
+      "view": "packs/community/blocks/community-chats/chats-view.tsx#ChatsView",
+      "fixture": "apps/screens/previews/frames/chats.ts#staffOpen",
+      "width": 1280,
+      "height": 720,
+      "brand": "Gym",
+      "shell": "kestrel-members-desk",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Posts", "Groups", "Chats", "Settings"],
+        "tab": "Chats"
+      }
+    },
+    {
+      "folder": "gym/chats",
+      "name": "staff-chat-phone",
+      "title": "A group's chat, for staff · phone",
+      "view": "packs/community/blocks/community-chats/chats-view.tsx#ChatsView",
+      "fixture": "apps/screens/previews/frames/chats.ts#staffOpen",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "shell": "kestrel-members-phone",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Posts", "Groups", "Chats", "Settings"],
+        "tab": "Chats"
+      }
+    },
+    {
+      "folder": "gym/chats",
+      "name": "in-a-group",
+      "title": "Who is in a group",
+      "view": "packs/community/blocks/community-people/group-people.tsx#GroupPeople",
+      "fixture": "apps/screens/previews/frames/chats.ts#people",
+      "width": 1280,
+      "height": 720,
+      "brand": "Gym"
+    },
+    {
+      "folder": "gym/chats",
+      "name": "in-a-group-phone",
+      "title": "Who is in a group · phone",
+      "view": "packs/community/blocks/community-people/group-people.tsx#GroupPeople",
+      "fixture": "apps/screens/previews/frames/chats.ts#people",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym"
+    },
+    {
       "folder": "gym/community",
       "name": "feed",
       "title": "The feed",
@@ -12503,7 +12642,7 @@
       "shell": "kestrel-members-desk",
       "at": {
         "slice": "Members",
-        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tabs": ["To check", "Posts", "Groups", "Chats", "Settings"],
         "tab": "To check"
       }
     },
@@ -12519,7 +12658,7 @@
       "shell": "kestrel-members-phone",
       "at": {
         "slice": "Members",
-        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tabs": ["To check", "Posts", "Groups", "Chats", "Settings"],
         "tab": "To check"
       }
     },
@@ -12535,7 +12674,7 @@
       "shell": "kestrel-members-desk",
       "at": {
         "slice": "Members",
-        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tabs": ["To check", "Posts", "Groups", "Chats", "Settings"],
         "tab": "To check"
       }
     },
@@ -12551,7 +12690,7 @@
       "shell": "kestrel-members-phone",
       "at": {
         "slice": "Members",
-        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tabs": ["To check", "Posts", "Groups", "Chats", "Settings"],
         "tab": "To check"
       }
     },
@@ -12567,7 +12706,7 @@
       "shell": "kestrel-members-desk",
       "at": {
         "slice": "Members",
-        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tabs": ["To check", "Posts", "Groups", "Chats", "Settings"],
         "tab": "To check"
       }
     },
@@ -12583,7 +12722,7 @@
       "shell": "kestrel-members-phone",
       "at": {
         "slice": "Members",
-        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tabs": ["To check", "Posts", "Groups", "Chats", "Settings"],
         "tab": "To check"
       }
     },
@@ -12599,7 +12738,7 @@
       "shell": "kestrel-members-desk",
       "at": {
         "slice": "Members",
-        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tabs": ["To check", "Posts", "Groups", "Chats", "Settings"],
         "tab": "Settings"
       }
     },
@@ -12615,7 +12754,7 @@
       "shell": "kestrel-members-phone",
       "at": {
         "slice": "Members",
-        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tabs": ["To check", "Posts", "Groups", "Chats", "Settings"],
         "tab": "Settings"
       }
     },
@@ -12631,7 +12770,7 @@
       "shell": "kestrel-members-desk",
       "at": {
         "slice": "Members",
-        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tabs": ["To check", "Posts", "Groups", "Chats", "Settings"],
         "tab": "Settings"
       }
     },
@@ -12647,7 +12786,7 @@
       "shell": "kestrel-members-phone",
       "at": {
         "slice": "Members",
-        "tabs": ["To check", "Posts", "Groups", "Settings"],
+        "tabs": ["To check", "Posts", "Groups", "Chats", "Settings"],
         "tab": "Settings"
       }
     }

@@ -462,7 +462,16 @@ describe("the coach role (ADR 0889)", () => {
     // The texts of the people it looks after, to read (stage 98, ADR 1320 as amended): reached
     // only by the two parts together (Bookings' basics and Programs' looks-after limit), so
     // neither part's list in roles.json holds it. Tested below; nothing else of texts is reached.
-    const BOTH_PARTS = new Set(["text.thread"]);
+    const BOTH_PARTS = new Set([
+      "text.thread",
+      // And its private chats with those people (stage 159, ADR 2194): each holds the same limit
+      // (packages/core/test/private-chats.test.ts).
+      "chat.get",
+      "chat.list",
+      "chat.markRead",
+      "chat.report",
+      "chat.send",
+    ]);
     const leaked: string[] = [];
     for (const op of all) {
       if (COACH_MAY.has(op.name) || BOOKINGS_PART.has(op.name) || BOTH_PARTS.has(op.name)) continue;

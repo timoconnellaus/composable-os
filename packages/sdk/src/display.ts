@@ -363,6 +363,8 @@ export type DayOptions = {
   zone?: string | null;
   /** The weekday before the date: `Tue 3 Dec 2026`, `Tuesday 3 December`. */
   weekday?: "short" | "long";
+  /** `false` for the weekday alone, a day in the last week: `Tuesday`. */
+  date?: false;
   /** `long` for the month's whole name: `3 December 2026`; `false` for none, a day in a week
    * already named (a week's day chooser: `Tue 8`). */
   month?: "short" | "long" | false;
@@ -390,6 +392,7 @@ export function formatDay(
   const at = new Date(`${calendar}T12:00:00Z`);
   if (Number.isNaN(at.getTime())) return "";
   const names = dayNames(at, options);
+  if (options.date === false) return names.weekday;
   return [
     options.weekday ? names.weekday : "",
     String(at.getUTCDate()),

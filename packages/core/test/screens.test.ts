@@ -17,6 +17,7 @@ import {
   invoke,
   invokeByName,
   loadPackRole,
+  PACK_ROLE_CHATS,
   PACK_ROLE_CORE_READS,
   PACK_ROLE_READS,
   PACK_ROLE_TEXTS,
@@ -603,6 +604,10 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
       // and is limited to those People (ADR 1320's amendment: the operation holds the limit).
       const texts =
         role.people === "basics" && role.looksAfter !== undefined ? PACK_ROLE_TEXTS : [];
+      // And its own private chats, for a role limited to the People it looks after (stage 159,
+      // ADR 2194): each operation holds the limit itself.
+      const chats =
+        role.people === "basics" && role.looksAfter !== undefined ? PACK_ROLE_CHATS : [];
       // And the record writes of a role that makes or changes records itself (ADR 1001).
       const writes = Object.keys(role.writes ?? {}).length ? PACK_ROLE_WRITES : [];
       expect(reached.sort()).toEqual(
@@ -615,6 +620,7 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
           ...todays,
           ...people,
           ...texts,
+          ...chats,
           ...writes,
         ].sort(),
       );
@@ -629,6 +635,7 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
           ...todays,
           ...people,
           ...texts,
+          ...chats,
           ...writes,
         ].sort(),
       );
