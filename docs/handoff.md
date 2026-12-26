@@ -42,9 +42,8 @@ release becomes Apache 2.0 after two years) with a CLA.
 
 ## Tracking
 
-- **Stages** are tracked by `pnpm stage:status` and each spec's Status section, not by issues or
-  the roadmap.
-- **GitHub issues** are for features left out for later and for follow-ups.
+- **Stages** are tracked by `pnpm stage:status` and each spec's Status section, not the roadmap.
+- **Every piece of work has a GitHub issue** (ADR 1950).
 
 ## How a build session is run
 
@@ -70,8 +69,8 @@ release becomes Apache 2.0 after two years) with a CLA.
 
 - **The CRM's scope is standard CRM features.** Tried-and-tested features mainstream CRMs ship; AI
   as a convenience on top; no invented metrics or scores.
-- **No Claude or Anthropic as a default AI provider.** Every model role defaults to Workers AI behind
-  AI Gateway (ADRs 0009, 0180, 0203).
+- **No Claude or Anthropic as a default AI provider.** Every model role defaults to Amazon Bedrock
+  (stage 71), except speech (`transcribe`, `speak`), which is AssemblyAI.
 - Typed judgements of meaning go through the Judge
   seam and Jev (ADR 0230, `docs/jev.md`): place Jev yourself by its placement rule.
 - **Cloudflare cost rules** (`docs/research/cloudflare-cost-audit.md`): `LOADER.get(stableId)` for code
@@ -104,4 +103,4 @@ proposals need a human approver at `/approvals` during the run.
 - `pnpm dev` serves http://localhost:5173; `pnpm db:seed` loads sample data.
 - Use your own port for any extra dev server. Never kill processes you didn't start.
 - Run only the Playwright specs for the area you changed (CONTRIBUTING.md, End-to-end tests); the
-  full suite runs in CI.
+  full suite runs every night (ADR 1170).

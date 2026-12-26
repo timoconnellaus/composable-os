@@ -74,10 +74,10 @@ screen pictures up to date in the same PR: [`apps/docs/README.md`](apps/docs/REA
 
 - pnpm + Turborepo; Biome. Run `pnpm lint`, `pnpm typecheck` and `pnpm test` before pushing. The
   linter holds the rules a machine can judge and says what to do instead. A new one goes there
-  (`scripts/check-rules.mjs`), not here, and is never switched off to get to green.
-- Tests run against real bindings over mocks: `packages/core` and `packages/db` in Node against a
-  real Postgres (stage 68), the rest in workerd (`@cloudflare/vitest-plugin`) until stage 68 moves
-  them.
+  (`scripts/check-rules.mjs`), not here, unless it is about money, safety, privacy or permission:
+  those are written here too. A check is never switched off to get to green.
+- Tests run against real bindings over mocks: core, db, the app and the runner in Node against a real
+  Postgres; some suites are still in workerd (CONTRIBUTING.md, Working on the code).
 - `Env` types come from `wrangler types`.
 - After screen work run what CI runs on the drawn screens and the shared parts:
   `node design/tools/screens-check.mjs <screen>` and `node design/tools/parts-a11y.mjs --check`

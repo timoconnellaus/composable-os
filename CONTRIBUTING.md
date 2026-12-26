@@ -42,10 +42,11 @@ no live screens until stages 71 to 74 bring them to Node: those say they are not
 - Tests run in Node against a real Postgres and the local S3 (stage 68, ADR 1311):
   `packages/core`, `packages/db`, the app and the runner. A test file's environment is
   `@composable-os/db/testing/env`, and their configs use `defineNodeTestConfig`
-  (`packages/config/vitest.ts`; the app's and the runner's `vitest.node.config.ts`). The files that
-  still need the Workers pool (they test what stages 69 to 74 and 97 replace) are each app's
-  `test/on-workers.ts`, each with its stage, and run on the Workers config until that stage moves
-  them; the gatekeepers' suites too. Prefer integration tests against real bindings over mocks.
+  (`packages/config/vitest.ts`; the app's and the runner's `vitest.node.config.ts`). Still on the
+  Workers pool: the app's files in `apps/app/test/on-workers.ts` (each with the stage that moves
+  it), the runner's products suite, the app's and the runner's two-client suites, one file of
+  `packages/db`, and the suites of `packages/auth`, `packages/client`, `packages/agent-a2ui`,
+  `packs/feedback` and `apps/marketing`. Prefer integration tests against real bindings over mocks.
 - A change to a shared pack is tried in two kinds of business, a gym and a trades business (ADR
   1910): `pnpm --filter @composable-os/runner test:products modules-`. A new general pack adds its
   journey in `products/src/testing/modules/`.
