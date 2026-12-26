@@ -36,7 +36,13 @@
   "overrides": [
     {
       "includes": ["packages/ui/src/components/option-card.tsx"],
-      "linter": { "rules": { "a11y": { "noLabelWithoutControl": "off" } } }
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noLabelWithoutControl": "off"
+          }
+        }
+      }
     },
     {
       "includes": [
@@ -132,7 +138,13 @@
         "blocks/test/address-field.dom.test.tsx",
         "blocks/test/return-focus.dom.test.tsx"
       ],
-      "linter": { "rules": { "correctness": { "noReactNativeRawText": "off" } } }
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noReactNativeRawText": "off"
+          }
+        }
+      }
     },
     {
       "includes": ["packages/agent-*/**"],
@@ -191,6 +203,152 @@
           "correctness": {
             "noUnusedImports": "off",
             "noUnusedVariables": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/ui/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "react-native",
+                      "react-native/**",
+                      "react-native-*",
+                      "react-native-*/**",
+                      "expo",
+                      "expo/**",
+                      "expo-*",
+                      "expo-*/**",
+                      "@expo/*"
+                    ],
+                    "message": "Web and native share logic, not screens (ADR 0401). Move what both need into the pack's client."
+                  },
+                  {
+                    "group": [
+                      "@tanstack/react-router",
+                      "@tanstack/react-router/**",
+                      "react-router",
+                      "react-router/**",
+                      "react-router-dom",
+                      "react-router-dom/**",
+                      "next/*"
+                    ],
+                    "message": "A shared part knows no router: take the link as a child or a prop (packages/ui/README.md)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/app/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "react-native",
+                      "react-native/**",
+                      "react-native-*",
+                      "react-native-*/**",
+                      "expo",
+                      "expo/**",
+                      "expo-*",
+                      "expo-*/**",
+                      "@expo/*"
+                    ],
+                    "message": "Web and native share logic, not screens (ADR 0401). Move what both need into the pack's client."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packs/*/client/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "react",
+                      "react/**",
+                      "react/*",
+                      "react-dom",
+                      "react-dom/**",
+                      "react-native",
+                      "react-native/**",
+                      "react-native-*",
+                      "react-native-*/**",
+                      "@tanstack/*",
+                      "@composable-os/ui",
+                      "@composable-os/ui/**",
+                      "radix-ui",
+                      "radix-ui/**",
+                      "@radix-ui/*",
+                      "lucide-react",
+                      "lucide-react-native",
+                      "expo",
+                      "expo/**",
+                      "expo-*",
+                      "expo-*/**",
+                      "@expo/*"
+                    ],
+                    "message": "A pack's client is logic for the web and the phone alike: no markup, no React and no query library (ADRs 0401, 0453). The app gives it its hooks."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/core/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["node:*", "node:*/**"],
+                    "message": "Core is bundled into the browser too, so it reads no Node module (ADR 0617). Do it in the host and pass the result in."
+                  },
+                  {
+                    "group": [
+                      "@composable-os/gatekeeper-*",
+                      "@composable-os/gatekeeper-*/**",
+                      "@composable-os/runner",
+                      "@composable-os/runner/**",
+                      "@composable-os/app",
+                      "@composable-os/app/**"
+                    ],
+                    "message": "Core never depends on a gatekeeper or a host: they depend on core. What both need is a package of its own (ADR 0628)."
+                  }
+                ]
+              }
+            }
           }
         }
       }
