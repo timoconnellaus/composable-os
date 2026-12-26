@@ -43,6 +43,8 @@ const STEP_WORDS: Partial<Record<DoorStep, string>> = {
 
 export interface GetInScreenProps {
   door: DoorHooks;
+  /** Which location's door, for a business with more than one; left out, the member's own. */
+  location?: string | null;
   /** Where the way back goes: the tab it was opened from. */
   back: string;
   onBack: () => void;
@@ -60,9 +62,10 @@ export interface GetInScreenProps {
 
 export function GetInScreen(props: GetInScreenProps) {
   const { door, back, onBack, agreements, birthDate, ownCode, steps } = props;
-  const asked = door.useGetIn();
+  const location = props.location ?? undefined;
+  const asked = door.useGetIn(location);
   const { data, refetch } = asked;
-  const shown = useDoorCode(door, data?.way === "code");
+  const shown = useDoorCode(door, data?.way === "code", location);
   // A document or a date of birth, over this screen.
   const [fixing, setFixing] = useState<"sign" | "birth_date" | null>(null);
   const again = useCallback(() => {
@@ -142,7 +145,7 @@ export function GetInScreen(props: GetInScreenProps) {
               )}
             </>
           )}
-          {props.hours ? <Rooms hours={props.hours} /> : null}
+          {props.hours ? <Rooms hours={props.hours} location={location} /> : null}
           {data.help ? <Help help={data.help} /> : null}
         </>
       )}
@@ -151,7 +154,7 @@ export function GetInScreen(props: GetInScreenProps) {
 }
 
 /** Asks for the code while `on`, and holds it no longer than the host allows. */
-function useDoorCode(door: DoorHooks, on: boolean) {
+function useDoorCode(door: DoorHooks, on: boolean, location: string | undefined) {
   const { mutateAsync } = door.useDoorCode();
   const call = useRef(mutateAsync);
   call.current = mutateAsync;
@@ -172,7 +175,7 @@ function useDoorCode(door: DoorHooks, on: boolean) {
     if (!on) return;
     const mine = ++asked.current;
     const from = Date.now();
-    call.current({}).then(
+    call.current(location ? { location } : {}).then(
       (said) => {
         if (mine !== asked.current) return;
         clearTimeout(goes.current);
@@ -189,7 +192,7 @@ function useDoorCode(door: DoorHooks, on: boolean) {
         if (mine === asked.current) setFailed(true);
       },
     );
-  }, [on]);
+  }, [on, location]);
   useEffect(() => {
     if (!on) return hide();
     ask();
@@ -280,8 +283,8 @@ function NotLoaded({ onAgain }: { onAgain: () => void }) {
 }
 
 /** The rooms that go by hours of their own, open or not. */
-function Rooms({ hours }: { hours: OpeningHoursHooks }) {
-  const { data } = hours.useOpeningNow();
+function Rooms({ hours, location }: { hours: OpeningHoursHooks; location: string | undefined }) {
+  const { data } = hours.useOpeningNow(location);
   const rooms = data?.things.filter((t) => t.as !== "business" && t.now !== null) ?? [];
   if (!data || !rooms.length) return null;
   return (

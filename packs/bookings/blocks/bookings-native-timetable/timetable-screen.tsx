@@ -288,6 +288,7 @@ type Who = { id: string; name: string } | null;
 
 export function TimetableScreen({
   title = t("gym.app.titleClasses"),
+  location = null,
   bookings,
   agreements,
   storage,
@@ -296,6 +297,8 @@ export function TimetableScreen({
 }: {
   /** The screen's title, which an opened class's way back names. */
   title?: string;
+  /** Only this location's classes (stage 168); null: every class. */
+  location?: string | null;
   bookings: Hooks;
   /** For what must be agreed to first, shown inline. Without it, the refusal is only named. */
   agreements?: TimetableAgreements;
@@ -311,7 +314,13 @@ export function TimetableScreen({
   const people = family.data?.people ?? [];
   const [personId, setPersonId] = useState<string | null>(null);
   const chosen = people.find((p) => p.personId === personId && !p.self);
-  const find = useClassFinder({ useState, useEffect, useRef }, bookings, storage, chosen?.personId);
+  const find = useClassFinder(
+    { useState, useEffect, useRef },
+    bookings,
+    storage,
+    chosen?.personId,
+    location,
+  );
   const { timetable } = find;
   const mine = bookings.useMyBookings(chosen ? { personId: chosen.personId } : {});
   const book = bookings.useBook();

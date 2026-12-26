@@ -12,6 +12,7 @@
 import { z } from "zod";
 import { CODE_NOT_VALID, workOutDeal } from "../discounts/deal.ts";
 import { offersOnSale } from "../discounts/on-sale.ts";
+import { requireQuotable } from "../locations/home-move.ts";
 import { defineOperation } from "../operation.ts";
 import { priceLines } from "../orders/orders.ts";
 import { loadOrderCurrency, noOrderCurrency } from "../orders/settings.ts";
@@ -135,6 +136,14 @@ export const discountOnSale = defineOperation({
     object: z.string().min(1).max(81).describe("What is sold, e.g. memberships.plan"),
     ids: z.array(z.string().min(1).max(64)).min(1).max(ON_SALE_MAX),
     personId: z.string().min(1).max(64).optional().describe("Who it is for (per_…)"),
+    location: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe(
+        "The home location to price them at; left out, the person's own, else the main one",
+      ),
   }),
   output: z.object({
     items: z.array(
@@ -162,7 +171,9 @@ export const discountOnSale = defineOperation({
       personId = (await ownOrDependant(ctx, input.personId)).personId;
     } else if (caller.kind === "public") personId = null;
     else if (personId) await requireSeen(ctx, personId);
-    return { items: await offersOnSale(ctx, input.object, input.ids, personId) };
+    await requireQuotable(ctx, input.location);
+    const { object, ids, location } = input;
+    return { items: await offersOnSale(ctx, object, ids, personId, location) };
   },
 });
 

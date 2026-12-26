@@ -6,6 +6,7 @@ import { formatDayTime } from "@composable-os/sdk/display";
 import { Badge } from "@composable-os/ui/components/badge";
 import { FieldError } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { usePickedLocations } from "#/components/locations/location-pick";
 import { useBusinessZone } from "#/components/people/hold-access";
 import { errorMessage, useOp } from "#/lib/query";
 import { HOW_WORDS, LetIn } from "./whos-in.tsx";
@@ -15,6 +16,8 @@ const LINES = 8;
 
 export function PersonGettingIn({ personId, name }: { personId: string; name: string }) {
   const zone = useBusinessZone();
+  // Judged at their own location; named once there is more than one.
+  const several = usePickedLocations().length > 0;
   const may = useOp("door.may", { personId });
   const visits = useOp("visit.list", { personId, hours: MONTH_HOURS, limit: LINES });
   const stopped = useOp("door.log", { personId, what: "stopped", limit: LINES });
@@ -28,14 +31,15 @@ export function PersonGettingIn({ personId, name }: { personId: string; name: st
   ]
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, LINES);
+  const now = several ? `now at ${may.data.location.name}` : "now";
   return (
     <div className="grid gap-3">
       <p className="text-sm">
         {may.data.comeIn ? (
-          `${name} can come in now.`
+          `${name} can come in ${now}.`
         ) : (
           <>
-            {name} can't come in now.{" "}
+            {name} can't come in {now}.{" "}
             {may.data.reason ? <Badge variant="warning">{may.data.reason.label}</Badge> : null}
           </>
         )}

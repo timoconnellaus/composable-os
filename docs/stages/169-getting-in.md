@@ -53,8 +53,8 @@ when nobody is on (18); the help lines; and when each plan gets in.
   not three.
 - **What one person may do at the door** (the drawing's screen 5): a hold can cover the door (stage
   146), and a plan has its hours. One person's own hours at the door are not built.
-- **More than one location:** the host keeps all of it for each location. Settings, the button and the
-  tablet use the main one until piece 28.
+- **More than one location:** settings, the button and Who's in now follow the location since stage
+  168. A tablet still stands at the main one.
 - **Sending a message** from "Message the {business}": the reason says so, with no button, until the app
   has messages.
 

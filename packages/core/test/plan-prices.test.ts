@@ -818,3 +818,159 @@ describe("changing to another price (criterion 7)", () => {
     expect(await told(`subscription.terms_changed:fake:${started.subscriptionId}`)).toBe(0);
   });
 });
+
+describe("joining at a location (stage 168, ADR 2282)", () => {
+  const MAIN = "loc_00000000000000000000000001";
+  let harbour: string;
+  let hidden: string;
+  let plan: string;
+  let usual: string;
+  let once: string;
+
+  beforeAll(async () => {
+    const place = async (values: Record<string, unknown>) =>
+      (await run<{ id: string }>("location.create", values, context(admin))).id;
+    harbour = await place({ name: unique("Harbour Road") });
+    hidden = await place({ name: unique("Not open yet"), public: false });
+    plan = await newPlan("Anywhere");
+    usual = await newPrice(plan, 60);
+    once = await newPrice(plan, 600, { unit: "once", count: 1, lengthUnit: "months", length: 12 });
+    await run(
+      "location.values.set",
+      { of: { object: PRICE, id: usual }, field: "amount", location: harbour, value: 40 },
+      context(admin),
+    );
+  });
+
+  const homeRow = async (buyer: Buyer) =>
+    (
+      await rawSql.first<{ location_id: string }>(
+        "SELECT location_id FROM core_person_location WHERE person_id = ?",
+        buyer.principal.personId,
+      )
+    )?.location_id ?? null;
+  const moveOf = (id: string) =>
+    rawSql.first<Record<string, unknown>>(
+      "SELECT amount, moves_at, then_amount FROM core_subscription WHERE id = ?",
+      id,
+    );
+  type Who = ReturnType<typeof as> | ReturnType<typeof staff>;
+  const order = (location: string, who: Who = as(ana), extra = {}) =>
+    run<{ id: string; total: number }>(
+      "order.start",
+      { lines: [{ object: PLAN, id: plan, quantity: 1, priceId: once }], location, ...extra },
+      who,
+    );
+  const subscribe = (location: string, who: Who = as(ana), extra = {}) =>
+    run<{ amount: number }>(
+      "subscription.start",
+      { plan: { object: PLAN, id: plan }, priceId: usual, returnUrl: RETURN, location, ...extra },
+      who,
+    );
+  const refusedHome = { details: { rule: "home_location", home: MAIN } };
+
+  it("somebody new joins at a location, at its price, and it is their home from then", async () => {
+    expect((await subscribe(harbour)).amount).toBe(4000);
+    expect(await homeRow(ana)).toBe(harbour);
+    // From then it is moved as anybody moves it.
+    expect(await refusal(subscribe(MAIN))).toMatchObject({
+      details: { rule: "home_location", home: harbour },
+    });
+  });
+
+  it("a member from before the second location keeps the main one, and their price", async () => {
+    const { started } = await join(ana, plan, usual);
+    await run("location.settings.set", { membersCanMove: false }, context(admin));
+    try {
+      expect(await refusal(order(harbour))).toMatchObject(refusedHome);
+      expect(await refusal(subscribe(harbour))).toMatchObject(refusedHome);
+      // Staff and an AI are told the same: `person.location.set` moves it, and an AI's waits there.
+      const { email } = ana;
+      expect(await refusal(order(harbour, staff(), { email }))).toMatchObject(refusedHome);
+      for (const actor of ["assistant", "mcp"] as const) {
+        const ai = context(admin, { integrations: runtime, events, clock, actor });
+        expect(await refusal(order(harbour, ai, { email }))).toMatchObject(refusedHome);
+        expect(await homeRow(ana)).toBeNull();
+      }
+      // Naming the home they have is no change, and nothing is written for it.
+      await order(MAIN);
+    } finally {
+      await run("location.settings.set", { membersCanMove: true }, context(admin));
+    }
+    expect(await homeRow(ana)).toBeNull();
+    expect(await moveOf(started.subscriptionId)).toMatchObject({
+      amount: 6000,
+      moves_at: null,
+      then_amount: null,
+    });
+  });
+
+  it("a child's location is their parent's to say", async () => {
+    const child = await createBuyer(admin, unique("leo"));
+    await run(
+      "person.birthDate.set",
+      { personId: child.principal.personId, birthDate: "2018-03-01" },
+      context(admin),
+    );
+    expect(await refusal(order(harbour, as(child)))).toMatchObject(refusedHome);
+    expect(await homeRow(child)).toBeNull();
+    // The front desk says it for them, while they have nothing here.
+    await order(harbour, staff(), { email: child.email });
+    expect(await homeRow(child)).toBe(harbour);
+  });
+
+  it("a location the public is not shown is not there for a customer or a visitor", async () => {
+    const none = { code: "invalid_input", message: "There is no such location" };
+    const typed = { email: ana.email };
+    expect(await refusal(order(hidden))).toMatchObject(none);
+    expect(await refusal(subscribe(hidden))).toMatchObject(none);
+    // Also for somebody known here, for whom nothing is written.
+    expect(await refusal(subscribe(hidden, visitor(), typed))).toMatchObject(none);
+    expect(
+      await refusal(subscribe(hidden, visitor(), { email: "new@guests.example" })),
+    ).toMatchObject(none);
+    const quoted = { plan: { object: PLAN, id: plan }, priceId: usual, location: hidden };
+    expect(await refusal(run("subscription.quote", quoted, visitor()))).toMatchObject(none);
+    expect(await homeRow(ana)).toBeNull();
+    // Staff can put someone there before it is shown, and it is their home like any other.
+    await order(hidden, staff(), typed);
+    expect(await homeRow(ana)).toBe(hidden);
+    await order(hidden);
+  });
+
+  it("only whoever pays is told what moving would cost", async () => {
+    const parent = await createBuyer(admin, unique("priya"));
+    const { subscriptionId } = await run<{ subscriptionId: string }>(
+      "subscription.start",
+      {
+        plan: { object: PLAN, id: plan },
+        priceId: usual,
+        returnUrl: RETURN,
+        email: parent.email,
+        holderPersonId: ana.principal.personId,
+      },
+      staff(),
+    );
+    await new Schedule(subscriptionId).paid();
+    const own = await join(parent, plan, usual);
+
+    const there = (who: Buyer) =>
+      run<{ canChange: boolean; prices: Record<string, unknown>[] }>(
+        "me.location.get",
+        { to: harbour },
+        as(who),
+      );
+    expect(await there(parent)).toMatchObject({
+      canChange: true,
+      prices: [{ subscriptionId: own.started.subscriptionId, was: 6000, amount: 4000 }],
+    });
+    expect(await there(ana)).toMatchObject({ canChange: false, prices: [] });
+    const refused = await refusal(run("me.location.set", { location: harbour }, as(ana)));
+    expect(refused).toMatchObject({ details: { rule: "home_paid_by_other" } });
+    expect(JSON.stringify(refused)).not.toContain("4000");
+
+    const agreed = [{ subscriptionId: own.started.subscriptionId, amount: 4000 }];
+    await run("me.location.set", { location: harbour, prices: agreed }, as(parent));
+    expect(await moveOf(own.started.subscriptionId)).toMatchObject({ then_amount: 4000 });
+  });
+});

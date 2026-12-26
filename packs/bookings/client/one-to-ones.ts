@@ -212,6 +212,8 @@ export function useOneToOneBooking(
   bookings: BookHooks,
   service: OneToOneService,
   onBooked: (made: OneToOneBooked, forName: string | null) => void,
+  /** Where it would be (stage 168); null while the business has one location. */
+  location: string | null = null,
   /** Who it is with to begin with: whose page it was opened from. They can pick someone else. */
   withStaffMember?: string,
 ) {
@@ -234,6 +236,7 @@ export function useOneToOneBooking(
   const asked = {
     serviceId: service.id,
     ...(length?.id ? { lengthId: length.id } : {}),
+    ...(location ? { location } : {}),
     ...(child ? { personId: child.personId } : {}),
   };
   // Everyone's times: who gives it is read from them, and one person's are picked out here, so

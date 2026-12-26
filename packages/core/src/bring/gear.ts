@@ -10,9 +10,10 @@ import {
   gearChoicesOf,
 } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
-import { cannotPay, holdersOf } from "../allowance/records.ts";
+import { cannotPay, holdersOf, placesFor } from "../allowance/records.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { recordAt } from "../locations/values.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadRecord } from "../operations/record-shape.ts";
 import { viewColumnOf } from "../records/columns.ts";
@@ -58,7 +59,10 @@ export interface BringSource {
   values: Values;
 }
 
-/** The records `bringOf.of` reaches from `values`, as the host reads them; one in Trash is none. */
+/**
+ * The records `bringOf.of` reaches from `values`, as the host reads them and as they are at that
+ * record's location; one in Trash is none.
+ */
 export async function bringSources(
   reader: Reader,
   object: ObjectDefinition,
@@ -71,7 +75,13 @@ export async function bringSources(
     const target = getObject(pathTarget(object, path) ?? "");
     if (!target?.bring || id === UNREADABLE || typeof id !== "string" || !id) continue;
     const found = await loadRecord(reader, target, id);
-    if (found) out.push({ object: target, id, values: found.values });
+    if (!found) continue;
+    const at = await paths.location();
+    out.push({
+      object: target,
+      id,
+      values: await recordAt(reader.db, target, id, found.values, at),
+    });
   }
   return out;
 }
@@ -86,12 +96,14 @@ async function plansHeld(
   planObject: string,
 ): Promise<Set<string>> {
   const out = new Set<string>();
-  for (const holder of await holdersOf(ctx, object, personId)) {
+  const holders = await holdersOf(ctx, object, personId);
+  const places = await placesFor(ctx, personId, holders);
+  for (const holder of holders) {
     const link = holder.object.fields.find((f) => f.options?.to === planObject && !f.options.many);
     const plan = link ? text(holder.values[link.name]) : null;
     if (!plan) continue;
     // Good on the day is enough: a plan that covers no more classes this week still lends a towel.
-    const why = cannotPay(holder, object, values, at);
+    const why = cannotPay(holder, object, values, at, places);
     if (why === null || why === "not_covered") out.add(plan);
   }
   return out;

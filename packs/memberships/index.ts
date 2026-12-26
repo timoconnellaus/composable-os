@@ -37,8 +37,10 @@ import {
   NEEDS,
   needsField,
   WHO_CAN_FIELDS,
+  WORKS_AT_FIELDS,
   whoFields,
   whoPlansField,
+  worksAtFields,
 } from "@composable-os/sdk";
 import { membershipsAutomations } from "./automations.ts";
 import { membershipsDashboards } from "./dashboards.ts";
@@ -60,6 +62,9 @@ const WHO_READS = [AGES.from, AGES.to, AGES.in, NEEDS.field];
 
 /** Who can have a plan, one of its prices or a pass (stage 170, ADR 2300). */
 const whoCanFields = () => ({ ...whoFields(), ...whoPlansField("memberships.plan") });
+
+/** Where a plan or a pass works, which anyone deciding on one reads (ADR 2281). */
+const WORKS_READS = [WORKS_AT_FIELDS.field, WORKS_AT_FIELDS.locations];
 
 /** Weekdays as the host's local time numbers them (ISO: 1 is Monday), for an off-peak limit. */
 const WEEKDAYS = [
@@ -255,6 +260,8 @@ const SPENDS_ON_CLASSES = {
   when: [
     // A booking is a class: paid for unless the holder pays for sessions only (empty: classes).
     { value: "classes", in: "covers" },
+    // Where the class is: the plan's locations (stage 168, ADR 2281).
+    { field: "location", worksAt: true as const },
     { field: "classType", in: "classTypes" },
     { field: "weekday", in: "weekdays" },
     { field: "minute", atLeast: "fromMinute" },
@@ -271,6 +278,7 @@ const SPENDS_ON_SESSIONS = {
   object: "bookings.appointment",
   when: [
     { value: "sessions", in: "covers", empty: "none" as const },
+    { field: "placeId", worksAt: true as const },
     { field: "serviceId", in: "services" },
     { field: "weekday", in: "weekdays" },
     { field: "minute", atLeast: "fromMinute" },
@@ -282,12 +290,15 @@ const SPENDS_ON = [SPENDS_ON_CLASSES, SPENDS_ON_SESSIONS];
 
 /**
  * A room its member books for themselves (`bookings.roombooking`, stage 158), when their plan
- * includes the room. Counted on its own, so a sauna never uses up a class, and against the plan as it
+ * includes the room and works where it is. Counted on its own, so a sauna never uses up a class, and against the plan as it
  * is now: a room added to a plan is every member's on it, new and old (ADR 2182).
  */
 const SPENDS_ON_ROOMS = {
   object: "bookings.roombooking",
-  when: [{ field: "roomId", in: "plan.rooms", empty: "none" as const }],
+  when: [
+    { field: "roomId", in: "plan.rooms", empty: "none" as const },
+    { field: "placeId", worksAt: true as const },
+  ],
   apart: { uses: "plan.roomUses", per: "week" as const },
 };
 
@@ -327,6 +338,12 @@ export default defineExtension({
       "allowance.list",
       // Which plans and passes are for someone's age: the member's, or their child's (ADR 2041).
       "person.agesFit",
+      // What a price or an age is at a location (stage 168).
+      "location.values.at",
+      // Where a plan works and what it costs there, for the plan editor (staff).
+      "location.shown",
+      "location.values.list",
+      "location.values.set",
       // Who else each is for, and the offers on it (stage 170, ADRs 2300 and 2302).
       "person.whoFits",
       "discount.onSale",
@@ -399,6 +416,7 @@ export default defineExtension({
           options: PER,
         },
         ...limits(false),
+        ...worksAtFields(),
         ...WINDOW,
         // Set beside the room, on Bookings' Rooms screen (roomPlansSave).
         rooms: {
@@ -492,6 +510,7 @@ export default defineExtension({
         },
         status: { type: "select", label: "Status", default: "draft", options: ON_SALE },
       },
+      worksAt: WORKS_AT_FIELDS,
       public: {
         read: [
           "title",
@@ -507,6 +526,7 @@ export default defineExtension({
           "weekdays",
           "fromMinute",
           "untilMinute",
+          ...WORKS_READS,
           ...WHO_READS,
           "rooms",
           "roomUses",
@@ -575,6 +595,8 @@ export default defineExtension({
               weekdays: "item.weekdays",
               fromMinute: "item.fromMinute",
               untilMinute: "item.untilMinute",
+              worksAt: "item.worksAt",
+              locations: "item.locations",
             },
             from: "from",
             until: "until",
@@ -613,7 +635,8 @@ export default defineExtension({
           description: "Written when the plan is saved: $64 every 2 weeks, 12 months.",
         },
         plan: { type: "relation", label: "Plan", to: "memberships.plan", required: true },
-        amount: { type: "currency", label: "Amount", required: true, min: 0 },
+        // A location may have its own (stage 168, ADR 2283): people pay their home location's.
+        amount: { type: "currency", label: "Amount", required: true, min: 0, byLocation: true },
         unit: {
           type: "select",
           label: "Paid by the",
@@ -714,7 +737,7 @@ export default defineExtension({
           to: "memberships.price",
           description: "Empty: with every price of the plan.",
         },
-        amount: { type: "currency", label: "Amount", required: true, min: 0 },
+        amount: { type: "currency", label: "Amount", required: true, min: 0, byLocation: true },
         position: { type: "number", label: "Order", min: 0, max: 1000, step: 1 },
       },
       indexes: [["plan"]],
@@ -749,6 +772,7 @@ export default defineExtension({
           options: PER,
         },
         ...limits(true),
+        ...worksAtFields({ readOnly: true }),
         from: { type: "datetime", label: "From", readOnly: true },
         until: {
           type: "datetime",
@@ -770,6 +794,7 @@ export default defineExtension({
           ],
         },
       },
+      worksAt: { ...WORKS_AT_FIELDS, follows: "plan" },
       states: { field: "status", initial: "active", moves: followMoves },
       // Holding one is having been here, and being on its plan (stage 170, ADR 2300).
       joined: { person: "person", live: RUNNING, until: "until", plan: "plan" },
@@ -788,6 +813,7 @@ export default defineExtension({
           "weekdays",
           "fromMinute",
           "untilMinute",
+          ...WORKS_READS,
           "from",
           "until",
           "status",
@@ -837,7 +863,7 @@ export default defineExtension({
         title: { type: "text", label: "Title", required: true },
         summary: { type: "text", label: "What it gives, in a line" },
         description: { type: "text", label: "Description" },
-        price: { type: "currency", label: "Price", required: true },
+        price: { type: "currency", label: "Price", required: true, byLocation: true },
         uses: {
           type: "number",
           label: "Classes",
@@ -855,6 +881,7 @@ export default defineExtension({
           description: "From the day it is bought. Empty: it does not expire.",
         },
         ...limits(false),
+        ...worksAtFields(),
         ...WINDOW,
         ...ageFields(),
         ...whoCanFields(),
@@ -875,6 +902,7 @@ export default defineExtension({
         },
         status: { type: "select", label: "Status", default: "draft", options: ON_SALE },
       },
+      worksAt: WORKS_AT_FIELDS,
       public: {
         read: [
           "title",
@@ -888,6 +916,7 @@ export default defineExtension({
           "weekdays",
           "fromMinute",
           "untilMinute",
+          ...WORKS_READS,
           ...WHO_READS,
           "onePerPerson",
           "opensDays",
@@ -912,6 +941,8 @@ export default defineExtension({
             weekdays: "item.weekdays",
             fromMinute: "item.fromMinute",
             untilMinute: "item.untilMinute",
+            worksAt: "item.worksAt",
+            locations: "item.locations",
           },
           void: "void",
           valid: { from: "from", until: "until", days: "item.validDays" },
@@ -944,6 +975,7 @@ export default defineExtension({
         order: { type: "text", label: "Order", format: "order", readOnly: true },
         uses: { type: "number", label: "Classes", readOnly: true },
         ...limits(true),
+        ...worksAtFields({ readOnly: true }),
         from: { type: "datetime", label: "From", readOnly: true },
         until: { type: "datetime", label: "Expires", readOnly: true },
         source: {
@@ -968,6 +1000,7 @@ export default defineExtension({
           ],
         },
       },
+      worksAt: { ...WORKS_AT_FIELDS, follows: "passtype" },
       states: {
         field: "status",
         initial: "active",
@@ -999,6 +1032,7 @@ export default defineExtension({
           "weekdays",
           "fromMinute",
           "untilMinute",
+          ...WORKS_READS,
           "from",
           "until",
           "source",

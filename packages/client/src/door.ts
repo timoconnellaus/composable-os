@@ -79,7 +79,7 @@ export function createDoorHooks<C extends ClientHolding>(
   client: C,
 ) {
   return packHooks(client, DOOR_HOOKS_CALL, (api: PackClient<DoorOperations>) => ({
-    /** Whether you may come in now, and if not the first reason. */
+    /** Whether you may come in now, at a location or at your own, and if not the first reason. */
     useGetIn: (location?: string) =>
       react.useQuery({
         ...api.query("me.getIn", location ? { location } : {}),

@@ -11,6 +11,8 @@ import {
   type Candidate,
   cannotPay,
   holdersOf,
+  type Places,
+  placesFor,
   readSpender,
   spenderOf,
   type Values,
@@ -22,10 +24,16 @@ interface Holding {
   readonly windows: Readonly<Record<string, number | null>>;
 }
 
+/** What a Person holds, and the locations it is judged by (ADR 2281). */
+interface Holdings {
+  readonly held: readonly Holding[];
+  readonly places: Places;
+}
+
 /** What one call has read already, shared between its readers: a page of classes reads once. */
 export interface HeldCache {
   /** A Person's holders, by the object they pay for and the Person. */
-  readonly holders: Map<string, Promise<Holding[]>>;
+  readonly holders: Map<string, Promise<Holdings>>;
   /** What the host fills on a record, by the record as the write leaves it. */
   readonly spenders: WeakMap<object, ReturnType<typeof readSpender>>;
   /** Records it reads through a relation, by id, when the caller has them (a page of classes). */
@@ -42,13 +50,14 @@ function asNumber(value: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-async function load(ctx: Reader, object: ObjectDefinition, person: string): Promise<Holding[]> {
+async function load(ctx: Reader, object: ObjectDefinition, person: string): Promise<Holdings> {
   const out: Holding[] = [];
   // Only one that could be live now or later: an ended or trashed one gives nothing.
   const live = (await holdersOf(ctx, object, person)).filter(
     (c) => c.terms.live && !c.terms.trashed,
   );
-  if (!live.length) return out;
+  const places = await placesFor(ctx, person, live);
+  if (!live.length) return { held: out, places };
   // Nor does a pass with none of its uses left: it never pays for anything again.
   const finished = await ctx.db
     .selectFrom("core_allowance_period")
@@ -71,7 +80,7 @@ async function load(ctx: Reader, object: ObjectDefinition, person: string): Prom
     }
     out.push({ candidate, windows });
   }
-  return out;
+  return { held: out, places };
 }
 
 /**
@@ -92,7 +101,7 @@ export async function heldTerms(
   const key = `${object.name}:${person}`;
   const holders = cache.holders.get(key) ?? load(ctx, object, person);
   cache.holders.set(key, holders);
-  const held = await holders;
+  const { held, places } = await holders;
   if (!held.length) return [];
   const read =
     cache.spenders.get(after) ??
@@ -103,6 +112,6 @@ export async function heldTerms(
   cache.spenders.set(after, read);
   const { values, at } = await read;
   return held
-    .filter((h) => cannotPay(h.candidate, object, { ...after, ...values }, at) === null)
+    .filter((h) => cannotPay(h.candidate, object, { ...after, ...values }, at, places) === null)
     .map((h) => h.windows[term] ?? null);
 }

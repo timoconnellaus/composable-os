@@ -48,6 +48,14 @@ one answer, and the person must be told what to do about it.
   that opens the door still does, and staff may let them past.
 - A business with no door settings goes on as it did: staff let people in.
 
+## Note (2026-12-25): with more than one location (stage 168)
+
+- A plan or pass that does not work at a location (ADR 2281) never opens its door: the answer is
+  "not here", as for one set to never.
+- A booking opens the door of the location it is at, and no other, and a check-in ticks only that.
+- With no location named, `door.may`, `me.getIn` and `me.getIn.code` answer for the person's home. The
+  app asks about the location picked on Home or Book. Settings and Who's in now pick one at the top.
+
 ## Amended 2026-12-25 (stage 157, ADR 2173)
 
 A location may ask for a level or a skill before somebody gets in: an induction. It is the reason `needs`,

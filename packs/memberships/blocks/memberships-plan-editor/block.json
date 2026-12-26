@@ -24,6 +24,7 @@
   "dependsOn": [
     "ui-button",
     "ui-card",
+    "ui-different-at",
     "ui-empty-state",
     "ui-field",
     "ui-input",

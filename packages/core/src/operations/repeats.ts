@@ -25,6 +25,7 @@ import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { GateFloor } from "../gate.ts";
 import { invoke } from "../invoke.ts";
+import { locationOfRecord } from "../locations/index.ts";
 import { enforceNeedsEntry } from "../needs/enforce.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { bookedPerson } from "../person-stops/enforce.ts";
@@ -104,11 +105,18 @@ const outcome = (
   [t.def.last.at]: now,
 });
 
-async function startOf(ctx: HandlerContext, t: RepeatTarget, on: string): Promise<string> {
+/** Where a repeat is, as its own field keeps it; nothing for one that is at no location. */
+const whereOf = (t: RepeatTarget, at: string | null): Record<string, unknown> => {
+  const located = t.object.located;
+  return located && !located.via && at ? { [located.field]: at } : {};
+};
+
+/** A class, and when it starts. */
+async function classOf(ctx: HandlerContext, t: RepeatTarget, on: string) {
   const stored = await loadRecord(ctx, t.claimed, on);
   const at = Date.parse(String(stored?.values[t.def.on.starts] ?? ""));
-  if (Number.isNaN(at)) throw new NotFoundError(t.claimed.name, on);
-  return new Date(at).toISOString();
+  if (!stored || Number.isNaN(at)) throw new NotFoundError(t.claimed.name, on);
+  return { values: stored.values, startsAt: new Date(at).toISOString() };
 }
 
 export const repeatTake = defineOperation({
@@ -134,7 +142,8 @@ export const repeatTake = defineOperation({
     assertSystem(ctx, "repeat.take");
     const t = requireRepeats(input.object);
     const repeat = await liveRepeat(ctx, t, input.id);
-    const startsAt = await startOf(ctx, t, input.on);
+    const claimed = await classOf(ctx, t, input.on);
+    const { startsAt } = claimed;
     const state = input.wait
       ? t.makes.claims?.waitlist?.state
       : (t.makes.states?.initial as string | undefined);
@@ -184,13 +193,17 @@ export const repeatTake = defineOperation({
       ctx,
       t.object,
       input.id,
-      outcome(
-        t,
-        repeat,
-        { id: input.on, through: startsAt },
-        input.wait ? "waiting" : null,
-        ctx.now,
-      ),
+      {
+        ...outcome(
+          t,
+          repeat,
+          { id: input.on, through: startsAt },
+          input.wait ? "waiting" : null,
+          ctx.now,
+        ),
+        // Its weekly class went to another location, and it with it.
+        ...whereOf(t, await locationOfRecord(ctx, t.claimed, claimed.values)),
+      },
       { by: "host", while: t.def.state },
     );
     return { id, state };
@@ -222,7 +235,7 @@ export const repeatSettle = defineOperation({
     assertSystem(ctx, "repeat.settle");
     const t = requireRepeats(input.object);
     const repeat = await liveRepeat(ctx, t, input.id);
-    const startsAt = await startOf(ctx, t, input.on);
+    const { startsAt } = await classOf(ctx, t, input.on);
     await updateRecord(
       ctx,
       t.object,
@@ -251,7 +264,13 @@ export const repeatAsk = defineOperation({
   input: z.object({
     object: objectName,
     id: recordId,
-    suggests: z.object({ weekday: z.number().int(), minute: z.number().int() }).nullable(),
+    suggests: z
+      .object({
+        weekday: z.number().int(),
+        minute: z.number().int(),
+        location: recordId.nullable().default(null).describe("Where the class is now"),
+      })
+      .nullable(),
   }),
   output: z.object({ id: z.string() }),
   permission: "records:write",
@@ -271,6 +290,7 @@ export const repeatAsk = defineOperation({
         [t.object.states?.field as string]: t.def.asks,
         [t.def.suggests.weekday]: input.suggests?.weekday ?? null,
         [t.def.suggests.minute]: input.suggests?.minute ?? null,
+        ...whereOf(t, input.suggests?.location ?? null),
       },
       { by: "host", from: t.def.state },
     );

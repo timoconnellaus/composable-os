@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { twoLocations } from "../../../apps/screens/previews/data/locations.ts";
 import {
   booking,
   check,
@@ -97,6 +98,26 @@ const phone = (answers: Answers<BookingsOperations> = {}) => {
 const web = (answers: Answers<BookingsOperations> = {}) => {
   const bookings = oneToOneHooks(answers);
   return draw(<OneToOnes bookings={bookings} />);
+};
+
+/** A business with two locations, and an hour that costs $80 at the second. */
+const TWO_LOCATIONS = {
+  "location.list": {
+    items: [
+      { id: "loc_main", name: "Kestrel Lane", state: "open", main: true },
+      { id: "loc_harbour", name: "Harbour Road", state: "open", main: false },
+    ],
+  } as never,
+  "location.values.list": {
+    items: [
+      {
+        of: { object: "bookings.servicelength", id: "len_60" },
+        field: "price",
+        location: "loc_harbour",
+        value: 80,
+      },
+    ],
+  } as never,
 };
 
 // One already booked: opened from the calendar on the phone, from the list on the website.
@@ -399,6 +420,54 @@ describe.each([
   });
 });
 
+it.each([
+  [
+    "on the phone",
+    (answers: Answers<BookingsOperations>) =>
+      draw(
+        <OneToOnesScreen
+          bookings={oneToOneHooks(answers)}
+          context={{ from: "Book", location: "loc_2" }}
+        />,
+      ),
+  ],
+  ["on the website", web],
+])(
+  "with two locations %s, everything is asked of the one it is at, which is named",
+  async (_where, open) => {
+    const asked: Record<string, string | undefined> = {};
+    const sent: In<"x.bookings.bookOneToOne">[] = [];
+    await open({
+      "location.shown": { ...twoLocations, home: "loc_2" },
+      "x.bookings.oneToOnes": (input) => {
+        asked.offered = input.location;
+        return offered;
+      },
+      "x.bookings.oneToOneTimes": (input) => {
+        asked.times = input.location;
+        return freeTimes(input);
+      },
+      "x.bookings.oneToOneCheck": (input) => {
+        asked.check = input.location;
+        return { ...check(input), location: { id: "loc_2", name: "Harbour Road" } } as never;
+      },
+      "x.bookings.bookOneToOne": (input) => {
+        sent.push(input);
+        return booking(input);
+      },
+    });
+    await press("Personal training30");
+    await press("60 min");
+    await press("Tess Walker");
+    await press("See times");
+    await press("6:30");
+    says("Harbour Road");
+    await press("Book");
+    expect(asked).toEqual({ offered: "loc_2", times: "loc_2", check: "loc_2" });
+    expect(sent).toMatchObject([{ location: "loc_2" }]);
+  },
+);
+
 it("a date of birth given on the phone goes on to book, then to move", async () => {
   const given: unknown[] = [];
   const booked: unknown[] = [];
@@ -650,6 +719,38 @@ describe("setting one up", () => {
     await press("Save");
     says("Write each length in minutes, from 5 to 480, in steps of 5.");
     expect(saves).toEqual([]);
+  });
+
+  it("a price of its own at one location is saved with the rest, and Undo takes it back", async () => {
+    const sets: In<"location.values.set">[] = [];
+    await setUp({
+      ...TWO_LOCATIONS,
+      "x.bookings.oneToOneSave": {
+        result: "saved",
+        serviceId: "svc_pt",
+        online: true,
+        lengthIds: [null, "len_60"],
+      },
+      "location.values.set": (input) => {
+        sets.push(input);
+        return {} as never;
+      },
+    });
+    await press("Personal training");
+    says("At Harbour Road");
+    await type("Price, length 2 at Harbour Road", "75");
+    expect(sets).toEqual([]);
+    await press("Save");
+    const of = { object: "bookings.servicelength", id: "len_60" };
+    expect(sets).toEqual([{ of, field: "price", location: "loc_harbour", value: 75 }]);
+    await press("Undo");
+    expect(sets[1]).toEqual({ of, field: "price", location: "loc_harbour", value: 80 });
+  });
+
+  it("with one location says nothing of locations", async () => {
+    await setUp();
+    await press("Personal training");
+    saysNo("every location");
   });
 
   it("with none yet, says what one is and adds the first", async () => {

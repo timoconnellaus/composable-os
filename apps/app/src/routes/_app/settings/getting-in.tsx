@@ -26,6 +26,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout, SaveBar } from "#/components/layout/page-layout";
+import { LocationPick, locationSearch } from "#/components/locations/location-pick";
 import {
   ChoiceRow,
   type HoursRow,
@@ -40,6 +41,7 @@ import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/getting-in")({
   staticData: { pageWidth: "narrow" },
+  validateSearch: locationSearch,
   component: GettingInPage,
 });
 
@@ -214,8 +216,10 @@ function NumberSentence({
 
 function GettingInPage() {
   const { isAdmin } = Route.useRouteContext();
-  const door = useOp("door.settings.get", {});
-  if (door.data) return <DoorEditor door={door.data} isAdmin={isAdmin} />;
+  const door = useOp("door.settings.get", Route.useSearch());
+  // Another location's page starts afresh, with nothing typed for the one before.
+  if (door.data)
+    return <DoorEditor key={door.data.location.id} door={door.data} isAdmin={isAdmin} />;
   return (
     <PageLayout title="Getting in" back={{ to: "/settings", label: "Settings" }}>
       {door.isError ? (
@@ -249,14 +253,16 @@ function DoorEditor({ door, isAdmin }: { door: Door; isAdmin: boolean }) {
   const problems = problemsOf(door, draft);
   const shown = checked ? problems : { code: null, plans: {} };
   const busy = save.isPending || setCode.isPending;
+  const location = door.location.id;
+  const navigate = Route.useNavigate();
 
   async function onSave() {
     setChecked(true);
     if (problems.code || Object.keys(problems.plans).length) return;
     try {
       // The code first: people are shown one only once there is one.
-      if (newCode) await setCode.mutateAsync({ code: newCode });
-      if (change) await save.mutateAsync(change);
+      if (newCode) await setCode.mutateAsync({ location, code: newCode });
+      if (change) await save.mutateAsync({ location, ...change });
       toast.success(newCode ? "Saved. The new code shows in the app now." : "Saved");
       setEdited(null);
       setChecked(false);
@@ -293,6 +299,12 @@ function DoorEditor({ door, isAdmin }: { door: Door; isAdmin: boolean }) {
       }
     >
       <div className="flex flex-col gap-4">
+        {/* One location's door at a time. Not while something typed here would be lost. */}
+        <LocationPick
+          value={location}
+          disabled={change !== null || newCode !== ""}
+          onChange={(id) => void navigate({ search: id ? { location: id } : {}, replace: true })}
+        />
         {isAdmin ? null : (
           <p className="text-sm text-muted-foreground">Only admins can change these.</p>
         )}
@@ -484,7 +496,7 @@ function DoorCode({
   async function show() {
     setFailed(null);
     try {
-      setSeen((await callOp("door.code.get", {})).code);
+      setSeen((await callOp("door.code.get", { location: door.location.id })).code);
     } catch (error) {
       setFailed(errorMessage(error));
     }

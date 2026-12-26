@@ -58,6 +58,8 @@ type Settings = Pick<
 
 export interface Draft extends Settings {
   roomId: string | null;
+  /** Where it is; null while the business has one location. */
+  location: string | null;
   name: string;
   about: string;
   photo: string | null;
@@ -96,8 +98,9 @@ export const newLength = (minutes: number): DraftLength => ({
 });
 
 /** A new one: nobody books it until someone turns that on. */
-export const blankDraft = (): Draft => ({
+export const blankDraft = (location: string | null = null): Draft => ({
   roomId: null,
+  location,
   name: "",
   about: "",
   photo: null,
@@ -127,6 +130,7 @@ export const draftOf = (
   plans: Draft["plans"],
 ): Draft => ({
   roomId: room.id,
+  location: room.location,
   name: room.name,
   about: room.about ?? "",
   photo: room.photo?.media ?? null,
@@ -224,6 +228,7 @@ export function problemsOf(draft: Draft): Problems {
 /** What the host is asked to save. Only for a draft `problemsOf` finds nothing in. */
 export const saveOf = (draft: Draft): RoomSave => ({
   ...(draft.roomId ? { roomId: draft.roomId } : {}),
+  location: draft.location,
   name: draft.name.trim(),
   about: draft.about.trim() || null,
   bookable: draft.bookable,

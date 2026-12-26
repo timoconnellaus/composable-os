@@ -597,7 +597,7 @@ Keep a payment that arrived after the order expired: the order becomes paid (par
 
 ## order.list
 
-A page of orders, newest first unless sorted otherwise, without their lines (order.get has them). Filter and sort on an order's fields: state, total, paid, balance, pay, personId, email, createdAt, balanceDueAt. Amounts are in the currency's minor unit. Pass nextCursor back as cursor for the next page. Read-only.
+A page of orders, newest first unless sorted otherwise, without their lines (order.get has them). Filter and sort on an order's fields: state, total, paid, balance, pay, personId, email, createdAt, balanceDueAt, location. Amounts are in the currency's minor unit. Pass nextCursor back as cursor for the next page. Read-only.
 
 |  |  |
 | --- | --- |
@@ -831,6 +831,7 @@ Price a basket without starting an order: the host's price of each line, the del
 | `delivery.address.region` | string |   | max length 100 | State, county or province |
 | `delivery.address.postcode` | string |   | max length 20 |   |
 | `delivery.address.country` | string | yes | pattern `^[A-Za-z]{2}$` |   |
+| `location` | string |   | min length 1, max length 64 | The home location to price it at; left out, the caller's own, else the main one |
 | `code` | string |   | min length 1, max length 64 | A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason. |
 | `forPersonId` | string |   | min length 1, max length 64 | Who holds what it gives, when not the buyer: a child linked to the signed-in parent buying it, or anyone staff name. The buyer pays |
 
@@ -1593,6 +1594,7 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 | `code` | string |   | min length 1, max length 64 | A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason. |
+| `location` | string |   | min length 1, max length 64 | The home location of a buyer who is new here: whose prices they pay. Kept as theirs. Refused (rule home_location) when it is not the home location they have, which is the main one for anybody who already holds something and never chose |
 | `delivery` | object |   |   | How the goods get to the buyer, when the order has goods (records sold as goods): one delivery option (posted, collected, or taken now in person) and, to post, the address. Required with goods, refused without. The host prices it (free over an amount when the option says so) and works out from it whether the order is online or in person; each goods line must be sold there. |
 | `delivery.object` | string | yes | min length 1, max length 80 | The delivery option's object |
 | `delivery.id` | string | yes | min length 1, max length 64 | The delivery option chosen |

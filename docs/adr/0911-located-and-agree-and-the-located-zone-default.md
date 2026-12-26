@@ -172,3 +172,9 @@ trashed classes, and an AI only asks; names as long as the contract allows insta
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
 the code as they are.
+
+## Note (2026-12-25, stage 168, ADR 2284): `copied`, and Bookings is located
+
+`located` takes `copied: true` on plain records that are part of how a location is set up: one made
+from another gets its own of each. Bookings' rooms, weekly classes, classes, one to ones and bookings
+are now located, and a class agrees with its room.

@@ -280,11 +280,16 @@ interface PlanShape {
 const number = (value: unknown): number | null =>
   value === null || value === undefined || value === "" ? null : Number(value);
 
-/** The plans, or passes, on sale that pay for a class of this kind at its time; none without Memberships. */
+/**
+ * The plans, or passes, on sale that pay for a class of this kind at its time and place; none
+ * without Memberships. `named` is what the host said pays for it for this person. Without it, one
+ * for people whose home is where the class is is left out: whose home that is, only the host knows.
+ */
 export async function plansFor(
   ctx: Ctx,
   klass: Record<string, unknown> | null,
   object: typeof PLAN | "memberships.passtype" = PLAN,
+  named?: ReadonlySet<string>,
 ): Promise<PlanShape[]> {
   let items: { id: string; values: Record<string, unknown> }[];
   try {
@@ -303,14 +308,21 @@ export async function plansFor(
   const zone = typeof klass?.timezone === "string" ? klass.timezone : null;
   const local = at ? localParts(at, zone) : null;
   const listed = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
+  const works = (id: string, v: Record<string, unknown>) =>
+    named
+      ? named.has(id)
+      : !v.worksAt || v.worksAt === "every"
+        ? true
+        : v.worksAt !== "home" && listed(v.locations).includes(String(klass?.location));
   return items
-    .filter(({ values: v }) => {
+    .filter(({ id, values: v }) => {
       const covers = listed(v.covers);
       const types = listed(v.classTypes);
       const weekdays = listed(v.weekdays);
       const from = number(v.fromMinute);
       const until = number(v.untilMinute);
       return (
+        works(id, v) &&
         (!covers.length || covers.includes("classes")) &&
         (!types.length || types.includes(String(type))) &&
         (!local ||
@@ -391,7 +403,10 @@ export async function usedUp(
     };
   }
   const said = `${your} plan covers ${uses} a ${per}. ${you} used ${uses === 1 ? "it" : "them"}.`;
-  const more = (await plansFor(ctx, await readClass(ctx, readsOf(ctx).get, classId)))
+  const named = Array.isArray(details.plans)
+    ? new Set(details.plans.map((plan) => String((plan as { id?: unknown }).id)))
+    : undefined;
+  const more = (await plansFor(ctx, await readClass(ctx, readsOf(ctx).get, classId), PLAN, named))
     .filter((p) => p.uses === null || (p.per === per && p.uses > uses))
     .sort((a, b) => (a.uses ?? Number.POSITIVE_INFINITY) - (b.uses ?? Number.POSITIVE_INFINITY));
   const next = more[0];

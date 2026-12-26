@@ -113,6 +113,7 @@ export const roomBookingFields = {
 /** What anyone reads of a room, before they book it. Its name and hours were public already. */
 export const ROOM_READ = [
   "name",
+  "location",
   "hours",
   "about",
   "photo",
@@ -299,6 +300,14 @@ export const roomObjects = {
         internal: true,
         description: "The room, copied by the host: what a plan's rooms are compared with.",
       },
+      placeId: {
+        type: "text",
+        label: "Location (for plans)",
+        readOnly: true,
+        internal: true,
+        description:
+          "Where the room is, copied by the host: what a plan's locations are compared with.",
+      },
       owes: {
         type: "boolean",
         label: "Not in a plan",
@@ -350,6 +359,8 @@ export const roomObjects = {
       ...gearChoiceFields(),
       ...anywayFields(),
     },
+    // It is where its room is (stage 168): whose staff change it, and what is different there.
+    located: { path: "room.location" },
     states: {
       field: "state",
       initial: "booked",
@@ -418,7 +429,7 @@ export const roomObjects = {
         spendIn: ["booked"],
         returnIn: ["cancelled", "cancelled_by_us", "moved"],
         at: "startsAt",
-        copy: { roomId: "room.id" },
+        copy: { roomId: "room.id", placeId: "room.location" },
         local: { zone: "timezone" },
         movedFrom: {
           field: "movedFrom",

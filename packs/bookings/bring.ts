@@ -61,6 +61,7 @@ async function rulesOf(
   ctx: Ctx,
   keep: (values: Record<string, unknown>) => boolean,
   classTypeId: string | null = null,
+  at: Located | null = null,
 ): Promise<Rule[]> {
   const found = await ctx.ops.call<ListShape>(
     ctx.caller?.kind === "staff" ? "record.list" : "public.list",
@@ -68,7 +69,7 @@ async function rulesOf(
   );
   const kept = found.items.filter((r) => keep(r.values));
   const said = kept.flatMap((r) => [text(r.values.rule) ?? "", text(r.values.more) ?? ""]);
-  const filled = await filledWords(ctx, said, classTypeId);
+  const filled = await filledWords(ctx, said, classTypeId, at);
   return kept.map((r, i) => ({
     id: r.id,
     rule: filled[i * 2] ?? "",
@@ -76,11 +77,26 @@ async function rulesOf(
   }));
 }
 
-/** Texts with the business's numbers put in, a class type's own first. */
-async function filledWords(ctx: Ctx, texts: string[], classTypeId: string | null) {
+/** Something at a location (a class, a room, a booking), whose own numbers are the ones said. */
+interface Located {
+  object: string;
+  id: string;
+}
+
+/** Texts with the business's numbers put in, a class type's own first, as they are where `at` is. */
+async function filledWords(
+  ctx: Ctx,
+  texts: string[],
+  classTypeId: string | null,
+  at: Located | null,
+) {
   if (!texts.some((t) => statedNames(t).length)) return texts;
   const ask = (of: object) =>
-    ctx.ops.call<{ texts: string[] }>("wording.numbers", { texts, ...of });
+    ctx.ops.call<{ texts: string[] }>("wording.numbers", {
+      texts,
+      ...(at ? { at } : {}),
+      ...of,
+    });
   if (!classTypeId) return (await ask({})).texts;
   try {
     return (await ask({ of: { object: CLASS_TYPE, id: classTypeId } })).texts;
@@ -183,6 +199,13 @@ export const whatToBring = defineTool({
         return (room !== null && room === roomId) || (type !== null && type === classTypeId);
       },
       classTypeId,
+      classId
+        ? { object: CLASS, id: classId }
+        : booked
+          ? { object, id: booked }
+          : input.roomId
+            ? { object: ROOM, id: input.roomId }
+            : null,
     );
     // What was written on this one class goes first.
     return { ...options, know: [...(notes ? [notes] : []), ...options.know], rules };

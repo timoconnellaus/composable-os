@@ -7,7 +7,11 @@
 // react-native-qrcode-svg), and TrainingTab's `DemoVideo`, `onRestDone` and `onHoldDone` play an
 // exercise's video and buzz. `storage` (getItem and setItem, for example AsyncStorage) keeps what a
 // member filters classes by; without it the filter lasts while the app is open.
-import { createDoorHooks, createOpeningHoursHooks } from "@composable-os/client";
+import {
+  createDoorHooks,
+  createLocationHooks,
+  createOpeningHoursHooks,
+} from "@composable-os/client";
 import { createBookingsHooks } from "@composable-os/pack-bookings/client";
 import { createContentHooks } from "@composable-os/pack-content/client";
 import { createLevelsHooks } from "@composable-os/pack-levels/client";
@@ -28,6 +32,7 @@ import { levelsPart } from "./blocks/levels-native-mine/my-levels.tsx";
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
 import { addToPhone } from "./calendar.ts";
+import { lastLocation } from "./last-location.ts";
 
 export type TabKey = MemberTab;
 
@@ -47,6 +52,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
       levels: createLevelsHooks(react, session.api),
       programs: createProgramsHooks(react, session.api),
       hours: createOpeningHoursHooks(react, session.api),
+      locations: createLocationHooks(react, session.api),
       door: createDoorHooks(react, session.api),
     }),
     [session],
@@ -95,6 +101,12 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         trainingParts: [levelsPart(hooks.levels)],
         bookings: hooks.bookings,
         hours: hooks.hours,
+        // Shown once the business has more than one location.
+        locations: {
+          locations: hooks.locations,
+          kept: lastLocation,
+          openUrl: (url) => void Linking.openURL(url),
+        },
         door: hooks.door,
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},

@@ -2437,6 +2437,24 @@
       ]
     },
     {
+      "name": "DifferentAt",
+      "ref": "packages/ui/src/components/different-at.tsx#DifferentAt",
+      "variants": [
+        {
+          "values": {
+            "differs": "nowhere"
+          },
+          "width": 480
+        },
+        {
+          "values": {
+            "differs": "one"
+          },
+          "width": 480
+        }
+      ]
+    },
+    {
       "name": "DropdownMenu",
       "ref": "packages/ui/src/components/dropdown-menu.tsx#DropdownMenuContent",
       "variants": [

@@ -15,6 +15,7 @@ import {
 import { EmptyState } from "#/components/empty-state";
 import { FieldBadge } from "#/components/fields/field-badge";
 import { FieldsCard } from "#/components/fields/fields-card";
+import { DifferentAtCard } from "#/components/locations/values-at";
 import { useRecordHistory, useTimeline } from "#/components/record/adapters";
 import { CapacityCard } from "#/components/record/capacity-card";
 import { HistoryList } from "#/components/record/history";
@@ -252,6 +253,7 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
         <>
           {info.name === "deals.deal" && <RecordSummaryCard object="deals.deal" id={id} />}
           {info.capacity && <CapacityCard object={info.name} id={id} />}
+          <DifferentAtCard info={info} id={id} values={values} covered={covered} />
           {info.publishable && (
             <PublishCard
               object={info.name}

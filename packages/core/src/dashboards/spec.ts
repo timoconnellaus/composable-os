@@ -77,6 +77,10 @@ export const dashboardFilterSchema = z.discriminatedUnion("type", [
     default: z.string().max(200).nullish(),
   }),
   z.object({
+    type: z.literal("location").describe("One location or all; shown once there is more than one"),
+    ...filterBase,
+  }),
+  z.object({
     type: z.literal("text"),
     ...filterBase,
     default: z.string().max(200).nullish(),
@@ -100,7 +104,8 @@ export const filterValuesSchema = z
   .default({})
   .describe(
     "Dashboard filter values by filter id: a date preset or { from, to } (YYYY-MM-DD, inclusive) " +
-      "for dateRange filters, a user id / 'me' / null for user filters, a value or null otherwise",
+      "for dateRange filters, a user id / 'me' / null for user filters, a location id or null (all) for " +
+      "location filters, a value or null otherwise",
   );
 export type FilterValues = z.infer<typeof filterValuesSchema>;
 

@@ -202,13 +202,19 @@ Declared as `keepsHours: KeepsHoursSpec` on an object. Declared by: [`bookings.r
 
 Which location each record is at (see LocatedSpec, ADR 0911): a required relation to one location, or `relation.field` reaching one. The host fills it while there is one open location, gives an empty zone the location's, and refuses a new record at a closed one.
 
-Declared as `located: LocatedSpec` on an object. Declared by: no shipped pack.
+Declared as `located: LocatedSpec` on an object. Declared by: [`bookings.room`](/packs/bookings/data-model/), [`bookings.roombooking`](/packs/bookings/data-model/), [`bookings.series`](/packs/bookings/data-model/), [`bookings.class`](/packs/bookings/data-model/), [`bookings.booking`](/packs/bookings/data-model/), [`bookings.repeat`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/).
+
+## worksAt
+
+Where each record works (see WorksAtSpec, ADR 2281): every location, its person's home location, or chosen ones. A new location asks about each record that is sold.
+
+Declared as `worksAt: WorksAtSpec` on an object. Declared by: [`memberships.plan`](/packs/memberships/data-model/), [`memberships.membership`](/packs/memberships/data-model/), [`memberships.passtype`](/packs/memberships/data-model/), [`memberships.pass`](/packs/memberships/data-model/).
 
 ## agree
 
 Relations that must name the same location (see AgreeSpec, ADR 0911): a class's location and its room's. Refused in the database for every writer (`location_mismatch`).
 
-Declared as `agree: readonly AgreeSpec[]` on an object. Declared by: no shipped pack.
+Declared as `agree: readonly AgreeSpec[]` on an object. Declared by: [`bookings.series`](/packs/bookings/data-model/), [`bookings.class`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/).
 
 ## calendarEntry
 

@@ -12,6 +12,7 @@ import { checkObjectBillable } from "../billable.ts";
 import { checkObjectBrief } from "../brief.ts";
 import { checkObjectBring } from "../bring.ts";
 import { checkObjectByHand } from "../by-hand.ts";
+import { checkObjectByLocation } from "../by-location.ts";
 import { checkObjectCalendarEntry } from "../calendar-entry.ts";
 import { checkObjectCapacity, checkObjectClaims } from "../capacity.ts";
 import { checkObjectChecklists } from "../checklists.ts";
@@ -642,6 +643,7 @@ function validateWhole(
     checkObjectOccupies(m, name, object, contract);
     checkObjectKeepsHours(m, name, object, contract);
     checkObjectLocated(m, name, object, contract);
+    checkObjectByLocation(m, name, object, contract);
     checkObjectCalendarEntry(m, name, object, contract);
     checkObjectCircle(m, name, object, contract);
     checkObjectGives(m, name, object, contract);

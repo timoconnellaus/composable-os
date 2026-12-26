@@ -275,7 +275,11 @@ export function ChangeDialog({
                       <span className="grid">
                         <span className="text-sm font-medium tabular-nums">{when}</span>
                         <span className="text-[13px] text-muted-foreground">
-                          {[klass.staffMember?.name, placesLabel(klass.places)]
+                          {[
+                            klass.staffMember?.name,
+                            klass.location?.name,
+                            placesLabel(klass.places),
+                          ]
                             .filter(Boolean)
                             .join(" · ")}
                         </span>

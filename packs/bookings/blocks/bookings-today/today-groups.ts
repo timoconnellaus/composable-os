@@ -41,7 +41,8 @@ function rowsOf(classes: DayClass[]): TodayRow[] {
   return classes.map((klass, i) => ({
     id: klass.id,
     title: classTitle(klass),
-    line: klass.staffMember ?? "",
+    // The location only while there is more than one (the host sends none with one).
+    line: [klass.staffMember, klass.location?.name].filter(Boolean).join(" · "),
     fact1: bookedWords(klass),
     divider: i > 0,
   }));

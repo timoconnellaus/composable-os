@@ -45,16 +45,24 @@ export type RoomSave = In<"x.bookings.roomSave">;
 
 // --- Words -----------------------------------------------------------------------------------------
 
-/** "Yours alone, up to 4 people", "Shared, 6 places". */
-export function roomFits(room: { byPlace: boolean; most: number | null }): string {
-  if (room.byPlace) return t("gym.room.shared", { count: room.most ?? 1 });
-  return room.most !== null && room.most > 1
-    ? t("gym.room.alone", { count: room.most })
-    : t("gym.room.aloneOne");
+/** "Yours alone, up to 4 people", "Shared, 6 places", after where it is when there are several. */
+export function roomFits(room: {
+  byPlace: boolean;
+  most: number | null;
+  location?: { name: string | null } | null;
+}): string {
+  const fits = room.byPlace
+    ? t("gym.room.shared", { count: room.most ?? 1 })
+    : room.most !== null && room.most > 1
+      ? t("gym.room.alone", { count: room.most })
+      : t("gym.room.aloneOne");
+  return [room.location?.name, fits].filter(Boolean).join(" · ");
 }
 
 /** Its line on its own page: "Yours alone, up to 4 people · 16 and over". */
-export const roomLine = (room: Pick<BookableRoom, "byPlace" | "most" | "ages">): string =>
+export const roomLine = (
+  room: Pick<BookableRoom, "byPlace" | "most" | "ages" | "location">,
+): string =>
   [roomFits(room), room.ages.from === null && room.ages.to === null ? "" : agesLine(room.ages)]
     .filter(Boolean)
     .join(" · ");

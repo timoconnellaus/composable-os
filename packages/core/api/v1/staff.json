@@ -39025,6 +39025,31 @@
                   "properties": {
                     "type": {
                       "type": "string",
+                      "const": "location",
+                      "description": "One location or all; shown once there is more than one"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,30}$",
+                      "description": "The filter's id, which names its SQL parameter(s): a dateRange `date` binds :date_from and :date_to; any other filter `owner` binds :owner"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "label"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
                       "const": "text"
                     },
                     "id": {
@@ -39596,6 +39621,32 @@
                     "label",
                     "object",
                     "field"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "location",
+                      "description": "One location or all; shown once there is more than one"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,30}$",
+                      "description": "The filter's id, which names its SQL parameter(s): a dateRange `date` binds :date_from and :date_to; any other filter `owner` binds :owner"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "label"
                   ],
                   "additionalProperties": false
                 },
@@ -40291,6 +40342,32 @@
                   "properties": {
                     "type": {
                       "type": "string",
+                      "const": "location",
+                      "description": "One location or all; shown once there is more than one"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,30}$",
+                      "description": "The filter's id, which names its SQL parameter(s): a dateRange `date` binds :date_from and :date_to; any other filter `owner` binds :owner"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
                       "const": "text"
                     },
                     "id": {
@@ -40911,6 +40988,32 @@
                     "label",
                     "object",
                     "field"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "location",
+                      "description": "One location or all; shown once there is more than one"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,30}$",
+                      "description": "The filter's id, which names its SQL parameter(s): a dateRange `date` binds :date_from and :date_to; any other filter `owner` binds :owner"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "label"
                   ],
                   "additionalProperties": false
                 },
@@ -41674,6 +41777,31 @@
                   "properties": {
                     "type": {
                       "type": "string",
+                      "const": "location",
+                      "description": "One location or all; shown once there is more than one"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,30}$",
+                      "description": "The filter's id, which names its SQL parameter(s): a dateRange `date` binds :date_from and :date_to; any other filter `owner` binds :owner"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "label"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
                       "const": "text"
                     },
                     "id": {
@@ -42245,6 +42373,32 @@
                     "label",
                     "object",
                     "field"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "location",
+                      "description": "One location or all; shown once there is more than one"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,30}$",
+                      "description": "The filter's id, which names its SQL parameter(s): a dateRange `date` binds :date_from and :date_to; any other filter `owner` binds :owner"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "label"
                   ],
                   "additionalProperties": false
                 },
@@ -44222,6 +44376,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "location": {
+            "description": "The home location to price them at; left out, the person's own, else the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           }
         },
         "required": [
@@ -44496,7 +44656,7 @@
             "description": "The person (per_…)"
           },
           "location": {
-            "description": "The location (loc_…); left out, the main one",
+            "description": "The location (loc_…); left out, the person's home one",
             "type": "string",
             "minLength": 1,
             "maxLength": 64
@@ -44517,6 +44677,26 @@
       "output": {
         "type": "object",
         "properties": {
+          "location": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "timezone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "timezone"
+            ],
+            "additionalProperties": false
+          },
           "comeIn": {
             "type": "boolean"
           },
@@ -44628,6 +44808,7 @@
           }
         },
         "required": [
+          "location",
           "comeIn",
           "reason",
           "nobodyOn",
@@ -49327,6 +49508,10 @@
                       "required": {
                         "type": "boolean"
                       },
+                      "byLocation": {
+                        "type": "boolean",
+                        "description": "A location may have its own (location.values.set)"
+                      },
                       "default": {
                         "anyOf": [
                           {
@@ -49388,6 +49573,7 @@
                       "label",
                       "description",
                       "required",
+                      "byLocation",
                       "default",
                       "min",
                       "max",
@@ -49528,6 +49714,10 @@
                 "required": {
                   "type": "boolean"
                 },
+                "byLocation": {
+                  "type": "boolean",
+                  "description": "A location may have its own (location.values.set)"
+                },
                 "default": {
                   "anyOf": [
                     {
@@ -49589,6 +49779,7 @@
                 "label",
                 "description",
                 "required",
+                "byLocation",
                 "default",
                 "min",
                 "max",
@@ -68100,6 +68291,43 @@
               "null"
             ]
           },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mapUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gettingThere": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "step_free",
+                "lift",
+                "accessible_toilet",
+                "hearing_loop",
+                "showers",
+                "lockers",
+                "parking"
+              ]
+            }
+          },
+          "hasPhoto": {
+            "type": "boolean",
+            "description": "Whether it has a photo (location.page gives it)"
+          },
           "main": {
             "type": "boolean",
             "description": "The main location: the first, whose zone is the organisation's (pay and the books)"
@@ -68121,6 +68349,11 @@
           "dropInPrice",
           "state",
           "notes",
+          "phone",
+          "mapUrl",
+          "gettingThere",
+          "has",
+          "hasPhoto",
           "main",
           "createdAt",
           "updatedAt"
@@ -68129,12 +68362,19 @@
       },
       "invalidates": [
         "location.get",
-        "location.list"
+        "location.list",
+        "location.page",
+        "location.plans",
+        "location.prices",
+        "location.settings.get",
+        "location.shown",
+        "location.values.at",
+        "location.values.list"
       ]
     },
     {
       "name": "location.create",
-      "description": "Add a place the business works from (a second studio, a branch), open from now. Its time zone defaults to the organisation's. Its name is unique among locations. A request from an AI always waits for a person to apply it. Returns the location.",
+      "description": "Add a place the business works from (a second studio, a branch), open from now. Its time zone defaults to the organisation's. Its name is unique among locations. `copyFrom` sets it up like another one: its rooms, its week, and whatever is different there; never people, bookings or payments. Every plan and pass that works at every location or at chosen ones (location.plans) needs an answer in `plans`: whether it works here too, for the people who have it as well. Refused with rule location_plans and what is missing. A request from an AI always waits for a person to apply it. Returns the location and what was copied.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -68175,12 +68415,89 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 100000000,
-            "description": "A drop-in's price at this location, in minor units of the deployment's currency (cents). Used when the class type sets none; null: the organisation's price"
+            "description": "A drop-in's price at this location, in minor units of the deployment's currency (cents). Read by a product's own app; what a visit costs at a location is set with location.values.set"
           },
           "notes": {
             "type": "string",
             "maxLength": 5000,
             "description": "Notes for staff; never shown to the public"
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 40,
+            "description": "Its phone number, as people read it"
+          },
+          "mapUrl": {
+            "type": "string",
+            "maxLength": 2000,
+            "format": "uri",
+            "description": "A link that opens it on a map (https)"
+          },
+          "photo": {
+            "type": "string",
+            "maxLength": 200000,
+            "pattern": "^data:image\\/(png|jpeg|gif|webp|svg\\+xml);base64,[A-Za-z0-9+/=]+$",
+            "description": "A small photo of it as a data: URL"
+          },
+          "gettingThere": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Parking and how to get there, as customers read it"
+          },
+          "has": {
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "step_free",
+                "lift",
+                "accessible_toilet",
+                "hearing_loop",
+                "showers",
+                "lockers",
+                "parking"
+              ]
+            },
+            "description": "What it has, shown on its page"
+          },
+          "copyFrom": {
+            "description": "Set it up like this location",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "plans": {
+            "default": [],
+            "description": "The answers for the plans and passes of location.plans",
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 81
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "works": {
+                  "type": "boolean",
+                  "description": "Whether it works at the new location"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "works"
+              ]
+            }
           }
         },
         "required": [
@@ -68240,6 +68557,43 @@
               "null"
             ]
           },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mapUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gettingThere": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "step_free",
+                "lift",
+                "accessible_toilet",
+                "hearing_loop",
+                "showers",
+                "lockers",
+                "parking"
+              ]
+            }
+          },
+          "hasPhoto": {
+            "type": "boolean",
+            "description": "Whether it has a photo (location.page gives it)"
+          },
           "main": {
             "type": "boolean",
             "description": "The main location: the first, whose zone is the organisation's (pay and the books)"
@@ -68249,6 +68603,27 @@
           },
           "updatedAt": {
             "type": "string"
+          },
+          "copied": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "object",
+                "count"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -68261,15 +68636,28 @@
           "dropInPrice",
           "state",
           "notes",
+          "phone",
+          "mapUrl",
+          "gettingThere",
+          "has",
+          "hasPhoto",
           "main",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "copied"
         ],
         "additionalProperties": false
       },
       "invalidates": [
         "location.get",
-        "location.list"
+        "location.list",
+        "location.page",
+        "location.plans",
+        "location.prices",
+        "location.settings.get",
+        "location.shown",
+        "location.values.at",
+        "location.values.list"
       ]
     },
     {
@@ -68347,6 +68735,43 @@
               "null"
             ]
           },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mapUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gettingThere": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "step_free",
+                "lift",
+                "accessible_toilet",
+                "hearing_loop",
+                "showers",
+                "lockers",
+                "parking"
+              ]
+            }
+          },
+          "hasPhoto": {
+            "type": "boolean",
+            "description": "Whether it has a photo (location.page gives it)"
+          },
           "main": {
             "type": "boolean",
             "description": "The main location: the first, whose zone is the organisation's (pay and the books)"
@@ -68368,6 +68793,11 @@
           "dropInPrice",
           "state",
           "notes",
+          "phone",
+          "mapUrl",
+          "gettingThere",
+          "has",
+          "hasPhoto",
           "main",
           "createdAt",
           "updatedAt"
@@ -68446,6 +68876,43 @@
                     "null"
                   ]
                 },
+                "phone": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "mapUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "gettingThere": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "has": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "step_free",
+                      "lift",
+                      "accessible_toilet",
+                      "hearing_loop",
+                      "showers",
+                      "lockers",
+                      "parking"
+                    ]
+                  }
+                },
+                "hasPhoto": {
+                  "type": "boolean",
+                  "description": "Whether it has a photo (location.page gives it)"
+                },
                 "main": {
                   "type": "boolean",
                   "description": "The main location: the first, whose zone is the organisation's (pay and the books)"
@@ -68467,6 +68934,11 @@
                 "dropInPrice",
                 "state",
                 "notes",
+                "phone",
+                "mapUrl",
+                "gettingThere",
+                "has",
+                "hasPhoto",
                 "main",
                 "createdAt",
                 "updatedAt"
@@ -68476,6 +68948,274 @@
           }
         },
         "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "location.page",
+      "description": "What a location's own page says: its name, address, phone, map link, photo, how to get there and what it has (step-free, showers, lockers…). Whether it is open is openingHours.now. Customers and the public read one that is open and shown to the public. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A location's id (loc_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mapUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "photo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gettingThere": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "step_free",
+                    "lift",
+                    "accessible_toilet",
+                    "hearing_loop",
+                    "showers",
+                    "lockers",
+                    "parking"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "shortName",
+          "address",
+          "timezone",
+          "phone",
+          "mapUrl",
+          "photo",
+          "gettingThere",
+          "has"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "location.plans",
+      "description": "The plans and passes a new location must be answered for (location.create's `plans`): each one on sale, or held by somebody, that works at every location or at chosen ones now, and how many people have it. One that works at a person's home location needs no answer. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "now": {
+                  "type": "string",
+                  "enum": [
+                    "every",
+                    "chosen"
+                  ],
+                  "description": "Where it works now"
+                },
+                "holders": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "How many people have it"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "title",
+                "now",
+                "holders"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "location.prices",
+      "description": "Every price a location can have its own of (a plan's, a pass's, a drop-in's), with the usual price and this location's own (null: the same). Amounts in the major unit of `currency`. Change one with location.values.set. People pay the price of their home location; what is paid by the visit is the price of where the visit is. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "location"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "group": {
+                  "type": "string",
+                  "description": "What it is a price of, as its list is called: Plans, Passes"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "detail": {
+                  "description": "Which of a plan's prices it is",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "usual": {
+                  "type": "number"
+                },
+                "here": {
+                  "description": "This location's own; null: the usual one",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "field",
+                "group",
+                "title",
+                "detail",
+                "usual",
+                "here"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "currency",
           "items"
         ],
         "additionalProperties": false
@@ -68562,7 +69302,14 @@
       },
       "invalidates": [
         "location.get",
-        "location.list"
+        "location.list",
+        "location.page",
+        "location.plans",
+        "location.prices",
+        "location.settings.get",
+        "location.shown",
+        "location.values.at",
+        "location.values.list"
       ]
     },
     {
@@ -68640,6 +69387,43 @@
               "null"
             ]
           },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mapUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gettingThere": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "step_free",
+                "lift",
+                "accessible_toilet",
+                "hearing_loop",
+                "showers",
+                "lockers",
+                "parking"
+              ]
+            }
+          },
+          "hasPhoto": {
+            "type": "boolean",
+            "description": "Whether it has a photo (location.page gives it)"
+          },
           "main": {
             "type": "boolean",
             "description": "The main location: the first, whose zone is the organisation's (pay and the books)"
@@ -68661,6 +69445,11 @@
           "dropInPrice",
           "state",
           "notes",
+          "phone",
+          "mapUrl",
+          "gettingThere",
+          "has",
+          "hasPhoto",
           "main",
           "createdAt",
           "updatedAt"
@@ -68669,12 +69458,225 @@
       },
       "invalidates": [
         "location.get",
-        "location.list"
+        "location.list",
+        "location.page",
+        "location.plans",
+        "location.prices",
+        "location.settings.get",
+        "location.shown",
+        "location.values.at",
+        "location.values.list"
       ]
     },
     {
+      "name": "location.settings.get",
+      "description": "What the business chose about home locations: whether customers change theirs, how long they wait, and when they start paying the new location's price. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "membersCanMove": {
+            "type": "boolean",
+            "description": "Customers change their home location themselves"
+          },
+          "firstAfterDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365,
+            "description": "Days after joining before a customer first moves it; 0: at once"
+          },
+          "weeksBetween": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 104,
+            "description": "Weeks a customer waits after moving it before they move it again; 0: none"
+          },
+          "priceStarts": {
+            "type": "string",
+            "enum": [
+              "next_payment",
+              "payment_after",
+              "keep"
+            ],
+            "description": "When someone who moves pays the new location's price: from the next payment, from the one after it, or never (they keep the price they have)"
+          }
+        },
+        "required": [
+          "membersCanMove",
+          "firstAfterDays",
+          "weeksBetween",
+          "priceStarts"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "location.settings.set",
+      "description": "Change what the business lets customers do with their home location: change it themselves or not, days after joining before the first time, weeks between changes, and which payment starts the new location's price. Left out: as it is. An AI's request waits for a person.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "membersCanMove": {
+            "type": "boolean",
+            "description": "Customers change their home location themselves"
+          },
+          "firstAfterDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365,
+            "description": "Days after joining before a customer first moves it; 0: at once"
+          },
+          "weeksBetween": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 104,
+            "description": "Weeks a customer waits after moving it before they move it again; 0: none"
+          },
+          "priceStarts": {
+            "type": "string",
+            "enum": [
+              "next_payment",
+              "payment_after",
+              "keep"
+            ],
+            "description": "When someone who moves pays the new location's price: from the next payment, from the one after it, or never (they keep the price they have)"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "membersCanMove": {
+            "type": "boolean",
+            "description": "Customers change their home location themselves"
+          },
+          "firstAfterDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365,
+            "description": "Days after joining before a customer first moves it; 0: at once"
+          },
+          "weeksBetween": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 104,
+            "description": "Weeks a customer waits after moving it before they move it again; 0: none"
+          },
+          "priceStarts": {
+            "type": "string",
+            "enum": [
+              "next_payment",
+              "payment_after",
+              "keep"
+            ],
+            "description": "When someone who moves pays the new location's price: from the next payment, from the one after it, or never (they keep the price they have)"
+          }
+        },
+        "required": [
+          "membersCanMove",
+          "firstAfterDays",
+          "weeksBetween",
+          "priceStarts"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "location.get",
+        "location.list",
+        "location.page",
+        "location.plans",
+        "location.prices",
+        "location.settings.get",
+        "location.shown",
+        "location.values.at",
+        "location.values.list"
+      ]
+    },
+    {
+      "name": "location.shown",
+      "description": "The locations to choose between: those open and shown to the public (staff: every open one), the main one first, each with its name, address and time zone, and which is the signed-in customer's home. With one there is nothing to choose, and nothing says so. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "shortName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "address": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "timezone": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "shortName",
+                "address",
+                "timezone"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "home": {
+            "description": "A signed-in customer's home location; null otherwise",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "home"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "location.update",
-      "description": "Change a location's name, short name, address, time zone, whether the public is shown it, its drop-in price or its notes; null clears an optional one. The main location's zone is the organisation's, changed in Settings → General (settings.update), not here. Records already made keep their own zone. A request from an AI always waits for a person to apply it. Returns the location.",
+      "description": "Change a location's name, short name, address, phone, map link, photo, how to get there, what it has, time zone, whether the public is shown it, its drop-in price or its notes; null clears an optional one. The main location's zone is the organisation's, changed in Settings → General (settings.update), not here. Records already made keep their own zone. A request from an AI always waits for a person to apply it. Returns the location.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -68736,7 +69738,7 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 100000000,
-                "description": "A drop-in's price at this location, in minor units of the deployment's currency (cents). Used when the class type sets none; null: the organisation's price"
+                "description": "A drop-in's price at this location, in minor units of the deployment's currency (cents). Read by a product's own app; what a visit costs at a location is set with location.values.set"
               },
               {
                 "type": "null"
@@ -68754,6 +69756,75 @@
                 "type": "null"
               }
             ]
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 40,
+                "description": "Its phone number, as people read it"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mapUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "format": "uri",
+                "description": "A link that opens it on a map (https)"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200000,
+                "pattern": "^data:image\\/(png|jpeg|gif|webp|svg\\+xml);base64,[A-Za-z0-9+/=]+$",
+                "description": "A small photo of it as a data: URL"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gettingThere": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000,
+                "description": "Parking and how to get there, as customers read it"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has": {
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "step_free",
+                "lift",
+                "accessible_toilet",
+                "hearing_loop",
+                "showers",
+                "lockers",
+                "parking"
+              ]
+            },
+            "description": "What it has, shown on its page"
           }
         },
         "required": [
@@ -68813,6 +69884,43 @@
               "null"
             ]
           },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mapUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gettingThere": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "step_free",
+                "lift",
+                "accessible_toilet",
+                "hearing_loop",
+                "showers",
+                "lockers",
+                "parking"
+              ]
+            }
+          },
+          "hasPhoto": {
+            "type": "boolean",
+            "description": "Whether it has a photo (location.page gives it)"
+          },
           "main": {
             "type": "boolean",
             "description": "The main location: the first, whose zone is the organisation's (pay and the books)"
@@ -68834,6 +69942,11 @@
           "dropInPrice",
           "state",
           "notes",
+          "phone",
+          "mapUrl",
+          "gettingThere",
+          "has",
+          "hasPhoto",
           "main",
           "createdAt",
           "updatedAt"
@@ -68842,7 +69955,445 @@
       },
       "invalidates": [
         "location.get",
-        "location.list"
+        "location.list",
+        "location.page",
+        "location.plans",
+        "location.prices",
+        "location.settings.get",
+        "location.shown",
+        "location.values.at",
+        "location.values.list"
+      ]
+    },
+    {
+      "name": "location.values.at",
+      "description": "What some records of one object have of their own at a location, in place of what they say themselves: a plan's price or a class type's ages there. A signed-in customer who names no location is told about their home (or that of someone they act for). Only records and fields the caller may read; one with nothing of its own there is left out. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81
+          },
+          "ids": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "personId": {
+            "description": "Someone the customer acts for",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "object",
+          "ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The location it is about",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "values": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "values"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "location",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "location.values.list",
+      "description": "What is different at a location: every setting and record field a location has its own value of, in place of the usual one. Narrow it to one extension's settings, one record or one location. Nothing listed is the same at every location. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "of": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "extension": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "extension"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 81
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "Whose value: an extension's setting, or a field of one record"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "of": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "extension": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        }
+                      },
+                      "required": [
+                        "extension"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 81
+                        },
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ],
+                  "description": "Whose value: an extension's setting, or a field of one record"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "The record's title, or the extension's name"
+                },
+                "field": {
+                  "type": "string",
+                  "description": "The setting's or the field's name"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "location": {
+                  "type": "string"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 1000
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "of",
+                "title",
+                "field",
+                "label",
+                "location",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "location.values.set",
+      "description": "Make one setting or record field different at one location (the cancel notice at Harbour Road, a plan's price there), or with null put it back to the usual value. Only what its extension says can differ. Every rule reads the location's value from then on. An AI's request waits for a person to apply it.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "of": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "extension": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "extension"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 81
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "Whose value: an extension's setting, or a field of one record"
+          },
+          "field": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "The setting's or the field's name"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The location (loc_…)"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its value there; null: the same as everywhere"
+          }
+        },
+        "required": [
+          "of",
+          "field",
+          "location",
+          "value"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "of": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "extension": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "extension"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 81
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "Whose value: an extension's setting, or a field of one record"
+          },
+          "field": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "of",
+          "field",
+          "location",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "location.get",
+        "location.list",
+        "location.page",
+        "location.plans",
+        "location.prices",
+        "location.settings.get",
+        "location.shown",
+        "location.values.at",
+        "location.values.list"
       ]
     },
     {
@@ -75058,7 +76609,7 @@
           },
           "canCloseTimetable": {
             "type": "boolean",
-            "description": "Whether openingHours.day.set may take the day off the timetable or put it back: only while one location is open, because a closure is every location's"
+            "description": "Whether openingHours.day.set may take this location's day off the timetable or put it back: false when several locations are open and the timetable's closures cannot name one"
           }
         },
         "required": [
@@ -75074,7 +76625,7 @@
     },
     {
       "name": "openingHours.day.set",
-      "description": "Say how one date differs at a location: its name (customers see it), whether the place is open and someone is on (usual, other hours or closed), and rooms with hours of their own that are shut. classes: keep leaves the timetable alone; cancel closes the timetable that day, as closing it on the timetable does: every class is cancelled, none is made, and the people booked are told and refunded as they are today. When classes are on, cancel is refused with how many classes and bookings (rule special_day_confirm): call again with confirm set to those. keep also undoes a one-day closure, but a class already cancelled stays cancelled. Left out, the timetable stays as it is. Everything usual and the timetable open puts the day back. Closing or reopening the timetable is refused while more than one location is open: that is done on the timetable. Refused for a day that has passed. A request from an AI always waits for a person to apply it.",
+      "description": "Say how one date differs at a location: its name (customers see it), whether the place is open and someone is on (usual, other hours or closed), and rooms with hours of their own that are shut. classes: keep leaves the timetable alone; cancel closes the timetable that day, as closing it on the timetable does: every class is cancelled, none is made, and the people booked are told and refunded as they are today. When classes are on, cancel is refused with how many classes and bookings (rule special_day_confirm): call again with confirm set to those. keep also undoes a one-day closure, but a class already cancelled stays cancelled. Left out, the timetable stays as it is. Everything usual and the timetable open puts the day back. Only this location's classes stop, or run again. Refused for a day that has passed. A request from an AI always waits for a person to apply it.",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -79235,7 +80786,7 @@
     },
     {
       "name": "order.list",
-      "description": "A page of orders, newest first unless sorted otherwise, without their lines (order.get has them). Filter and sort on an order's fields: state, total, paid, balance, pay, personId, email, createdAt, balanceDueAt. Amounts are in the currency's minor unit. Pass nextCursor back as cursor for the next page. Read-only.",
+      "description": "A page of orders, newest first unless sorted otherwise, without their lines (order.get has them). Filter and sort on an order's fields: state, total, paid, balance, pay, personId, email, createdAt, balanceDueAt, location. Amounts are in the currency's minor unit. Pass nextCursor back as cursor for the next page. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -80306,6 +81857,12 @@
               "id"
             ],
             "additionalProperties": false
+          },
+          "location": {
+            "description": "The home location to price it at; left out, the caller's own, else the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           },
           "code": {
             "type": "string",
@@ -83852,6 +85409,12 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason."
+          },
+          "location": {
+            "description": "The home location of a buyer who is new here: whose prices they pay. Kept as theirs. Refused (rule home_location) when it is not the home location they have, which is the main one for anybody who already holds something and never chose",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           },
           "delivery": {
             "description": "How the goods get to the buyer, when the order has goods (records sold as goods): one delivery option (posted, collected, or taken now in person) and, to post, the address. Required with goods, refused without. The host prices it (free over an amount when the option says so) and works out from it whether the order is online or in person; each goods line must be sold there.",
@@ -90979,6 +92542,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -91505,6 +93069,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -91622,6 +93187,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -92154,6 +93720,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -92429,6 +93996,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -92491,6 +94059,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -92566,6 +94135,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -92800,6 +94370,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -93208,6 +94779,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -93638,6 +95210,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -93755,6 +95328,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -93971,6 +95545,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -94024,6 +95599,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -94313,6 +95889,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -94471,6 +96048,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -94642,6 +96220,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -95108,6 +96687,265 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "person.location.get",
+      "description": "A person's home location, and, with `to`, what they would pay with it there. Staff only. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The Person (per_…)"
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A location's id (loc_…)"
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The home location; the main one until they choose",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chosen": {
+            "type": "boolean",
+            "description": "Whether anyone has said it for them, or it is only the main one"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "subscriptionId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "The plan"
+                },
+                "was": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "One payment now, in minor units"
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "One payment there, in minor units"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "every": {
+                  "type": "object",
+                  "properties": {
+                    "interval": {
+                      "type": "string",
+                      "enum": [
+                        "week",
+                        "month",
+                        "year"
+                      ]
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "interval",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                },
+                "from": {
+                  "type": "string",
+                  "description": "The first payment at the new price"
+                }
+              },
+              "required": [
+                "subscriptionId",
+                "title",
+                "was",
+                "amount",
+                "currency",
+                "every",
+                "from"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What they pay that changes with it; empty: nothing does"
+          }
+        },
+        "required": [
+          "location",
+          "chosen",
+          "prices"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "person.location.set",
+      "description": "Change a person's home location for them, whatever the business lets customers do. What they pay moves to the new location's price when the business says (person.location.get with `to` shows it first). An AI's request waits for a person.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The Person (per_…)"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A location's id (loc_…)"
+          }
+        },
+        "required": [
+          "personId",
+          "location"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "The home location; the main one until they choose",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chosen": {
+            "type": "boolean",
+            "description": "Whether anyone has said it for them, or it is only the main one"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "subscriptionId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "The plan"
+                },
+                "was": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "One payment now, in minor units"
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "One payment there, in minor units"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "every": {
+                  "type": "object",
+                  "properties": {
+                    "interval": {
+                      "type": "string",
+                      "enum": [
+                        "week",
+                        "month",
+                        "year"
+                      ]
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "interval",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                },
+                "from": {
+                  "type": "string",
+                  "description": "The first payment at the new price"
+                }
+              },
+              "required": [
+                "subscriptionId",
+                "title",
+                "was",
+                "amount",
+                "currency",
+                "every",
+                "from"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What they pay that changes with it; empty: nothing does"
+          }
+        },
+        "required": [
+          "location",
+          "chosen",
+          "prices"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "person.ages",
+        "person.agesFit",
+        "person.basics",
+        "person.birthDate.get",
+        "person.find",
+        "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
+        "person.link.list",
+        "person.link.mergePlan",
+        "person.list",
+        "person.location.get",
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
+      ]
     },
     {
       "name": "person.may",
@@ -95580,6 +97418,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -95690,6 +97529,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -95992,6 +97832,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -96326,6 +98167,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -96823,6 +98665,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -96951,6 +98794,7 @@
         "person.link.list",
         "person.link.mergePlan",
         "person.list",
+        "person.location.get",
         "person.may",
         "person.postcode.get",
         "person.whoFits"
@@ -100374,7 +102218,7 @@
     },
     {
       "name": "query.sql",
-      "description": "Run one read-only SQL query (Postgres) over the rec_* views: rec_person, rec_organisation, rec_affiliation, rec_activity, rec_activity_link, rec_task, rec_task_link, rec_record_tag, rec_user, rec_publish_version (the published versions of publishable records, without their content), rec_capacity and rec_capacity_claim (places, held, taken and claims of records with a capacity), rec_allowance, rec_allowance_period and rec_allowance_use (passes' and memberships' uses: terms, counts per period, every use spent or given back), rec_stock_movement (the stock ledger: every movement of a record with stock, its kind, signed quantity, place and source; on hand is rec_capacity's places - taken), rec_order, rec_order_line, rec_order_adjustment, rec_order_payment and rec_order_refund (orders, their lines, money off, and payments and refunds by method), rec_discount_use (each order a discount was used on: held, used or released, and what it took off), rec_stored_value and rec_stored_value_entry (credit and gift cards: what each person or card has left, and every amount in and out with its rule), rec_stage_history (stage entered/left times, days_in_stage), rec_state_history (the same for objects with a state machine: state, is_final, days_in_state) and extension objects as rec_x_<ext>_<object> (e.g. rec_x_deals_deal; see schema.objects). Only a single SELECT or WITH is allowed; core_* tables, the catalogue (pg_*, information_schema), writes, recursive CTEs and named parameters are refused, and only functions on an allow-list run (a refusal names what to write instead). Pass values as params bound to ? (or ?1, ?2) placeholders, never by pasting them into the SQL. Instants are timestamptz and dates date (group months with to_char(created_at, 'YYYY-MM')); booleans are true and false. Multi-valued columns (emails, domains, tags) are jsonb arrays: use jsonb_array_elements_text. Returns at most maxRows rows (default 200, max 1000) with truncated set when there were more, and fails after timeoutMs (default 5000). Use list operations for simple filtering; use this for joins, grouping and counts. Read-only.",
+      "description": "Run one read-only SQL query (Postgres) over the rec_* views: rec_person, rec_organisation, rec_affiliation, rec_activity, rec_activity_link, rec_task, rec_task_link, rec_record_tag, rec_user, rec_publish_version (the published versions of publishable records, without their content), rec_capacity and rec_capacity_claim (places, held, taken and claims of records with a capacity), rec_allowance, rec_allowance_period and rec_allowance_use (passes' and memberships' uses: terms, counts per period, every use spent or given back), rec_stock_movement (the stock ledger: every movement of a record with stock, its kind, signed quantity, place and source; on hand is rec_capacity's places - taken), rec_order, rec_order_line, rec_order_adjustment, rec_order_payment and rec_order_refund (orders, their lines, money off, and payments and refunds by method), rec_discount_use (each order a discount was used on: held, used or released, and what it took off), rec_stored_value and rec_stored_value_entry (credit and gift cards: what each person or card has left, and every amount in and out with its rule), rec_location and rec_person_location (each location, and each person's home one), rec_stage_history (stage entered/left times, days_in_stage), rec_state_history (the same for objects with a state machine: state, is_final, days_in_state) and extension objects as rec_x_<ext>_<object> (e.g. rec_x_deals_deal; see schema.objects). Only a single SELECT or WITH is allowed; core_* tables, the catalogue (pg_*, information_schema), writes, recursive CTEs and named parameters are refused, and only functions on an allow-list run (a refusal names what to write instead). Pass values as params bound to ? (or ?1, ?2) placeholders, never by pasting them into the SQL. Instants are timestamptz and dates date (group months with to_char(created_at, 'YYYY-MM')); booleans are true and false. Multi-valued columns (emails, domains, tags) are jsonb arrays: use jsonb_array_elements_text. Returns at most maxRows rows (default 200, max 1000) with truncated set when there were more, and fails after timeoutMs (default 5000). Use list operations for simple filtering; use this for joins, grouping and counts. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -110042,6 +111886,20 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
+                  },
+                  "location": {
+                    "default": null,
+                    "description": "Where the class is now",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -123551,6 +125409,12 @@
             "minLength": 1,
             "maxLength": 64
           },
+          "location": {
+            "description": "The home location to price it at; left out, the caller's own, else the main one",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "once": {
             "default": false,
             "description": "The price is one paid once, upfront",
@@ -123974,6 +125838,12 @@
           },
           "priceId": {
             "description": "The plan's price to join on; needed when the plan has several",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "location": {
+            "description": "The home location of someone new here: whose price they pay. Kept as theirs. Refused (rule home_location) when it is not the home location they have, which is the main one for anybody who already holds something and never chose",
             "type": "string",
             "minLength": 1,
             "maxLength": 64
@@ -139547,6 +141417,31 @@
                   "properties": {
                     "type": {
                       "type": "string",
+                      "const": "location",
+                      "description": "One location or all; shown once there is more than one"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,30}$",
+                      "description": "The filter's id, which names its SQL parameter(s): a dateRange `date` binds :date_from and :date_to; any other filter `owner` binds :owner"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "label"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
                       "const": "text"
                     },
                     "id": {
@@ -139582,7 +141477,7 @@
           },
           "filters": {
             "default": {},
-            "description": "Dashboard filter values by filter id: a date preset or { from, to } (YYYY-MM-DD, inclusive) for dateRange filters, a user id / 'me' / null for user filters, a value or null otherwise",
+            "description": "Dashboard filter values by filter id: a date preset or { from, to } (YYYY-MM-DD, inclusive) for dateRange filters, a user id / 'me' / null for user filters, a location id or null (all) for location filters, a value or null otherwise",
             "type": "object",
             "propertyNames": {
               "type": "string",
@@ -140829,6 +142724,31 @@
                   "properties": {
                     "type": {
                       "type": "string",
+                      "const": "location",
+                      "description": "One location or all; shown once there is more than one"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,30}$",
+                      "description": "The filter's id, which names its SQL parameter(s): a dateRange `date` binds :date_from and :date_to; any other filter `owner` binds :owner"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "label"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
                       "const": "text"
                     },
                     "id": {
@@ -140864,7 +142784,7 @@
           },
           "filters": {
             "default": {},
-            "description": "Dashboard filter values by filter id: a date preset or { from, to } (YYYY-MM-DD, inclusive) for dateRange filters, a user id / 'me' / null for user filters, a value or null otherwise",
+            "description": "Dashboard filter values by filter id: a date preset or { from, to } (YYYY-MM-DD, inclusive) for dateRange filters, a user id / 'me' / null for user filters, a location id or null (all) for location filters, a value or null otherwise",
             "type": "object",
             "propertyNames": {
               "type": "string",
@@ -141147,7 +143067,7 @@
           },
           "filters": {
             "default": {},
-            "description": "Dashboard filter values by filter id: a date preset or { from, to } (YYYY-MM-DD, inclusive) for dateRange filters, a user id / 'me' / null for user filters, a value or null otherwise",
+            "description": "Dashboard filter values by filter id: a date preset or { from, to } (YYYY-MM-DD, inclusive) for dateRange filters, a user id / 'me' / null for user filters, a location id or null (all) for location filters, a value or null otherwise",
             "type": "object",
             "propertyNames": {
               "type": "string",
@@ -141355,6 +143275,26 @@
           },
           "of": {
             "description": "A record that may have numbers of its own",
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 81
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "object",
+              "id"
+            ]
+          },
+          "at": {
+            "description": "A record at a location (a class): the numbers as they are there",
             "type": "object",
             "properties": {
               "object": {
@@ -141620,6 +143560,7 @@
                   "closed",
                   "staff_only",
                   "no_use",
+                  "not_in_plan",
                   "already_booked",
                   "full",
                   "too_late",
@@ -141647,7 +143588,7 @@
                   "limited",
                   "gear"
                 ],
-                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -141810,6 +143751,30 @@
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
               },
+              "plans": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "For not_in_plan: the plans and passes on sale to them that work there"
+              },
               "needs": {
                 "type": "object",
                 "properties": {
@@ -141944,6 +143909,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -142009,6 +143975,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Where it is; left out, its room's location, else the main one"
           },
           "holderId": {
             "type": "string",
@@ -142358,6 +144330,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -142622,6 +144595,7 @@
                   "closed",
                   "staff_only",
                   "no_use",
+                  "not_in_plan",
                   "already_booked",
                   "full",
                   "too_late",
@@ -142649,7 +144623,7 @@
                   "limited",
                   "gear"
                 ],
-                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -142812,6 +144786,30 @@
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
               },
+              "plans": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "For not_in_plan: the plans and passes on sale to them that work there"
+              },
               "needs": {
                 "type": "object",
                 "properties": {
@@ -142946,6 +144944,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -143006,6 +145005,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -143134,6 +145134,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -143706,6 +145707,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -143774,6 +145776,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -143853,6 +145856,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -143939,6 +145943,7 @@
                   "closed",
                   "staff_only",
                   "no_use",
+                  "not_in_plan",
                   "already_booked",
                   "full",
                   "too_late",
@@ -143966,7 +145971,7 @@
                   "limited",
                   "gear"
                 ],
-                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -144129,6 +146134,30 @@
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
               },
+              "plans": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "For not_in_plan: the plans and passes on sale to them that work there"
+              },
               "needs": {
                 "type": "object",
                 "properties": {
@@ -144220,6 +146249,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -144376,6 +146406,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -144393,7 +146424,7 @@
     },
     {
       "name": "x.bookings.classAdd",
-      "description": "Add a class to the timetable: makes the class (a class type of this name, in the stream given, or in none) and one weekly class for each time, each time with its own days, start and minutes; all the times or none. The host then makes its dated classes ahead. Refused, with nothing made, when a class of that name is already on (name_taken) or when two of the times are the same day and start (same_time). No staff member is set here: each dated class gets its staff member on the timetable. (Extension tool from Bookings 0.1.0.)",
+      "description": "Add a class to the timetable: makes the class (a class type of this name, in the stream given, or in none) and one weekly class for each time, each time with its own days, start and minutes; all the times or none. The host then makes its dated classes ahead. Refused, with nothing made, when a class of that name is already on there (name_taken) or when two of the times are the same day and start (same_time). No staff member is set here: each dated class gets its staff member on the timetable. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -144463,6 +146494,12 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "Where it is on"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The location (loc_…) it is on at; left out, its room's, else the main one"
           },
           "places": {
             "type": "integer",
@@ -144559,6 +146596,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -144698,6 +146736,33 @@
                   "string",
                   "null"
                 ]
+              },
+              "location": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The location it is at; null when the business has one"
               },
               "staffMember": {
                 "type": [
@@ -144854,6 +146919,7 @@
               "startsAt",
               "endsAt",
               "timeZone",
+              "location",
               "staffMember",
               "staffMemberId",
               "room",
@@ -145331,6 +147397,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -145464,6 +147531,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -145481,7 +147549,7 @@
     },
     {
       "name": "x.bookings.classTimes",
-      "description": "Change when a class is on, from a date: give every weekly time it is to have from then (each with its days, start and minutes; one it has now by its id, a new one without). A time left out ends the day before the date; a time changed moves its classes from the date, a day swapped for another moves each week's class to the new day with its bookings, and days taken off one time and given as a new time of their own take their classes and bookings to it; earlier classes stay as they were. roomId and places, when given, are set on every time. When classes with people booked or waiting would move or be cancelled, nothing is changed and the answer is confirm with how many classes and bookings move and how many are cancelled: call again with confirm set to that total of classes. The people booked are then emailed the new time, or that their class is cancelled, as when one class is changed. A person's act: called by anyone else it waits for a person to approve it. Refused when two times share a day and start (same_time) or a time is not this class's (not_found). (Extension tool from Bookings 0.1.0.)",
+      "description": "Change when a class is on, from a date: give every weekly time it is to have from then (each with its days, start and minutes; one it has now by its id, a new one without). A time left out ends the day before the date; a time changed moves its classes from the date, a day swapped for another moves each week's class to the new day with its bookings, and days taken off one time and given as a new time of their own take their classes and bookings to it; earlier classes stay as they were. roomId and places, when given, are set on every time. When classes with people booked or waiting would move or be cancelled, nothing is changed and the answer is confirm with how many classes and bookings move and how many are cancelled: call again with confirm set to that total of classes. The people booked are then emailed the new time, or that their class is cancelled, as when one class is changed. A person's act: called by anyone else it waits for a person to approve it. With a location, only the times there are changed; those at other locations stay as they are. Refused when two times share a day and start (same_time) or a time is not this class's (not_found). (Extension tool from Bookings 0.1.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -145568,6 +147636,12 @@
             "minimum": 0,
             "maximum": 10000,
             "description": "Its class capacity"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Only what is at this location; left out, every location's"
           },
           "confirm": {
             "type": "integer",
@@ -145785,6 +147859,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -145825,6 +147900,16 @@
             "type": "string",
             "maxLength": 120,
             "description": "Why, as staff read it"
+          },
+          "locations": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "Only these locations close; left out, every one"
           },
           "membersReason": {
             "type": "string",
@@ -145955,6 +148040,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -146298,6 +148384,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -146580,6 +148667,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -147587,6 +149675,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -147620,10 +149709,16 @@
           },
           "timeZone": {
             "default": "UTC",
-            "description": "The zone the date is in (the business's, e.g. Australia/Sydney)",
+            "description": "The zone the date is in (the location's, e.g. Australia/Sydney)",
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Only what is at this location; left out, every location's"
           }
         },
         "required": [
@@ -147738,6 +149833,33 @@
                     "string",
                     "null"
                   ]
+                },
+                "location": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The location it is at; null when the business has one"
                 },
                 "staffMember": {
                   "type": [
@@ -147894,6 +150016,7 @@
                 "startsAt",
                 "endsAt",
                 "timeZone",
+                "location",
                 "staffMember",
                 "staffMemberId",
                 "room",
@@ -147993,6 +150116,54 @@
         "additionalProperties": false
       },
       "live": true,
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.dayLocations",
+      "description": "The open locations a timetable or a day's classes can be narrowed to (day's `location`), each with its name and time zone. Empty while the business has one: there is nothing to pick. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "timezone": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "timezone"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
       "invalidates": [],
       "pack": "bookings"
     },
@@ -148247,6 +150418,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -148437,6 +150609,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -148552,6 +150725,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -148670,6 +150844,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -148794,6 +150969,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -149069,6 +151245,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -149230,6 +151407,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -149391,6 +151569,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -149526,6 +151705,7 @@
                   "closed",
                   "staff_only",
                   "no_use",
+                  "not_in_plan",
                   "already_booked",
                   "full",
                   "too_late",
@@ -149553,7 +151733,7 @@
                   "limited",
                   "gear"
                 ],
-                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -149715,6 +151895,30 @@
                 ],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "plans": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "For not_in_plan: the plans and passes on sale to them that work there"
               },
               "needs": {
                 "type": "object",
@@ -149974,6 +152178,30 @@
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
               },
+              "plans": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "For not_in_plan: the plans and passes on sale to them that work there"
+              },
               "needs": {
                 "type": "object",
                 "properties": {
@@ -150108,6 +152336,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -150496,6 +152725,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -150647,6 +152877,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -150929,6 +153160,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -151263,6 +153495,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -151642,6 +153875,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -152092,6 +154326,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -152188,6 +154423,7 @@
                   "closed",
                   "staff_only",
                   "no_use",
+                  "not_in_plan",
                   "already_booked",
                   "full",
                   "too_late",
@@ -152215,7 +154451,7 @@
                   "limited",
                   "gear"
                 ],
-                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -152378,6 +154614,30 @@
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
               },
+              "plans": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "For not_in_plan: the plans and passes on sale to them that work there"
+              },
               "needs": {
                 "type": "object",
                 "properties": {
@@ -152469,6 +154729,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -152553,6 +154814,7 @@
                   "closed",
                   "staff_only",
                   "no_use",
+                  "not_in_plan",
                   "already_booked",
                   "full",
                   "too_late",
@@ -152580,7 +154842,7 @@
                   "limited",
                   "gear"
                 ],
-                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -152743,6 +155005,30 @@
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
               },
+              "plans": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "For not_in_plan: the plans and passes on sale to them that work there"
+              },
               "needs": {
                 "type": "object",
                 "properties": {
@@ -152834,6 +155120,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -153091,6 +155378,7 @@
                   "closed",
                   "staff_only",
                   "no_use",
+                  "not_in_plan",
                   "already_booked",
                   "full",
                   "too_late",
@@ -153118,7 +155406,7 @@
                   "limited",
                   "gear"
                 ],
-                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -153281,6 +155569,30 @@
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
               },
+              "plans": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "For not_in_plan: the plans and passes on sale to them that work there"
+              },
               "needs": {
                 "type": "object",
                 "properties": {
@@ -153372,6 +155684,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -153773,6 +156086,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -154078,6 +156392,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -154145,6 +156460,33 @@
                 },
                 "name": {
                   "type": "string"
+                },
+                "location": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Where it is; null while there is one location"
                 },
                 "bookable": {
                   "type": "boolean",
@@ -154350,6 +156692,7 @@
               "required": [
                 "id",
                 "name",
+                "location",
                 "bookable",
                 "byPlace",
                 "most",
@@ -154818,6 +157161,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -155239,6 +157583,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -155546,6 +157891,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -155576,6 +157922,20 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "location": {
+            "default": null,
+            "description": "Where it is; left out, as it is, or the only location there is",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name": {
             "type": "string",
@@ -156015,6 +158375,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -156052,6 +158413,26 @@
               "null"
             ]
           },
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The open locations, the main one first; none while there is one"
+          },
           "rooms": {
             "type": "array",
             "items": {
@@ -156059,6 +158440,13 @@
               "properties": {
                 "id": {
                   "type": "string"
+                },
+                "location": {
+                  "description": "Where it is; null while there is one",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "name": {
                   "type": "string",
@@ -156443,6 +158831,7 @@
               },
               "required": [
                 "id",
+                "location",
                 "name",
                 "about",
                 "bookable",
@@ -156473,6 +158862,7 @@
         },
         "required": [
           "currency",
+          "locations",
           "rooms"
         ],
         "additionalProperties": false
@@ -156671,6 +159061,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -156810,6 +159201,33 @@
                   "string",
                   "null"
                 ]
+              },
+              "location": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The location it is at; null when the business has one"
               },
               "staffMember": {
                 "type": [
@@ -156966,6 +159384,7 @@
               "startsAt",
               "endsAt",
               "timeZone",
+              "location",
               "staffMember",
               "staffMemberId",
               "room",
@@ -157328,7 +159747,7 @@
     },
     {
       "name": "x.bookings.streams",
-      "description": "Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with its ages and the weekly times it is on (days, start, minutes, room, class capacity), its labels, whether it is joined online and with what link, and whether the website hides it; then the classes in no stream; the rooms a new class can be put in; and every label. A class whose stream was deleted is among those in no stream. A weekly time whose last date has passed is left out. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with its ages and the weekly times it is on (days, start, minutes, room, class capacity), its labels, whether it is joined online and with what link, and whether the website hides it; then the classes in no stream; the rooms a new class can be put in; and every label. A class whose stream was deleted is among those in no stream. A weekly time whose last date has passed is left out. With a location, only the weekly times and rooms there. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -157336,7 +159755,14 @@
       "kind": "query",
       "input": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Only what is at this location; left out, every location's"
+          }
+        },
         "additionalProperties": {}
       },
       "output": {
@@ -157940,6 +160366,7 @@
         "x.bookings.coachTimes",
         "x.bookings.coachWords",
         "x.bookings.day",
+        "x.bookings.dayLocations",
         "x.bookings.findPeople",
         "x.bookings.myCoachPage",
         "x.bookings.oneToOneSetup",
@@ -176446,6 +178873,36 @@
                     "null"
                   ]
                 },
+                "worksAt": {
+                  "type": "string",
+                  "enum": [
+                    "every",
+                    "home",
+                    "chosen"
+                  ],
+                  "description": "Where it works: every location, the member's home, or the ones in `locations`"
+                },
+                "locations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "With `chosen`: location ids"
+                },
+                "locationNames": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The names of the `locations` it works at (empty unless `chosen`); null while the business has one location, when where it works is not worth saying"
+                },
                 "id": {
                   "type": "string"
                 },
@@ -176544,6 +179001,9 @@
                 "weekdays",
                 "fromMinute",
                 "untilMinute",
+                "worksAt",
+                "locations",
+                "locationNames",
                 "id",
                 "kind",
                 "title",
@@ -176993,6 +179453,25 @@
               "months"
             ]
           },
+          "worksAt": {
+            "type": "string",
+            "enum": [
+              "every",
+              "home",
+              "chosen"
+            ],
+            "description": "Where it works; left out, as it is (a new plan: every location)"
+          },
+          "locations": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "With `chosen`: the locations it works at"
+          },
           "whoCan": {
             "default": [],
             "description": "Who can have it, more than one: new (never a plan, a pass or a class), returning (away whoAway months), locals (whoPostcodes), proof (whoProofs), families, members (whoPlans). Empty: anyone",
@@ -177257,6 +179736,32 @@
                   "default": true,
                   "type": "boolean"
                 },
+                "at": {
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "location": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "amount": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000000,
+                        "description": "In the major unit"
+                      }
+                    },
+                    "required": [
+                      "location",
+                      "amount"
+                    ],
+                    "additionalProperties": {}
+                  },
+                  "description": "The locations where it is another amount; left out, those stay as they are. People pay the price of their home location"
+                },
                 "whoCan": {
                   "default": [],
                   "description": "Who can have it, more than one: new (never a plan, a pass or a class), returning (away whoAway months), locals (whoPostcodes), proof (whoProofs), families, members (whoPlans). Empty: anyone",
@@ -177368,6 +179873,31 @@
                   "exclusiveMinimum": 0,
                   "maximum": 100000,
                   "description": "In the major unit"
+                },
+                "at": {
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "location": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "amount": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 100000
+                      }
+                    },
+                    "required": [
+                      "location",
+                      "amount"
+                    ],
+                    "additionalProperties": {}
+                  },
+                  "description": "Every location with an amount of its own; left out, they stay as they are"
                 },
                 "price": {
                   "default": null,
@@ -177597,6 +180127,20 @@
                     "months"
                   ]
                 },
+                "worksAt": {
+                  "type": "string",
+                  "enum": [
+                    "every",
+                    "home",
+                    "chosen"
+                  ]
+                },
+                "locations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "whoCan": {
                   "type": "array",
                   "items": {
@@ -177759,6 +180303,31 @@
                       "id": {
                         "type": "string"
                       },
+                      "at": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "location": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "amount": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1000000,
+                              "description": "In the major unit"
+                            }
+                          },
+                          "required": [
+                            "location",
+                            "amount"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "The locations where it is not the usual amount"
+                      },
                       "nextId": {
                         "description": "The plan's price it moves to after its length",
                         "type": [
@@ -177835,6 +180404,7 @@
                       "lengthUnit",
                       "length",
                       "id",
+                      "at",
                       "nextId",
                       "shown",
                       "whoCan",
@@ -177864,6 +180434,31 @@
                         "type": "number",
                         "description": "In the major unit of `currency`"
                       },
+                      "at": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "location": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "amount": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1000000,
+                              "description": "In the major unit"
+                            }
+                          },
+                          "required": [
+                            "location",
+                            "amount"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "The locations where it is not the usual amount"
+                      },
                       "priceId": {
                         "description": "The one price it is charged with; null: every price",
                         "type": [
@@ -177876,6 +180471,7 @@
                       "id",
                       "name",
                       "amount",
+                      "at",
                       "priceId"
                     ],
                     "additionalProperties": false
@@ -177906,6 +180502,8 @@
                 "agesFrom",
                 "agesTo",
                 "agesIn",
+                "worksAt",
+                "locations",
                 "whoCan",
                 "whoAway",
                 "whoPostcodes",
@@ -177921,6 +180519,26 @@
               "additionalProperties": false
             }
           },
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Where a plan can work; empty while the business has one location"
+          },
           "currency": {
             "description": "The currency prices are in (ISO 4217), the deployment's one; null until it is set",
             "type": [
@@ -177931,6 +180549,7 @@
         },
         "required": [
           "plans",
+          "locations",
           "currency"
         ],
         "additionalProperties": false

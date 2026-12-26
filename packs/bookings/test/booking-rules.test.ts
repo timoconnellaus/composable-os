@@ -196,6 +196,38 @@ describe("a refusal has its own code and a sentence that says what to do", () =>
     expect(pass.offer).toBeUndefined();
   });
 
+  it("offers only a plan the host says pays for it where the class is", async () => {
+    const used = (plans: unknown[]) =>
+      refused("allowance", {
+        reason: "no_uses_left",
+        uses: 2,
+        used: 2,
+        period: "week:2027-02-01",
+        plans,
+      });
+    expect(await used([{ id: "Unlimited" }])).toMatchObject({ offer: { planId: "Unlimited" } });
+    expect((await used([])).offer).toBeUndefined();
+  });
+
+  it("a plan that works elsewhere says nothing of when booking opens here", async () => {
+    const h = host(
+      {
+        "my.create": refuse("state_window_not_open", { opensAt: OPENS }),
+        "capacity.entry": () => ({
+          entries: [entry({ opensAt: OPENS, opens: { holds: false, days: 7, holderDays: 7 } })],
+        }),
+      },
+      [
+        plan("Elsewhere", { opensDays: 40, worksAt: "chosen", locations: ["loc_elsewhere"] }),
+        plan("Home", { opensDays: 30, worksAt: "home" }),
+        plan("Here", { opensDays: 14, worksAt: "every" }),
+      ],
+    );
+    expect(await h.runTool("book", { classId: "cls_1" }, { caller: PRIYA })).toMatchObject({
+      message: "Booking opens Thu 28 Jan, 8:00 am. On a plan you can book 14 days before.",
+    });
+  });
+
   it("offers nothing where there are no plans, or no Memberships", async () => {
     const details = { reason: "no_uses_left", uses: 3, period: "week:2027-02-01" };
     const without = await refused("allowance", details, {

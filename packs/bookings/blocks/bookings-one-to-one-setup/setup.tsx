@@ -16,13 +16,15 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ItemButton, ItemContent, ItemDescription, ItemTitle } from "../ui-item/item.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import type { LocationHooks } from "./at-locations.tsx";
 import { blankDraft, type Draft, draftOf } from "./draft.ts";
 import { EditOneToOne } from "./edit.tsx";
 
 type Hooks = Pick<
   BookingsHooks,
   "useOneToOneSetup" | "useOneToOneSave" | "useCurrency" | "useNeedsChoices"
->;
+> &
+  LocationHooks;
 
 /** Who can book it, and what stops them. */
 function standing(service: OneToOneSetupService, setup: Setup): string {

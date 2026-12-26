@@ -15,6 +15,7 @@ import { sql } from "kysely";
 import { ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition, PlanPricesDefinition } from "../fields/types.ts";
+import { byLocationFields, everyValue } from "../locations/values.ts";
 import { toMinorUnits } from "../orders/settings.ts";
 import type { Principal } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
@@ -140,8 +141,9 @@ export function pricesOf(
 }
 
 const readerOf =
-  (object: ObjectDefinition, row: AnyRow): Reader =>
+  (object: ObjectDefinition, row: AnyRow, at?: ReadonlyMap<string, unknown>): Reader =>
   (name) => {
+    if (name && at?.has(name)) return at.get(name);
     const field = name ? object.fields.find((f) => f.name === name) : undefined;
     const column = field ? viewColumnOf(field) : null;
     return column ? (row[column] ?? null) : null;
@@ -167,6 +169,7 @@ async function readRows(
   planId: string,
   currency: string,
   buyer: Principal | undefined,
+  location: string | null | undefined,
 ): Promise<{ rows: Map<string, PriceRow>; buyable: ReadonlySet<string> }> {
   const found = pricesOf(plan);
   if (!found) return { rows: new Map(), buyable: new Set() };
@@ -181,11 +184,12 @@ async function readRows(
     .orderBy("id")
     .limit(MAX_PRICES)
     .execute()) as AnyRow[];
+  const own = await ownPrices(db, object, raw, location);
   const rows = new Map<string, PriceRow>();
   const nextOf = new Map<string, unknown>();
   for (const row of raw) {
-    const read = readerOf(object, row);
     const id = String(row.id);
+    const read = readerOf(object, row, own.get(id));
     const values = Object.fromEntries(object.fields.map((f) => [f.name, read(f.name)]));
     const who = whoCanIn(object, values);
     const after = read(declared.after);
@@ -221,6 +225,25 @@ async function readRows(
   return { rows, buyable };
 }
 
+/** What one location's prices say of their own (ADR 2283), by price record and field. */
+async function ownPrices(
+  db: Kysely<CoreDatabase>,
+  object: ObjectDefinition,
+  rows: readonly AnyRow[],
+  location: string | null | undefined,
+): Promise<Map<string, Map<string, unknown>>> {
+  const out = new Map<string, Map<string, unknown>>();
+  if (!location || !rows.length || !byLocationFields(object).length) return out;
+  const ids = rows.map((r) => String(r.id));
+  for (const v of await everyValue(db, object.name, ids)) {
+    if (v.location !== location) continue;
+    const fields = out.get(v.record) ?? new Map<string, unknown>();
+    fields.set(v.field, v.value);
+    out.set(v.record, fields);
+  }
+  return out;
+}
+
 /** The most prices one plan's are read of. */
 export const MAX_PRICES = 100;
 
@@ -235,14 +258,43 @@ function withNext(price: PlanPrice, next: PlanPrice | null): PlanPrice | { probl
 /** Whether a sale window's ends (a record's own values) let it be sold now. */
 export type PriceWindow = (from: unknown, until: unknown) => boolean;
 
+/**
+ * What one price of a plan is at a location, as its record says now, or null when it is gone or
+ * cannot be sold: what a running subscription moves to with its holder's home (ADR 2283).
+ */
+export async function priceAt(
+  db: Kysely<CoreDatabase>,
+  plan: ObjectDefinition,
+  planId: string,
+  priceId: string,
+  options: { currency: string; location: string | null },
+): Promise<PlanPrice | null> {
+  const { rows } = await readRows(db, plan, planId, options.currency, undefined, options.location);
+  const price = rows.get(priceId)?.price;
+  return price && !("problem" in price) ? price : null;
+}
+
 /** The prices of a plan `buyer` may choose now, in the order the business set; `forSome`: not anybody's. */
 export async function planPrices(
   db: Kysely<CoreDatabase>,
   plan: ObjectDefinition,
   planId: string,
-  options: { currency: string; buyer?: Principal | undefined; onSale: PriceWindow },
+  options: {
+    currency: string;
+    buyer?: Principal | undefined;
+    onSale: PriceWindow;
+    /** The home location whose own prices are read (ADR 2283); none: the usual ones. */
+    location?: string | null | undefined;
+  },
 ): Promise<(PlanPrice & { forSome: boolean })[]> {
-  const { rows, buyable } = await readRows(db, plan, planId, options.currency, options.buyer);
+  const { rows, buyable } = await readRows(
+    db,
+    plan,
+    planId,
+    options.currency,
+    options.buyer,
+    options.location,
+  );
   return [...rows.values()]
     .flatMap((r) =>
       "problem" in r.price || !buyable.has(r.id) || !options.onSale(r.window.from, r.window.until)
@@ -271,7 +323,7 @@ export async function planLine(
   currency: string,
 ): Promise<true | "set"> {
   const object = getObject(plan);
-  return object && (await priceForSome(db, object, planId, priceId, currency)) ? "set" : true;
+  return object && (await priceForSome(db, object, planId, priceId, currency, null)) ? "set" : true;
 }
 
 /** A price only some people can have, and what they pay once they stop being one of them. */
@@ -293,10 +345,12 @@ export async function priceForSome(
   planId: string,
   priceId: string | null | undefined,
   currency: string,
+  /** The home location whose own prices are read (ADR 2283); null: the usual ones. */
+  location: string | null,
 ): Promise<PriceForSome | null> {
   const found = pricesOf(plan);
   if (!found || !priceId) return null;
-  const { rows } = await readRows(db, plan, planId, currency, undefined);
+  const { rows } = await readRows(db, plan, planId, currency, undefined, location);
   const row = rows.get(priceId);
   if (!row?.who || "problem" in row.price) return null;
   const { every } = row.price;
@@ -333,10 +387,19 @@ export async function choosePrice(
     buyer?: Principal | undefined;
     onSale: PriceWindow;
     purpose: "join" | "change" | "once";
+    /** The home location whose own prices are read (ADR 2283); none: the usual ones. */
+    location?: string | null | undefined;
   },
 ): Promise<PlanPrice> {
   const { priceId, purpose } = options;
-  const { rows, buyable } = await readRows(db, plan, planId, options.currency, options.buyer);
+  const { rows, buyable } = await readRows(
+    db,
+    plan,
+    planId,
+    options.currency,
+    options.buyer,
+    options.location,
+  );
   const fits = (price: PlanPrice) =>
     purpose === "once" ? !price.every : price.every !== null && (purpose === "join" || !price.next);
   if (priceId !== undefined) {

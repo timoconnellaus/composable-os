@@ -22,6 +22,8 @@ import type {
   WindowDefinition,
   WindowNumberDefinition,
 } from "../fields/types.ts";
+import { locationOfRecord } from "../locations/index.ts";
+import { byLocationFields, recordAt, valuesAt } from "../locations/values.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localDaysBefore } from "../time/local.ts";
@@ -35,6 +37,8 @@ export interface PathReader {
   read(path: string): Promise<unknown>;
   /** The declaring extension's setting: its stored value, else its declared default. */
   setting(name: string): Promise<unknown>;
+  /** The location the record is at (ADR 0911), or null: whose own values are read (ADR 2280). */
+  location(): Promise<string | null>;
   /**
    * What the record's Person holds that covers it says for a window's number (ADR 2130): one entry
    * for each holder, null where it says nothing; empty when they hold nothing that covers it.
@@ -44,12 +48,12 @@ export interface PathReader {
 
 /**
  * What readers of one call share, so that judging a page of records reads each class type, plan
- * and setting once.
+ * and setting once at each location (ADR 2280).
  */
 export interface ReadCache {
-  /** Records read through a relation, by object and id. */
+  /** Records read through a relation, by object, id and, where they can differ, location. */
   readonly records: Map<string, Promise<Record<string, unknown> | null>>;
-  /** Each extension's settings. */
+  /** Each extension's settings, by extension and location. */
   readonly settings: Map<string, Promise<Record<string, unknown>>>;
   readonly held: HeldCache;
 }
@@ -62,6 +66,9 @@ export function readCache(): ReadCache {
  * A reader over `after` (the record as the write leaves it) for `object`, reading each record
  * once. Every field a path names is the declaring extension's (the SDK checks it): on another
  * extension's object, the field this extension adds to it (`<extension>.<field>` in the registry).
+ *
+ * A related record and a setting are read as they are at the record's location (ADR 2280): the
+ * class type of a class at Harbour Road with Harbour Road's own numbers, where it has any.
  */
 export function pathReader(
   ctx: Reader,
@@ -71,8 +78,15 @@ export function pathReader(
 ): PathReader {
   const ext = object.extension;
   const { records } = cache;
-  const load = (target: ObjectDefinition, id: string) => {
-    const key = `${target.name}:${id}`;
+  let at: Promise<string | null> | undefined;
+  const location = () => {
+    at ??= locationOfRecord(ctx, object, after);
+    return at;
+  };
+  const load = async (target: ObjectDefinition, id: string) => {
+    // Only what can differ asks where the record is.
+    const where = byLocationFields(target).length ? await location() : null;
+    const key = where ? `${target.name}:${id}@${where}` : `${target.name}:${id}`;
     const cached = records.get(key);
     if (cached) return cached;
     const promise = (async () => {
@@ -90,7 +104,7 @@ export function pathReader(
           values[field.name] = stored[field.column];
         }
       }
-      return values;
+      return where ? recordAt(ctx.db, target, id, values, where) : values;
     })();
     records.set(key, promise);
     return promise;
@@ -98,10 +112,22 @@ export function pathReader(
   /** A field's registry name on `on`: this extension's own name there. */
   const nameOn = (on: ObjectDefinition, local: string) =>
     ext ? registryFieldName(ext, on.name, local) : local;
+  let settings: Promise<Record<string, unknown>> | undefined;
   const loadSettings = () => {
     if (!ext) return Promise.resolve<Record<string, unknown>>({});
-    const settings = cache.settings.get(ext) ?? extensionSettingValues(ctx.db, ext);
-    cache.settings.set(ext, settings);
+    const usual = cache.settings.get(ext) ?? extensionSettingValues(ctx.db, ext);
+    cache.settings.set(ext, usual);
+    settings ??= location().then((where) => {
+      if (!where) return usual;
+      const key = `${ext}@${where}`;
+      const known =
+        cache.settings.get(key) ??
+        Promise.all([usual, valuesAt(ctx.db, { owner: ext, record: "" }, where)]).then(
+          ([values, own]) => ({ ...values, ...own }),
+        );
+      cache.settings.set(key, known);
+      return known;
+    });
     return settings;
   };
   return {
@@ -127,6 +153,7 @@ export function pathReader(
     async setting(name) {
       return (await loadSettings())[name] ?? null;
     },
+    location,
     held(term) {
       return heldTerms(ctx, object, after, term, cache.held);
     },

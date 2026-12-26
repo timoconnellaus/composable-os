@@ -49,3 +49,9 @@ not open only by pressing Book.
   once.
 - Staff and the host are not bound, as before. What staff read before they go on is
   [ADR 2131](2131-limits-on-how-much-one-person-books.md).
+
+## Note (2026-12-25, stage 168, ADRs 2280 and 2281): by location
+
+A window's numbers are read as they are at the class's location. A holder that does not work there
+does not cover the class, so it gives it no number. A refusal for uses gone names every plan that
+would pay for the class where it is (`plans`), and the offer is chosen from those.

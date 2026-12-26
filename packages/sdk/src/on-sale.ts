@@ -67,11 +67,23 @@ export async function whoFor(ctx: ExtensionContext, object: string, ids: string[
 }
 
 /** The offer on each thing on sale, as the host says; for a plan, on each of its prices. */
-export async function offersOn(ctx: ExtensionContext, object: string, ids: string[], who?: string) {
+export async function offersOn(
+  ctx: ExtensionContext,
+  object: string,
+  ids: string[],
+  who?: string,
+  /** The location whose prices they are; left out: the home location of whoever it is for. */
+  location?: string,
+) {
   const { items } = ids.length
     ? await ctx.ops.call<{
         items: (NonNullable<OfferAnswer> & { id: string; priceId: string | null })[];
-      }>("discount.onSale", { object, ids, ...whose(ctx, who) })
+      }>("discount.onSale", {
+        object,
+        ids,
+        ...whose(ctx, who),
+        ...(location ? { location } : {}),
+      })
     : { items: [] };
   const by = new Map(
     items.map(({ id: of, priceId, title, usual, amount, payments, gift }) => [

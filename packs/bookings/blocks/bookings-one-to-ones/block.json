@@ -3,6 +3,7 @@
   "pack": "bookings",
   "skin": "web",
   "operations": [
+    "location.shown",
     "x.bookings.oneToOnes",
     "x.bookings.oneToOneTimes",
     "x.bookings.oneToOneCheck",
@@ -28,6 +29,7 @@
     "ui-empty-state",
     "ui-field",
     "ui-item",
+    "ui-select",
     "ui-toggle-group",
     "web-agree",
     "web-birth-date",

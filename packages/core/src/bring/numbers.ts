@@ -5,6 +5,7 @@
 import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type SaidNumber, type SettingManifest, saidAs } from "@composable-os/sdk";
 import { type Kysely, sql } from "kysely";
+import { valuesAt } from "../locations/values.ts";
 import { extensionSettingValues } from "../records/windows.ts";
 import type { BringSource } from "./gear.ts";
 
@@ -20,11 +21,14 @@ const plain = (label: string) => label.replace(/\s*\([^)]*\)\s*$/, "");
 
 /**
  * Every number that can be stated and what it says now. `of`: records with numbers of their own,
- * the first that has one winning (a class type's own free cancel time on its page).
+ * the first that has one winning (a class type's own free cancel time on its page). `location`: where
+ * it is said of, whose own settings come before the usual ones (ADR 2280); the records are given as
+ * they are there.
  */
 export async function numbersSaid(
   db: Kysely<CoreDatabase>,
   of: readonly Pick<BringSource, "object" | "values">[] = [],
+  location: string | null = null,
 ): Promise<SaidNumber[]> {
   const rows = await db
     .selectFrom("core_extensions")
@@ -42,7 +46,10 @@ export async function numbersSaid(
       (entry): entry is [string, { label: string; says: Says }] => Boolean(entry[1].says),
     );
     if (!said.length) continue;
-    const values = await extensionSettingValues(db, row.id);
+    const values = {
+      ...(await extensionSettingValues(db, row.id)),
+      ...(await valuesAt(db, { owner: row.id, record: "" }, location)),
+    };
     for (const [name, { label, says }] of said) {
       if (out.has(says.name)) continue;
       let value: number | null = null;

@@ -7,6 +7,7 @@
 // needs it, so it shows only where there are two prices to tell apart.
 import { priceWords } from "@composable-os/client";
 import {
+  amountOf,
   everyOf,
   FEES_MAX,
   type FeeForm,
@@ -19,6 +20,7 @@ import {
 import { t } from "@composable-os/pack-memberships/messages";
 import { PlusIcon, XIcon } from "lucide-react";
 import { Button } from "../ui-button/button.tsx";
+import { DifferentAt } from "../ui-different-at/different-at.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import {
@@ -35,11 +37,14 @@ const EVERY = "every";
 export function JoiningFees({
   form,
   currency,
+  locations,
   problems,
   onChange,
 }: {
   form: PlanForm;
   currency: string | null;
+  /** Where one can be another amount; empty while there is one location. */
+  locations: { id: string; name: string }[];
   problems: PlanProblems["fees"] | undefined;
   onChange: (fees: FeeForm[]) => void;
 }) {
@@ -115,6 +120,23 @@ export function JoiningFees({
                   ) : null}
                 </div>
                 {wrong ? <FieldError id={errorId}>{wrong.name ?? wrong.amount}</FieldError> : null}
+                <DifferentAt
+                  locations={locations}
+                  label={t("gym.memberships.plans.feeAmount", { n })}
+                  value={fee.at}
+                  start={fee.amount}
+                  onChange={(at) => change(fee.key, { at })}
+                >
+                  {({ value, set, label }) => (
+                    <AmountInput
+                      label={label}
+                      currency={currency}
+                      value={value}
+                      errorId={wrong?.amount && !amountOf(value) ? errorId : undefined}
+                      onChange={set}
+                    />
+                  )}
+                </DifferentAt>
                 <Button
                   type="button"
                   variant="ghost"

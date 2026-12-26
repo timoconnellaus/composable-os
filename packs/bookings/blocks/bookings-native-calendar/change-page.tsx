@@ -98,7 +98,9 @@ function TimeRow({
   onPress: () => void;
 }) {
   const when = klass.startsAt ? dayAndTime(klass.startsAt, klass.timeZone) : "";
-  const detail = [klass.staffMember?.name, placesLabel(klass.places)].filter(Boolean).join(" · ");
+  const detail = [klass.staffMember?.name, klass.location?.name, placesLabel(klass.places)]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <Pressable
       accessibilityRole="button"

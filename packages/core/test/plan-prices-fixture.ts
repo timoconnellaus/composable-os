@@ -247,6 +247,8 @@ export function planPricesFixture(
                   label: "Amount",
                   currency: CURRENCY,
                   required: true,
+                  // Each location may have its own (stage 168, ADR 2283).
+                  byLocation: true,
                 },
                 unit: { ...select("Every", ["week", "month", "year", "once"]), required: true },
                 count: { type: "number" as const, label: "How many" },
@@ -290,6 +292,7 @@ export function planPricesFixture(
                   label: "Amount",
                   currency: CURRENCY,
                   required: true,
+                  byLocation: true,
                 },
                 position: { type: "number" as const, label: "Order" },
               },

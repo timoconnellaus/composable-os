@@ -61,8 +61,20 @@ const fortnight = (id: string, amount: number, more: object = {}): Values => ({
   ...more,
 });
 
+interface Own {
+  of: { object: string; id: string };
+  field: string;
+  location: string;
+  value: unknown;
+}
+const LOCATIONS = [
+  { id: "loc_main", name: "Kestrel Lane" },
+  { id: "loc_road", name: "Harbour Road" },
+];
+
 function hostWith(prices: Values[], plans: Values[] = []): TestHost {
   const all = (object: string) => [...(host.records.get(object)?.values() ?? [])];
+  const own: Own[] = [];
   const items = (rows: Record<string, unknown>[]) => ({
     items: rows.map((v) => ({ id: String(v.id), values: v })),
     nextCursor: null,
@@ -81,6 +93,17 @@ function hostWith(prices: Values[], plans: Values[] = []): TestHost {
     },
     operations: {
       // As the host's visibility seam answers the public: a hidden price is not there at all.
+      // Nothing has a price or an age of its own at a location (stage 168).
+      "location.shown": () => ({ items: LOCATIONS, home: null }),
+      "location.values.list": () => ({ items: own }),
+      "location.values.set": (input) => {
+        const { of, field, location, value } = input as unknown as Own;
+        const at = own.findIndex((v) => v.of.id === of.id && v.location === location);
+        if (at >= 0) own.splice(at, 1);
+        if (value !== null) own.push({ of, field, location, value });
+        return input;
+      },
+      "location.values.at": () => ({ location: "loc_main", items: [] }),
       // Nobody is told apart and nothing is on offer (stage 170).
       "person.whoFits": () => ({ personId: null, items: [] }),
       "discount.onSale": () => ({ items: [] }),
@@ -274,6 +297,41 @@ describe("the plan editor's save", () => {
     expect(host.calls.filter((c) => /create|update|delete/.test(c.operation))).toEqual([]);
   });
 
+  it("where a plan works and its own prices at a location are saved, and read back", async () => {
+    const host = hostWith([]);
+    const read = async () =>
+      host.runTool<{ plans: StaffPlan[]; locations: { id: string }[] }>(
+        "staffPlans",
+        {},
+        { caller: STAFF },
+      );
+    const plan = { planId: "plan_full", title: "Full Gym", status: "on_sale" };
+    const saved = await save(host, {
+      ...plan,
+      worksAt: "chosen",
+      locations: ["loc_main"],
+      prices: [price({ at: [{ location: "loc_road", amount: 54 }] })],
+    });
+    let out = await read();
+    expect(out.locations).toEqual(LOCATIONS);
+    expect(out.plans[0]).toMatchObject({
+      worksAt: "chosen",
+      locations: ["loc_main"],
+      prices: [{ amount: 64, at: [{ location: "loc_road", amount: 54 }] }],
+    });
+    // Left out, as they are; an empty list, the usual price again.
+    const id = saved.priceIds[0];
+    await save(host, { ...plan, prices: [price({ id })] });
+    out = await read();
+    expect(out.plans[0]?.prices[0]?.at).toHaveLength(1);
+    await save(host, { ...plan, worksAt: "every", prices: [price({ id, at: [] })] });
+    out = await read();
+    expect(out.plans[0]).toMatchObject({ worksAt: "every", locations: [], prices: [{ at: [] }] });
+    await expect(
+      save(host, { ...plan, worksAt: "chosen", prices: [price({ id })] }),
+    ).rejects.toMatchObject({ details: { rule: "locations" } });
+  });
+
   it("keeps, adds and removes joining fees, each on the plan or one of its prices", async () => {
     const host = hostWith([fortnight("p_a", 50, { lengthUnit: "months", length: 12 })]);
     const all = () => [...(host.records.get("memberships.fee")?.values() ?? [])];
@@ -304,9 +362,14 @@ describe("the plan editor's save", () => {
       planId: "plan_full",
       title: "Full Gym",
       prices: [price({ id: "p_a", amount: 50 })],
-      fees: [{ id: key?.id, name: "Key", amount: 95 }],
+      fees: [{ id: key?.id, name: "Key", amount: 95, at: [{ location: "loc_road", amount: 60 }] }],
     });
     expect(all()).toMatchObject([{ id: key?.id, amount: 95, position: 0 }]);
+    // What it is at another location is read back with it.
+    const after = await host.runTool<{ plans: StaffPlan[] }>("staffPlans", {}, { caller: STAFF });
+    expect(after.plans[0]?.fees).toMatchObject([
+      { name: "Key", amount: 95, at: [{ location: "loc_road", amount: 60 }] },
+    ]);
   });
 
   it.each([
@@ -539,8 +602,8 @@ describe("what the editor holds", () => {
     expect(feesWith(with2, a).map((f) => f.amount)).toEqual([89]);
     expect(feesWith(with2, b).map((f) => f.amount)).toEqual([75, 89]);
     expect(inputOf(with2, "on_sale").fees).toEqual([
-      { name: "Joining fee", amount: 75, price: 1 },
-      { name: "Key", amount: 89, price: null },
+      { name: "Joining fee", amount: 75, at: [], price: 1 },
+      { name: "Key", amount: 89, at: [], price: null },
     ]);
     // Left behind, it would be charged with every price.
     expect(withoutPrice(with2, b).fees.map((f) => f.name)).toEqual(["Key"]);
@@ -579,6 +642,17 @@ describe("what the editor holds", () => {
     expect(agesOfForm(withAges(kids, { agesTo: "3" }))).toBe("3 and under");
   });
 
+  it("chosen locations need one chosen, and a location's own price an amount", () => {
+    const form = two();
+    expect(problemsOf({ ...form, worksAt: "chosen" }, false)?.locations).toBeTruthy();
+    const [a] = keys(form);
+    const at = (typed: string) => withPrice(form, a, { at: { loc_road: typed } });
+    expect(Object.keys(problemsOf(at(""), true)?.prices ?? {})).toEqual([a]);
+    expect(inputOf(at("12"), "on_sale").prices[0]?.at).toEqual([
+      { location: "loc_road", amount: 12 },
+    ]);
+  });
+
   it("gives back a plan it read as it was", () => {
     const plan: StaffPlan = {
       id: "plan_full",
@@ -603,6 +677,8 @@ describe("what the editor holds", () => {
       agesFrom: 6,
       agesTo: 12,
       agesIn: "years",
+      worksAt: "chosen",
+      locations: ["loc_main"],
       ...ANYONE,
       tooOld: "move",
       tooOldPlan: "plan_teens",
@@ -613,12 +689,18 @@ describe("what the editor holds", () => {
         items: [{ of: "levels.skill", id: "skl_1" }],
       },
       prices: [
-        { id: "a", nextId: "b", ...HIDDEN, ...like(14.5) },
-        { id: "b", nextId: null, ...HIDDEN, ...like(0) },
+        {
+          id: "a",
+          nextId: "b",
+          ...HIDDEN,
+          at: [{ location: "loc_road", amount: 12 }],
+          ...like(14.5),
+        },
+        { id: "b", nextId: null, ...HIDDEN, at: [], ...like(0) },
       ],
       fees: [
-        { id: "f", name: "Joining fee", amount: 75, priceId: "b" },
-        { id: "g", name: "Key", amount: 89.5, priceId: null },
+        { id: "f", name: "Joining fee", amount: 75, at: [], priceId: "b" },
+        { id: "g", name: "Key", amount: 89.5, at: [], priceId: null },
       ],
     };
     const { id, members: _m, prices, fees, ...fields } = plan;

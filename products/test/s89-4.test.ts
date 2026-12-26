@@ -16,8 +16,11 @@ const THREE = ["scheduled", "done", "cancelled"];
 // The four objects as main expanded them before this step (products/test snapshot).
 const BEFORE: Record<string, Record<string, unknown>> = {
   "bookings.class": {
+    // Since stage 168: the location it is at (ADR 2285).
+    agree: [{ a: "location", b: "room.location" }],
+    located: { field: "location" },
     byHand: {
-      fields: ["classType", "startsAt", "endsAt", "room", "staffMember", "places"],
+      fields: ["classType", "startsAt", "endsAt", "location", "room", "staffMember", "places"],
       help: "A class outside the weekly timetable. Classes every week come from a weekly class.",
       label: "Add a one-off class",
     },
@@ -44,6 +47,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         "staffMember",
         "notes",
         "state",
+        "location",
         "membersReason",
         "usualStaffMember",
         "wetPlace",
@@ -88,6 +92,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         required: true,
         type: "timezone",
       },
+      location: { label: "Location", required: true, to: "location", type: "relation" },
       room: {
         label: "Room",
         to: "bookings.room",
@@ -210,6 +215,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       ["series"],
       ["classType", "startsAt"],
       ["endsAt"],
+      ["location", "startsAt"],
     ],
     label: "Class",
     occupies: {
@@ -236,6 +242,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         "staffMember",
         "notes",
         "state",
+        "location",
         "membersReason",
         "usualStaffMember",
         "wetPlace",
@@ -316,6 +323,9 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     titleField: "title",
   },
   "bookings.appointment": {
+    // Since stage 168: the location it is at, and services not offered at one (ADRs 2280, 2285).
+    agree: [{ a: "location", b: "room.location" }],
+    located: { field: "location" },
     // Since stage 144: the ages of its service, and what staff let someone past.
     agesOf: {
       anyway: "anywayRules",
@@ -336,7 +346,10 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     allowance: {
       spends: {
         at: "startsAt",
-        copy: { serviceId: "service.id" },
+        copy: {
+          serviceId: "service.id",
+          placeId: "location.id",
+        },
         holder: "holder",
         local: { minute: "minute", weekday: "weekday", zone: "timezone" },
         movedFrom: {
@@ -393,6 +406,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         to: "bookings.staffmember",
         type: "relation",
       },
+      location: { label: "Location", required: true, to: "location", type: "relation" },
       room: {
         description: "Left empty, the host gives it the first of the service's rooms free then.",
         label: "Room",
@@ -442,6 +456,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         readOnly: true,
         type: "text",
       },
+      placeId: { internal: true, label: "Location (for passes)", readOnly: true, type: "text" },
       weekday: {
         description: "The local weekday (1 Monday to 7 Sunday), set by the host.",
         format: "weekday",
@@ -602,7 +617,12 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       live: ["pending", "unpaid", "booked", "attended", "no_show"],
       open: {
         client: "person",
-        closedBy: { from: "fromDate", object: "closure", until: "untilDate" },
+        closedBy: {
+          at: "locations",
+          from: "fromDate",
+          object: "closure",
+          until: "untilDate",
+        },
         customer: true,
         length: {
           choice: { by: "lengthOption", field: "minutes", of: "service" },
@@ -622,8 +642,11 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         { at: "endsAt", from: "booked", ifSet: ["staffMember"], minutesAfter: 30, to: "attended" },
       ],
       create: {
-        closed: "service.closed",
-        in: { pending: ["host"], unpaid: ["host"] },
+        closed: ["service.closed", "service.notHere"],
+        in: {
+          pending: ["host"],
+          unpaid: ["host"],
+        },
         requires: ["person"],
         staffOnly: "service.staffOnly",
         window: {

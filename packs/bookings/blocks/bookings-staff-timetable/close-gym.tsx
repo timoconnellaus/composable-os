@@ -17,6 +17,16 @@ import {
 } from "../ui-dialog/dialog.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
+
+/** The choice of every location. */
+const EVERYWHERE = "all";
 
 export type CloseHooks = Pick<BookingsHooks, "useCloseGym" | "useOpenGym">;
 
@@ -71,6 +81,8 @@ export function CloseGym({
   today,
   date,
   closed,
+  locations = [],
+  location = null,
   onDone,
   onClose,
 }: {
@@ -80,6 +92,10 @@ export function CloseGym({
   date: string;
   /** The closure the day is in, when it is closed already. */
   closed?: Closed | null;
+  /** Where it can close; empty with one location. */
+  locations?: readonly { id: string; name: string }[];
+  /** The location in sight, which it starts from; null: every one. */
+  location?: string | null;
   /** The gym was closed or opened: what to say, and the week is read again. */
   onDone: (said: string) => void;
   onClose: () => void;
@@ -90,6 +106,7 @@ export function CloseGym({
   const [from, setFrom] = useState(date < today ? today : date);
   const [until, setUntil] = useState(date < today ? today : date);
   const [reason, setReason] = useState("");
+  const [where, setWhere] = useState(location ?? EVERYWHERE);
   // What the people booked read: never the reason above it, which is for staff (stage 154).
   const [membersReason, setMembersReason] = useState("");
   const [ask, setAsk] = useState<{
@@ -109,6 +126,7 @@ export function CloseGym({
         from,
         until,
         today,
+        ...(where === EVERYWHERE ? {} : { locations: [where] }),
         ...(reason.trim() ? { reason: reason.trim() } : {}),
         ...(membersReason.trim() ? { membersReason: membersReason.trim() } : {}),
         ...(confirm ? { confirm } : {}),
@@ -216,6 +234,24 @@ export function CloseGym({
                   />
                 </Labelled>
               </div>
+              {locations.length ? (
+                <Field className="grid gap-1.5">
+                  <FieldLabel htmlFor={`${id}-where`}>Location</FieldLabel>
+                  <Select value={where} onValueChange={setWhere}>
+                    <SelectTrigger id={`${id}-where`} className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={EVERYWHERE}>Every location</SelectItem>
+                      {locations.map((l) => (
+                        <SelectItem key={l.id} value={l.id}>
+                          {l.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              ) : null}
               <Labelled id={`${id}-reason`} label={t("gym.class.reason")} need="optional">
                 <Input
                   id={`${id}-reason`}

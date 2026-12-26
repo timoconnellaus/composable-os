@@ -17,6 +17,11 @@ export type BookingSettings = ExtensionSettings["values"];
 /** Settings to save: null goes back to the setting's own start value. */
 export type SettingChanges = Record<string, SettingValue>;
 
+/** What a location's own value may be. */
+export type ValueAt = string | number | boolean;
+/** Whose values differ: Bookings' settings, or one class type's rules. */
+export type ValuesOf = { extension: string } | { object: string; id: string };
+
 /** One choice of a sentence: the value saved (as text; "" is none) and the words shown. */
 export interface RuleChoice {
   value: string;

@@ -18,6 +18,7 @@ import { getObject } from "../fields/index.ts";
 import type { SubscriptionState } from "../fields/subscription.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
+import { joiningHome } from "../locations/home-move.ts";
 import { enforceNeedsPurchase } from "../needs/enforce.ts";
 import type { HandlerContext } from "../operation.ts";
 import {
@@ -121,6 +122,8 @@ export async function startSubscription(
     code?: string | undefined;
     /** A person on the staff starts it although it is not for the holder (ADRs 2041, 2300). */
     anyway?: Anyway | undefined;
+    /** The home location of someone who has none yet (ADR 2282): whose price they pay. */
+    location?: string | undefined;
     /** Joining fees staff leave out for this person (ADR 2200), by id. */
     leaveOutFees?: readonly string[] | undefined;
   },
@@ -180,13 +183,14 @@ export async function startSubscription(
   if (!currency) {
     throw noOrderCurrency();
   }
+  const home = await joiningHome(ctx, holderPersonId, input.location);
   const [plan] = await priceLines(
     ctx.db,
     [{ object: input.plan.object, id: input.plan.id, quantity: 1, priceId: input.priceId }],
     currency,
     ctx.now,
     callerOf(ctx),
-    { plans: true },
+    { plans: true, holder: holderPersonId, location: home },
   );
   if (!plan?.recurring) throw new ValidationError("This is not a plan", { rule: "not_for_sale" });
   const { price = null } = plan;
@@ -296,6 +300,7 @@ export async function startSubscription(
           {
             personId: caller.kind === "public" ? null : holderPersonId,
             leaveOut: input.leaveOutFees,
+            location: home,
           },
         )
       : [];
@@ -346,6 +351,7 @@ export async function startSubscription(
           buyer,
           code: input.code,
           currency,
+          location: home,
           guesses: ctx.guesses,
           ownSubscriptions,
         });

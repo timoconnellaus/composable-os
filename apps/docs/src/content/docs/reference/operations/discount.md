@@ -61,6 +61,7 @@ What the offers that apply by themselves take off things on sale, for a list of 
 | `object` | string | yes | min length 1, max length 81 | What is sold, e.g. memberships.plan |
 | `ids` | array of string | yes | at least 1, at most 100 |   |
 | `personId` | string |   | min length 1, max length 64 | Who it is for (per_…) |
+| `location` | string |   | min length 1, max length 64 | The home location to price them at; left out, the person's own, else the main one |
 
 ### Output
 

@@ -49,7 +49,7 @@ interface ActiveManifest {
   };
 }
 
-async function activeManifests(ctx: {
+export async function activeManifests(ctx: {
   db: import("kysely").Kysely<import("@composable-os/db").CoreDatabase>;
 }): Promise<ActiveManifest[]> {
   const rows = await ctx.db
@@ -424,6 +424,7 @@ const extensionSettingsSchema = z.object({
       label: z.string(),
       description: z.string().nullable(),
       required: z.boolean(),
+      byLocation: z.boolean().describe("A location may have its own (location.values.set)"),
       default: settingValue,
       min: z.number().nullable(),
       max: z.number().nullable(),
@@ -465,6 +466,7 @@ function describeSettings(
       label: s.label,
       description: s.description ?? null,
       required: Boolean(s.required),
+      byLocation: Boolean(s.byLocation),
       default: s.default ?? null,
       min: s.min ?? null,
       max: s.max ?? null,
@@ -507,6 +509,21 @@ export const extensionSettingsList = defineOperation({
   },
 });
 
+/** Whether a setting takes a value: the usual one, or a location's own (ADR 2280). */
+export function settingAccepts(setting: SettingManifest, value: unknown): boolean {
+  return (
+    (setting.type === "text" && typeof value === "string") ||
+    (setting.type === "boolean" && typeof value === "boolean") ||
+    (setting.type === "number" &&
+      typeof value === "number" &&
+      Number.isFinite(value) &&
+      (setting.min === undefined || value >= setting.min) &&
+      (setting.max === undefined || value <= setting.max)) ||
+    (setting.type === "select" &&
+      typeof value === "string" &&
+      (setting.options ?? []).some((o) => o.value === value))
+  );
+}
 /**
  * A number a paper states changed (ADR 2392): the admins are told which papers now say the old one.
  * The papers people signed, and the version in force, keep their words.
@@ -605,18 +622,7 @@ export const extensionSettingsUpdate = defineOperation({
         delete next[name];
         continue;
       }
-      const ok =
-        (setting.type === "text" && typeof value === "string") ||
-        (setting.type === "boolean" && typeof value === "boolean") ||
-        (setting.type === "number" &&
-          typeof value === "number" &&
-          Number.isFinite(value) &&
-          (setting.min === undefined || value >= setting.min) &&
-          (setting.max === undefined || value <= setting.max)) ||
-        (setting.type === "select" &&
-          typeof value === "string" &&
-          (setting.options ?? []).some((o) => o.value === value));
-      if (!ok) {
+      if (!settingAccepts(setting, value)) {
         throw new ValidationError(`Invalid value for ${setting.label}`, { field: name });
       }
       next[name] = value;

@@ -68,6 +68,8 @@ export const fieldManifestSchema = z.object({
   default: z.union([z.string().max(1000), z.number(), z.boolean()]).optional(),
   defaultSetting: z.string().max(40).optional(),
   personApproves: z.boolean().optional(),
+  // Stage 168 (ADR 2280): a location may have its own value of it.
+  byLocation: z.boolean().optional(),
   // Stage 59 (ADR 0865): states in which the field does not change but by the pack's own tools.
   lockedIn: z.array(z.string().min(1).max(100)).min(1).max(20).optional(),
   // Its records move through its values: a board groups by it (ADR 1051).

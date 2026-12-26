@@ -53,6 +53,8 @@ const shippedHost: ExtensionHost = {
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const BOOKING = "bookings.roombooking";
+/** The main location (migration 1390), whose id is the same on every host. */
+const MAIN_LOCATION_ID = "loc_00000000000000000000000001";
 let admin: ActingUser;
 
 const staff = (extra: Partial<InvocationContext> = {}): InvocationContext => ({
@@ -128,6 +130,7 @@ async function newRoom(values: Record<string, unknown> = {}) {
     "roomSave",
     {
       name: unique("Sauna "),
+      location: MAIN_LOCATION_ID,
       bookable: true,
       most: 4,
       mostDay: null,
@@ -146,11 +149,13 @@ async function membershipOf(
   roomIds: string[],
   uses: number | null = null,
   classes: number | null = null,
+  worksAt = "every",
 ) {
   const plan = await createMonthlyPlan(staff(), {
     title: unique("Unlimited "),
     price: 60,
     status: "on_sale",
+    worksAt,
   });
   for (const roomId of roomIds) {
     await run("x.memberships.roomPlansSave", { roomId, plans: [{ id: plan, uses }] }, staff());
@@ -984,5 +989,36 @@ describe("setting one up", () => {
       ),
     );
     expect(machine.code).toBeTruthy();
+  });
+});
+
+// Last: from here the business has two locations, and a class or a room must say which.
+describe("more than one location (stage 168)", () => {
+  it("is not in a plan that does not work where the room is", async () => {
+    const { roomId } = await newRoom();
+    const { items } = await run<{ items: { object: string; id: string }[] }>(
+      "location.plans",
+      {},
+      staff(),
+    );
+    const { id: there } = await run<{ id: string }>(
+      "location.create",
+      {
+        name: unique("Harbour Road "),
+        plans: items.map((p) => ({ object: p.object, id: p.id, works: true })),
+      },
+      staff(),
+    );
+    await run(
+      "record.update",
+      { object: "bookings.room", id: roomId, values: { location: there } },
+      staff(),
+    );
+    const [home, every] = [await member("home only"), await member("everywhere")];
+    await membershipOf(home.personId, [roomId], null, null, "home");
+    await membershipOf(every.personId, [roomId]);
+    const ask = { roomId, startsAt: at(next(3), 9) };
+    expect(await call("roomCheck", ask, as(home))).toMatchObject({ holders: [], alone: 20 });
+    expect(await call("roomCheck", ask, as(every))).toMatchObject({ holders: [{ left: null }] });
   });
 });

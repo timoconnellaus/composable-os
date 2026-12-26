@@ -1653,8 +1653,34 @@ One place the business works from, inside the one organisation (ADR 0910): a gym
 in trades a branch or depot. A base record (`location`, `core_location`) with a name, a short name
 for a badge, an address, its own time zone, whether the public is shown it, an optional drop-in
 price, and `open` or `closed` (a person closes one; the last open one never). Never a tenant. The
-public reads a public open location's name, short name, address and zone (ADR 0916).
+public reads a public open location's name, short name, address and zone (ADR 0916), and its page:
+phone, map link, photo, how to get there and what it has (ADR 2286).
 _Avoid_: site (a site is a client app), branch (except in trades), the location hint
+
+### Home location
+
+(stage 168, ADR 2282)
+
+The location a person belongs to: what a home-only plan works at, and whose prices they pay. Kept
+by the host; without one it is the main location. A member calls it "Your location". It never moves
+by itself. Not the location a phone is looking at, which only the phone keeps.
+_Avoid_: home gym, home club, preferred location
+
+### Where it works
+
+(stage 168, ADR 2281)
+
+Where a plan, a pass or a membership can be used: every location, its person's home location, or
+the ones chosen (`worksAt`). Somewhere else reads "Not in your plan".
+_Avoid_: covers, access level, coverage
+
+### Different at a location
+
+(stage 168, ADR 2280)
+
+A setting or a field with a value of its own at one location, in place of the usual one
+(`byLocation`, `core_location_value`). Without one, the location follows the usual value.
+_Avoid_: override, location settings
 
 ### Opening hours
 

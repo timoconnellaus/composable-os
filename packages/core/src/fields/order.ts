@@ -164,6 +164,15 @@ export const orderObject = defineObject({
     { ...when, name: "refundedAt", label: "Refunded on", column: "refunded_at" },
     { ...when, name: "createdAt", label: "Created", column: "created_at" },
     { ...when, name: "updatedAt", label: "Updated", column: "updated_at" },
+    // Where it was priced (stage 168, ADR 2285); the main one for an order made before.
+    {
+      ...id,
+      name: "location",
+      label: "Location",
+      column: "location",
+      fieldType: "relation",
+      options: { to: "location" },
+    },
     // Tax at checkout (ADR 0479): the provider's figures, inside the amounts above.
     { ...amount, name: "taxAmount", label: "Tax", column: "tax_amount" },
     { ...amount, name: "taxRefunded", label: "Tax refunded", column: "tax_refunded" },

@@ -99,6 +99,11 @@ The owner decided visitors see only what they can book. So:
   under its own title, with no stream, and booking it answers "This class is booked by the gym.
   Ask at the desk." Hiding those classes is the owner's to decide.
 
+## Note (2026-12-25, stage 168, ADR 2280): a class type at a location
+
+A class type is the whole business's. Its booking rules, ages and drop-in price may differ at a
+location, and each class and weekly class is at one.
+
 ## Amendment, 2026-12-25 (stage 154)
 Beside its stream a class has **labels**, the gym's own words that members filter by
 ([ADR 2145](2145-the-timetable-is-filtered-by-the-host.md)). A class is in one stream and has any

@@ -71,6 +71,8 @@ export function useClassFinder(
   storage?: DeviceStorage,
   /** The child booked for: their own plan says when a class opens to them. */
   forPersonId?: string,
+  /** Only this location's classes (stage 168); null: every class. */
+  location: string | null = null,
 ) {
   const { useState, useEffect } = react;
   // The business's own zone, learned from its classes; the device's until then.
@@ -82,10 +84,15 @@ export function useClassFinder(
   // What is chosen in the filter's sheet, before "Show 2 classes": null while it is closed.
   const [draft, setDraft] = useState<ClassFilter | null>(null);
   const inputs = timetableInputs(today, day, filter);
-  const about = bookings.useTimetable(inputs.about);
-  const counted = bookings.useTimetable(timetableInputs(today, today, draft ?? filter).about);
+  const there = location ? { location } : {};
+  const about = bookings.useTimetable({ ...inputs.about, ...there });
+  const counted = bookings.useTimetable({
+    ...timetableInputs(today, today, draft ?? filter).about,
+    ...there,
+  });
   const timetable = bookings.useTimetable({
     ...inputs.list,
+    ...there,
     ...(forPersonId ? { forPersonId } : {}),
   });
   // Drawn again as the next class opens: its Book button is there on the minute.
@@ -105,11 +112,11 @@ export function useClassFinder(
     if (learnedZone) setZone(learnedZone);
   }, [learned, learnedZone]);
   // A choice no longer on the timetable (a coach who left) is dropped, never left to hide it all.
-  const there = about.data?.choices;
+  const known = about.data?.choices;
   useEffect(() => {
-    const kept = stillThere(filter, there);
+    const kept = stillThere(filter, known);
     if (kept !== filter) setFilter(kept);
-  }, [filter, there]);
+  }, [filter, known]);
 
   const filtered = isFiltered(filter);
   const lastDay = timetable.data?.dates.at(-1)?.date;

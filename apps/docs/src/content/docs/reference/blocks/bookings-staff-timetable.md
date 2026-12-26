@@ -24,6 +24,7 @@ Drawn with dummy data.
 Through its hooks; the host decides what each caller may do.
 
 - [`x.bookings.day`](/packs/bookings/tools/#day)
+- [`x.bookings.dayLocations`](/packs/bookings/tools/#daylocations)
 - [`x.bookings.classList`](/packs/bookings/tools/#classlist)
 - [`x.bookings.gearPaid`](/packs/bookings/tools/#gearpaid)
 - [`settings.get`](/reference/operations/settings/#settingsget)

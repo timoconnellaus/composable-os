@@ -86,8 +86,10 @@ export function OneToOnesScreen({
   mediaUrl,
   coaches,
   context,
-}: OneToOnesProps & { context: Pick<TabPartContext, "from"> }) {
-  const offered = bookings.useOneToOnes();
+}: OneToOnesProps & { context: Pick<TabPartContext, "from" | "location"> }) {
+  // Where they would be: the location Book is about, with what they cost there (stage 168).
+  const location = context.location ?? null;
+  const offered = bookings.useOneToOnes(location);
   const family = bookings.useFamily();
   const people = family.data?.people ?? [];
   // Read so that an Undo that would cost something can open the one it is about.
@@ -135,8 +137,9 @@ export function OneToOnesScreen({
     if (service) {
       return (
         <BookOneToOne
-          key={service.id}
+          key={`${service.id} ${location}`}
           bookings={bookings}
+          location={location}
           agreements={agreements}
           service={service}
           currency={currency}

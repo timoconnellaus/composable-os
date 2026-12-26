@@ -25,6 +25,7 @@ import { CompiledQuery } from "kysely";
 import { z } from "zod";
 import { sameJson } from "../ai/sorted-json.ts";
 import { ValidationError } from "../errors.ts";
+import { locationDefaults } from "../locations/index.ts";
 import { defineOperation } from "../operation.ts";
 import { callerMover } from "../records/lifecycle.ts";
 import { slugsForCreate } from "../records/slug.ts";
@@ -127,6 +128,7 @@ export const recordImport = defineOperation({
       problems: string[];
     }[] = [];
     const checkReferences = input.dryRun ? input.checkReferences : true;
+    const atLocation = locationDefaults(ctx, object);
     for (const { key, values } of input.records) {
       const prior = known.get(key);
       const result = (o: z.infer<typeof outcome>, id: string | null, more = {}) =>
@@ -134,11 +136,19 @@ export const recordImport = defineOperation({
       let normalized: Record<string, unknown>;
       try {
         // As the host keeps them (ADR 0864): a tag differing only by case or spaces is the same.
+        // A new record is checked at the location it will be given (ADR 0911); what the import
+        // wrote is what the source gave, so a location staff change later is not a conflict.
+        const asked = prior ? values : await atLocation(values);
+        const checked = await checkRecordValues(ctx, object, asked, prior ? "update" : "create", {
+          checkReferences,
+        });
         normalized = foldUniqueValues(
           object,
-          await checkRecordValues(ctx, object, values, prior ? "update" : "create", {
-            checkReferences,
-          }),
+          Object.fromEntries(
+            Object.entries(checked).filter(
+              ([name]) => Object.hasOwn(values, name) || !Object.hasOwn(asked, name),
+            ),
+          ),
         );
       } catch (error) {
         if (!(error instanceof ValidationError)) throw error;

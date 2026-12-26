@@ -3,7 +3,7 @@ title: Memberships
 summary: What a gym sells its members, membership plans at one or more prices and passes bought once, and the classes and one-to-one sessions each pays for.
 stage: 32
 spec: docs/stages/32-memberships.md
-adrs: [0485, 0487, 0489, 0493, 0494, 0510, 0511, 0512, 0513, 0530, 0531, 0532, 0647, 0764, 0980, 2040, 2041, 2110, 2111, 2112, 2113, 2170, 2171, 2182, 2200, 2231, 2233, 2300, 2302]
+adrs: [0485, 0487, 0489, 0493, 0494, 0510, 0511, 0512, 0513, 0530, 0531, 0532, 0647, 0764, 0980, 2040, 2041, 2110, 2111, 2112, 2113, 2170, 2171, 2182, 2200, 2231, 2233, 2281, 2282, 2283, 2300, 2302]
 ---
 
 ## What it is for
@@ -29,6 +29,10 @@ Bookings'. It needs no Programs.
   so many weeks, months or years, or once, upfront), how long it lasts (no contract, or a number of
   weeks, months or payments), and the price it moves to afterwards. A hidden price is read and sold by
   staff only. Changing one changes nothing for people who have joined.
+- **Where it works**: a plan or a pass type works at every location, at the member's home location,
+  or at the ones chosen, and what it grants keeps the same. A class somewhere else is refused as "Not
+  in your plan", with what covers it. A price may differ at a location: a member pays the one at their
+  home location.
 - **Joining fee** (`memberships.fee`): a name and an amount taken once, with the first payment, for every
   price of a plan or for one of them. Moving between plans without a break doesn't charge it again. See
   [Joining fees and late payments](/capabilities/late-payments/).
@@ -129,8 +133,8 @@ cool off); the card is My account's Payment method section, not this one. Since 
 whether they pay for classes, one-to-one sessions or both, and which services, and Bookings'
 appointments spend them. Stage 151 adds plan prices, the plan editor and
 the phone app's plans screen, which sends the member to the website to join. Stage 160 adds joining
-fees. Stage 170 adds who can have a plan, a price or a pass, offers on them, and the email before an
-intro ends. Not in the code: showing members
-what a pass pays for in sessions (stage 49's step 6), the memberships import, notice to
-leave, and prices for some locations. The prices have run on the pretend payment provider
+fees. Stage 168 adds where a plan and a pass work, and prices by location. Stage 170 adds who can have
+a plan, a price or a pass, offers on them, and the email before an intro ends. Not in the code: showing members
+what a pass pays for in sessions (stage 49's step 6), the memberships import, and notice to
+leave. The prices have run on the pretend payment provider
 only, never on a real Stripe account.

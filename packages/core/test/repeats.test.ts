@@ -12,6 +12,7 @@ import {
   createRegistry,
   defineOperation,
   invoke,
+  MAIN_LOCATION_ID,
   newId,
   requireExtensionObject,
   runRepeatsDue,
@@ -75,13 +76,15 @@ const fixture = (id: string) =>
           length: number("Length", { required: true }),
           first: { type: "date", label: "First", required: true },
           tz: { type: "timezone", label: "Zone" },
+          location: { type: "relation", label: "Location", to: "location", required: true },
         },
+        located: { field: "location" },
         recurring: {
           generates: "klass",
           link: "weekly",
           rule: { weekdays: "days", time: "time", length: "length", from: "first", zone: "tz" },
           into: { starts: "startsAt", ends: "endsAt", zone: "tz", changed: "changed" },
-          copy: { kind: "kind", name: "name" },
+          copy: { kind: "kind", name: "name", location: "location" },
           cancel: "off",
         },
       },
@@ -97,6 +100,7 @@ const fixture = (id: string) =>
           endsAt: { type: "datetime", label: "Ends at" },
           tz: { type: "timezone", label: "Zone" },
           places: number("Places"),
+          location: { type: "relation", label: "Location", to: "location", required: true },
           changed: { type: "boolean", label: "Changed", ...hosts },
           state: {
             type: "select",
@@ -111,6 +115,7 @@ const fixture = (id: string) =>
           moves: [{ from: "on", to: "off", by: ["staff", "host"], final: true }],
         },
         capacity: { places: "places" },
+        located: { field: "location" },
       },
       membership: {
         label: "Membership",
@@ -215,6 +220,7 @@ const fixture = (id: string) =>
           name: { type: "text", label: "Name" },
           person: { type: "relation", label: "Person", to: "person", required: true },
           kind: { type: "relation", label: "Kind", to: `${id}.kind`, required: true },
+          location: { type: "relation", label: "Location", to: "location", required: true },
           weekday: number("Weekday", { required: true }),
           minute: number("Minute", { required: true }),
           from: { type: "date", label: "From" },
@@ -236,6 +242,7 @@ const fixture = (id: string) =>
             options: ["on", "asks", "over"].map((value) => ({ value, label: value })),
           },
         },
+        located: { field: "location" },
         customer: { field: "person", read: ["state", "kind"], write: ["kind"] },
         states: {
           field: "state",
@@ -779,5 +786,64 @@ describe("who may set one", () => {
     await expect(
       invoke("repeat.take", { object: name("repeat"), id, on }, at(NOW)),
     ).rejects.toThrow();
+  });
+});
+
+// Stage 168 (ADR 2281): one weekday and time is two classes when there are two locations.
+describe("at a location", () => {
+  let harbour: string;
+  beforeAll(async () => {
+    const made = (await invoke(
+      "location.create",
+      { name: unique("Harbour Road "), timezone: ZONE },
+      context(admin),
+    )) as { id: string };
+    harbour = made.id;
+  });
+
+  it("books the classes there, never the one at the same time elsewhere", async () => {
+    const k = await kind();
+    const main = await klass(k, TUE_10, { location: MAIN_LOCATION_ID });
+    const there = await klass(k, TUE_10, { location: harbour });
+    const [one, two] = [await member(), await member()];
+    await repeat(one.id, k, { location: MAIN_LOCATION_ID });
+    await repeat(two.id, k, { location: harbour });
+    expect(await tick(OPENS_10)).toMatchObject({ booked: 2 });
+    expect((await bookingsOn(main)).map((b) => b.person)).toEqual([one.id]);
+    expect((await bookingsOn(there)).map((b) => b.person)).toEqual([two.id]);
+  });
+
+  it("is refused where the only class at that time is at another location", async () => {
+    const k = await kind();
+    await klass(k, TUE_10, { location: harbour });
+    const who = await member();
+    const error = await refused(repeat(who.id, k, { location: MAIN_LOCATION_ID }));
+    expect(error.details).toMatchObject({ rule: "repeat", reason: "no_class" });
+  });
+
+  it("goes with its own weekly class to another location, and is there from then", async () => {
+    const k = await kind();
+    const series = await create("weekly", {
+      name: "Strength",
+      kind: k,
+      days: ["tue"],
+      time: "17:30",
+      length: 60,
+      first: "2026-03-10",
+      tz: ZONE,
+      location: MAIN_LOCATION_ID,
+    });
+    await rawSql.run(`DELETE FROM x_${ext}_klass WHERE weekly = ?`, series);
+    await klass(k, TUE_10, { weekly: series, location: MAIN_LOCATION_ID });
+    const second = await klass(k, TUE_17, { weekly: series, location: harbour });
+    // Another class at the old place and time is not theirs.
+    const other = await klass(k, TUE_17, { location: MAIN_LOCATION_ID });
+    const who = await member();
+    const id = await repeat(who.id, k, { location: MAIN_LOCATION_ID });
+    expect(await tick(OPENS_10)).toMatchObject({ booked: 1 });
+    expect(await tick(TUE_10)).toMatchObject({ booked: 1 });
+    expect((await bookingsOn(second)).map((b) => b.person)).toEqual([who.id]);
+    expect(await bookingsOn(other)).toEqual([]);
+    expect(await row(id)).toMatchObject({ location: harbour });
   });
 });

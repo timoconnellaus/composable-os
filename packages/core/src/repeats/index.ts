@@ -8,6 +8,9 @@
 //   can press Book. Someone whose plan opens earlier is booked earlier, as their own press would be.
 // - **Each class once.** `through` is the start of the last class dealt with, and a class the Person
 //   has any booking on, in any state, is theirs already: one they cancelled is never booked again.
+// - **One location** (stage 168, ADR 2281). A repeat that is at a location is for the classes there,
+//   and for its own weekly class wherever that goes: the same class at the same time at another
+//   location is somebody else's.
 import type { CoreDatabase } from "@composable-os/db";
 import { CompiledQuery, type Kysely } from "kysely";
 import { documentIn } from "../bring/gear.ts";
@@ -90,6 +93,10 @@ export const skipsOf = (value: unknown): string[] =>
     ? value.split(/[\s,]+/).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
     : [];
 
+/** The location a record of `object` names itself; null where it names none. */
+const placeOf = (object: ObjectDefinition, values: Values): string | null =>
+  object.located && !object.located.via ? textOf(values[object.located.field]) : null;
+
 /** One Person's repeat. */
 export interface Repeat {
   id: string;
@@ -99,6 +106,8 @@ export interface Repeat {
   weekday: number;
   minute: number;
   series: string | null;
+  /** Where it is, when its object is at a location; null: anywhere. */
+  location: string | null;
   from: string | null;
   until: string | null;
   skips: ReadonlySet<string>;
@@ -123,6 +132,7 @@ export function repeatFrom(t: RepeatTarget, id: string, values: Values): Repeat 
     weekday,
     minute,
     series: textOf(values[def.series]),
+    location: placeOf(t.object, values),
     from: day(def.from),
     until: day(def.until),
     skips: new Set(def.skips ? skipsOf(values[def.skips]) : []),
@@ -164,6 +174,7 @@ export interface Coming {
   minute: number;
   zone: string;
   series: string | null;
+  location: string | null;
   /** Its time or state was changed by hand: its series no longer writes it. */
   changed: boolean;
 }
@@ -202,6 +213,7 @@ export async function comingOf(
       minute: local.hour * 60 + local.minute,
       zone,
       series: textOf(values[def.on.series]),
+      location: placeOf(claimed, values),
       changed: changed !== undefined && isOn(values[changed]),
     });
   }
@@ -216,14 +228,21 @@ async function organisationZone(db: Kysely<CoreDatabase>): Promise<string> {
 const sameSlot = (r: Pick<Repeat, "weekday" | "minute">, c: Pick<Coming, "weekday" | "minute">) =>
   c.weekday === r.weekday && c.minute === r.minute;
 
+/** Whether a class is one a repeat may be for: at its location, or its own weekly class's. */
+const isHere = (r: Pick<Repeat, "location" | "series">, c: Pick<Coming, "location" | "series">) =>
+  r.location === null ||
+  c.location === null ||
+  c.location === r.location ||
+  (c.series !== null && c.series === r.series);
+
 /**
- * The classes a repeat is for: one a day at its weekday and time. With two at that moment (two
- * rooms), the one of the weekly class it was set on, else the first.
+ * The classes a repeat is for: one a day at its weekday and time, where it is. With two at that
+ * moment (two rooms), the one of the weekly class it was set on, else the first.
  */
 export function matchesOf(repeat: Repeat, coming: readonly Coming[]): Coming[] {
   const byDate = new Map<string, Coming>();
   for (const c of coming) {
-    if (!sameSlot(repeat, c)) continue;
+    if (!sameSlot(repeat, c) || !isHere(repeat, c)) continue;
     const had = byDate.get(c.date);
     if (!had || (c.series !== null && c.series === repeat.series && had.series !== repeat.series)) {
       byDate.set(c.date, c);
@@ -325,6 +344,13 @@ export async function bookingTimes(
   };
 }
 
+/** The time a weekly class seems to have moved to, and where it is. */
+export interface Suggested {
+  weekday: number;
+  minute: number;
+  location: string | null;
+}
+
 /** What is to be done about one repeat now. */
 export interface RepeatPlan {
   /**
@@ -334,7 +360,7 @@ export interface RepeatPlan {
    */
   steps: { on: Coming; movedFrom?: string }[];
   /** Its weekly class has no class at this time any more; the time it may have moved to. */
-  gone: { suggests: { weekday: number; minute: number } | null } | null;
+  gone: { suggests: Suggested | null } | null;
   /** When to look again. */
   nextAt: string;
 }
@@ -376,10 +402,7 @@ async function madeFor(
  * The time a repeat whose own time has gone may follow: its weekly class's, on the same weekday if
  * it still has that day, else the nearest one on the same weekday; null when there is no telling.
  */
-function suggestionFor(
-  repeat: Repeat,
-  coming: readonly Coming[],
-): { weekday: number; minute: number } | null {
+function suggestionFor(repeat: Repeat, coming: readonly Coming[]): Suggested | null {
   const near = (list: readonly Coming[]) =>
     [...list].sort(
       (a, b) =>
@@ -392,7 +415,7 @@ function suggestionFor(
     // The weekly class moved to one other day: that is where it went. Several: no telling.
     (new Set(own.map((c) => c.weekday)).size === 1 ? near(own) : undefined) ??
     near(coming.filter((c) => c.weekday === repeat.weekday && !c.changed));
-  return pick ? { weekday: pick.weekday, minute: pick.minute } : null;
+  return pick ? { weekday: pick.weekday, minute: pick.minute, location: pick.location } : null;
 }
 
 /** Works out what one repeat needs now. Reads only. */
@@ -400,10 +423,11 @@ export async function planRepeat(
   db: Kysely<CoreDatabase>,
   t: RepeatTarget,
   repeat: Repeat,
-  coming: readonly Coming[],
+  all: readonly Coming[],
   now: string,
   cache: ReadCache = readCache(),
 ): Promise<RepeatPlan> {
+  const coming = all.filter((c) => isHere(repeat, c));
   const at = Date.parse(now);
   const lead = REPEAT_LEAD_MINUTES * 60_000;
   let next = at + REPEAT_LOOK_MINUTES * 60_000;
@@ -484,7 +508,7 @@ export async function planRepeat(
 
 /**
  * Whether a repeat being made follows one that asks: the host stopped booking theirs because its
- * class moved, and this is the time it suggested.
+ * class moved, and this is the time, and the location, it suggested.
  */
 export async function followsAsked(
   db: Kysely<CoreDatabase>,
@@ -492,12 +516,21 @@ export async function followsAsked(
   repeat: Repeat,
 ): Promise<boolean> {
   const { object, def } = t;
+  const here = object.located && !object.located.via && repeat.location && object.located.field;
   const { rows } = await db.executeQuery(
     CompiledQuery.raw(
       `SELECT 1 FROM ${ident(object.source)} r WHERE r.${columnOf(object, object.states?.field as string)} = ? ` +
         `AND r.${columnOf(object, def.person)} = ? AND r.${columnOf(object, def.of)} = ? ` +
-        `AND r.${columnOf(object, def.suggests.weekday)} = ? AND r.${columnOf(object, def.suggests.minute)} = ? LIMIT 1`,
-      [def.asks, repeat.person, repeat.of, repeat.weekday, repeat.minute],
+        `AND r.${columnOf(object, def.suggests.weekday)} = ? AND r.${columnOf(object, def.suggests.minute)} = ? ` +
+        `${here ? `AND r.${columnOf(object, here)} = ? ` : ""}LIMIT 1`,
+      [
+        def.asks,
+        repeat.person,
+        repeat.of,
+        repeat.weekday,
+        repeat.minute,
+        ...(here ? [repeat.location] : []),
+      ],
     ),
   );
   return rows.length > 0;

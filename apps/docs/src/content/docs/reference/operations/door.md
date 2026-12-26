@@ -103,13 +103,17 @@ Whether a person may come in at a location right now, and the first thing that s
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
-| `location` | string |   | min length 1, max length 64 | The location (loc_…); left out, the main one |
+| `location` | string |   | min length 1, max length 64 | The location (loc_…); left out, the person's home one |
 | `asked` | `"code"`, `"desk"` |   | default `"desk"` |   |
 
 ### Output
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
+| `location` | object | yes |   |   |
+| `location.id` | string | yes |   |   |
+| `location.name` | string | yes |   |   |
+| `location.timezone` | string | yes |   |   |
 | `comeIn` | boolean | yes |   |   |
 | `reason` | object or null | yes |   |   |
 | `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |

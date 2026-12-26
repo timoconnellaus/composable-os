@@ -33,6 +33,7 @@ What a screen is built from, and the hand-written element each replaces:
 | `weekly-times` (`WeeklyTimes`, ours: one row per time with its days as buttons; `WeekdayButtons` for the days alone) | a select of days, or a list of days with a time each |
 | `birth-date` (`BirthDate`, ours: Day, Month and Year) | a date input for a date of birth |
 | `ages-pick` (`AgesPick`, ours: "+ Ages", then "For ages 6 to 12") | two number inputs for a youngest and an oldest age |
+| `different-at` (`DifferentAt`, ours: "Same at every location", then the setting's own control for one location; nothing with one location) | a settings page per location, a column per location, a location select above a setting |
 | `who-pick` (`WhoPick`, ours: Anyone, New people, Coming back, Locals… and what each needs) | a select or checkboxes for who something is for |
 | `offer-price` (`OfferPrice`, ours: the usual price crossed out, the offer's, and what follows) | a struck-out price of its own |
 | `needs-pick` (`NeedsPick`, ours: "+ Needs", then "Needs Green belt or higher, for people under 17") | a list of levels or skills to tick for what something needs first |

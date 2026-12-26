@@ -55,6 +55,7 @@ import {
   type UniqueManifest,
   type WhoCanManifest,
   type WorkedOnManifest,
+  type WorksAtManifest,
 } from "@composable-os/sdk";
 import {
   compileFormula,
@@ -175,6 +176,7 @@ export interface ObjectDefinitionJson {
   keepsHours?: KeepsHoursManifest;
   /** Which location each record is at (stage 64, ADR 0911), as declared. */
   located?: LocatedManifest;
+  worksAt?: WorksAtManifest;
   /** Paths that must name the same location (ADR 0911), as declared. */
   agree?: AgreeManifest;
   /** Events in a customer's calendar feed (stage 62, ADR 0891), as declared. */
@@ -1349,7 +1351,7 @@ function locatedDefinition(
   };
   const at = located?.field ?? located?.path;
   return {
-    ...(at ? { located: path(at) } : {}),
+    ...(at ? { located: { ...path(at), ...(located?.copied ? { copied: true } : {}) } } : {}),
     ...(agree?.length ? { agree: agree.map((r) => ({ a: path(r.a), b: path(r.b) })) } : {}),
   };
 }
@@ -1658,6 +1660,7 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     ...(def.default !== undefined ? { default: def.default } : {}),
     ...(def.defaultSetting ? { defaultSetting: def.defaultSetting } : {}),
     ...(def.personApproves ? { personApproves: true } : {}),
+    ...(def.byLocation ? { byLocation: true } : {}),
     ...(def.lockedIn?.length ? { lockedIn: [...def.lockedIn] } : {}),
     ...(def.board ? { board: true } : {}),
     ...(def.to ? { to: def.to } : {}),
@@ -1892,6 +1895,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...occupiesDefinition(object, own),
       ...(object.definition.keepsHours ? { keepsHours: object.definition.keepsHours } : {}),
       ...locatedDefinition(object, own),
+      ...(object.definition.worksAt ? { worksAt: object.definition.worksAt } : {}),
       ...(object.definition.calendarEntry
         ? {
             calendarEntry: {

@@ -26,6 +26,8 @@ import {
   asksBirthDate,
   forgetAfter,
   formatClock,
+  locationOn,
+  locationsToPick,
   type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
@@ -69,9 +71,17 @@ import {
   waitlistPlace,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { WhatToBring } from "../bookings-one-to-one-parts/what-to-bring.tsx";
 import { Button } from "../ui-button/button.tsx";
+import { Field, FieldLabel } from "../ui-field/field.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 import { MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
 import { SignStep } from "../web-family/sign-step.tsx";
@@ -100,6 +110,7 @@ type Hooks = Pick<
   | "useBuy"
   | "useJoinLink"
   | "useGiveBirthDate"
+  | "useLocations"
   | "useWhatToBring"
   | "useChangeGear"
 > &
@@ -421,6 +432,12 @@ export function Timetable({
    */
   offerHref?: (offer: { kind: "plan" | "pass"; id: string }) => string;
 }) {
+  // Which location's classes: the one picked, else the member's home. Nothing with one location.
+  const places = bookings.useLocations();
+  const [picked, setPicked] = useState<string | null>(null);
+  const locations = locationsToPick(places.data?.items);
+  const location = locationOn(places.data?.items, picked, places.data?.home);
+  const placeId = useId();
   const now = useClock();
   const [kept] = useState(() => storage ?? browserStorage());
   const family = bookings.useFamily();
@@ -429,7 +446,13 @@ export function Timetable({
   const [personId, setPersonId] = useState<string | null>(null);
   const chosen = people.find((p) => p.personId === personId && !p.self);
   const self = people.find((p) => p.self);
-  const find = useClassFinder({ useState, useEffect, useRef }, bookings, kept, chosen?.personId);
+  const find = useClassFinder(
+    { useState, useEffect, useRef },
+    bookings,
+    kept,
+    chosen?.personId,
+    location,
+  );
   const { timetable } = find;
   const mine = bookings.useMyBookings(chosen ? { personId: chosen.personId } : {});
   const book = bookings.useBook();
@@ -788,6 +811,31 @@ export function Timetable({
 
   return (
     <section className="grid gap-4" aria-label="Timetable">
+      {location ? (
+        <Field className="gap-1 text-sm">
+          <FieldLabel htmlFor={placeId}>Location</FieldLabel>
+          <Select
+            value={location}
+            onValueChange={(value) => {
+              setPicked(value);
+              setMessage(null);
+              setPreview(null);
+              setOpenId(null);
+            }}
+          >
+            <SelectTrigger id={placeId}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {locations.map((l) => (
+                <SelectItem key={l.id} value={l.id}>
+                  {l.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+      ) : null}
       {/* Not designed yet: the host's answer after a press (and the cancel's question). */}
       {message ? (
         <div className="grid gap-2">

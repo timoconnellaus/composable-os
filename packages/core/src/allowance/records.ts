@@ -31,11 +31,14 @@ import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
 import { FIELD_TYPE_REGISTRY, formulaFromStorage } from "../fields/field-types.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { AllowanceDefinition, ObjectDefinition } from "../fields/types.ts";
+import { homeOf, mainLocation } from "../locations/home.ts";
 import type { HandlerContext, RecordRef } from "../operation.ts";
 import { viewColumnOf } from "../records/columns.ts";
+import { jsonList } from "../records/common.ts";
 import type { Mover, TransitionOutcome } from "../records/transitions.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localParts } from "../time/local.ts";
+import { buyableSource, orgReader, scopeOf, visibleSource } from "../visibility/index.ts";
 import {
   type HolderStorage,
   keyingChangeStatement,
@@ -370,6 +373,9 @@ export function holderTerms(object: ObjectDefinition): ReadonlySet<string> {
       for (const v of [clause.in, clause.atLeast, clause.below]) {
         if (typeof v === "string") out.add(v.split(".")[0] as string);
       }
+      if (clause.worksAt && object.worksAt) {
+        out.add(object.worksAt.field).add(object.worksAt.locations);
+      }
     }
     if (target.apart) out.add(target.apart.uses.split(".")[0] as string);
   }
@@ -515,6 +521,30 @@ export async function holdersOf(
   return out;
 }
 
+type Clause = HolderDefinition["spendsOn"][number]["when"][number];
+
+/** The locations a plan is judged by: the person's home, and the main one for a record at none. */
+export interface Places {
+  home: string | null;
+  main: string | null;
+}
+
+/** Whether a record that works somewhere (ADR 2281) works at `location`. */
+export function worksThere(
+  object: ObjectDefinition,
+  values: Values,
+  location: unknown,
+  places: Places,
+): boolean {
+  const declared = object.worksAt;
+  const where = declared ? values[declared.field] : null;
+  if (!declared || !present(where) || where === "every") return true;
+  const at = present(location) ? String(location) : places.main;
+  if (where === "home") return at === places.home;
+  const chosen = values[declared.locations];
+  return Array.isArray(chosen) && chosen.map(String).includes(at ?? "");
+}
+
 /** The holder's terms read through its relations (`plan.rooms`, ADR 2182), by their paths. */
 async function relatedTerms(
   ctx: DbContext,
@@ -543,10 +573,13 @@ async function relatedTerms(
 
 /** Whether a spender's value meets one condition, given the holder's values. */
 function meets(
-  clause: HolderDefinition["spendsOn"][number]["when"][number],
+  clause: Clause,
   spender: Values,
   holder: Values,
+  object: ObjectDefinition,
+  places: Places,
 ): boolean {
+  if (clause.worksAt) return worksThere(object, holder, spender[clause.field ?? ""], places);
   // A fixed word is what every record of the spender is (ADR 0764): "sessions", never a class.
   const value = clause.field === undefined ? (clause.value ?? null) : spender[clause.field];
   if (clause.in !== undefined) {
@@ -577,6 +610,7 @@ export function cannotPay(
   spender: ObjectDefinition,
   values: Values,
   at: string,
+  places: Places,
 ): AllowanceRefusalReason | null {
   const { terms } = candidate;
   if (!terms.live || terms.trashed) return "not_live";
@@ -590,14 +624,113 @@ export function cannotPay(
   ) {
     return "ended";
   }
-  return coveringOf(candidate, spender, values) ? null : "not_covered";
+  if (coveringOf(candidate, spender, values, places)) return null;
+  // Only where it is stands in the way: said as such, with what does work there.
+  return coveringOf(candidate, spender, values, places, { anywhere: true })
+    ? "not_at_location"
+    : "not_covered";
+}
+
+/** The person's home and the main location, read only when something they hold is judged by them. */
+export async function placesFor(
+  ctx: DbContext,
+  person: string,
+  candidates: readonly Candidate[],
+): Promise<Places> {
+  const needed = candidates.some(({ object, values }) => {
+    const where = object.worksAt ? values[object.worksAt.field] : null;
+    return present(where) && where !== "every";
+  });
+  if (!needed) return { home: null, main: null };
+  const [home, main] = await Promise.all([homeOf(ctx.db, person), mainLocation(ctx.db)]);
+  return { home, main };
+}
+
+/** How many plans a refusal of the place names: enough to choose from, short enough to read. */
+const PLANS_NAMED = 3;
+
+/** How many are read, and how many a refusal for uses gone gives to choose one from. */
+const PLANS_READ = 100;
+
+/**
+ * What a member could buy that works where the spender is (ADR 2281): records of the object the
+ * holder was made from, on sale to them, that would pay for this one. A plan's limits are named
+ * as the holder's are (`recurring.grants` copies them), so the same conditions judge both.
+ */
+async function plansThatCover(
+  ctx: HandlerContext,
+  person: string,
+  candidate: Candidate,
+  spender: ObjectDefinition,
+  values: Values,
+  places: Places,
+  most = PLANS_NAMED,
+): Promise<{ object: string; id: string; title: string }[]> {
+  const follows = candidate.object.worksAt?.follows;
+  const to = candidate.object.fields.find((f) => f.name === follows)?.options?.to;
+  const object = to ? getObject(to) : undefined;
+  const principal = { kind: "customer", customerId: "", personId: person } as const;
+  if (!object?.worksAt || scopeOf(principal, object, false).kind === "none") return [];
+  const seen = await ctx.db
+    .selectFrom(buyableSource({ principal }, object))
+    .select("id")
+    .orderBy("id")
+    .limit(PLANS_READ)
+    .execute();
+  if (!seen.length) return [];
+  const rows = await ctx.db
+    .selectFrom(visibleSource(orgReader(ctx.db), object))
+    .selectAll()
+    .where("id", "in", jsonList(seen.map((r) => String(r.id))))
+    .orderBy("id")
+    .execute();
+  const whens = candidate.def.spendsOn.filter((s) => s.object === spender.name);
+  // A term the holder reads through its plan (`plan.rooms`) is the plan's own here.
+  const own = (name: unknown) =>
+    typeof name === "string" && name.startsWith(`${follows}.`)
+      ? name.slice(`${follows}.`.length)
+      : name;
+  const has = (name: unknown) =>
+    typeof name !== "string" || object.fields.some((f) => f.name === name);
+  return rows
+    .map((row) => ({ id: String(row.id), values: rowValues(object, row) }))
+    .filter((plan) =>
+      // A plan for a home elsewhere would not help: only what works there for this person.
+      whens.some((s) =>
+        s.when.every((clause) => {
+          const c = { ...clause, ...(typeof clause.in === "string" ? { in: own(clause.in) } : {}) };
+          return (
+            ![c.in, c.atLeast, c.below].every(has) ||
+            meets(c as Clause, values, plan.values, object, places)
+          );
+        }),
+      ),
+    )
+    .slice(0, most)
+    .map((plan) => ({
+      object: object.name,
+      id: plan.id,
+      title: String(plan.values[object.titleField ?? "title"] ?? ""),
+    }));
 }
 
 /** The first of the holder's declarations that covers the record. */
-const coveringOf = (candidate: Candidate, spender: ObjectDefinition, values: Values) =>
+const coveringOf = (
+  candidate: Candidate,
+  spender: ObjectDefinition,
+  values: Values,
+  places: Places,
+  { anywhere = false } = {},
+) =>
   candidate.def.spendsOn
     .filter((s) => s.object === spender.name)
-    .find((s) => s.when.every((clause) => meets(clause, values, candidate.values)));
+    .find((s) =>
+      s.when.every(
+        (clause) =>
+          (anywhere && clause.worksAt === true) ||
+          meets(clause, values, candidate.values, candidate.object, places),
+      ),
+    );
 
 /** What the record is counted against when the holder counts its kind on its own (ADR 2182). */
 interface Apart {
@@ -606,8 +739,13 @@ interface Apart {
   uses: number | null;
 }
 
-function apartOf(candidate: Candidate, spender: ObjectDefinition, values: Values): Apart | null {
-  const apart = coveringOf(candidate, spender, values)?.apart;
+function apartOf(
+  candidate: Candidate,
+  spender: ObjectDefinition,
+  values: Values,
+  places: Places,
+): Apart | null {
+  const apart = coveringOf(candidate, spender, values, places)?.apart;
   if (!apart) return null;
   const raw = candidate.values[apart.uses];
   const uses = present(raw) ? Math.max(0, Math.trunc(Number(raw))) : null;
@@ -834,19 +972,31 @@ async function spendFor(
   if (!alive) throw refusal({ rule: "allowance", reason: "not_live" });
   const units = unitsOf(def, values);
   const candidates = await holdersOf(ctx, object, person);
+  const places = await placesFor(ctx, person, candidates);
   const judged = await Promise.all(
     candidates.map(async (c) => {
-      const apart = apartOf(c, object, values);
+      const apart = apartOf(c, object, values, places);
       return {
         ...c,
         apart,
-        reason: cannotPay(c, object, values, at),
+        reason: cannotPay(c, object, values, at, places),
         room: await roomAt(ctx, c, at, apart),
         lapse: lapseOf(c, at, apart),
       };
     }),
   );
-  const full = (c: (typeof judged)[number]) =>
+  const cannot = async (c: (typeof judged)[number], reason: AllowanceRefusalReason) =>
+    refusal({
+      rule: "allowance",
+      reason,
+      object: c.object.name,
+      record: c.id,
+      ...(reason === "not_at_location"
+        ? { plans: await plansThatCover(ctx, person, c, object, values, places) }
+        : {}),
+    });
+  // Every plan that would pay for it, where it is: the caller offers the one with more in it.
+  const full = async (c: (typeof judged)[number]) =>
     refusal({
       rule: "allowance",
       reason: "no_uses_left",
@@ -855,36 +1005,30 @@ async function spendFor(
       period: c.room.period.key,
       uses: c.room.uses ?? 0,
       used: c.room.used,
+      ...(c.object.worksAt
+        ? { plans: await plansThatCover(ctx, person, c, object, values, places, PLANS_READ) }
+        : {}),
     });
   let chosen: (typeof judged)[number] | undefined;
   if (options.named) {
     chosen = judged.find((c) => c.id === options.named);
     if (!chosen) throw refusal({ rule: "allowance", reason: await notTheirs(ctx, options.named) });
-    if (chosen.reason) {
-      throw refusal({
-        rule: "allowance",
-        reason: chosen.reason,
-        object: chosen.object.name,
-        record: chosen.id,
-      });
-    }
-    if (!hasRoom(chosen.room, units)) throw full(chosen);
+    if (chosen.reason) throw await cannot(chosen, chosen.reason);
+    if (!hasRoom(chosen.room, units)) throw await full(chosen);
   } else {
     const ordered = judged.sort(precedence);
     const covering = ordered.filter((c) => c.reason === null);
     if (!covering.length) {
       const first = ordered[0];
-      throw refusal(
-        first?.reason
-          ? { rule: "allowance", reason: first.reason, object: first.object.name, record: first.id }
-          : { rule: "allowance", reason: "no_holder" },
-      );
+      throw first?.reason
+        ? await cannot(first, first.reason)
+        : refusal({ rule: "allowance", reason: "no_holder" });
     }
     const preferred = covering.find((c) => c.id === options.prefer && hasRoom(c.room, units));
     chosen = preferred ?? covering.find((c) => hasRoom(c.room, units));
     // Every holder that covers it is full: refused here, with the first's real numbers, never
     // left to the database (the dry run and the real run then agree).
-    if (!chosen) throw full(covering[0] as (typeof covering)[number]);
+    if (!chosen) throw await full(covering[0] as (typeof covering)[number]);
   }
   const holder = { object: chosen.object.name, id: chosen.id };
   addPending(
@@ -937,12 +1081,15 @@ export async function payOptions(
   const read = await readSpender(ctx, object, def, values, { needAt: true, units: true });
   const merged = { ...values, ...read.values };
   const units = unitsOf(def, merged);
+  const candidates = await holdersOf(ctx, object, person);
+  const places = await placesFor(ctx, person, candidates);
   const judged = await Promise.all(
-    (await holdersOf(ctx, object, person)).map(async (c) => {
-      const apart = apartOf(c, object, merged);
+    candidates.map(async (c) => {
+      const apart = apartOf(c, object, merged, places);
       const room = await roomAt(ctx, c, read.at, apart);
       const reason =
-        cannotPay(c, object, merged, read.at) ?? (hasRoom(room, units) ? null : "no_uses_left");
+        cannotPay(c, object, merged, read.at, places) ??
+        (hasRoom(room, units) ? null : "no_uses_left");
       return { ...c, reason, room, lapse: lapseOf(c, read.at, apart) };
     }),
   );

@@ -73,6 +73,7 @@ export function checkFileFields(
         "defaultSetting",
         "track",
         "personApproves",
+        "byLocation",
         "restricted",
         "options",
         "format",

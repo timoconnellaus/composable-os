@@ -733,6 +733,73 @@ describe("an offer on a plan (criteria 3 and 5)", () => {
   });
 });
 
+describe("at a location (stage 168, ADR 2283)", () => {
+  let harbour: string;
+  beforeAll(async () => {
+    harbour = (
+      await run<{ id: string }>("location.create", { name: unique("Harbour Road") }, context(admin))
+    ).id;
+  });
+  const there = (object: string, id: string, value: number) =>
+    run(
+      "location.values.set",
+      { of: { object, id }, field: "amount", location: harbour, value },
+      staff(),
+    );
+
+  it("comes off the price there, in what is shown, agreed and charged", async () => {
+    const { id, price: usual } = await plan("Unlimited", 50);
+    await there(PRICE, usual, 40);
+    await offer("Half price start", { kind: "percent", percent: 50, payments: 2, plans: [id] });
+    expect(await quote(ana, id, usual)).toMatchObject({ amount: 2500, offer: { usual: 5000 } });
+    expect(await quote(ana, id, usual, { location: harbour })).toMatchObject({
+      amount: 2000,
+      offer: { usual: 4000 },
+    });
+    const { started, schedule } = await join(ana, id, usual, { location: harbour });
+    expect(started.amount).toBe(2000);
+    await schedule.run(2);
+    expect(await paid(started.subscriptionId)).toEqual([2000, 2000, 4000]);
+  });
+
+  it("goes on after somebody moves, off the new location's price", async () => {
+    const { id, price: usual } = await plan("Unlimited", 50);
+    await there(PRICE, usual, 40);
+    await offer("Ten off", { kind: "percent", percent: 10, plans: [id] });
+    const { started, schedule } = await join(ana, id, usual);
+    expect(started.amount).toBe(4500);
+    const { prices } = await run<{ prices: { was: number; amount: number }[] }>(
+      "me.location.get",
+      { to: harbour },
+      as(ana),
+    );
+    expect(prices).toMatchObject([{ was: 4500, amount: 3600 }]);
+    await run(
+      "me.location.set",
+      {
+        location: harbour,
+        prices: [{ subscriptionId: started.subscriptionId, amount: 3600 }],
+      },
+      as(ana),
+    );
+    await minutes(schedule);
+    await schedule.run(2);
+    const charged = await paid(started.subscriptionId);
+    expect(charged[0]).toBe(4500);
+    expect(charged.at(-1)).toBe(3600);
+  });
+
+  it("a joining fee is what it is there", async () => {
+    const { id, price: usual } = await plan("Unlimited", 50);
+    const fee = await create(FEE, { name: "Joining fee", plan: id, amount: 75, position: 0 });
+    await there(FEE, fee, 30);
+    expect(await quote(ana, id, usual)).toMatchObject({ today: 12500 });
+    expect(await quote(ana, id, usual, { location: harbour })).toMatchObject({ today: 8000 });
+    const { started } = await join(ana, id, usual, { location: harbour });
+    expect(started.today).toBe(8000);
+  });
+});
+
 describe("a family (criterion 4)", () => {
   it("takes more off the second child, and puts it right after the first one leaves", async () => {
     const { id, price: usual } = await plan("Kids", 40);

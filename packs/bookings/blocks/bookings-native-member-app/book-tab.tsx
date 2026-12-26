@@ -2,6 +2,7 @@
 // (one to ones, rooms), each on its own screen with the switch between them under the title. A
 // part the app does not give is left out, and with one part there is no switch.
 import { type ReactNode, useContext, useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { Segments } from "../native-base/segments.tsx";
 import { TabHead } from "../native-base/tab-head.ts";
 import type { TabPartContext } from "../native-base/tab-parts.tsx";
@@ -37,10 +38,15 @@ export function BookTab({
   const current = parts.find((part) => part?.key === key) ?? first;
   const head = useContext(TabHead);
   const under = useMemo(() => {
-    if (!second) return null;
+    if (!second) return head.under ?? null;
     const segments = third ? ([first, second, third] as const) : ([first, second] as const);
-    return <Segments segments={segments} current={current.key} onChange={setKey} />;
-  }, [first, second, third, current.key]);
+    return (
+      <View style={styles.under}>
+        {head.under}
+        <Segments segments={segments} current={current.key} onChange={setKey} />
+      </View>
+    );
+  }, [first, second, third, current.key, head.under]);
   // From one part to another: the switch, and any other tab as the app opens it.
   const within = useMemo<TabPartContext>(
     () => ({
@@ -59,3 +65,5 @@ export function BookTab({
     </TabHead>
   );
 }
+
+const styles = StyleSheet.create({ under: { gap: 12 } });

@@ -23,6 +23,7 @@ import {
   placesOfLabel,
   type TimetableClass,
   waitlistPlace,
+  whereLabel,
 } from "./index.ts";
 
 import { needsValue } from "./needs.ts";
@@ -423,7 +424,7 @@ export function classFacts(
     add(next?.label ?? "", next?.when);
     return facts;
   }
-  if (!klass.online?.only) add(t("gym.bookings.where"), klass.room?.name);
+  if (!klass.online?.only) add(t("gym.bookings.where"), whereLabel(klass));
   add(t("gym.bookings.ages"), klass.ages);
   add(t("gym.needs.label"), needsValue(klass));
   const about = () => {

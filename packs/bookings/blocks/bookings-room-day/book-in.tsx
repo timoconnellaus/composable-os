@@ -10,6 +10,7 @@ import {
   roomSpan,
   shortPrice,
   timeOfDay,
+  whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { TriangleAlertIcon } from "lucide-react";
@@ -46,7 +47,7 @@ export function RoomPick({
   value,
   onChange,
 }: {
-  rooms: readonly { id: string; name: string }[];
+  rooms: readonly Pick<RoomOnDay, "id" | "name" | "location">[];
   value: string;
   onChange: (id: string) => void;
 }) {
@@ -62,7 +63,7 @@ export function RoomPick({
         <SelectContent>
           {rooms.map((r) => (
             <SelectItem key={r.id} value={r.id}>
-              {r.name}
+              {whereLabel({ room: r.name, location: r.location })}
             </SelectItem>
           ))}
         </SelectContent>

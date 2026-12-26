@@ -13,10 +13,11 @@ import type { CoreDatabase } from "@composable-os/db";
 import { MAX_MOMENT_MINUTES, type MomentMinutes, type ViewFilter } from "@composable-os/sdk";
 import { type Kysely, type RawBuilder, sql } from "kysely";
 import { registryFieldName } from "../extensions/naming.ts";
-import { refreshSchemaRegistry } from "../extensions/schema.ts";
+import { objectTableOf, refreshSchemaRegistry } from "../extensions/schema.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { compileFilter, type Filter } from "../filter.ts";
+import { largestAt } from "../locations/values.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { extensionSettingValues } from "../records/windows.ts";
 import { resolveRelative } from "../relative.ts";
@@ -98,9 +99,24 @@ async function minutesPlan(
   const settings = minutes.setting && ext ? await extensionSettingValues(db, ext) : {};
   const settingValue = minutes.setting ? asNumber(settings[minutes.setting]) : null;
   const setting = settingValue === null ? null : clampMinutes(settingValue);
-  const orSetting = (own: RawBuilder<unknown>) =>
-    sql<number | null>`coalesce(${clamp(own)}, ${setting})`;
-  if (!minutes.field) return { expr: boundMinutes(setting), join: null, max: setting ?? 0 };
+  // The record's location may have its own (stage 168, ADR 2280): read in the same query, and only
+  // when some location does.
+  const settingAt =
+    minutes.setting && ext ? await minutesAt(db, def, ext, null, minutes.setting) : null;
+  const longestSetting = Math.max(setting ?? 0, settingAt?.max ?? 0);
+  const orSetting = (own: RawBuilder<unknown>, here?: MinutesAt | null) =>
+    sql<
+      number | null
+    >`coalesce(${here ? sql`${here.expr}, ` : sql``}${clamp(own)}, ${settingAt ? sql`${settingAt.expr}, ` : sql``}${setting})`;
+  if (!minutes.field) {
+    return {
+      expr: settingAt
+        ? sql<number | null>`coalesce(${settingAt.expr}, ${boundMinutes(setting)})`
+        : boundMinutes(setting),
+      join: null,
+      max: longestSetting,
+    };
+  }
   const parts = minutes.field.split(".");
   if (parts.length === 1) {
     const field = def.fields.find((f) => f.name === parts[0]);
@@ -123,11 +139,55 @@ async function minutesPlan(
     .selectFrom(visibleSource(orgReader(db), target, "t"))
     .select(sql<number | null>`max(${clamp(sql.ref(`t.${column}`))})`.as("n"))
     .executeTakeFirst()) as { n: number | null } | undefined;
+  const here = field?.options?.byLocation
+    ? await minutesAt(db, def, target.name, sql.ref(`r.${relationColumn}`), name)
+    : null;
   return {
-    expr: orSetting(sql.ref(`t.${column}`)),
+    expr: orSetting(sql.ref(`t.${column}`), here),
     join: { target, column: relationColumn },
-    max: Math.max(asNumber(largest?.n) ?? 0, setting ?? 0),
+    max: Math.max(asNumber(largest?.n) ?? 0, here?.max ?? 0, longestSetting),
   };
+}
+
+/** Minutes a location has of its own, for the record `r`, and the longest any location has. */
+interface MinutesAt {
+  expr: RawBuilder<unknown>;
+  max: number;
+}
+
+async function minutesAt(
+  db: Kysely<CoreDatabase>,
+  def: ObjectDefinition,
+  owner: string,
+  record: RawBuilder<unknown> | null,
+  field: string,
+): Promise<MinutesAt | null> {
+  const at = locationOf(def);
+  const longest = at ? await largestAt(db, owner, field) : null;
+  if (!at || longest === null) return null;
+  const value = sql`(SELECT CAST(v.value #>> '{}' AS double precision) FROM core_location_value v
+    WHERE v.owner = ${owner} AND v.record_id = ${record ?? sql`''`} AND v.field = ${field} AND v.location_id = ${at})`;
+  return { expr: clamp(value), max: Math.min(Math.max(longest, 0), MAX_MOMENT_MINUTES) };
+}
+
+/** The location the record `r` is at, as SQL; null when its object is not located. */
+function locationOf(def: ObjectDefinition): RawBuilder<unknown> | null {
+  const { located } = def;
+  if (!located) return null;
+  const columnOf = (object: ObjectDefinition | undefined, name: string) => {
+    const field = object?.fields.find((f) => f.name === name);
+    return field ? viewColumnOf(field) : null;
+  };
+  if (!located.via) {
+    const column = columnOf(def, located.field);
+    return column ? sql.ref(`r.${column}`) : null;
+  }
+  const link = columnOf(def, located.via);
+  const through = located.viaObject ? getObject(located.viaObject) : undefined;
+  const table = through ? objectTableOf(through.name) : undefined;
+  const column = columnOf(through, located.field);
+  if (!link || !table || !column) return null;
+  return sql`(SELECT l.${sql.ref(column)} FROM ${sql.table(table)} l WHERE l.id = ${sql.ref(`r.${link}`)})`;
 }
 
 export interface MomentOptions {

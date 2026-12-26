@@ -23,7 +23,7 @@ Turn a plain-language description ("tasks by status as a bar chart") into a widg
 | --- | --- | --- | --- | --- |
 | `prompt` | string | yes | min length 3, max length 4000 |   |
 | `dashboardFilters` | array of object |   | at most 8, default `[]` |   |
-| `filters` | map of `"all_time"`, `"today"`, `"last_7_days"`, `"last_30_days"`, `"last_90_days"`, `"last_365_days"`, `"this_month"`, `"last_month"`, `"this_quarter"`, `"this_year"` or object or string or null |   | default `{}` | Dashboard filter values by filter id: a date preset or { from, to } (YYYY-MM-DD, inclusive) for dateRange filters, a user id / 'me' / null for user filters, a value or null otherwise |
+| `filters` | map of `"all_time"`, `"today"`, `"last_7_days"`, `"last_30_days"`, `"last_90_days"`, `"last_365_days"`, `"this_month"`, `"last_month"`, `"this_quarter"`, `"this_year"` or object or string or null |   | default `{}` | Dashboard filter values by filter id: a date preset or { from, to } (YYYY-MM-DD, inclusive) for dateRange filters, a user id / 'me' / null for user filters, a location id or null (all) for location filters, a value or null otherwise |
 
 ### Output
 
@@ -74,7 +74,7 @@ Run a widget spec without saving it, to check its SQL and see its rows: the same
 | `widget.layout.w` | integer |   | ≥ 1, ≤ 12, default `6` | Width in grid columns (of 12) |
 | `widget.layout.h` | integer |   | ≥ 1, ≤ 8, default `2` | Height in grid rows (about 9rem each) |
 | `dashboardFilters` | array of object |   | at most 8, default `[]` |   |
-| `filters` | map of `"all_time"`, `"today"`, `"last_7_days"`, `"last_30_days"`, `"last_90_days"`, `"last_365_days"`, `"this_month"`, `"last_month"`, `"this_quarter"`, `"this_year"` or object or string or null |   | default `{}` | Dashboard filter values by filter id: a date preset or { from, to } (YYYY-MM-DD, inclusive) for dateRange filters, a user id / 'me' / null for user filters, a value or null otherwise |
+| `filters` | map of `"all_time"`, `"today"`, `"last_7_days"`, `"last_30_days"`, `"last_90_days"`, `"last_365_days"`, `"this_month"`, `"last_month"`, `"this_quarter"`, `"this_year"` or object or string or null |   | default `{}` | Dashboard filter values by filter id: a date preset or { from, to } (YYYY-MM-DD, inclusive) for dateRange filters, a user id / 'me' / null for user filters, a location id or null (all) for location filters, a value or null otherwise |
 | `recordId` | string or null |   |   | On a record tab: the record's id, bound to :record_id |
 | `refresh` | boolean |   | default `false` |   |
 
@@ -111,7 +111,7 @@ Run one widget of a dashboard you can open with its filters set to `filters` (de
 | --- | --- | --- | --- | --- |
 | `dashboardId` | string | yes | min length 1, max length 64 | Dashboard id (dsh_…) |
 | `widgetId` | string | yes | min length 1, max length 64 |   |
-| `filters` | map of `"all_time"`, `"today"`, `"last_7_days"`, `"last_30_days"`, `"last_90_days"`, `"last_365_days"`, `"this_month"`, `"last_month"`, `"this_quarter"`, `"this_year"` or object or string or null |   | default `{}` | Dashboard filter values by filter id: a date preset or { from, to } (YYYY-MM-DD, inclusive) for dateRange filters, a user id / 'me' / null for user filters, a value or null otherwise |
+| `filters` | map of `"all_time"`, `"today"`, `"last_7_days"`, `"last_30_days"`, `"last_90_days"`, `"last_365_days"`, `"this_month"`, `"last_month"`, `"this_quarter"`, `"this_year"` or object or string or null |   | default `{}` | Dashboard filter values by filter id: a date preset or { from, to } (YYYY-MM-DD, inclusive) for dateRange filters, a user id / 'me' / null for user filters, a location id or null (all) for location filters, a value or null otherwise |
 | `recordId` | string or null |   |   | On a record tab: the record's id, bound to :record_id |
 | `refresh` | boolean |   | default `false` |   |
 

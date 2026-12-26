@@ -10,9 +10,11 @@ import {
   unroutineText,
 } from "@composable-os/sdk";
 import { getObject } from "../fields/index.ts";
+import { locationOfRecord } from "../locations/index.ts";
+import { recordAt } from "../locations/values.ts";
 import { loadOrderCurrency, toMinorUnits } from "../orders/settings.ts";
 import { type Db, type Fill, type Records, text, type Values } from "../routine-mail/records.ts";
-import { documentIn } from "./gear.ts";
+import { type BringSource, documentIn } from "./gear.ts";
 import { numbersSaid } from "./numbers.ts";
 
 /** The longest each part may be: a reminder, not a leaflet. */
@@ -72,13 +74,14 @@ export async function bringSlot(
       lines.push(documentIn(source.values[field]));
     }
     if (!lines.length) return;
-    const numbers = await numbersSaid(
-      db,
-      sources.flatMap((s) => {
-        const on = getObject(s.object);
-        return on ? [{ object: on, values: s.values }] : [];
-      }),
-    );
+    const booked = getObject(object);
+    const location = booked ? await locationOfRecord({ db }, booked, record) : null;
+    const at: Pick<BringSource, "object" | "values">[] = [];
+    for (const s of sources) {
+      const on = getObject(s.object);
+      if (on) at.push({ object: on, values: await recordAt(db, on, s.id, s.values, location) });
+    }
+    const numbers = await numbersSaid(db, at, location);
     const words = knowWords(lines, numbers).map((line) => `${line}.`);
     if (words.length) say(words.join(" "), KNOW_WORDS_MAX);
     return;

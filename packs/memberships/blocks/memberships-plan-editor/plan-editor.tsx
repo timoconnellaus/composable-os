@@ -269,6 +269,7 @@ export function PlanEditor({
   plan,
   plans = [],
   currency,
+  locations = [],
   backHref,
   proofsHref,
   recordHref,
@@ -281,6 +282,8 @@ export function PlanEditor({
   /** The business's plans: what someone too old for this one can move to, or a price's people be on. */
   plans?: readonly StaffPlan[];
   currency: string | null;
+  /** The business's locations; empty while it has one, and then nothing here names them. */
+  locations?: { id: string; name: string }[];
   backHref?: string | undefined;
   /** Where kinds of proof are kept. */
   proofsHref?: string | undefined;
@@ -507,6 +510,29 @@ export function PlanEditor({
                 />
               </>
             ) : null}
+            {locations.length > 1 ? (
+              <>
+                <Sentence
+                  before={t("gym.memberships.plans.worksAt")}
+                  choices={[
+                    { value: "every", label: t("gym.memberships.plans.worksAtEvery") },
+                    { value: "home", label: t("gym.memberships.plans.worksAtHome") },
+                    { value: "chosen", label: t("gym.memberships.plans.worksAtChosen") },
+                  ]}
+                  value={form.worksAt}
+                  onPick={(value) => set({ worksAt: value as PlanForm["worksAt"] })}
+                />
+                {form.worksAt === "chosen" ? (
+                  <Chips
+                    label={t("gym.memberships.plans.locations")}
+                    choices={locations.map((l) => ({ value: l.id, label: l.name }))}
+                    value={form.locations}
+                    onChange={(value) => set({ locations: value })}
+                  />
+                ) : null}
+                {problems?.locations ? <FieldError>{problems.locations}</FieldError> : null}
+              </>
+            ) : null}
           </Section>
 
           <Section title={t("gym.memberships.plans.price")}>
@@ -518,6 +544,7 @@ export function PlanEditor({
                   price={price}
                   at={at}
                   currency={currency}
+                  locations={locations}
                   problem={problems?.prices[price.key]}
                   who={who}
                   onChange={(change) => {
@@ -604,6 +631,7 @@ export function PlanEditor({
             <JoiningFees
               form={form}
               currency={currency}
+              locations={locations}
               problems={problems?.fees}
               onChange={(fees) => set({ fees })}
             />

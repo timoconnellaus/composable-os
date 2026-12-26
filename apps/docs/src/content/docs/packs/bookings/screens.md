@@ -191,7 +191,7 @@ Web. Today's classes on a wall screen (stage 83 step 5; decision 17): from the b
 
 ### bookings-settings
 
-Web. Class settings (stage 153, ADR 2132; the mock-up .kim/mockups/gym/classes, `set`): how classes are booked, as sentences in the order they happen: Booking, Cancelling, Waitlist, On the day. [The block](/reference/blocks/bookings-settings/).
+Web. "Different at a location" under a rule's sentence (stage 168, ADR 2280): the same choices, for one location. [The block](/reference/blocks/bookings-settings/).
 
 <img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="2121" loading="lazy" decoding="async" />
 

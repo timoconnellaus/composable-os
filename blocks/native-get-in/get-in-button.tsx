@@ -18,7 +18,7 @@ export function GetInButton({
   /** Opens a screen over the tab (the shell's `show`). */
   show: (draw: (onBack: () => void) => ReactNode) => void;
 } & Omit<ComponentProps<typeof GetInScreen>, "onBack">) {
-  const { data } = screen.door.useGetIn();
+  const { data } = screen.door.useGetIn(screen.location ?? undefined);
   if (!data?.button) return null;
   return (
     <Pressable
