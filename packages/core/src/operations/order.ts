@@ -109,6 +109,7 @@ import {
   RECORDED_KINDS,
   reverseOtherPayment,
 } from "../orders/payments.ts";
+import { PEOPLE_RULE, withPeople } from "../orders/people.ts";
 import { requestDueRefund } from "../orders/refund-due.ts";
 import {
   recordRefund,
@@ -484,6 +485,50 @@ export const orderStartInput = z.object({
               "it. What a subscription to the plan gives is given from the payment until the " +
               "price's length is over. Any other plan is subscribed to (subscription.start)",
           ),
+        amount: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe(
+            "What the buyer pays for each, in the minor unit, for a thing sold for what they like " +
+              "to pay: at least its least. Refused on anything with a set price",
+          ),
+        gift: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe(
+            "What they give on top to the thing's cause, in the minor unit: a line of its own",
+          ),
+        people: z
+          .array(
+            z.object({
+              personId: z
+                .string()
+                .min(1)
+                .max(64)
+                .optional()
+                .describe("A child linked to the buyer. Left out with no name: the buyer"),
+              name: z.string().trim().min(1).max(80).optional().describe("A guest's name"),
+              email: z
+                .string()
+                .trim()
+                .max(320)
+                .optional()
+                .describe("The guest's address, which their own link is sent to"),
+            }),
+          )
+          .min(1)
+          .max(ORDER_MAX_QUANTITY)
+          .optional()
+          .describe(
+            "Who is coming, for a thing booked by name (an event's ticket): {} is the buyer, " +
+              "{ personId } a child of theirs, { name, email? } a guest. One place each, so " +
+              "`quantity` is not needed. Left out, the first is the buyer's and the rest are " +
+              "guests with no name",
+          ),
       }),
     )
     .min(1)
@@ -638,6 +683,7 @@ async function startOrder(input: z.output<typeof orderStartInput>, ctx: HandlerC
     whoPast: letPast(ctx, input.anyway, WHO_RULES),
     leaveOutFees: input.leaveOutFees,
     needsPast: letPast(ctx, input.anyway, [NEEDS_RULE]),
+    peoplePast: letPast(ctx, input.anyway, [PEOPLE_RULE]),
     delivery: input.delivery,
     code: input.code,
   });
@@ -774,7 +820,11 @@ export const orderQuote = defineOperation({
     );
     const outcome = await priceOrder(
       ctx.db,
-      input.lines,
+      await withPeople(ctx, input.lines, {
+        personId: caller.kind === "customer" ? caller.personId : null,
+        holderId: forPersonId,
+        email: null,
+      }),
       input.delivery,
       currency,
       ctx.now,

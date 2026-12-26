@@ -920,6 +920,12 @@
         "label": "Offers on memberships and passes",
         "needs": ["memberships"]
       }
+    },
+    "ticketing": {
+      "memberPlans": {
+        "label": "Which plans get the lower price",
+        "needs": ["memberships"]
+      }
     }
   },
   "portal": {

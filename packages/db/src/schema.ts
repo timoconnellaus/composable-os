@@ -1670,7 +1670,7 @@ export interface CoreAgeStepTable {
 /** Migration 2430 (ADRs 2232 to 2234): the emails about a family, sent once each. */
 export interface CoreFamilyMailTable {
   id: string;
-  what: "sign" | "signed" | "added" | "too_old" | "turning_18" | "turned_18";
+  what: "sign" | "signed" | "added" | "too_old" | "turning_18" | "turned_18" | "guest";
   child_id: string;
   person_id: Defaulted<string | null>;
   subject_id: string;
@@ -4679,6 +4679,52 @@ export interface CoreOrderGrantTable {
   ends_at: Defaulted<Timestamp | null>;
 }
 
+/** Who one unit of an order's line is for (stage 183, ADR 2433, migration 2630). */
+export interface CoreOrderPersonTable {
+  id: string;
+  order_id: string;
+  line_id: string;
+  unit: number;
+  kind: "self" | "child" | "guest";
+  /** Null for a visitor, and for a guest until it is paid. */
+  person_id: string | null;
+  name: string | null;
+  email: string | null;
+  /** The buyer's Person, else `email:` and the address. */
+  booked_by: string;
+  of_object: string;
+  of_id: string;
+  most_each: number | null;
+  most_family: number | null;
+  most_others: number | null;
+  state: "held" | "going" | "gone";
+  /** What it gave, once paid. */
+  object_type: Defaulted<string | null>;
+  record_id: Defaulted<string | null>;
+  token_hash: Defaulted<string | null>;
+  token_until: Defaulted<Timestamp | null>;
+  links_sent: Defaulted<number>;
+  signed_at: Defaulted<Timestamp | null>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+/** A place given up, once, and what it gave back (stage 183, ADR 2434, migration 2630). */
+export interface CorePullOutTable {
+  object_type: string;
+  record_id: string;
+  order_id: string;
+  line_id: string;
+  gives: "money" | "credit" | "nothing";
+  amount: number;
+  paid: number;
+  currency: string;
+  why: "buyer" | "staff" | "called_off";
+  by_user: string | null;
+  reason: string | null;
+  created_at: Timestamp;
+}
+
 /** A verified payment the provider reported, once per provider event. */
 export interface CoreOrderPaymentTable {
   provider: string;
@@ -6407,6 +6453,8 @@ export interface CoreDatabase {
   core_credit_note_refund: CoreCreditNoteRefundTable;
   core_discount_use: CoreDiscountUseTable;
   core_order_grant: CoreOrderGrantTable;
+  core_order_person: CoreOrderPersonTable;
+  core_pull_out: CorePullOutTable;
   core_order_payment: CoreOrderPaymentTable;
   core_order_checkout: CoreOrderCheckoutTable;
   core_stored_value: CoreStoredValueTable;

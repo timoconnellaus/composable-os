@@ -228,7 +228,10 @@ export function checkBuyingRules(
     }
   }
   if (sellable.mayBeFree === "members" && !memberPrice) {
-    contract(`${path}.mayBeFree`, "This is about the price for people on a plan: declare memberPrice");
+    contract(
+      `${path}.mayBeFree`,
+      "This is about the price for people on a plan: declare memberPrice",
+    );
   }
   if (payWhatYouLike) {
     at("payWhatYouLike.on", payWhatYouLike.on, new Set(["boolean"]), "boolean");

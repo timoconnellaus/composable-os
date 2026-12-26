@@ -68,8 +68,10 @@ Courses with set dates, teams and results, parties, and school groups.
 - **Step 1** — in progress — branch `claude/project-thread-zcqoe6` — The member price, free orders and
   members first in the host. ADRs 2430 and 2431. No migration.
 
-- **Step 2** — not built — needs: step 1 — Who is coming
+- **Step 2** — in progress — branch `claude/project-thread-zcqoe6` — Who is coming: people on an order,
+  the three limits, and a guest's own link. ADR 2433. Migration 2630.
 
-- **Step 3** — not built — needs: step 2 — Pulling out
+- **Step 3** — in progress — branch `claude/project-thread-zcqoe6` — One place given up at a time, pay what
+  you like, and gifts. ADRs 2432 and 2434. Migration 2630.
 
 - **Step 4** — not built — needs: step 3 — The screens

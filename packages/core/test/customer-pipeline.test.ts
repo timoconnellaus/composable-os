@@ -115,6 +115,9 @@ describe("default closed (criterion 1)", () => {
       "giftCard.add",
       "giftCard.buy",
       "giftCard.forSale",
+      // Stage 183 (ADR 2433): a guest reads and signs by the link they were given.
+      "guest.sign",
+      "guest.view",
       // Stage 35 step 8 (ADR 1640): an invoice read and paid by its link (or its quote's).
       "invoice.checkout",
       "invoice.view",
@@ -223,12 +226,18 @@ describe("default closed (criterion 1)", () => {
       // Stage 37 step 3 (ADRs 0682, 0683): a buyer's own delivery address, and a basket's quote.
       "order.delivery.get",
       "order.get",
+      // Stage 183 (ADR 2433): who is coming on the caller's own order, and a guest's link.
+      "order.guestLink",
       "order.inApp",
       "order.inAppState",
       "order.letGo",
       "order.payInApp",
+      "order.people",
       // Stage 183 (ADR 2430): what everybody pays, and what members pay, for a list on sale.
       "order.prices",
+      // Stage 183 (ADR 2434): the caller gives up a place they booked.
+      "order.pullOut",
+      "order.pullOutQuote",
       "order.quote",
       "order.removeCode",
       "order.removeGiftCard",
@@ -321,6 +330,9 @@ describe("default closed (criterion 1)", () => {
       // Stage 155 (ADR 2152): a guest buys a gift card, and uses one by its code.
       "giftCard.buy",
       "giftCard.forSale",
+      // Stage 183 (ADR 2433): a guest reads and signs by the link they were given.
+      "guest.sign",
+      "guest.view",
       // Stage 35 step 8 (ADR 1640): an invoice read and paid by its link (or its quote's).
       "invoice.checkout",
       "invoice.view",
@@ -688,6 +700,9 @@ describe("the closed handler context (ADR 0413)", () => {
       "giftCard.add",
       "giftCard.buy",
       "giftCard.forSale",
+      // Stage 183 (ADR 2433): a guest reads and signs by the link they were given.
+      "guest.sign",
+      "guest.view",
       // Stage 39 step 4 (ADR 0753): the hand-over page's calls keep the database: a hand-over and
       // a record's acceptance are core tables, read for the request's own cookie only, and the
       // record's facts are the host's own change.
@@ -802,12 +817,18 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 37 step 3 (ADRs 0682, 0683): the delivery's core table, and a quote priced as the
       // host prices an order (records read org-wide, the stock counters).
       "order.delivery.get",
+      // Stage 183 (ADR 2433): who is coming on the caller's own order, and a guest's link.
+      "order.guestLink",
       "order.inApp",
       "order.inAppState",
       "order.letGo",
       "order.payInApp",
+      "order.people",
       // Stage 183 (ADR 2430): what everybody pays, and what members pay, for a list on sale.
       "order.prices",
+      // Stage 183 (ADR 2434): the caller gives up a place they booked.
+      "order.pullOut",
+      "order.pullOutQuote",
       "order.quote",
       "order.removeCode",
       "order.removeGiftCard",

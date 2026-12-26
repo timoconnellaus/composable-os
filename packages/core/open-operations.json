@@ -288,6 +288,26 @@
       }
     },
     {
+      "name": "guest.sign",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "write",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "write",
+        "addressCounts": "invalid"
+      }
+    },
+    {
+      "name": "guest.view",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read",
+        "addressCounts": "invalid"
+      }
+    },
+    {
       "name": "handover.accept",
       "audiences": ["public"],
       "risk": "write",
@@ -883,6 +903,12 @@
       "risk": "read"
     },
     {
+      "name": "order.guestLink",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "order.inApp",
       "audiences": ["customer"],
       "risk": "read",
@@ -907,6 +933,12 @@
       "hostInternal": true
     },
     {
+      "name": "order.people",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "order.prices",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",
@@ -914,6 +946,18 @@
       "perAddress": {
         "tier": "read"
       }
+    },
+    {
+      "name": "order.pullOut",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "order.pullOutQuote",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
     },
     {
       "name": "order.quote",

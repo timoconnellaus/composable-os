@@ -24,7 +24,7 @@
 import type { CrmDb } from "@composable-os/db";
 import { sql } from "kysely";
 import type { EventSink } from "../automations/types.ts";
-import { OperationError } from "../errors.ts";
+import { ConflictError, OperationError } from "../errors.ts";
 import { refreshSchemaRegistry } from "../extensions/schema.ts";
 import type { GateFloor } from "../gate.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
@@ -83,7 +83,20 @@ export async function requestDueRefund(
       ? ((await refundablePayments(ctx, order.id)).find((p) => p.paymentRef === due.payment_ref)
           ?.refundable ?? 0)
       : null;
-    const amount = left !== null && due.amount ? Math.min(due.amount, left) : undefined;
+    // One place given up (ADR 2434) is owed its own share, whichever payment it goes back to.
+    const share =
+      due.entered === "pulled_out" && due.amount
+        ? Math.min(
+            due.amount,
+            (await refundablePayments(ctx, order.id, "applied"))
+              .filter((p) => p.method === "provider" || p.method === "stored_value")
+              .reduce((sum, p) => sum + p.refundable, 0),
+          )
+        : undefined;
+    if (share === 0) {
+      throw new ConflictError("Everything paid on this order has been refunded or asked for");
+    }
+    const amount = left !== null && due.amount ? Math.min(due.amount, left) : share;
     const asked = await requestRefund(ctx, order, {
       reason: due.reason,
       // What credit paid goes back at once: no money leaves the business.
@@ -122,7 +135,9 @@ export interface RefundsDueOptions {
 function owedFor(entered: string): string {
   return entered === "cooled_off"
     ? "a membership ended in its cooling-off period"
-    : "a drop-in cancelled or not kept";
+    : entered === "pulled_out"
+      ? "a place given up, or called off"
+      : "a drop-in cancelled or not kept";
 }
 
 async function tell(crm: CrmDb, orderId: string, title: string, body: string, now: string) {

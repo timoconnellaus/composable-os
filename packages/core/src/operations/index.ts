@@ -43,6 +43,7 @@ import { checklistOperations } from "./checklist.ts";
 import { checklistDayOperations } from "./checklist-days.ts";
 import { circleOperations } from "./circle.ts";
 import { codeOperations } from "./code.ts";
+import { comingOperations } from "./coming.ts";
 import { connectedAppOperations } from "./connected-app.ts";
 import { contactOperations } from "./contact.ts";
 import { contentOperations } from "./content.ts";
@@ -288,6 +289,7 @@ export const coreOperations = [
   ...agesOperations,
   ...needsOperations,
   ...personLinkOperations,
+  ...comingOperations,
   ...familyOperations,
   ...owingOperations,
   ...personHoldOperations,
