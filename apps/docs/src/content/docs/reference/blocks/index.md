@@ -11,7 +11,7 @@ A block is a screen, or part of one, for a pack or the base layer, in a web or a
 | Block | Skin | Pack | What it shows |
 | --- | --- | --- | --- |
 | [bookings-check-in-code](/reference/blocks/bookings-check-in-code/) | web | [bookings](/packs/bookings/) | The member's check-in code on the gym's website, for a member at the door without the app: a QR code that changes every 30 seconds. |
-| [bookings-class-list](/reference/blocks/bookings-class-list/) | web | [bookings](/packs/bookings/) | A class's list, for its coach and the desk (stage 31a step 7; stage 96 step 7): who is booked and who waits, drawn by the generated ClassListView. |
+| [bookings-class-list](/reference/blocks/bookings-class-list/) | web | [bookings](/packs/bookings/) | A class's list, for its coach and the desk (stage 31a step 7; stage 96 step 7): who is booked and who waits (and who was asked about a place, and what they said), drawn by the generated ClassListView. |
 | [bookings-coach-day](/reference/blocks/bookings-coach-day/) | web | [bookings](/packs/bookings/) | A coach's own one to ones today, on their phone. |
 | [bookings-desk](/reference/blocks/bookings-desk/) | web | [bookings](/packs/bookings/) | The front desk, for staff (stage 31a): one day's classes, and booking someone into one, a member on file or a walk-in. |
 | [bookings-drop-in](/reference/blocks/bookings-drop-in/) | web | [bookings](/packs/bookings/) | Paying for one class on a gym's site (stage 31a step 8, a drop-in): the week's classes for a visitor, each with "Pay for this class". |

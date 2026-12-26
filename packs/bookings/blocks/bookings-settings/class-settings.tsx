@@ -100,7 +100,7 @@ function AddRule({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="-ml-3 text-primary max-md:h-11">
+        <Button variant="ghost" className="-ml-3 self-start text-primary max-md:h-11">
           <PlusIcon />
           {label}
         </Button>

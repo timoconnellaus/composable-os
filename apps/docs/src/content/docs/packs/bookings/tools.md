@@ -66,6 +66,10 @@ The business's timetable: its classes between two times (default: the next 7 day
 | `classes[].waitlist` | object or null | yes |   | The class's waitlist, as the host tells anyone; null when the host gave none |
 | `classes[].waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
 | `classes[].waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when not known |
+| `classes[].waitlist.way` | `"next"`, `"ask"`, `"all"` |   |   | What happens to a place that comes free before then. next: the next person is booked in. ask: they are asked, and it is kept while they decide. all: everyone waiting is told, and the first to say yes has it |
+| `classes[].waitlist.answerMinutes` | number or null |   |   | With ask: how many minutes someone asked has to say yes |
+| `classes[].waitlist.most` | number or null |   |   | The most who may wait; null for no limit |
+| `classes[].waitlist.freeMinutes` | number or null |   |   | Moved in late, for how many minutes they may still cancel for free, if set |
 | `classes[].ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "16 and over"; null when for everyone |
 | `classes[].cancelBy` | string or null | yes |   | Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late. |
 | `classes[].state` | `"scheduled"`, `"cancelled"` | yes |   | Cancelled: it is off, and is not booked |
@@ -148,6 +152,10 @@ One class of the timetable: its name, class type, start and end in its own time 
 | `class.waitlist` | object or null | yes |   | The class's waitlist, as the host tells anyone; null when the host gave none |
 | `class.waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
 | `class.waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when not known |
+| `class.waitlist.way` | `"next"`, `"ask"`, `"all"` |   |   | What happens to a place that comes free before then. next: the next person is booked in. ask: they are asked, and it is kept while they decide. all: everyone waiting is told, and the first to say yes has it |
+| `class.waitlist.answerMinutes` | number or null |   |   | With ask: how many minutes someone asked has to say yes |
+| `class.waitlist.most` | number or null |   |   | The most who may wait; null for no limit |
+| `class.waitlist.freeMinutes` | number or null |   |   | Moved in late, for how many minutes they may still cancel for free, if set |
 | `class.ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "16 and over"; null when for everyone |
 | `class.cancelBy` | string or null | yes |   | Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late. |
 | `class.state` | `"scheduled"`, `"cancelled"` | yes |   | Cancelled: it is off, and is not booked |
@@ -417,7 +425,7 @@ No fields.
 
 ### book
 
-Book the signed-in customer into a class with what they already hold (a membership or a pass): the host spends one use of the one whose use would lapse first, or of `holderId` when they name one. No money moves. When the class is full they join its waitlist (unless `waitlist` is false): that spends nothing, and if a place frees before the class type's cut-off the host moves the first waiter in and spends their use then. Asked again by a customer already waiting, it books them if a place is free to them (never one held for the queue), else says where they stand. Answers booked, waiting (with their position), or refused with the reason the host gave: booking not open yet (with when it opens), closed, booked by the business only, nothing to pay with, already booked or waiting, full, or too close to the start to wait. A parent books a child the business linked to them with forPersonId (see family): the same rules, and the child's own membership or pass pays.
+Book the signed-in customer into a class with what they already hold (a membership or a pass): the host spends one use of the one whose use would lapse first, or of `holderId` when they name one. No money moves. When the class is full they join its waitlist (unless `waitlist` is false): that spends nothing until they have a place. What happens to a place that comes free is the class's `waitlist.way` (see timetable): the next person is booked in, or asked (see answerPlace), or everyone waiting is told. Asked again by a customer already waiting, it books them if a place is free to them (never one held for the queue), else says where they stand. Answers booked, waiting (with their position), or refused with the reason the host gave: booking not open yet (with when it opens), closed, booked by the business only, nothing to pay with, already booked or waiting, full, or too close to the start to wait. A parent books a child the business linked to them with forPersonId (see family): the same rules, and the child's own membership or pass pays.
 
 |  |  |
 | --- | --- |
@@ -501,6 +509,47 @@ Take the signed-in customer off a class's waitlist (one of their bookings that i
 
 No fields.
 
+### answerPlace
+
+Answer for a place that came free in a class the signed-in customer waits for (one of their bookings, or a linked child's, that mine shows with a place). With yes they are booked, and a use of what they hold is spent; tell them freeUntil when it is given. Without, the place goes to the next person and they stay on the waitlist (passed). Refused as gone when somebody else has it (they stay on the waitlist), not_running when the class was cancelled, not_waiting when they left the waitlist, and with the reason when they cannot be booked. Safe to call again.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `bookingId` | string | yes | min length 1, max length 64 |   |
+| `yes` | boolean | yes |   | true: they want the place. false: no thanks |
+
+#### Output
+
+No fields.
+
+### tellMeIfPlaceOpens
+
+Turn on or off a message to the signed-in customer (or a linked child's parents, with forPersonId) when a place opens in a full class. They do not join its waitlist and are never booked in: people waiting are given a place first. Refused when the class has places now (changed: book it), or was cancelled or has started (not_running).
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classId` | string | yes | min length 1, max length 64 |   |
+| `on` | boolean | yes |   |   |
+| `forPersonId` | string |   | min length 1, max length 64 | A child of theirs (see family); left out, themselves |
+
+#### Output
+
+No fields.
+
 ### mine
 
 The signed-in customer's own bookings, soonest class first: each with its state (booked, waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the membership or pass it spent from, and its class (name, start and end in its own time zone, staff member, room, the stream it is in, whether it still runs), when it was booked and, while cancelling is in time, until when (cancelBy; later a cancel is late). With personId, a child's the business linked to them instead (see family). Only their own and their children's bookings exist here. Read-only.
@@ -528,9 +577,13 @@ The signed-in customer's own bookings, soonest class first: each with its state 
 | `bookings[].personId` | string or null | yes |   | Whose booking it is: theirs, or their child's |
 | `bookings[].state` | string or null | yes |   |   |
 | `bookings[].position` | number or null | yes |   | While waiting: their place on the waitlist (1 is next); otherwise null |
+| `bookings[].place` | `"asked"`, `"open"`, `"gone"` or null | yes |   | While waiting: asked, a place is kept for them until answerBy and they are asked if they want it; open, they were told a place is free to whoever takes it first. Either way, answer with answerPlace. gone: somebody else has the place they were asked or told about. null when there is nothing to say |
+| `bookings[].answerBy` | string or null | yes |   | With place asked: say yes by (ISO 8601) |
+| `bookings[].fromWaitlist` | boolean | yes |   | While booked: the place came from the waitlist, without them booking it |
 | `bookings[].holderId` | string or null | yes |   |   |
 | `bookings[].bookedAt` | string or null | yes |   | When the booking was made (ISO 8601) |
-| `bookings[].cancelBy` | string or null | yes |   | While booked: until when a cancel is in time and gives the class back (ISO 8601), as the host says; null once a cancel would be late, or when not booked |
+| `bookings[].cancelBy` | string or null | yes |   | While booked: until when a cancel is in time and gives the class back (ISO 8601), as the host says; null once a cancel would be late. With a place to answer, the same for the place if they take it. null for any other |
+| `bookings[].freeMinutes` | number or null | yes |   | With a place to answer that cancelBy is too late for: for how many minutes after saying yes they may still cancel for free. Otherwise null |
 | `bookings[].dropInOrderId` | string or null | yes |   | A drop-in's order (pending: pay it with order.checkout); null otherwise |
 | `bookings[].classId` | string or null | yes |   |   |
 | `bookings[].title` | string or null | yes |   |   |
@@ -551,6 +604,11 @@ The signed-in customer's own bookings, soonest class first: each with its state 
 | `bookings[].online.joining` | boolean | yes |   | They join online; otherwise they have a place in the room |
 | `bookings[].online.opensAt` | string or null | yes |   | From when joinLink gives them the link |
 | `bookings[].online.closesAt` | string or null | yes |   |   |
+| `placeAlerts` | array of object | yes |   | The full classes still to come that they asked to be told about if a place opens (see tellMeIfPlaceOpens) |
+| `placeAlerts[].id` | string | yes |   |   |
+| `placeAlerts[].classId` | string | yes |   |   |
+| `placeAlerts[].startsAt` | string | yes |   |   |
+| `placeAlerts[].timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
 
 ### joinLink
 
@@ -742,7 +800,7 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 
 ### classList
 
-A class's list for staff: the class (as on the day view) and every booking of it with the person's name, its state (booked, waiting, cancelled, cancelled late…), whether they paid at the desk, the membership or pass it spent from, who booked it, until when a booked one's cancel is in time (cancelBy, as mine gives it), and for the waitlist when they were moved in or why they were passed over. Waiters are in the order they joined. Read-only.
+A class's list for staff: the class (as on the day view) and every booking of it with the person's name, its state (booked, waiting, cancelled, cancelled late…), whether they paid at the desk, the membership or pass it spent from, who booked it, until when a booked one's cancel is in time (cancelBy, as mine gives it), and for the waitlist when they were moved in, whether they were asked about a place and what they said, or why they were passed over. Waiters are last, the next one first. Read-only.
 
 |  |  |
 | --- | --- |
@@ -808,11 +866,17 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `bookings[].healthNote` | boolean or null | yes |   | A yes on their current health form: a mark only (staff who may read health answers open it from the Person page). Null when not shown. |
 | `bookings[].onHold` | boolean or null | yes |   | They are on hold: a mark only, never why. Null when not shown. |
 | `bookings[].passedOver` | string or null | yes |   | While waiting: why a free place could not be theirs (what they hold) |
+| `bookings[].waitlist` | object or null | yes |   | Asked about a place, or told of one; null when neither |
+| `bookings[].waitlist.askedAt` | string or null | yes |   | When they were last asked if they want a place |
+| `bookings[].waitlist.answerBy` | string or null | yes |   | Until when they may say yes, or could |
+| `bookings[].waitlist.answer` | `"yes"`, `"no"`, `"no_answer"` or null | yes |   | What they said; null while they are being asked |
+| `bookings[].waitlist.answeredAt` | string or null | yes |   |   |
+| `bookings[].waitlist.toldAt` | string or null | yes |   | When they were last told that a place was free to whoever took it first |
 | `bookings[].online` | boolean | yes |   | They join online, and take no place in the room |
 
 ### roster
 
-A class's list for its staff member: the class (as on the day view) and every booking of it with the person's name and its state (booked, ticked, not come, waiting in the order they joined, cancelled…), who marked it and when. Nothing about what anyone paid with. Read-only.
+A class's list for its staff member: the class (as on the day view) and every booking of it with the person's name and its state (booked, ticked, not come, waiting with the next one first, cancelled…), whether they were asked about a place and what they said, who marked it and when. Nothing about what anyone paid with. Read-only.
 
 |  |  |
 | --- | --- |
@@ -873,9 +937,56 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `bookings[].markedAt` | string or null | yes |   |   |
 | `bookings[].markedBy` | string or null | yes |   | The name of who marked it |
 | `bookings[].promotedAt` | string or null | yes |   | When they were moved in from the waitlist |
+| `bookings[].passedOver` | string or null | yes |   | While waiting: why a free place could not be theirs, as the host's code |
+| `bookings[].waitlist` | object or null | yes |   | Asked about a place, or told of one; null when neither |
+| `bookings[].waitlist.askedAt` | string or null | yes |   | When they were last asked if they want a place |
+| `bookings[].waitlist.answerBy` | string or null | yes |   | Until when they may say yes, or could |
+| `bookings[].waitlist.answer` | `"yes"`, `"no"`, `"no_answer"` or null | yes |   | What they said; null while they are being asked |
+| `bookings[].waitlist.answeredAt` | string or null | yes |   |   |
+| `bookings[].waitlist.toldAt` | string or null | yes |   | When they were last told that a place was free to whoever took it first |
 | `bookings[].healthNote` | boolean or null | yes |   | A yes on their current health form: a mark only (staff who may read health answers open it from the Person page). Null when not shown. |
 | `bookings[].online` | boolean | yes |   | They join online, and take no place in the room |
 | `bookings[].onHold` | boolean or null | yes |   | They are on hold: a mark only, never why. Null when not shown. |
+
+### offerPlace
+
+Offer a free place in a class to one person on its waitlist, before those ahead of them: they are asked in the app and by email, and it is kept for them until answerBy. Works at any hour, whichever way the business gives its places. Refused when no place is free (full), when they are being asked already, once the waitlist has stopped, and with the reason when they could not be booked.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `bookingId` | string | yes | min length 1, max length 64 | Their waiting booking (see roster) |
+
+#### Output
+
+No fields.
+
+### moveUpWaitlist
+
+Put one person first on a class's waitlist: the next place that comes free is theirs, or theirs to say yes to. Everyone else keeps their order behind them. Refused when they are no longer waiting.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `bookingId` | string | yes | min length 1, max length 64 | Their waiting booking (see roster) |
+
+#### Output
+
+No fields.
 
 ### markAttended
 
@@ -2360,7 +2471,7 @@ No fields.
 
 ### bookingConfirmed
 
-**Booking confirmed.** When a booking becomes booked (made by the customer, a parent or staff; a drop-in paid for; moved in from the waiting list; or moved by staff to another class), emails the customer and their parents or guardians the class, its time and room, with an add-to-calendar file (a move also takes the old class off the calendar). Routine email: Booking confirmations.
+**Booking confirmed.** When a booking becomes booked (made by the customer, a parent or staff; a drop-in paid for; moved in from the waitlist; or moved by staff to another class), emails the customer and their parents or guardians the class, its time and room, with an add-to-calendar file (a move also takes the old class off the calendar). Routine email: Booking confirmations.
 
 |  |  |
 | --- | --- |
@@ -2368,9 +2479,19 @@ No fields.
 | Steps | `compose` Check the booking is still booked; `send` Email the customer (and their guardians) |
 | Gatekeepers | `email-send` |
 
+### waitlistAsked
+
+**Asked about a place.** When a place comes free and the next person on the waitlist is asked if they want it (or staff offer them one), tells them until when they can say yes. Only where the business has people asked. Routine email: Asked about a place.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on bookings.booking, field askedAt |
+| Steps | `compose` Check they have not answered yet; `send` Tell the customer (and their guardians) |
+| Gatekeepers | `email-send` |
+
 ### waitlistPassedOver
 
-**Passed over on the waiting list.** When a place came free but the first person waiting could not be moved in (nothing they hold could pay for it), emails them why; they stay first on the waiting list. Routine email: Waiting list news.
+**Passed over on the waitlist.** When a place came free but the next person could not be booked (nothing they hold could pay for it, their bookings are on hold, their age), emails them why; and when somebody asked did not say yes in time, that the place went on. They stay on the waitlist. Routine email: Waitlist news.
 
 |  |  |
 | --- | --- |
@@ -2380,12 +2501,22 @@ No fields.
 
 ### placeFree
 
-**A place free after the waiting list stops.** When someone gives a place back after the class's waiting list has stopped (2 hours before by default), emails everyone still waiting that a place is free: whoever books it first gets it. Several places given back within two minutes make one email. Routine email: Waiting list news.
+**A place free to whoever takes it first.** When a place comes free that is kept for nobody, tells everyone still waiting: whoever says yes first gets it. That is every place once a class's waitlist has stopped (2 hours before by default), and before then where the business tells everyone at once. Routine email: Waitlist news.
 
 |  |  |
 | --- | --- |
-| Trigger | fieldChanged on bookings.booking, field state |
-| Steps | `note` Note the class has a place to tell of; `settle` ; `compose` Check the place is free and read who is waiting; `send` Email each person waiting; `release` Give up the class's turn |
+| Trigger | fieldChanged on bookings.booking, field toldAt |
+| Steps | `compose` Check the place is still free; `send` Email the customer (and their guardians) |
+| Gatekeepers | `email-send` |
+
+### placeAlert
+
+**A place opened in a full class.** Tells whoever turned on the bell on a full class that a place is free. They are not on the waitlist and are not booked in. Routine email: Place alerts.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on bookings.placebell, field toldAt |
+| Steps | `compose` Check the place is still free; `send` Email the customer (and their guardians) |
 | Gatekeepers | `email-send` |
 
 ### classChanged
@@ -2475,6 +2606,9 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`capacity.clashes`](/reference/operations/capacity/#capacityclashes)
 - [`duplicate.check`](/reference/operations/duplicate/#duplicatecheck)
 - [`waitlist.position`](/reference/operations/waitlist/#waitlistposition)
+- [`waitlist.answer`](/reference/operations/waitlist/#waitlistanswer)
+- [`waitlist.offer`](/reference/operations/waitlist/#waitlistoffer)
+- [`waitlist.moveUp`](/reference/operations/waitlist/#waitlistmoveup)
 - [`me.family`](/reference/operations/me/#mefamily)
 - [`person.link.list`](/reference/operations/person/#personlinklist)
 - [`order.get`](/reference/operations/order/#orderget)

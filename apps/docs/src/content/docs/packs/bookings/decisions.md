@@ -60,5 +60,9 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2181](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2181-a-customer-books-a-rooms-free-time.md) | A customer books a room's free time, inside the room's own limits |
 | [ADR 2182](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2182-a-plan-counts-room-bookings-apart.md) | A plan includes chosen rooms, counted apart from its classes |
 | [ADR 2183](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2183-rooms-members-book-in-bookings.md) | One room record serves classes, one to ones, members and hires |
+| [ADR 2250](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2250-a-free-place-is-given-asked-about-or-anyones.md) | A free place is given, asked about, or open to the first yes |
+| [ADR 2251](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2251-staff-offer-a-place-by-hand.md) | Staff offer a place by hand |
+| [ADR 2252](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2252-who-is-next-and-how-many-may-wait.md) | Who is next, and how many may wait |
+| [ADR 2253](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2253-a-place-that-comes-late-can-be-given-back-free.md) | A place that comes late can be given back for free |
 
 The specification is stage 31's, [31-bookings.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/31-bookings.md).

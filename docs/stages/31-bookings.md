@@ -1240,6 +1240,12 @@ A closure (`bookings.closure`) and a special day in Settings → Opening hours a
 person: making either shows in both (ADR 2053). A room says when it is open: the same as the
 business, only when staffed, or its own hours (ADR 2051).
 
+**Amended 2026-12-26 (stage 165, [ADR 2250](../adr/2250-a-free-place-is-given-asked-about-or-anyones.md))**:
+decision 4 (the first on the waitlist is booked in) and decision 6 (a freed place goes to the
+waitlist) are now what a gym starts with, and it may choose to ask the next person or tell everyone.
+Where everyone is told, no place is kept for the waitlist. See
+[stage 165](165-waitlist-your-way.md).
+
 ## Sources
 Read 2026-11-22, all in this repository: ADRs 0404, 0425, 0430 to 0437, 0449, 0460, 0477 and
 0487; stages 26, 27, 32 (32b and the interview's answers), 41 and 42; `packages/core/src/capacity/`

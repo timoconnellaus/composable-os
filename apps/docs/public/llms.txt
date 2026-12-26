@@ -326,7 +326,7 @@
 
 - [Behaviours](https://docs.composableos.dev/reference/behaviours/): What an object may declare, enforced by the host in the write's own batch.
 - [bookings-check-in-code](https://docs.composableos.dev/reference/blocks/bookings-check-in-code/): The member's check-in code on the gym's website, for a member at the door without the app: a QR code that changes every 30 seconds.
-- [bookings-class-list](https://docs.composableos.dev/reference/blocks/bookings-class-list/): A class's list, for its coach and the desk (stage 31a step 7; stage 96 step 7): who is booked and who waits, drawn by the generated ClassListView.
+- [bookings-class-list](https://docs.composableos.dev/reference/blocks/bookings-class-list/): A class's list, for its coach and the desk (stage 31a step 7; stage 96 step 7): who is booked and who waits (and who was asked about a place, and what they said), drawn by the generated ClassListView.
 - [bookings-coach-day](https://docs.composableos.dev/reference/blocks/bookings-coach-day/): A coach's own one to ones today, on their phone.
 - [bookings-desk](https://docs.composableos.dev/reference/blocks/bookings-desk/): The front desk, for staff (stage 31a): one day's classes, and booking someone into one, a member on file or a walk-in.
 - [bookings-drop-in](https://docs.composableos.dev/reference/blocks/bookings-drop-in/): Paying for one class on a gym's site (stage 31a step 8, a drop-in): the week's classes for a visitor, each with \"Pay for this class\".

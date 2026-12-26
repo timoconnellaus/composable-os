@@ -6,6 +6,107 @@ sidebar:
 editUrl: false
 ---
 
+## waitlist.answer
+
+Answer an ask about a place that came free: yes moves the waiting record into the place kept for it and spends what that spends; no passes the place to the next, and the record stays on the waitlist. A customer answers for their own record or a linked child's; staff for anyone. Refused when the time to say yes has passed or it was answered already (rule waitlist, reason gone), when it is not waiting (not_waiting) or was never asked (not_asked). A yes that cannot be booked is refused with the reason, and the ask stays open until its time.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff`, `customer` |
+| Also | host-internal (`hostInternal`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 |   |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `yes` | boolean | yes |   |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `booked` | boolean | yes |   |   |
+
+## waitlist.ask
+
+Platform use only (the minute cron, as the host): ask one waiter of a waitlist whether they want the place it keeps for them. They stay waiting and nothing is spent. Refused, with what would refuse the booking, when they could not be moved in; when they are no longer waiting or are being asked already; and from the cut-off on (rule waitlist, reason closed).
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `automation` |
+| Also | a host step: never queued for review when the host itself calls it (`hostStep`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 |   |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `on` | string | yes | min length 1, max length 64 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `answerBy` | string | yes |   | Until when they may say yes (ISO 8601) |
+
+## waitlist.moveUp
+
+Put one person on a waitlist first: they are next for a place that comes free. Everyone else keeps their order behind them. Refused when they are no longer waiting.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 |   |
+| `id` | string | yes | min length 1, max length 64 | The waiting record (a booking) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `from` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Their place before (1 is next) |
+
+## waitlist.offer
+
+Offer a free place to one person on a waitlist by hand, before those ahead of them: they are told, and the place is kept for them until they answer or their time to say yes runs out (`answerBy`). Works whichever way the business gives its places, at any hour. Refused when no place is free (rule waitlist, reason none_free), when they are being asked already (asked), once the waitlist has closed (closed), and with the reason when they could not be booked (nothing to pay with, on hold, their age).
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 |   |
+| `id` | string | yes | min length 1, max length 64 | The waiting record (a booking) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `answerBy` | string | yes |   | Until when they may say yes (ISO 8601) |
+
 ## waitlist.passOver
 
 Platform use only (the minute cron, as the host): note on a waiter that it could not be moved in when a place was free, and why (its spend was refused). It stays waiting.
@@ -87,7 +188,7 @@ Platform use only (the minute cron, as the host): move one waiter of a waitlist 
 
 ## waitlist.release
 
-Platform use only (the minute cron, as the host): give back to everyone the places a waitlist holds on one record (a class) that were held at or before `before` and that nobody waiting could take, or that the cut-off has reached.
+Platform use only (the minute cron, as the host): give back to everyone the places a waitlist holds on one record (a class) that were held at or before `before` and that nobody waiting could take, or that the cut-off has reached. One is kept for each waiter being asked about a place.
 
 |  |  |
 | --- | --- |
@@ -110,3 +211,29 @@ Platform use only (the minute cron, as the host): give back to everyone the plac
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `on` | string | yes |   |   |
+
+## waitlist.tell
+
+Platform use only (the minute cron, as the host): note that somebody is told a place is open to anyone, once for each place that comes free: a waiter, or a record that asks only to be told. Whatever tells them starts from that note.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `automation` |
+| Also | a host step: never queued for review when the host itself calls it (`hostStep`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 | The waiting object, or the one that asks only to be told |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `on` | string | yes | min length 1, max length 64 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
