@@ -1091,6 +1091,12 @@
       "hostInternal": true
     },
     {
+      "name": "x.bookings.answerPlace",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.book",
       "audiences": ["customer"],
       "risk": "write",
@@ -1244,6 +1250,12 @@
       "name": "x.bookings.screenClasses",
       "audiences": ["device"],
       "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.tellMeIfPlaceOpens",
+      "audiences": ["customer"],
+      "risk": "write",
       "pack": "bookings"
     },
     {
