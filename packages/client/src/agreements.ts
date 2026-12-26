@@ -13,7 +13,7 @@
 // information: nothing here logs, stores or sends them anywhere but the one call that agrees.
 // They live in a block's memory until that call, and the block forgets them after it.
 
-import { formatClock, formatDay, formatDayTime } from "./display.ts";
+import { formatClock, formatDay, formatDayTime, todayIn } from "./display.ts";
 import { hostDetails } from "./errors.ts";
 import { type ClientHolding, type PackClient, packHooks } from "./hooks.ts";
 import { joinName } from "./names.ts";
@@ -46,16 +46,27 @@ export interface AgreementVersion {
   how: "typed" | "drawn";
   effectiveFrom: string;
   hash: string;
+  /** The versions read under it and signed with it (`signedTogether`). */
+  alsoVersionIds?: string[];
 }
 
-/** Why a document is due: never agreed, "agree again", asked again after a while, or a guardian's. */
-export type DueReason = "never" | "agree_again" | "ask_again" | "guardian";
+/**
+ * Why a document is due: never agreed, "agree again", asked again after a while, a guardian's, or
+ * the last signature ran out. `witness`: signed, and staff have still to sign beside it.
+ */
+export type DueReason = "never" | "agree_again" | "ask_again" | "guardian" | "ended" | "witness";
 
 export interface DueDocument {
   documentId: string;
   kind: string;
   title: string;
   reason: DueReason;
+  /** Signed in one step with this document of the same list (stage 178). */
+  partOf?: string | null;
+  /** The documents signed with it, once they are read as one (`signedTogether`). */
+  parts?: string[];
+  /** Set while it still counts and runs out within two weeks: its last day (YYYY-MM-DD). */
+  endsOn?: string;
   version: AgreementVersion;
 }
 
@@ -69,6 +80,8 @@ export interface DuePerson {
   /** False for a person a parent or guardian agrees for: the host refuses their own agreement. */
   canAgree: boolean;
   due: DueDocument[];
+  /** What still counts and runs out within two weeks: it can be signed again now. */
+  soon?: (DueDocument & { endsOn: string })[];
 }
 
 /** A drawn signature: integer points in a 1000 by 400 box (the host's format, ADR 0642). */
@@ -90,6 +103,8 @@ export type AgreeInput = {
   typedName: string;
   signature?: Signature;
   answers?: HealthAnswer[];
+  /** The versions signed in the same step (`signedTogether`). */
+  alsoVersionIds?: string[];
 };
 
 export interface AcceptanceSummary {
@@ -110,6 +125,8 @@ export interface AcceptanceSummary {
   signedOn: string | null;
   /** Whether it is the acceptance that counts for its document now. */
   counts: boolean;
+  /** The last day it counts (YYYY-MM-DD); null: for ever. */
+  endsOn?: string | null;
 }
 
 export interface AcceptanceDetail extends AcceptanceSummary {
@@ -161,7 +178,7 @@ export type AskAbout = { object: string; id: string };
 export type AgreementsOperations = {
   "me.agreements.due": {
     kind: "query";
-    input: Record<string, never>;
+    input: { documentIds?: string[] };
     output: { people: DuePerson[] };
   };
   "me.agreements.list": {
@@ -356,7 +373,10 @@ export function dueForRefusal(
   const self = people.find((p) => p.self);
   for (const doc of documents) {
     const person = doc.personId ? people.find((p) => p.personId === doc.personId) : self;
-    const item = person?.due.find((d) => d.documentId === doc.documentId);
+    // One that runs out soon is signed again on the same screen.
+    const item = [...(person?.due ?? []), ...(person?.soon ?? [])].find(
+      (d) => d.documentId === doc.documentId || d.parts?.includes(doc.documentId),
+    );
     if (
       person &&
       item &&
@@ -368,9 +388,45 @@ export function dueForRefusal(
   return out;
 }
 
+/**
+ * A person's documents with each one's extra words read under it and signed with it, in one step:
+ * the words a location adds are versions of their own (stage 178, ADR 2380), which the host records
+ * beside it (`alsoVersionIds`). Done twice, it changes nothing.
+ */
+export function signedTogether(person: DuePerson): DuePerson {
+  const joined = <D extends DueDocument>(docs: readonly D[]): D[] =>
+    docs
+      .filter((d) => !docs.some((base) => base.documentId === d.partOf))
+      .map((d) => {
+        const parts = docs.filter((part) => part.partOf === d.documentId);
+        if (!parts.length) return d;
+        const extra = parts.flatMap((part) => [
+          { type: "heading", level: 2, content: [{ type: "text", text: part.title }] },
+          ...documentBlocks(part.version.body),
+        ]);
+        const { version } = d;
+        return {
+          ...d,
+          parts: parts.map((part) => part.documentId),
+          version: {
+            ...version,
+            body: { blocks: [...documentBlocks(version.body), ...extra] },
+            // One signature for them all, drawn when any of them needs it drawn.
+            how: parts.some((part) => part.version.how === "drawn") ? "drawn" : version.how,
+            alsoVersionIds: parts.map((part) => part.version.id),
+          },
+        };
+      });
+  return {
+    ...person,
+    due: joined(person.due),
+    ...(person.soon ? { soon: joined(person.soon) } : {}),
+  };
+}
+
 /** "Before you go on": each due document in turn, the caller's first, then each child's. */
 export function dueSteps(people: readonly DuePerson[]): { person: DuePerson; item: DueDocument }[] {
-  const ordered = [...people].sort((a, b) => Number(b.self) - Number(a.self));
+  const ordered = people.map(signedTogether).sort((a, b) => Number(b.self) - Number(a.self));
   return ordered.flatMap((person) => person.due.map((item) => ({ person, item })));
 }
 
@@ -385,9 +441,25 @@ export function dueReasonWords(reason: DueReason): string | null {
       return "It is time to answer these again.";
     case "guardian":
       return "A parent or guardian agrees to this for you.";
+    case "ended":
+      return "What you signed has run out. Please read it and sign again.";
     default:
       return null;
   }
+}
+
+/** Under a document's title: "Runs out on 4 May 2027. Sign it now." */
+export const endsSoonWords = (endsOn: string): string =>
+  `Runs out on ${formatDay(endsOn)}. Sign it now.`;
+
+/** Whether an acceptance counts, in words: its last day where it has one. */
+export function countsWords(acceptance: Pick<AcceptanceSummary, "counts" | "endsOn">): string {
+  if (acceptance.counts) {
+    return acceptance.endsOn ? `In effect until ${formatDay(acceptance.endsOn)}` : "In effect";
+  }
+  return acceptance.endsOn && acceptance.endsOn < todayIn()
+    ? `Ran out on ${formatDay(acceptance.endsOn)}`
+    : "Replaced by a later agreement";
 }
 
 /** How an acceptance was made, for the person or a guardian reading it ("Agreed by you"). */
@@ -568,7 +640,7 @@ export function agreeProblems(
 
 /** The call's input: the version the screen showed, and only what this version asks for. */
 export function agreeInput(
-  version: Pick<AgreementVersion, "id" | "questions" | "how">,
+  version: Pick<AgreementVersion, "id" | "questions" | "how" | "alsoVersionIds">,
   form: AgreeForm,
   signature: Signature | null,
 ): AgreeInput {
@@ -577,6 +649,7 @@ export function agreeInput(
     typedName: joinName(form.firstName, form.lastName),
   };
   if (version.how === "drawn" && signature) input.signature = signature;
+  if (version.alsoVersionIds?.length) input.alsoVersionIds = version.alsoVersionIds;
   if (version.questions?.length) {
     input.answers = version.questions.map((q) => {
       const answer = form.answers[q.key];
@@ -798,9 +871,23 @@ function allAgreementsHooks(
 ) {
   const { useQuery, useMutation } = react;
   return {
-    /** What the signed-in customer, and each child linked to them, still has to agree to. */
-    useDue() {
-      return useQuery(api.query("me.agreements.due", {}));
+    /**
+     * What the signed-in customer, and each child linked to them, still has to agree to, with a
+     * location's extra words under what they are signed with. `documentIds`: those a refusal named,
+     * which may be another location's.
+     */
+    useDue(documentIds?: readonly string[]) {
+      const read = api.query(
+        "me.agreements.due",
+        documentIds?.length ? { documentIds: [...documentIds] } : {},
+      );
+      return useQuery({
+        ...read,
+        queryFn: async () => {
+          const { people } = await read.queryFn();
+          return { people: people.map(signedTogether) };
+        },
+      });
     },
     /** Their agreements and their children's, newest first. */
     useMine() {

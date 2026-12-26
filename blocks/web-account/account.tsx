@@ -1,7 +1,8 @@
 // My account (stage 48), for the web: the signed-in customer's own area, one page of sections.
 // The base sections come with it: Calendar (everything booked, with `calendar` given) and Phone
 // calendar (its link for a calendar app, with `hostUrl` given too), Orders, credit (only for someone
-// who has some, or where there are gift cards), Agreements, Family, Payment method (only for someone who
+// who has some, or where there are gift cards), Agreements, Photos and emergencies (where the
+// business asks), Family, Payment method (only for someone who
 // pays a subscription), Your details, Contact preferences (stage 30) and Sign-in and devices. The
 // packs' sections are passed in `sections`, each the pack's own block, and take their place by
 // `order` (a pack's come first).
@@ -29,11 +30,13 @@ import {
   type AccountSignIn,
   type AgreementsHooks,
   type CalendarHooks,
+  type CareHooks,
   type FamilyHooks,
   portalSections,
 } from "@composable-os/client";
 import { type ComponentType, createElement, type ReactNode, useMemo } from "react";
 import { NeedsAttention } from "../web-account-attention/attention.tsx";
+import { YourCare } from "../web-account-care/care.tsx";
 import { ContactPreferences } from "../web-account-contact/contact.tsx";
 import { YourCredit, type YourCreditHooks } from "../web-account-credit/credit.tsx";
 import { DeleteAccount } from "../web-account-delete/delete.tsx";
@@ -103,7 +106,7 @@ type Hooks = Pick<
   | "useConfirmEmail"
   | "useDeleteAccount"
 > &
-  Partial<FamilyHooks & Pick<AccountHooks, "useOwing">>;
+  Partial<FamilyHooks & CareHooks & Pick<AccountHooks, "useOwing">>;
 
 export function MyAccount({
   account,
@@ -146,6 +149,7 @@ export function MyAccount({
   onFillForm?: (linkId: string) => void;
 }) {
   const me = account.useMe();
+  const { useCare, useUpdateCare } = account;
   const portal = account.usePortal();
   const packs = new Map(sections.map((s) => [s.key, s]));
 
@@ -169,6 +173,9 @@ export function MyAccount({
     orders: () => <YourOrders account={account} credit={credit} returnUrl={returnUrl} />,
     ...(credit ? { credit: () => <YourCredit credit={credit} /> } : {}),
     agreements: () => <MyAgreements agreements={agreements} />,
+    ...(useCare && useUpdateCare
+      ? { care: () => <YourCare account={{ useCare, useUpdateCare }} /> }
+      : {}),
     family: () => <YourFamily account={account} />,
     payment: () => <PaymentMethod account={account} returnUrl={returnUrl} />,
     details: () => <YourDetails account={account} signIn={signIn} />,

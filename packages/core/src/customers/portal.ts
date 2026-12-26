@@ -7,7 +7,8 @@
 // with every signed-in customer). No pack code runs: the declaration is the pack's manifest, and
 // whether a section shows is a count of rows. The client renders the answer.
 //
-// Cost: three statements whatever is installed: the installed shipped packs' `portal` declarations,
+// Cost: four statements whatever is installed: what the business asks about photos and
+// emergencies, the installed shipped packs' `portal` declarations,
 // which of them have things for a customer's calendar, and one statement of EXISTS checks (one row, a column each) over every named object and the
 // subscriptions the caller pays. The checks are split over more statements only past
 // `CHECKS_PER_STATEMENT`, which the packs in the repository (seven objects) do not reach.
@@ -15,6 +16,7 @@
 import { jsonColumn } from "@composable-os/db";
 import type { PortalSectionManifest } from "@composable-os/sdk";
 import { type RawBuilder, sql } from "kysely";
+import { type CareSettings, loadCareSettings } from "../care/settings.ts";
 import { OperationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -36,6 +38,8 @@ export const BASE_PORTAL_SECTIONS = [
   // Someone with credit, or a business with gift cards whose code could be added (stage 155).
   { key: "credit", label: "{Term:business} credit", order: 65 },
   { key: "agreements", label: "Agreements", order: 70 },
+  // Only where the business asks about photos or whom to call (stage 178).
+  { key: "care", label: "Photos and emergencies", order: 75 },
   { key: "family", label: "Family", order: 80 },
   { key: "payment", label: "Payment method", order: 85 },
   { key: "details", label: "Your details", order: 90 },
@@ -103,6 +107,12 @@ export async function declaredSections(
   return candidates;
 }
 
+/** What the care section is called: only what the business asks about. Null when it asks nothing. */
+function careLabel({ photos, emergency }: CareSettings): string | null {
+  if (emergency === "off") return photos ? "Photos" : null;
+  return photos ? "Photos and emergencies" : "In an emergency";
+}
+
 export async function portalOf(
   ctx: HandlerContext,
 ): Promise<{ sections: PortalSection[]; paysSubscription: boolean }> {
@@ -158,14 +168,24 @@ export async function portalOf(
     });
   }
 
-  const books = (await entryObjects(ctx.db)).length > 0;
+  const [entries, asked] = await Promise.all([entryObjects(ctx.db), loadCareSettings(ctx.db)]);
+  const books = entries.length > 0;
+  const care = careLabel(asked);
   const sections: PortalSection[] = BASE_PORTAL_SECTIONS.filter((s) =>
     s.key === "payment"
       ? paysSubscription
       : s.key === "calendar" || s.key === "calendarLink"
         ? books
-        : s.key !== "credit" || hasCredit,
-  ).map((s) => ({ ...s, label: inProductWords(s.label), pack: null, web: null, native: null }));
+        : s.key === "care"
+          ? care !== null
+          : s.key !== "credit" || hasCredit,
+  ).map((s) => ({
+    ...s,
+    label: s.key === "care" && care ? care : inProductWords(s.label),
+    pack: null,
+    web: null,
+    native: null,
+  }));
   for (const { pack, key, section } of candidates) {
     if (!section.has.some((name) => held.has(name))) continue;
     sections.push({

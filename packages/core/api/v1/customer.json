@@ -5119,6 +5119,7 @@
                   "type": "string",
                   "enum": [
                     "agree",
+                    "agree_soon",
                     "card_failing",
                     "to_pay",
                     "confirm_payment",
@@ -5129,7 +5130,7 @@
                     "trial_ending",
                     "form_to_fill"
                   ],
-                  "description": "agree: a document to agree to (me.agreements.due has it). card_failing: a card payment for a subscription you pay failed. to_pay: an amount you owe and have not paid. confirm_payment: a payment waits for you to confirm it with your bank. balance_due: the rest of a deposit to pay. finish_paying: an order holding places you started paying for and did not finish. pass_expiring: a pass about to expire with uses still on it. pass_used_up: a pass with no uses left. trial_ending: a free trial about to end. form_to_fill: a form the business asked you (or a child linked to you) to answer, such as feedback after a class, until it is answered or its link expires."
+                  "description": "agree: a document to agree to (me.agreements.due has it). agree_soon: one whose signature runs out within two weeks, to sign again now (its soon). card_failing: a card payment for a subscription you pay failed. to_pay: an amount you owe and have not paid. confirm_payment: a payment waits for you to confirm it with your bank. balance_due: the rest of a deposit to pay. finish_paying: an order holding places you started paying for and did not finish. pass_expiring: a pass about to expire with uses still on it. pass_used_up: a pass with no uses left. trial_ending: a free trial about to end. form_to_fill: a form the business asked you (or a child linked to you) to answer, such as feedback after a class, until it is answered or its link expires."
                 },
                 "person": {
                   "type": "object",
@@ -5174,7 +5175,7 @@
                   "description": "What it is about: an agreement document, a subscription, an order, a pass by its object, or the form to answer"
                 },
                 "at": {
-                  "description": "The moment it is about: the version taking effect, the first failed payment, the payment started, the balance due, the held order expiring, the pass or trial ending, the form's link expiring",
+                  "description": "The moment it is about: the version taking effect, the last day a signature counts, the first failed payment, the payment started, the balance due, the held order expiring, the pass or trial ending, the form's link expiring",
                   "type": [
                     "string",
                     "null"
@@ -10138,7 +10139,7 @@
     },
     {
       "name": "me.portal",
-      "description": "The sections of your account, as a signed-in customer, in the order they show: your orders, agreements, family, payment method (only when you pay a subscription), details and where you are signed in, and each installed pack's section (bookings, memberships and passes, courses, tickets, training) when you, or a child linked to you, have something there. `paysSubscription` says whether you pay a subscription. Read-only.",
+      "description": "The sections of your account, as a signed-in customer, in the order they show: your orders, agreements, photos and emergencies (where the business asks), family, payment method (only when you pay a subscription), details and where you are signed in, and each installed pack's section (bookings, memberships and passes, courses, tickets, training) when you, or a child linked to you, have something there. `paysSubscription` says whether you pay a subscription. Read-only.",
       "risk": "read",
       "audiences": [
         "customer"

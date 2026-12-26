@@ -1,6 +1,6 @@
 // My account (stage 48), for the mobile app's Account tab: the signed-in customer's own area, a
 // list of sections, each opening on its own screen. The base sections come with it: Orders, credit,
-// Agreements, Family, Payment method (only for someone who pays a subscription), Your details,
+// Agreements, Photos and emergencies (where the business asks), Family, Payment method (only for someone who pays a subscription), Your details,
 // Contact preferences (stage 30), Phone calendar (the link a calendar app follows) and Sign-in and
 // devices. The packs' sections are passed in `sections`, each the pack's own screen,
 // and take their place by `order` (a pack's come first).
@@ -33,6 +33,7 @@ import {
   type AccountSignIn,
   type AgreementsHooks,
   type CalendarHooks,
+  type CareHooks,
   type CreditHooks,
   type FamilyHooks,
   portalSections,
@@ -40,6 +41,7 @@ import {
 import { type ComponentType, createElement, type ReactNode, useMemo, useState } from "react";
 import { Linking, SafeAreaView, StyleSheet, Text, View } from "react-native";
 import { NeedsAttention } from "../native-account-attention/attention.tsx";
+import { YourCare } from "../native-account-care/care.tsx";
 import { type AlertsOff, ContactPreferences } from "../native-account-contact/contact.tsx";
 import { YourCredit } from "../native-account-credit/credit.tsx";
 import { DeleteAccount } from "../native-account-delete/delete.tsx";
@@ -129,7 +131,7 @@ type Hooks = Pick<
   | "useConfirmEmail"
   | "useDeleteAccount"
 > &
-  Partial<FamilyHooks & Pick<AccountHooks, "useOwing">>;
+  Partial<FamilyHooks & CareHooks & Pick<AccountHooks, "useOwing">>;
 
 export function AccountScreen({
   title = "My account",
@@ -198,6 +200,7 @@ export function AccountScreen({
   alerts?: AlertsOff | undefined;
 }) {
   const me = account.useMe();
+  const { useCare, useUpdateCare } = account;
   const portal = account.usePortal();
   const family = useFamilyOf(account);
   const [open, setOpen] = useState<string | null>(null);
@@ -235,6 +238,9 @@ export function AccountScreen({
     ...(calendarLink ? { calendarLink: () => <CalendarLink {...calendarLink} /> } : {}),
     orders: () => <YourOrders account={account} openUrl={openUrl} onManage={manage} />,
     ...(credit ? { credit: () => <YourCredit credit={credit} /> } : {}),
+    ...(useCare && useUpdateCare
+      ? { care: () => <YourCare account={{ useCare, useUpdateCare }} /> }
+      : {}),
     payment: () => <PaymentMethod account={account} onManage={manage} />,
     details: () => <YourDetails account={account} signIn={signIn} />,
     contact: () => <ContactPreferences account={account} alerts={alerts} />,

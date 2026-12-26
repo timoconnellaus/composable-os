@@ -537,13 +537,19 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "b5217cfdd37fc28e"
+    "fingerprint": "13fd1517e7b1c04b"
   },
   "native-account-attention": {
     "skin": "native",
     "width": 390,
     "height": 844,
     "fingerprint": "df21333673511852"
+  },
+  "native-account-care": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "3b0bf93e9e942798"
   },
   "native-account-contact": {
     "skin": "native",
@@ -663,7 +669,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "75ddb94a834ef3f2"
+    "fingerprint": "38931b05e1887b2f"
   },
   "native-note-composer": {
     "skin": "native",
@@ -1574,14 +1580,20 @@
   "web-account": {
     "skin": "web",
     "width": 1024,
-    "height": 8569,
-    "fingerprint": "899e5f1cdf16d5f3"
+    "height": 9383,
+    "fingerprint": "09492ea5a77b0417"
   },
   "web-account-attention": {
     "skin": "web",
     "width": 720,
     "height": 450,
     "fingerprint": "d13f4d2313969bda"
+  },
+  "web-account-care": {
+    "skin": "web",
+    "width": 720,
+    "height": 790,
+    "fingerprint": "ea002d739bc1c530"
   },
   "web-account-contact": {
     "skin": "web",
@@ -1694,8 +1706,8 @@
   "web-my-agreements": {
     "skin": "web",
     "width": 720,
-    "height": 988,
-    "fingerprint": "d9587b1585cdf233"
+    "height": 1070,
+    "fingerprint": "a0d9094f563bce00"
   },
   "web-note-composer": {
     "skin": "web",

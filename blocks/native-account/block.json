@@ -14,6 +14,8 @@
     "me.sessions.revoke",
     "me.contact.choices",
     "me.contact.setChoices",
+    "me.care.view",
+    "me.care.update",
     "me.family",
     "me.family.view",
     "me.family.add",
@@ -41,6 +43,7 @@
   "dependsOn": [
     "native-calendar",
     "native-account-attention",
+    "native-account-care",
     "native-account-contact",
     "native-account-credit",
     "native-account-delete",

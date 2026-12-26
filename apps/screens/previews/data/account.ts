@@ -12,6 +12,7 @@ import {
   AGREEMENTS_HOOKS_CALL,
   type AgreementsOperations,
   type AgreementVersion,
+  type CareView,
   createAccountHooks,
   createAgreementsHooks,
   type DeletePreview,
@@ -53,6 +54,37 @@ export const family: AccountFamily = {
     { personId: "per_maya", name: "Maya Okafor" },
   ],
   guardians: [],
+};
+
+/** What she told the gym: yes to the app, no to ads, and for Leo what his coach needs to know. */
+export const careView: CareView = {
+  asks: { photos: true, emergency: "asked" },
+  people: [
+    {
+      personId: HANNAH,
+      firstName: "Hannah",
+      self: true,
+      child: false,
+      mayChange: true,
+      photos: { app: true, ads: false },
+      contact: null,
+      details: null,
+    },
+    {
+      personId: LEO,
+      firstName: "Leo",
+      self: false,
+      child: true,
+      mayChange: true,
+      photos: { app: true, ads: null },
+      contact: { name: "Sam Okafor", relation: "Father", phone: "07700 900127" },
+      details: {
+        allergies: "Peanuts. His adrenaline pen is in the front of his bag.",
+        medicine: null,
+        collect: "Sam, or his grandmother Ruth",
+      },
+    },
+  ],
 };
 
 const NO_SIGN_IN = { may: false, has: false, email: null, from: 13 };
@@ -204,6 +236,14 @@ export const portal: AccountPortal = {
     { key: "orders", pack: null, label: "Orders", order: 60, web: null, native: null },
     { key: "credit", pack: null, label: "Gym credit", order: 65, web: null, native: null },
     { key: "agreements", pack: null, label: "Agreements", order: 70, web: null, native: null },
+    {
+      key: "care",
+      pack: null,
+      label: "Photos and emergencies",
+      order: 75,
+      web: null,
+      native: null,
+    },
     { key: "family", pack: null, label: "Family", order: 80, web: null, native: null },
     { key: "payment", pack: null, label: "Payment method", order: 85, web: null, native: null },
     { key: "details", pack: null, label: "Your details", order: 90, web: null, native: null },
@@ -915,6 +955,7 @@ export function accountHooks(current: "browser" | "device") {
       "me.contact.choices": contactChoices,
       "me.family": family,
       "me.family.view": familyView,
+      "me.care.view": careView,
       "me.family.tooOldOptions": { options: tooOldOptions, currency: "GBP" },
       "me.family.statement": ({ personId }) => ({
         statement: `I'm ${personId === LEO ? "Leo" : "Maya"}'s parent or guardian and I agree for them to join.`,

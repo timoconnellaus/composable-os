@@ -5,6 +5,7 @@
 //
 // The kinds are a fixed vocabulary in core (decision 2 of the stage's interview):
 //
+//   agree_soon       a signature that runs out within two weeks (as me.agreements.due's soon)
 //   agree            a document to agree to, for them or a live dependant (as me.agreements.due)
 //   card_failing     a subscription they pay in past_due or unpaid, or with failing_since: what is
 //                    owed on it, the page to pay it on, and whether it stops their bookings
@@ -46,6 +47,7 @@ import {
   NO_PERSON,
   peopleFacts,
 } from "../agreements/due.ts";
+import { dayAfter, ENDS_SOON_DAYS } from "../agreements/rules.ts";
 import { boundOf } from "../allowance/periods.ts";
 import { holderOf } from "../allowance/records.ts";
 import { OperationError } from "../errors.ts";
@@ -63,6 +65,7 @@ import { loadAttentionDays } from "./settings.ts";
 
 export const ATTENTION_KINDS = [
   "agree",
+  "agree_soon",
   "card_failing",
   "to_pay",
   "confirm_payment",
@@ -84,7 +87,8 @@ export interface AttentionItem {
   /** The record it is about. `object` is a core name (agreement, subscription, order) or a pack's. */
   record: { object: string; id: string; title: string };
   /**
-   * The moment it is about: when the document's version took effect, when the card first
+   * The moment it is about: when the document's version took effect, the last day a signature
+   * counts (YYYY-MM-DD), when the card first
    * failed, when the payment was started, when the balance is due, when the held order expires,
    * when the pass ends, when the trial ends.
    */
@@ -184,7 +188,7 @@ export async function attentionOf(
   if (docs.length) {
     const accepted = await familyAcceptances(ctx.db, me);
     const facts = await peopleFacts(ctx.db, [...people.keys()], ctx.now);
-    const due: { person: typeof self; doc: (typeof docs)[number] }[] = [];
+    const due: { person: typeof self; doc: (typeof docs)[number]; endsOn?: string }[] = [];
     for (const person of people.values()) {
       const theirs = facts.get(person.id) ?? NO_PERSON;
       // A dependant old enough by their date of birth agrees for themselves (ADR 2040).
@@ -197,7 +201,12 @@ export async function attentionOf(
           accepted.get(acceptanceKey(person.id, doc.id)) ?? [],
           now,
         );
+        // The same two weeks as me.agreements.due and the email.
+        const soon = theirs.today ? dayAfter(theirs.today, ENDS_SOON_DAYS) : "";
         if (!acceptance) due.push({ person, doc });
+        else if (acceptance.endsOn && acceptance.endsOn <= soon) {
+          due.push({ person, doc, endsOn: acceptance.endsOn });
+        }
       }
     }
     if (due.length) {
@@ -212,13 +221,15 @@ export async function attentionOf(
         .execute();
       const intact = new Set<string>();
       for (const v of versions) if (await versionIntact(v, v.kind)) intact.add(v.id);
-      for (const { person, doc } of due) {
+      for (const { person, doc, endsOn } of due) {
+        // Extra words are signed with their document, so that one item says it.
+        if (due.some((d) => d.person === person && d.doc.id === doc.partOf)) continue;
         if (!intact.has(doc.current.id)) continue;
         add({
-          kind: "agree",
+          kind: endsOn ? "agree_soon" : "agree",
           person,
           record: { object: "agreement", id: doc.id, title: doc.title },
-          at: doc.current.effectiveFrom,
+          at: endsOn ?? doc.current.effectiveFrom,
           amount: null,
           currency: null,
         });

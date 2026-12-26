@@ -223,6 +223,25 @@ describe("how long a signature lasts", () => {
     await retire(doc.id);
   });
 
+  it("says it is running out in what needs attention, and nothing before or once it is signed again", async () => {
+    const doc = await waiver();
+    await rules(doc.id, { lastsMonths: 12 });
+    const who = await buyer("attention");
+    await sign(who, doc.versionId);
+    const kinds = async (now: string) =>
+      (await own(who, "me.attention", {}, now)).items
+        .filter((i: Any) => i.record.id === doc.id)
+        .map((i: Any) => [i.kind, i.at]);
+    const last = String(await endsOn((await own(who, "me.agreements.list", {})).items[0].id));
+    const daysTo = (days: number) =>
+      new Date(Date.parse(`${last}T03:00:00Z`) - days * 86_400_000).toISOString();
+    expect(await kinds(daysTo(16))).toEqual([]);
+    expect(await kinds(daysTo(10))).toEqual([["agree_soon", last]]);
+    await sign(who, doc.versionId, daysTo(10));
+    expect(await kinds(daysTo(10))).toEqual([]);
+    await retire(doc.id);
+  });
+
   it("holds a changed length for signatures from then on, and keeps the day of one made before", async () => {
     const doc = await waiver();
     const [before, after] = [await buyer(), await buyer()];
@@ -606,6 +625,26 @@ describe("photos", () => {
     });
     await staff("care.updateSettings", { photos: true });
     expect(await mark(personOf(who))).toEqual({ app: false, ads: null });
+  });
+});
+
+describe("the account's section", () => {
+  it("is there only where the business asks, in words for what it asks", async () => {
+    const who = await buyer("section");
+    const label = async () =>
+      (await own(who, "me.portal", {})).sections.find((s: Any) => s.key === "care")?.label;
+    const ask = (photos: boolean, emergency: string) =>
+      staff("care.updateSettings", { photos, emergency });
+    await ask(false, "off");
+    expect(await label()).toBeUndefined();
+    await ask(true, "off");
+    expect(await label()).toBe("Photos");
+    await ask(false, "needed");
+    expect(await label()).toBe("In an emergency");
+    await ask(true, "asked");
+    expect(await label()).toBe("Photos and emergencies");
+    // As the suites after it expect.
+    await ask(true, "asked");
   });
 });
 
