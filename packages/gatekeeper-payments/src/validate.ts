@@ -3,6 +3,7 @@
 // hand and copied into a fresh object holding only the known keys.
 
 import type {
+  PaymentsAddChargeInput,
   PaymentsCancelSubscriptionInput,
   PaymentsChangeSubscriptionInput,
   PaymentsCheckoutInput,
@@ -18,6 +19,7 @@ import type {
   PaymentsReaderAddress,
   PaymentsRefundInput,
   PaymentsRegisterReaderInput,
+  PaymentsRemoveChargeInput,
   PaymentsRemoveReaderInput,
   PaymentsResumeSubscriptionInput,
   PaymentsSubscriptionCheckoutInput,
@@ -329,6 +331,7 @@ const SUBSCRIPTION_CHECKOUT_KEYS = [
   "trialDays",
   "trialEnd",
   "firstPart",
+  "fees",
   "idempotencyKey",
   "tax",
 ] as const;
@@ -393,6 +396,7 @@ export function parseSubscriptionCheckoutInput(
       ),
     };
   }
+  if (input.fees !== undefined) parsed.fees = parseFees(input.fees);
   if (input.trialDays !== undefined) {
     const days = input.trialDays;
     if (typeof days !== "number" || !Number.isInteger(days) || days < 1 || days > MAX_TRIAL_DAYS) {
@@ -412,23 +416,91 @@ export function parseSubscriptionCheckoutInput(
     }
     parsed.trialEnd = new Date(at).toISOString();
   }
-  if (input.tax !== undefined) {
-    const tax = record(input.tax, "tax");
-    refuseUnknownKeys(tax, ["behavior", "taxCode"]);
-    if (tax.behavior !== "inclusive") {
-      throw new TypeError('tax.behavior must be "inclusive": prices include tax.');
-    }
-    parsed.tax = {
-      behavior: "inclusive",
-      taxCode: matching(
-        tax.taxCode,
-        "tax.taxCode",
-        TAX_CODE,
-        "a product tax code: txcd_ and eight digits",
+  if (input.tax !== undefined) parsed.tax = parseSubscriptionTax(input.tax);
+  return parsed;
+}
+
+function parseSubscriptionTax(value: unknown): { behavior: "inclusive"; taxCode: string } {
+  const tax = record(value, "tax");
+  refuseUnknownKeys(tax, ["behavior", "taxCode"]);
+  if (tax.behavior !== "inclusive") {
+    throw new TypeError('tax.behavior must be "inclusive": prices include tax.');
+  }
+  return {
+    behavior: "inclusive",
+    taxCode: matching(
+      tax.taxCode,
+      "tax.taxCode",
+      TAX_CODE,
+      "a product tax code: txcd_ and eight digits",
+    ),
+  };
+}
+
+/** The most lines charged once with the first payment (Stripe Checkout takes 20 in all). */
+export const MAX_CHECKOUT_FEES = 10;
+
+function parseFees(value: unknown): { ref: string; amount: number; description: string }[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_CHECKOUT_FEES) {
+    throw new TypeError(`fees must be a list of 1 to ${MAX_CHECKOUT_FEES}.`);
+  }
+  return value.map((entry, i) => {
+    const name = `fees[${i}]`;
+    const fee = record(entry, name);
+    refuseUnknownKeys(fee, ["ref", "amount", "description"]);
+    return {
+      ref: matching(fee.ref, `${name}.ref`, CHARGE_ID, "1 to 64 characters of [A-Za-z0-9_-]"),
+      amount: assertCharge(fee.amount, `${name}.amount`),
+      description: singleLine(
+        boundedString(fee.description, `${name}.description`, 200),
+        `${name}.description`,
       ),
     };
-  }
-  return parsed;
+  });
+}
+
+const CHARGE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** An amount charged once: as a price, and never nothing. */
+function assertCharge(value: unknown, name: string): number {
+  const amount = assertPrice(value, name);
+  if (amount === 0) throw new TypeError(`${name} must be more than 0.`);
+  return amount;
+}
+
+export function parseAddChargeInput(value: unknown): PaymentsAddChargeInput {
+  const input = record(value, "The charge");
+  refuseUnknownKeys(input, [
+    "chargeId",
+    "subscriptionRef",
+    "customerRef",
+    "amount",
+    "currency",
+    "description",
+    "tax",
+  ]);
+  return {
+    chargeId: assertChargeId(input.chargeId),
+    subscriptionRef: assertProviderRef(input.subscriptionRef, "subscriptionRef"),
+    customerRef: assertProviderRef(input.customerRef, "customerRef"),
+    amount: assertCharge(input.amount, "amount"),
+    currency: assertCurrency(input.currency),
+    description: singleLine(boundedString(input.description, "description", 200), "description"),
+    ...(input.tax !== undefined ? { tax: parseSubscriptionTax(input.tax) } : {}),
+  };
+}
+
+export function parseRemoveChargeInput(value: unknown): PaymentsRemoveChargeInput {
+  const input = record(value, "The charge to take off");
+  refuseUnknownKeys(input, ["chargeId", "ref"]);
+  return {
+    chargeId: assertChargeId(input.chargeId),
+    ref: assertProviderRef(input.ref),
+  };
+}
+
+function assertChargeId(value: unknown): string {
+  return matching(value, "chargeId", CHARGE_ID, "1 to 64 characters of [A-Za-z0-9_-]");
 }
 
 export function parseCancelSubscriptionInput(value: unknown): PaymentsCancelSubscriptionInput {

@@ -97,20 +97,26 @@ describe("the screens registry (ADR 0660)", () => {
   it("is read from the shipped packs' declarations, and every screen resolves", async () => {
     const screens = await resolveScreens(ROOT);
     expect(screens.map((s) => `${s.pack}/${s.key}`)).toEqual([
+      "bookings/asks",
       // House rules, gear and good to know (stage 179).
       "bookings/bringSetup",
       "bookings/classList",
       "bookings/classTypeRules",
+      "bookings/classWeekly",
       "bookings/desk",
       // A coach's own one to ones, and what there is to book (stage 152).
       "bookings/oneToOnes",
       "bookings/oneToOneSetup",
+      "bookings/personWeekly",
       // Rooms members book: the desk's day and their set-up (stage 158).
       "bookings/roomDay",
       "bookings/roomSetup",
       "bookings/settings",
       "bookings/timetable",
       "bookings/today",
+      "community/check",
+      "community/settings",
+      "community/today",
       "courses/builder",
       "dailychecks/history",
       "dailychecks/today",
@@ -135,8 +141,10 @@ describe("the screens registry (ADR 0660)", () => {
       "levels/person",
       "levels/setup",
       "memberships/holdings",
+      "memberships/passTypeNeeds",
       "memberships/plans",
       "memberships/queue",
+      "offers/offers",
       "pipelines/board",
       "pipelines/campaigns",
       "pipelines/followUps",

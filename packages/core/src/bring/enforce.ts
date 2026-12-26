@@ -64,6 +64,38 @@ function judge(
 const saidIn = (value: unknown): Map<string, GearWay | null> =>
   new Map(gearChoicesOf(documentIn(value)).map((c) => [c.item, c.way]));
 
+/**
+ * What is kept on a repeat (`repeats.gear`) of what somebody said when they set it, for every one it
+ * makes: a must-have is answered now, once, or it is refused. Null: nothing is asked for.
+ */
+export async function gearForRepeat(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  values: Values,
+  mustAnswer: boolean,
+): Promise<Values | null> {
+  const asked = await gearAsked(ctx, object, values);
+  if (!asked.length || !object.bringOf) return null;
+  const said = saidIn(values[object.bringOf.choices]);
+  judge(asked, said, mustAnswer);
+  return storedChoices(asked.map((a) => choiceOf(a, said.get(a.id) ?? null)));
+}
+
+/** The same, with what was bought theirs from then on: one is bought once, not every week. */
+export const boughtOnce = (choices: unknown): Values =>
+  storedChoices(
+    gearChoicesOf(documentIn(choices)).map((c) =>
+      c.way === "buy" ? { ...c, way: "own", price: 0 } : c,
+    ),
+  );
+
+/** What was paid for a booking itself, without the gear paid for on the same order. */
+export function withoutGear(object: ObjectDefinition, record: Values, paid: unknown): unknown {
+  const spec = object.bringOf;
+  if (!spec || record[spec.paid] !== "with_booking") return paid;
+  return Math.round((Number(paid ?? 0) - Number(record[spec.due] ?? 0)) * 1000) / 1000;
+}
+
 /** The three values kept on a record for `choices`. */
 function kept(
   object: ObjectDefinition,
@@ -108,8 +140,8 @@ export async function gearForHeld(
  * Settles the gear of a record that declares `bringOf`, as it is written. Returns the values the
  * host sets with the write; empty when nothing about it changes.
  *
- * Made: what was said, else what the one it replaces said (a move), else, for one the host makes
- * (the same class every week), what they said last time. Changed: only while it can still change.
+ * Made: what was said (for the same class every week, when it was set), else what the one it
+ * replaces said (a move), else, for one the host makes, what they said last time. Changed: only while it can still change.
  * What was paid for does not change by anyone's hand.
  */
 export async function settleGear(
@@ -144,6 +176,12 @@ export async function settleGear(
       gearChoicesOf(documentIn(old?.values[spec.choices])).map((c) => [c.item, c]),
     );
     const said = saidIn(written[spec.choices]);
+    if (by === "host") {
+      // Said weeks ago for every week, and no longer offered: kept as not said, never refused.
+      for (const a of asked) {
+        if (!a.ways.some((w) => w.way === said.get(a.id))) said.delete(a.id);
+      }
+    }
     judge(asked, said, customer && counts && !old);
     const last =
       by === "host" && personId && !old

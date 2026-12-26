@@ -5,6 +5,9 @@
   "operations": [
     "me.birthDate.set",
     "me.family",
+    "me.family.statement",
+    "me.family.sign",
+    "me.family.askToSign",
     "x.bookings.oneToOnes",
     "x.bookings.oneToOneTimes",
     "x.bookings.oneToOneCheck",
@@ -34,6 +37,7 @@
     "native-agree",
     "native-base",
     "native-birth-date",
+    "native-family",
     "native-calendar"
   ],
   "packages": {

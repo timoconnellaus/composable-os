@@ -38,11 +38,20 @@ somebody books, and the answer has a price, so it cannot be a screen's job.
    changes it. An account a pack role alone lets in (a coach) is told who needs what and nothing of
    what is owed or paid: `bring.options` answers null for both. The desk's grant tells them.
 7. **A move takes the answers with it**, at the price agreed. A place taken from the waitlist is
-   asked for again.
+   asked for again. A class changed to a dearer one is judged by what was paid for the class alone,
+   without the gear on the same order (ADR 2262).
 8. **Joined online needs nothing.** `bringOf.unless` names a true or false field of the record; while
    it is true nothing is asked, whatever was sent.
 9. **The relations to the shop and to plans come with parts** (stage 78), so Bookings still requires
    no other pack. With no shop there is nothing to buy; with no plans nothing is free with one.
+10. **A class booked every week asks once.** The answer is kept on the weekly booking
+    (`repeats.gear`, ADR 2260) and given for each week the host books, priced that week. What they
+    buy is bought with the first and theirs from then on; what they borrow is owed each time. A
+    must-have unsaid refuses the setting of it, never a week: when a thing is lent no more, that
+    week is booked, the answer is kept as not said, and the reminder asks. Changing one week's
+    answer changes that week.
+11. **What somebody needs first comes before the gear** (ADR 2171), in the host's order and on the
+    page: nothing is chosen or paid for by somebody who cannot book yet.
 
 ## Consequences
 

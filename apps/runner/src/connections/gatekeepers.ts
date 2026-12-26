@@ -7,6 +7,7 @@ import { emailGatekeeper } from "./modules/email.ts";
 import { emailSendGatekeeper } from "./modules/email-send.ts";
 import { fakeGatekeeper } from "./modules/fake.ts";
 import { paymentsGatekeeper } from "./modules/payments.ts";
+import { pushGatekeeper } from "./modules/push.ts";
 import { textGatekeeper } from "./modules/text.ts";
 import { webhookGatekeeper } from "./modules/webhook.ts";
 import { ConnectionsProcess } from "./process.ts";
@@ -21,6 +22,7 @@ export const GATEKEEPERS: readonly Gatekeeper[] = [
   googleGatekeeper,
   microsoftGatekeeper,
   paymentsGatekeeper,
+  pushGatekeeper,
   textGatekeeper,
   webhookGatekeeper,
 ];

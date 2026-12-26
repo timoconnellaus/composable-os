@@ -7,6 +7,7 @@ import { Timetable } from "../../../packs/bookings/blocks/bookings-timetable/tim
 import { fakeClient, react } from "../src/fake.ts";
 import { busyDay, family, myWeek, timetableOf } from "./data/bookings.ts";
 import { reformerNeeds } from "./data/bring.ts";
+import { familyRepeats } from "./data/calendar.ts";
 
 const bookings = createBookingsHooks(
   react,
@@ -15,6 +16,7 @@ const bookings = createBookingsHooks(
     "x.bookings.timetable": timetableOf(busyDay),
     "me.family": family,
     "x.bookings.mine": myWeek,
+    "x.bookings.repeats": familyRepeats,
   }),
 );
 

@@ -6,6 +6,7 @@ import {
   createBookingsHooks,
 } from "@composable-os/pack-bookings/client";
 import { type Answers, at, dayAfter, fakeClient, react, TIME_ZONE, TODAY } from "../../src/fake.ts";
+import { needsLists } from "./bookings.ts";
 import { familyOfThree } from "./one-to-ones.ts";
 
 type Out<K extends keyof BookingsOperations> = BookingsOperations[K]["output"];
@@ -33,6 +34,7 @@ const room = (r: Partial<Room> & Pick<Room, "id" | "name">): Room => ({
   included: false,
   from: 20,
   next: at("16:00"),
+  needs: null,
   ...r,
 });
 
@@ -249,6 +251,7 @@ const setUp = (s: Partial<SetUp> & Pick<SetUp, "id" | "name">): SetUp => ({
   agesFrom: null,
   agesTo: null,
   agesIn: "years",
+  needs: null,
   exclusive: true,
   lengths: [],
   times: [],
@@ -409,6 +412,7 @@ export const roomAnswers: Answers<BookingsOperations> = {
         }
       : { result: "blocked", blockId: "blk_new", cancelled: input.cancel.length },
   "x.bookings.roomUnblock": (input) => ({ result: "open", blockId: input.blockId }),
+  "needs.choices": needsLists,
   "x.bookings.roomSetup": { currency: "AUD", rooms: setUpRooms },
   "x.bookings.roomSave": (input) => ({
     result: "saved",

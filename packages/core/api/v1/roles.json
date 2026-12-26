@@ -495,6 +495,7 @@
       "label": "Front desk: find people; book, cancel and move classes and one-to-one sessions for anyone; give a use back; mark sessions; see any day's classes and lists and every {term:staffmember}'s day with its clients. For a {term:staffmember} who also works the desk.",
       "restricted": false,
       "operations": [
+        "x.bookings.answerPlace",
         "x.bookings.bookAppointment",
         "x.bookings.bookFor",
         "x.bookings.cancelAppointment",
@@ -509,6 +510,10 @@
         "x.bookings.move",
         "x.bookings.moveAppointment",
         "x.bookings.oneToOnePaid",
+        "x.bookings.placeAsks",
+        "x.bookings.repeatSetFor",
+        "x.bookings.repeatStopFor",
+        "x.bookings.repeatsFor",
         "x.bookings.returnUse",
         "x.bookings.roomBlock",
         "x.bookings.roomCancelFor",
@@ -520,6 +525,21 @@
         "x.bookings.roomUnblock",
         "x.bookings.staffMemberDay",
         "x.bookings.whatToBring"
+      ]
+    },
+    {
+      "permission": "community:check",
+      "pack": "community",
+      "label": "Community: look at what was reported, remove it or put it back",
+      "restricted": true,
+      "operations": [
+        "x.community.checkItem",
+        "x.community.endPause",
+        "x.community.putBack",
+        "x.community.removeAndPause",
+        "x.community.removeIt",
+        "x.community.starterWords",
+        "x.community.toCheck"
       ]
     },
     {
@@ -804,6 +824,7 @@
   },
   "tiers": {
     "bookings": "general",
+    "community": "general",
     "content": "general",
     "courses": "general",
     "dailychecks": "general",
@@ -853,6 +874,12 @@
         "needs": ["memberships"]
       }
     },
+    "community": {
+      "classGroups": {
+        "label": "Groups for a class type",
+        "needs": ["bookings"]
+      }
+    },
     "courses": {
       "sessionLesson": {
         "label": "Training sessions as lessons",
@@ -863,6 +890,12 @@
       "classes": {
         "label": "Classes",
         "needs": ["bookings"]
+      }
+    },
+    "offers": {
+      "memberships": {
+        "label": "Offers on memberships and passes",
+        "needs": ["memberships"]
       }
     }
   },

@@ -121,6 +121,8 @@ export interface StaffTimetableViewWorkRow {
   workRowPress?: Partial<ComponentProps<typeof WorkRow>>;
   /** Their bookings are on hold: said beside the name, never why (stage 146). */
   onHold?: boolean;
+  /** What the class needs that they do not have (any more): "Needs Reformer Intro" (stage 157). */
+  missing?: string | null;
   divider: boolean;
 }
 
@@ -139,6 +141,8 @@ export interface StaffTimetableViewWorkRow2 {
   workRowPress?: Partial<ComponentProps<typeof WorkRow>>;
   /** Their bookings are on hold: said beside the name, never why (stage 146). */
   onHold?: boolean;
+  /** What the class needs that they do not have (any more): "Needs Reformer Intro" (stage 157). */
+  missing?: string | null;
 }
 
 export interface StaffTimetableViewProps {
@@ -201,6 +205,24 @@ export interface StaffTimetableViewProps {
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
   alertDialogOnOpenChange?: ComponentProps<typeof AlertDialog>["onOpenChange"];
   dialogOnOpenChange?: ComponentProps<typeof Dialog>["onOpenChange"];
+}
+
+/** What staff see beside a name: that they are on hold, never why, and what they are missing. */
+function Marks({ onHold, missing }: Pick<StaffTimetableViewWorkRow, "onHold" | "missing">) {
+  return (
+    <>
+      {onHold ? (
+        <Badge className="phone:self-start" variant="warning">
+          {t("gym.bookings.onHold")}
+        </Badge>
+      ) : null}
+      {missing ? (
+        <Badge className="phone:self-start" variant="warning">
+          {missing}
+        </Badge>
+      ) : null}
+    </>
+  );
 }
 
 export function StaffTimetableView({
@@ -568,12 +590,8 @@ export function StaffTimetableView({
                       divider={workRow.divider}
                       fact1={workRow.fact1}
                       fact2={workRow.fact2}
-                      hasAction={workRow.onHold ?? false}
-                      action={
-                        <Badge className="phone:self-start" variant="warning">
-                          {t("gym.bookings.onHold")}
-                        </Badge>
-                      }
+                      hasAction={Boolean(workRow.onHold || workRow.missing)}
+                      action={<Marks onHold={workRow.onHold} missing={workRow.missing} />}
                       hasAttention={false}
                       hasFact1
                       hasFact2
@@ -601,12 +619,8 @@ export function StaffTimetableView({
                       divider={false}
                       fact1={workRow.fact1}
                       fact2={workRow.fact2}
-                      hasAction={workRow.onHold ?? false}
-                      action={
-                        <Badge className="phone:self-start" variant="warning">
-                          {t("gym.bookings.onHold")}
-                        </Badge>
-                      }
+                      hasAction={Boolean(workRow.onHold || workRow.missing)}
+                      action={<Marks onHold={workRow.onHold} missing={workRow.missing} />}
                       hasAttention={false}
                       hasFact1
                       hasFact2
@@ -721,12 +735,8 @@ export function StaffTimetableView({
                         divider={workRow.divider}
                         fact1={workRow.fact1}
                         fact2={workRow.fact2}
-                        hasAction={workRow.onHold ?? false}
-                        action={
-                          <Badge className="phone:self-start" variant="warning">
-                            {t("gym.bookings.onHold")}
-                          </Badge>
-                        }
+                        hasAction={Boolean(workRow.onHold || workRow.missing)}
+                        action={<Marks onHold={workRow.onHold} missing={workRow.missing} />}
                         hasAttention={false}
                         hasFact1
                         hasFact2

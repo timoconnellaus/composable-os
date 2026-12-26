@@ -152,7 +152,7 @@ One kind of ticket for an event, with its own price and places: a package, a roo
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `events` |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`capacity`](/reference/behaviours/#capacity), [`agreements`](/reference/behaviours/#agreements), [`sellable`](/reference/behaviours/#sellable), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`whoCan`](/reference/behaviours/#whocan), [`capacity`](/reference/behaviours/#capacity), [`agreements`](/reference/behaviours/#agreements), [`sellable`](/reference/behaviours/#sellable), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
 | Indexes | `event` |
 
 ### Fields
@@ -169,10 +169,15 @@ One kind of ticket for an event, with its own price and places: a package, a roo
 | `maxPerOrder` | `number` | Most per order |   |   | The most one order may hold. Empty: 10. |
 | `depositAmount` | `currency` | Deposit |   |   | Set with a balance due date to let buyers pay a deposit now. |
 | `balanceDue` | `date` | Balance due |   |   |   |
+| `whoCan` | `multiSelect` | Who can have it |   | one of `new`, `returning`, `locals`, `proof`, `families`, `members`; a person's to change | Empty: anyone. The host asks when someone buys, wherever they buy. |
+| `whoAway` | `number` | Months away |   | min 1; max 120; a person's to change | For Coming back: no plan or pass in this many months. Empty: 1. |
+| `whoPostcodes` | `text` | Postcodes |   | a person's to change | For Locals: 2261, 2260, 2250. |
+| `whoProofs` | `relation` | Proof of |   | to `proof`, many; a person's to change | For People with proof: any one of these. Empty: any kind. |
 
 ### Relations
 
 - `event` → `ticketing.event`
+- `whoProofs` → `proof` (many)
 
 ### Behaviour declarations
 
@@ -189,6 +194,12 @@ One kind of ticket for an event, with its own price and places: a package, a roo
       "price",
       "places"
     ]
+  },
+  "whoCan": {
+    "who": "whoCan",
+    "away": "whoAway",
+    "postcodes": "whoPostcodes",
+    "proofs": "whoProofs"
   },
   "capacity": {
     "places": "places",

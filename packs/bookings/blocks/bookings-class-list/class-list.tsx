@@ -9,7 +9,13 @@
 import type { ScreenLinks } from "@composable-os/client";
 import { dateIn, formatClock } from "@composable-os/client";
 import type { BookingsHooks, MarkResult } from "@composable-os/pack-bookings/client";
-import { classTime, ordinal, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
+import {
+  classTime,
+  missingLabel,
+  ordinal,
+  todayIn,
+  viewerTimeZone,
+} from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
 import { ClassGear } from "../bookings-one-to-one-parts/class-gear.tsx";
@@ -132,6 +138,7 @@ export function classListProps(
           fact1: stateWords(b),
           divider: i > 0,
           onHold: b.onHold === true,
+          missing: missingLabel(list.needs, b),
         })),
       },
       ...(waiting.length
@@ -146,6 +153,7 @@ export function classListProps(
                 fact1: ordinal(i + 1),
                 divider: i > 0,
                 onHold: b.onHold === true,
+                missing: missingLabel(list.needs, b),
               })),
             },
           ]
@@ -158,6 +166,7 @@ export function classListProps(
       line: b.state === "attended" && b.markedAt ? formatClock(b.markedAt, zone) : stateWords(b),
       checked: b.state === "attended",
       onHold: b.onHold === true,
+      missing: missingLabel(list.needs, b),
       checkboxCheckbox: {
         checked: b.state === "attended",
         disabled: on.busy || !on.tick,

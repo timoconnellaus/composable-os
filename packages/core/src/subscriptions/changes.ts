@@ -30,13 +30,14 @@
 // `end_outcome`), written with an audit row: only a refusal closes a change; an unknown outcome
 // leaves it open for verified reads to decide, until it expires.
 import { type CoreDatabase, type CoreSubscriptionChangeTable, flag } from "@composable-os/db";
-import { AGE_RULES, type Anyway } from "@composable-os/sdk";
+import { AGE_RULES, type Anyway, NEEDS_RULE } from "@composable-os/sdk";
 import { formatDay } from "@composable-os/sdk/display";
 import type { Kysely, Selectable } from "kysely";
 import { enforceAgesPurchase } from "../ages/enforce.ts";
 import { ConflictError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
+import { enforceNeedsPurchase } from "../needs/enforce.ts";
 import { type AfterCommit, afterCommit, type HandlerContext } from "../operation.ts";
 import type { ProviderInvoice, ProviderSubscription } from "../orders/gateway.ts";
 import { callSubscriptionGatekeeper, paymentsTarget } from "../orders/gateway.ts";
@@ -45,10 +46,13 @@ import { formatMoney, priceLines } from "../orders/orders.ts";
 import { letPast } from "../records/anyway.ts";
 import { callerOf } from "../records/transitions.ts";
 import { loadGeneralSettings } from "../settings.ts";
+import { enforceWhoPurchase, WHO_RULES } from "../who-can/enforce.ts";
+import { changedDeal, writeNextDeal } from "./deals.ts";
 import { refuseWithoutBoth } from "./erase.ts";
 import type { SubscriptionRow } from "./events.ts";
 import type { ExpectedPart } from "./periods.ts";
 import type { PriceInterval } from "./prices.ts";
+import { priceItem } from "./prices.ts";
 import { addLocalLength } from "./terms.ts";
 
 export type ChangeRow = Selectable<CoreSubscriptionChangeTable>;
@@ -111,6 +115,8 @@ function toTerms(row: SubscriptionRow, change: ChangeRow): PriceTerms | null {
 /** Nothing agreed for later: a subscription whose price does not move, or has. */
 export const NO_MOVE = {
   moves_at: null,
+  then_plan_id: null,
+  then_plan_title: null,
   then_price_id: null,
   then_amount: null,
   then_interval: null,
@@ -388,10 +394,25 @@ export async function requestPlanChange(
     row.holder_person_id,
     letPast(ctx, input.anyway, AGE_RULES),
   );
+  await enforceWhoPurchase(
+    ctx,
+    [{ object: plan.object, id: plan.recordId }, ...priceItem(plan.object, plan.price?.id)],
+    row.holder_person_id,
+    letPast(ctx, input.anyway, WHO_RULES),
+  );
+  await enforceNeedsPurchase(
+    ctx,
+    [{ object: plan.object, id: plan.recordId }],
+    row.holder_person_id,
+    letPast(ctx, input.anyway, [...AGE_RULES, NEEDS_RULE]),
+  );
+  // An offer on every payment goes with them when it is for the plan they change to; one on the
+  // first payments ends (stage 170, ADR 2302).
+  const deal = await changedDeal(ctx, row, plan);
   await claimChangeSlot(ctx, row);
   const from = termsOf(row);
   const to: PriceTerms = {
-    amount: plan.unitPrice,
+    amount: deal.joined.price.amount,
     interval: plan.recurring.interval,
     count: plan.recurring.count,
   };
@@ -455,6 +476,7 @@ export async function requestPlanChange(
       updated_at: ctx.now,
     }),
   );
+  writeNextDeal(ctx, row, plan.recordId, deal, effectiveAt ?? ctx.now);
   const out = (asked: RequestedChange["asked"]): RequestedChange => ({
     id: row.id,
     changeId: id,
@@ -1005,8 +1027,12 @@ export function followChange(
     }
     set({ state: "applied", applied_at: ctx.now });
     postChange(ctx, row, change);
-    // The same plan: what it grants does not change.
-    return { row: toPlan(), planChanged: false };
+    // Usually the same plan, and what it grants does not change; someone too old for theirs moves to
+    // another (ADR 2233), whose grants they then have.
+    return {
+      row: toPlan(),
+      planChanged: change.to_plan_id !== null && change.to_plan_id !== row.plan_id,
+    };
   }
   if (change.kind === "upgrade") {
     if (change.state !== "requested" || !shown) return { row, planChanged: false };
@@ -1094,7 +1120,7 @@ function postChange(ctx: HandlerContext, row: SubscriptionRow, change: ChangeRow
   const money = (amount: number) => formatMoney(amount, row.currency);
   ctx.postActivity({
     subject:
-      change.kind === "move" && to
+      change.kind === "move" && to && change.to_plan_id === change.from_plan_id
         ? `Price changed as agreed: ${row.plan_title}, ${money(row.amount)} to ${money(to.amount)} every ${everyWords(to.interval, to.count)}`
         : `Plan changed: ${change.from_plan_title} to ${change.to_plan_title}`,
     payload: {

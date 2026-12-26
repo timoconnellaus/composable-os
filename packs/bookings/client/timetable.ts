@@ -25,6 +25,8 @@ import {
   waitlistPlace,
 } from "./index.ts";
 
+import { needsValue } from "./needs.ts";
+
 type Input = z.input<(typeof timetable)["input"]>;
 type Choices = z.output<(typeof timetable)["output"]>["choices"];
 
@@ -423,6 +425,7 @@ export function classFacts(
   }
   if (!klass.online?.only) add(t("gym.bookings.where"), klass.room?.name);
   add(t("gym.bookings.ages"), klass.ages);
+  add(t("gym.needs.label"), needsValue(klass));
   const about = () => {
     add(t("gym.classes.labels"), klass.labels.map((label) => label.name).join(", "));
     add(t("gym.classes.ifWet"), klass.wetPlace);

@@ -21,6 +21,8 @@ function ticketType(
     deposit: null,
     balanceDue: null,
     availability: { status: "available" },
+    who: { words: null, fits: true, needs: null, proofs: [] },
+    offer: null,
     ...t,
   };
 }

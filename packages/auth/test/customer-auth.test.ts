@@ -409,6 +409,28 @@ describe("first sign-in links the account (criterion 10)", () => {
     expect(await customerRow(email)).toMatchObject({ person_id: first.id, link_state: "linked" });
   });
 
+  it("answers a young child's address the same, sends nothing, and tells staff to look (stage 163)", async () => {
+    await setSignup("open");
+    const email = address("young");
+    const child = await createPerson(email);
+    const birthDate = `${new Date().getUTCFullYear() - 8}-01-01`;
+    await invoke(
+      "person.birthDate.set",
+      { personId: child.id, birthDate },
+      { actor: "human", user: admin, origin: { surface: "ui" }, db },
+    );
+    const other = await requestCode(address("grown"));
+    const refused = await requestCode(email);
+    expect(refused).toMatchObject({ status: other.status, body: other.body, sent: [] });
+    await requestCode(email);
+    const notices = await rawSql.all(
+      "SELECT id FROM core_notifications WHERE user_id = ? AND title = 'Someone could not sign in' AND CAST(link AS text) LIKE ?",
+      admin.id,
+      `%${child.id}%`,
+    );
+    expect(notices).toHaveLength(1);
+  });
+
   it("refuses an erased address: the same answer, nothing sent, no account", async () => {
     await setSignup("open");
     const email = address("erased");

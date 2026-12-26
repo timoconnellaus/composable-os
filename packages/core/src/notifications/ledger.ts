@@ -24,7 +24,8 @@ export async function claimDelivery(
     /** `inApp` only for a daily digest that went to the app alone (ADR 0206). */
     channel: ExternalChannelId | "inApp";
     userId?: string | null;
-    status?: "sending" | "skipped";
+    /** `waiting`: a phone alert the next pass sends, once quiet hours end (push.ts). */
+    status?: "sending" | "skipped" | "waiting";
     detail?: string | null;
   },
   now: string,

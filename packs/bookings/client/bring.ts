@@ -127,6 +127,8 @@ export interface Bring {
   withPrice: (label: string) => string;
   /** "$3.00 to pay at the desk." */
   line: string | null;
+  /** Booked on several dates: "$3.00 to pay at the desk each time, for what you borrow." */
+  eachTime: string | null;
   /** The same where the booking is paid for now: "$3.00 is added to your payment." */
   added: string | null;
   /** What could not be changed, in the host's words. */
@@ -142,8 +144,15 @@ export function useBring(
   { useState }: ReactState,
   bookings: Pick<BookingsHooks, "useWhatToBring" | "useChangeGear">,
   of: BringOf | null,
-  /** `who`: the name of the person it is for, when somebody else answers for them. */
-  { locked = false, who = null }: { locked?: boolean; who?: string | null } = {},
+  /**
+   * `who`: the name of the person it is for, when somebody else answers for them. `later`: they do
+   * not have what it needs first, so nothing is chosen or paid for yet; what is good to know stays.
+   */
+  {
+    locked = false,
+    who = null,
+    later = false,
+  }: { locked?: boolean; who?: string | null; later?: boolean } = {},
 ): Bring {
   const read = bookings.useWhatToBring(of);
   const change = bookings.useChangeGear();
@@ -162,7 +171,7 @@ export function useBring(
         : null;
   const booked = booking !== null;
   const data = of ? read.data : undefined;
-  const gear = data?.gear ?? [];
+  const gear = later ? [] : (data?.gear ?? []);
   const wayOf = (one: Gear) => (booked ? (picks[one.id] ?? one.said) : pickedOf(one, picks));
   const said = gear.flatMap((one) => {
     const way = wayOf(one);
@@ -170,6 +179,12 @@ export function useBring(
   });
   const due = gear.reduce(
     (sum, one) => sum + (one.ways.find((w) => w.way === wayOf(one))?.price ?? 0),
+    0,
+  );
+  // What is bought is bought with the first; what is borrowed is paid for each time.
+  const each = gear.reduce(
+    (sum, one) =>
+      wayOf(one) === "borrow" ? sum + (one.ways.find((w) => w.way === "borrow")?.price ?? 0) : sum,
     0,
   );
   const price = gearPrice(due, data?.currency ?? null);
@@ -224,6 +239,8 @@ export function useBring(
         : data?.paid
           ? t("gym.bring.paid", { price })
           : t("gym.bring.atDesk", { price }),
+    eachTime:
+      each > 0 ? t("gym.bring.eachTime", { price: gearPrice(each, data?.currency ?? null) }) : null,
     added: due > 0 ? t("gym.bring.added", { price }) : null,
     problem: problem?.key === key ? problem.words : null,
     ready: () => {

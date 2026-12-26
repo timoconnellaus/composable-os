@@ -59,11 +59,13 @@ export function hostOf(
             { id: "ct_juniors", name: "Juniors" },
             { id: "ct_open", name: "Open mat" },
           ],
+          "bookings.service": [{ id: "svc_intro", title: "Intro session" }],
           "bookings.class": given.classes ?? [],
           "bookings.booking": given.bookings ?? [],
         },
     operations: {
       "settings.timezone": () => ({ timezone: "Australia/Sydney" }),
+      "record.usedBy": () => ({ usedBy: [] }),
       "person.list": (input) => {
         const filter = input.filter as { op: string; value: string | string[] };
         return {

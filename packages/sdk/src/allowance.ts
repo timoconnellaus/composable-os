@@ -82,7 +82,7 @@ export interface AllowanceSpendsOn {
  * - `windows` (stage 153, ADR 2130): numbers this holder gives a window of what it pays for, by
  *   name: a number field, or one through a relation (`{ opensDays: "plan.opensDays" }`), read when
  *   the window is judged, so a change to the plan is a change for everyone on it. A window names
- *   one with `held`.
+ *   one with `held`. A boolean field says whether they may (`repeats.allowed`, ADR 2260).
  *
  * None of these fields, nor the holder fields a condition compares with, may be writable by a
  * customer by any route (`customer.write`, or a tool's `customerFields`): a customer does not set
@@ -420,10 +420,10 @@ export function checkObjectAllowance(
     for (const [term, at] of Object.entries(h.windows ?? {})) {
       const wp = `${hp}.windows.${term}`;
       const field = resolveFieldPath(m, object, at);
-      if (field?.type !== "number" || field.many) {
+      if ((field?.type !== "number" && field?.type !== "boolean") || field.many) {
         contract(
           wp,
-          `"${at}" must be a number field of ${name}, or <relation>.<field> on a record it points to, declared by this extension`,
+          `"${at}" must be a number or boolean field of ${name}, or <relation>.<field> on a record it points to, declared by this extension`,
         );
       }
       notCustomerWritten(at.split(".")[0] as string, wp, "when its holder may book");

@@ -21,14 +21,20 @@ const MONTHS = [1, 3, 6, 12, 18, 24, 36, 60];
 export function SkillSettings({
   skill,
   classTypes,
+  oneToOnes,
   problem,
   onChange,
 }: {
   skill: SkillForm;
   classTypes: readonly ClassType[] | null;
+  oneToOnes: readonly ClassType[];
   problem: Problem | null;
   onChange: (change: Partial<SkillForm>) => void;
 }) {
+  const places = [
+    ...(classTypes ?? []).map((one) => ({ value: `class:${one.id}`, name: one.name })),
+    ...oneToOnes.map((one) => ({ value: `oneToOne:${one.id}`, name: one.name })),
+  ];
   const wrong = (field: Problem["field"]) =>
     problem?.skill === skill.key && problem.field === field ? problem.message : null;
   const lasts = [...new Set([...MONTHS, ...(skill.runsOutAfter ? [skill.runsOutAfter] : [])])].sort(
@@ -57,6 +63,27 @@ export function SkillSettings({
           </SelectContent>
         </Select>
       </Field>
+      {places.length ? (
+        <Field>
+          <FieldLabel>{t("levels.getIt")}</FieldLabel>
+          <Select
+            value={skill.from || "ask"}
+            onValueChange={(value) => onChange({ from: value === "ask" ? "" : value })}
+          >
+            <SelectTrigger className="w-full sm:w-72">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ask">{t("levels.getItAsk")}</SelectItem>
+              {places.map((place) => (
+                <SelectItem key={place.value} value={place.value}>
+                  {place.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+      ) : null}
       <Field need="optional">
         <FieldLabel>{t("levels.videoLink")}</FieldLabel>
         <Input
@@ -101,12 +128,14 @@ export function SkillSettings({
 export function SkillRow({
   skill,
   classTypes,
+  oneToOnes,
   problem,
   onChange,
   onRemove,
 }: {
   skill: SkillForm;
   classTypes: readonly ClassType[] | null;
+  oneToOnes: readonly ClassType[];
   problem: Problem | null;
   onChange: (change: Partial<SkillForm>) => void;
   onRemove: () => void;
@@ -147,6 +176,7 @@ export function SkillRow({
           <SkillSettings
             skill={skill}
             classTypes={classTypes}
+            oneToOnes={oneToOnes}
             problem={problem}
             onChange={onChange}
           />

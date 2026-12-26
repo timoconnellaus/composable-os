@@ -1,0 +1,22 @@
+{
+  "apps/app/src/components/dashboards/dashboard-view.tsx": 1,
+  "apps/app/src/components/settings/cache-section.tsx": 1,
+  "packages/core/src/ai/usage.ts": 2,
+  "packages/core/src/assistant/prompt.ts": 1,
+  "packages/core/src/assistant/routines.ts": 1,
+  "packages/core/src/customers/plan-on-sale.ts": 1,
+  "packages/core/src/intake/submit.ts": 1,
+  "packages/core/src/operations/address.ts": 1,
+  "packages/core/src/operations/affiliation.ts": 1,
+  "packages/core/src/operations/staffing-hours.ts": 1,
+  "packages/core/src/operations/staffing.ts": 1,
+  "packages/core/src/orders/late.ts": 1,
+  "packages/core/src/records/stages.ts": 1,
+  "packages/core/src/relative.ts": 1,
+  "packages/core/src/visibility/access.ts": 1,
+  "packages/gatekeeper-accounting/src/conformance.ts": 1,
+  "packages/gatekeeper-payments/src/fake.ts": 2,
+  "packs/bookings/one-to-ones-coach.ts": 1,
+  "packs/bookings/rooms-staff.ts": 2,
+  "packs/jobs/tools.ts": 1
+}

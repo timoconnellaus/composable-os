@@ -12,7 +12,7 @@ import type {
   ExtensionHost,
   OutsideInvocationContext,
 } from "@composable-os/core";
-import { refreshSchemaRegistry } from "@composable-os/core";
+import { refreshSchemaRegistry, runRepeatsDue } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { runMomentDateRelative } from "../src/automations/schedule.ts";
@@ -421,6 +421,126 @@ describe("booking with gear", { timeout: 60_000 }, () => {
       staff(),
     );
     expect(day.rooms[0]?.items).toMatchObject([{ gearDue: 3.5, gearPaid: "at_desk", owes: 20 }]);
+  });
+
+  it("a class every week asks once and keeps the answer; what is bought is bought once", async () => {
+    const band = await run<{ gearId: string }>(
+      "x.bookings.gearSave",
+      { name: "Band", must: true, borrow: true, borrowPrice: 1 },
+      staff(),
+    );
+    const type = await create("bookings.classtype", { name: unique("Weekly ") });
+    await run(
+      "x.bookings.bringSave",
+      { kind: "classType", id: type, gearIds: [socks, band.gearId], know: { lines: [] } },
+      staff(),
+    );
+    await setting({ opensDays: 14, repeatAllowed: "everyone" });
+    const day = (days: number, hour: number) =>
+      new Date(Math.floor(Date.now() / DAY + days) * DAY + hour * HOUR).toISOString();
+    const on = (days: number) => klassOf(type, { startsAt: day(days, 10), endsAt: day(days, 11) });
+    const [first] = [await on(2), await on(9), await on(16), await on(23)];
+    const who = await paying("weekly-gear");
+    const set = (gear?: { item: string; way: string }[]) =>
+      run<{ result: string; reason?: string }>(
+        "x.bookings.repeatSet",
+        { classId: first, ...(gear ? { gear } : {}) },
+        as(who),
+      );
+    const theirs = async () =>
+      (
+        await run<{ items: { id: string }[] }>(
+          "record.list",
+          { object: BOOKING, filter: { field: "person", op: "eq", value: who.personId } },
+          staff(),
+        )
+      ).items;
+    // Not said: nothing is booked and nothing is set.
+    expect(await set()).toMatchObject({ result: "refused", reason: "gear" });
+    expect(await theirs()).toEqual([]);
+    expect(
+      await set([
+        { item: socks, way: "buy" },
+        { item: band.gearId, way: "borrow" },
+      ]),
+    ).toMatchObject({ result: "set" });
+    // Said another way for one class on its own: the weekly one's answer is its own.
+    const once = await klassOf(type, { startsAt: day(3, 15), endsAt: day(3, 16) });
+    await book(who, once, {
+      gear: [
+        { item: socks, way: "borrow" },
+        { item: band.gearId, way: "own" },
+      ],
+    });
+    const tick = (days: number) =>
+      runRepeatsDue(db, { clock: () => new Date(Date.parse(day(days, 10)) + 60_000), max: 200 });
+    const weekly = async () => {
+      const rows = await Promise.all((await theirs()).map(({ id }) => get(BOOKING, id)));
+      return Promise.all(
+        rows
+          .filter((row) => row.class !== once)
+          .map(async (row) => ({
+            at: String((await get("bookings.class", row.class as string)).startsAt),
+            due: row.gearDue,
+            ways: (row.gear as { items: { way?: string }[] }).items.map((i) => i.way ?? null),
+          })),
+      ).then((all) => all.sort((a, b) => a.at.localeCompare(b.at)).map(({ at, ...one }) => one));
+    };
+    await tick(2);
+    // Priced each week: the socks once, the band every time.
+    expect(await weekly()).toEqual([
+      { due: 16, ways: ["buy", "borrow"] },
+      { due: 1, ways: ["own", "borrow"] },
+      { due: 1, ways: ["own", "borrow"] },
+    ]);
+    // Bands are lent no more: the week is still booked, and who has one is asked again.
+    await run(
+      "x.bookings.gearSave",
+      { gearId: band.gearId, name: "Band", must: true, borrow: false },
+      staff(),
+    );
+    await tick(9);
+    expect((await weekly())[3]).toEqual({ due: 0, ways: ["own", null] });
+  });
+
+  it("a parent chooses for the child they book, on the child's own answers", async () => {
+    const parent = await member("gear-parent");
+    const { id: child } = await run<{ id: string }>(
+      "person.create",
+      { givenName: unique("Leo") },
+      staff(),
+    );
+    await run("person.link.add", { guardianId: parent.personId, dependantId: child }, staff());
+    await givePass(child);
+    const id = await klassOf(reformer);
+    const theirs = { classId: id, forPersonId: child };
+    expect(await run("x.bookings.book", theirs, as(parent))).toMatchObject({ reason: "gear" });
+    const gear = [{ item: socks, way: "borrow" }];
+    const out = await run<{ bookingId: string }>(
+      "x.bookings.book",
+      { ...theirs, gear },
+      as(parent),
+    );
+    expect(await get(BOOKING, out.bookingId)).toMatchObject({ person: child, gearDue: 3.5 });
+    // Next time starts from what the child had; the parent's own page is not changed by it.
+    const next = await klassOf(reformer);
+    const start = async (more = {}) =>
+      (await bring({ classId: next, ...more }, as(parent))).gear.find((g) => g.id === socks);
+    expect(await start({ forPersonId: child })).toMatchObject({ start: "borrow", last: true });
+    expect(await start()).toMatchObject({ last: false });
+    // Paid for: one order, the parent's to pay, with the gear in it.
+    const bought = await run<{ result: string; total: number; orderId: string }>(
+      "x.bookings.buy",
+      { classId: next, forPersonId: child, gear },
+      as(parent),
+    );
+    expect(bought).toMatchObject({ result: "pending", total: 28_50 });
+    const order = await run<{ order: Record<string, unknown> }>(
+      "order.get",
+      { id: bought.orderId },
+      staff(),
+    );
+    expect(JSON.stringify(order)).toContain(parent.personId);
   });
 
   it("nobody reads or changes somebody else's", async () => {

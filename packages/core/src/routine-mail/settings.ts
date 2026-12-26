@@ -54,12 +54,19 @@ export const routineMailSettingsSchema = z.object({
   receiptDailyCap: z.number().int().min(1).max(100_000).default(ROUTINE_RECEIPT_DAILY_CAP),
   /**
    * Kind id → its text and push switched on by a human admin (ADR 0670), within what the kind
-   * declares. Off unless switched on: nothing starts texting or pushing on deploy.
+   * declares. Off unless switched on: nothing starts texting or pushing on deploy. `email: false`
+   * (an optional kind only, ADR 2082): whoever can be reached by its text or push gets no email of it.
    */
   channels: z
     .record(
       z.string().max(80),
-      z.object({ text: z.boolean().optional(), push: z.boolean().optional() }).strict(),
+      z
+        .object({
+          email: z.boolean().optional(),
+          text: z.boolean().optional(),
+          push: z.boolean().optional(),
+        })
+        .strict(),
     )
     .default({}),
   /** Decision 2: a member reached by a push is not also texted (on unless an admin chose). */
@@ -153,8 +160,8 @@ export async function routineMailAvailableNotice(
       title: `Routine email for ${label} is available, and off`,
       body:
         `${label} can send its ${inProductWords("{term:customers}")}' fixed emails (confirmations, changes, cancellations, ` +
-        "reminders) without approval once a human admin turns it on in Settings → Routine " +
-        "email. Until then each one waits for approval, as before.",
+        "reminders) without approval once a human admin turns it on in Settings → " +
+        "Messages. Until then each one waits for approval, as before.",
       dedupeKey: `routine-mail.available:${extensionId}`,
       source: { actor: "system" },
     },

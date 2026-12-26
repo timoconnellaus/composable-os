@@ -21,6 +21,18 @@ export const gearIn = z
 /** Those as they are written on a booking; nothing when nothing was said. */
 export const gearValues = (gear: z.infer<typeof gearIn>) => (gear ? { gear: { items: gear } } : {});
 
+/** What was said before, to say again: on a booking, or for every week. Nothing said, nothing. */
+export const gearAgain = (value: unknown): z.infer<typeof gearIn> => {
+  const said = gearChoicesOf(value).flatMap(({ item, way: how }) =>
+    how ? [{ item, way: how }] : [],
+  );
+  return said.length ? said : undefined;
+};
+
+/** The same once what they buy is theirs: one is bought with the first date, not with each. */
+export const gearAfter = (gear: z.infer<typeof gearIn>): z.infer<typeof gearIn> =>
+  gear?.map((one) => (one.way === "buy" ? { ...one, way: "own" as const } : one));
+
 /** What someone on a class's list said about each thing, for whoever runs it. */
 export const listedGear = z.array(
   z.object({

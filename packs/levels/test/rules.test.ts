@@ -37,6 +37,7 @@ const skill = (id: string, levelId: string | null, more: Partial<Skill> = {}): S
   runsOutAfter: null,
   autoClasses: null,
   autoTypes: [],
+  from: null,
   ...more,
 });
 const setOf = (levels: Level[], skills: Skill[] = [], more: Partial<LevelSet> = {}): LevelSet => ({

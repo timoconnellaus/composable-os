@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-native-today` |
 | Files | `today-screen.tsx`, `training-view.tsx`, `LICENSE` |
-| Depends on | [native-base](/reference/blocks/native-base/) |
+| Depends on | [native-base](/reference/blocks/native-base/), [programs-native-own](/reference/blocks/programs-native-own/) |
 | Packages | `@composable-os/pack-programs` |
 
 ## Operations it calls

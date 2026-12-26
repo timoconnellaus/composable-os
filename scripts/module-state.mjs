@@ -63,6 +63,7 @@ export const MODULE_STATE = {
     "call",
     BROWSER,
   ],
+  "packs/offers/blocks/offers-editor/offers.tsx#justSaved": ["call", BROWSER],
 
   // --- apps/app: the server's --------------------------------------------------------------
   "apps/app/src/server/live/upgrade.ts#offers": [
@@ -127,6 +128,7 @@ export const MODULE_STATE = {
     "independent",
     "under pnpm dev, the one restart of the host after an edit; never in a deployment",
   ],
+  "packages/core/src/repeats/made.ts#made": ["independent", CODE],
   "packages/core/src/held.ts#process_": [
     "independent",
     "the process's held work, which shutdown waits for; no record",
@@ -304,6 +306,14 @@ export const MODULE_STATE = {
   ],
   "packages/core/src/operations/screens.ts#unreadable": ["independent", LOG],
   "packages/core/src/orders/moves.ts#movingNow": ["client", PER_CALL],
+  "packages/core/src/photos/links.ts#keys": [
+    "client",
+    "keyed by the client's staff auth secret the photo address key is derived from",
+  ],
+  "packages/core/src/photos/maker.ts#maker": [
+    "independent",
+    "the process's one picture thread, given at start: it holds nothing of a client's between pictures",
+  ],
   "packages/core/src/person-stops/may.ts#computed": ["independent", CODE],
   "packages/core/src/public-limits.ts#loggedAt": ["independent", LOG],
   "packages/core/src/rate-limit.ts#warned": ["independent", LOG],
@@ -330,6 +340,8 @@ export const MODULE_STATE = {
     "Intl formatters by time zone",
   ],
   "packages/core/src/visibility/access.ts#kinds": ["independent", CODE],
+  "packages/core/src/visibility/circle.ts#ready": ["client", PER_CALL],
+  "packages/core/src/visibility/circle.ts#settled": ["client", PER_CALL],
   "packages/core/src/visibility/writes.ts#recordWriter": ["independent", CODE],
   "packages/core/src/visibility/writes.ts#coreWriters": ["independent", CODE],
 
@@ -444,6 +456,18 @@ export const MODULE_STATE = {
     "the SDK's test harness's id counter; never in a Worker",
   ],
 
+  "packages/gatekeeper-push/src/fake.ts#ledger": [
+    "independent",
+    "the fake push provider's phones (what they showed): development and tests only, never on a host of many clients (ADR 2080)",
+  ],
+  "packages/gatekeeper-push/src/direct.ts#tokens": [
+    "independent",
+    "the signed tokens for Apple and Google, by the key they were made with (two keys never share one); the provider is never on a host of many clients (ADR 2080)",
+  ],
+  "packages/gatekeeper-push/src/direct.ts#sessions": [
+    "independent",
+    "Apple's open connection by its address: a socket, no record; each call carries its own token",
+  ],
   "packages/gatekeeper-text/src/fake.ts#ledger": [
     "independent",
     "the fake text provider's phones (what it sent, the codes): development and tests only, never on a host of many clients (ADR 0616)",

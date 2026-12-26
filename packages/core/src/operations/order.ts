@@ -40,13 +40,15 @@
 // the order they made or the one the caller proved is theirs (their own Person through the seam,
 // or the order's token), and answer only with what a customer may read of an order.
 
-import { AGE_RULES, anywaySchema } from "@composable-os/sdk";
+import { AGE_RULES, anywaySchema, NEEDS_RULE } from "@composable-os/sdk";
 import { z } from "zod";
 import { isMinor, personFacts } from "../agreements/due.ts";
 import { enforcePurchase, guestAcceptancesSchema, pointsOfObjects } from "../agreements/enforce.ts";
 import { sameEmailPeople } from "../customers/accounts.ts";
 import { CODE_MAX_LENGTH, type Deal } from "../discounts/deal.ts";
+import { giftsFollowPerson } from "../discounts/uses.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import { heldBy, wouldHold } from "../family/held-by.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import { ORDER_STATES } from "../fields/order.ts";
 import type { ObjectDefinition, StockDefinition } from "../fields/types.ts";
@@ -156,8 +158,10 @@ import { readStockNumbersOf } from "../stock/index.ts";
 import { giftCardsInUse, holdCard, takeCardsOff } from "../stored-value/gift-cards.ts";
 import { drawn, heldFor, take } from "../stored-value/ledger.ts";
 import { creditFor, creditOn, creditRefused, planCredit } from "../stored-value/pay.ts";
+import { MAX_JOINING_FEES } from "../subscriptions/fees.ts";
 import type { VisibleRecord } from "../visibility/records.ts";
 import { outsideStockView, stockStatus } from "../visibility/stock.ts";
+import { WHO_RULES } from "../who-can/enforce.ts";
 
 /** A post delivery's address, as its buyer and staff read it. */
 const deliveryAddressOutput = z.object({
@@ -484,6 +488,15 @@ export const orderStartInput = z.object({
       "The buyer's email address. Required when the caller is not a signed-in customer; a " +
         "signed-in customer's order uses their account's address and must not pass one.",
     ),
+  forPersonId: z
+    .string()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe(
+      "Who holds what it gives, when not the buyer: a child linked to the signed-in parent " +
+        "buying it, or anyone staff name. The buyer pays",
+    ),
   agreements: guestAcceptancesSchema.optional(),
   anyway: anywaySchema.optional(),
   code: codeSchema.optional(),
@@ -495,6 +508,13 @@ export const orderStartInput = z.object({
         "Required with goods, refused without. The host prices it (free over an amount when " +
         "the option says so) and works out from it whether the order is online or in person; " +
         "each goods line must be sold there.",
+    ),
+  leaveOutFees: z
+    .array(z.string().min(1).max(64))
+    .max(MAX_JOINING_FEES)
+    .optional()
+    .describe(
+      "Staff only: joining fees of a plan paid once that this person is not charged, by id",
     ),
 });
 
@@ -530,7 +550,7 @@ export const orderStart = defineOperation({
   // Per caller, with order.startHeld: one count for both (ADR 0940). Each start holds stock and
   // places until it expires. A guest names no order yet: counted per address at the flood level.
   publicLimit: { tier: "write", perCaller: {}, group: "order.start", guesses: "code" },
-  staffInput: ["anyway"],
+  staffInput: ["anyway", "leaveOutFees"],
   hostInternal: true,
   mcp: { expose: false },
   // What a visitor typed, drew and answered never reaches the audit log.
@@ -575,8 +595,12 @@ export const orderStart = defineOperation({
       placedAs: placedAs(caller),
       pay: input.pay,
       accessHash: token ? await hashOrderToken(token) : null,
+      forPersonId: await heldBy(ctx, personId, input.forPersonId, "forPersonId"),
       agreements: input.agreements,
       agesPast: letPast(ctx, input.anyway, AGE_RULES),
+      whoPast: letPast(ctx, input.anyway, WHO_RULES),
+      leaveOutFees: input.leaveOutFees,
+      needsPast: letPast(ctx, input.anyway, [NEEDS_RULE]),
       delivery: input.delivery,
       code: input.code,
     });
@@ -633,6 +657,7 @@ export const orderQuote = defineOperation({
           "the option posts there). Left out, the quote says one is needed when there are goods.",
       ),
     code: codeSchema.optional(),
+    forPersonId: orderStartInput.shape.forPersonId,
   }),
   output: z.object({
     currency: z.string(),
@@ -698,6 +723,12 @@ export const orderQuote = defineOperation({
     // Whose basket it is, for who a discount is for: a signed-in customer's own Person; staff
     // and guests are nobody proved (order.start, for a Person, may find more).
     const caller = ctx.principal;
+    const forPersonId = await wouldHold(
+      ctx,
+      caller.kind === "customer" ? caller.personId : null,
+      input.forPersonId,
+      "forPersonId",
+    );
     const outcome = await priceOrder(
       ctx.db,
       input.lines,
@@ -711,8 +742,13 @@ export const orderQuote = defineOperation({
         guesses: ctx.guesses,
         dealBuyer:
           caller.kind === "customer"
-            ? { personId: caller.personId, placedAs: "customer" }
-            : { personId: null, placedAs: caller.kind === "staff" ? "staff" : "public" },
+            ? { personId: caller.personId, holderId: forPersonId, placedAs: "customer" }
+            : {
+                personId: null,
+                holderId: forPersonId,
+                placedAs: caller.kind === "staff" ? "staff" : "public",
+              },
+        forPersonId,
       },
     );
     const deliveryLine = outcome.delivery?.line;
@@ -1100,6 +1136,7 @@ export const orderSetPerson = defineOperation({
     // What the order already granted to its buyer (a ticket's holder) follows, in this batch; so
     // does a paid guest drop-in still held for it (ADR 0560).
     await grantsFollowPerson(ctx, row.id, input.personId);
+    await giftsFollowPerson(ctx, row, input.personId);
     await movesFollowPerson(ctx, row.id, input.personId);
     return fromRow(next, await linesOf(ctx, row.id), true);
   },

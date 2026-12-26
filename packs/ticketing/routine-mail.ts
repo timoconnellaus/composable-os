@@ -2,7 +2,7 @@
 // without a person's approval. The tickets and the balance reminder are about an order and go to
 // that order's own address once a payment was applied (ADR 0560); the reminder the day before is
 // about a ticket and goes to its holder. The host fills every slot from those records, checks
-// what it puts in, and links only to the business's own site (Settings → Routine email).
+// what it puts in, and links only to the business's own site (Settings → Messages).
 //
 // Text and push (ADR 0670): the reminder the day before also has a text's and a push's words,
 // sent only on the channels a human admin switches on; it is optional (a holder may turn it off)

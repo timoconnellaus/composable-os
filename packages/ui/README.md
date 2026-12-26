@@ -33,6 +33,9 @@ What a screen is built from, and the hand-written element each replaces:
 | `weekly-times` (`WeeklyTimes`, ours: one row per time with its days as buttons; `WeekdayButtons` for the days alone) | a select of days, or a list of days with a time each |
 | `birth-date` (`BirthDate`, ours: Day, Month and Year) | a date input for a date of birth |
 | `ages-pick` (`AgesPick`, ours: "+ Ages", then "For ages 6 to 12") | two number inputs for a youngest and an oldest age |
+| `who-pick` (`WhoPick`, ours: Anyone, New people, Coming back, Locals… and what each needs) | a select or checkboxes for who something is for |
+| `offer-price` (`OfferPrice`, ours: the usual price crossed out, the offer's, and what follows) | a struck-out price of its own |
+| `needs-pick` (`NeedsPick`, ours: "+ Needs", then "Needs Green belt or higher, for people under 17") | a list of levels or skills to tick for what something needs first |
 | `let-past` (`LetPast`, ours: what the host refused in orange, an optional reason and "Book anyway") | a warning of its own that staff may go past |
 | `side-dock` (`SideDock` around the page, `DockPanel` in it, ours; an `item-sheet` inside one docks too) | a sheet that hides the list, week or plan it is about: the page narrows instead, and a page under 960px wide gets the sheet |
 | `toggle-group` (`type="single"` or `"multiple"`), `toggle` | a row of buttons whose variant follows what is chosen |
@@ -49,11 +52,7 @@ These components are also the web base layer a client app copies (`blocks/ui-*`,
 `node blocks/web-base.mjs` writes them from this folder, and `pnpm lint` fails when they differ.
 A block needs a component that is not there yet: add it here (or take it from shadcn), name it in
 `COMPONENTS` in `blocks/web-base.mjs`, run the generator, and add its preview
-(`apps/screens/previews/ui-<name>.tsx`). Never write a component in `blocks/ui-*`, and never
-hand-write in a screen an element one of these holds. `pnpm lint` refuses, in a web block or the
-app, a hand-written `<select>`, `<textarea>`, `<table>`, `<input>` or `<button>`, a `<label>`, an
-error line (`role="alert"`, or words in the destructive colour) or an `aria-pressed` button
-(`scripts/check-shared-parts.mjs`), and a block whose `dependsOn` does not match its imports (`scripts/check-blocks.mjs`).
+(`apps/screens/previews/ui-<name>.tsx`).
 
 ## A form's fields
 
@@ -98,9 +97,6 @@ come from it:
 - On a phone, `blocks/native-base` has the same: `Field` takes `need`, `missing` and `extra`,
   `Form` takes `onSubmit`, and `<Button label="Save" submit />` is its button.
 
-`pnpm lint` refuses `required` on a control and a need written by hand ("(optional)",
-"(required)", an asterisk in a label).
-
 ## An address
 
 One field wherever a person types a street address (ADR 1690):
@@ -128,8 +124,6 @@ One field wherever a person types a street address (ADR 1690):
 - A record's address is declared on the pack's field (`format: "address"`, `addressFields`) and
   the app's forms draw this field for it.
 
-`pnpm lint` refuses a street address typed into any other control.
-
 ## Texts
 
 A text is drawn only by `conversation` (`Conversation`, with `MessageBubble`, `ConversationHead`
@@ -145,8 +139,7 @@ mock-ups.
 A page is wide, standard or narrow by its kind ([`docs/screen-standards.md`](../../docs/screen-standards.md),
 Page widths; ADR 1316). `PageLayout` takes the one `width` and has no default; its header, body
 and save bar all read it. A page outside the frame takes `pageWidthClass(width)` from
-`components/page-layout`. `pnpm lint` refuses a width written by hand in a web block or the app
-(`scripts/check-page-widths.mjs`).
+`components/page-layout`.
 
 ## Charts
 
@@ -183,22 +176,19 @@ footer, which scrolls).
 A part's own element takes the rest of its element's props (an `id`, a `data-cos`, an
 `aria-label`). What a part is, its element says: a heading is a real `h1` to `h4` and the page
 chooses its level by a prop, a list is a list, and a landmark, a button and a link are their own
-elements (U23). No heading sits inside a button. A part with a link takes the link component in its `link` prop (the app gives its router's; an anchor without), so nothing
-here imports a router.
+elements (U23). No heading sits inside a button. A part with a link takes the link component in its `link` prop (the app gives its router's; an anchor without).
 
 An element's name (ADR 1331, `data-cos="kind:key"`) is passed through to a part's own element
 untouched, as its other props are: the screens that draw from metadata write it with `named`
 (`src/lib/cos-name.ts`: `named("field", "bookings.series.staffMember")`), and `nameChain` reads
 an element's chain of names, the screen first. A part never writes a name of its own; it writes
-`data-slot` and `data-variant`, which say which part it is. A new `data-testid` is refused
-(`scripts/check-test-ids.mjs`).
+`data-slot` and `data-variant`, which say which part it is.
 
 `pressable` (`Pressable`, `PressProps`) is the pressed layer of a part, and `useEditInPlace` (`src/hooks`) the typing in place; a
 screen uses the parts, not these. `page-header` holds `PageCount`, a page's count beside its title.
 
 Money, dates and clock times are written with the display helpers (`formatMinor`, `formatDay`,
-`formatClock` and the rest, `packages/sdk/src/display.ts`, from `@composable-os/client`), never a
-formatter of the screen's own: `pnpm lint` refuses one (`scripts/check-display.mjs`).
+`formatClock` and the rest, `packages/sdk/src/display.ts`, from `@composable-os/client`).
 
 The hooks a block may use are `src/hooks` (`useForgetOnLeave`: forget what was typed or shown when
 the page is left; `useScrollFocus`: a scroller a keyboard reaches while its content runs past it,

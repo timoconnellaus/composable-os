@@ -2,6 +2,7 @@
 // and until when it can be changed. The same run as the phone's (useRoomBooking), so both say and
 // ask the same; what is free, covered and charged is the host's. Nothing is paid here: someone who
 // must pay does so at the business, where it allows that.
+import { type SigningHooks, signingHooksOf } from "@composable-os/client";
 import type {
   BookableRoom,
   BookingsHooks,
@@ -10,6 +11,7 @@ import type {
 } from "@composable-os/pack-bookings/client";
 import {
   extrasLine,
+  oneToOneNeeds,
   peopleLabel,
   pricesDiffer,
   roomCostLine,
@@ -37,6 +39,7 @@ import { Button } from "../ui-button/button.tsx";
 import { FieldError, FieldTitle } from "../ui-field/field.tsx";
 import { MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
+import { SignStep } from "../web-family/sign-step.tsx";
 import { RoomTimes } from "./room-times.tsx";
 
 export type BookRoomHooks = Pick<
@@ -48,7 +51,8 @@ export type BookRoomHooks = Pick<
   | "useGiveBirthDate"
   | "useWhatToBring"
   | "useChangeGear"
->;
+> &
+  Partial<SigningHooks>;
 
 export function BookRoom({
   bookings,
@@ -98,6 +102,27 @@ export function BookRoom({
       </Page>
     );
   }
+  if (run.sign) {
+    const signing = signingHooksOf(bookings);
+    return (
+      <Page
+        key="sign"
+        back={t("gym.room.checkAndBook")}
+        onBack={run.notNow}
+        title={room.name}
+        problem={signing ? null : run.sign.message}
+      >
+        {signing ? (
+          <SignStep
+            asked={run.sign}
+            hooks={signing}
+            onSigned={() => run.confirm()}
+            onCancel={run.notNow}
+          />
+        ) : null}
+      </Page>
+    );
+  }
   if (run.step === "check" && run.chosen) return <CheckAndBook key="check" run={run} room={room} />;
   return <Pick key="pick" run={run} room={room} mediaUrl={mediaUrl} onBack={onBack} />;
 }
@@ -114,6 +139,8 @@ function Pick({
   onBack: () => void;
 }) {
   const { chosen, told } = run;
+  /** What somebody needs first, and what to do without it (stage 157). */
+  const needs = oneToOneNeeds(room, Boolean(run.child));
   const cost = told ? roomCostLine(told, run.people) : "";
   return (
     <Page
@@ -131,6 +158,7 @@ function Pick({
         />
       ) : null}
       {room.about ? <p>{room.about}</p> : null}
+      {needs ? <p>{needs}</p> : null}
       {run.everyone.length > 1 ? (
         <Tiles
           label={t("gym.oneToOne.whoFor")}

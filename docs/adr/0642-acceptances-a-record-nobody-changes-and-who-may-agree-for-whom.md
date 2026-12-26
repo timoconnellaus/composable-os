@@ -171,3 +171,8 @@ age the business says a parent signs until (18, or 16) is a minor, and a linked 
 not: they agree for themselves, and a guardian's acceptance for them is refused
 (`agreement_not_a_minor`). With no date the rule is as it was, and staff's mark always makes a minor.
 Migration 2240 makes the acceptance and paper-copy triggers read the same rule (`core_person_child`).
+
+## Amended 2026-12-25: a parent may agree from an emailed link (stage 163, [ADR 2232](2232-a-parent-or-guardian-signs-before-a-child-joins.md))
+Where a business has a parent or guardian sign before a child joins, someone with no account and no
+family link may agree for that child from a link sent to them, once. The acceptance keeps the name
+they typed, the address the link went to, and what they are to the child.

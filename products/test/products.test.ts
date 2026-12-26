@@ -61,7 +61,7 @@ describe("the shipped products", () => {
     }
   });
 
-  it("give a gym owner the 19 places (ADR 1000's, Screens, and Classes and People split as the slices need) and a coach the 6, in order", () => {
+  it("give a gym owner the 20 places (ADR 1000's, Screens, and Classes and People split as the slices need) and a coach the 6, in order", () => {
     const label = (key: string) => gym.menu.places.find((p) => p.key === key)?.label;
     expect(gym.menu.menus.admin?.map(label)).toEqual([
       "Today",
@@ -73,6 +73,7 @@ describe("the shipped products", () => {
       "Programs",
       "Members",
       "Inbox",
+      "Community",
       "Events",
       "Shop",
       "Courses",
@@ -122,6 +123,7 @@ describe("the shipped products", () => {
     expect(slices.find((s) => s.key === "members")?.places.map(label)).toEqual([
       "Members",
       "Inbox",
+      "Community",
     ]);
     // Today is where everyone lands; People, Payments, Reports and Settings are across them all.
     expect(gym.menu.landing).toBe("today");

@@ -27,6 +27,7 @@
 import { samePeople } from "../customers/accounts.ts";
 import type { HandlerContext } from "../operation.ts";
 import { callSubscriptionGatekeeper, type PaymentsTarget } from "../orders/gateway.ts";
+import { agreedFees, type JoiningFee, sameFees } from "./fees.ts";
 
 /**
  * How long after its page expires a hold is kept as live: the provider's confirmation of a page
@@ -66,6 +67,7 @@ export interface OpenPage {
   intervalCount: number;
   committedUntil: string | null;
   trialDays: number;
+  fees: JoiningFee[];
 }
 
 export type TrialDecision =
@@ -144,14 +146,26 @@ export async function hasContinuation(
   return Boolean(running);
 }
 
-/** The terms a page was opened with: its price, how often, and its contract. */
+/** The terms a page was opened with: its price, how often, its contract and its joining fees. */
 export async function pageTerms(ctx: Pick<HandlerContext, "db">, checkoutId: string) {
   const row = await ctx.db
-    .selectFrom("core_subscription_checkout")
-    .select(["amount", "interval", "interval_count", "price_id", "committed_until", "trial_end"])
-    .where("id", "=", checkoutId)
+    .selectFrom("core_subscription_checkout as c")
+    .leftJoin("core_discount_use as u", (join) =>
+      join.onRef("u.subscription_id", "=", "c.id").on("u.state", "=", "held"),
+    )
+    .select([
+      "c.amount",
+      "c.interval",
+      "c.interval_count",
+      "c.price_id",
+      "c.committed_until",
+      "c.trial_end",
+      "c.fees",
+      "u.discount_id",
+    ])
+    .where("c.id", "=", checkoutId)
     .executeTakeFirst();
-  return row ?? null;
+  return row ? { ...row, fees: agreedFees(row.fees) } : null;
 }
 
 /**
@@ -212,6 +226,10 @@ export async function decideTrial(
     planId: string;
     /** The plan's price chosen (ADR 2110); null for a plan with one of its own. */
     priceId: string | null;
+    /** The offer on it, when there is one. */
+    discountId: string | null;
+    /** What is charged once on it (ADR 2200): a page with other fees is another page. */
+    fees: readonly JoiningFee[];
     caller: string;
     allowed: "yes" | "guest" | "no_permission";
     target: PaymentsTarget;
@@ -245,8 +263,14 @@ export async function decideTrial(
       row.plan_id === start.planId &&
       row.holder_person_id === start.holderPersonId;
     const terms = status === "open" && mine ? await pageTerms(ctx, row.checkout_id) : null;
-    // Their own page, for another price of this plan: closed, and the trial is this start's.
-    if (terms && terms.price_id !== start.priceId) {
+    // Their own page, for another price of this plan, another offer or other fees: closed, and the
+    // trial is this start's.
+    const same =
+      terms !== null &&
+      terms.price_id === start.priceId &&
+      terms.discount_id === start.discountId &&
+      sameFees(terms.fees, start.fees);
+    if (terms && !same) {
       status = await closePage(ctx, start.target, row.checkout_ref);
     }
     if (status === "complete") {
@@ -283,7 +307,7 @@ export async function decideTrial(
     const expiresAt = new Date(
       Date.parse(row.held_until) - TRIAL_HOLD_AFTER_EXPIRY_MS,
     ).toISOString();
-    if (!held && mine && terms && terms.price_id === start.priceId) {
+    if (!held && mine && terms && same) {
       held = {
         checkoutId: row.checkout_id,
         url: row.url,
@@ -293,6 +317,7 @@ export async function decideTrial(
         intervalCount: terms.interval_count,
         committedUntil: terms.committed_until,
         trialDays: row.trial_days,
+        fees: terms.fees,
       };
     } else if (!blocked) {
       blocked = "held";

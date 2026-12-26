@@ -6,7 +6,12 @@
 //
 // What must be agreed to first (stage 44) is asked for on the way, from "Book": the documents take
 // the screen one by one, and the last one's button books.
-import { type AgreementsHooks, formatClock } from "@composable-os/client";
+import {
+  type AgreementsHooks,
+  formatClock,
+  type SigningHooks,
+  signingHooksOf,
+} from "@composable-os/client";
 import type {
   BookingsHooks,
   OneToOneBooked,
@@ -19,6 +24,7 @@ import {
   extraLabel,
   leftAfter,
   minutesWith,
+  oneToOneNeeds,
   oneToOneTime,
   shortPrice,
   todayIn,
@@ -40,6 +46,7 @@ import { Row } from "../native-base/row.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import { BirthDateStep } from "../native-birth-date/birth-date-step.tsx";
+import { SignStep } from "../native-family/sign-step.tsx";
 import { Choices, DayStrip } from "./choices.tsx";
 import { Page } from "./page.tsx";
 
@@ -55,7 +62,8 @@ export type BookOneToOneHooks = Pick<
   | "useGiveBirthDate"
   | "useWhatToBring"
   | "useChangeGear"
->;
+> &
+  Partial<SigningHooks>;
 export type OneToOneAgreements = Pick<AgreementsHooks, "useDue" | "useAccept"> & Partial<AskHooks>;
 
 export function BookOneToOne({
@@ -115,6 +123,25 @@ export function BookOneToOne({
       />
     );
   }
+  if (run.sign) {
+    const signing = signingHooksOf(bookings);
+    return signing ? (
+      <SignStep
+        asked={run.sign}
+        hooks={signing}
+        back={t("gym.oneToOne.checkAndBook")}
+        onBack={run.notNow}
+        onSigned={() => run.confirm()}
+      />
+    ) : (
+      <Page
+        back={t("gym.oneToOne.checkAndBook")}
+        onBack={run.notNow}
+        title={service.title}
+        problem={run.sign.message}
+      />
+    );
+  }
   if (run.step === "time") return <PickTime run={run} service={service} currency={currency} />;
   if (run.step === "check") return <CheckAndBook run={run} service={service} />;
   return (
@@ -147,6 +174,7 @@ function Pick({
 }) {
   const [one, ...more] = service.lengths;
   const extras = run.staff.some((s) => s.extra > 0);
+  const needs = oneToOneNeeds(service, Boolean(run.child));
   return (
     <Page
       back={back}
@@ -178,6 +206,7 @@ function Pick({
         />
       ) : null}
       {service.description ? <Text tone="muted">{service.description}</Text> : null}
+      {needs ? <Text>{needs}</Text> : null}
       {run.people.length > 1 ? (
         <Choices
           label={t("gym.oneToOne.whoFor")}

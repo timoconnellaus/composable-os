@@ -11,6 +11,7 @@ import { AgesPick } from "../ui-ages-pick/ages-pick.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { NeedsPick } from "../ui-needs-pick/needs-pick.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { Picker } from "../ui-picker/picker.tsx";
 import { SelectItem } from "../ui-select/select.tsx";
@@ -135,6 +136,9 @@ export function EditRoom({
   const save = bookings.useRoomSave();
   const saveHours = bookings.useRoomHoursSave?.();
   const savePlans = memberships?.useRoomPlansSave();
+  const choices = bookings.useNeedsChoices();
+  /** What it could need: none where nothing here says what people have. */
+  const lists = choices.data?.lists ?? [];
   const [draft, setDraft] = useState(start);
   /** As it was last saved; before that, as it was opened. */
   const [saved, setSaved] = useState(start);
@@ -516,6 +520,16 @@ export function EditRoom({
                 onPick={(changeMinutes) => change({ changeMinutes })}
               />
               <AgesPick value={draft.ages} onChange={(ages) => change({ ages })} />
+            </Part>
+          ) : null}
+          {draft.bookable && (lists.length || draft.needs) ? (
+            <Part label={t("gym.setUp.needs")}>
+              <NeedsPick
+                lists={lists}
+                value={draft.needs}
+                onChange={(needs) => change({ needs })}
+              />
+              <p className="text-muted-foreground text-sm">{t("gym.setUp.needsSays")}</p>
             </Part>
           ) : null}
           <Field need="optional">

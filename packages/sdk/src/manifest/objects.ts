@@ -14,6 +14,7 @@ import { bringManifestSchema, bringOfManifestSchema, gearManifestSchema } from "
 import { calendarEntryManifestSchema } from "../calendar-entry.ts";
 import { capacityManifestSchema, claimsManifestSchema } from "../capacity.ts";
 import { checklistsManifestSchema } from "../checklists.ts";
+import { circleManifestSchema } from "../circle.ts";
 import { STAGE_TYPES } from "../contract.ts";
 import { discountManifestSchema } from "../discount.ts";
 import { givesManifestSchema } from "../gives.ts";
@@ -21,17 +22,20 @@ import { intakeManifestSchema } from "../intake.ts";
 import { keepsHoursManifestSchema } from "../keeps-hours.ts";
 import { limitsManifestSchema } from "../limits.ts";
 import { agreeManifestSchema, locatedManifestSchema } from "../located.ts";
+import { neededManifestSchema, needsManifestSchema } from "../needs.ts";
 import { occupiesManifestSchema } from "../occupies.ts";
 import { partiesManifestSchema } from "../parties.ts";
 import { personRulesManifestSchema } from "../person-rules.ts";
 import { quotedManifestSchema } from "../quoted.ts";
 import { recurringManifestSchema } from "../recurring.ts";
+import { repeatsManifestSchema } from "../repeats.ts";
 import { sellableManifestSchema } from "../sellable.ts";
 import { staffedManifestSchema } from "../staffed.ts";
 import { statesManifestSchema } from "../states.ts";
 import { stockManifestSchema, stockMovesManifestSchema } from "../stock.ts";
 import { teamManifestSchema } from "../team.ts";
 import { uniqueManifestSchema } from "../unique.ts";
+import { joinedManifestSchema, whoCanManifestSchema } from "../who-can.ts";
 import { workedOnManifestSchema } from "../worked-on.ts";
 import { fieldManifestSchema } from "./fields.ts";
 
@@ -194,12 +198,17 @@ export const objectManifestSchema = z.object({
   gear: gearManifestSchema.optional(),
   bring: bringManifestSchema.optional(),
   bringOf: bringOfManifestSchema.optional(),
+  whoCan: whoCanManifestSchema.optional(),
+  joined: joinedManifestSchema.optional(),
+  needs: needsManifestSchema.optional(),
+  needed: neededManifestSchema.optional(),
   healthNotes: healthNotesManifestSchema.optional(),
   personRules: personRulesManifestSchema.optional(),
   states: statesManifestSchema.optional(),
   claims: claimsManifestSchema.optional(),
   unique: uniqueManifestSchema.optional(),
   limits: limitsManifestSchema.optional(),
+  repeats: repeatsManifestSchema.optional(),
   recurring: recurringManifestSchema.optional(),
   staffed: staffedManifestSchema.optional(),
   workedOn: workedOnManifestSchema.optional(),
@@ -211,6 +220,7 @@ export const objectManifestSchema = z.object({
   located: locatedManifestSchema.optional(),
   agree: agreeManifestSchema.optional(),
   calendarEntry: calendarEntryManifestSchema.optional(),
+  circle: circleManifestSchema.optional(),
   gives: givesManifestSchema.optional(),
   intake: intakeManifestSchema.optional(),
   checklists: checklistsManifestSchema.optional(),
@@ -224,7 +234,7 @@ export const objectManifestSchema = z.object({
       write: z.array(z.string().max(40)).max(100),
       requireAccess: z.array(z.string().max(40)).max(10).optional(),
       createOnly: z.array(z.string().max(40)).max(100).optional(),
-      delete: z.boolean().optional(),
+      delete: z.union([z.boolean(), z.literal("private")]).optional(),
       guardians: z
         .object({
           write: z.boolean().optional(),
@@ -233,6 +243,18 @@ export const objectManifestSchema = z.object({
           when: whenSchema.optional(),
         })
         .strict()
+        .optional(),
+      private: z
+        .union([
+          z.literal(true),
+          z.literal("alone"),
+          z
+            .object({
+              field: z.string().max(40),
+              in: z.array(z.string().min(1).max(100)).min(1).max(20),
+            })
+            .strict(),
+        ])
         .optional(),
     })
     .strict()

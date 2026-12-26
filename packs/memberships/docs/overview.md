@@ -3,7 +3,7 @@ title: Memberships
 summary: What a gym sells its members, membership plans at one or more prices and passes bought once, and the classes and one-to-one sessions each pays for.
 stage: 32
 spec: docs/stages/32-memberships.md
-adrs: [0485, 0487, 0489, 0493, 0494, 0510, 0511, 0512, 0513, 0530, 0531, 0532, 0647, 0764, 0980, 2040, 2041, 2110, 2111, 2112, 2113, 2182]
+adrs: [0485, 0487, 0489, 0493, 0494, 0510, 0511, 0512, 0513, 0530, 0531, 0532, 0647, 0764, 0980, 2040, 2041, 2110, 2111, 2112, 2113, 2170, 2171, 2182, 2200, 2231, 2233, 2300, 2302]
 ---
 
 ## What it is for
@@ -29,6 +29,9 @@ Bookings'. It needs no Programs.
   so many weeks, months or years, or once, upfront), how long it lasts (no contract, or a number of
   weeks, months or payments), and the price it moves to afterwards. A hidden price is read and sold by
   staff only. Changing one changes nothing for people who have joined.
+- **Joining fee** (`memberships.fee`): a name and an amount taken once, with the first payment, for every
+  price of a plan or for one of them. Moving between plans without a break doesn't charge it again. See
+  [Joining fees and late payments](/capabilities/late-payments/).
 - **Payment day**: the day each member joined, or one day for everybody, set for the business and
   replaced on a plan that differs. The days until the first shared day are charged by the day or as
   a full payment.
@@ -45,6 +48,13 @@ Bookings'. It needs no Programs.
   (`roomUses`), counted apart from its classes. A pass does not include a room.
 - **Ages**: a plan or a pass type may be for some ages (6 to 12, 18 and over). It goes by the age of
   the person who will hold it, never of who pays.
+- **[Who can have it](/capabilities/who-can-have-it/)**: a plan, one of its prices or a pass type may be for some
+  people only: new people, coming back, locals, people with proof, families, people on a plan. A price
+  for students also says what they pay once it stops being theirs.
+- **Plan to suggest**: a pass type may name a plan. Three days before the pass ends its holder is emailed
+  that plan, once, unless they have a membership or a longer pass, or it is not for them.
+- **Needs**: a plan or a pass type may need a level or a skill first (an induction). It goes by what the
+  person who will hold it has. Its page shows what is needed, and where to get it, in place of Join.
 
 ## How the pieces fit
 
@@ -77,13 +87,17 @@ too. Where they sit is the client's preset's (the gym's Members), each place a f
 ## Main flows
 
 1. **Make a plan.** The plan editor (Plans and passes) holds the name, what it includes, the prices,
-   the payment day and the ages it is for, with a phone beside them showing what members will see. Save
+   the joining fees, the payment day, the ages it is for and who can have it, with a phone beside them
+   showing what members will see. Save
    it as a draft or put it on sale. It needs `memberships:plans`; an assistant's save waits for a
    person to approve it.
 2. **Sell a plan or a pass.** The plan page shows each price, how often it is paid, the contract, what
    is paid today and what follows. A member buys on the web (`plans`, `passTypes`, `buy`); a verified
    payment grants the membership or the pass. Where one has ages, a parent sees the plans that fit
-   each child, and someone told a plan is not for them sees the ones that are.
+   each child, and someone told a plan is not for them sees the ones that are. "Who is it for?" is
+   themselves or a linked child: the parent pays and the child holds it. An [offer](/packs/offers/)
+   shows the usual price crossed out, the lower one and what follows it; a code is typed beside the
+   total. A price that needs a card or a postcode asks for it there.
 3. **Spend it.** Booking a class, or staff booking a one-to-one session for a client, spends a
    use from the holder whose use would lapse first; a cancel in time gives it back.
 4. **See what is left.** A member reads their own and a linked child's (`mine`); staff read a
@@ -95,11 +109,13 @@ too. Where they sit is the client's preset's (the gym's Members), each place a f
 6. **Change, pause or cool off a membership.** A member upgrades or downgrades, or moves to another
    price (one paid at another time starts when what is paid runs out); staff pause it for
    a set time; a new member ends it within the cooling-off days for a refund a person approves.
-7. **Look after the ones that need someone.** The memberships screen (`queue`, placed with the
+7. **Say what happens when someone gets too old.** A plan with ages moves its holder to another plan
+   and price on that birthday, ends, or asks the family, who are told some weeks before (`tooOld`).
+8. **Look after the ones that need someone.** The memberships screen (`queue`, placed with the
    people) lists the memberships whose payment is failing, whose first payment is not made, that
    are set to end (when the period ends, or on a date set at the payment provider) or are paused,
    grouped, each with its holder, plan and price.
-8. **Read the dashboard.** Its months are the business's months and its weeks the weeks of the
+9. **Read the dashboard.** Its months are the business's months and its weeks the weeks of the
    classes' own local dates, whatever the time zone (ADR 0871).
 
 ## What is built
@@ -112,7 +128,9 @@ subscriptions through My account's one subscriptions part (cancel, keep it going
 cool off); the card is My account's Payment method section, not this one. Since stage 49's step 5, plans and pass types say
 whether they pay for classes, one-to-one sessions or both, and which services, and Bookings'
 appointments spend them. Stage 151 adds plan prices, the plan editor and
-the phone app's plans screen, which sends the member to the website to join. Not in the code: showing members
-what a pass pays for in sessions (stage 49's step 6), the memberships import, joining fees, notice to
-leave, and prices for some people or locations. The prices have run on the pretend payment provider
+the phone app's plans screen, which sends the member to the website to join. Stage 160 adds joining
+fees. Stage 170 adds who can have a plan, a price or a pass, offers on them, and the email before an
+intro ends. Not in the code: showing members
+what a pass pays for in sessions (stage 49's step 6), the memberships import, notice to
+leave, and prices for some locations. The prices have run on the pretend payment provider
 only, never on a real Stripe account.

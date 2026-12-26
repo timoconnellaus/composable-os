@@ -12,11 +12,15 @@ import {
   anywaySchema,
   defineTool,
   type ExtensionContext,
+  needsIn,
+  needsRefusal,
+  needsRefusalOf,
   OpsCallError,
   PERSON_RULES,
   throughAnyway,
   z,
 } from "@composable-os/sdk";
+import { type AskOf, askOf, asksOf } from "./asks.ts";
 import {
   gearIn,
   gearLine,
@@ -28,6 +32,14 @@ import {
   listedGearOnly,
   paidHow,
 } from "./gear-said.ts";
+import {
+  covering,
+  needsLine,
+  needsLines,
+  needsRefused,
+  notCovered,
+  withoutNeeds,
+} from "./needs.ts";
 import { refuseOverBooked, sayWhoHas } from "./room-claims.ts";
 import {
   clashes,
@@ -39,32 +51,34 @@ import {
   passesRules,
   pastRules,
   planOffer,
+  readClass,
+  readsOf,
   usedUp,
 } from "./rules.ts";
 
-const CLASS = "bookings.class";
-const BOOKING = "bookings.booking";
+export const CLASS = "bookings.class";
+export const BOOKING = "bookings.booking";
 const STAFF_MEMBER = "bookings.staffmember";
 const ROOM = "bookings.room";
-const CLASS_TYPE = "bookings.classtype";
+export const CLASS_TYPE = "bookings.classtype";
 const STREAM = "bookings.stream";
 const SERIES = "bookings.series";
 const CLOSURE = "bookings.closure";
 const LABEL = "bookings.label";
 
-interface RecordShape {
+export interface RecordShape {
   id: string;
   title?: string | null;
   values: Record<string, unknown>;
   createdAt?: string | null;
 }
 
-interface ListShape {
+export interface ListShape {
   items: RecordShape[];
   nextCursor?: string | null;
 }
 
-type Ctx = ExtensionContext;
+export type Ctx = ExtensionContext;
 
 export const text = (value: unknown): string | null =>
   value === null || value === undefined || value === "" ? null : String(value);
@@ -73,7 +87,7 @@ export const num = (value: unknown): number | null =>
 export const flag = (value: unknown): boolean => value === true || value === 1 || value === "1";
 
 /** A class's own time zone: its times are this zone's (ADR 0460). */
-const timeZone = z
+export const timeZone = z
   .string()
   .nullable()
   .describe("The class's IANA time zone: show its times in this zone.");
@@ -112,7 +126,7 @@ const waitlist = z
   .nullable()
   .describe("The class's waitlist, as the host tells anyone; null when the host gave none");
 
-const forPerson = z
+export const forPerson = z
   .string()
   .min(1)
   .max(64)
@@ -122,7 +136,7 @@ const forPerson = z
       "The child's own membership or pass pays, never the parent's.",
   );
 
-const classOutput = z.object({
+export const classOutput = z.object({
   id: z.string(),
   title: z.string().nullable().describe("The class's name (its class type's, unless renamed)"),
   classType: z.string().nullable(),
@@ -139,6 +153,14 @@ const classOutput = z.object({
     .string()
     .nullable()
     .describe('Who it is for by age: "Ages 6 to 12", "16 and over"; null when for everyone'),
+  // Stage 157: what somebody needs first, and a class type that is asked for.
+  needs: needsLine,
+  askFirst: z
+    .boolean()
+    .describe(
+      "Nobody books it themselves: they ask for a place (askPlace) and staff say yes or no",
+    ),
+  asked: askOf,
   cancelBy: z
     .string()
     .nullable()
@@ -332,7 +354,7 @@ const labelIds = (klass: RecordShape, types: Map<string, Record<string, unknown>
 const agesOf = (type: Record<string, unknown> | undefined) =>
   type ? ageWords(ageRange(type.agesFrom, type.agesTo, type.agesIn)) : null;
 
-async function describeClasses(
+export async function describeClasses(
   ctx: Ctx,
   classes: RecordShape[],
   person?: string,
@@ -367,6 +389,21 @@ async function describeClasses(
     classes.flatMap((c) => labelIds(c, types)),
   );
   const next = await nextOfKind(ctx, classes);
+  // Whose they are: the child named, else the customer; nobody for a visitor (stage 157).
+  let own: Promise<string | null> | null = null;
+  const whose = () => {
+    own ??= person
+      ? Promise.resolve(person)
+      : ctx.caller?.kind === "customer"
+        ? familyOf(ctx).then((family) => family.self.personId)
+        : Promise.resolve(null);
+    return own;
+  };
+  const askedFor = classes.filter((c) => flag(types.get(text(c.values.classType) ?? "")?.askFirst));
+  const [needs, asks] = await Promise.all([
+    needsLines(ctx, CLASS_TYPE, types, whose),
+    askedFor.length ? whose().then((id) => asksOf(ctx, askedFor, id)) : new Map<string, AskOf>(),
+  ]);
   const now = Date.now();
   // A class that is off is not booked, so nobody is told when it opens.
   const entries = await entriesOf(
@@ -391,6 +428,9 @@ async function describeClasses(
       classType: text(v.classType),
       stream: streams.get(text(v.classType) ?? "") ?? null,
       ages: agesOf(types.get(text(v.classType) ?? "")),
+      needs: needs.get(text(v.classType) ?? "") ?? null,
+      askFirst: flag(types.get(text(v.classType) ?? "")?.askFirst),
+      asked: asks.get(klass.id) ?? null,
       startsAt: text(v.startsAt),
       endsAt: text(v.endsAt),
       timeZone: text(v.timezone),
@@ -452,12 +492,18 @@ const refusalReason = z
     "most_in_day",
     "most_at_once",
     ...AGE_RULES,
+    "needs",
+    "ask_first",
+    "said_no",
     "on_hold",
     "limited",
     "gear",
   ])
   .describe(
-    "gear: it needs something they have not said how they have (see whatToBring), or a way that " +
+    "needs: they need a level or a skill first (see needs: what, and where they get it). " +
+      "ask_first: nobody books it themselves; ask for a place with askPlace. " +
+      "said_no: they asked for a place in this class and staff said no. " +
+      "gear: it needs something they have not said how they have (see whatToBring), or a way that " +
       "is no longer offered: ask again with gear. " +
       "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). " +
       "overlap: they are in another class at the same time. in_row: straight before or after " +
@@ -478,12 +524,12 @@ const refusalReason = z
       "email (see people). possible_duplicates: people on file may be this person (see people; " +
       "book one of them, or ask again with confirmNew). " +
       "staff_only: this class is booked by the business. no_use: nothing the " +
-      "customer holds can pay for it (see detail). already_booked: they already have a place. " +
+      "customer holds can pay for it (see detail, and offers: what on sale covers it). already_booked: they already have a place. " +
       "full: no places left. too_late: the class has started, so it cannot be cancelled. " +
       "not_found: no such class or booking of theirs. changed: it changed meanwhile; try again.",
   );
 
-const refused = z.object({
+export const refused = z.object({
   result: z.literal("refused"),
   reason: refusalReason,
   message: z.string(),
@@ -507,9 +553,11 @@ const refused = z.object({
     .optional()
     .describe("For person_exists and possible_duplicates: who is already on file"),
   offer: planOffer.optional(),
+  offers: z.array(covering).optional().describe("For no_use: the plans and passes that cover it"),
   ages: agesRefusal.optional(),
+  needs: needsRefusal.optional(),
 });
-type Refused = z.infer<typeof refused>;
+export type Refused = z.infer<typeof refused>;
 
 /** What a host refusal says of itself (its rule, reason…); nothing for any other error. */
 export function detailsOf(error: unknown): Record<string, unknown> {
@@ -535,7 +583,7 @@ export function personRuleOf(error: OpsCallError) {
 }
 
 /** A refusal answered with no booking times (a refusal the host gave times for is refusalOf's). */
-const refuse = <R extends string>(reason: R, message: string) => ({
+export const refuse = <R extends string>(reason: R, message: string) => ({
   result: "refused" as const,
   reason,
   message,
@@ -559,7 +607,7 @@ const heldRefusal = (ctx: Ctx, held: HeldNow): Refused => ({
  * the plan they have used up, else what refusalOf says of any refusal. `forPersonId` is who the
  * booking is for when it is not the caller's own; staff are always told of somebody else.
  */
-async function bookingRefusal(
+export async function bookingRefusal(
   ctx: Ctx,
   error: unknown,
   classId: string,
@@ -574,7 +622,7 @@ async function bookingRefusal(
       : details.rule === "allowance" && details.reason === "no_uses_left"
         ? await usedUp(ctx, classId, details, told)
         : limitRefusal(details, told);
-  if (!worded) return refusalOf(error, "book");
+  if (!worded) return (await whoRefusal(ctx, error, classId)) ?? refusalOf(error, "book");
   return {
     ...refuse(worded.reason, worded.message),
     detail: details.rule === "allowance" ? text(details.reason) : null,
@@ -584,8 +632,37 @@ async function bookingRefusal(
   };
 }
 
+/**
+ * A refusal about who a class is for (stage 157): what they need first, that its places are asked
+ * for, or which plans and passes it is in. Null for any other.
+ */
+async function whoRefusal(ctx: Ctx, error: unknown, classId: string): Promise<Refused | null> {
+  const needs = await needsRefused(ctx, error);
+  if (needs) return { ...refuse(needs.reason, needs.message), needs: needs.needs };
+  const details = detailsOf(error);
+  if (details.rule === "state_staff_only") {
+    const reads = readsOf(ctx);
+    const klass = await readClass(ctx, reads.get, classId);
+    const types = await byIds(ctx, reads.list, CLASS_TYPE, [text(klass?.classType)]);
+    return [...types.values()].some((type) => flag(type.askFirst))
+      ? refuse("ask_first", "Ask for a place in this one. The {term:business} says yes or no.")
+      : null;
+  }
+  if (details.rule === "allowance") {
+    const plans = await notCovered(ctx, classId, details);
+    return (
+      plans && {
+        ...refuse("no_use", plans.message),
+        detail: text(details.reason),
+        offers: plans.offers,
+      }
+    );
+  }
+  return null;
+}
+
 /** A host refusal as a member can be told it, or the error itself when it is not one. */
-function refusalOf(
+export function refusalOf(
   error: unknown,
   what: "book" | "cancel",
   expect?: "cancelled" | "late_cancelled",
@@ -598,6 +675,8 @@ function refusalOf(
   // what is due inline (the agreements entry in @composable-os/client reads it) and, for a
   // change, asks again and tries once more. Never dressed up as "changed".
   if (rule === "agreements_due" || rule === "agreements_changed") throw error;
+  // A parent or guardian signs first (ADR 2232): back as it is too, and their screen answers it.
+  if (rule === "guardian_signs") throw error;
   const person = personRuleOf(error);
   if (person) {
     return { result: "refused", detail: null, opensAt: null, closesAt: null, ...person };
@@ -705,7 +784,7 @@ function refusalOf(
 
 // --- The timetable (members and the public) --------------------------------------------------------
 
-const DAY = 86_400_000;
+export const DAY = 86_400_000;
 
 /** The parts of the day a member filters by, by the class's own clock. */
 const DAY_PARTS = ["morning", "midday", "evening"] as const;
@@ -993,7 +1072,7 @@ export const family = defineTool({
   },
 });
 
-const booked = z.object({
+export const booked = z.object({
   result: z.literal("booked"),
   bookingId: z.string(),
   classId: z.string(),
@@ -1003,7 +1082,7 @@ const booked = z.object({
     .describe("The membership or pass a use was spent from; null when paid at the desk"),
 });
 
-const waiting = z.object({
+export const waiting = z.object({
   result: z.literal("waiting"),
   bookingId: z.string(),
   classId: z.string(),
@@ -1013,7 +1092,7 @@ const waiting = z.object({
 });
 
 /** Where a waiting booking stands, as the host says (their own only, for a member). */
-async function positionOf(ctx: Ctx, bookingId: string) {
+export async function positionOf(ctx: Ctx, bookingId: string) {
   const at = await ctx.ops.call<{ position: number | null; waiting: number | null }>(
     "waitlist.position",
     { object: BOOKING, id: bookingId },
@@ -1029,7 +1108,7 @@ async function positionOf(ctx: Ctx, bookingId: string) {
  * (decision 7: they are passed over at promotion if they still cannot pay). A place that came
  * free between the two is booked (once).
  */
-async function bookOrWait(
+export async function bookOrWait(
   ctx: Ctx,
   operation: "my.create" | "record.create",
   values: Record<string, unknown>,
@@ -1131,7 +1210,7 @@ const waitingMessage = (position: number | null) =>
     : `The class is full: you are number ${position} on its waitlist. If a place frees in time, you are moved in and it is paid from your membership or pass then.`;
 
 /** What bookOrWait made, as book and bookFor answer it: booked, or waiting with where they stand. */
-async function answerOf(
+export async function answerOf(
   ctx: Ctx,
   classId: string,
   { made, waiting: queued }: { made: RecordShape; waiting: boolean },
@@ -1491,7 +1570,7 @@ export const cancel = defineTool({
  * start less its late-cancel time): null once a cancel would be late, or when it cannot be
  * cancelled at all.
  */
-async function cancelInTimeUntil(ctx: Ctx, bookingId: string): Promise<string | null> {
+export async function cancelInTimeUntil(ctx: Ctx, bookingId: string): Promise<string | null> {
   try {
     const resolved = await ctx.ops.call<{ state: string; until?: string | null }>("state.resolve", {
       object: BOOKING,
@@ -1502,6 +1581,22 @@ async function cancelInTimeUntil(ctx: Ctx, bookingId: string): Promise<string | 
   } catch (error) {
     if (error instanceof OpsCallError) return null;
     throw error;
+  }
+}
+
+/**
+ * Whether the business lets members change a booking at all (its setting), as the host answers for
+ * one of theirs. Until when is the cancel's own time: both are free until the same moment.
+ */
+async function mayChange(ctx: Ctx, bookingId: string | undefined): Promise<boolean> {
+  if (!bookingId) return false;
+  try {
+    await ctx.ops.call("state.resolve", { object: BOOKING, id: bookingId, request: "change" });
+    return true;
+  } catch (error) {
+    if (!(error instanceof OpsCallError)) throw error;
+    // Too late for this one says nothing of the others; turned off is every one of them.
+    return detailsOf(error).rule === "state_window_closed";
   }
 }
 
@@ -1590,7 +1685,8 @@ export const mine = defineTool({
     "waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the " +
     "membership or pass it spent from, and its class (name, start and end in its own time " +
     "zone, staff member, room, the stream it is in, whether it still runs), when it was booked and, while cancelling is in " +
-    "time, until when (cancelBy; later a cancel is late). With personId, a child's the business linked to " +
+    "time, until when (cancelBy; later a cancel is late), and until when it can be changed to " +
+    "another time (changeBy). With personId, a child's the business linked to " +
     "them instead (see family). Only their own and their children's bookings exist here. " +
     "Read-only.",
   input: z.object({
@@ -1627,6 +1723,13 @@ export const mine = defineTool({
           .describe(
             "While booked: until when a cancel is in time and gives the class back (ISO 8601), as " +
               "the host says; null once a cancel would be late, or when not booked",
+          ),
+        changeBy: z
+          .string()
+          .nullable()
+          .describe(
+            "While booked: until when they may change it to another time for free (ISO 8601; see " +
+              "changeOptions); null once it is too late, or where the business has it turned off",
           ),
         dropInOrderId: z
           .string()
@@ -1671,7 +1774,7 @@ export const mine = defineTool({
     const bookedIds = items.filter((b) => b.values.state === "booked").map((b) => b.id);
     // The stream each class is in, as the timetable shows it (ADR 1350).
     const streams = await streamsOf(ctx, "public.list", types);
-    const [staffMembers, rooms, waitingAt, inTimeUntil] = await Promise.all([
+    const [staffMembers, rooms, waitingAt, inTimeUntil, changes] = await Promise.all([
       byIds(
         ctx,
         "public.list",
@@ -1687,6 +1790,7 @@ export const mine = defineTool({
       Promise.all(waitingIds.map((id) => positionOf(ctx, id))),
       // Until when a cancel is in time: the host's answer for each booked one (its windows).
       Promise.all(bookedIds.map((id) => cancelInTimeUntil(ctx, id))),
+      mayChange(ctx, bookedIds[0]),
     ]);
     const cancelBy = new Map(bookedIds.map((id, i) => [id, inTimeUntil[i] ?? null]));
     // When each online class's link opens, for the bookings that are given it.
@@ -1717,6 +1821,7 @@ export const mine = defineTool({
           holderId: text(booking.values.holder),
           bookedAt: text(booking.createdAt),
           cancelBy: cancelBy.get(booking.id) ?? null,
+          changeBy: changes ? (cancelBy.get(booking.id) ?? null) : null,
           dropInOrderId: text(booking.values.dropInOrder),
           classId,
           title: text(klass.title),
@@ -1840,7 +1945,7 @@ export const bookFor = defineTool({
     "still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, " +
     "a person on file is put on a full class's waitlist instead of being refused (it spends " +
     "nothing until the host moves them in). Someone outside the class's ages, or with no date of " +
-    "birth where it has ages, is refused; `anyway` books them all the same, for a person on the " +
+    "birth where it has ages, or without the level or skill it needs, is refused; `anyway` books them all the same, for a person on the " +
     "staff only, kept on the booking. Audited.",
   input: z.object({
     classId: z.string().min(1).max(64),
@@ -2086,6 +2191,8 @@ const staffClass = z.object({
   state: z.string().nullable(),
   ages: z.string().nullable().describe('Who it is for: "Ages 6 to 12"; null for everyone'),
   staffOnly: z.boolean().describe("Its class type is booked by staff only"),
+  needsFirst: z.boolean().describe("Its class type needs a level or a skill first"),
+  askFirst: z.boolean().describe("Its class type's places are asked for, and staff say yes or no"),
   weekly: z.boolean().describe("Made by a weekly class: it can be moved for every week"),
   standsInFor: z
     .string()
@@ -2149,6 +2256,8 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
       available: num(v.available),
       state: text(v.state),
       staffOnly: flag(type?.staffOnly),
+      needsFirst: needsIn(type?.needs) !== null,
+      askFirst: flag(type?.askFirst),
       ages: agesOf(type),
       weekly: Boolean(text(v.series)),
       standsInFor:
@@ -3382,6 +3491,20 @@ async function onHoldOf(ctx: Ctx, names: Map<string, string | null>) {
   }
 }
 
+const needsFirst = z
+  .string()
+  .nullable()
+  .describe('What its class type needs first: "Needs Reformer Intro"; null for nothing');
+const missing = z
+  .boolean()
+  .describe("They do not have what the class needs now: it ran out, or staff booked them");
+
+/** What a class needs, and who on its list is without it (stage 157). */
+const missingOf = (ctx: Ctx, klass: z.infer<typeof staffClass>, names: Map<string, unknown>) =>
+  klass.classType && klass.needsFirst
+    ? withoutNeeds(ctx, klass.classType.id, [...names.keys()])
+    : Promise.resolve({ words: null, without: new Set<string>() });
+
 export const classList = defineTool({
   description:
     "A class's list for staff: the class (as on the day view) and every booking of " +
@@ -3393,11 +3516,13 @@ export const classList = defineTool({
   input: z.object({ classId: z.string().min(1).max(64) }),
   output: z.object({
     class: staffClass,
+    needs: needsFirst,
     bookings: z.array(
       z.object({
         id: z.string(),
         person: named,
         state: z.string().nullable(),
+        missing,
         paidAtDesk: z.boolean(),
         holderId: z.string().nullable(),
         bookedBy: z.string().nullable(),
@@ -3432,21 +3557,24 @@ export const classList = defineTool({
     const { klass, bookings, names } = await listOf(ctx, input.classId);
     ctx.live.watch(BOOKING, "class", klass.id);
     const booked = bookings.filter((b) => text(b.values.state) === "booked").map((b) => b.id);
-    const [notes, held, inTimeUntil] = await Promise.all([
+    const [notes, held, { words: needs, without }, inTimeUntil] = await Promise.all([
       healthNotesOf(ctx, klass.id, names),
       onHoldOf(ctx, names),
+      missingOf(ctx, klass, names),
       // Until when a cancel is in time: the host's answer for each booked one, as mine gives it.
       Promise.all(booked.map((id) => cancelInTimeUntil(ctx, id))),
     ]);
     const cancelBy = new Map(booked.map((id, i) => [id, inTimeUntil[i] ?? null]));
     return {
       class: klass,
+      needs,
       bookings: bookings.map((booking) => {
         const personId = text(booking.values.person);
         return {
           id: booking.id,
           person: personId ? { id: personId, name: names.get(personId) ?? null } : null,
           state: text(booking.values.state),
+          missing: personId !== null && without.has(personId),
           healthNote: notes && personId ? notes.has(personId) : null,
           onHold: held && personId ? held.has(personId) : null,
           paidAtDesk: flag(booking.values.paidOtherwise),
@@ -3698,6 +3826,27 @@ export const markAll = defineTool({
   },
 });
 
+/** People's names, by id: null for one who is gone. */
+export async function namesOf(
+  ctx: Ctx,
+  people: (string | null)[],
+): Promise<Map<string, string | null>> {
+  const names = new Map<string, string | null>();
+  for (const id of new Set(people)) {
+    if (!id) continue;
+    try {
+      const person = await ctx.ops.call<{ displayName?: string | null } | null>("person.get", {
+        id,
+      });
+      names.set(id, person?.displayName ?? null);
+    } catch (error) {
+      if (!(error instanceof OpsCallError) || error.code !== "not_found") throw error;
+      names.set(id, null);
+    }
+  }
+  return names;
+}
+
 /** A class as staff see it, its bookings in the order they were made, and their people's names. */
 async function listOf(ctx: Ctx, classId: string) {
   const record = await ctx.ops.call<RecordShape>("record.get", { object: CLASS, id: classId });
@@ -3708,18 +3857,10 @@ async function listOf(ctx: Ctx, classId: string) {
     sort: { field: "createdAt", direction: "asc" },
     limit: 200,
   });
-  const names = new Map<string, string | null>();
-  for (const id of new Set(page.items.map((b) => text(b.values.person)).filter(Boolean))) {
-    try {
-      const person = await ctx.ops.call<{ displayName?: string | null } | null>("person.get", {
-        id,
-      });
-      names.set(id as string, person?.displayName ?? null);
-    } catch (error) {
-      if (!(error instanceof OpsCallError) || error.code !== "not_found") throw error;
-      names.set(id as string, null);
-    }
-  }
+  const names = await namesOf(
+    ctx,
+    page.items.map((b) => text(b.values.person)),
+  );
   return { klass: klass as z.infer<typeof staffClass>, bookings: page.items, names };
 }
 
@@ -3750,6 +3891,7 @@ export const roster = defineTool({
   input: z.object({ classId: z.string().min(1).max(64) }),
   output: z.object({
     class: staffClass,
+    needs: needsFirst,
     bookings: z.array(
       z.object({
         id: z.string(),
@@ -3762,6 +3904,7 @@ export const roster = defineTool({
         online: z.boolean().describe("They join online, and take no place in the room"),
         onHold,
         gear: listedGearOnly,
+        missing,
       }),
     ),
     gearLine: gearLine,
@@ -3773,12 +3916,14 @@ export const roster = defineTool({
   async handler(input, ctx) {
     const { klass, bookings, names } = await listOf(ctx, input.classId);
     ctx.live.watch(BOOKING, "class", klass.id);
-    const [notes, held] = await Promise.all([
+    const [notes, held, { words: needs, without }] = await Promise.all([
       healthNotesOf(ctx, klass.id, names),
       onHoldOf(ctx, names),
+      missingOf(ctx, klass, names),
     ]);
     return {
       class: klass,
+      needs,
       bookings: bookings.map((booking) => {
         const personId = text(booking.values.person);
         return {
@@ -3792,6 +3937,7 @@ export const roster = defineTool({
           online: flag(booking.values.online),
           onHold: held && personId ? held.has(personId) : null,
           gear: gearOnlyOn(booking.values),
+          missing: personId !== null && without.has(personId),
         };
       }),
       gearLine: gearLineOf(bookings),
@@ -4048,11 +4194,12 @@ const appointmentRefusal = z
     "same_time",
     "changed",
     ...AGE_RULES,
+    "needs",
     "on_hold",
     "limited",
   ])
   .describe(
-    "ages: the service is for other ages (see ages). birth_date_needed: the service has ages and " +
+    "needs: they need a level or a skill first (see needs). ages: the service is for other ages (see ages). birth_date_needed: the service has ages and " +
       "no date of birth is held (see ages): add it to the person. " +
       "on_hold: the client's bookings are on hold. limited: it is outside what this one client can " +
       "book. " +
@@ -4085,6 +4232,7 @@ export const appointmentRefused = z.object({
         "null when the caller may not",
     ),
   ages: agesRefusal.optional(),
+  needs: needsRefusal.optional(),
 });
 export type AppointmentRefused = z.infer<typeof appointmentRefused>;
 
@@ -4105,10 +4253,14 @@ export function appointmentRefusalOf(
   const rule = typeof details.rule === "string" ? details.rule : "";
   // What must be agreed first goes back as it is (stage 44, ADR 0644), as for a class.
   if (rule === "agreements_due" || rule === "agreements_changed") throw error;
+  // A parent or guardian signs first (ADR 2232): back as it is too, and their screen answers it.
+  if (rule === "guardian_signs") throw error;
   const person = personRuleOf(error);
   if (person) return { result: "refused", detail: null, state: null, ...person };
   const aged = agesRefusalOf(error);
   if (aged) return { ...noAppointment(aged.reason, aged.message), ages: aged.ages };
+  const needs = needsRefusalOf(error);
+  if (needs) return { ...noAppointment(needs.reason, needs.message), needs: needs.needs };
   if (error.code === "not_found")
     return noAppointment("not_found", "No such appointment, service or {term:staffmember}.");
   if (rule === "double_booked") return noAppointment("double_booked", error.message);

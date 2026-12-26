@@ -83,6 +83,18 @@ if (!first) throw new Error("the previews' class needs something");
 /** The class when they have never said how they have the socks. */
 const neverSaid = { ...reformerNeeds, gear: [{ ...first, start: null, last: false }] };
 
+const everyMonday = {
+  weekday: 1,
+  minute: 960,
+  may: true,
+  repeatId: null,
+  held: 0,
+  dates: ["2026-03-02", "2026-03-09"].map((day, i) => ({
+    classId: `cls_m${i}`,
+    startsAt: `${day}T16:00:00.000Z`,
+  })),
+};
+
 describe("a class that needs something, on the phone", () => {
   async function open(answers: Answers<BookingsOperations> = {}) {
     const sent: unknown[] = [];
@@ -130,6 +142,61 @@ describe("a class that needs something, on the phone", () => {
     saysNo("Choose an option");
     await press("Book class · $15.00");
     expect(sent).toMatchObject([{ gear: [{ item: "gear_socks", way: "buy" }] }]);
+  });
+
+  it("booked every week, asks once and sends the answer for every week", async () => {
+    const set: unknown[] = [];
+    const sent = await open({
+      "x.bookings.whatToBring": neverSaid,
+      "x.bookings.repeatFor": everyMonday,
+      "x.bookings.repeatSet": (input) => {
+        set.push(input);
+        return { result: "set", repeatId: "r_1", weekday: 1, minute: 960, dates: [] };
+      },
+    });
+    await press("Every Monday");
+    await press("Book every Monday");
+    expect([sent, set]).toEqual([[], []]);
+    says("Choose an option for grip socks first.");
+    await press("Borrow$3.00");
+    says("What you borrow is $3.00 each time, to pay at the desk.");
+    await press("Book every Monday · $3.00");
+    const gear = [{ item: "gear_socks", way: "borrow" }];
+    expect([sent, set]).toMatchObject([[{ gear }], [{ gear }]]);
+  });
+
+  it("says it once for several dates too", async () => {
+    const booked: unknown[] = [];
+    await open({
+      "x.bookings.whatToBring": neverSaid,
+      "x.bookings.repeatFor": everyMonday,
+      "x.bookings.bookDates": (input) => {
+        booked.push(input);
+        return { dates: [] };
+      },
+    });
+    await press("Book the next dates");
+    says("Choose an option for grip socks first.");
+    await press("Borrow$3.00");
+    await press("Book the next dates");
+    says("What you borrow is $3.00 each time, to pay at the desk.");
+    await press("Book 2 dates");
+    expect(booked).toMatchObject([{ gear: [{ item: "gear_socks", way: "borrow" }] }]);
+  });
+
+  it("asks for no gear while they do not have what the class needs first", async () => {
+    const needs = {
+      words: "Needs Tumbling 1",
+      met: false,
+      message: "Kids Gymnastics needs Tumbling 1 first.",
+      from: [],
+    };
+    await open({
+      "x.bookings.timetable": timetableOf(busyDay.map((one) => ({ ...one, needs }))),
+    });
+    says("Kids Gymnastics needs Tumbling 1 first.");
+    saysNo("Got grip socks?");
+    says("Good to know");
   });
 
   it("shows nothing for a class that needs nothing, and sends nothing", async () => {

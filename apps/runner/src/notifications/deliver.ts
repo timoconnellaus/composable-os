@@ -11,6 +11,7 @@ import {
   type DigestComposer,
   deliverRouteMatches,
   type IntegrationCaller,
+  type IntegrationRuntime,
   loadDeliverySettings,
   loadRoutes,
   type ModelRunner,
@@ -86,6 +87,7 @@ export async function runNotificationCron(
   at: Date = new Date(),
   options: {
     callIntegration?: CallIntegration;
+    integrations?: IntegrationRuntime;
     composeDigest?: DigestComposer;
     models?: ModelRunner | null;
   } = {},
@@ -95,6 +97,7 @@ export async function runNotificationCron(
     now: at,
     appOrigin: appOrigin(env),
     callIntegration: options.callIntegration ?? systemCallIntegration(env),
+    integrations: options.integrations ?? integrationRuntime(env as Env),
     models: options.models !== undefined ? options.models : runnerModels(env),
     ...(options.composeDigest ? { composeDigest: options.composeDigest } : {}),
   });

@@ -2,13 +2,18 @@
 // membership, and to staff in the plan editor's preview, which must say what members see. Words
 // only: what a price comes to for a person, today and after, is the host's (`subscription.quote`).
 import {
-  currencyDigits,
   eachWords,
   everyWords,
   formatDay,
   formatMinor,
   formatRate,
+  inSentence,
+  type OfferAnswer,
+  offerPriceWords,
   type PaidEvery,
+  rateWords,
+  showsWho,
+  type WhoAnswer,
   weeksWorth,
 } from "@composable-os/client";
 import { t } from "../messages/en.ts";
@@ -37,13 +42,7 @@ type Currency = string | null | undefined;
 export const everyOf = (price: Pick<PriceLike, "unit" | "count">): PaidEvery | null =>
   price.unit === "once" ? null : { interval: price.unit, count: price.count };
 
-const major = (minor: number, currency: Currency) => minor / 10 ** currencyDigits(currency);
-
-/** "$64 every 2 weeks", from an amount in the minor unit. */
-export const rateWords = (minor: number, currency: Currency, every: PaidEvery | null) =>
-  every
-    ? `${formatRate(major(minor, currency), currency)} ${everyWords(every)}`
-    : formatMinor(minor, currency);
+export { rateWords };
 
 /** Whether members see this price as a week's worth, as the plan says. */
 export function showsWeekly(price: PriceLike, as: ShowAs): boolean {
@@ -130,6 +129,63 @@ export function leadPriceWords(lead: ReturnType<typeof leadPrice>): string {
   return lead.from ? t("gym.memberships.plans.fromPrice", { price }) : price;
 }
 
+// --- Who a price is for, and the offer on it (stage 170) ----------------------------------------------
+
+interface OnSale {
+  who: WhoAnswer;
+  offer: OfferAnswer | null;
+}
+
+/**
+ * The plans someone is shown: without the ones, and the prices, that are for other people. What they
+ * could open (with their card, their postcode, by signing in) stays, and says so.
+ */
+export function plansShown<P extends PriceLike & OnSale, T extends { who: WhoAnswer; prices: P[] }>(
+  plans: readonly T[],
+): T[] {
+  return plans.flatMap((plan) => {
+    if (!showsWho(plan.who)) return [];
+    const prices = plan.prices.filter((price) => showsWho(price.who));
+    // A plan with no price at all says to ask; one whose every price is for others is not theirs.
+    return plan.prices.length && !prices.length ? [] : [{ ...plan, prices }];
+  });
+}
+
+/** What opens a price of a plan: the plan's own need first, then the price's. Null: nothing does. */
+export const needOf = (plan: { who: WhoAnswer }, price: { who: WhoAnswer } | null) =>
+  plan.who.needs ? plan.who : price?.who.needs ? price.who : null;
+
+/** A price with its offer: the usual one, the offer's and what follows it. Null: no offer on it. */
+export function offered(price: PriceLike & { offer: OfferAnswer | null }, currency: Currency) {
+  const { offer } = price;
+  if (!offer) return null;
+  const every = everyOf(price);
+  return {
+    title: offer.title,
+    gift: offer.gift,
+    // Something free with it, at the usual price.
+    cheaper: offer.amount < offer.usual,
+    usual: rateWords(offer.usual, currency, every),
+    now: offerPriceWords(offer, every, currency),
+  };
+}
+
+/** The offer a list of plans says beside a plan: the first of its prices that has one. */
+export const planOffer = (
+  prices: readonly (PriceLike & { offer: OfferAnswer | null })[],
+  currency: Currency,
+) => {
+  const first = prices.find((price) => price.offer !== null);
+  const words = first ? offered(first, currency) : null;
+  return words
+    ? {
+        ...words,
+        // Crossed out only when the offer is on everything the lead price stands for.
+        crossed: words.cheaper && prices.every((price) => price.offer !== null),
+      }
+    : null;
+};
+
 // --- Before joining: what the host says it comes to -------------------------------------------------
 
 interface Payments {
@@ -140,8 +196,40 @@ interface Payments {
 }
 interface Quoted {
   currency: string;
+  /** Joining fees with it. */
   today: number;
+  fees: readonly { name: string; amount: number }[];
   payments: readonly Payments[];
+}
+
+/** What of today's payment is the plan itself, without the joining fees. */
+const planToday = (quote: Quoted) =>
+  quote.today - quote.fees.reduce((sum, fee) => sum + fee.amount, 0);
+
+/** What is paid today: "$64.00 today", or "$99.00 joining fee + $64.00 today" (stage 160). */
+export function todayWords(quote: Quoted): string {
+  const money = (minor: number) => formatMinor(minor, quote.currency);
+  const plan = planToday(quote);
+  const parts = [
+    ...quote.fees.map((fee) => `${money(fee.amount)} ${inSentence(fee.name)}`),
+    ...(plan > 0 || !quote.fees.length ? [money(plan)] : []),
+  ];
+  return t("gym.memberships.plans.today", { amount: parts.join(" + ") });
+}
+
+/** The joining fees and what they make today's payment come to, a row each. Empty with no fee. */
+export function feeRows(quote: Quoted): { label: string; value: string }[] {
+  if (!quote.fees.length) return [];
+  return [
+    ...quote.fees.map((fee) => ({
+      label: fee.name,
+      value: formatMinor(fee.amount, quote.currency),
+    })),
+    {
+      label: t("gym.memberships.plans.totalToday"),
+      value: formatMinor(quote.today, quote.currency),
+    },
+  ];
 }
 
 /**
@@ -151,7 +239,7 @@ interface Quoted {
 export function thenWords(quote: Quoted): string | null {
   const [first, second] = quote.payments;
   if (!first) return null;
-  const today = quote.today > 0 || first.amount === 0;
+  const today = planToday(quote) > 0 || first.amount === 0;
   const goesOn = first.every && (first.times === null || first.times > 1);
   if (today && goesOn) {
     return t("gym.memberships.plans.then", {

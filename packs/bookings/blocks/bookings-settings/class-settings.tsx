@@ -24,6 +24,7 @@ import { PlusIcon } from "lucide-react";
 import { type ComponentType, type ReactNode, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card } from "../ui-card/card.tsx";
+import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -68,7 +69,7 @@ export interface SectionProps {
   plans: PlanWindow[];
   savePlan: (
     plan: PlanWindow,
-    values: Partial<Pick<PlanWindow, "opensDays" | "closesMinutes">>,
+    values: Partial<Pick<PlanWindow, "opensDays" | "closesMinutes" | "repeatsClasses">>,
   ) => void;
   currency: string | null;
 }
@@ -212,6 +213,7 @@ function Booking({ values, save, plans, savePlan }: SectionProps) {
         />
       )}
       <Limits values={values} save={save} />
+      <Repeats values={values} save={save} plans={plans} savePlan={savePlan} />
       <div className="flex flex-wrap gap-x-5">
         <AddRule
           label={t("gym.classSettings.plan.add")}
@@ -342,6 +344,100 @@ function Limits({ values, save }: Pick<SectionProps, "values" | "save">) {
           {t("gym.classSettings.limit.waitlists")}
         </p>
       )}
+    </>
+  );
+}
+
+/** Who can have a class every week, in the order the sentence offers them. */
+const REPEATS = ["nobody", "plans", "everyone"] as const;
+
+/** The same class every week, and changing to another time (stage 166). */
+function Repeats({
+  values,
+  save,
+  plans,
+  savePlan,
+}: Pick<SectionProps, "values" | "save" | "plans" | "savePlan">) {
+  const id = useId();
+  const allowed = REPEATS.indexOf(values.repeatAllowed as (typeof REPEATS)[number]);
+  const places = numberOf(values.repeatPlaces);
+  const all = t("gym.classSettings.repeat.all");
+  return (
+    <>
+      <SettingLine>
+        <span>{t("gym.classSettings.repeat.can")}</span>
+        <RulePick
+          label={t("gym.classSettings.repeat.label")}
+          value={allowed < 0 ? 2 : allowed}
+          choices={[
+            { value: "2", label: t("gym.classSettings.repeat.everyone") },
+            { value: "1", label: t("gym.classSettings.repeat.plans") },
+            { value: "0", label: t("gym.classSettings.repeat.nobody") },
+          ]}
+          onPick={(value) => save({ repeatAllowed: REPEATS[value ?? 2] ?? "everyone" })}
+        />
+      </SettingLine>
+      {allowed === 1 &&
+        (plans.length ? (
+          <fieldset
+            aria-label={t("gym.classSettings.repeat.which")}
+            className="flex flex-wrap gap-x-5 gap-y-1 pb-1"
+          >
+            {plans.map((plan) => (
+              <Field
+                key={plan.id}
+                orientation="horizontal"
+                className="min-h-9 w-auto max-md:min-h-11"
+              >
+                <Checkbox
+                  id={`${id}-${plan.id}`}
+                  checked={plan.repeatsClasses}
+                  onCheckedChange={(on) => savePlan(plan, { repeatsClasses: on === true })}
+                />
+                <FieldLabel htmlFor={`${id}-${plan.id}`} className="font-normal">
+                  {plan.title}
+                </FieldLabel>
+              </Field>
+            ))}
+          </fieldset>
+        ) : (
+          <p className="text-[13px] leading-4.5 text-muted-foreground">
+            {t("gym.classSettings.repeat.noPlans")}
+          </p>
+        ))}
+      {allowed !== 0 && (
+        <SettingLine>
+          <span>{t("gym.classSettings.repeat.take")}</span>
+          <RulePick
+            label={t("gym.classSettings.repeat.places")}
+            value={places}
+            choices={choicesOf([5, 10, 15, 20], places, (n) =>
+              t("gym.classSettings.repeat.count", { count: n }),
+            )}
+            none={all}
+            other={{
+              title: t("gym.classSettings.repeat.places"),
+              unit: "places",
+              min: 1,
+              max: 1000,
+            }}
+            onPick={(value) => save({ repeatPlaces: value })}
+          />
+          <span>{t("gym.classSettings.repeat.before")}</span>
+        </SettingLine>
+      )}
+      <SettingLine>
+        <span>{t("gym.classSettings.change.can")}</span>
+        <RulePick
+          label={t("gym.classSettings.change.label")}
+          value={values.changeAllowed === false ? 0 : 1}
+          choices={[
+            { value: "1", label: t("gym.classSettings.change.on") },
+            { value: "0", label: t("gym.classSettings.change.off") },
+          ]}
+          onPick={(value) => save({ changeAllowed: value !== 0 })}
+        />
+      </SettingLine>
     </>
   );
 }

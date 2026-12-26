@@ -373,6 +373,7 @@ export class ClientDirectory<E extends HostBindings = HostBindings> {
         ? { addresses: snapshot.addresses.get(record.id) as ClientAddresses }
         : {}),
       senderDomains: snapshot.senderDomains.get(record.id) ?? [],
+      productDomains: snapshot.productDomains.map((d) => d.domain),
       database,
       copy,
     }) as E;

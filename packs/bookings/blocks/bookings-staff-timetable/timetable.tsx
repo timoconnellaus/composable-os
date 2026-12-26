@@ -30,6 +30,7 @@ import {
 import type { BookingsHooks, RulePassed } from "@composable-os/pack-bookings/client";
 import {
   classTime,
+  missingLabel,
   ordinal,
   streamHex,
   takenLabel,
@@ -316,6 +317,7 @@ export function sheetProps(
     // When they booked is not on the host's list yet (stage 96 step 7's Status).
     fact2: "",
     onHold: b.onHold === true,
+    missing: missingLabel(list.needs, b),
     divider: i > 0,
     ...(BOOKED.has(b.state ?? "") && press(b) ? { workRowPress: press(b) } : {}),
   });

@@ -12,7 +12,7 @@
 // Each file is parsed with TypeScript. SQL forms are looked for in string and template literals only
 // (so a comment or a word in code is not one); two forms are looked for in the code:
 // - `JSON.parse(x.col)` where `col` is a `jsonb` column (packages/db/postgres/types.tsv): read it
-//   with `jsonColumn` (packages/db/postgres/README.md, "Core during the overlap");
+//   with `jsonColumn` (packages/db/postgres/README.md, "How core reads and writes a column");
 // - `x.col === 1` (or `0`, `!==`, `==`, `!=`) where `col` is a `boolean` column in every table
 //   that has it: read it with `flag`.
 // and in SQL, `col = 0` or `col = 1` (`<>`, `!=`) on such a column.

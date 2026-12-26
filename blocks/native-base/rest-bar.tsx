@@ -89,7 +89,8 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 1,
     textTransform: "uppercase",
-    color: theme.color.muted,
+    // On the filled part muted words are too faint to read.
+    color: theme.color.text,
   },
   clock: {
     fontFamily: theme.font.family,

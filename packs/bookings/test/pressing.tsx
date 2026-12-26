@@ -4,8 +4,22 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, vi } from "vitest";
+import { inputs } from "../../../blocks/test/react-native-shim.tsx";
 
-const PRESSED = "rn-pressable, button, [role=switch], [role=radio], label";
+const PRESSED = "rn-pressable, button, [role=switch], [role=radio], [role=option], label";
+
+/** The host's refusal until a parent or guardian signs for this child, as the typed client throws it. */
+export const signsFirst = (name: string) =>
+  Object.assign(new Error(`A parent or guardian signs for ${name} first.`), {
+    code: "invalid_input",
+    details: {
+      rule: "guardian_signs",
+      personId: `per_${name.toLowerCase()}`,
+      self: false,
+      name,
+      state: "needed",
+    },
+  });
 
 /** One page for each test, at the made-up gym's own time. */
 export function page(now: Date) {
@@ -19,6 +33,7 @@ export function page(now: Date) {
   });
   afterEach(() => {
     act(() => root.unmount());
+    inputs.clear();
     el.remove();
     vi.useRealTimers();
   });
@@ -53,6 +68,12 @@ export function page(now: Date) {
       await settle();
     },
     async type(label: string, value: string) {
+      // The phone's box, named with its need as a screen reader says it.
+      const native = inputs.get(`${label}, required`);
+      if (native) {
+        await act(async () => native(value));
+        return settle();
+      }
       const labelled = [...document.querySelectorAll("label")].find((l) =>
         l.textContent?.includes(label),
       );

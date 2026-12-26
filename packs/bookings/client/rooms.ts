@@ -14,6 +14,8 @@ import {
   momentAt,
   purchaseErrorWords,
   type RefusedDocument,
+  type SigningRefusal,
+  signingRefusal,
   todayIn,
   viewerTimeZone,
   withAgreements,
@@ -236,7 +238,8 @@ export function dayItemLine(item: RoomDayItem, currency: string | null): string 
     .join(" · ");
 }
 
-const noAnswer = (error: unknown): string => purchaseErrorWords(error) ?? t("gym.oneToOne.offline");
+const noAnswer = (error: unknown): string =>
+  signingRefusal(error)?.message || (purchaseErrorWords(error) ?? t("gym.oneToOne.offline"));
 
 // --- Booking one ------------------------------------------------------------------------------------
 
@@ -275,7 +278,7 @@ function daysOf(data: RoomTimes | undefined, date: string | null) {
 export function useRoomBooking(
   { useState }: { useState: UseState },
   bookings: BookHooks,
-  room: Pick<BookableRoom, "id" | "lengths" | "most">,
+  room: Pick<BookableRoom, "id" | "lengths" | "most" | "needs">,
   onBooked: (made: RoomBooked, forName: string | null) => void,
 ) {
   const family = bookings.useFamily();
@@ -290,6 +293,7 @@ export function useRoomBooking(
   const [problem, setProblem] = useState<string | null>(null);
   const [due, setDue] = useState<RefusedDocument[] | null>(null);
   const [birth, setBirth] = useState<BirthDateAsked | null>(null);
+  const [sign, setSign] = useState<SigningRefusal | null>(null);
 
   const child = everyone.find((p) => p.personId === personId && !p.self) ?? null;
   const length = room.lengths.find((l) => l.id === lengthId) ?? room.lengths[0];
@@ -320,7 +324,7 @@ export function useRoomBooking(
     { useState },
     bookings,
     chosen ? { roomId: room.id, ...(child ? { forPersonId: child.personId } : {}) } : null,
-    { who: child?.name ?? null },
+    { who: child?.name ?? null, later: !child && room.needs?.met === false },
   );
 
   const change = (what: () => void) => {
@@ -347,11 +351,14 @@ export function useRoomBooking(
     } catch (error) {
       setDue(null);
       setBirth(null);
-      setProblem(noAnswer(error));
+      const signs = signingRefusal(error);
+      setSign(signs);
+      if (!signs) setProblem(noAnswer(error));
       return;
     }
-    // Whatever the answer, a date of birth given a moment ago is behind them.
+    // Whatever the answer, a date of birth or a signature given a moment ago is behind them.
     setBirth(null);
+    setSign(null);
     if (outcome.kind === "due") {
       setDue(outcome.documents);
       return;
@@ -398,6 +405,8 @@ export function useRoomBooking(
     due,
     /** Whose date of birth it needs first (stage 144): asked in place, then `confirm` again. */
     birth,
+    /** Who a parent or guardian signs for first (stage 163): in place, then `confirm` again. */
+    sign,
     booking: book.isPending,
     /** What they need to bring, and how they have it (stage 179). */
     bring,
@@ -432,6 +441,7 @@ export function useRoomBooking(
     notNow: () => {
       setDue(null);
       setBirth(null);
+      setSign(null);
     },
     back: () => change(() => setStep("pick")),
   };

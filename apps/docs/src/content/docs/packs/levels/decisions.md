@@ -14,5 +14,6 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2071](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2071-a-screen-on-another-packs-record.md) | A pack's screen may be on another pack's record |
 | [ADR 2072](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2072-what-a-guardian-reads-can-have-a-condition.md) | What a guardian reads of a child's can have a condition |
 | [ADR 2073](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2073-a-set-up-list-opens-its-own-screen.md) | A set-up list opens the screen made for it |
+| [ADR 2170](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2170-a-thing-says-what-it-needs-and-a-pack-says-what-can-be-needed.md) | A thing says what it needs, and a pack says what can be needed |
 
 The specification is stage 147's, [147-levels-and-skills.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/147-levels-and-skills.md).
