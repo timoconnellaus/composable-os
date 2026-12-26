@@ -504,8 +504,10 @@ export const roomObjects = {
       person: "person",
       of: ["room"],
       at: "startsAt",
+      until: "endsAt",
       ...GEAR_CHOICES,
       enter: ["pending", "booked"],
+      leave: ["cancelled", "cancelled_by_us", "moved", "expired"],
     },
     // On hold, or limited in what they can book, rooms included (stage 146, ADR 2060).
     personRules: {

@@ -15,10 +15,13 @@
 //   - a variant has `stock` (ADR 0680): on hand is kept by the host from a ledger nobody edits,
 //     held while an order is paid for, sold in the paid batch, never sold past what is there; a
 //     refund does not restock. Staff record opening stock and corrections with the host's
-//     `stock.opening` and `stock.adjust`; receipts, counts and write-offs (step 6) move it through
+//     `stock.count`, `stock.opening` and `stock.adjust`; receipts, counts and write-offs (step 6) move it through
 //     `stockMoves`. Falling to the reorder level tells the holders of `shop:stock` once (ADR 0681).
 //     A variant may instead be counted as a record another pack keeps at places (Stock's part), so a
 //     thing both sold and used has one number: the host's `stock.countAs` (ADR 1930);
+//     A new variant is not counted until somebody starts (ADR 2451), and somebody told "sold out" may
+//     ask to be told when it is back (`wanted`, ADR 2450);
+//   - things people bring back (belts, shoes, lockers) are lent, not sold: hire.ts (ADR 2453);
 //   - a delivery option is `sellable.delivery` (ADRs 0682, 0685): post (an address in its
 //     countries), collect, or take it now; the host prices it, free over an amount, and a paid post
 //     or collect line grants a shipment; take it now grants nothing;
@@ -31,8 +34,31 @@
 //   - prices, postage, the countries an option posts to and whether it is on are a person's to
 //     change: an AI's or an automation's write of them waits for a person (`personApproves`).
 // The tools in tools.ts compose the host's operations and hold no rule of their own.
-import { defineExtension } from "@composable-os/sdk";
+import {
+  defineExtension,
+  MEMBER_PRICE,
+  memberPlansField,
+  memberPriceField,
+} from "@composable-os/sdk";
+import { shopAutomations } from "./automations.ts";
 import { shopDashboards } from "./dashboards.ts";
+import { HIRE_SETUP, hireObjects, LEND } from "./hire.ts";
+import {
+  giveBack,
+  giveUp,
+  handOut,
+  hireChoices,
+  hires,
+  lendOne,
+  longer,
+  myHires,
+  putBackOut,
+  saveHire,
+  takeOne,
+  whatsOut,
+} from "./hire-tools.ts";
+import { shopRoutineMail } from "./routine-mail.ts";
+import { shelf, tellMe, wantedMine } from "./shelf-tools.ts";
 import {
   deliveryOptions,
   itemsOnSale,
@@ -80,8 +106,17 @@ export default defineExtension({
     // public.list and stock.get: a shop page's items, variants and delivery options, and what a
     // buyer is told of stock (stage 84 step 1), as the public reads them.
     read: ["person"],
-    operations: ["query.sql", "public.list", "stock.get"],
-    modules: ["ops"],
+    // lend.options: what is free to hire and what it costs this person. settings.timezone: a day
+    // in words. person.list: who has something out, by name.
+    operations: [
+      "query.sql",
+      "public.list",
+      "stock.get",
+      "lend.options",
+      "settings.timezone",
+      "person.list",
+    ],
+    modules: ["ops", "routine-mail", "email-send"],
   },
   // A supplier is an Organisation with the Shop's fields (no second address book). Purchase
   // orders to them are step 6's.
@@ -236,6 +271,7 @@ export default defineExtension({
           personApproves: true,
           description: "Including tax. An AI's change of it waits for a person.",
         },
+        ...memberPriceField(),
         costPrice: {
           type: "currency",
           label: "Cost price",
@@ -258,8 +294,9 @@ export default defineExtension({
         },
         reorderAt: {
           type: "number",
-          label: "Reorder level",
-          description: "At or below this many on hand, the stock is low and staff are told once.",
+          label: "Tell us at",
+          default: 3,
+          description: "With this many left, staff are told once. Only while it is counted.",
           min: 0,
           step: 1,
         },
@@ -300,11 +337,19 @@ export default defineExtension({
         maxPerOrder: "maxPerOrder",
         // Sold where its item is (decision 3): the host reads the item's mark on every order.
         goods: { soldIn: "item.whereSold" },
+        // What people on a plan pay (ADR 2430); 0 is free for them.
+        memberPrice: MEMBER_PRICE,
+        mayBeFree: "members",
         tax: GOODS_TAX,
         finance: { category: { key: "shop", label: "Shop" }, earned: "at_sale" },
       },
       // Outsiders are told "In stock" or "Sold out" (the default, `availability`), never a count.
-      stock: { reorderAt: "reorderAt", reorderQty: "reorderQty", notify: "shop:stock" },
+      stock: {
+        startsOff: true,
+        reorderAt: "reorderAt",
+        reorderQty: "reorderQty",
+        notify: "shop:stock",
+      },
       // Where agreement may be needed (stage 44, ADR 0641): nothing is attached by default.
       agreements: { point: "buy", label: "Buying from the shop", inlineStep: true },
       // An active variant of a published item (ADR 0689): what a shop page shows and a buyer may
@@ -507,6 +552,19 @@ export default defineExtension({
       timelineLinks: ["buyer"],
       indexes: [["state"], ["order"], ["buyer"]],
     },
+    ...hireObjects,
+  },
+  parts: {
+    planPrices: {
+      label: "Prices for some plans",
+      description: "The price for people on a plan can be for the plans chosen, not all of them.",
+      needs: ["memberships"],
+      permissions: { read: ["memberships.plan"] },
+      fields: {
+        variant: memberPlansField("memberships.plan"),
+        hire: memberPlansField("memberships.plan"),
+      },
+    },
   },
   views: {
     onlineShop: {
@@ -612,8 +670,11 @@ export default defineExtension({
   },
   // For a coach or desk account (ADR 0600): reading the stock levels, and handing over or
   // sending what was bought. The stockroom role's permission is its own and not granted one by one.
-  grantable: ["shop:read", "shop:fulfil"],
+  grantable: ["shop:read", "shop:fulfil", LEND, HIRE_SETUP],
   grantableLabels: {
+    [LEND]:
+      "Shop hire: lend gear and lockers, take them back, and see who has what and when it is due.",
+    [HIRE_SETUP]: "Shop hire: set up what can be hired, how many there are and what it costs.",
     "shop:read":
       "Shop stock: see every variant's stock, what is held by orders being paid and what is low.",
     "shop:fulfil":
@@ -630,5 +691,24 @@ export default defineExtension({
     // Open to customers and the public (stage 84 step 1, ADR 1042): what a shop page reads.
     itemsOnSale,
     deliveryOptions,
+    // Hire and lockers (stage 185).
+    hires,
+    saveHire,
+    whatsOut,
+    lendOne,
+    handOut,
+    giveBack,
+    putBackOut,
+    longer,
+    hireChoices,
+    myHires,
+    takeOne,
+    giveUp,
+    // The desk's shelf, and being told when something is back.
+    shelf,
+    tellMe,
+    wantedMine,
   },
+  routineMail: shopRoutineMail,
+  automations: shopAutomations,
 });

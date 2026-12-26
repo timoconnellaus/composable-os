@@ -68217,6 +68217,68 @@
       ]
     },
     {
+      "name": "lend.charge",
+      "description": "Charge somebody the amount set for a thing they borrowed or hired and did not bring back. It goes on their next payment, or on an order to pay when they have none coming. Once for each, however often it is asked. Give the amount shown: it is refused when it has changed since.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "The extension object whose records lend"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "What they have out"
+          },
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "In the currency's major unit, as set"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "amount"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "charged": {
+            "type": "number"
+          },
+          "orderId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "charged",
+          "orderId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "lend.renew",
       "description": "Platform use only (the minute cron, as the host): the next week or month of something kept until it is given up, once the one before has ended. It is charged on the person's next payment, once for each. With no payment coming any more it is due back instead.",
       "risk": "write",
@@ -122641,6 +122703,34 @@
               "additionalProperties": false
             }
           },
+          "here": {
+            "description": "Staff only: what stock.adjust takes to correct it (at the location asked for), and how many are there. Left out when nobody counts it, or it is not kept at that location",
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "place": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "onHand": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "place",
+              "onHand"
+            ],
+            "additionalProperties": false
+          },
           "recent": {
             "description": "Staff only: the last five movements, newest first; the rest is stock.movements",
             "type": "array",
@@ -145651,6 +145741,14 @@
                     "type": "string"
                   },
                   "description": "The plans it is free with"
+                },
+                "lendId": {
+                  "default": null,
+                  "description": "The shop's hire it is borrowed from, so none is offered once they are all out",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -145661,7 +145759,8 @@
                 "borrowPrice",
                 "start",
                 "buyId",
-                "freeWith"
+                "freeWith",
+                "lendId"
               ],
               "additionalProperties": false
             }
@@ -145769,6 +145868,33 @@
               }
             ]
           },
+          "hires": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the shop lends, which borrowed gear can be taken from"
+          },
           "plans": {
             "anyOf": [
               {
@@ -145824,6 +145950,7 @@
           "gear",
           "places",
           "products",
+          "hires",
           "plans",
           "numbers"
         ],
@@ -151096,6 +151223,14 @@
               "minLength": 1,
               "maxLength": 64
             }
+          },
+          "lendId": {
+            "default": null,
+            "description": "The shop's hire it is borrowed from, so none is offered once they are all out",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "gearId": {
             "type": "string",
@@ -160917,6 +161052,20 @@
                     ],
                     "additionalProperties": false
                   }
+                },
+                "gone": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "own",
+                      "borrow",
+                      "buy",
+                      "none"
+                    ],
+                    "description": "own (they have some), borrow, buy, or none (go without, only for nice to have)"
+                  },
+                  "description": "Ways usually offered that there are none left for: all lent, or sold out"
                 },
                 "said": {
                   "anyOf": [
@@ -212093,6 +212242,1086 @@
       "pack": "rostering"
     },
     {
+      "name": "x.shop.giveBack",
+      "description": "Something hired is back: it is free for the next person at once. For a locker, this ends it, and nothing more is charged from today. (Extension tool from Shop 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "loanId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The hire's id (whatsOut)"
+          }
+        },
+        "required": [
+          "loanId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "loan": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "description": "Which one: Locker 12"
+              },
+              "hireId": {
+                "type": "string"
+              },
+              "hire": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "gear",
+                  "locker"
+                ]
+              },
+              "size": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "personId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "person": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "booked",
+                  "out",
+                  "late",
+                  "back",
+                  "cancelled"
+                ]
+              },
+              "outAt": {
+                "type": "string"
+              },
+              "due": {
+                "description": "Null: kept until it is given up",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "each": {
+                "type": "string",
+                "enum": [
+                  "once",
+                  "week",
+                  "month"
+                ]
+              },
+              "paidTo": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "price": {
+                "type": "number"
+              },
+              "notBack": {
+                "description": "What may be charged when it isn't brought back",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "charged": {
+                "description": "What was charged for it already",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "shared": {
+                "type": "boolean"
+              },
+              "location": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "hireId",
+              "hire",
+              "kind",
+              "size",
+              "personId",
+              "person",
+              "state",
+              "outAt",
+              "due",
+              "each",
+              "paidTo",
+              "price",
+              "notBack",
+              "charged",
+              "shared",
+              "location"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "loan"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.shop.hireChoices",
+        "x.shop.hires",
+        "x.shop.shelf",
+        "x.shop.shipmentsToSend",
+        "x.shop.stockLevels",
+        "x.shop.whatsOut"
+      ],
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.handOut",
+      "description": "Hand out something kept for a booking. `unit` names the one they took, when it is not the one kept (another size). (Extension tool from Shop 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "loanId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The hire's id (whatsOut)"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "loanId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "loan": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "description": "Which one: Locker 12"
+              },
+              "hireId": {
+                "type": "string"
+              },
+              "hire": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "gear",
+                  "locker"
+                ]
+              },
+              "size": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "personId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "person": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "booked",
+                  "out",
+                  "late",
+                  "back",
+                  "cancelled"
+                ]
+              },
+              "outAt": {
+                "type": "string"
+              },
+              "due": {
+                "description": "Null: kept until it is given up",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "each": {
+                "type": "string",
+                "enum": [
+                  "once",
+                  "week",
+                  "month"
+                ]
+              },
+              "paidTo": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "price": {
+                "type": "number"
+              },
+              "notBack": {
+                "description": "What may be charged when it isn't brought back",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "charged": {
+                "description": "What was charged for it already",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "shared": {
+                "type": "boolean"
+              },
+              "location": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "hireId",
+              "hire",
+              "kind",
+              "size",
+              "personId",
+              "person",
+              "state",
+              "outAt",
+              "due",
+              "each",
+              "paidTo",
+              "price",
+              "notBack",
+              "charged",
+              "shared",
+              "location"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "loan"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.shop.hireChoices",
+        "x.shop.hires",
+        "x.shop.shelf",
+        "x.shop.shipmentsToSend",
+        "x.shop.stockLevels",
+        "x.shop.whatsOut"
+      ],
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.hireChoices",
+      "description": "What is free to lend now at the desk, for one person: each thing with how many are left, which ones, what each way of having it costs them and when it would be due back. Read-only. (Extension tool from Shop 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "hires": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "picture": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "media": {
+                          "type": "string"
+                        },
+                        "alt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "media",
+                        "alt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "gear",
+                    "locker"
+                  ]
+                },
+                "ways": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "each": {
+                        "type": "string",
+                        "enum": [
+                          "once",
+                          "week",
+                          "month"
+                        ]
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "full": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "each",
+                      "price",
+                      "full"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "left": {
+                  "type": "number"
+                },
+                "dueBack": {
+                  "type": "string"
+                },
+                "units": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "size": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "left": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "size",
+                      "left"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "description",
+                "picture",
+                "kind",
+                "ways",
+                "left",
+                "dueBack",
+                "units"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "hires",
+          "currency"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.hires",
+      "description": "What can be hired: gear and lockers people bring back, with how long each is for, what it costs, its numbers or how many there are, and how many are out now. Read-only. (Extension tool from Shop 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Only this one"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "hires": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "picture": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "media": {
+                          "type": "string"
+                        },
+                        "alt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "media",
+                        "alt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "gear",
+                    "locker"
+                  ]
+                },
+                "length": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "lengthUnit": {
+                  "type": "string",
+                  "enum": [
+                    "visit",
+                    "hours",
+                    "days",
+                    "weeks"
+                  ]
+                },
+                "price": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "weekPrice": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "monthPrice": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "memberPrice": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "memberPlans": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "notBack": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "open": {
+                  "type": "boolean",
+                  "description": "People take one themselves in the app"
+                },
+                "total": {
+                  "type": "number"
+                },
+                "out": {
+                  "type": "number"
+                },
+                "units": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "size": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "location": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "shared": {
+                        "type": "boolean",
+                        "description": "Several alike, with no numbers on them"
+                      },
+                      "most": {
+                        "type": "number",
+                        "description": "How many: 1 for a numbered one"
+                      },
+                      "out": {
+                        "type": "number",
+                        "description": "How many are out now"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "size",
+                      "location",
+                      "shared",
+                      "most",
+                      "out"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "description",
+                "picture",
+                "kind",
+                "length",
+                "lengthUnit",
+                "price",
+                "weekPrice",
+                "monthPrice",
+                "memberPrice",
+                "memberPlans",
+                "notBack",
+                "open",
+                "total",
+                "out",
+                "units"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "hires"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.lendOne",
+      "description": "Lend something at the desk to one person, now. The host picks a free one unless `unit` names one, says when it is due back, and puts what it costs on their next payment, or on an order to pay when they have none coming. (Extension tool from Shop 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "hire": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "each": {
+            "default": "once",
+            "type": "string",
+            "enum": [
+              "once",
+              "week",
+              "month"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "due": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              }
+            ],
+            "description": "When it is due back, if not the usual time"
+          }
+        },
+        "required": [
+          "hire",
+          "personId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "loan": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "description": "Which one: Locker 12"
+              },
+              "hireId": {
+                "type": "string"
+              },
+              "hire": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "gear",
+                  "locker"
+                ]
+              },
+              "size": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "personId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "person": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "booked",
+                  "out",
+                  "late",
+                  "back",
+                  "cancelled"
+                ]
+              },
+              "outAt": {
+                "type": "string"
+              },
+              "due": {
+                "description": "Null: kept until it is given up",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "each": {
+                "type": "string",
+                "enum": [
+                  "once",
+                  "week",
+                  "month"
+                ]
+              },
+              "paidTo": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "price": {
+                "type": "number"
+              },
+              "notBack": {
+                "description": "What may be charged when it isn't brought back",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "charged": {
+                "description": "What was charged for it already",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "shared": {
+                "type": "boolean"
+              },
+              "location": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "hireId",
+              "hire",
+              "kind",
+              "size",
+              "personId",
+              "person",
+              "state",
+              "outAt",
+              "due",
+              "each",
+              "paidTo",
+              "price",
+              "notBack",
+              "charged",
+              "shared",
+              "location"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "loan"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.shop.hireChoices",
+        "x.shop.hires",
+        "x.shop.shelf",
+        "x.shop.shipmentsToSend",
+        "x.shop.stockLevels",
+        "x.shop.whatsOut"
+      ],
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.longer",
+      "description": "Give somebody longer with something: a new time it is due back. Refused when it is promised to somebody else before then. (Extension tool from Shop 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "loanId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The hire's id (whatsOut)"
+          },
+          "due": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              }
+            ]
+          }
+        },
+        "required": [
+          "loanId",
+          "due"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "loan": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "description": "Which one: Locker 12"
+              },
+              "hireId": {
+                "type": "string"
+              },
+              "hire": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "gear",
+                  "locker"
+                ]
+              },
+              "size": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "personId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "person": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "booked",
+                  "out",
+                  "late",
+                  "back",
+                  "cancelled"
+                ]
+              },
+              "outAt": {
+                "type": "string"
+              },
+              "due": {
+                "description": "Null: kept until it is given up",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "each": {
+                "type": "string",
+                "enum": [
+                  "once",
+                  "week",
+                  "month"
+                ]
+              },
+              "paidTo": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "price": {
+                "type": "number"
+              },
+              "notBack": {
+                "description": "What may be charged when it isn't brought back",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "charged": {
+                "description": "What was charged for it already",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "shared": {
+                "type": "boolean"
+              },
+              "location": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "hireId",
+              "hire",
+              "kind",
+              "size",
+              "personId",
+              "person",
+              "state",
+              "outAt",
+              "due",
+              "each",
+              "paidTo",
+              "price",
+              "notBack",
+              "charged",
+              "shared",
+              "location"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "loan"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.shop.hireChoices",
+        "x.shop.hires",
+        "x.shop.shelf",
+        "x.shop.shipmentsToSend",
+        "x.shop.stockLevels",
+        "x.shop.whatsOut"
+      ],
+      "pack": "shop"
+    },
+    {
       "name": "x.shop.markCollected",
       "description": "Mark a ready shipment collected: the buyer has picked it up. It cannot be undone. (Extension tool from Shop 0.1.0.)",
       "risk": "write",
@@ -212210,8 +213439,12 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.shop.hireChoices",
+        "x.shop.hires",
+        "x.shop.shelf",
         "x.shop.shipmentsToSend",
-        "x.shop.stockLevels"
+        "x.shop.stockLevels",
+        "x.shop.whatsOut"
       ],
       "pack": "shop"
     },
@@ -212333,8 +213566,12 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.shop.hireChoices",
+        "x.shop.hires",
+        "x.shop.shelf",
         "x.shop.shipmentsToSend",
-        "x.shop.stockLevels"
+        "x.shop.stockLevels",
+        "x.shop.whatsOut"
       ],
       "pack": "shop"
     },
@@ -212456,8 +213693,12 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.shop.hireChoices",
+        "x.shop.hires",
+        "x.shop.shelf",
         "x.shop.shipmentsToSend",
-        "x.shop.stockLevels"
+        "x.shop.stockLevels",
+        "x.shop.whatsOut"
       ],
       "pack": "shop"
     },
@@ -212584,9 +213825,824 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.shop.hireChoices",
+        "x.shop.hires",
+        "x.shop.shelf",
         "x.shop.shipmentsToSend",
-        "x.shop.stockLevels"
+        "x.shop.stockLevels",
+        "x.shop.whatsOut"
       ],
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.putBackOut",
+      "description": "Undo giveBack: they still have it. Refused when somebody else has it by now. (Extension tool from Shop 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "loanId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The hire's id (whatsOut)"
+          }
+        },
+        "required": [
+          "loanId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "loan": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "description": "Which one: Locker 12"
+              },
+              "hireId": {
+                "type": "string"
+              },
+              "hire": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "gear",
+                  "locker"
+                ]
+              },
+              "size": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "personId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "person": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "booked",
+                  "out",
+                  "late",
+                  "back",
+                  "cancelled"
+                ]
+              },
+              "outAt": {
+                "type": "string"
+              },
+              "due": {
+                "description": "Null: kept until it is given up",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "each": {
+                "type": "string",
+                "enum": [
+                  "once",
+                  "week",
+                  "month"
+                ]
+              },
+              "paidTo": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "price": {
+                "type": "number"
+              },
+              "notBack": {
+                "description": "What may be charged when it isn't brought back",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "charged": {
+                "description": "What was charged for it already",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "shared": {
+                "type": "boolean"
+              },
+              "location": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "hireId",
+              "hire",
+              "kind",
+              "size",
+              "personId",
+              "person",
+              "state",
+              "outAt",
+              "due",
+              "each",
+              "paidTo",
+              "price",
+              "notBack",
+              "charged",
+              "shared",
+              "location"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "loan"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.shop.hireChoices",
+        "x.shop.hires",
+        "x.shop.shelf",
+        "x.shop.shipmentsToSend",
+        "x.shop.stockLevels",
+        "x.shop.whatsOut"
+      ],
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.saveHire",
+      "description": "Add or change something people can hire: how many there are (`counts`, one for each location) or each numbered one (`units`), how long it is for, its price, a price each week or month for one that is kept, and what staff may charge when it isn't brought back. A numbered one left out of `units` is taken off the list; somebody who has it keeps it until it is back. (Extension tool from Shop 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Left out: a new one"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "media": {
+                    "type": "string"
+                  },
+                  "alt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "media",
+                  "alt"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "gear",
+              "locker"
+            ]
+          },
+          "length": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 365
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lengthUnit": {
+            "type": "string",
+            "enum": [
+              "visit",
+              "hours",
+              "days",
+              "weeks"
+            ]
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weekPrice": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "monthPrice": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "memberPrice": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "memberPlans": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "notBack": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "open": {
+            "type": "boolean"
+          },
+          "counts": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "location": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Where they are kept; left out, anywhere"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                }
+              },
+              "required": [
+                "count"
+              ],
+              "additionalProperties": {}
+            },
+            "description": "Several alike, with no numbers"
+          },
+          "units": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "Left out: a new one"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "description": "Glove set 4, Locker 12"
+                },
+                "size": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 40
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "location": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": {}
+            },
+            "description": "Numbered ones, in order"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "length",
+          "lengthUnit",
+          "price",
+          "weekPrice",
+          "monthPrice",
+          "memberPrice",
+          "notBack",
+          "open"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "hire": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "picture": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "media": {
+                        "type": "string"
+                      },
+                      "alt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "media",
+                      "alt"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "gear",
+                  "locker"
+                ]
+              },
+              "length": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "lengthUnit": {
+                "type": "string",
+                "enum": [
+                  "visit",
+                  "hours",
+                  "days",
+                  "weeks"
+                ]
+              },
+              "price": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "weekPrice": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "monthPrice": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "memberPrice": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "memberPlans": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "notBack": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "open": {
+                "type": "boolean",
+                "description": "People take one themselves in the app"
+              },
+              "total": {
+                "type": "number"
+              },
+              "out": {
+                "type": "number"
+              },
+              "units": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "location": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "shared": {
+                      "type": "boolean",
+                      "description": "Several alike, with no numbers on them"
+                    },
+                    "most": {
+                      "type": "number",
+                      "description": "How many: 1 for a numbered one"
+                    },
+                    "out": {
+                      "type": "number",
+                      "description": "How many are out now"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "size",
+                    "location",
+                    "shared",
+                    "most",
+                    "out"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "description",
+              "picture",
+              "kind",
+              "length",
+              "lengthUnit",
+              "price",
+              "weekPrice",
+              "monthPrice",
+              "memberPrice",
+              "memberPlans",
+              "notBack",
+              "open",
+              "total",
+              "out",
+              "units"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "hire"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.shop.hireChoices",
+        "x.shop.hires",
+        "x.shop.shelf",
+        "x.shop.shipmentsToSend",
+        "x.shop.stockLevels",
+        "x.shop.whatsOut"
+      ],
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.shelf",
+      "description": "What the shop sells, one row for each version of each published item: its price, and when it is counted how many there are, how many somebody is paying for, and whether it is low. With `location`, what that location has. For the desk's sale and the Count screen. Read-only. (Extension tool from Shop 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "sale": {
+            "type": "boolean",
+            "description": "Only what is sold in person, for a sale at the desk"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The variant: what order.quote, order.start and stock.count take"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "itemId": {
+                  "type": "string"
+                },
+                "item": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "picture": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "media": {
+                          "type": "string"
+                        },
+                        "alt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "media",
+                        "alt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "version": {
+                  "description": "Large / Black; null for an item with one version",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "barcode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "price": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "whereSold": {
+                  "type": "string",
+                  "enum": [
+                    "both",
+                    "online",
+                    "in_person"
+                  ]
+                },
+                "counted": {
+                  "type": "boolean"
+                },
+                "onHand": {
+                  "description": "How many there are, here when a location was asked for",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "held": {
+                  "description": "How many somebody is paying for now",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "available": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "tellAt": {
+                  "description": "Staff are told at this many left",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "low": {
+                  "type": "boolean"
+                },
+                "waiting": {
+                  "type": "number",
+                  "description": "How many people asked to be told when it is back"
+                },
+                "correct": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "place": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "place"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What stock.adjust takes to correct the count shown"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "itemId",
+                "item",
+                "category",
+                "picture",
+                "version",
+                "barcode",
+                "price",
+                "whereSold",
+                "counted",
+                "onHand",
+                "held",
+                "available",
+                "tellAt",
+                "low",
+                "waiting",
+                "correct"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "shop"
     },
     {
@@ -212767,17 +214823,30 @@
                     "null"
                   ]
                 },
+                "counted": {
+                  "type": "boolean",
+                  "description": "False: nobody counts it, and it is always in stock"
+                },
                 "onHand": {
-                  "type": "number",
-                  "description": "On the shelf now: opening, received and returned, less sold"
+                  "description": "On the shelf now: opening, received and returned, less sold. Null: not counted",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
                 },
                 "held": {
-                  "type": "number",
-                  "description": "Held by orders being paid for"
+                  "description": "Held by orders being paid for",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
                 },
                 "available": {
-                  "type": "number",
-                  "description": "On hand less held: what can still be sold"
+                  "description": "On hand less held: what can still be sold",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
                 },
                 "reorderAt": {
                   "type": [
@@ -212814,6 +214883,7 @@
                 "itemId",
                 "item",
                 "category",
+                "counted",
                 "onHand",
                 "held",
                 "available",
@@ -212833,6 +214903,300 @@
         "required": [
           "variants",
           "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.whatsOut",
+      "description": "Who has something of ours: everything out now, the late ones first and then by when it is due back, and what is kept for a booking in the next day, to hand out. Read-only. (Extension tool from Shop 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Only what is kept at this location, or at none"
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Only this person's"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "out": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Which one: Locker 12"
+                },
+                "hireId": {
+                  "type": "string"
+                },
+                "hire": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "gear",
+                    "locker"
+                  ]
+                },
+                "size": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "personId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "person": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "booked",
+                    "out",
+                    "late",
+                    "back",
+                    "cancelled"
+                  ]
+                },
+                "outAt": {
+                  "type": "string"
+                },
+                "due": {
+                  "description": "Null: kept until it is given up",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "each": {
+                  "type": "string",
+                  "enum": [
+                    "once",
+                    "week",
+                    "month"
+                  ]
+                },
+                "paidTo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "price": {
+                  "type": "number"
+                },
+                "notBack": {
+                  "description": "What may be charged when it isn't brought back",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "charged": {
+                  "description": "What was charged for it already",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "shared": {
+                  "type": "boolean"
+                },
+                "location": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "hireId",
+                "hire",
+                "kind",
+                "size",
+                "personId",
+                "person",
+                "state",
+                "outAt",
+                "due",
+                "each",
+                "paidTo",
+                "price",
+                "notBack",
+                "charged",
+                "shared",
+                "location"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "needed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Which one: Locker 12"
+                },
+                "hireId": {
+                  "type": "string"
+                },
+                "hire": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "gear",
+                    "locker"
+                  ]
+                },
+                "size": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "personId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "person": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "booked",
+                    "out",
+                    "late",
+                    "back",
+                    "cancelled"
+                  ]
+                },
+                "outAt": {
+                  "type": "string"
+                },
+                "due": {
+                  "description": "Null: kept until it is given up",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "each": {
+                  "type": "string",
+                  "enum": [
+                    "once",
+                    "week",
+                    "month"
+                  ]
+                },
+                "paidTo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "price": {
+                  "type": "number"
+                },
+                "notBack": {
+                  "description": "What may be charged when it isn't brought back",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "charged": {
+                  "description": "What was charged for it already",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "shared": {
+                  "type": "boolean"
+                },
+                "location": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "hireId",
+                "hire",
+                "kind",
+                "size",
+                "personId",
+                "person",
+                "state",
+                "outAt",
+                "due",
+                "each",
+                "paidTo",
+                "price",
+                "notBack",
+                "charged",
+                "shared",
+                "location"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "out",
+          "needed",
+          "timezone"
         ],
         "additionalProperties": false
       },

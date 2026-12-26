@@ -10,7 +10,7 @@ import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition, StockDefinition } from "../fields/types.ts";
 import { type CountedAs, readCountedAs } from "../stock/counted-as.ts";
 import { readStockLevels, readStockNumbers, type StockLevel } from "../stock/index.ts";
-import { onHandAt } from "../stock/places.ts";
+import { onHandAt, placeByLocation } from "../stock/places.ts";
 import { unknownObject } from "./customer.ts";
 import { type AnyRow, orgReader, type Reader, visibleSource, visibleTable } from "./index.ts";
 
@@ -35,6 +35,8 @@ export interface StockView {
   lowAt?: number | null;
   /** Staff only, for an object kept in several places: how many each place holds. */
   places?: StockLevel[];
+  /** Staff only: where a correction is written (at the location asked for), and how many are there. */
+  here?: { object: string; id: string; place: string | null; onHand: number };
   /** Staff only: the last movements, newest first (the whole ledger is stock.movements). */
   recent?: RecentMovement[];
   /** Staff only: the record this one is counted as (ADR 1930), whose numbers these are. */
@@ -162,6 +164,23 @@ export async function readStock(
     .orderBy("id", "desc")
     .limit(STOCK_RECENT)
     .execute();
+  // Counted as a record this caller can't read, it is corrected by somebody who can.
+  const sees = !as || countedAs;
+  const place = countedAs
+    ? location
+      ? (await placeByLocation(reader.db, part as ObjectDefinition)).get(location)
+      : countedAs.soldFrom
+    : null;
+  const here =
+    numbers.uncounted || object.stock.places || !sees || place === undefined
+      ? undefined
+      : {
+          ...{ object: on.object, id: on.id, place },
+          onHand: place
+            ? ((await readStockLevels(reader.db, on.object, on.id)).find((l) => l.place === place)
+                ?.onHand ?? 0)
+            : numbers.onHand,
+        };
   return {
     object: name,
     id,
@@ -179,6 +198,7 @@ export async function readStock(
     ...(object.stock.places || countedAs
       ? { places: await readStockLevels(reader.db, on.object, on.id) }
       : {}),
+    ...(here ? { here } : {}),
     recent,
     ...(countedAs ? { countedAs } : {}),
   };

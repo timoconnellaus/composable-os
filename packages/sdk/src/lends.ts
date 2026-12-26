@@ -25,6 +25,7 @@ export const LENT_UNTIL_GIVEN_UP = "2999-12-31T00:00:00.000Z";
  * - `price`: what that costs. `weekPrice` and `monthPrice`: what keeping one costs, each week or
  *   month; empty, it is not lent that way. With either set and no `price`, it is not lent once.
  * - `open`: a boolean: people take one themselves in the app.
+ * - `notBack`: what staff may charge when one isn't brought back (`lend.charge`). Never by itself.
  * - `memberPrice`, `memberPlans`: the price once for whoever holds one of the plans (`sellable`'s
  *   shape). 0 is free, for a week or a month too. They come with a part; missing, there is none.
  */
@@ -35,6 +36,7 @@ export interface LendsTerms {
   weekPrice: string;
   monthPrice: string;
   open: string;
+  notBack?: string;
   memberPrice?: string;
   memberPlans?: string;
 }
@@ -54,6 +56,7 @@ export interface LendsTerms {
  * - `given`: read only: true when staff or a booking lent it, empty when they took it themselves, and
  *   `pooled`: read only: true for one of a shared pile. For `unique` rules (`whenEmpty`): one each of
  *   what people take themselves, and one numbered thing out at a time however late it is.
+ * - `charged`: read only: what was charged for not bringing it back, written by `lend.charge`.
  * - `notify`: the permission whose holders are told of one given up in the app (a locker to clear).
  * - `states`: `booked` (kept aside), `out`, `late`, `back` and `cancelled`.
  */
@@ -66,6 +69,7 @@ export interface LendsSpec {
   source: string;
   given: string;
   pooled: string;
+  charged?: string;
   terms: LendsTerms;
   unit: { of: string; live: readonly string[]; location?: string };
   notify?: string;
@@ -85,6 +89,7 @@ export const lendsManifestSchema = z
     source: local,
     given: local,
     pooled: local,
+    charged: local.optional(),
     terms: z
       .object({
         length: local,
@@ -93,6 +98,7 @@ export const lendsManifestSchema = z
         weekPrice: local,
         monthPrice: local,
         open: local,
+        notBack: local.optional(),
         memberPrice: local.optional(),
         memberPlans: local.optional(),
       })
@@ -290,6 +296,18 @@ export function checkObjectLends(
   ] as const) {
     if (of?.object && own(of.object, lends.terms[key])?.type !== type) {
       contract(`${at}.terms.${key}`, `"${lends.terms[key]}" must be a ${type} field of ${of.to}`);
+    }
+  }
+  // Charging for one not brought back: the amount set and the amount charged go together.
+  if (Boolean(lends.terms.notBack) !== Boolean(lends.charged)) {
+    contract(at, "terms.notBack and charged are declared together");
+  } else if (lends.terms.notBack && lends.charged) {
+    if (of?.object && own(of.object, lends.terms.notBack)?.type !== "currency") {
+      contract(`${at}.terms.notBack`, `"${lends.terms.notBack}" must be a currency field`);
+    }
+    const f = own(object, lends.charged);
+    if (f?.type !== "currency" || !f.readOnly) {
+      contract(`${at}.charged`, `"${lends.charged}" must be a read-only currency field`);
     }
   }
   // These two come with a part (the pack with the plans): checked when they are there.

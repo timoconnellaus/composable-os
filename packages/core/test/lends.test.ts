@@ -88,6 +88,7 @@ const fixture = manifest(ext, {
         name: { type: "text", label: "Name", required: true },
         state: select("State", ["active", "retired"]),
         ...hireFields(),
+        notBack: { type: "currency", label: "Not brought back" },
         ...memberPriceField(),
         ...memberPlansField(o("plan")),
       },
@@ -129,6 +130,7 @@ const fixture = manifest(ext, {
         out: { type: "datetime", label: "Out", required: true },
         due: { type: "datetime", label: "Due back", required: true },
         ...loanFields(),
+        charged: { type: "currency", label: "Charged", readOnly: true },
         state: select("State", ["booked", "out", "late", "back", "cancelled"]),
       },
       states: {
@@ -160,7 +162,8 @@ const fixture = manifest(ext, {
         source: "source",
         given: "given",
         pooled: "pooled",
-        terms: HIRE_TERMS,
+        charged: "charged",
+        terms: { ...HIRE_TERMS, notBack: "notBack" },
         unit: { of: "hire", live: ["active"] },
         states: {
           booked: "booked",
@@ -399,6 +402,24 @@ describe("one thing, one person at a time", () => {
       people.map((p) => create("loan", { hire, person: p.personId })),
     );
     expect(all.filter((r) => r.status === "fulfilled")).toHaveLength(3);
+  });
+
+  it("charges the amount set for one not brought back, once, and only while it is out", async () => {
+    const hire = await create("hire", { name: "Vest", notBack: 40 });
+    const tom = await someone("Tom");
+    await numbered(hire, ["Vest 1"]);
+    const loan = await create("loan", { hire, person: tom.personId });
+    const charge = (amount: number) =>
+      staff("lend.charge", { object: o("loan"), id: loan, amount });
+    expect(await refusal(charge(4))).toMatchObject({ details: { reason: "amount_changed" } });
+    const both = await Promise.allSettled([charge(40), charge(40)]);
+    expect(both.some((r) => r.status === "fulfilled")).toBe(true);
+    expect(await charges(tom.personId)).toEqual([
+      expect.objectContaining({ title: "Not brought back: Vest 1", amount: 4000 }),
+    ]);
+    expect(await refusal(charge(40))).toMatchObject({ details: { reason: "charged" } });
+    await update("loan", loan, { state: "back" });
+    expect(await refusal(charge(40))).toMatchObject({ details: { reason: "not_out" } });
   });
 
   it("does not lend one that is late as if it were back", async () => {

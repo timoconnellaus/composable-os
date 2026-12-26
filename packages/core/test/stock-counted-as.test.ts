@@ -303,6 +303,26 @@ describe("counting a thing sold as a part", () => {
     expect(await ledgerSum(VARIANT, v)).toBe(0);
     expect(await ledgerSum(PART, stock.countedAs?.id as string)).toBe(2);
     expect((await refusal(count(at))).details).toMatchObject({ reason: "tied" });
+    // What each location has is corrected there, on the thing it is counted as.
+    const here = (location: string) =>
+      run<{ here?: unknown }>(
+        "stock.get",
+        { object: VARIANT, id: v, location },
+        context(admin),
+      ).then((s) => s.here);
+    expect(await here(second as string)).toMatchObject({
+      object: PART,
+      id: stock.countedAs?.id,
+      place: expect.any(String),
+      onHand: 0,
+    });
+    // One opened since has no place yet: it joins with its first count.
+    const third = (
+      await run<{ id: string }>("location.create", { name: unique("Third") }, context(admin))
+    ).id;
+    expect(await here(third)).toBeUndefined();
+    expect(await count([{ location: third, onHand: 3 }])).toMatchObject({ onHand: 5 });
+    expect(await here(third)).toMatchObject({ onHand: 3 });
     // Stopped, it is nobody's to count again.
     await run("stock.count", { object: VARIANT, id: v, counted: false }, context(admin));
     expect(await stockOf(VARIANT, v)).toMatchObject({ status: "in_stock", counted: false });

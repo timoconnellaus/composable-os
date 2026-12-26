@@ -17819,6 +17819,34 @@
               "additionalProperties": false
             }
           },
+          "here": {
+            "description": "Staff only: what stock.adjust takes to correct it (at the location asked for), and how many are there. Left out when nobody counts it, or it is not kept at that location",
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "place": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "onHand": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "place",
+              "onHand"
+            ],
+            "additionalProperties": false
+          },
           "recent": {
             "description": "Staff only: the last five movements, newest first; the rest is stock.movements",
             "type": "array",
@@ -35569,6 +35597,20 @@
                     "additionalProperties": false
                   }
                 },
+                "gone": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "own",
+                      "borrow",
+                      "buy",
+                      "none"
+                    ],
+                    "description": "own (they have some), borrow, buy, or none (go without, only for nice to have)"
+                  },
+                  "description": "Ways usually offered that there are none left for: all lent, or sold out"
+                },
                 "said": {
                   "anyOf": [
                     {
@@ -45620,6 +45662,77 @@
       "pack": "shop"
     },
     {
+      "name": "x.shop.giveUp",
+      "description": "Give up a locker or anything else the signed-in customer keeps by the week or month. It is free for others at once, and nothing more is charged. What they paid already stays paid. (Extension tool from Shop 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.getIn",
+        "me.location.get",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.shop.deliveryOptions",
+        "x.shop.itemsOnSale",
+        "x.shop.myHires",
+        "x.shop.wantedMine"
+      ],
+      "pack": "shop"
+    },
+    {
       "name": "x.shop.itemsOnSale",
       "description": "The shop's items on sale online, by name: each published item sold online (or online and in person) with its pictures, description, category, the options a buyer picks from and its active variants, each with its price (major unit of `currency`), most per order and whether it is in stock, as the variant may tell. Pass `slug` (or `item`) for one item's page, `category` for one category. Only what the public may read: a draft or unpublished item, a retired variant and an item sold only in person are not here. Prices are shown as published; order.quote prices a basket. Read-only. (Extension tool from Shop 0.1.0.)",
       "risk": "read",
@@ -45888,6 +46001,440 @@
           "items",
           "categories",
           "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.myHires",
+      "description": "A signed-in customer's own: what they have on hire or kept for a booking, with when it is due back, and what they can take themselves, such as a free locker, with its price for them. Read-only. (Extension tool from Shop 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "mine": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "hire": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "gear",
+                    "locker"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "booked",
+                    "out",
+                    "late"
+                  ]
+                },
+                "outAt": {
+                  "type": "string"
+                },
+                "due": {
+                  "description": "Null: theirs until they give it up",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "each": {
+                  "type": "string",
+                  "enum": [
+                    "once",
+                    "week",
+                    "month"
+                  ]
+                },
+                "paidTo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "price": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "hire",
+                "kind",
+                "state",
+                "outAt",
+                "due",
+                "each",
+                "paidTo",
+                "price"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "open": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "picture": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "media": {
+                          "type": "string"
+                        },
+                        "alt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "media",
+                        "alt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "gear",
+                    "locker"
+                  ]
+                },
+                "ways": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "each": {
+                        "type": "string",
+                        "enum": [
+                          "once",
+                          "week",
+                          "month"
+                        ]
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "full": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "each",
+                      "price",
+                      "full"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "left": {
+                  "type": "number"
+                },
+                "dueBack": {
+                  "type": "string"
+                },
+                "units": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "size": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "left": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "size",
+                      "left"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "description",
+                "picture",
+                "kind",
+                "ways",
+                "left",
+                "dueBack",
+                "units"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "mine",
+          "open",
+          "currency",
+          "timezone"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.takeOne",
+      "description": "Take something to hire, such as a locker, for the signed-in customer: one they were shown as free (myHires). What it costs goes on their next payment. A week or a month goes on until they give it up. (Extension tool from Shop 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "hire": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "each": {
+            "type": "string",
+            "enum": [
+              "once",
+              "week",
+              "month"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Which one; left out, any that is free"
+          }
+        },
+        "required": [
+          "hire",
+          "each"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.getIn",
+        "me.location.get",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.shop.deliveryOptions",
+        "x.shop.itemsOnSale",
+        "x.shop.myHires",
+        "x.shop.wantedMine"
+      ],
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.tellMe",
+      "description": "Tell the signed-in customer when something sold out is back, or stop. They are told once, and nothing is kept for them. (Extension tool from Shop 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "variant": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "variant",
+          "on"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.getIn",
+        "me.location.get",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.shop.deliveryOptions",
+        "x.shop.itemsOnSale",
+        "x.shop.myHires",
+        "x.shop.wantedMine"
+      ],
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.wantedMine",
+      "description": "What the signed-in customer asked to be told about when it is back. Read-only. (Extension tool from Shop 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "variants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "variants"
         ],
         "additionalProperties": false
       },

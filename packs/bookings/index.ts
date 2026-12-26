@@ -1771,8 +1771,11 @@ export default defineExtension({
         person: "person",
         of: ["class.classType", "class.room"],
         at: "class.startsAt",
+        until: "class.endsAt",
         ...GEAR_CHOICES,
         enter: ["booked", "pending"],
+        // What was kept for them is free again (ADR 2454).
+        leave: ["cancelled", "late_cancelled", "excused", "cancelled_by_us", "moved", "expired"],
         // Joined online, nothing is borrowed or bought at the desk.
         unless: "online",
       },
@@ -2731,8 +2734,10 @@ export default defineExtension({
         person: "person",
         of: ["service", "room"],
         at: "startsAt",
+        until: "endsAt",
         ...GEAR_CHOICES,
         enter: ["booked", "pending"],
+        leave: ["cancelled", "late_cancelled", "excused", "cancelled_by_us", "moved", "expired"],
       },
       calendarEntry: {
         starts: "startsAt",
@@ -3581,9 +3586,11 @@ export default defineExtension({
     // Gear people buy (stage 179): a size or colour from the shop, at its price there.
     shopGear: {
       label: "Gear from the shop",
-      description: "Gear a class needs can be bought with the booking, at the shop's price.",
+      description:
+        "Gear a class needs can be bought with the booking, at the shop's price, or borrowed while " +
+        "there is one left.",
       needs: ["shop"],
-      permissions: { read: ["shop.item", "shop.variant"] },
+      permissions: { read: ["shop.item", "shop.variant", "shop.hire"] },
       fields: {
         gear: {
           buy: {
@@ -3592,6 +3599,14 @@ export default defineExtension({
             to: "shop.variant",
             description: "What they buy when they have none. Empty: it is not sold.",
             personApproves: true,
+          },
+          lend: {
+            type: "relation",
+            label: "Borrowed from",
+            to: "shop.hire",
+            description:
+              "What is lent when they borrow: one is kept for them, and none is offered once they " +
+              "are all out. Empty: nobody counts them.",
           },
         },
       },

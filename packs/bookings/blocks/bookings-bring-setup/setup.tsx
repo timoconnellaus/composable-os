@@ -281,6 +281,7 @@ export function BringSetup({ bookings }: { bookings: Hooks }) {
                   start: "none",
                   buyId: null,
                   freeWith: [],
+                  lendId: null,
                 },
               })
             }

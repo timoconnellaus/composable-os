@@ -4,6 +4,7 @@
 //
 //   lend.options   a pack's tool only: what can be lent now, to one person: which are free, for how
 //                  much each way, and until when
+//   lend.charge    a person's: the amount set for one that wasn't brought back, once
 //   lend.renew     the minute cron's, as the host: the next week or month of one that is kept
 import type { CrmDb } from "@composable-os/db";
 import { LENT_EACH } from "@composable-os/sdk";
@@ -19,7 +20,8 @@ import { columnOn, dueBack, freeUnits, type Lender } from "../lends/free.ts";
 import { lenderOf, lenders, loadHire, priceFor, renewed } from "../lends/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { MembersNow } from "../orders/member-price.ts";
-import { loadOrderCurrency } from "../orders/settings.ts";
+import { loadOrderCurrency, noOrderCurrency, toMinorUnits } from "../orders/settings.ts";
+import { addPendingCharge } from "../owing/charges.ts";
 import { SYSTEM_USER } from "../users.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 import { loadRecord, updateRecord } from "./record.ts";
@@ -136,6 +138,77 @@ export const lendOptions = defineOperation({
   },
 });
 
+export const lendCharge = defineOperation({
+  name: "lend.charge",
+  description:
+    "Charge somebody the amount set for a thing they borrowed or hired and did not bring back. It " +
+    "goes on their next payment, or on an order to pay when they have none coming. Once for each, " +
+    "however often it is asked. Give the amount shown: it is refused when it has changed since.",
+  input: z.object({
+    object: objectName.describe("The extension object whose records lend"),
+    id: recordId.describe("What they have out"),
+    amount: z.number().positive().describe("In the currency's major unit, as set"),
+  }),
+  output: z.object({ id: recordId, charged: z.number(), orderId: z.string().nullable() }),
+  permission: "subscriptions:manage",
+  risk: "write",
+  // Money for someone to pay: a person approves what an AI asks for (as charge.add).
+  alwaysReview: ["assistant", "mcp"],
+  async handler(input, ctx) {
+    const lender = lenderOf(getObject(input.object));
+    const notBack = lender?.lends.terms.notBack;
+    const charged = lender?.lends.charged;
+    if (!lender || !notBack || !charged) throw new NotFoundError("object", input.object);
+    const { object, lends, hire } = lender;
+    const found = await loadRecord(ctx, object, input.id);
+    if (!found) throw new NotFoundError(object.name, input.id);
+    const state = String(found.values[object.states?.field ?? ""]);
+    if (state !== lends.states.out && state !== lends.states.late) {
+      throw new ConflictError("It isn't out any more.", { rule: "lends", reason: "not_out" });
+    }
+    if (found.values[charged] != null) {
+      throw new ConflictError("They were already charged for this.", {
+        rule: "lends",
+        reason: "charged",
+      });
+    }
+    // What is set now, whether or not the hire is still offered.
+    const terms = await loadRecord(orgReader(ctx.db), hire, String(found.values[lends.of]));
+    if (Number(terms?.values[notBack] ?? 0) !== input.amount) {
+      throw new ConflictError("The amount has changed. Look at it again, then charge it.", {
+        rule: "lends",
+        reason: "amount_changed",
+      });
+    }
+    const personId = found.values[lends.person];
+    if (typeof personId !== "string" || !personId) {
+      throw new ConflictError("Their record was deleted, so nobody can be charged.", {
+        rule: "lends",
+        reason: "no_person",
+      });
+    }
+    const currency = await loadOrderCurrency(ctx.db);
+    if (!currency) throw noOrderCurrency();
+    const amount = toMinorUnits(input.amount, currency);
+    if (!amount) throw new ConflictError("That amount can't be charged");
+    const row = await addPendingCharge(ctx, {
+      personId,
+      amount,
+      title: `Not brought back: ${found.title ?? object.label}`.slice(0, 120),
+      rule: object.extension ?? "lends",
+      occasion: `lends:${input.id}:not_back`,
+    });
+    await updateRecord(
+      ctx,
+      object,
+      input.id,
+      { [charged]: input.amount },
+      { by: "host", while: state },
+    );
+    return { id: input.id, charged: input.amount, orderId: row.order_id };
+  },
+});
+
 export const lendRenew = defineOperation({
   name: "lend.renew",
   description:
@@ -180,7 +253,7 @@ export const lendRenew = defineOperation({
   },
 });
 
-export const lendOperations = [lendOptions, lendRenew] as const;
+export const lendOperations = [lendOptions, lendCharge, lendRenew] as const;
 
 /** The minute cron's step: what is kept and paid to a moment now past. Nothing lent, nothing read. */
 export async function runLendsDue(

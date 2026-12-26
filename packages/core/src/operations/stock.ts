@@ -74,6 +74,18 @@ export const stockViewSchema = z.object({
       "Staff only, for a thing kept in several places: how many each place holds, by the " +
         "place's record id; a place holding none is left out",
     ),
+  here: z
+    .object({
+      object: z.string(),
+      id: z.string(),
+      place: z.string().nullable(),
+      onHand: z.number(),
+    })
+    .optional()
+    .describe(
+      "Staff only: what stock.adjust takes to correct it (at the location asked for), and how many " +
+        "are there. Left out when nobody counts it, or it is not kept at that location",
+    ),
   recent: z
     .array(
       z.object({
@@ -779,17 +791,25 @@ async function countAtLocations(
   const at = input.at ?? [];
   if (!input.counted) refuse("Counting stops everywhere at once: name no location", "at");
   if (!kept) return refuse("No pack here keeps stock at locations", "no_places");
-  if (now.tied) refuse("It is counted at places already: correct each with stock.adjust", "tied");
   if (now.own.held) refuse("Somebody is paying for one now: try again in a few minutes", "held");
   if (new Set(at.map((a) => a.location)).size !== at.length) refuse("Name a location once", "at");
-  const title = await recordTitle(ctx, object, id);
   const places = await placeByLocation(ctx.db, kept.object);
-  const part = await createRecord(
-    ctx,
-    kept.object,
-    { [kept.object.titleField as string]: title },
-    { by: "host" },
-  );
+  // Counted at places already: a location that has none yet joins, and the others are corrected.
+  if (
+    now.tied &&
+    (now.tied.object !== kept.object.name || at.some((a) => places.has(a.location)))
+  ) {
+    refuse("It is counted there already: correct it with stock.adjust", "tied");
+  }
+  const title = await recordTitle(ctx, object, id);
+  const part =
+    now.tied?.id ??
+    (await createRecord(
+      ctx,
+      kept.object,
+      { [kept.object.titleField as string]: title },
+      { by: "host" },
+    ));
   const placed: { place: string; onHand: number }[] = [];
   for (const { location, onHand } of at) {
     let place = places.get(location);
@@ -825,6 +845,11 @@ async function countAtLocations(
   move({ object: name, record: id }, -now.own.onHand);
   for (const { place, onHand } of placed) {
     move({ object: kept.object.name, record: part, place }, onHand);
+  }
+  if (now.tied) {
+    const { onHand } = await readStockNumbers(ctx.db, name, id);
+    ctx.recordChange({ object: name, id, action: "update", before: { onHand }, after: { at } });
+    return { object: name, id, counted: true, onHand: at.reduce((n, a) => n + a.onHand, onHand) };
   }
   const as = { object: kept.object.name, id: part, soldFrom: placed[0]?.place as string };
   ctx.write(tieStatement(name, id, as, ctx.now), countedGuard(ctx.db, name, id, as));
