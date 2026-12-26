@@ -474,14 +474,9 @@ describe("the coach role (ADR 0889)", () => {
     // only by the two parts together (Bookings' basics and Programs' looks-after limit), so
     // neither part's list in roles.json holds it. Tested below; nothing else of texts is reached.
     const BOTH_PARTS = new Set(["text.thread"]);
-    // Reached by the tools it calls, for its own pack's settings (ADR 2031), so no list in
-    // roles.json holds it: called by the account itself it answers nothing.
-    const FROM_TOOLS = "extensionSettings.mine";
-    expect((await refusal(run(FROM_TOOLS, {}, staff(kim)))).code).toBe("invalid_input");
-    const elsewhere = new Set([...COACH_MAY, ...BOOKINGS_PART, ...BOTH_PARTS, FROM_TOOLS]);
     const leaked: string[] = [];
     for (const op of all) {
-      if (elsewhere.has(op.name)) continue;
+      if (COACH_MAY.has(op.name) || BOOKINGS_PART.has(op.name) || BOTH_PARTS.has(op.name)) continue;
       const outcome = await refusal(run(op.name, {}, staff(kim))).catch(() => ({ code: "ran" }));
       if (outcome.code !== "forbidden" && outcome.code !== "unknown_operation") {
         leaked.push(`${op.name}: ${outcome.code}`);

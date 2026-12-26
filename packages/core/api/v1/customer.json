@@ -25103,7 +25103,7 @@
     },
     {
       "name": "x.programs.updateSend",
-      "description": "For the signed-in member: send an update to their coach, the answer to each question by its id (one left out is sent empty) and the photo's file if it asks for one. Only the newest of each can be sent, late or not; one sent already stays as it was sent. Read by the member and that coach alone. (Extension tool from Programs 0.1.0.)",
+      "description": "For the signed-in member: send an update to their coach, the answer to each question by its id (one left out is sent empty) and the photo's file if it asks for one. Only the newest of each can be sent, late or not; one sent already stays as it was sent. It goes to the coach they have now, whoever asked for it, and is refused with none, or for someone under 18. Read by the member and that coach alone. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
@@ -25208,7 +25208,7 @@
     },
     {
       "name": "x.programs.updatesMine",
-      "description": "For the signed-in member: the updates their coach asks for. The ones to send now (the newest of each, late ones too) with their questions, the ones they sent with their answers and the coach's reply, newest first, and the crisis line of the gym's country, shown under the last question of every update. If their coach has changed, how many earlier updates the new one can't read (earlier): theirs to share or not. Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "For the signed-in member: the updates their coach asks for. The ones to send now (the newest of each, late ones too) with their questions, the ones they sent with their answers and the coach's reply, newest first, and the crisis line of the gym's country, shown under the last question of every update. Nothing to send for someone under 18, or with no coach now. If their coach has changed, how many earlier updates the new one can't read (earlier): theirs to share or not. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -25432,14 +25432,18 @@
               {
                 "type": "object",
                 "properties": {
+                  "coachId": {
+                    "type": "string",
+                    "description": "Who would read them: given back to updatesShare"
+                  },
                   "coach": {
-                    "type": "string"
+                    "type": ["string", "null"]
                   },
                   "count": {
                     "type": "number"
                   }
                 },
-                "required": ["coach", "count"],
+                "required": ["coachId", "coach", "count"],
                 "additionalProperties": false
               },
               {
@@ -25478,13 +25482,20 @@
     },
     {
       "name": "x.programs.updatesShare",
-      "description": "For the signed-in member whose coach has changed: let the new coach read the updates they sent before, with their answers and the replies. Until they say so the new coach reads only those sent since they became their coach. Returns how many were shared. (Extension tool from Programs 0.1.0.)",
+      "description": "For the signed-in member whose coach has changed: let the new coach read the updates they sent before, with their answers and the replies. coachId is the one they were shown (updatesMine's earlier): refused if their coach has changed since. Until they say so the new coach reads only those sent since they became their coach. Returns how many were shared. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
       "input": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "coachId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["coachId"],
         "additionalProperties": {}
       },
       "output": {

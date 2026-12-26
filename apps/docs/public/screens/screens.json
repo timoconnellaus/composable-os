@@ -51,7 +51,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "cf429bc9f02ffadc"
+    "fingerprint": "a637c6a45b029d50"
   },
   "bookings-native-one-to-ones": {
     "skin": "native",
@@ -717,7 +717,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "321c3c1f3fe49459"
+    "fingerprint": "c72e2ef506d89300"
   },
   "programs-native-parts": {
     "skin": "native",
@@ -747,13 +747,13 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "5d247c7d46f79cce"
+    "fingerprint": "6d95c98242142115"
   },
   "programs-native-updates": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "52517fc3b031f2d7"
+    "fingerprint": "2f0593d35adcc56a"
   },
   "programs-parts": {
     "skin": "web",
@@ -789,7 +789,7 @@
     "skin": "web",
     "width": 1024,
     "height": 524,
-    "fingerprint": "415904c939100bc2"
+    "fingerprint": "81016024dee12c45"
   },
   "rostering-away": {
     "skin": "web",

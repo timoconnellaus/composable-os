@@ -908,6 +908,13 @@
       }
     },
     {
+      "name": "record.adultMayKeep",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
       "name": "rooms.free",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",

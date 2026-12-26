@@ -2051,7 +2051,7 @@ For the signed-in member: how many workouts a week they go for, 1 to 7, from thi
 
 ### updatesMine
 
-For the signed-in member: the updates their coach asks for. The ones to send now (the newest of each, late ones too) with their questions, the ones they sent with their answers and the coach's reply, newest first, and the crisis line of the gym's country, shown under the last question of every update. If their coach has changed, how many earlier updates the new one can't read (earlier): theirs to share or not. Read-only.
+For the signed-in member: the updates their coach asks for. The ones to send now (the newest of each, late ones too) with their questions, the ones they sent with their answers and the coach's reply, newest first, and the crisis line of the gym's country, shown under the last question of every update. Nothing to send for someone under 18, or with no coach now. If their coach has changed, how many earlier updates the new one can't read (earlier): theirs to share or not. Read-only.
 
 |  |  |
 | --- | --- |
@@ -2110,7 +2110,8 @@ No fields.
 | `messages[].words` | string | yes |   |   |
 | `messages[].at` | string | yes |   |   |
 | `earlier` | object or null | yes |   |   |
-| `earlier.coach` | string | yes |   |   |
+| `earlier.coachId` | string | yes |   | Who would read them: given back to updatesShare |
+| `earlier.coach` | string or null | yes |   |   |
 | `earlier.count` | number | yes |   |   |
 | `help` | object | yes |   |   |
 | `help.name` | string | yes |   |   |
@@ -2121,7 +2122,7 @@ No fields.
 
 ### updateSend
 
-For the signed-in member: send an update to their coach, the answer to each question by its id (one left out is sent empty) and the photo's file if it asks for one. Only the newest of each can be sent, late or not; one sent already stays as it was sent. Read by the member and that coach alone.
+For the signed-in member: send an update to their coach, the answer to each question by its id (one left out is sent empty) and the photo's file if it asks for one. Only the newest of each can be sent, late or not; one sent already stays as it was sent. It goes to the coach they have now, whoever asked for it, and is refused with none, or for someone under 18. Read by the member and that coach alone.
 
 |  |  |
 | --- | --- |
@@ -2151,7 +2152,7 @@ For the signed-in member: send an update to their coach, the answer to each ques
 
 ### updatesShare
 
-For the signed-in member whose coach has changed: let the new coach read the updates they sent before, with their answers and the replies. Until they say so the new coach reads only those sent since they became their coach. Returns how many were shared.
+For the signed-in member whose coach has changed: let the new coach read the updates they sent before, with their answers and the replies. coachId is the one they were shown (updatesMine's earlier): refused if their coach has changed since. Until they say so the new coach reads only those sent since they became their coach. Returns how many were shared.
 
 |  |  |
 | --- | --- |
@@ -2160,7 +2161,9 @@ For the signed-in member whose coach has changed: let the new coach read the upd
 
 #### Input
 
-No fields.
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `coachId` | string | yes | min length 1, max length 64 |   |
 
 #### Output
 
@@ -2422,7 +2425,7 @@ A coach writes to a client who has missed several updates in a row: an alert on 
 
 ### updateSetUps
 
-The updates asked of one client, each with its questions, how often and by when it is due, whether it is on and the next day; and what a new one starts with: the gym's own day and hour and the ready questions. Read-only.
+The updates asked of one client, each with its questions, how often and by when it is due, whether it is on and the next day; and what a new one starts with: the gym's own day and hour and the ready questions. Nobody under 18 is asked (adult is false). Read-only.
 
 |  |  |
 | --- | --- |
@@ -2441,6 +2444,7 @@ The updates asked of one client, each with its questions, how often and by when 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `allowed` | boolean | yes |   | The gym has updates turned on |
+| `adult` | boolean | yes |   | False for someone under 18, who is never asked |
 | `today` | string | yes |   |   |
 | `setUps` | array of object | yes |   |   |
 | `setUps[].id` | string | yes |   |   |
@@ -2470,7 +2474,7 @@ The updates asked of one client, each with its questions, how often and by when 
 
 ### updateSave
 
-Ask a client for an update: the questions, how often (every day, week, 2 weeks or month), the day and the hour it is due by. Every day asks at most three questions. Changing the questions changes the next one, never what was sent. Turned off, no more are asked for. Sent to whoever is the client's coach at the time.
+Ask a client for an update: the questions, how often (every day, week, 2 weeks or month), the day and the hour it is due by. Every day asks at most three questions. Changing the questions changes the next one, never what was sent. Turned off, no more are asked for. Sent to whoever is the client's coach at the time. Nobody under 18 is asked: only their coach would read the answers.
 
 |  |  |
 | --- | --- |
@@ -2555,7 +2559,7 @@ Ask a client for an update: the questions, how often (every day, week, 2 weeks o
 
 ### updateOpens
 
-**Tell a client their update is due today.** On the day an update is due, tells the customer it is ready to fill in. Not when their membership is paused or their coach is on leave: that one doesn't count. Message: Update due.
+**Tell a client their update is due today.** On the day an update is due, tells the customer it is ready to fill in. Not when their membership is paused, they have no coach now, the coach is on leave or they are under 18: that one doesn't count. Message: Update due.
 
 |  |  |
 | --- | --- |
@@ -2563,9 +2567,27 @@ Ask a client for an update: the questions, how often (every day, week, 2 weeks o
 | Steps | `check` See whether this one counts; `send` Tell the customer |
 | Gatekeepers | `email-send` |
 
+### updateCoach
+
+**Give an open update to a new coach.** When a customer's coach changes, puts the new one on the update they can still send, so it goes to someone who can read it.
+
+|  |  |
+| --- | --- |
+| Trigger | record on programs.assignment (created, updated) |
+| Steps | `give` Put the new coach on it |
+
+### updateSent
+
+**Keep who an update was sent to.** When a customer sends an update just after their coach changed, puts it in the new coach's list: it was sent to them.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on programs.updatedue, field state |
+| Steps | `give` Put it in the new coach's list |
+
 ### updateCloses
 
-**When an update isn't sent in time.** At the hour an update is due, marks one not sent as missed, or as excused when the customer's membership is paused or the coach is on leave. At the gym's number missed in a row, tells the coach once. It can still be sent, marked late.
+**When an update isn't sent in time.** At the hour an update is due, marks one not sent as missed, or as excused when the customer's membership is paused, they have no coach now, the coach is on leave or they are under 18. At the gym's number missed in a row, tells the coach once. It can still be sent, marked late.
 
 |  |  |
 | --- | --- |
@@ -2736,6 +2758,7 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`settings.helpLine`](/reference/operations/settings/#settingshelpline)
 - [`subscription.list`](/reference/operations/subscription/#subscriptionlist)
 - [`staffing.now`](/reference/operations/staffing/#staffingnow)
+- [`record.adultMayKeep`](/reference/operations/record/#recordadultmaykeep)
 - [`notification.send`](/reference/operations/notification/#notificationsend)
 
 Host modules it asks for: `ops`, `ai`, `routine-mail`, `email-send`.

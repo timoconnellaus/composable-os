@@ -435,7 +435,8 @@ A published version of a program given to a person or to a class type from a sta
       "inTurn",
       "waitingOn",
       "waitingName",
-      "assignedByName"
+      "assignedByName",
+      "coach"
     ],
     "write": []
   },
@@ -1247,12 +1248,11 @@ An update a client was asked for on a day: sent, missed or excused. Never what t
 | `timezone` | `timezone` | Time zone |   | read-only |   |
 | `questions` | `document` | Questions |   | read-only | What is asked, in order: 1 to 5, a number, yes or no, words, a photo. |
 | `state` | `select` | State |   | one of `waiting`, `sent`, `missed`, `excused` |   |
-| `sentAt` | `datetime` | Sent at |   |   |   |
 | `repliedAt` | `datetime` | Replied at |   | read-only |   |
-| `note` | `text` | Coach's message |   |   | What the coach wrote after several were missed. |
-| `noteAt` | `datetime` | Message sent at |   |   |   |
-| `notice` | `text` | Notice |   |   | The business's own words, sent after several were missed. |
-| `noticeAt` | `datetime` | Notice sent at |   |   |   |
+| `note` | `text` | Coach's message |   | read-only | What the coach wrote after several were missed. |
+| `noteAt` | `datetime` | Message sent at |   | read-only |   |
+| `notice` | `text` | Notice |   | read-only | The business's own words, sent after several were missed. |
+| `noticeAt` | `datetime` | Notice sent at |   | read-only |   |
 
 ### Relations
 
@@ -1334,7 +1334,6 @@ An update a client was asked for on a day: sent, missed or excused. Never what t
       "timezone",
       "questions",
       "state",
-      "sentAt",
       "repliedAt",
       "note",
       "noteAt",
@@ -1369,6 +1368,7 @@ What a client answered their coach, with the reply. Read by the two of them alon
 | `person` | `relation` | Person | yes | to `person` |   |
 | `day` | `date` | Day |   |   |   |
 | `coach` | `user` | Sent to |   |   |   |
+| `sentAt` | `datetime` | Sent at |   | read-only |   |
 | `shownTo` | `user` | Also shown to |   |   | A later coach the client chose to show it to. |
 | `answers` | `document` | Answers |   |   | Each question as it was asked, with its answer. |
 | `photo` | `file` | Photo |   |   |   |
@@ -1402,6 +1402,7 @@ What a client answered their coach, with the reply. Read by the two of them alon
       "day",
       "coach",
       "shownTo",
+      "sentAt",
       "answers",
       "photo",
       "reply",
@@ -1409,6 +1410,7 @@ What a client answered their coach, with the reply. Read by the two of them alon
     ],
     "write": [],
     "private": true,
+    "adults": true,
     "carers": {
       "named": [
         "coach",

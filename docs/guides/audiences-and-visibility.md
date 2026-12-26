@@ -44,7 +44,8 @@ recorded themselves. They read it, and the staff account that looks after them n
 staff, an admin included, it does not exist. A private record can also be sent to one member of staff
 (`customer.carers`, [ADR 2360](../adr/2360-a-private-record-sent-to-someone-who-may-answer.md)): a client's
 weekly update, which the coach it names reads and answers while they look after that client. The next
-coach reads it only if the client shows it to them.
+coach reads it only if the client shows it to them. An object can also refuse one for anyone under 18
+(`customer.adults`).
 
 ## A customer's call
 

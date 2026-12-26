@@ -161,6 +161,15 @@ describe("a coach's weekly updates", () => {
     expect(made.at(-1)?.[1]).toMatchObject({ on: false });
   });
 
+  it("says why someone under 18 can't be asked", async () => {
+    const { hooks } = hooksOf({ useUpdateSetUps: { ...updateSetUps, adult: false, setUps: [] } });
+    await draw(<UpdatesScreen programs={hooks} />);
+    await press("Questions and days");
+    await press("Priya Nair");
+    expect(words()).toContain("Weekly updates are for people aged 18 and over.");
+    expect(words()).not.toContain("Add a question");
+  });
+
   it("asks everyone on a plan", async () => {
     const { hooks, made } = hooksOf();
     await draw(<UpdatesScreen programs={hooks} />);

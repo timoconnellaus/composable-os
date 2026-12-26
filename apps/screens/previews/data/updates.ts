@@ -156,6 +156,7 @@ export const coachUpdates: CoachUpdates = {
 const start = { every: "week", day: "sun", hour: 18, questions: updateQuestions } as const;
 export const updateSetUps: UpdateSetUps = {
   allowed: true,
+  adult: true,
   today: TODAY,
   setUps: coachUpdates.clients[1]?.setUps ?? [],
   start: { ...start, questions: updateQuestions },

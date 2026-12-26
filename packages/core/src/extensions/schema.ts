@@ -185,6 +185,7 @@ export interface ObjectDefinitionJson {
         }
       | undefined;
     private?: true | "alone" | { field: string; in: string[] } | undefined;
+    adults?: boolean | undefined;
     carers?: { named?: string[] | undefined; write?: string[] | undefined } | undefined;
   };
   /** Who on the staff looks after the Person a record is about (ADR 0831), its states resolved. */

@@ -735,6 +735,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "quote.decline",
       // Stage 35 step 8 (ADR 1640): the quote read by its link, without an account.
       "quote.view",
+      // Stage 172 (ADR 2320): whether the caller is an adult to keep a private record for.
+      "record.adultMayKeep",
       // Stage 158 (ADR 2181): a room's free times read its hours, claims and closures, core tables.
       "rooms.free",
       // Stage 83 step 4 (ADR 1032): a pairing and a screen's device row are core tables, read for

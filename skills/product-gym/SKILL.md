@@ -225,7 +225,7 @@ Recording is in the phone app; the website shows them in History and Progress. T
 because staff cannot make one.
 A coach's **weekly update** is on Training too (stage 176, ADR 2364): a card on the day it's due, one
 question a screen, "Sent to Tess", and the replies. Say "Weekly update", never "check-in", which means
-arriving. Only the member and the coach it was sent to read the answers, so never put one in a list, a
+arriving. Nobody under 18 is asked. Only the member and the coach it was sent to read the answers, so never put one in a list, a
 report, a message or anything an assistant reads, and never score or colour how someone feels. Under the
 last question there is always the crisis line of the gym's country, and nobody is told it was pressed.
 The demo gym asks three clients and has no answers.

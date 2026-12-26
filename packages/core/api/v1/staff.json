@@ -182727,7 +182727,7 @@
     },
     {
       "name": "x.programs.updateSave",
-      "description": "Ask a client for an update: the questions, how often (every day, week, 2 weeks or month), the day and the hour it is due by. Every day asks at most three questions. Changing the questions changes the next one, never what was sent. Turned off, no more are asked for. Sent to whoever is the client's coach at the time. (Extension tool from Programs 0.1.0.)",
+      "description": "Ask a client for an update: the questions, how often (every day, week, 2 weeks or month), the day and the hour it is due by. Every day asks at most three questions. Changing the questions changes the next one, never what was sent. Turned off, no more are asked for. Sent to whoever is the client's coach at the time. Nobody under 18 is asked: only their coach would read the answers. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -182971,7 +182971,7 @@
     },
     {
       "name": "x.programs.updateSetUps",
-      "description": "The updates asked of one client, each with its questions, how often and by when it is due, whether it is on and the next day; and what a new one starts with: the gym's own day and hour and the ready questions. Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "The updates asked of one client, each with its questions, how often and by when it is due, whether it is on and the next day; and what a new one starts with: the gym's own day and hour and the ready questions. Nobody under 18 is asked (adult is false). Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -182997,6 +182997,10 @@
           "allowed": {
             "type": "boolean",
             "description": "The gym has updates turned on"
+          },
+          "adult": {
+            "type": "boolean",
+            "description": "False for someone under 18, who is never asked"
           },
           "today": {
             "type": "string"
@@ -183197,6 +183201,7 @@
         },
         "required": [
           "allowed",
+          "adult",
           "today",
           "setUps",
           "start"

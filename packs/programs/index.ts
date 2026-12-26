@@ -218,8 +218,8 @@ export default defineExtension({
     // members make their own workouts and the weekly goal they begin with.
     // settings.helpLine: the crisis line of the business's country, under a weekly update's last
     // question (ADR 2362). subscription.list and staffing.now: whether a week counts, by a paused
-    // membership or a coach on leave, and the coach's name (ADR 2361). notification.send: the coach
-    // told once.
+    // membership or a coach on leave, and the coach's name (ADR 2361). record.adultMayKeep: nobody
+    // under 18 is asked (ADR 2360). notification.send: the coach told once.
     operations: [
       "settings.timezone",
       "record.usedBy",
@@ -227,6 +227,7 @@ export default defineExtension({
       "settings.helpLine",
       "subscription.list",
       "staffing.now",
+      "record.adultMayKeep",
       "notification.send",
     ],
     modules: ["ops", "ai", "routine-mail", "email-send"],
@@ -855,6 +856,8 @@ export default defineExtension({
           "waitingName",
           // Who gave them the program: `today` names them on a day with nothing planned.
           "assignedByName",
+          // Who coaches them now: who a weekly update of theirs is sent to (stage 176).
+          "coach",
         ],
         write: [],
       },
@@ -1575,22 +1578,33 @@ export default defineExtension({
             { value: "excused", label: "Excused" },
           ],
         },
-        sentAt: { type: "datetime", label: "Sent at", zoneField: "timezone" },
         repliedAt: { type: "datetime", label: "Replied at", readOnly: true, zoneField: "timezone" },
         note: {
           type: "text",
           label: "Coach's message",
+          readOnly: true,
           maxLength: NOTE_MAX,
           description: "What the coach wrote after several were missed.",
         },
-        noteAt: { type: "datetime", label: "Message sent at", zoneField: "timezone" },
+        noteAt: {
+          type: "datetime",
+          label: "Message sent at",
+          readOnly: true,
+          zoneField: "timezone",
+        },
         notice: {
           type: "text",
           label: "Notice",
+          readOnly: true,
           maxLength: NOTE_MAX,
           description: "The business's own words, sent after several were missed.",
         },
-        noticeAt: { type: "datetime", label: "Notice sent at", zoneField: "timezone" },
+        noticeAt: {
+          type: "datetime",
+          label: "Notice sent at",
+          readOnly: true,
+          zoneField: "timezone",
+        },
       },
       unique: [{ fields: ["update", "person", "day"] }],
       states: {
@@ -1618,7 +1632,6 @@ export default defineExtension({
           "timezone",
           "questions",
           "state",
-          "sentAt",
           "repliedAt",
           "note",
           "noteAt",
@@ -1651,6 +1664,7 @@ export default defineExtension({
         person: { type: "relation", label: "Person", to: "person", required: true },
         day: { type: "date", label: "Day" },
         coach: { type: "user", label: "Sent to" },
+        sentAt: { type: "datetime", label: "Sent at", readOnly: true },
         shownTo: {
           type: "user",
           label: "Also shown to",
@@ -1670,9 +1684,22 @@ export default defineExtension({
       unique: [{ fields: ["due"] }],
       customer: {
         field: "person",
-        read: ["label", "due", "day", "coach", "shownTo", "answers", "photo", "reply", "repliedAt"],
+        read: [
+          "label",
+          "due",
+          "day",
+          "coach",
+          "shownTo",
+          "sentAt",
+          "answers",
+          "photo",
+          "reply",
+          "repliedAt",
+        ],
         write: [],
         private: true,
+        // Only a coach reads it: a parent or the gym could not, so nobody under 18 is asked.
+        adults: true,
         carers: { named: ["coach", "shownTo"], write: ["reply", "repliedAt"] },
       },
       indexes: [["person"], ["due"]],

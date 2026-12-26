@@ -2894,7 +2894,10 @@ where a uniqueness rule allows one, the survivor's stays (`records/relations.ts`
 ([ADR 2360](adr/2360-a-private-record-sent-to-someone-who-may-answer.md)) a record is sent to somebody:
 `named` user fields narrow its staff reader to the account they name, and `write` lists what that person may
 change (a reply). Their change is audited with no values and raises nothing else (`pipeline.ts`). A private
-file on a record that is always private is opened by whoever reads the record (`photos/store.ts`).
+file on a record that is always private is opened by whoever reads the record (`photos/store.ts`). With
+`customer.adults` none is made for someone under 18, by the host's one answer to who is a child; a pack's
+tool, or a shipped pack's automation, asks `record.adultMayKeep` before it offers one
+(`operations/record-private.ts`).
 
 **Through their own records** ([ADR 0439](adr/0439-what-a-customer-reads-through-their-own-records.md),
 `packages/core/src/visibility/via.ts`). `customerVia: { from, field, read }` on an object: a
@@ -3523,7 +3526,8 @@ and `goalSet` are the rest. A tool the member calls reads the pack's settings wi
 a day (waiting, sent, missed, excused; no answer on it), and `programs.updateanswer` the answers and the
 reply, private to the client and the coach it was sent to. `updates-automations.ts` makes the next ones each
 night, tells the client, marks the missed ones and tells the coach once; it asks the host who is on leave with
-`staffing.now` ([ADR 2361](adr/2361-a-packs-automation-asks-who-is-away.md)) and reads no answer.
+`staffing.now` ([ADR 2361](adr/2361-a-packs-automation-asks-who-is-away.md)) and reads no answer. Nobody under 18 is asked,
+and an update goes to the coach its client has when they send it.
 `updates-tools.ts` holds what the client and the coach call; `updates-plans.ts` a whole plan's. The crisis line
 under the last question is the host's, by country: `settings.helpLine`
 ([ADR 2362](adr/2362-a-crisis-line-for-the-businesss-country.md)).

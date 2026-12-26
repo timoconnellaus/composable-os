@@ -31,8 +31,25 @@ whoever looks after them now. Three things were missing:
 4. **A private file field on a record its object always keeps private names no `readers`.** Whoever
    reads the record opens the file, and nobody opens it by a permission. An account that holds a pack
    role may call `photo.open` for this, and it is answered for these files only.
-5. `carers` goes only beside `private: true` or `{ field, in }`; never `"alone"`. A field named there that
+5. **`customer.adults`: none is made for someone under 18**, whoever asks. Only the coach would read what a
+   child said, and neither their parent nor the business could. The host refuses the write by its own answer
+   to who is a child (`isMinor`: marked by staff, by date of birth, or somebody's dependant), so a photo sent
+   with it is on no record and is deleted within a day. A pack's tool asks `record.adultMayKeep` first, about
+   the caller or somebody they look after. An automation of a pack that ships with the platform may ask it about
+   anyone, so that nobody under 18 is asked at all. The answer is yes or no, never an age. An unknown age is
+   an adult's, as it is everywhere else.
+6. `carers` goes only beside `private: true` or `{ field, in }`; never `"alone"`. A field named there that
    is not on the object lets nobody in.
+
+## Beside `teamWrites`
+
+ADR 2320 (body scans) adds `customer.teamWrites`, and shares `customer.adults` and `record.adultMayKeep` with
+this one. They are for two different records:
+
+- `teamWrites`: anyone who looks after the customer now makes, changes and removes the whole record. It is
+  the customer's own, whoever types it in.
+- `carers`: the record is a message. Only the person it was sent to reads it, and they change only the fields
+  that hold their answer.
 
 ## Considered
 

@@ -554,6 +554,8 @@ export interface CustomerDeclaration {
     | "alone"
     | { readonly field: string; readonly in: readonly string[] }
     | undefined;
+  /** Beside `private`: none is made for a child (ADR 2320). */
+  readonly adults?: boolean | undefined;
   /**
    * What the staff who look after them may do with a private record (ADR 2360): `named` are the
    * user fields one of which must name the account that reads it, `write` the fields it changes.

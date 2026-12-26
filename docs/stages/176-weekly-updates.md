@@ -53,6 +53,9 @@ Someone with the whole client list also sets one for everyone on a membership pl
 5. The coach is told once however many are missed in a row. Sending one, late or not, ends the run.
 6. A daily one is the same thing, with at most three questions.
 7. No score, no colour and no average on how someone feels.
+8. Nobody under 18 is asked, by their coach or through a plan, and the host keeps no answer or photo of theirs:
+   only the coach could read it.
+9. An update goes to the coach the client has when they send it. With no coach it can't be sent.
 
 ## Settings (Programs)
 
@@ -68,7 +71,7 @@ Someone with the whole client list also sets one for everyone on a membership pl
 ## Not here
 
 Targets for how fast a coach replies, videos, food photos, body numbers going to scans (scans aren't
-built), a chat (its own piece), a coach asking a child, and answers in the demo gym (staff cannot send one).
+built), a chat (its own piece), a coach asking someone under 18, and answers in the demo gym (staff cannot send one).
 
 ## Acceptance criteria
 
@@ -81,6 +84,9 @@ built), a chat (its own piece), a coach asking a child, and answers in the demo 
 6. A late one can be sent, is marked late, and ends the run.
 7. The crisis line is the one of the business's country, or the directory of every country's.
 8. A gym that changes no setting has none of this.
+9. A client marked under 18, a linked child and a child on a plan are asked nothing and can send nothing; one
+   already waiting is excused.
+10. An update sent after the coach changed is read by the new coach and not the last one.
 
 ## Migrations and numbers
 

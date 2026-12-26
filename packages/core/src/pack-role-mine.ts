@@ -40,6 +40,7 @@ import {
   PACK_ROLE_STAFF_READS,
   PACK_ROLE_TEXTS,
   PACK_ROLE_TODAY,
+  PACK_ROLE_TOOL_READS,
   PACK_ROLE_UPLOADS,
 } from "./pack-roles.ts";
 import { viewColumnOf } from "./records/columns.ts";
@@ -72,6 +73,7 @@ const RECORD_POINT_CALLS: ReadonlySet<string> = new Set([
  */
 const LIMIT_PASSES: ReadonlySet<string> = new Set([
   ...PACK_ROLE_CORE_READS,
+  ...PACK_ROLE_TOOL_READS,
   ...PACK_ROLE_OWN,
   ...PACK_ROLE_TODAY,
   // Anyone's basics (stage 79): `person.basics` holds the limit itself, showing notes only for

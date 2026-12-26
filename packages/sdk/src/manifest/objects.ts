@@ -244,6 +244,7 @@ export const objectManifestSchema = z.object({
             .strict(),
         ])
         .optional(),
+      adults: z.boolean().optional(),
       // What the staff who look after them may do with a private record (ADR 2360).
       carers: z
         .object({

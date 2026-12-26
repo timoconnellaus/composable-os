@@ -24,6 +24,7 @@ import {
   UnknownOperationError,
   ValidationError,
 } from "../errors.ts";
+import { isShippedPack } from "../extensions/is-shipped.ts";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
@@ -1594,15 +1595,7 @@ export const staffingNow = defineOperation({
   actors: ["automation"],
   mcp: { expose: false },
   async handler(input, ctx) {
-    const pack = ctx.extension?.id;
-    const row = pack
-      ? await ctx.db
-          .selectFrom("core_extensions")
-          .select(["source", "status"])
-          .where("id", "=", pack)
-          .executeTakeFirst()
-      : undefined;
-    if (row?.source !== "shipped" || row.status !== "active") {
+    if (!(await isShippedPack(ctx.db, ctx.extension?.id))) {
       throw new UnknownOperationError("staffing.now");
     }
     const at = new Date(input.at ?? ctx.now).toISOString();

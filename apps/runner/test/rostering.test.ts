@@ -491,8 +491,6 @@ describe("the team role (criterion 7)", () => {
         "access.mine",
         "ack.confirm",
         "ack.mine",
-        // Its own pack's settings, for the tools it calls (ADR 2031).
-        "extensionSettings.mine",
         // The photo or file on a record it may open (ADRs 2100, 2360).
         "photo.open",
         "photo.serve",

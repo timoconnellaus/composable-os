@@ -173,6 +173,19 @@ function ClientSetUp({
   const read = programs.useUpdateSetUps({ personId });
   const save = programs.useSaveUpdateSetUp();
   const setUp = read.data ? (read.data.setUps.find((one) => one.on) ?? read.data.setUps[0]) : null;
+  // One set up before they were marked as under 18 is still theirs to stop.
+  if (read.data?.adult === false && !setUp?.on)
+    return (
+      <>
+        <PageHeader
+          back={<BackTo label={t("gym.updates.whoTitle")} onBack={onBack} />}
+          title={t("gym.updates.askNamed", { name })}
+        />
+        <div className={BODY}>
+          <p className="text-sm text-muted-foreground">{t("gym.updates.adultsOnly")}</p>
+        </div>
+      </>
+    );
   return (
     <SetUpForm
       key={read.data ? "read" : "reading"}

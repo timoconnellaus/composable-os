@@ -22,6 +22,7 @@ import {
   updateName,
 } from "./updates.ts";
 import {
+  ANSWER,
   DUE,
   LOOKED_AFTER,
   questionsOf,
@@ -41,8 +42,8 @@ const MAIL = {
 } as const;
 
 const SETTINGS = ["settings.timezone", "extensionSettings.mine"] as const;
-/** What says whether a week counts: a membership paused, and a coach on leave. */
-const COUNTS = ["subscription.list", "staffing.now"] as const;
+/** What says whether a week counts: a membership paused, a coach on leave, someone under 18. */
+const COUNTS = ["subscription.list", "staffing.now", "record.adultMayKeep"] as const;
 
 // --- Who, and whether it counts -------------------------------------------------------------------
 
@@ -112,15 +113,40 @@ async function staffNow(ctx: ExtensionContext, coaches: readonly string[]) {
   return out;
 }
 
-async function isAway(ctx: ExtensionContext, coach: string | null): Promise<boolean> {
-  if (!coach) return false;
-  return (await staffNow(ctx, [coach])).get(coach)?.onLeave === true;
+/** Whether this person may be asked: nobody under 18 is, by the host's own answer (ADR 2360). */
+const mayAsk = async (ctx: ExtensionContext, person: string) =>
+  (
+    await ctx.ops.call<{ may: boolean }>("record.adultMayKeep", {
+      object: ANSWER,
+      personId: person,
+    })
+  ).may;
+
+/** The coach its client has now, put on the update when it is another's; null with none. */
+async function coachNow(ctx: ExtensionContext, due: RecordShape): Promise<Coach | null> {
+  const person = text(due.values.person) ?? "";
+  const coach = (await coachesOf(ctx, [person])).get(person);
+  if (!coach) return null;
+  const now = (await staffNow(ctx, [coach])).get(coach) ?? { name: null, onLeave: false };
+  if (coach !== text(due.values.coach)) {
+    await ctx.ops.call("record.update", {
+      object: DUE,
+      id: due.id,
+      values: { coach, coachName: now.name },
+    });
+  }
+  return now;
 }
 
-/** Whether this one does not count: its client is paused, or its coach is away. */
-const isExcused = async (ctx: ExtensionContext, due: RecordShape) =>
-  (await isPaused(ctx, text(due.values.person) ?? "")) ||
-  (await isAway(ctx, text(due.values.coach)));
+/**
+ * Whether this one does not count: its client has no coach now, or is paused or under 18, or the
+ * coach is away. The update is given the coach they have now on the way.
+ */
+async function isExcused(ctx: ExtensionContext, due: RecordShape): Promise<boolean> {
+  const person = text(due.values.person) ?? "";
+  const coach = await coachNow(ctx, due);
+  return !coach || coach.onLeave || (await isPaused(ctx, person)) || !(await mayAsk(ctx, person));
+}
 
 /** Moves an update on from `from`; false when it has moved already (the client sent it). */
 async function move(ctx: ExtensionContext, id: string, from: DueState, to: DueState) {
@@ -208,16 +234,19 @@ export async function makeNext(
         1,
       )
     ).items[0];
+    const unasked = have && Date.parse(text(have.values.opensAt) ?? "") > now.getTime();
+    if (have && !unasked) continue;
+    if (!(await mayAsk(ctx, person))) {
+      if (have?.values.state === "waiting") await move(ctx, have.id, "waiting", "excused");
+      continue;
+    }
     if (have) {
-      const unasked = Date.parse(text(have.values.opensAt) ?? "") > now.getTime();
-      if (unasked) {
-        await ctx.ops.call("record.update", {
-          object: DUE,
-          id: have.id,
-          // Let go of when its set-up was turned off, and wanted again.
-          values: have.values.state === "excused" ? { ...values, state: "waiting" } : values,
-        });
-      }
+      await ctx.ops.call("record.update", {
+        object: DUE,
+        id: have.id,
+        // Let go of when its set-up was turned off, and wanted again.
+        values: have.values.state === "excused" ? { ...values, state: "waiting" } : values,
+      });
       continue;
     }
     try {
@@ -256,7 +285,7 @@ export async function ownSetUps(ctx: ExtensionContext): Promise<Asked[]> {
 
 export const MAKES = {
   reads: [UPDATE, DUE, ASSIGNMENT, "person"],
-  calls: [...SETTINGS, "person.get", "staffing.now"],
+  calls: [...SETTINGS, "person.get", "staffing.now", "record.adultMayKeep"],
   writes: [
     { object: DUE, action: "create" as const, count: 2000 },
     { object: DUE, action: "update" as const, count: 2000 },
@@ -301,8 +330,7 @@ async function afterMissed(
   count: number,
   settings: UpdateSettings,
 ): Promise<{ told: boolean; notice: boolean }> {
-  const coach = text(due.values.coach);
-  const told = count === settings.tellAfter && coach !== null;
+  const told = count === settings.tellAfter && text(due.values.coach) !== null;
   if (told) {
     await ctx.notify(
       { field: "coach" },
@@ -324,9 +352,9 @@ async function afterMissed(
 }
 
 const AFTER_MISSED = {
-  reads: [DUE],
+  reads: [DUE, ASSIGNMENT],
   calls: [...COUNTS, ...SETTINGS],
-  writes: [{ object: DUE, action: "update" as const, count: 2 }],
+  writes: [{ object: DUE, action: "update" as const, count: 3 }],
   notifies: [{ to: { field: "coach" }, message: "Someone missed several updates in a row" }],
 };
 
@@ -345,9 +373,9 @@ export const updatesDaily = defineAutomation({
     {
       name: "close",
       label: "Close what was left open",
-      reads: [DUE],
+      reads: [DUE, ASSIGNMENT],
       calls: [...COUNTS, ...SETTINGS],
-      writes: [{ object: DUE, action: "update", count: 2000 }],
+      writes: [{ object: DUE, action: "update", count: 4000 }],
     },
     { name: "make", label: "Make the next ones", ...MAKES },
   ],
@@ -437,7 +465,8 @@ export const updateOpens = defineAutomation({
   label: "Tell a client their update is due today",
   description:
     "On the day an update is due, tells the {term:customer} it is ready to fill in. Not when their " +
-    "membership is paused or their coach is on leave: that one doesn't count. Message: Update due.",
+    "membership is paused, they have no coach now, the coach is on leave or they are under 18: " +
+    "that one doesn't count. Message: Update due.",
   trigger: { type: "dateRelative", object: DUE, field: "opensAt", minutesAfter: 0 },
   conditions: { field: "state", op: "eq", value: "waiting" },
   connections: [MAIL],
@@ -458,17 +487,7 @@ export const updateOpens = defineAutomation({
       const due = await readDue(ctx, id);
       if (due.values.state !== "waiting" || !(await updateSettings(ctx)).on) return null;
       // The coach they have today, who may have changed since it was made. With none, nobody asks.
-      const person = text(due.values.person) ?? "";
-      const coach = (await coachesOf(ctx, [person])).get(person);
-      const now = coach ? (await staffNow(ctx, [coach])).get(coach) : undefined;
-      if (coach && coach !== text(due.values.coach)) {
-        await ctx.ops.call("record.update", {
-          object: DUE,
-          id,
-          values: { coach, coachName: now?.name ?? null },
-        });
-      }
-      if (coach && !now?.onLeave && !(await isPaused(ctx, person))) {
+      if (!(await isExcused(ctx, due))) {
         return hourInZone(text(due.values.dueAt) ?? "", text(due.values.timezone) ?? "UTC");
       }
       await move(ctx, id, "waiting", "excused");
@@ -481,12 +500,87 @@ export const updateOpens = defineAutomation({
   },
 });
 
+export const updateCoach = defineAutomation({
+  label: "Give an open update to a new coach",
+  description:
+    "When a {term:customer}'s coach changes, puts the new one on the update they can still send, " +
+    "so it goes to someone who can read it.",
+  trigger: { type: "record", object: ASSIGNMENT, on: ["created", "updated"] },
+  conditions: { field: "coach", op: "is_not_null" },
+  rails: { debounceSeconds: 0 },
+  steps: [
+    {
+      name: "give",
+      label: "Put the new coach on it",
+      reads: [ASSIGNMENT, DUE],
+      calls: ["staffing.now"],
+      writes: [{ object: DUE, action: "update", count: 40 }],
+    },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { skipped: "no program" };
+    return step.do("give", async () => {
+      const given = await ctx.ops.call<RecordShape>("record.get", { object: ASSIGNMENT, id });
+      const person = text(given.values.person);
+      if (!person) return { looked: 0 };
+      const { items } = await all(
+        ctx,
+        DUE,
+        and(
+          { field: "person", op: "eq", value: person },
+          { field: "opensAt", op: "lte", value: new Date().toISOString() },
+        ) as Filter,
+        { field: "dueAt", direction: "desc" },
+        100,
+      );
+      // The newest of each: one behind it has closed, and stays the coach's who asked for it. One
+      // sent stays with who it was sent to.
+      const newest = new Map<string | null, RecordShape>();
+      for (const due of items) {
+        const from = text(due.values.update);
+        if (!newest.has(from)) newest.set(from, due);
+      }
+      for (const due of newest.values()) {
+        if (due.values.state !== "sent") await coachNow(ctx, due);
+      }
+      return { looked: newest.size };
+    });
+  },
+});
+
+export const updateSent = defineAutomation({
+  label: "Keep who an update was sent to",
+  description:
+    "When a {term:customer} sends an update just after their coach changed, puts it in the new " +
+    "coach's list: it was sent to them.",
+  trigger: { type: "fieldChanged", object: DUE, field: "state" },
+  conditions: { field: "state", op: "eq", value: "sent" },
+  rails: { debounceSeconds: 0 },
+  steps: [
+    {
+      name: "give",
+      label: "Put it in the new coach's list",
+      reads: [ASSIGNMENT, DUE],
+      calls: ["staffing.now"],
+      writes: [{ object: DUE, action: "update", count: 1 }],
+    },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { skipped: "no update" };
+    return step.do("give", async () => ({
+      coached: (await coachNow(ctx, await readDue(ctx, id))) !== null,
+    }));
+  },
+});
+
 export const updateCloses = defineAutomation({
   label: "When an update isn't sent in time",
   description:
     "At the hour an update is due, marks one not sent as missed, or as excused when the " +
-    "{term:customer}'s membership is paused or the coach is on leave. At the gym's number missed in a " +
-    "row, tells the coach once. It can still be sent, marked late.",
+    "{term:customer}'s membership is paused, they have no coach now, the coach is on leave or they " +
+    "are under 18. At the gym's number missed in a row, tells the coach once. It can still be sent, marked late.",
   trigger: { type: "dateRelative", object: DUE, field: "dueAt", minutesAfter: 0 },
   conditions: { field: "state", op: "eq", value: "waiting" },
   steps: [{ name: "close", label: "Mark it, and tell the coach", ...AFTER_MISSED }],
@@ -559,6 +653,8 @@ export const updatesAutomations = {
   updatesDaily,
   updateSetUp,
   updateOpens,
+  updateCoach,
+  updateSent,
   updateCloses,
   updateReplied,
   updateNoted,

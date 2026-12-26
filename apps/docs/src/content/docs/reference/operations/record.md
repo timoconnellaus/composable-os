@@ -6,6 +6,30 @@ sidebar:
 editUrl: false
 ---
 
+## record.adultMayKeep
+
+From a tool of the extension that owns it: whether private records of an object kept for adults may be made for a person: the caller, for a customer; for a member of staff, someone they look after now; for a shipped pack's automation, anyone (ADR 2360). Never an age or a date. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Also | called only from a tool's run (`toolOnly`); host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 80, pattern `^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)?$` | Object: an extension object (`<extension>.<object>`) or a core object |
+| `personId` | string |   | min length 1, max length 64 | Staff: the Person (per_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `may` | boolean | yes |   |   |
+
 ## record.brief
 
 What to say about records in a line or two: each one's title and where it stands (its state or stage), its number and its next appointment when it has them, for a quote or an invoice its total with tax and its dates, and the same of the record it is about (the job a quote is for, the last job of work that is due), with what was paid for that one. A record that is gone, or that the caller may not read, is left out. Read-only.

@@ -82,9 +82,9 @@ function readerWhere(
   // Only a person, as with the notes kept from the whole staff (ADR 0832): not an assistant or an
   // MCP client working for the coach. A tool of the record's own pack reads for the person who
   // called it; another pack's, nothing.
-  const { person } = principal;
-  if (!person || (person.extension && person.extension !== object.extension)) return null;
-  const people = looksAfterPeople({ userId: person.account, teams: teamsOf(object) });
+  const account = readingPerson(principal, object);
+  if (!account) return null;
+  const people = looksAfterPeople({ userId: account, teams: teamsOf(object) });
   if (!people) return null;
   // Sent to somebody (ADR 2360): theirs to read only while they are named on it too.
   const { named } = object.customer?.carers ?? {};
@@ -96,7 +96,7 @@ function readerWhere(
   // A field that is not there names nobody (fail closed).
   if (columns.some((column) => !column)) return null;
   const isNamed = sql.join(
-    (columns as string[]).map((column) => sql`${sql.ref(`pr.${column}`)} = ${person.account}`),
+    (columns as string[]).map((column) => sql`${sql.ref(`pr.${column}`)} = ${account}`),
     sql` OR `,
   );
   return sql`(${owner} IN (${people}) AND (${isNamed}))`;
@@ -156,6 +156,26 @@ export function privateTableWhere(
   if (!by) return sql`false`;
   const isPrivate = sql`coalesce(${sql.ref(`${alias}.${by}`)}, '') IN (${sql.join(kept.in.map((v) => sql`${v}`))})`;
   return sql`(NOT ${isPrivate} OR ${readable})`;
+}
+
+/** The person on the staff who reads the object's private records in this call, or null. */
+function readingPerson(principal: Principal, object: ObjectDefinition): string | null {
+  if (principal.kind !== "staff" || !principal.person) return null;
+  const { account, extension } = principal.person;
+  return extension && extension !== object.extension ? null : account;
+}
+
+/** Whether the person making this call looks after `owner` now. */
+export async function looksAfterOwner(
+  ctx: Pick<HandlerContext, "principal" | "db">,
+  object: ObjectDefinition,
+  owner: unknown,
+): Promise<boolean> {
+  const account = readingPerson(ctx.principal, object);
+  const people = account ? looksAfterPeople({ userId: account, teams: teamsOf(object) }) : null;
+  if (!people || typeof owner !== "string" || !owner) return false;
+  const { rows } = await sql`SELECT 1 AS found WHERE ${owner} IN (${people})`.execute(ctx.db);
+  return rows.length > 0;
 }
 
 /**

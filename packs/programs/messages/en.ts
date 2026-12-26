@@ -1328,7 +1328,8 @@ export const WORDS: Record<string, string> = {
   "gym.updates.noEarlier": "None before this one",
   "gym.updates.writeTo": "Message to {name}",
   "gym.updates.writeMissing": "Write a message",
-  "gym.updates.writeLine": "They get it as an alert, and see it on Training.",
+  "gym.updates.writeLine":
+    "They get it as an alert, and see it on Training. No links, addresses or phone numbers.",
   "gym.updates.sendMessage": "Send message",
   "gym.updates.messageSent": "Sent to {name}",
   "gym.updates.weeksMissed": "What they missed",
@@ -1340,6 +1341,8 @@ export const WORDS: Record<string, string> = {
   "gym.updates.stopped": "Stopped",
   "gym.updates.askNamed": "Ask {name}",
   "gym.updates.askLine": "Changes start with the next one. What was sent stays as it was.",
+  "gym.updates.adultsOnly":
+    "Weekly updates are for people aged 18 and over. Only you would read what they answer.",
   "gym.updates.howOften": "How often",
   "gym.updates.dueOn": "Due on",
   "gym.updates.dueBy": "Due by",

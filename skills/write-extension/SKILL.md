@@ -684,6 +684,9 @@ extension declares it; it never implements it. Each behaviour the platform has i
   `humanOnly` tool (`reply`). Never beside `"alone"`. Keep what your automations need to know (that it was
   sent, and when) on a second record with no answer on it, since no automation reads a private one. See
   Programs: `objects.updateanswer` beside `objects.updatedue`.
+  `adults: true` beside `private` refuses one for someone under 18, whoever asks: use it where a parent
+  could not read what their child said. A tool asks `record.adultMayKeep` before it offers the form, and an
+  automation before it asks anyone.
 - **`customerVia`** on an object: what a customer reads of a record one of their own records
   points to (ADR 0439), `customerVia: { from: "<id>.<object>", field, read: [fields] }`. `from` is
   another of your objects that declares a `customer` (a ticket), `field` its relation to this one

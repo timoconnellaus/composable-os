@@ -1662,6 +1662,11 @@ export interface CustomerSpec {
    */
   private?: true | "alone" | { field: string; in: readonly string[] };
   /**
+   * Beside `private`: none is made for a child, whoever asks (ADR 2320). Who is a child is the
+   * host's one answer (`isMinor`): marked by staff, by date of birth, or somebody's dependant.
+   */
+  adults?: boolean;
+  /**
    * What the staff who look after the customer may do with a private record (ADR 2360): a weekly
    * update sent to a coach, who answers it. `named`: user fields of the object; only an account one
    * of them names reads the record, and only while it looks after the customer too, so a new coach

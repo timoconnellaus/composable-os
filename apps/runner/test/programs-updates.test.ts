@@ -75,7 +75,7 @@ interface Mine {
     id: string;
     day: string;
     state: string;
-    coach: string;
+    coach: string | null;
     questions: { words: string }[];
   }[];
   sent: {
@@ -86,7 +86,7 @@ interface Mine {
     answers: { id: string; words: string; number?: number; text?: string }[];
   }[];
   messages: { coach: string | null; words: string }[];
-  earlier: { coach: string; count: number } | null;
+  earlier: { coachId: string; coach: string | null; count: number } | null;
   help: { name: string; phone: string | null };
 }
 interface Coached {
@@ -290,7 +290,11 @@ async function subscription(who: Client, state: string) {
   );
 }
 const send = (who: Client, id: string, answers: Record<string, unknown>[] = []) =>
-  run<{ sent: boolean; late: boolean }>("x.programs.updateSend", { id, answers }, as(who));
+  run<{ sent: boolean; late: boolean; coach: string | null }>(
+    "x.programs.updateSend",
+    { id, answers },
+    as(who),
+  );
 const refused = async (call: Promise<unknown>) =>
   call.then(
     () => null,
@@ -513,7 +517,13 @@ describe("weekly updates", { timeout: 120_000 }, () => {
     ]);
     await settings({ updatesNotice: false });
 
-    // The coach's own words.
+    // The coach's own words. One the host would hold back is refused, and they stay on Today.
+    for (const words of ["See www.example.com", "Ring me on 0400 123 456"]) {
+      expect(
+        await refused(run("x.programs.updateMessage", { id: missed[3], words }, staff(coach))),
+      ).toBe("invalid_input");
+    }
+    expect((await list(coach, { only: "missed" })).missed[0]?.messagedOn).toBeNull();
     await run(
       "x.programs.updateMessage",
       { id: missed[3], words: "Hi, is everything OK?" },
@@ -561,10 +571,99 @@ describe("weekly updates", { timeout: 120_000 }, () => {
     expect(await history(kai)).toBe(1);
     // The coach they had reads nothing any more.
     expect(await history(tess)).toBe(0);
-    expect((await mine(who)).earlier).toEqual({ coach: "Kai Mercer", count: 1 });
-    expect(await run("x.programs.updatesShare", {}, as(who))).toEqual({ shared: 1 });
+    expect((await mine(who)).earlier).toEqual({
+      coachId: kai.id,
+      coach: "Kai Mercer",
+      count: 1,
+    });
+    // Shown to the coach on their screen, never to whoever it is by then.
+    const share = (coachId: string) => run("x.programs.updatesShare", { coachId }, as(who));
+    expect(await refused(share(tess.id))).toBe("conflict");
+    expect(await history(kai)).toBe(1);
+    expect(await share(kai.id)).toEqual({ shared: 1 });
     expect(await history(kai)).toBe(2);
     expect((await mine(who)).earlier).toBeNull();
+  });
+
+  it("one sent after the coach changed goes to the new coach, and with no coach to nobody", async () => {
+    const who = await client("Sends late", tess);
+    const { due } = await asked(who, tess);
+    await passes(due);
+    // Their program ends before they send it.
+    const over = () =>
+      rawSql.run("UPDATE x_programs_assignment SET state = 'ended' WHERE person = ?", who.personId);
+    await over();
+    expect((await mine(who)).toSend).toEqual([]);
+    expect(await refused(send(who, due, [{ id: "need", text: "Anyone?" }]))).toBe("forbidden");
+    expect((await dues(who.personId))[0]?.state).toBe("missed");
+
+    // A new coach, who did not ask for it: named on the card, and the one who reads it.
+    await coachedBy(who.personId, kai);
+    await until(async () => expect((await dues(who.personId))[0]?.coach).toBe(kai.id));
+    expect((await mine(who)).toSend).toMatchObject([{ id: due, coach: "Kai Mercer" }]);
+    expect(await send(who, due, [{ id: "need", text: "Talk to me" }])).toMatchObject({
+      sent: true,
+      coach: "Kai Mercer",
+    });
+    expect((await mine(who)).sent).toMatchObject([{ id: due, coach: "Kai Mercer" }]);
+    expect((await list(kai)).fresh.map((f) => f.id)).toContain(due);
+    expect((await list(tess)).fresh.map((f) => f.id)).not.toContain(due);
+
+    // Sent before anything has put the new coach on it: theirs all the same.
+    const quick = await client("Sends at once", tess);
+    const second = await asked(quick, tess);
+    await rawSql.run(
+      "UPDATE x_programs_assignment SET coach = ? WHERE person = ?",
+      kai.id,
+      quick.personId,
+    );
+    expect((await mine(quick)).toSend).toMatchObject([{ id: second.due, coach: null }]);
+    expect(await send(quick, second.due)).toMatchObject({ sent: true, coach: null });
+    await ran("updateSent", second.due);
+    expect((await mine(quick)).sent).toMatchObject([{ id: second.due, coach: "Kai Mercer" }]);
+    expect((await list(kai)).fresh.map((f) => f.id)).toContain(second.due);
+    expect((await list(tess)).fresh.map((f) => f.id)).not.toContain(second.due);
+  });
+
+  it("nobody under 18 is asked, and one marked later is not chased", async () => {
+    const minor = (person: string) =>
+      run("agreement.setMinor", { personId: person, minor: true }, staff());
+    // Marked, or a child of somebody's: the coach is told, and nothing is set up.
+    const marked = await client("Marked", tess);
+    await minor(marked.personId);
+    const linked = await client("Leo", tess);
+    const parent = await client("Priya", tess);
+    await run(
+      "person.link.add",
+      { guardianId: parent.personId, dependantId: linked.personId },
+      staff(),
+    );
+    for (const child of [marked, linked]) {
+      expect(await refused(setUp(child, tess))).toBe("forbidden");
+      const seen = await run<{ adult: boolean }>(
+        "x.programs.updateSetUps",
+        { personId: child.personId },
+        staff(tess),
+      );
+      expect(seen.adult).toBe(false);
+    }
+
+    // Marked after they were asked: nothing to send, the host takes no answer, and it is excused.
+    const later = await client("Marked later", tess);
+    const { setUp: made, due } = await asked(later, tess);
+    await minor(later.personId);
+    expect((await mine(later)).toSend).toEqual([]);
+    expect(await refused(send(later, due, [{ id: "need", text: "A word" }]))).toBe("forbidden");
+    expect(
+      await rawSql.all("SELECT id FROM x_programs_updateanswer WHERE person = ?", later.personId),
+    ).toEqual([]);
+    await passes(due);
+    expect((await dues(later.personId))[0]?.state).toBe("excused");
+    expect((await list(tess, { only: "missed" })).missed.map((m) => m.personId)).not.toContain(
+      later.personId,
+    );
+    // And their coach can still turn it off.
+    await setUp(later, tess, { id: made.id, on: false });
   });
 
   it("made once a day for everyone on a plan, but not who has their own or no coach", async () => {
@@ -574,7 +673,9 @@ describe("weekly updates", { timeout: 120_000 }, () => {
     const on = await client("On the plan", tess);
     const own = await client("Asked their own", tess);
     const { principal: alone } = await newCustomer(staff(), "nocoach");
-    for (const person of [on.personId, own.personId, alone.personId]) {
+    const child = await client("A child on it", tess);
+    await run("agreement.setMinor", { personId: child.personId, minor: true }, staff());
+    for (const person of [on.personId, own.personId, alone.personId, child.personId]) {
       await rawSql.run(
         "INSERT INTO x_memberships_membership (id, title, plan, person, status, created_at, updated_at) VALUES (?, 'Coached', ?, ?, 'active', ?, ?)",
         newId("record"),
@@ -626,5 +727,6 @@ describe("weekly updates", { timeout: 120_000 }, () => {
     });
     expect(await dues(own.personId)).toHaveLength(1);
     expect(await dues(alone.personId)).toEqual([]);
+    expect(await dues(child.personId)).toEqual([]);
   });
 });

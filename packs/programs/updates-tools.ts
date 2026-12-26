@@ -3,7 +3,13 @@
 // the client and the coach they sent it to while they are their coach; never other staff, search,
 // an assistant or an automation. What is asked and when it is due is `programs.updatedue`, which
 // holds no answer, so what happens by itself (updates-automations.ts) works on that alone.
-import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
+import {
+  defineTool,
+  type ExtensionContext,
+  OpsCallError,
+  unroutineText,
+  z,
+} from "@composable-os/sdk";
 import { addDays, dateInZone, WEEKDAYS, type Weekday } from "./timetable.ts";
 import {
   all,
@@ -152,8 +158,8 @@ export const rhythmOf = (r: RecordShape): Rhythm => ({
   from: text(r.values.from) ?? "",
 });
 
-const isLate = (r: RecordShape) => {
-  const [sent, due] = [text(r.values.sentAt), text(r.values.dueAt)];
+const isLate = (r: RecordShape, given: RecordShape | undefined) => {
+  const [sent, due] = [text(given?.values.sentAt), text(r.values.dueAt)];
   return sent !== null && due !== null && Date.parse(sent) > Date.parse(due);
 };
 
@@ -171,15 +177,19 @@ const dueShape = (r: RecordShape): z.infer<typeof dueOut> => ({
   questions: questionsOf(r),
 });
 
+/** The coach's name, when this update is on them: null for one who has only just taken over. */
+const nameOn = (due: RecordShape | undefined, coach: string | null) =>
+  due && text(due.values.coach) === coach ? text(due.values.coachName) : null;
+
 const sentShape = (due: RecordShape, given: RecordShape): z.infer<typeof sentOut> => ({
   id: due.id,
   every: everyOf(due),
   day: text(due.values.day) ?? "",
   dueAt: text(due.values.dueAt) ?? "",
   hour: hourOf(due),
-  sentAt: text(due.values.sentAt),
-  late: isLate(due),
-  coach: text(due.values.coachName),
+  sentAt: text(given.values.sentAt),
+  late: isLate(due, given),
+  coach: nameOn(due, text(given.values.coach)),
   answers: listOf<Answer>(given.values.answers),
   photo: text(given.values.photo),
   reply: text(given.values.reply),
@@ -204,7 +214,36 @@ async function answersBy(
 
 const newestFirst = { field: "dueAt", direction: "desc" } as const;
 
+/**
+ * Whether answers may be kept of this person: nobody under 18 is asked, since only a coach would
+ * read what they said. The host's rule (`customer.adults`), asked before anything is offered.
+ */
+async function isAdult(ctx: ExtensionContext, personId?: string): Promise<boolean> {
+  const { may } = await ctx.ops.call<{ may: boolean }>("record.adultMayKeep", {
+    object: ANSWER,
+    ...(personId ? { personId } : {}),
+  });
+  return may;
+}
+
 // --- The client's ---------------------------------------------------------------------------------
+
+/**
+ * The signed-in member's coach now, as `coachesOf` finds everyone's: the one on the newest program
+ * that is running. What they send goes to nobody else, whoever asked for it.
+ */
+async function myCoach(ctx: ExtensionContext): Promise<string | null> {
+  const { items } = await list(ctx, ASSIGNMENT, {
+    filter: and(
+      { field: "kind", op: "eq", value: "personal" },
+      { field: "state", op: "in", value: LOOKED_AFTER },
+      { field: "coach", op: "is_not_null" },
+    ) as Filter,
+    sort: { field: "startDate", direction: "desc" },
+    limit: 1,
+  });
+  return text(items[0]?.values.coach);
+}
 
 /** Updates a client reads back. */
 const HISTORY_MAX = 26;
@@ -214,8 +253,9 @@ export const updatesMine = defineTool({
     "For the signed-in member: the updates their coach asks for. The ones to send now (the " +
     "newest of each, late ones too) with their questions, the ones they sent with their answers " +
     "and the coach's reply, newest first, and the crisis line of the gym's country, shown under " +
-    "the last question of every update. If their coach has changed, how many earlier updates the " +
-    "new one can't read (earlier): theirs to share or not. Read-only.",
+    "the last question of every update. Nothing to send for someone under 18, or with no coach now. " +
+    "If their coach has changed, how many earlier updates the new one can't read (earlier): " +
+    "theirs to share or not. Read-only.",
   input: z.object({}),
   output: z.object({
     today: z.string(),
@@ -231,7 +271,13 @@ export const updatesMine = defineTool({
         }),
       )
       .describe("What the coach or the gym wrote after some were missed, newest first"),
-    earlier: z.object({ coach: z.string(), count: z.number() }).nullable(),
+    earlier: z
+      .object({
+        coachId: z.string().describe("Who would read them: given back to updatesShare"),
+        coach: z.string().nullable(),
+        count: z.number(),
+      })
+      .nullable(),
     help: z.object({
       name: z.string(),
       phone: z.string().nullable(),
@@ -243,10 +289,12 @@ export const updatesMine = defineTool({
   risk: "read",
   audiences: ["customer"],
   async handler(_input, ctx) {
-    const [zone, settings, dues, line] = await Promise.all([
+    const [zone, settings, dues, coach, adult, line] = await Promise.all([
       gymZone(ctx),
       updateSettings(ctx),
       list(ctx, DUE, { sort: newestFirst, limit: 100 }),
+      myCoach(ctx),
+      isAdult(ctx),
       ctx.ops.call<{
         name: string;
         phone: string | null;
@@ -264,15 +312,15 @@ export const updatesMine = defineTool({
       if (seen.has(from)) continue;
       seen.add(from);
       const is = r.values.state;
-      if (settings.on && (is === "waiting" || is === "missed")) toSend.push(dueShape(r));
+      if (settings.on && adult && coach && (is === "waiting" || is === "missed")) {
+        toSend.push({ ...dueShape(r), coach: nameOn(r, coach) });
+      }
     }
     const sent = dues.items.filter((r) => r.values.state === "sent").slice(0, HISTORY_MAX);
     const answers = await answersBy(
       ctx,
       sent.map((r) => r.id),
     );
-    const latest = dues.items[0];
-    const coach = text(latest?.values.coach);
     const hidden = coach
       ? [...answers.values()].filter(
           (a) => text(a.values.coach) !== coach && text(a.values.shownTo) !== coach,
@@ -295,7 +343,16 @@ export const updatesMine = defineTool({
         ];
       }),
       earlier:
-        coach && hidden ? { coach: text(latest?.values.coachName) ?? "", count: hidden } : null,
+        coach && hidden
+          ? {
+              coachId: coach,
+              coach: nameOn(
+                dues.items.find((r) => text(r.values.coach) === coach),
+                coach,
+              ),
+              count: hidden,
+            }
+          : null,
       help: {
         name: line.name,
         phone: line.phone,
@@ -311,8 +368,9 @@ export const updateSend = defineTool({
   description:
     "For the signed-in member: send an update to their coach, the answer to each question by its " +
     "id (one left out is sent empty) and the photo's file if it asks for one. Only the newest of " +
-    "each can be sent, late or not; one sent already stays as it was sent. Read by the member " +
-    "and that coach alone.",
+    "each can be sent, late or not; one sent already stays as it was sent. It goes to the coach " +
+    "they have now, whoever asked for it, and is refused with none, or for someone under 18. Read " +
+    "by the member and that coach alone.",
   input: z.object({
     id,
     answers: z
@@ -332,14 +390,17 @@ export const updateSend = defineTool({
   audiences: ["customer"],
   redact: ["answers"],
   customerFields: {
-    [ANSWER]: ["label", "due", "day", "coach", "answers", "photo"],
-    [DUE]: ["state", "sentAt"],
+    [ANSWER]: ["label", "due", "day", "coach", "sentAt", "answers", "photo"],
+    [DUE]: ["state"],
   },
   async handler(input, ctx) {
     const due = await get(ctx, DUE, input.id);
-    const coach = text(due.values.coachName);
     const was = text(due.values.state) ?? "waiting";
-    if (was === "sent") return { sent: false, late: isLate(due), coach };
+    if (was === "sent") {
+      const given = (await answersBy(ctx, [due.id])).get(due.id);
+      const to = text(given?.values.coach);
+      return { sent: false, late: isLate(due, given), coach: nameOn(due, to) };
+    }
     if (!(await updateSettings(ctx)).on) {
       throw new OpsCallError("forbidden", "Updates are turned off.", {
         rule: "updates_off",
@@ -360,6 +421,13 @@ export const updateSend = defineTool({
         rule: "update_closed",
       });
     }
+    // The coach may have changed since it was asked for: what they say goes to who can read it.
+    let coach = await myCoach(ctx);
+    if (!coach) {
+      throw new OpsCallError("forbidden", "You don't have a coach to send this to right now.", {
+        rule: "no_coach",
+      });
+    }
     const questions = questionsOf(due);
     const answers = answersOf(questions, input.answers);
     if (!answers) {
@@ -375,7 +443,8 @@ export const updateSend = defineTool({
           label: "Update",
           due: due.id,
           day: due.values.day,
-          coach: due.values.coach,
+          coach,
+          sentAt: new Date().toISOString(),
           answers: { all: answers },
           ...(input.photo ? { photo: input.photo } : {}),
         },
@@ -383,13 +452,17 @@ export const updateSend = defineTool({
     } catch (error) {
       // Sent twice at once, or sent before and not marked: the first one's answers stay.
       if (!(error instanceof OpsCallError) || error.code !== "conflict") throw error;
+      coach = text((await answersBy(ctx, [due.id])).get(due.id)?.values.coach) ?? coach;
     }
+    const name = nameOn(due, coach);
     const mark = (from: string) =>
       ctx.ops.call("my.update", {
         object: DUE,
         id: due.id,
         from,
-        values: { state: "sent", sentAt: new Date().toISOString() },
+        // Who it was sent to, when it is not who asked, is put on it by the pack's own work
+        // (updateSent): a customer's call changes no field the host keeps.
+        values: { state: "sent" },
       });
     try {
       await mark(was);
@@ -399,24 +472,27 @@ export const updateSend = defineTool({
       const now = text((await get(ctx, DUE, due.id)).values.state) ?? was;
       if (now !== "sent") await mark(now);
     }
-    return { sent: true, late: Date.now() > Date.parse(text(due.values.dueAt) ?? ""), coach };
+    return { sent: true, late: Date.now() > Date.parse(text(due.values.dueAt) ?? ""), coach: name };
   },
 });
 
 export const updatesShare = defineTool({
   description:
     "For the signed-in member whose coach has changed: let the new coach read the updates they " +
-    "sent before, with their answers and the replies. Until they say so the new coach reads only " +
-    "those sent since they became their coach. Returns how many were shared.",
-  input: z.object({}),
+    "sent before, with their answers and the replies. coachId is the one they were shown " +
+    "(updatesMine's earlier): refused if their coach has changed since. Until they say so the new " +
+    "coach reads only those sent since they became their coach. Returns how many were shared.",
+  input: z.object({ coachId: id }),
   output: z.object({ shared: z.number() }),
   risk: "write",
   audiences: ["customer"],
   customerFields: { [ANSWER]: ["shownTo"] },
-  async handler(_input, ctx) {
-    const [latest] = (await list(ctx, DUE, { sort: newestFirst, limit: 1 })).items;
-    const coach = text(latest?.values.coach);
-    if (!coach) return { shared: 0 };
+  async handler({ coachId: coach }, ctx) {
+    if ((await myCoach(ctx)) !== coach) {
+      throw new OpsCallError("conflict", "Your coach has changed. Nothing was shown to anyone.", {
+        rule: "coach_changed",
+      });
+    }
     const mine = await all(ctx, ANSWER, undefined, { field: "day", direction: "desc" }, 1000);
     let shared = 0;
     for (const a of mine.items) {
@@ -571,7 +647,7 @@ export const updates = defineTool({
         )
       ).items.map((a) => text(a.values.person)),
     );
-    const missed = !settings.on
+    const runsMissed = !settings.on
       ? []
       : runs.flatMap((run) => {
           const count = missedInARow(run.map(stateOf));
@@ -603,6 +679,9 @@ export const updates = defineTool({
             },
           ];
         });
+    // Someone marked as under 18 after they were asked: nobody chases them.
+    const missed: typeof runsMissed = [];
+    for (const one of runsMissed) if (await isAdult(ctx, one.personId)) missed.push(one);
     const sent = items.filter((r) => stateOf(r) === "sent" && cared.has(text(r.values.person)));
     const fresh = sent.filter((r) => !text(r.values.repliedAt)).reverse();
     const base = {
@@ -788,12 +867,21 @@ export const updateMessage = defineTool({
     if (text(due.values.coach) !== me(ctx)) {
       throw new OpsCallError("not_found", "There is no such update of a client of yours");
     }
+    // One line: it is said in an alert.
+    const words = input.words.replace(/\s+/g, " ");
+    // The host holds back a message with one of these in it, and nobody would be told.
+    if (unroutineText(words, NOTE_MAX)) {
+      throw new OpsCallError(
+        "invalid_input",
+        "Take out any link, address or phone number. A message can't have one.",
+        { rule: "message_words" },
+      );
+    }
     const at = new Date().toISOString();
     await ctx.ops.call("record.update", {
       object: DUE,
       id: due.id,
-      // One line: it is said in an alert.
-      values: { note: input.words.replace(/\s+/g, " "), noteAt: at },
+      values: { note: words, noteAt: at },
     });
     return { sentAt: at };
   },
@@ -815,14 +903,22 @@ export const setUpShape = (r: RecordShape, today: string): z.infer<typeof setUpO
   };
 };
 
+/** The same of a client; for staff who don't coach them, the host answers when they are asked. */
+const isClientAdult = (ctx: ExtensionContext, personId: string) =>
+  isAdult(ctx, personId).catch((error: unknown) => {
+    if (error instanceof OpsCallError && error.code === "not_found") return true;
+    throw error;
+  });
+
 export const updateSetUps = defineTool({
   description:
     "The updates asked of one client, each with its questions, how often and by when it is due, " +
     "whether it is on and the next day; and what a new one starts with: the gym's own day and " +
-    "hour and the ready questions. Read-only.",
+    "hour and the ready questions. Nobody under 18 is asked (adult is false). Read-only.",
   input: z.object({ personId: id }),
   output: z.object({
     allowed: z.boolean().describe("The gym has updates turned on"),
+    adult: z.boolean().describe("False for someone under 18, who is never asked"),
     today: z.string(),
     setUps: z.array(setUpOut),
     start: z.object({ every, day, hour: z.number(), questions: z.array(question) }),
@@ -830,9 +926,10 @@ export const updateSetUps = defineTool({
   risk: "read",
   permission: COACH,
   async handler(input, ctx) {
-    const [settings, zone, { items }] = await Promise.all([
+    const [settings, zone, adult, { items }] = await Promise.all([
       updateSettings(ctx),
       gymZone(ctx),
+      isClientAdult(ctx, input.personId),
       list(ctx, UPDATE, {
         filter: { field: "person", op: "eq", value: input.personId },
         sort: { field: "createdAt", direction: "asc" },
@@ -842,6 +939,7 @@ export const updateSetUps = defineTool({
     const today = dateInZone(new Date(), zone);
     return {
       allowed: settings.on,
+      adult,
       today,
       setUps: items.map((r) => setUpShape(r, today)),
       start: {
@@ -913,13 +1011,22 @@ export const updateSave = defineTool({
     "Ask a client for an update: the questions, how often (every day, week, 2 weeks or month), " +
     "the day and the hour it is due by. Every day asks at most three questions. Changing the " +
     "questions changes the next one, never what was sent. Turned off, no more are asked for. " +
-    "Sent to whoever is the client's coach at the time.",
+    "Sent to whoever is the client's coach at the time. Nobody under 18 is asked: only their coach " +
+    "would read the answers.",
   input: z.object({ personId: id, ...setUpInput }),
   output: setUpOut,
   risk: "write",
   permission: COACH,
   humanOnly: true,
   async handler({ personId, ...input }, ctx) {
+    // One set up before they were marked as under 18 can still be turned off.
+    if (input.on !== false && !(await isClientAdult(ctx, personId))) {
+      throw new OpsCallError(
+        "forbidden",
+        "Weekly updates are for people aged 18 and over. Only you would read what they answer.",
+        { rule: "adults_only" },
+      );
+    }
     return saveSetUp(ctx, input, { person: personId });
   },
 });

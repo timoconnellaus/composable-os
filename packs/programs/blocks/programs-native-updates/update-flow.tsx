@@ -32,6 +32,9 @@ export interface UpdatePhotos {
   hooks: Pick<PhotosHooks, "usePhotos">;
 }
 
+/** For a line that begins with a name, or with "your coach". */
+export const capital = (words: string) => words.slice(0, 1).toUpperCase() + words.slice(1);
+
 /** A typed number: "7,5" and "7.5" alike; null for one that is not. */
 export function numberOf(text: string): number | null {
   const value = Number(text.trim().replace(",", "."));
@@ -276,12 +279,7 @@ function SentWithPhoto({
 /** "Today", "Sun 3 Jan · Sent late". */
 function sentLine(sent: UpdateSent, today: string): string {
   const day = updateDay(sent.day, today);
-  return [
-    day.slice(0, 1).toUpperCase() + day.slice(1),
-    sent.late ? t("gym.updates.sentLate") : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  return [capital(day), sent.late ? t("gym.updates.sentLate") : null].filter(Boolean).join(" · ");
 }
 
 function SentList({
@@ -299,7 +297,9 @@ function SentList({
         id: sent.id,
         title: updateWord(sent.every),
         detail: sentLine(sent, mine.today),
-        status: sent.reply ? t("gym.updates.replied", { coach: coachWord(sent.coach) }) : "",
+        status: sent.reply
+          ? capital(t("gym.updates.replied", { coach: coachWord(sent.coach) }))
+          : "",
         onPress: () => go({ on: "read", id: sent.id, from: "list" }),
       }))}
       share={share}
@@ -331,11 +331,11 @@ function SharingList({
         earlier && !shared
           ? {
               title: t("gym.updates.share", { coach }),
-              line: t("gym.updates.shareLine", { coach, count: earlier.count }),
+              line: capital(t("gym.updates.shareLine", { coach, count: earlier.count })),
               busy: share.isPending,
               onShare: () =>
                 void share
-                  .mutateAsync({})
+                  .mutateAsync({ coachId: earlier.coachId })
                   .then(() => setShared(coach))
                   .catch(() => undefined),
             }
@@ -343,7 +343,7 @@ function SharingList({
       }
       said={
         shared
-          ? { message: t("gym.updates.shared", { coach: shared }), failed: false }
+          ? { message: capital(t("gym.updates.shared", { coach: shared })), failed: false }
           : share.error
             ? { message: t("gym.updates.notShared"), failed: true }
             : null

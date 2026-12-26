@@ -97,6 +97,12 @@ export function checkPrivateRecords(
       );
     }
     checkCarers(name, object, contract);
+    if (customer?.adults && kept === undefined) {
+      contract(
+        `objects.${name}.customer.adults`,
+        `${name} keeps no record private: declare private`,
+      );
+    }
     if (!customer || kept === undefined) continue;
     const at = `objects.${name}.customer.private`;
     if (customer.guardians) {

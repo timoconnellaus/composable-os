@@ -61,6 +61,7 @@ const definition = manifest(EXT, {
         read: ["name", "coach", "also", "reply"],
         write: ["name", "coach", "also"],
         private: true,
+        adults: true,
         carers: { named: ["coach", "also"], write: ["reply"] },
       },
     },
@@ -86,6 +87,19 @@ const byMember = async (values: Record<string, unknown>) => {
   );
   if (!out.ok) throw new Error(JSON.stringify(out.error));
 };
+
+/** The pack as a release installs it. */
+async function ship() {
+  const at = new Date().toISOString();
+  await rawSql.run(
+    "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET source = 'shipped'",
+    EXT,
+    JSON.stringify(definition),
+    admin.id,
+    at,
+    at,
+  );
+}
 
 beforeAll(async () => {
   admin = await createUser("admin");
@@ -169,6 +183,72 @@ describe("a private record sent to a coach", () => {
   });
 });
 
+describe("a private record nobody under 18 makes", () => {
+  const permissions = { operations: ["record.adultMayKeep"] };
+  const inTool = (who: ActingUser) => ({
+    actor: "extension",
+    extension: {
+      id: EXT,
+      permissions,
+      tool: {
+        operation: `x.${EXT}.ask`,
+        risk: "read",
+        calledBy: { account: who.id, actor: "human" },
+      },
+    },
+  });
+  const asPack = {
+    actor: "automation",
+    extension: { id: EXT, permissions },
+    origin: { surface: "automation", automationId: `${EXT}.weekly` },
+  };
+  const ask = (who: ActingUser, personId: string, over: Record<string, unknown>) =>
+    invoke("record.adultMayKeep", { object: NOTE, personId }, context(who, over as never));
+
+  it("is refused by the host for a child, whoever asks, and says so to the pack first", async () => {
+    const child = await invoke(
+      "person.create",
+      { givenName: "Leo", familyName: unique("Member") },
+      context(admin),
+    );
+    const leo: CustomerPrincipal = {
+      kind: "customer",
+      customerId: `cus_${unique("leo")}`,
+      personId: child.id,
+    };
+    const values = { name: "Leo's care", person: child.id, coach: coach.id };
+    await invoke("record.create", { object: CARE, values }, context(admin));
+    const make = () =>
+      call(
+        "fixture.myCreate",
+        { object: NOTE, values: { name: "One", coach: coach.id } },
+        outside(leo) as never,
+      );
+    expect(await make()).toMatchObject({ ok: true });
+    expect(await ask(coach, child.id, inTool(coach))).toEqual({ may: true });
+
+    await invoke("agreement.setMinor", { personId: child.id, minor: true }, context(admin));
+    expect(await make()).toMatchObject({
+      ok: false,
+      error: { code: "forbidden", details: { rule: "adults_only" } },
+    });
+    expect(await ask(coach, child.id, inTool(coach))).toEqual({ may: false });
+    // Of nobody they don't look after, and never outside the pack's own tool.
+    expect((await refusal(ask(next, child.id, inTool(next)))).code).toBe("not_found");
+    expect((await refusal(ask(coach, child.id, {}))).code).toMatch(
+      /unknown_operation|forbidden|invalid_input/,
+    );
+  });
+
+  it("is answered for a shipped pack's own automation, for anyone, and no other's", async () => {
+    expect((await refusal(ask(admin, member.personId, asPack))).code).toBe("unknown_operation");
+    await ship();
+    expect(await ask(admin, member.personId, asPack)).toEqual({ may: true });
+    const other = { ...asPack, extension: { ...asPack.extension, id: "nobodys" } };
+    expect((await refusal(ask(admin, member.personId, other))).code).toBe("invalid_input");
+  });
+});
+
 describe("the contract", () => {
   const issues = (carers: unknown, more: Record<string, unknown> = {}) => {
     const copy = structuredClone(definition) as unknown as {
@@ -187,6 +267,7 @@ describe("the contract", () => {
     expect(issues({ write: ["reply"] }, { read: ["name"] })).toContain(`${at}.write.0`);
     expect(issues({ write: ["reply"] }, { private: "alone" })).toContain(at);
     expect(issues({ write: ["reply"] }, { private: undefined })).toContain(at);
+    expect(issues(undefined, { private: undefined })).toContain("objects.note.customer.adults");
   });
 });
 
@@ -205,14 +286,7 @@ describe("staffing.now", () => {
 
   it("tells a shipped pack's automation which accounts are on leave, and nobody else", async () => {
     const at = new Date().toISOString();
-    await rawSql.run(
-      "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-      EXT,
-      JSON.stringify(definition),
-      admin.id,
-      at,
-      at,
-    );
+    await ship();
     const away = (account: string, kind: string) =>
       rawSql.run(
         "INSERT INTO core_staff_away (id, account_id, kind, note, starts_at, ends_at, zone, set_by, set_at) VALUES (?, ?, ?, 'private words', '2026-07-01T00:00:00.000Z', '2026-07-08T00:00:00.000Z', 'UTC', ?, ?)",

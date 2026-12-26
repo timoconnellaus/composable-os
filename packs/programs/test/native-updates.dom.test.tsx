@@ -188,7 +188,7 @@ describe("a member's weekly updates", () => {
           at: "2026-03-02T01:00:00Z",
         },
       ],
-      earlier: { coach: "Kai Mercer", count: 3 },
+      earlier: { coachId: "usr_kai", coach: "Kai Mercer", count: 3 },
     });
     expect(said()).toContain("was due yesterday, 6:00 pm");
     expect(said()).toContain("Tess: All good? Send one when you can.");

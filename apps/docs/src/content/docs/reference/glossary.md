@@ -4936,7 +4936,8 @@ member recorded themselves, or, declared `"alone"`, its customer only. To all ot
 included, it is in no list, search, dashboard or export; nor is it to an assistant or MCP client
 working for the staff who do read it. Its customer alone changes it.
 One can be **sent to** a member of staff (`customer.carers`, ADR 2360): of those who look after the customer,
-only the one it names reads it, and may answer it.
+only the one it names reads it, and may answer it. One **for adults** (`customer.adults`) is never made for
+someone under 18.
 _Avoid_: hidden, secret, restricted (a **restricted** field's words are read with a permission)
 
 ### Document field
@@ -5712,7 +5713,7 @@ _Avoid_: template, routine
 A few questions a coach asks a client every day, week, 2 weeks or month, due on a day by an hour. The
 client's answers and the coach's reply are a **private record** sent to that coach: the two of them read it.
 One not sent by its hour is **missed**, and can still be sent **late**; one that does not count (a paused
-membership, a coach on leave, the coach's word) is **excused**.
+membership, a coach on leave, the coach's word) is **excused**. Nobody under 18 is asked.
 _Avoid_: check-in (arriving at the business), survey, form
 
 ### Session log

@@ -18044,7 +18044,8 @@
         "inTurn",
         "waitingOn",
         "waitingName",
-        "assignedByName"
+        "assignedByName",
+        "coach"
       ],
       "write": []
     },
@@ -22713,7 +22714,6 @@
         "timezone",
         "questions",
         "state",
-        "sentAt",
         "repliedAt",
         "note",
         "noteAt",
@@ -22886,11 +22886,6 @@
         ],
         "type": "select"
       },
-      "sentAt": {
-        "label": "Sent at",
-        "type": "datetime",
-        "zoneField": "timezone"
-      },
       "repliedAt": {
         "label": "Replied at",
         "readOnly": true,
@@ -22900,20 +22895,24 @@
       "note": {
         "description": "What the coach wrote after several were missed.",
         "label": "Coach's message",
+        "readOnly": true,
         "type": "text"
       },
       "noteAt": {
         "label": "Message sent at",
+        "readOnly": true,
         "type": "datetime",
         "zoneField": "timezone"
       },
       "notice": {
         "description": "The business's own words, sent after several were missed.",
         "label": "Notice",
+        "readOnly": true,
         "type": "text"
       },
       "noticeAt": {
         "label": "Notice sent at",
+        "readOnly": true,
         "type": "datetime",
         "zoneField": "timezone"
       }
@@ -23000,6 +22999,7 @@
   },
   "programs.updateanswer": {
     "customer": {
+      "adults": true,
       "carers": {
         "named": [
           "coach",
@@ -23018,6 +23018,7 @@
         "day",
         "coach",
         "shownTo",
+        "sentAt",
         "answers",
         "photo",
         "reply",
@@ -23051,6 +23052,11 @@
       "coach": {
         "label": "Sent to",
         "type": "user"
+      },
+      "sentAt": {
+        "label": "Sent at",
+        "readOnly": true,
+        "type": "datetime"
       },
       "shownTo": {
         "description": "A later coach the client chose to show it to.",

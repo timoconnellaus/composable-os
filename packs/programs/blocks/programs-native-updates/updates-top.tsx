@@ -16,6 +16,7 @@ import { t } from "@composable-os/pack-programs/messages";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
 import { Banner } from "../native-base/notice.tsx";
+import { capital } from "./update-flow.tsx";
 
 export interface UpdatesTopProps {
   mine: UpdatesMine;
@@ -100,4 +101,3 @@ export function UpdatesTop({ mine, now = new Date(), onAnswer, onOpen }: Updates
 }
 
 const inLine = (words: string) => words.slice(0, 1).toLowerCase() + words.slice(1);
-const capital = (words: string) => words.slice(0, 1).toUpperCase() + words.slice(1);
