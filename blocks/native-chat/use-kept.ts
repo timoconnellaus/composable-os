@@ -50,16 +50,16 @@ export function useKeptMessages({
   sent.current = onSent;
 
   const again = useCallback(() => {
-    const waiting = outbox.entries().filter((entry) => entry.refusal === null).length;
-    if (!waiting) return;
+    const unsent = outbox.entries().filter((entry) => entry.refusal === null).length;
+    if (!unsent) return;
     setGoing(true);
     void outbox
       .flush()
       .catch(quiet)
       .then(() => {
         setGoing(false);
-        const left = outbox.entries().filter((entry) => entry.refusal === null).length;
-        if (left < waiting) sent.current();
+        const still = outbox.entries().filter((entry) => entry.refusal === null).length;
+        if (still < unsent) sent.current();
       });
   }, [outbox]);
 

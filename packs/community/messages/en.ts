@@ -133,7 +133,7 @@ export const WORDS: Record<string, string> = {
   "community.chat.photoTitle": "Photo by {name}",
 
   "community.chats.title": "Chats",
-  "community.chats.line": "Members see your first name, marked Staff.",
+  "community.chats.line": "{Term:customers} see your first name, marked Staff.",
   "community.chats.groups": "Groups",
   "community.chats.own": "Private, with your {term:customers}",
   "community.chats.none": "No group has a chat yet",

@@ -61,7 +61,7 @@ describe("the shipped products", () => {
     }
   });
 
-  it("give a gym owner the 20 places (ADR 1000's, Screens, and Classes and People split as the slices need) and a coach the 6, in order", () => {
+  it("give a gym owner the 20 places (ADR 1000's, Screens, and Classes and People split as the slices need) and a coach the 7, in order", () => {
     const label = (key: string) => gym.menu.places.find((p) => p.key === key)?.label;
     expect(gym.menu.menus.admin?.map(label)).toEqual([
       "Today",
@@ -90,6 +90,7 @@ describe("the shipped products", () => {
       "Timetable",
       "Programs",
       "Members",
+      "Community",
       "My shifts",
       "To read",
     ]);

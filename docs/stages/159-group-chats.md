@@ -84,10 +84,10 @@ or a coach; staff sending a photo to a group from the admin; coaches answering t
 
 ## Status
 
-- **Step 1** — built — PR #PRNUM — The host: a group's chat in the circle, children's places held by
+- **Step 1** — built — PR #1355 — The host: a group's chat in the circle, children's places held by
   their parents, a person's chat with the business and private ones, opening and reports, alerts for
   each chat (ADRs 2190 to 2194, migration 2390, breaking: a rollback must not cross it)
 
-- **Step 2** — built — PR #PRNUM — The app's Chats, opened from Home or an alert; Community's Chats,
+- **Step 2** — built — PR #1355 — The app's Chats, opened from Home or an alert; Community's Chats,
   who is in a group, the switches and what was reported. Left: a real phone (alerts, the keyboard over
   a chat), and the lawyer's look at the age, the months kept and children's photos

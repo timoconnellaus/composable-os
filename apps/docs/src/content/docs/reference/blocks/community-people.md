@@ -1,12 +1,12 @@
 ---
 title: "community-people"
-description: "Who is in a group, on the group's own page (stage 159): added by name, and taken out."
+description: "Who is in a group, on the group's own page (stage 159): added by name, and taken out with Undo."
 editUrl: false
 ---
 
-Who is in a group, on the group's own page (stage 159): added by name, and taken out. A child is never offered: finding one offers their parents, who are then in the group for that child. The host finds, adds and refuses.
+Who is in a group, on the group's own page (stage 159): added by name, and taken out with Undo. A child is never offered: finding one offers their parents, who are then in the group for that child. The host finds, adds and refuses.
 
-<img class="cos-screen" src="/screens/community-people.png" alt="community-people, drawn with dummy data" width="1024" height="327" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/community-people.png" alt="community-people, drawn with dummy data" width="1024" height="339" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 

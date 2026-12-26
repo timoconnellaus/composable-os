@@ -549,15 +549,15 @@ Step 1 first. Steps 3 and 4 can run beside step 2 once step 1 is in. Step 5 afte
 Spec agreed (owner, 2026-12-01). Each build step changes its own line here (CONTRIBUTING.md, Working in
 parallel).
 
-- **Step 1** — built — PR #PRNUM — The private chat in the host (stage 159, ADR 2194)
+- **Step 1** — built — PR #1355 — The private chat in the host (stage 159, ADR 2194)
 
-- **Step 2** — built — PR #PRNUM — Private chats
+- **Step 2** — built — PR #1355 — Private chats
 
-- **Step 3** — built — PR #PRNUM — Opening and reports
+- **Step 3** — built — PR #1355 — Opening and reports
 
 - **Step 4** — not built — needs: step 1 — Coaches in the business's chat
 
-- **Step 5** — built — PR #PRNUM — The screens: the app's, a person's page and Settings, Inbox
+- **Step 5** — built — PR #1355 — The screens: the app's, a person's page and Settings, Inbox
 
 - **Step 6** — not built — needs: step 2, stage 83 step 1 — Live updates over a socket (the
   notices are built, stage 159)

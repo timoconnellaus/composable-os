@@ -50,10 +50,12 @@ export function dayOf(iso: string, { zone, locale, now = new Date() }: Where = {
   if (day === ago(1)) return say("Yesterday");
   const thisWeek = [2, 3, 4, 5, 6].some((days) => ago(days) === day);
   if (thisWeek) {
-    return new Intl.DateTimeFormat(locale, {
+    return formatDay(iso, {
       weekday: "long",
-      ...(zone ? { timeZone: zone } : {}),
-    }).format(new Date(iso));
+      date: false,
+      ...(zone ? { zone } : {}),
+      ...(locale ? { locale } : {}),
+    });
   }
   return formatDay(iso, {
     weekday: "short",

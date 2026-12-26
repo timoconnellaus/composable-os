@@ -142,7 +142,9 @@ const about = z.object({
   lead: z.string().nullable().describe("Who runs it"),
   people: z.number().nullable().describe("How many are in it; null: everyone"),
   forChild: z.string().nullable().describe("The child you are here for, by first name"),
-  parents: z.boolean().describe("A children's class: parents and coaches, never the children"),
+  parents: z
+    .boolean()
+    .describe("A children's class: parents and {term:staffmembers}, never the children"),
   youWrite: z.boolean().describe("Its people write in it; off, only the {term:business} does"),
   photos: z.boolean().describe("A photo may be sent in it"),
   youMayLeave: z.boolean(),

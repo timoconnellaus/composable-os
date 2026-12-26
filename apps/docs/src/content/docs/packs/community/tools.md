@@ -403,7 +403,7 @@ No fields.
 | `chats[].lead` | string or null | yes |   | Who runs it |
 | `chats[].people` | number or null | yes |   | How many are in it; null: everyone |
 | `chats[].forChild` | string or null | yes |   | The child you are here for, by first name |
-| `chats[].parents` | boolean | yes |   | A children's class: parents and coaches, never the children |
+| `chats[].parents` | boolean | yes |   | A children's class: parents and staff members, never the children |
 | `chats[].youWrite` | boolean | yes |   | Its people write in it; off, only the business does |
 | `chats[].photos` | boolean | yes |   | A photo may be sent in it |
 | `chats[].youMayLeave` | boolean | yes |   |   |
@@ -450,7 +450,7 @@ For the signed-in customer: one group chat they are in, with a page of its messa
 | `chat.lead` | string or null | yes |   | Who runs it |
 | `chat.people` | number or null | yes |   | How many are in it; null: everyone |
 | `chat.forChild` | string or null | yes |   | The child you are here for, by first name |
-| `chat.parents` | boolean | yes |   | A children's class: parents and coaches, never the children |
+| `chat.parents` | boolean | yes |   | A children's class: parents and staff members, never the children |
 | `chat.youWrite` | boolean | yes |   | Its people write in it; off, only the business does |
 | `chat.photos` | boolean | yes |   | A photo may be sent in it |
 | `chat.youMayLeave` | boolean | yes |   |   |
@@ -731,6 +731,7 @@ Who is in a group now, a page at a time: each person's name and, for a children'
 | `people[].personId` | string | yes |   |   |
 | `people[].name` | string | yes |   |   |
 | `people[].forChild` | string or null | yes |   |   |
+| `people[].childId` | string or null | yes |   |   |
 | `nextCursor` | string or null | yes |   |   |
 
 ### findPeople

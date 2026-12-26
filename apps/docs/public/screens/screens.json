@@ -153,37 +153,37 @@
     "skin": "web",
     "width": 1024,
     "height": 795,
-    "fingerprint": "9e99912a81446a97"
+    "fingerprint": "45531d4117c0d4d1"
   },
   "community-check": {
     "skin": "web",
     "width": 1024,
     "height": 486,
-    "fingerprint": "b6e14e6310adc0d3"
+    "fingerprint": "2cecb4a86c3a095e"
   },
   "community-native-chats": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "55b3ffe36384248b"
+    "fingerprint": "d8020f65ce8de170"
   },
   "community-native-feed": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "0b437222cae5699d"
+    "fingerprint": "d91219ad4a63d533"
   },
   "community-people": {
     "skin": "web",
     "width": 1024,
-    "height": 327,
-    "fingerprint": "0ef972d311a81215"
+    "height": 339,
+    "fingerprint": "3e6c40815a988733"
   },
   "community-settings": {
     "skin": "web",
     "width": 768,
     "height": 1517,
-    "fingerprint": "9ea01cac3f1a6dbb"
+    "fingerprint": "9a4c62941f08f075"
   },
   "content-native-news": {
     "skin": "native",
@@ -627,7 +627,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "998771045d6a2331"
+    "fingerprint": "df5f7b18e1879c46"
   },
   "native-get-in": {
     "skin": "native",

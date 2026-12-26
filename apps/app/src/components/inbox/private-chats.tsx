@@ -292,7 +292,7 @@ export function ChatReports() {
   return (
     <div className="mb-4 grid gap-3">
       {reports.data.reports.map((report) => (
-        <Card key={report.id} data-testid="chat-report">
+        <Card key={report.id}>
           <CardHeader>
             <CardTitle className="text-base">
               {report.by === "person" ? report.person : report.staff} reported a private message

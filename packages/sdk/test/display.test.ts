@@ -163,6 +163,7 @@ describe("dates", () => {
   it("is 3 Dec 2026, with the weekday, the long month or no year when asked", () => {
     expect(formatDay("2026-12-03")).toBe("3 Dec 2026");
     expect(formatDay("2026-12-03", { weekday: "short", year: false })).toBe("Thu 3 Dec");
+    expect(formatDay("2026-12-03", { weekday: "long", date: false })).toBe("Thursday");
     // A day in a week already named: no month.
     expect(formatDay("2026-12-08", { weekday: "short", month: false, year: false })).toBe("Tue 8");
     expect(formatDay("2026-12-03", { weekday: "long", month: "long", year: false })).toBe(

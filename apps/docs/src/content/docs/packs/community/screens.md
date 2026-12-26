@@ -48,9 +48,9 @@ Native. The community in the app (stage 149): reads the feed and makes what a pe
 
 ### community-people
 
-Web. Who is in a group, on the group's own page (stage 159): added by name, and taken out. [The block](/reference/blocks/community-people/).
+Web. Who is in a group, on the group's own page (stage 159): added by name, and taken out with Undo. [The block](/reference/blocks/community-people/).
 
-<img class="cos-screen" src="/screens/community-people.png" alt="community-people, drawn with dummy data" width="1024" height="327" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/community-people.png" alt="community-people, drawn with dummy data" width="1024" height="339" loading="lazy" decoding="async" />
 
 ### community-settings
 

@@ -150021,13 +150021,20 @@
                     "string",
                     "null"
                   ]
+                },
+                "childId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
                 "memberId",
                 "personId",
                 "name",
-                "forChild"
+                "forChild",
+                "childId"
               ],
               "additionalProperties": false
             }

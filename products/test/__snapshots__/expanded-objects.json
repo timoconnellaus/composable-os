@@ -4168,11 +4168,16 @@
         "name",
         "lead",
         "people",
-        "posts"
+        "posts",
+        "chat"
       ],
       "label": "New group"
     },
     "circle": {
+      "chat": {
+        "on": "chat",
+        "writing": "chatOpen"
+      },
       "everyone": {
         "field": "people",
         "in": [
@@ -4190,7 +4195,10 @@
         "name",
         "lead",
         "people",
-        "posts"
+        "posts",
+        "chat",
+        "chatOpen",
+        "children"
       ],
       "role": "group",
       "when": {
@@ -4237,6 +4245,24 @@
         "label": "{Term:customers} post in it",
         "type": "boolean"
       },
+      "chat": {
+        "default": false,
+        "description": "The people in it chat together. It also needs Chat in groups, in Community settings.",
+        "label": "Chat",
+        "type": "boolean"
+      },
+      "chatOpen": {
+        "default": true,
+        "description": "Off, only the {term:business} writes in it.",
+        "label": "Everyone in it writes in the chat",
+        "type": "boolean"
+      },
+      "children": {
+        "default": false,
+        "description": "Its chat is for parents and {term:staffmembers}. Children are never in it, whatever this says.",
+        "label": "For a children's {term:class}",
+        "type": "boolean"
+      },
       "state": {
         "default": "active",
         "label": "State",
@@ -4273,14 +4299,8 @@
     "titleField": "name"
   },
   "community.member": {
-    "byHand": {
-      "fields": [
-        "group",
-        "person"
-      ],
-      "label": "Add someone"
-    },
     "circle": {
+      "for": "forChild",
       "in": {
         "field": "state",
         "in": [
@@ -4294,6 +4314,7 @@
       "field": "person",
       "read": [
         "group",
+        "forChild",
         "state"
       ],
       "write": []
@@ -4309,6 +4330,13 @@
       "person": {
         "label": "Person",
         "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "forChild": {
+        "description": "The child they are in the group for. The child is never in it.",
+        "label": "Here for",
+        "readOnly": true,
         "to": "person",
         "type": "relation"
       },
@@ -4379,7 +4407,8 @@
           "houseRules",
           "blockedWords",
           "allowedWords",
-          "contact"
+          "contact",
+          "childrenPhotos"
         ]
       },
       "when": {
@@ -4665,11 +4694,320 @@
       }
     ]
   },
+  "community.message": {
+    "circle": {
+      "always": {
+        "field": "kind",
+        "in": [
+          "staff"
+        ]
+      },
+      "answers": "answers",
+      "gone": {
+        "field": "state",
+        "in": [
+          "gone"
+        ]
+      },
+      "name": "shownName",
+      "on": "chats",
+      "read": [
+        "words",
+        "photo",
+        "shownName",
+        "group",
+        "answers",
+        "kind",
+        "state",
+        "createdAt"
+      ],
+      "role": "message",
+      "to": "group",
+      "when": {
+        "field": "state",
+        "in": [
+          "shown",
+          "gone"
+        ]
+      }
+    },
+    "customer": {
+      "field": "author",
+      "read": [
+        "words",
+        "photo",
+        "author",
+        "shownName",
+        "group",
+        "answers",
+        "kind",
+        "key",
+        "state",
+        "askedAgainAt",
+        "lookedAgainAt",
+        "createdAt"
+      ],
+      "write": []
+    },
+    "description": "What someone said in a group's chat.",
+    "fields": {
+      "words": {
+        "label": "Words",
+        "readOnly": true,
+        "type": "longText"
+      },
+      "author": {
+        "description": "Never shown to other {term:customers}. Empty on the {term:business}'s own.",
+        "label": "Written by",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "shownName": {
+        "description": "First name and last initial, as others see them, set when it was posted.",
+        "label": "Name shown",
+        "readOnly": true,
+        "type": "text"
+      },
+      "state": {
+        "default": "shown",
+        "label": "State",
+        "options": [
+          {
+            "color": "green",
+            "label": "Shown",
+            "value": "shown"
+          },
+          {
+            "color": "gray",
+            "label": "Deleted by whoever wrote it",
+            "value": "gone"
+          },
+          {
+            "color": "red",
+            "label": "Removed",
+            "value": "removed"
+          },
+          {
+            "color": "gray",
+            "label": "Cleared after its time",
+            "value": "cleared"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "askedAgainAt": {
+        "description": "When its author asked the {term:business} to look again after it was removed.",
+        "label": "Asked for another look",
+        "type": "datetime"
+      },
+      "lookedAgainAt": {
+        "label": "Looked at again",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "photo": {
+        "label": "Photo",
+        "members": "shared",
+        "readOnly": true,
+        "type": "file"
+      },
+      "group": {
+        "label": "Group",
+        "readOnly": true,
+        "to": "community.group",
+        "type": "relation"
+      },
+      "answers": {
+        "label": "Answers",
+        "readOnly": true,
+        "to": "community.message",
+        "type": "relation"
+      },
+      "kind": {
+        "default": "member",
+        "label": "Written by",
+        "options": [
+          {
+            "label": "{Term:customer}",
+            "value": "member"
+          },
+          {
+            "label": "Staff",
+            "value": "staff"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "key": {
+        "description": "The phone's own name for it, so one sent twice is kept once.",
+        "label": "Sent as",
+        "readOnly": true,
+        "type": "text"
+      }
+    },
+    "icon": "message-circle",
+    "indexes": [
+      [
+        "group"
+      ],
+      [
+        "author"
+      ],
+      [
+        "state"
+      ]
+    ],
+    "label": "Chat message",
+    "plural": "Chat messages",
+    "titleField": "shownName",
+    "unique": [
+      {
+        "fields": [
+          "group",
+          "key"
+        ]
+      }
+    ]
+  },
+  "community.messagelike": {
+    "circle": {
+      "role": "reply",
+      "to": "message"
+    },
+    "customer": {
+      "delete": true,
+      "field": "person",
+      "read": [
+        "message"
+      ],
+      "write": []
+    },
+    "description": "One person's like of one message.",
+    "fields": {
+      "kind": {
+        "default": "like",
+        "label": "Kind",
+        "options": [
+          {
+            "label": "Like",
+            "value": "like"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "message": {
+        "label": "Message",
+        "readOnly": true,
+        "to": "community.message",
+        "type": "relation"
+      },
+      "person": {
+        "label": "Liked by",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      }
+    },
+    "icon": "heart",
+    "indexes": [
+      [
+        "message"
+      ],
+      [
+        "person"
+      ]
+    ],
+    "label": "Chat like",
+    "plural": "Chat likes",
+    "titleField": "kind",
+    "unique": [
+      {
+        "fields": [
+          "message",
+          "person"
+        ]
+      }
+    ]
+  },
+  "community.chatmark": {
+    "customer": {
+      "field": "person",
+      "read": [
+        "group",
+        "readAt",
+        "alerts"
+      ],
+      "write": []
+    },
+    "description": "When one person last read one chat, and which of its messages alert them.",
+    "fields": {
+      "group": {
+        "label": "Group",
+        "readOnly": true,
+        "to": "community.group",
+        "type": "relation"
+      },
+      "person": {
+        "label": "Person",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "readAt": {
+        "label": "Read up to",
+        "type": "datetime"
+      },
+      "alerts": {
+        "default": "all",
+        "label": "Alerts",
+        "options": [
+          {
+            "label": "Every message",
+            "value": "all"
+          },
+          {
+            "label": "Only replies to them",
+            "value": "replies"
+          },
+          {
+            "label": "None",
+            "value": "none"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "check",
+    "indexes": [
+      [
+        "group"
+      ],
+      [
+        "person"
+      ]
+    ],
+    "label": "Chat read mark",
+    "plural": "Chat read marks",
+    "titleField": "alerts",
+    "unique": [
+      {
+        "fields": [
+          "group",
+          "person"
+        ]
+      }
+    ]
+  },
   "community.report": {
     "circle": {
       "of": [
         "post",
-        "comment"
+        "comment",
+        "message"
       ],
       "open": {
         "field": "state",
@@ -4686,11 +5024,12 @@
         "reason",
         "post",
         "comment",
+        "message",
         "createdAt"
       ],
       "write": []
     },
-    "description": "One person's report of one post or comment, open until someone answers it.",
+    "description": "One person's report of a post, a comment or a message, open until someone answers it.",
     "fields": {
       "reason": {
         "label": "Why",
@@ -4734,6 +5073,18 @@
         "readOnly": true,
         "to": "community.comment",
         "type": "relation"
+      },
+      "message": {
+        "label": "Message",
+        "readOnly": true,
+        "to": "community.message",
+        "type": "relation"
+      },
+      "said": {
+        "description": "A message's words when it was reported: its writer can delete it after.",
+        "label": "What it said",
+        "readOnly": true,
+        "type": "longText"
       },
       "person": {
         "label": "Reported by",
@@ -4783,6 +5134,9 @@
         "comment"
       ],
       [
+        "message"
+      ],
+      [
         "person"
       ]
     ],
@@ -4801,6 +5155,12 @@
           "person",
           "comment"
         ]
+      },
+      {
+        "fields": [
+          "person",
+          "message"
+        ]
       }
     ]
   },
@@ -4810,6 +5170,7 @@
       "of": [
         "post",
         "comment",
+        "message",
         "report"
       ],
       "role": "block",
@@ -4822,6 +5183,7 @@
         "shownName",
         "post",
         "comment",
+        "message",
         "report"
       ],
       "write": []
@@ -4855,6 +5217,12 @@
         "label": "From a comment",
         "readOnly": true,
         "to": "community.comment",
+        "type": "relation"
+      },
+      "message": {
+        "label": "From a message",
+        "readOnly": true,
+        "to": "community.message",
         "type": "relation"
       },
       "report": {
@@ -4923,7 +5291,7 @@
         "type": "datetime"
       },
       "pausedUntil": {
-        "description": "Until then they read, and can't post or comment.",
+        "description": "Until then they read, and can't post, comment or chat.",
         "label": "Paused until",
         "readOnly": true,
         "type": "datetime"

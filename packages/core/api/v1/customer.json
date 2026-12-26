@@ -23619,7 +23619,7 @@
               },
               "parents": {
                 "type": "boolean",
-                "description": "A children's class: parents and coaches, never the children"
+                "description": "A children's class: parents and {term:staffmembers}, never the children"
               },
               "youWrite": {
                 "type": "boolean",
@@ -23976,7 +23976,7 @@
                 },
                 "parents": {
                   "type": "boolean",
-                  "description": "A children's class: parents and coaches, never the children"
+                  "description": "A children's class: parents and {term:staffmembers}, never the children"
                 },
                 "youWrite": {
                   "type": "boolean",
