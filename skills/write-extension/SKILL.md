@@ -678,6 +678,12 @@ extension declares it; it never implements it. Each behaviour the platform has i
   `publishable`, `guardians` or a behaviour the host runs for everyone (stock, claims): the check
   names it. Records of the object that aren't private stay as they were. See Programs:
   `objects.session`, `objects.log`, `objects.exercise`, `objects.goal`.
+  When the record is sent to one member of staff who answers it, add `carers: { named, write }`
+  (ADR 2360): `named` are your `user` fields, and only the account one of them names reads the record,
+  while it looks after the customer too; `write` are the fields that person may change through a
+  `humanOnly` tool (`reply`). Never beside `"alone"`. Keep what your automations need to know (that it was
+  sent, and when) on a second record with no answer on it, since no automation reads a private one. See
+  Programs: `objects.updateanswer` beside `objects.updatedue`.
 - **`customerVia`** on an object: what a customer reads of a record one of their own records
   points to (ADR 0439), `customerVia: { from: "<id>.<object>", field, read: [fields] }`. `from` is
   another of your objects that declares a `customer` (a ticket), `field` its relation to this one
@@ -734,7 +740,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
   may read the record sees it (ADR 0834). With `members: "shared"` a customer adds a photo from
   their own app and every customer who may read the field sees it. With `members: "private"` it is
   a photo or a PDF for the staff: name in `readers` one of your `restricted` permissions, and only
-  the person, their guardian and the staff who hold it may open it (stage 150, ADR 2100). List the
+  the person, their guardian and the staff who hold it may open it (stage 150, ADR 2100). On an object
+  with `customer.private: true` leave `readers` out: whoever reads the record opens it (ADR 2360). List the
   field in `customer.read` and `customer.write`, never in `public.read`. Its value is the id the
   app got when it sent the file, written by the person who sent it: your code never sees the bytes.
   In a test, `host.upload({ by: "customer", members: "shared" })` makes one.

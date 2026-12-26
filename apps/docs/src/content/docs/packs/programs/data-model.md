@@ -1190,6 +1190,241 @@ How many workouts a week a member goes for, by the week each number began.
 
 </details>
 
+## Update asked for (`programs.update`)
+
+The questions a coach asks a client every day, week, 2 weeks or month, and the day and hour the answers are due.
+
+|  |  |
+| --- | --- |
+| Plural | Updates asked for |
+| Title field | `label` |
+| Listed in | no menu: reached by links and search |
+| Indexes | `person`; `on` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `label` | `text` | Name | yes |   |   |
+| `person` | `relation` | Person |   | to `person` |   |
+| `every` | `select` | How often | yes | one of `day`, `week`, `fortnight`, `month` |   |
+| `day` | `select` | Due on | yes | one of `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun` |   |
+| `hour` | `number` | Due by (hour) | yes | min 9; max 22 | The hour of the business's day: 18 is 6:00 pm. |
+| `from` | `date` | Set on |   |   | Which weeks one asked for every 2 weeks falls on is counted from here. |
+| `questions` | `document` | Questions |   |   | What is asked, in order: 1 to 5, a number, yes or no, words, a photo. |
+| `on` | `boolean` | On |   |   |   |
+
+### Relations
+
+- `person` → `person`
+
+## Update due (`programs.updatedue`)
+
+An update a client was asked for on a day: sent, missed or excused. Never what they answered.
+
+|  |  |
+| --- | --- |
+| Plural | Updates due |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `person, dueAt`; `coach, dueAt`; `update, dueAt`; `opensAt`; `dueAt` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Name | yes |   |   |
+| `update` | `relation` | Asked for by |   | to `programs.update`; read-only |   |
+| `person` | `relation` | Person | yes | to `person` |   |
+| `personName` | `text` | Person's name |   | read-only |   |
+| `coach` | `user` | Coach |   | read-only |   |
+| `coachName` | `text` | Coach's name |   | read-only |   |
+| `every` | `select` | How often |   | one of `day`, `week`, `fortnight`, `month`; read-only |   |
+| `day` | `date` | Day | yes |   |   |
+| `opensAt` | `datetime` | Asked at |   | read-only |   |
+| `dueAt` | `datetime` | Due |   | read-only |   |
+| `timezone` | `timezone` | Time zone |   | read-only |   |
+| `questions` | `document` | Questions |   | read-only | What is asked, in order: 1 to 5, a number, yes or no, words, a photo. |
+| `state` | `select` | State |   | one of `waiting`, `sent`, `missed`, `excused` |   |
+| `sentAt` | `datetime` | Sent at |   |   |   |
+| `repliedAt` | `datetime` | Replied at |   | read-only |   |
+| `note` | `text` | Coach's message |   |   | What the coach wrote after several were missed. |
+| `noteAt` | `datetime` | Message sent at |   |   |   |
+| `notice` | `text` | Notice |   |   | The business's own words, sent after several were missed. |
+| `noticeAt` | `datetime` | Notice sent at |   |   |   |
+
+### Relations
+
+- `update` → `programs.update`
+- `person` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "update",
+        "person",
+        "day"
+      ]
+    }
+  ],
+  "states": {
+    "field": "state",
+    "initial": "waiting",
+    "moves": [
+      {
+        "from": [
+          "waiting",
+          "missed",
+          "excused"
+        ],
+        "to": "sent",
+        "by": [
+          "customer"
+        ],
+        "final": true
+      },
+      {
+        "from": [
+          "waiting",
+          "excused"
+        ],
+        "to": "missed",
+        "by": [
+          "staff"
+        ]
+      },
+      {
+        "from": [
+          "waiting",
+          "missed"
+        ],
+        "to": "excused",
+        "by": [
+          "staff"
+        ]
+      },
+      {
+        "from": "excused",
+        "to": "waiting",
+        "by": [
+          "staff"
+        ]
+      }
+    ]
+  },
+  "customer": {
+    "field": "person",
+    "read": [
+      "title",
+      "update",
+      "coach",
+      "coachName",
+      "every",
+      "day",
+      "opensAt",
+      "dueAt",
+      "timezone",
+      "questions",
+      "state",
+      "sentAt",
+      "repliedAt",
+      "note",
+      "noteAt",
+      "notice",
+      "noticeAt"
+    ],
+    "write": []
+  }
+}
+```
+
+</details>
+
+## Update (`programs.updateanswer`)
+
+What a client answered their coach, with the reply. Read by the two of them alone.
+
+|  |  |
+| --- | --- |
+| Plural | Updates |
+| Title field | `label` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `person`; `due` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `label` | `text` | Name | yes |   |   |
+| `due` | `relation` | Update due | yes | to `programs.updatedue` |   |
+| `person` | `relation` | Person | yes | to `person` |   |
+| `day` | `date` | Day |   |   |   |
+| `coach` | `user` | Sent to |   |   |   |
+| `shownTo` | `user` | Also shown to |   |   | A later coach the client chose to show it to. |
+| `answers` | `document` | Answers |   |   | Each question as it was asked, with its answer. |
+| `photo` | `file` | Photo |   |   |   |
+| `reply` | `text` | Reply |   |   |   |
+| `repliedAt` | `datetime` | Replied at |   |   |   |
+
+### Relations
+
+- `due` → `programs.updatedue`
+- `person` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "due"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "label",
+      "due",
+      "day",
+      "coach",
+      "shownTo",
+      "answers",
+      "photo",
+      "reply",
+      "repliedAt"
+    ],
+    "write": [],
+    "private": true,
+    "carers": {
+      "named": [
+        "coach",
+        "shownTo"
+      ],
+      "write": [
+        "reply",
+        "repliedAt"
+      ]
+    }
+  }
+}
+```
+
+</details>
+
 ## Fields on other objects
 
 ### On `bookings.series`

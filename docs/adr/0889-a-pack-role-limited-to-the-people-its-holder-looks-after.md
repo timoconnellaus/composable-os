@@ -15,6 +15,11 @@ Amended 2026-12-25 by [ADR 2030](2030-records-only-their-customer-and-their-coac
 own workouts and exercises are read by the coach a live assignment names, and by no other staff
 account, an admin included. A coach reads them and does not change them.
 
+Amended 2026-12-26 by [ADR 2360](2360-a-private-record-sent-to-someone-who-may-answer.md): the coach role
+also calls `photo.open`, answered only for a file a client sent that coach on a private record, and its
+pack's tools read their own pack's settings (`extensionSettings.mine`). A coach answers an update sent to
+them, and changes nothing else on it.
+
 ## Context
 The native coach's client view (`programs-native-coach-client`) and the session screen it opens
 need `record.list` on `programs.session` and logging for a named client (`personId` on the log

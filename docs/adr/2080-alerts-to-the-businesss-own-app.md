@@ -54,3 +54,8 @@ host keeps about a phone.
 - Migration 2280 adds a table and a column and widens two checks. It is marked breaking: once
   released, a rollback does not cross it.
 - Not tried on a real phone. That waits for a business with its own keys.
+
+## Amended 2026-12-26: Programs' alerts (stage 176)
+
+A weekly update due, a coach's reply and a coach's message open the app's Training tab. A reply's alert
+says that the coach replied, never what they wrote.

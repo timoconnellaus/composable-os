@@ -479,3 +479,9 @@ not that length is whoever wrote it's, and an AI's stays an AI's.
 
 A pack may declare up to 20 kinds of routine mail, up from 12. Bookings adds two: a room booked or
 moved, and one cancelled by the business. The minutes kept free after a booking are never in the email.
+
+## Amended 2026-12-26: a coach's name and a setting's words (stage 176, [ADR 2363](2363-a-staff-members-name-and-a-settings-words-in-routine-mail.md))
+
+A slot may be `{ staff: "<user field>" }`, the name of the account the field holds, or
+`{ setting: "<text setting>" }`, one of the pack's own settings that says `personApproves`. Both are read by
+the host and pass every check the other values do.

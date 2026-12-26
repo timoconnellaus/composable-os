@@ -41,7 +41,10 @@ number on Bookings' weekly class).
 A customer's record can be **private** (`customer.private`,
 [ADR 2030](../adr/2030-records-only-their-customer-and-their-coach-read.md)): a workout a gym member
 recorded themselves. They read it, and the staff account that looks after them now, and to all other
-staff, an admin included, it does not exist.
+staff, an admin included, it does not exist. A private record can also be sent to one member of staff
+(`customer.carers`, [ADR 2360](../adr/2360-a-private-record-sent-to-someone-who-may-answer.md)): a client's
+weekly update, which the coach it names reads and answers while they look after that client. The next
+coach reads it only if the client shows it to them.
 
 ## A customer's call
 

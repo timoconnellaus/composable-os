@@ -64,6 +64,7 @@ import {
   outside,
   POST,
   PUBLIC,
+  REPORT,
   REQUEST,
   SESSION,
   SHOW,
@@ -180,6 +181,8 @@ export function isolationSuite(how: string, call: CallFn): void {
     LOG,
     // A customer's own workout, private to them (stage 143, ADR 2030).
     WORKOUT,
+    // What a customer sent to a member of staff, who may answer it (stage 176, ADR 2360).
+    REPORT,
     // The family link (ADR 0540): a visit a guardian writes for a child, a holding they only
     // read, and a day read through a visit.
     VISIT,
@@ -458,6 +461,7 @@ export function isolationSuite(how: string, call: CallFn): void {
           GRADE,
           BADGE,
           WORKOUT,
+          REPORT,
         ]) {
           const page = await call("fixture.myList", { object }, outside(customer.principal));
           expect(page.ok, JSON.stringify(page)).toBe(true);

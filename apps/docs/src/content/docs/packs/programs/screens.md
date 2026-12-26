@@ -18,6 +18,8 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `library` | Library | [programs-builder](/reference/blocks/programs-builder/) (`LibraryScreen`) | `programs`, 7 |  writes `programs.libraryitem` |   |
 | `clients` | Clients | [programs-builder](/reference/blocks/programs-builder/) (`ClientsScreen`) | `programs`, 8 | [clients](/packs/programs/tools/#clients), [clientProgram](/packs/programs/tools/#clientprogram), [clientRefresh](/packs/programs/tools/#clientrefresh), [clientUndo](/packs/programs/tools/#clientundo), [clientDid](/packs/programs/tools/#clientdid) writes `programs.client` |   |
 | `online` | Online | [programs-builder](/reference/blocks/programs-builder/) (`OnlineScreen`) | `programs`, 9 | [onlineList](/packs/programs/tools/#onlinelist), [onlineStartWaiting](/packs/programs/tools/#onlinestartwaiting), [keyDateSet](/packs/programs/tools/#keydateset) writes `programs.program` |   |
+| `updates` | Weekly updates | [programs-updates](/reference/blocks/programs-updates/) (`UpdatesScreen`) | `programs`, 9 | [updates](/packs/programs/tools/#updates), [updateReply](/packs/programs/tools/#updatereply), [updateExcuse](/packs/programs/tools/#updateexcuse), [updateMessage](/packs/programs/tools/#updatemessage), [updateSetUps](/packs/programs/tools/#updatesetups), [updateSave](/packs/programs/tools/#updatesave) |   |
+| `updatesToday` | Weekly updates | [programs-updates](/reference/blocks/programs-updates/) (`UpdatesToday`) |   | [updates](/packs/programs/tools/#updates) |   |
 | `client` | Programs | [programs-coach-client](/reference/blocks/programs-coach-client/) (`CoachClient`) |   | [logAdd](/packs/programs/tools/#logadd), [logRemove](/packs/programs/tools/#logremove), [sessionComplete](/packs/programs/tools/#sessioncomplete) | `person`, tab `training` |
 
 ## Blocks
@@ -108,6 +110,12 @@ Native. The Training tab of a gym's phone app (agreed mock-ups: .kim/mockups/gym
 
 <img class="cos-screen cos-screen-native" src="/screens/programs-native-training.png" alt="programs-native-training, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
+### programs-native-updates
+
+Native. A client's updates, opened from Training: answering one a question at a time, reading one that was sent with the coach's reply, and the list of them. [The block](/reference/blocks/programs-native-updates/).
+
+<img class="cos-screen cos-screen-native" src="/screens/programs-native-updates.png" alt="programs-native-updates, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
 ### programs-parts
 
 Web. The parts the programs screens share: the program document's rows and set grid, the exercise picker, the phases and weeks strip, exercise levels, and progress and history rows. [The block](/reference/blocks/programs-parts/).
@@ -137,3 +145,9 @@ Web. One session to do (stage 41): the workout logger, built on the web base lay
 Web. A member's day (stage 41): their own sessions on a date, each opened to do it. [The block](/reference/blocks/programs-today/).
 
 <img class="cos-screen" src="/screens/programs-today.png" alt="programs-today, drawn with dummy data" width="880" height="1708" loading="lazy" decoding="async" />
+
+### programs-updates
+
+Web. What a coach asks and when (stage 176): their clients, and the plans everyone on is asked, each with its day; and one opened to change its questions, how often it is due and by what time, or to stop it. [The block](/reference/blocks/programs-updates/).
+
+<img class="cos-screen" src="/screens/programs-updates.png" alt="programs-updates, drawn with dummy data" width="1024" height="524" loading="lazy" decoding="async" />

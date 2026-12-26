@@ -69,3 +69,10 @@ of the promises ADR 0834 makes.
   pictures.
 - Adding the table is the only change to the database. An older host runs beside it.
 - The screen that lists what to check is the Community piece's (09); the operations are here.
+
+## Amended 2026-12-26: a private file on a private record (stage 176)
+
+A `members: "private"` field names no `readers` on an object whose records are all private
+([ADR 2360](2360-a-private-record-sent-to-someone-who-may-answer.md)): whoever reads the record opens the
+file, and no permission does. An account with a pack role opens such a file and no other, which is the
+case "Pack roles" above left for later.

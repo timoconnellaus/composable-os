@@ -13,3 +13,11 @@ Settings are typed, edited in Settings → Extensions. They are about the place 
 | `ownWorkouts` | `boolean` | Customers can make their own workouts | `true` |   | They pick exercises, tick off sets and save it, with no program. What they have made stays theirs when this is turned off. |
 | `ownExercises` | `boolean` | They can add an exercise you don't have | `true` |   | It is seen by them and their coach, and never goes in your exercise bank. |
 | `weeklyGoal` | `number` | Weekly goal to begin with | `3` | min 1; max 7 | Workouts a week. Each customer can pick their own number. |
+| `updates` | `boolean` | Weekly updates | `false` |   | A staff member asks their customers a few questions each week and answers them. Only the two of them read the answers. |
+| `updatesEvery` | `select` | How often | `"week"` | one of day, week, fortnight, month | What a new one starts with. The staff member can change it. |
+| `updatesDay` | `select` | Due on | `"sun"` | one of mon, tue, wed, thu, fri, sat, sun |   |
+| `updatesHour` | `select` | Due by | `"18"` | one of 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 |   |
+| `updatesTellAfter` | `number` | Tell the staff member after this many missed in a row | `2` | min 1; max 10 |   |
+| `updatesNotice` | `boolean` | Send a notice after more are missed | `false` |   |   |
+| `updatesNoticeAfter` | `number` | Send it after this many missed in a row | `4` | min 1; max 20 |   |
+| `updatesNoticeWords` | `text` | What the notice says | `"You've missed your last few updates. Send one in the next 7 days, or tell us why you can't."` | a person's to change | Up to 300 letters, with no links or phone numbers. |

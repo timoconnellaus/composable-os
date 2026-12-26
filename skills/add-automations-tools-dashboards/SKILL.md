@@ -179,8 +179,9 @@ Each kind has its own file, wired into `defineExtension` (Deals: the last keys o
    the manifest's `routineMail` (a kind about one of your objects or an `order`, its messages'
    subject and text with `{slot}`s and optional parts `[...]`, a `guardian` version naming
    `{member}`, and calendar events), each slot a field the host reads (`class.title`, a time in
-   `class.timezone`), one line per pointing record (`each`), a link to a text setting, or a
-   `choice`, `at`, `count` or `flag` the automation passes; add `"routine-mail"` to `modules`; and
+   `class.timezone`), one line per pointing record (`each`), a link to a text setting, a staff
+   member's name (`{ staff: "<user field>" }`), a setting's own words (`{ setting }`, one that says
+   `personApproves`; ADR 2363), or a `choice`, `at`, `count` or `flag` the automation passes; add `"routine-mail"` to `modules`; and
    in a step call `ctx.routineMail.send({ kind, record, message, values })`. Never an address and
    never words: the host decides who it goes to and fills the rest, holds anything unusual for a
    person, and keys each email so a retried step sends nothing twice. Keep the `email-send`
