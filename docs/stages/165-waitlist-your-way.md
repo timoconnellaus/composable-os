@@ -85,10 +85,10 @@ A strike for leaving a waitlist late, holding places for a group, what a late ca
 
 Numbers: stage 165, ADRs 2250 to 2253, no migration (2450 to 2459 were kept for this and are free).
 
-- **Step 1** — built — The host: the three ways, asks and answers, quiet hours, who is next, the most
+- **Step 1** — built — PR #1353 — The host: the three ways, asks and answers, quiet hours, who is next, the most
   who may wait, a late place given back free
-- **Step 2** — built — Bookings: the settings, the class type's own, the tools, the messages, the bell
-- **Step 3** — built — The screens: the phone app, the website, the timetable and class list for
+- **Step 2** — built — PR #1353 — Bookings: the settings, the class type's own, the tools, the messages, the bell
+- **Step 3** — built — PR #1353 — The screens: the phone app, the website, the timetable and class list for
   staff, Class settings
 
 Drawn: `.kim/mockups/gym/classes` (`ref`, `ref-wait`, `ref-lock`, `ref-in`, `gone-lock`, `cal-ref`,
