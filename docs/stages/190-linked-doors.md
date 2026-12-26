@@ -15,7 +15,7 @@ and [168](168-more-than-one-location.md), ADR
 **Spec agreed (owner, 2026-12-25).** Piece 50 of the gym app plan. Numbers: migrations 2700 to 2709,
 ADRs 2500 to 2509.
 
-- **All steps** — built — PR #PRNUM — Linked doors on a made-up lock company: the door's list, cards, fobs and codes, "Open the door" in the app, Settings, Doors, and more than one person for one entry on Today; migration 2700, ADRs 2500-2504
+- **All steps** — built — PR #1381 — Linked doors on a made-up lock company: the door's list, cards, fobs and codes, "Open the door" in the app, Settings, Doors, and more than one person for one entry on Today; migration 2700, ADRs 2500-2504
 
 ## Goal
 
