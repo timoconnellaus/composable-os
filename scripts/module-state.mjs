@@ -464,6 +464,10 @@ export const MODULE_STATE = {
     "the SDK's test harness's id counter; never in a Worker",
   ],
 
+  "packages/gatekeeper-doors/src/fake.ts#doors": [
+    "independent",
+    "the made-up lock company's doors: development and tests only, never on a host of many clients (ADR 2500)",
+  ],
   "packages/gatekeeper-push/src/fake.ts#ledger": [
     "independent",
     "the fake push provider's phones (what they showed): development and tests only, never on a host of many clients (ADR 2080)",

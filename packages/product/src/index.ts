@@ -719,13 +719,22 @@ export interface GatekeeperSettings {
     /** `direct` for Apple and Google; `fake` only in an environment marked `live: false`. */
     PUSH_PROVIDER?: string;
   };
+  /**
+   * The business's own doors (packages/gatekeeper-doors, ADR 2500), with its own key to its lock
+   * company. The key is a secret of the connections process, set by a person, never here.
+   */
+  doors?: {
+    /** The lock company's module; `fake` only in an environment marked `live: false`. */
+    DOORS_PROVIDER?: string;
+  };
 }
 
-/** Whether `settings` turn on a fake provider (payments', texts' or alerts'), which a live host may not. */
+/** Whether `settings` turn on a fake provider (payments', texts', alerts' or doors'), which a live host may not. */
 export function turnsOnFakeProvider(settings: GatekeeperSettings): string | null {
   if (settings.payments?.PAYMENTS_FAKE_PROVIDER === true) return "the fake payment provider";
   if (settings.text?.TEXT_PROVIDER === "fake") return "the fake text provider";
   if (settings.push?.PUSH_PROVIDER === "fake") return "the fake alerts provider";
+  if (settings.doors?.DOORS_PROVIDER === "fake") return "the made-up doors";
   return null;
 }
 
