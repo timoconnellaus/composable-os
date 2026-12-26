@@ -43,6 +43,7 @@ import {
   workoutDelete,
   workoutSave,
 } from "./own-tools.ts";
+import { programsRoutineMail } from "./routine-mail.ts";
 import { PHASE_COLOUR_OPTIONS, PHASE_SEEDS } from "./timetable.ts";
 import {
   assign,
@@ -80,6 +81,28 @@ import {
   today,
 } from "./tools.ts";
 import { areaOptions, typeOptions } from "./training.ts";
+import {
+  ANSWERS_SCHEMA,
+  DUE_HOURS,
+  hourWords,
+  NOTE_MAX,
+  QUESTIONS_SCHEMA,
+  REPLY_MAX,
+} from "./updates.ts";
+import { updatesAutomations } from "./updates-automations.ts";
+import { planUpdateSetUp, planUpdatesDaily, updatePlanSave, updatePlans } from "./updates-plans.ts";
+import {
+  updateExcuse,
+  updateHistory,
+  updateMessage,
+  updateReply,
+  updateSave,
+  updateSend,
+  updateSetUps,
+  updates,
+  updatesMine,
+  updatesShare,
+} from "./updates-tools.ts";
 
 export {
   type Item,
@@ -131,6 +154,30 @@ const changedAt = {
   description: "The phone's clock when the member last changed it, in milliseconds.",
 } as const;
 
+/** How often an update is asked for (stage 176). */
+const everyOptions = [
+  { value: "day", label: "Every day" },
+  { value: "week", label: "Every week" },
+  { value: "fortnight", label: "Every 2 weeks" },
+  { value: "month", label: "Every month" },
+] as const;
+const weekdayOptions = [
+  { value: "mon", label: "Monday" },
+  { value: "tue", label: "Tuesday" },
+  { value: "wed", label: "Wednesday" },
+  { value: "thu", label: "Thursday" },
+  { value: "fri", label: "Friday" },
+  { value: "sat", label: "Saturday" },
+  { value: "sun", label: "Sunday" },
+] as const;
+const questions = {
+  type: "document",
+  label: "Questions",
+  description: "What is asked, in order: 1 to 5, a number, yes or no, words, a photo.",
+  schema: QUESTIONS_SCHEMA,
+  maxBytes: 16_384,
+} as const;
+
 const kind = {
   type: "select",
   label: "For",
@@ -169,8 +216,20 @@ export default defineExtension({
     // phaseDelete before it writes anything (ADR 1340, the review of the class builder).
     // extensionSettings.mine: this pack's own settings, for a member's call (ADR 2031): whether
     // members make their own workouts and the weekly goal they begin with.
-    operations: ["settings.timezone", "record.usedBy", "extensionSettings.mine"],
-    modules: ["ops", "ai"],
+    // settings.helpLine: the crisis line of the business's country, under a weekly update's last
+    // question (ADR 2362). subscription.list and staffing.now: whether a week counts, by a paused
+    // membership or a coach on leave, and the coach's name (ADR 2361). notification.send: the coach
+    // told once.
+    operations: [
+      "settings.timezone",
+      "record.usedBy",
+      "extensionSettings.mine",
+      "settings.helpLine",
+      "subscription.list",
+      "staffing.now",
+      "notification.send",
+    ],
+    modules: ["ops", "ai", "routine-mail", "email-send"],
   },
   // The session number each weekly class runs of its class type's current program (stage 93 step
   // 20, ADR 1290). Programs' own field on Bookings' series: absent where Programs is not
@@ -1439,6 +1498,184 @@ export default defineExtension({
       },
       indexes: [["person"]],
     },
+    // A coach's few questions, how often and by when (stage 176): one client's, or everyone's on a
+    // membership plan (the part below). It holds no answer.
+    update: {
+      label: "Update asked for",
+      plural: "Updates asked for",
+      icon: "message-circle-question",
+      titleField: "label",
+      description:
+        "The questions a coach asks a client every day, week, 2 weeks or month, and the day and " +
+        "hour the answers are due.",
+      navigation: "none",
+      fields: {
+        label: { type: "text", label: "Name", required: true },
+        person: { type: "relation", label: "Person", to: "person" },
+        every: { type: "select", label: "How often", required: true, options: everyOptions },
+        day: { type: "select", label: "Due on", required: true, options: weekdayOptions },
+        hour: {
+          type: "number",
+          label: "Due by (hour)",
+          required: true,
+          min: 9,
+          max: 22,
+          step: 1,
+          description: "The hour of the business's day: 18 is 6:00 pm.",
+        },
+        from: {
+          type: "date",
+          label: "Set on",
+          internal: true,
+          description: "Which weeks one asked for every 2 weeks falls on is counted from here.",
+        },
+        questions,
+        on: { type: "boolean", label: "On" },
+      },
+      timelineLinks: ["person"],
+      indexes: [["person"], ["on"]],
+    },
+    // One update, due on a day: what was asked, whether it was sent, and nothing of what was
+    // answered. So what happens by itself may read it, and no automation reads an answer.
+    updatedue: {
+      label: "Update due",
+      plural: "Updates due",
+      icon: "calendar-clock",
+      titleField: "title",
+      description:
+        "An update a client was asked for on a day: sent, missed or excused. Never what they " +
+        "answered.",
+      navigation: "none",
+      fields: {
+        title: { type: "text", label: "Name", required: true },
+        update: { type: "relation", label: "Asked for by", to: "programs.update", readOnly: true },
+        person: {
+          type: "relation",
+          label: "Person",
+          to: "person",
+          required: true,
+        },
+        personName: { type: "text", label: "Person's name", snapshotOf: "person", readOnly: true },
+        // Written by this pack's automations: who asks, and the names as they were.
+        coach: { type: "user", label: "Coach", readOnly: true },
+        coachName: { type: "text", label: "Coach's name", snapshotOf: "coach", readOnly: true },
+        every: { type: "select", label: "How often", readOnly: true, options: everyOptions },
+        day: { type: "date", label: "Day", required: true },
+        opensAt: { type: "datetime", label: "Asked at", readOnly: true, zoneField: "timezone" },
+        dueAt: { type: "datetime", label: "Due", readOnly: true, zoneField: "timezone" },
+        timezone: { type: "timezone", label: "Time zone", readOnly: true },
+        questions: { ...questions, readOnly: true },
+        state: {
+          type: "select",
+          label: "State",
+          options: [
+            { value: "waiting", label: "Not sent yet" },
+            { value: "sent", label: "Sent" },
+            { value: "missed", label: "Missed" },
+            { value: "excused", label: "Excused" },
+          ],
+        },
+        sentAt: { type: "datetime", label: "Sent at", zoneField: "timezone" },
+        repliedAt: { type: "datetime", label: "Replied at", readOnly: true, zoneField: "timezone" },
+        note: {
+          type: "text",
+          label: "Coach's message",
+          maxLength: NOTE_MAX,
+          description: "What the coach wrote after several were missed.",
+        },
+        noteAt: { type: "datetime", label: "Message sent at", zoneField: "timezone" },
+        notice: {
+          type: "text",
+          label: "Notice",
+          maxLength: NOTE_MAX,
+          description: "The business's own words, sent after several were missed.",
+        },
+        noticeAt: { type: "datetime", label: "Notice sent at", zoneField: "timezone" },
+      },
+      unique: [{ fields: ["update", "person", "day"] }],
+      states: {
+        field: "state",
+        initial: "waiting",
+        moves: [
+          // Late ones too, and one that did not count: a client may always send the newest.
+          { from: ["waiting", "missed", "excused"], to: "sent", by: ["customer"], final: true },
+          { from: ["waiting", "excused"], to: "missed", by: ["staff"] },
+          { from: ["waiting", "missed"], to: "excused", by: ["staff"] },
+          { from: "excused", to: "waiting", by: ["staff"] },
+        ],
+      },
+      customer: {
+        field: "person",
+        read: [
+          "title",
+          "update",
+          "coach",
+          "coachName",
+          "every",
+          "day",
+          "opensAt",
+          "dueAt",
+          "questions",
+          "state",
+          "sentAt",
+          "repliedAt",
+          "note",
+          "noteAt",
+          "notice",
+          "noticeAt",
+        ],
+        write: [],
+      },
+      indexes: [
+        ["person", "dueAt"],
+        ["coach", "dueAt"],
+        ["update", "dueAt"],
+        ["opensAt"],
+        ["dueAt"],
+      ],
+    },
+    // What a client answered, read by them and the coach they sent it to while they are their
+    // coach (ADR 2360): never other staff, an assistant, search or an export.
+    updateanswer: {
+      label: "Update",
+      plural: "Updates",
+      icon: "message-circle",
+      titleField: "label",
+      description:
+        "What a client answered their coach, with the reply. Read by the two of them alone.",
+      navigation: "none",
+      fields: {
+        label: { type: "text", label: "Name", required: true },
+        due: { type: "relation", label: "Update due", to: "programs.updatedue", required: true },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        day: { type: "date", label: "Day" },
+        coach: { type: "user", label: "Sent to" },
+        shownTo: {
+          type: "user",
+          label: "Also shown to",
+          description: "A later coach the client chose to show it to.",
+        },
+        answers: {
+          type: "document",
+          label: "Answers",
+          description: "Each question as it was asked, with its answer.",
+          schema: ANSWERS_SCHEMA,
+          maxBytes: 65_536,
+        },
+        photo: { type: "file", label: "Photo", members: "private" },
+        reply: { type: "text", label: "Reply", multiline: true, maxLength: REPLY_MAX },
+        repliedAt: { type: "datetime", label: "Replied at" },
+      },
+      unique: [{ fields: ["due"] }],
+      customer: {
+        field: "person",
+        read: ["label", "due", "day", "coach", "shownTo", "answers", "photo", "reply", "repliedAt"],
+        write: [],
+        private: true,
+        carers: { named: ["coach", "shownTo"], write: ["reply", "repliedAt"] },
+      },
+      indexes: [["person"], ["due"]],
+    },
   },
   settings: {
     ownWorkouts: {
@@ -1463,8 +1700,60 @@ export default defineExtension({
       min: 1,
       max: 7,
     },
+    // Weekly updates (stage 176): off until the business turns them on.
+    updates: {
+      type: "boolean",
+      label: "Weekly updates",
+      description:
+        "A {term:staffmember} asks their {term:customers} a few questions each week and answers " +
+        "them. Only the two of them read the answers.",
+      default: false,
+    },
+    updatesEvery: {
+      type: "select",
+      label: "How often",
+      description: "What a new one starts with. The {term:staffmember} can change it.",
+      options: everyOptions,
+      default: "week",
+    },
+    updatesDay: { type: "select", label: "Due on", options: weekdayOptions, default: "sun" },
+    updatesHour: {
+      type: "select",
+      label: "Due by",
+      options: DUE_HOURS.map((h) => ({ value: String(h), label: hourWords(h) })),
+      default: "18",
+    },
+    updatesTellAfter: {
+      type: "number",
+      label: "Tell the {term:staffmember} after this many missed in a row",
+      default: 2,
+      min: 1,
+      max: 10,
+    },
+    updatesNotice: {
+      type: "boolean",
+      label: "Send a notice after more are missed",
+      default: false,
+    },
+    updatesNoticeAfter: {
+      type: "number",
+      label: "Send it after this many missed in a row",
+      default: 4,
+      min: 1,
+      max: 20,
+    },
+    updatesNoticeWords: {
+      type: "text",
+      label: "What the notice says",
+      // Sent as it stands, with nobody asked: a person's words (ADR 0590).
+      personApproves: true,
+      description: "Up to 300 letters, with no links or phone numbers.",
+      default:
+        "You've missed your last few updates. Send one in the next 7 days, or tell us why you can't.",
+    },
   },
   settingsPlace: "programs",
+  routineMail: programsRoutineMail,
   views: {
     // A theme is a category, not something an exercise moves through: a table sorted by it, not
     // a board (ADR 1051).
@@ -1604,7 +1893,7 @@ export default defineExtension({
       description:
         "Clients: sees the clients they coach (an active program naming them their coach), " +
         "their sessions, sets, history and progress, and logs sets and marks sessions for " +
-        "them; sets and moves their levels on progressions; builds and changes client programs " +
+        "them; asks them for updates and answers them; sets and moves their levels on progressions; builds and changes client programs " +
         "(shared templates) and assigns them to their clients, and adds to the exercise bank " +
         "and the progressions; no other clients, and no class programs.",
       permissions: ["programs:coach", "programs:assign", "programs:bank"],
@@ -1615,8 +1904,13 @@ export default defineExtension({
         "programs.progression",
         "programs.phase",
         "programs.warmup",
+        "programs.update",
+        "programs.updatedue",
       ],
       looksAfter: {
+        "programs.update": "person",
+        "programs.updatedue": "person",
+        "programs.updateanswer": "person",
         "programs.assignment": "person",
         "programs.session": "person",
         "programs.log": "person",
@@ -1636,7 +1930,7 @@ export default defineExtension({
       },
     },
   },
-  automations: programsAutomations,
+  automations: { ...programsAutomations, ...updatesAutomations },
   tools: {
     assign,
     today,
@@ -1689,6 +1983,39 @@ export default defineExtension({
     workoutSave,
     workoutDelete,
     goalSet,
+    // Weekly updates (stage 176).
+    updatesMine,
+    updateSend,
+    updatesShare,
+    updates,
+    updateHistory,
+    updateReply,
+    updateExcuse,
+    updateMessage,
+    updateSetUps,
+    updateSave,
+  },
+  parts: {
+    // Weekly updates for everyone on a membership plan (stage 176), on whenever Memberships is: a
+    // business without memberships asks its clients one by one.
+    planUpdates: {
+      label: "Updates for a whole plan",
+      description: "Asks everyone on a membership plan who has a coach for the same updates.",
+      needs: ["memberships"],
+      fields: {
+        update: {
+          plan: {
+            type: "relation",
+            label: "Membership plan",
+            to: "memberships.plan",
+            description: "Everyone on it who has a coach is asked.",
+          },
+        },
+      },
+      permissions: { read: ["memberships.plan", "memberships.membership"] },
+      tools: { updatePlans, updatePlanSave },
+      automations: { planUpdatesDaily, planUpdateSetUp },
+    },
   },
   // Staff screens in the product's admin (stage 47, ADR 0660), each gated by what it writes or
   // calls: the bank its exercises and the builder its programs (core record writes: any member,

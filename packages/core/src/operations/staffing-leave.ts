@@ -1572,19 +1572,23 @@ export const staffingLeaveAdjust = defineOperation({
  * Whose leave it is and why is never read here by a person, an assistant or an MCP client: only a
  * shipped pack's automation asks, and it hears which accounts, not the kind, the note or the dates.
  */
-export const staffingLeaveNow = defineOperation({
-  name: "staffing.leave.now",
+export const staffingNow = defineOperation({
+  name: "staffing.now",
   description:
-    "For a shipped pack's automation: which of the staff accounts named are on leave at " +
-    "a moment (now, when left out). Only the accounts; never the kind of leave, its note or its " +
-    "dates. Read-only.",
+    "For a shipped pack's automation: of the staff accounts asked about, each one's name and " +
+    "whether they are on leave at a moment (now, when left out). Never the kind of leave, its " +
+    "note or its dates. Read-only.",
   input: z
     .object({
       accounts: z.array(z.string().min(1).max(64)).min(1).max(200),
       at: z.string().datetime().optional(),
     })
     .strict(),
-  output: z.object({ accounts: z.array(z.string()) }),
+  output: z.object({
+    accounts: z.array(
+      z.object({ account: z.string(), name: z.string().nullable(), onLeave: z.boolean() }),
+    ),
+  }),
   permission: "records:read",
   risk: "read",
   actors: ["automation"],
@@ -1599,20 +1603,33 @@ export const staffingLeaveNow = defineOperation({
           .executeTakeFirst()
       : undefined;
     if (row?.source !== "shipped" || row.status !== "active") {
-      throw new UnknownOperationError("staffing.leave.now");
+      throw new UnknownOperationError("staffing.now");
     }
     const at = new Date(input.at ?? ctx.now).toISOString();
+    const asked = jsonList([...new Set(input.accounts)]);
+    const accounts = await ctx.db
+      .selectFrom("core_user")
+      .select(["id", "name"])
+      .where("id", "in", asked)
+      .orderBy("id")
+      .execute();
     const away = await ctx.db
       .selectFrom("core_staff_away")
       .select("account_id")
       .distinct()
-      .where("account_id", "in", jsonList([...new Set(input.accounts)]))
+      .where("account_id", "in", asked)
       .where("kind", "=", "leave")
       .where("starts_at", "<=", at)
       .where("ends_at", ">", at)
-      .orderBy("account_id")
       .execute();
-    return { accounts: away.map((r) => r.account_id) };
+    const gone = new Set(away.map((r) => r.account_id));
+    return {
+      accounts: accounts.map((a) => ({
+        account: a.id,
+        name: a.name || null,
+        onLeave: gone.has(a.id),
+      })),
+    };
   },
 });
 
@@ -1630,5 +1647,5 @@ export const staffingLeaveOperations = [
   staffingLeaveBalances,
   staffingLeaveSetBalance,
   staffingLeaveAdjust,
-  staffingLeaveNow,
+  staffingNow,
 ] as const;

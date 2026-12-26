@@ -59,6 +59,7 @@ import {
   markKey,
   packValue,
   type Records,
+  staffName,
   text,
   type Values,
   walk,
@@ -171,6 +172,15 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
       fill.values[name] = link;
     } else if ("each" in slot) {
       fill.values[name] = await eachSlot(db, records, p.extensionId, name, slot, p.record, fill);
+    } else if ("staff" in slot) {
+      fill.values[name] = await staffName(db, records, object, record, name, slot, fill);
+    } else if ("setting" in slot) {
+      // A person's own words (`personApproves`), as the business's name is: no record's value.
+      const words = text(p.packSettings[slot.setting])?.trim() || null;
+      fill.values[name] = words;
+      const why = words ? unroutineText(words, slot.max ?? 120) : null;
+      if (!words) fill.problems.push({ slot: name, why: `${name} is empty` });
+      else if (why) fill.problems.push({ slot: name, why: `${name} holds ${why}` });
     } else if ("business" in slot) {
       // The business's name (ADR 0724): the one a human admin gave in Settings → Messages
       // (routineMail.settings.update, human only), never the general settings others may change.
@@ -206,7 +216,9 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
         "link" in slot ||
         "each" in slot ||
         "formLink" in slot ||
-        "business" in slot
+        "business" in slot ||
+        "staff" in slot ||
+        "setting" in slot
       )
         continue;
       if ("choice" in slot && p.values?.[name] === undefined && !said.has(name)) continue;

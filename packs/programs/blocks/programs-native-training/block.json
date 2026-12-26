@@ -2,6 +2,7 @@
   "name": "programs-native-training",
   "pack": "programs",
   "skin": "native",
+  "screens": ["training"],
   "operations": [],
   "files": ["training-tab.tsx", "LICENSE"],
   "dependsOn": [

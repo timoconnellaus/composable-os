@@ -5,6 +5,7 @@ import {
   ROUTINE_ABOUT_ORDER,
   type RoutineFieldSlotManifest,
   type RoutineSlotManifest,
+  STAFF_NAME_MAX,
   unroutineText,
 } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
@@ -201,6 +202,31 @@ export async function fieldSlot(
   const value = formatMoment(String(raw), zone, format, slot.year === true);
   fill.values[name] = value;
   if (!value) fill.problems.push({ slot: name, why: `${name} is not a time` });
+}
+
+/**
+ * The name of the account a user field holds (ADR 2363). The field is noted as a link: which
+ * account it is may be the host's or a shipped pack's rule, never an AI's.
+ */
+export async function staffName(
+  db: Db,
+  records: Records,
+  object: string,
+  record: Values,
+  name: string,
+  slot: { staff: string; max?: number | undefined },
+  fill: Fill,
+): Promise<string | null> {
+  records.note(object, record.id, slot.staff, "link");
+  const account = text(record[slot.staff]);
+  const row = account
+    ? await db.selectFrom("core_user").select("name").where("id", "=", account).executeTakeFirst()
+    : undefined;
+  const value = row?.name?.trim() || null;
+  const why = value ? unroutineText(value, slot.max ?? STAFF_NAME_MAX) : null;
+  if (!value) fill.problems.push({ slot: name, why: `${name} is empty` });
+  else if (why) fill.problems.push({ slot: name, why: `${name} holds ${why}` });
+  return value;
 }
 
 /** A pack's value for a slot it may fill; refuses anything else (a pack's mistake, not data). */

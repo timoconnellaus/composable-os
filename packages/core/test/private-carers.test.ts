@@ -190,16 +190,16 @@ describe("the contract", () => {
   });
 });
 
-describe("staffing.leave.now", () => {
+describe("staffing.now", () => {
   const ask = (over: Record<string, unknown>, at?: string) =>
     invoke(
-      "staffing.leave.now",
+      "staffing.now",
       { accounts: [coach.id, next.id], ...(at ? { at } : {}) },
       context(admin, over as never),
     );
   const asPack = {
     actor: "automation",
-    extension: { id: EXT, permissions: { operations: ["staffing.leave.now"] } },
+    extension: { id: EXT, permissions: { operations: ["staffing.now"] } },
     origin: { surface: "automation", automationId: `${EXT}.weekly` },
   };
 
@@ -224,8 +224,13 @@ describe("staffing.leave.now", () => {
       );
     await away(coach.id, "leave");
     await away(next.id, "other");
-    expect(await ask(asPack, "2026-07-03T08:00:00.000Z")).toEqual({ accounts: [coach.id] });
-    expect(await ask(asPack, "2026-07-08T00:00:00.000Z")).toEqual({ accounts: [] });
+    const told = (onLeave: string[]) => ({
+      accounts: [coach, next]
+        .map((c) => ({ account: c.id, name: c.name, onLeave: onLeave.includes(c.id) }))
+        .sort((a, b) => (a.account < b.account ? -1 : 1)),
+    });
+    expect(await ask(asPack, "2026-07-03T08:00:00.000Z")).toEqual(told([coach.id]));
+    expect(await ask(asPack, "2026-07-08T00:00:00.000Z")).toEqual(told([]));
     for (const over of [
       {},
       { actor: "assistant" },

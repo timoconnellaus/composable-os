@@ -168,8 +168,9 @@ export const PACK_ROLE_READS: readonly string[] = ["record.get", "record.list"];
  * 1000), its menu of them, so a coach, a door or a team account signed in to the admin gets its
  * own screens and nothing else; and `settings.timezone`, the organisation's zone alone, its day.
  * None reads a record. And `photo.open` with the route's `photo.serve`, which answer such an
- * account only for a file a client sent it on a private record (ADR 2360). Nothing else is opened
- * to pack roles.
+ * account only for a file a client sent it on a private record (ADR 2360); and
+ * `extensionSettings.mine`, which a tool alone may call, for its own pack's settings. Nothing else
+ * is opened to pack roles.
  */
 export const PACK_ROLE_CORE_READS: readonly string[] = [
   "screens.mine",
@@ -178,6 +179,8 @@ export const PACK_ROLE_CORE_READS: readonly string[] = [
   "access.mine",
   // The organisation's time zone alone, so a coach counts the gym's day (ADR 0402, 2026-12-22).
   "settings.timezone",
+  // From the role's own pack's tool only: that pack's settings (ADR 2031).
+  "extensionSettings.mine",
   "photo.open",
   "photo.serve",
 ];
