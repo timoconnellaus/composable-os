@@ -37,7 +37,7 @@ import { type Theme, useTheme } from "./theme.tsx";
  * A person's own preferences (stage 79 step 11, U15): in the account menu, not in Settings. Each
  * keeps its page and URL. `ai` ones are the assistant's: left out while AI is off (ADR 1800).
  */
-const PREFERENCES = [
+export const PREFERENCES = [
   { to: "/settings/notifications", label: "Notifications", Icon: Bell, ai: false },
   { to: "/settings/voice", label: "Voice", Icon: Mic, ai: true },
   {

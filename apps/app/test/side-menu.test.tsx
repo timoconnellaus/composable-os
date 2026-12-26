@@ -1,0 +1,309 @@
+// The one side menu's reading of the host's answer (ADR 2700): where a page is in it, what search
+// finds, and the way back. What the answer holds for each role is the host's, tested there
+// (packages/core/test/side-menu.test.ts); the frame in a browser is e2e/side-menu.
+import {
+  FootBar,
+  FootBarItem,
+  SideArea,
+  SideItem,
+  SidePage,
+  SidePages,
+  SideToggle,
+} from "@composable-os/ui/components/side-shell";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { searchWords } from "../src/components/frame/side-frame.tsx";
+import { PREFERENCES } from "../src/components/user-menu.tsx";
+import {
+  areaOfRecord,
+  findResults,
+  isPage,
+  locationOf,
+  type MySide,
+  type MySideArea,
+  type MySidePage,
+  nextTrail,
+  OWN_PREFERENCES,
+  type Step,
+  sideAt,
+  sideResults,
+  wordsAt,
+} from "../src/lib/side.ts";
+
+/** A page of one tab for each route; a tab of `[label, route]`. */
+const page = (
+  key: string,
+  label: string,
+  tabs: [string, string][],
+  words: string[] = [],
+): MySidePage => ({
+  key,
+  label,
+  icon: null,
+  group: null,
+  words,
+  tabs: tabs.map(([tab, route]) => ({
+    key: route,
+    label: tab,
+    parts: [{ kind: "screen" as const, ref: route, label: tab, route }],
+    keywords: [],
+  })),
+});
+
+const area = (
+  key: string,
+  label: string,
+  pages: MySidePage[],
+  settings: MySideArea["settings"] = null,
+): MySideArea => ({ key, label, icon: null, line: false, pages, settings, packs: [] });
+
+const SIDE: MySide = {
+  areas: [
+    area("today", "Today", [
+      page("todayPage", "Today", [
+        ["Today", "/"],
+        ["Tasks", "/tasks"],
+      ]),
+    ]),
+    area(
+      "classes",
+      "Classes",
+      [
+        page(
+          "timetable",
+          "Timetable",
+          [
+            ["Timetable", "/s/bookings/timetable"],
+            ["Bookings", "/x/bookings.booking"],
+          ],
+          ["calendar"],
+        ),
+        page("events", "Events", [["Events", "/x/ticketing.event"]]),
+      ],
+      { label: "Class settings", route: "/settings/business/classes" },
+    ),
+    area("members", "Members", [
+      page("everyone", "Everyone", [["Everyone", "/people"]], ["people", "memberships"]),
+    ]),
+    area("money", "Money", [page("overdue", "Overdue", [["Overdue", "/owing"]], ["owes money"])]),
+  ],
+  add: [
+    {
+      key: "member",
+      label: "Member",
+      icon: "user-plus",
+      create: "person",
+      route: null,
+      form: false,
+    },
+  ],
+  bar: ["today", "classes", "members"],
+  more: true,
+  settings: {
+    route: "/settings",
+    back: "Back to the gym",
+    groups: [
+      {
+        label: "Your business",
+        entries: [
+          { label: "Business details", route: "/settings/general", words: [], under: [] },
+          {
+            label: "Classes",
+            route: "/settings/business/classes",
+            words: [],
+            under: [{ label: "Class types", route: "/x/bookings.classtype" }],
+          },
+        ],
+      },
+      {
+        label: "System",
+        entries: [{ label: "Features", route: "/extensions", words: ["packs"], under: [] }],
+      },
+    ],
+  },
+};
+
+const at = (href: string) => sideAt(SIDE, locationOf(href));
+const none = () => [];
+
+describe("where a page is in the menu", () => {
+  it("is its area and page, whichever of the page's tabs is open", () => {
+    expect(at("/x/bookings.booking")).toMatchObject({
+      kind: "area",
+      area: { key: "classes" },
+      page: { key: "timetable" },
+      tab: { label: "Bookings" },
+      exact: true,
+    });
+    expect(at("/")).toMatchObject({ area: { key: "today" }, exact: true });
+  });
+
+  it("is the area of its list for a record, and not the page itself", () => {
+    expect(at("/people/per_1")).toMatchObject({ area: { key: "members" }, exact: false });
+    expect(at("/s/bookings/timetable?record=x")).toMatchObject({
+      area: { key: "classes" },
+      exact: false,
+    });
+    expect(isPage(SIDE, locationOf("/people"))).toBe(true);
+    expect(isPage(SIDE, locationOf("/people/per_1"))).toBe(false);
+  });
+
+  it("is Settings for a settings page and for a list under one of its lines", () => {
+    expect(at("/settings")).toMatchObject({ kind: "settings", exact: true });
+    expect(at("/settings/general")).toMatchObject({
+      kind: "settings",
+      route: "/settings/general",
+      exact: true,
+    });
+    expect(at("/x/bookings.classtype")).toMatchObject({
+      kind: "settings",
+      route: "/settings/business/classes",
+    });
+    expect(at("/extensions")).toMatchObject({ kind: "settings", route: "/extensions" });
+  });
+
+  it("is nowhere for a page the menu leaves out", () => {
+    expect(at("/x/shop.item")).toBeNull();
+    expect(at("/trash")).toBeNull();
+  });
+
+  it("keeps the business's Settings apart from a person's own preferences (U15)", () => {
+    expect([...OWN_PREFERENCES].sort()).toEqual(PREFERENCES.map((p) => p.to).sort());
+    for (const own of OWN_PREFERENCES) expect(at(own), own).toBeNull();
+  });
+
+  it("without Settings, a settings address is nowhere", () => {
+    expect(sideAt({ ...SIDE, settings: null }, locationOf("/settings/general"))).toBeNull();
+  });
+});
+
+describe("search over the menu", () => {
+  const all = sideResults(SIDE, none);
+  const labels = (query: string) => findResults(all, query).map((r) => r.label);
+
+  it("finds a page by its name, by the start of a word and by its old names", () => {
+    expect(labels("over")).toEqual(["Overdue"]);
+    expect(labels("owes money")).toEqual(["Overdue"]);
+    expect(labels("calendar")).toEqual(["Timetable"]);
+    expect(labels("memberships")).toEqual(["Everyone"]);
+    expect(labels("verdue")).toEqual([]);
+  });
+
+  it("finds a settings line and what is under it, and says it is in Settings", () => {
+    expect(findResults(all, "class types")).toMatchObject([
+      { label: "Class types", hint: "Settings, Classes", route: "/x/bookings.classtype" },
+    ]);
+    expect(findResults(all, "packs")).toMatchObject([{ label: "Features", hint: "Settings" }]);
+  });
+
+  it("puts what the words are the name of first, and says where each is", () => {
+    const found = findResults(all, "bookings");
+    expect(found[0]).toMatchObject({ label: "Bookings", hint: "Classes, Timetable" });
+  });
+
+  it("holds only what the host answered, and each address once", () => {
+    const answered = new Set([
+      ...SIDE.areas.flatMap((a) =>
+        a.pages.flatMap((p) => p.tabs.flatMap((t) => t.parts.map((part) => part.route))),
+      ),
+      ...(SIDE.settings?.groups ?? []).flatMap((g) =>
+        g.entries.flatMap((e) => [e.route, ...e.under.map((u) => u.route)]),
+      ),
+    ]);
+    const routes = all.flatMap((r) => (r.kind !== "add" && r.route ? [r.route] : []));
+    expect(new Set(routes)).toEqual(answered);
+    expect(routes).toHaveLength(answered.size);
+  });
+
+  it("offers what the person may add, and nothing for no words", () => {
+    expect(findResults(all, "add member")).toMatchObject([{ kind: "add" }]);
+    expect(findResults(all, "  ")).toEqual([]);
+  });
+
+  it("says where a record is found", () => {
+    expect(areaOfRecord(SIDE, "/people/per_1")).toBe("Members");
+    expect(areaOfRecord(SIDE, "/x/shop.item/1")).toBeNull();
+  });
+
+  it("the box names people only for an account that may search them, settings only with Settings", () => {
+    expect(searchWords(SIDE, true)).toBe("Search people, pages and settings");
+    expect(searchWords({ ...SIDE, settings: null }, true)).toBe("Search people and pages");
+    expect(searchWords(SIDE, false)).toBe("Search pages");
+  });
+});
+
+describe("the way back", () => {
+  const classes: Step = { href: "/x/bookings.booking", label: "Bookings" };
+  const sam: Step = { href: "/people/per_1", label: "Sam" };
+  const move = (href: string, how: Partial<{ fresh: boolean; replace: boolean }> = {}) => ({
+    href,
+    page: isPage(SIDE, locationOf(href)),
+    fresh: false,
+    replace: false,
+    ...how,
+  });
+
+  it("names each page a record was opened from, one after another", () => {
+    const one = nextTrail([], classes, move("/people/per_1"));
+    expect(one).toEqual([classes]);
+    expect(nextTrail(one, sam, move("/x/shop.item/1"))).toEqual([classes, sam]);
+  });
+
+  it("is taken off by going back, and kept over a record's own tabs", () => {
+    expect(
+      nextTrail([classes, sam], { href: "/x/shop.item/1", label: "Mat" }, move(sam.href)),
+    ).toEqual([classes]);
+    expect(nextTrail([classes], sam, move("/people/per_1?tab=notes"))).toEqual([classes]);
+  });
+
+  it("starts again at a page of the menu, and for a record opened from search", () => {
+    expect(nextTrail([classes], sam, move("/owing"))).toEqual([]);
+    expect(nextTrail([classes], sam, move("/people/per_2", { fresh: true }))).toEqual([]);
+  });
+
+  it("calls a page by its tab's words when it has several, a settings page by its line's", () => {
+    expect(wordsAt(SIDE, locationOf("/x/bookings.booking"))).toBe("Bookings");
+    expect(wordsAt(SIDE, locationOf("/people"))).toBe("Everyone");
+    expect(wordsAt(SIDE, locationOf("/settings/general"))).toBe("Business details");
+    expect(wordsAt(SIDE, locationOf("/x/bookings.classtype"))).toBe("Class types");
+    expect(wordsAt(SIDE, locationOf("/people/per_1"))).toBeNull();
+  });
+});
+
+describe("the menu's parts", () => {
+  it("an arrow says whether its area's pages are shown; an area of one page has none", () => {
+    const html = (open: boolean) =>
+      renderToStaticMarkup(
+        <SideArea
+          item={<SideItem href="/s">Shop</SideItem>}
+          toggle={<SideToggle open={open} aria-label="Show what is in Shop" />}
+          pages={
+            open ? (
+              <SidePages aria-label="Shop">
+                <li>
+                  <SidePage href="/x">Items</SidePage>
+                </li>
+              </SidePages>
+            ) : undefined
+          }
+        />,
+      );
+    expect(html(false)).toContain('aria-expanded="false"');
+    expect(html(false)).not.toContain("Items");
+    expect(html(true)).toContain('aria-expanded="true"');
+    expect(html(true)).toContain("Items");
+    expect(
+      renderToStaticMarkup(<SideArea item={<SideItem href="/r">Reports</SideItem>} />),
+    ).not.toContain("aria-expanded");
+  });
+
+  it("the phone's bar is a named navigation", () => {
+    const html = renderToStaticMarkup(
+      <FootBar aria-label="Main">
+        <FootBarItem icon={<i />} label="Menu" />
+      </FootBar>,
+    );
+    expect(html).toMatch(/<nav[^>]*aria-label="Main"/);
+    expect(html).toContain("<button");
+  });
+});

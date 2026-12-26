@@ -33,7 +33,7 @@ export const areaRoute = (area: MySideArea): string =>
  * A person's own preferences, in the account menu (U15): under `/settings` by address, and not a
  * page of the business's Settings.
  */
-const OWN_PREFERENCES = new Set([
+export const OWN_PREFERENCES: ReadonlySet<string> = new Set([
   "/settings/notifications",
   "/settings/voice",
   "/settings/assistant-memory",
