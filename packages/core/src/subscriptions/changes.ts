@@ -808,17 +808,24 @@ export async function requestUnpause(
   });
 }
 
+/** Said when this host's own policy denied a call, so it was never sent. */
+export const POLICY_DENIED =
+  "This was not sent to the payment provider: the approval policy blocks it, so nothing changed";
+
 /**
  * What came of an at-once action, from the integration host's answer: applied (`sent`), waiting for
  * approval (`pending`), refused by the gatekeeper with nothing changed (`refused`), or anything else
- * (`unknown`: it may have reached the provider).
+ * (`unknown`: it may have reached the provider). `denied`: refused by this host's own policy, never
+ * sent, so the provider refused nothing.
  */
 export function callOutcomeOf(result: {
   pending: unknown[];
   applied: unknown[];
   failed?: { outcome: "refused" | "unknown" | "retryable"; message: string }[];
-}): { outcome: CallOutcome; error: string | null } {
+  denied?: number[];
+}): { outcome: CallOutcome; error: string | null; denied?: true } {
   if (result.applied.length) return { outcome: "sent", error: null };
+  if (result.denied?.length) return { outcome: "refused", error: POLICY_DENIED, denied: true };
   if (result.pending.length) return { outcome: "pending", error: null };
   const failed = result.failed?.[0];
   // The gatekeeper's typed outcome (`integrations/outcome.ts`), never its wording. A retryable
@@ -932,8 +939,15 @@ export async function askProvider(
     await record("unknown", error instanceof Error ? error.message.slice(0, 500) : String(error));
     return "unknown";
   }
-  const { outcome, error } = callOutcomeOf(result);
+  const { outcome, error, denied } = callOutcomeOf(result);
   await record(outcome, error);
+  if (denied) {
+    throw new ConflictError(POLICY_DENIED, {
+      subscription: row.id,
+      change: changeId,
+      rule: "policy_denied",
+    });
+  }
   if (outcome === "refused") {
     throw new ConflictError(`The payment provider refused it, so nothing changed: ${error}`, {
       subscription: row.id,

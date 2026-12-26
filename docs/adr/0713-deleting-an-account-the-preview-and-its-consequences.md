@@ -98,3 +98,5 @@ taken for one that was asked. The answer is now read. The account is deleted onl
 subscription's end was sent: a refusal, an end waiting for approval or no clear answer stops it,
 and the account stays as it was. `subscription.cancel` and `subscription.resume` say the same of
 themselves: a refusal is an error, and `asked` says sent, pending or unknown, as plan changes do.
+A refused end is checked against the provider's own read first: one of a subscription that has
+already ended there counts as sent. A call this host's policy denied was never sent, and says so.

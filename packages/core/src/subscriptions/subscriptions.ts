@@ -40,8 +40,8 @@ import { letPast } from "../records/anyway.ts";
 import { callerOf } from "../records/transitions.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { enforceWhoPurchase, WHO_RULES } from "../who-can/enforce.ts";
-import { callOutcomeOf } from "./changes.ts";
-import { coolingOffDaysNow, coolOffOpen } from "./cooling-off.ts";
+import { callOutcomeOf, POLICY_DENIED } from "./changes.ts";
+import { coolingOffDaysNow, coolOffOpen, endedAtProvider } from "./cooling-off.ts";
 import {
   dealTerms,
   freeByOffer,
@@ -589,7 +589,8 @@ export type Asked = "sent" | "pending" | "unknown";
 /**
  * Asks the provider to end `row` or keep it going, and says what came of it. The gatekeeper
  * answers a refusal in its result and does not throw, so it is read here and thrown: a caller
- * never takes a refused cancel for one that was asked.
+ * never takes a refused cancel for one that was asked. A cancel refused because the subscription
+ * has already ended there (its event late or lost) is one that was done, so the provider is read.
  */
 async function askToEndOrKeep(
   ctx: HandlerContext,
@@ -597,7 +598,7 @@ async function askToEndOrKeep(
   method: "cancelSubscription" | "resumeSubscription",
   request: Record<string, unknown>,
 ): Promise<Asked> {
-  const { outcome, error } = callOutcomeOf(
+  const { outcome, error, denied } = callOutcomeOf(
     await callSubscriptionGatekeeper(ctx.integrations, await targetFor(ctx, row), method, {
       subscriptionId: row.id,
       subscriptionRef: row.provider_ref,
@@ -605,7 +606,13 @@ async function askToEndOrKeep(
     }),
   );
   if (outcome !== "refused") return outcome;
-  const refused = "The payment provider refused it, so nothing changed";
+  if (denied) {
+    throw new ConflictError(POLICY_DENIED, { subscription: row.id, rule: "policy_denied" });
+  }
+  const ended = method === "cancelSubscription" ? await endedAtProvider(ctx, row) : false;
+  if (ended) return "sent";
+  // Unread (null): it may have ended, so it is not said that nothing changed.
+  const refused = `The payment provider refused it${ended === false ? ", so nothing changed" : ""}`;
   // The provider's own words are for staff.
   throw new ConflictError(ctx.principal.kind === "staff" ? `${refused}: ${error}` : refused, {
     subscription: row.id,

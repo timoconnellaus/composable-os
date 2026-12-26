@@ -164,7 +164,7 @@ describe("deleting the account", () => {
   });
 
   it("says the account was not deleted when a subscription could not be ended", () => {
-    for (const rule of ["provider_refused", "subscription_end_unconfirmed"]) {
+    for (const rule of ["provider_refused", "subscription_end_unconfirmed", "policy_denied"]) {
       expect(deleteErrorWords(new ApiError("conflict", "x", 409, { rule }))).toMatch(
         /^Your account was not deleted\. .*subscription you pay for/,
       );
@@ -183,7 +183,10 @@ describe("cancelling a subscription, or keeping it going", () => {
     expect(askedWords("resume", { asked: "pending" })).toContain("it still ends");
     expect(askedWords("resume", { asked: "unknown" })).toContain("did not hear back");
     const refused = new ApiError("conflict", "x", 409, { rule: "provider_refused" });
-    expect(askErrorWords("cancel", refused)).toContain("it still renews");
+    expect(askErrorWords("cancel", refused)).toContain("refused to cancel it");
+    const denied = new ApiError("conflict", "x", 409, { rule: "policy_denied" });
+    expect(askErrorWords("cancel", denied)).toContain("it still renews");
+    expect(askErrorWords("resume", denied)).toContain("it still ends");
     expect(askErrorWords("resume", refused)).toContain("it still ends");
     expect(askErrorWords("cancel", new Error("x"))).toBe(
       "That did not go through. Please try again.",

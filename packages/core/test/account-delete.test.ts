@@ -449,6 +449,7 @@ describe("confirming (criterion 10)", () => {
     ["retryable", "provider_refused"],
     ["pending", "subscription_end_unconfirmed"],
     ["unknown", "subscription_end_unconfirmed"],
+    ["denied", "policy_denied"],
   ] as const)(
     "deletes nothing when the provider's answer to ending a subscription is %s",
     async (how, rule) => {
@@ -481,6 +482,36 @@ describe("confirming (criterion 10)", () => {
       expect(await confirm(buyer, (await preview(buyer)).expect)).toMatchObject({ deleted: true });
     },
   );
+
+  it("goes ahead when a refused end is of a subscription already ended at the provider", async () => {
+    const buyer = await createBuyer(admin, "ended");
+    const { id } = await subscribed(buyer);
+    const seen = await preview(buyer);
+    gw.providerReads.set(`fsub_${id}`, { ...read(id, { status: "canceled" }) });
+    gw.nextCancel = "refused";
+    expect(await confirm(buyer, seen.expect)).toMatchObject({ deleted: true });
+  });
+
+  it("can be asked again after one of two subscriptions was refused", async () => {
+    const buyer = await createBuyer(admin, "two");
+    const first = await subscribed(buyer);
+    const second = await subscribed(buyer);
+    const seen = await preview(buyer);
+    expect(seen.subscriptions).toHaveLength(2);
+    // The first ask goes through; the second is refused.
+    const asks = gw.changes.length;
+    const [, last] = seen.subscriptions;
+    gw.refuseCancelOf = last?.id;
+    expect(await refusal(confirm(buyer, seen.expect))).toMatchObject({
+      code: "conflict",
+      details: { rule: "provider_refused", subscription: last?.id },
+    });
+    expect(gw.changes.length).toBe(asks + 2);
+    gw.refuseCancelOf = undefined;
+    const done = seen.subscriptions[0]?.id === first.id ? first : second;
+    await deliver(read(done.id, { cancelAtPeriodEnd: true }), "updated");
+    expect(await confirm(buyer, (await preview(buyer)).expect)).toMatchObject({ deleted: true });
+  });
 
   it("asks nothing more of a subscription they already set to end", async () => {
     const buyer = await createBuyer(admin, "ending");

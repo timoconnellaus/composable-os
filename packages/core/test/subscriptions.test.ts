@@ -903,6 +903,7 @@ describe("the payer's own cancel, resume and portal", () => {
     "says a cancel the provider did not take (%s) changed nothing, and can be asked again",
     async (how) => {
       const { buyer, id } = await trialing();
+      gw.providerReads.set(`fsub_${id}`, { ...read(id) });
       gw.nextCancel = how;
       const mine = await refusal(run("subscription.cancel", { id }, as(buyer)));
       expect(mine).toMatchObject({ code: "conflict", details: { rule: "provider_refused" } });
@@ -933,6 +934,40 @@ describe("the payer's own cancel, resume and portal", () => {
       });
     },
   );
+
+  it("takes a refusal of one that has already ended at the provider as its end", async () => {
+    const { buyer, id } = await trialing();
+    gw.providerReads.set(`fsub_${id}`, { ...read(id, { status: "canceled" }) });
+    gw.nextCancel = "refused";
+    expect(await run("subscription.cancel", { id, now: true }, staff())).toMatchObject({
+      asked: "sent",
+    });
+    gw.nextCancel = "refused";
+    expect(await run("subscription.cancel", { id }, as(buyer))).toMatchObject({ asked: "sent" });
+  });
+
+  it("does not say nothing changed when a refusal could not be checked with the provider", async () => {
+    const { id } = await trialing();
+    gw.nextCancel = "refused";
+    const refused = await refusal(run("subscription.cancel", { id, now: true }, staff()));
+    expect(refused).toMatchObject({ code: "conflict", details: { rule: "provider_refused" } });
+    expect(refused.message).not.toContain("nothing changed");
+  });
+
+  it("says a cancel or resume blocked by policy was never sent", async () => {
+    const { buyer, id } = await trialing();
+    gw.nextCancel = "denied";
+    expect(await refusal(run("subscription.cancel", { id }, as(buyer)))).toMatchObject({
+      code: "conflict",
+      details: { rule: "policy_denied" },
+    });
+    await deliver("updated", read(id, { cancelAtPeriodEnd: true }));
+    gw.nextResume = "denied";
+    expect(await refusal(run("subscription.resume", { id }, staff()))).toMatchObject({
+      code: "conflict",
+      details: { rule: "policy_denied" },
+    });
+  });
 
   it("says the same of keeping it going", async () => {
     const { buyer, id } = await trialing();

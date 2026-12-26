@@ -265,8 +265,9 @@ export async function deletePreview(ctx: HandlerContext, personId: string): Prom
  * the calling batch first, so an order the engine refuses stops the deletion before the provider
  * is asked anything. Then the provider is asked to end each subscription at its period's end
  * (before the batch, as `subscription.cancel` does). Anything but a clear yes throws and the batch
- * is not run, so nobody is signed out of a subscription that may go on charging them; a subscription asked before it stays set to end (the member can resume it), and asking
- * again (a retry, or two confirms at once) asks the provider for the same end.
+ * is not run, so nobody is signed out of a subscription that may go on charging them; a
+ * subscription asked before it stays set to end (the member can resume it), and asking again (a
+ * retry, or two confirms at once) asks the provider for the same end.
  */
 export async function applyDeletePreview(
   ctx: HandlerContext,

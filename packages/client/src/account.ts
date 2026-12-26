@@ -860,7 +860,8 @@ const ASKED_WORDS = {
     unknown:
       "We asked the payment provider to cancel it and did not hear back. If it does not show as ending here soon, try again.",
     refused:
-      "The payment provider refused to cancel it, so it still renews. Try again, or contact the business.",
+      "The payment provider refused to cancel it. If it still shows as renewing here, try again or contact the business.",
+    denied: "This can't be cancelled here, so it still renews. Contact the business to cancel it.",
   },
   resume: {
     sent: "Asked to keep it going. It shows here once the payment provider confirms.",
@@ -870,6 +871,8 @@ const ASKED_WORDS = {
       "We asked the payment provider to keep it going and did not hear back. If it still shows as ending here, try again.",
     refused:
       "The payment provider refused to keep it going, so it still ends when the period does. Try again, or contact the business.",
+    denied:
+      "This can't be kept going from here, so it still ends when the period does. Contact the business.",
   },
 } as const;
 
@@ -880,11 +883,16 @@ export function askedWords(act: "cancel" | "resume", answer: unknown): string {
   return ASKED_WORDS[act][asked === "pending" || asked === "unknown" ? asked : "sent"];
 }
 
-/** Why it failed, in words: a refusal by the payment provider says what happens to it now. */
+/** Why it failed, in words: a refusal by the provider, or by the host's policy, says what happens to it now. */
 export function askErrorWords(act: "cancel" | "resume", error: unknown): string {
-  return refusalRule(error) === "provider_refused"
-    ? ASKED_WORDS[act].refused
-    : accountErrorWords(error);
+  switch (refusalRule(error)) {
+    case "provider_refused":
+      return ASKED_WORDS[act].refused;
+    case "policy_denied":
+      return ASKED_WORDS[act].denied;
+    default:
+      return accountErrorWords(error);
+  }
 }
 
 // --- Your details ------------------------------------------------------------------------------------
@@ -1263,13 +1271,18 @@ export function isPreviewChanged(error: unknown): boolean {
   );
 }
 
+/** Subscriptions are ended one by one, so those before the one that failed may be set to end. */
+const OTHERS_MAY_END = "If you pay for any others, they may now be set to end.";
+
 /** Why deleting failed, in words: said when it was a subscription that could not be ended. */
 export function deleteErrorWords(error: unknown): string {
   switch (refusalRule(error)) {
     case "provider_refused":
-      return "Your account was not deleted. The payment provider refused to end a subscription you pay for. Try again, or contact the business.";
+      return `Your account was not deleted. The payment provider refused to end a subscription you pay for. ${OTHERS_MAY_END} Try again, or contact the business.`;
     case "subscription_end_unconfirmed":
-      return "Your account was not deleted. We could not confirm that a subscription you pay for will end. Try again later, or contact the business.";
+      return `Your account was not deleted. We could not confirm that a subscription you pay for will end. ${OTHERS_MAY_END} Try again later, or contact the business.`;
+    case "policy_denied":
+      return `Your account was not deleted. A subscription you pay for can't be ended here. ${OTHERS_MAY_END} Contact the business.`;
     default:
       return accountErrorWords(error);
   }

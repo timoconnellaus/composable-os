@@ -505,7 +505,9 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
           const out = await cancel.mutateAsync({ id: s.id, reason, now: asking === "now" });
           if (out.asked === "unknown") {
             toast.warning(
-              "Asked the payment provider to end it; its answer was lost. Ask again if it does not end",
+              asking === "now"
+                ? "Asked the payment provider to end it; its answer was lost. Ask again if it does not end"
+                : "Asked the payment provider to end it when the period does; its answer was lost. Ask again if it does not show as ending soon",
             );
           } else if (out.asked === "pending") {
             toast.success("Ending it waits for approval at the payments gatekeeper");
