@@ -212,7 +212,7 @@ describe("the declaration", () => {
     ).toEqual([
       '"words" must be a datetime field of post',
       "Its extension says when a post shows: customer.write may not list it",
-      '"words" must be a file field with members "shared"',
+      '"words" must be a file field customers share',
       '"hideAfter" must be a boolean setting of this extension',
     ]);
   });

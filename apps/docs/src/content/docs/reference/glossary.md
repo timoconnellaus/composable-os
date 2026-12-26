@@ -2099,8 +2099,18 @@ _Avoid_: hook, trigger (a trigger starts an automation), plugin
 One extension's records that customers make for each other to read: posts, the comments and likes
 on them, and the groups, reports, blocks and pauses that decide who reads what. A person **takes
 part** in one when they hold a live plan or pass (where the business asks for it) and are not a
-child. Community is a circle.
+child. Community is a circle. A post may be **pinned** (kept on top until a day) or **waiting**
+(written for later, and nobody's until then).
 _Avoid_: feed (the screen that lists one), forum, audience (who may call an operation)
+
+### Shown
+
+(stage 156, ADR 2160)
+
+A person is shown to others by their picture and short name ("Priya N"), only where they said yes:
+on class lists, on challenge boards, in shout-outs. **Who's going** is the people on a class who said
+yes, never everyone booked. Nobody under 18 is shown.
+_Avoid_: public, attendees, roster (staff's list of everyone booked)
 
 ### Pack
 

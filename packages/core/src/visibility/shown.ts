@@ -171,11 +171,7 @@ export interface Going {
  * shown, their pictures first. Null when the caller may not be told, the business has it off, or
  * nothing here lets people choose.
  */
-export async function readGoing(
-  reader: Reader,
-  name: string,
-  id: string,
-): Promise<Going | null> {
+export async function readGoing(reader: Reader, name: string, id: string): Promise<Going | null> {
   const target = getObject(name);
   if (!target?.capacity) throw unknownObject(name);
   const places = placesOn(target);

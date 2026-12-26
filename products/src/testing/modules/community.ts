@@ -1,7 +1,7 @@
 import { expect } from "vitest";
 import { create, get, type Journey, list } from "./journey.ts";
 
-/** The business posts to everyone and to one group, and nothing waits to be looked at. */
+/** The business posts to everyone, to one group and for later, and nothing waits to be looked at. */
 export const community: Journey = async ({ admin }) => {
   const group = await create(admin, "community.group", { name: "Regulars" });
   const news = await admin.call<{ id: string }>("x.community.gymPost", { words: "Open late" });
@@ -17,6 +17,28 @@ export const community: Journey = async ({ admin }) => {
     kind: "business",
     state: "shown",
   });
+  // One for later, on top until a day, changed and then taken down.
+  const later = await admin.call<{ id: string }>("x.community.gymPost", {
+    words: "Closed for the holiday",
+    at: "2099-01-01T00:00:00Z",
+    pinUntil: "2099-01-02",
+  });
+  await admin.call("x.community.changeGymPost", {
+    postId: later.id,
+    words: "Closed on the holiday",
+    pinUntil: null,
+  });
+  type Ours = { posts: { id: string; words: string; waiting: boolean; pinnedUntil: null }[] };
+  const ours = await admin.call<Ours>("x.community.gymPosts", {});
+  expect(ours.posts[0]).toMatchObject({
+    id: later.id,
+    words: "Closed on the holiday",
+    waiting: true,
+    pinnedUntil: null,
+  });
+  await admin.call("x.community.takeDownGymPost", { postId: later.id });
+  const left = await admin.call<Ours>("x.community.gymPosts", {});
+  expect(left.posts.map((post) => post.id).sort()).toEqual([news.id, theirs.id].sort());
   // Customers' own posts are off until the business turns them on.
   const { items } = await admin.call<{ items: { extension: string; values: object }[] }>(
     "extensionSettings.list",

@@ -224,7 +224,8 @@ export function col(object: ObjectDefinition, field: string): RawBuilder<unknown
 
 export const idOf = (object: ObjectDefinition) => sql`${sql.ref(`${object.source}.id`)}`;
 export const ownerOf = (object: ObjectDefinition) => col(object, object.customer?.field as string);
-export const mine = (object: ObjectDefinition, personId: string) => sql`${ownerOf(object)} = ${personId}`;
+export const mine = (object: ObjectDefinition, personId: string) =>
+  sql`${ownerOf(object)} = ${personId}`;
 
 function holds(object: ObjectDefinition, when: When): RawBuilder<unknown> {
   return sql`${col(object, when.field)} IN (${sql.join(when.in.map((value) => sql`${value}`))})`;

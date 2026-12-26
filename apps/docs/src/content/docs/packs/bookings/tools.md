@@ -552,6 +552,31 @@ The signed-in customer's own bookings, soonest class first: each with its state 
 | `bookings[].online.opensAt` | string or null | yes |   | From when joinLink gives them the link |
 | `bookings[].online.closesAt` | string or null | yes |   |   |
 
+### going
+
+For the signed-in customer: who is going to a class, of those who chose to be shown on class lists: how many, and up to five by picture and first name. Null when this person may not see it, or the business has it off. It is never everyone booked, and never a child: do not take the count for how full a class is. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `going` | object or null | yes |   |   |
+| `going.count` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `going.people` | array of object | yes |   |   |
+| `going.people[].name` | string | yes |   |   |
+| `going.people[].picture` | string or null | yes |   |   |
+
 ### joinLink
 
 The online link of a class the signed-in customer (or a child linked to them) is booked into: `open` with the link, from the business's minutes before it starts (15 to begin with) until it ends; `wait` with when it opens; `no_link` when it is open and the business has not added one; `over` once the class has ended. Refused for a booking that is not theirs, is cancelled, or is of a class that is not joined online. Nobody else is ever given the link. Read-only.
@@ -2473,6 +2498,7 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`capacity.get`](/reference/operations/capacity/#capacityget)
 - [`capacity.entry`](/reference/operations/capacity/#capacityentry)
 - [`capacity.clashes`](/reference/operations/capacity/#capacityclashes)
+- [`circle.going`](/reference/operations/circle/#circlegoing)
 - [`duplicate.check`](/reference/operations/duplicate/#duplicatecheck)
 - [`waitlist.position`](/reference/operations/waitlist/#waitlistposition)
 - [`me.family`](/reference/operations/me/#mefamily)

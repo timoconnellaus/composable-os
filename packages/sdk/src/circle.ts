@@ -193,7 +193,11 @@ export const circleManifestSchema = z.discriminatedUnion("role", [
       role: z.literal("pause"),
       until: name,
       shows: z
-        .object({ classLists: name.optional(), boards: name.optional(), shoutOuts: name.optional() })
+        .object({
+          classLists: name.optional(),
+          boards: name.optional(),
+          shoutOuts: name.optional(),
+        })
         .strict()
         .optional(),
     })
@@ -331,12 +335,15 @@ export function checkObjectCircle(
         contract(`${at}.from`, `"${circle.from}" must be a datetime field of ${objectName}`);
       }
       if (circle.from && object.customer?.write.includes(circle.from)) {
-        contract(`${at}.from`, "Its extension says when a post shows: customer.write may not list it");
+        contract(
+          `${at}.from`,
+          "Its extension says when a post shows: customer.write may not list it",
+        );
       }
       for (const photo of circle.photos?.fields ?? []) {
         const f = field(photo);
         if (f?.type !== "file" || f.members !== "shared") {
-          contract(`${at}.photos.fields`, `"${photo}" must be a file field with members "shared"`);
+          contract(`${at}.photos.fields`, `"${photo}" must be a file field customers share`);
         }
       }
       if (circle.photos) checkSetting("photos.on", circle.photos.on, "boolean");
