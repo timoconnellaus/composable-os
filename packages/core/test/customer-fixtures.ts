@@ -1207,7 +1207,12 @@ export async function snapshot(customer: Customer): Promise<string> {
     ),
   );
   // And when they came in (ADR 2290).
-  for (const table of ["core_visit", "core_door_event", "core_door_key", "core_linked_door_event"]) {
+  for (const table of [
+    "core_visit",
+    "core_door_event",
+    "core_door_key",
+    "core_linked_door_event",
+  ]) {
     rows.push(
       await rawSql.all(
         `SELECT * FROM ${table} WHERE person_id = ? ORDER BY id`,

@@ -720,7 +720,7 @@ export const doorKeyGive = defineOperation({
     await requirePerson(ctx, input.personId);
     const door = await keySettings(ctx, input.personId);
     if (door.way !== "door" || !door.byCard) {
-      throw new ConflictError("Turn on cards and fobs first, in Settings, Getting in, Doors.", {
+      throw new ConflictError("Turn on cards and fobs first, in Settings, Getting in.", {
         rule: "cards_off",
       });
     }
