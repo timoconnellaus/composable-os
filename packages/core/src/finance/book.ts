@@ -29,6 +29,7 @@ import { listObjects } from "../fields/index.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
 import { splitInProportion } from "../orders/tax.ts";
 import { GIFT_CARD_LINE } from "../stored-value/pay.ts";
+import { FEE_CATEGORY, FEE_LINE } from "../subscriptions/fees.ts";
 import type { CountedSource, ReportRow } from "./close.ts";
 import { localDateAt } from "./day.ts";
 import { type BookEntry, type EntryLine, entryKey } from "./entries.ts";
@@ -313,6 +314,9 @@ export async function categoryLabels(db: Db): Promise<{
       declared.set(finance.category.key, finance.category.label);
     }
   }
+  // Joining fees and amounts added to a payment (stage 160): the host's own lines.
+  byObject.set(FEE_LINE, FEE_CATEGORY.key);
+  declared.set(FEE_CATEGORY.key, declared.get(FEE_CATEGORY.key) ?? FEE_CATEGORY.label);
   return {
     of: (objectType) => byObject.get(objectType) ?? "other",
     label: (key) =>

@@ -51,6 +51,12 @@ environments: {
 },
 ```
 
+For the business's alerts on the phone (ADR 2080), add `alerts: {}` to `mobile.app`, or
+`alerts: { firebase: "apps/mobile/google-services.json" }` with an Android app. Switch Push
+Notifications on for the iPhone app's id at Apple first, or the build is refused. The Firebase file names
+the project and holds no key that sends. The keys that send are the host's
+([integrations.md](integrations.md)). Left out, the app never asks to show alerts.
+
 The staging app installs beside the live one: its own name, ids and scheme, its host the staging
 host. Each environment needs `hostname`: the app's host address is made from it. `pnpm cos client
 generate` writes `apps/mobile/src/blocks/brand.ts` from the colours.

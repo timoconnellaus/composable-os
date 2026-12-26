@@ -278,7 +278,7 @@ export async function claimRoutineMail(
             title: "Receipts reached today's limit",
             body:
               `${settings.receiptDailyCap} receipts went out in the last day, so the rest are not ` +
-              "sent (Settings → Routine email sets the limit). If this is not a busy day, it may be spam.",
+              "sent (Settings → Messages sets the limit). If this is not a busy day, it may be spam.",
             dedupeKey: `routine-mail.receipt-cap:${now.slice(0, 10)}`,
             source: { actor: "system" },
           },
@@ -316,7 +316,7 @@ export async function claimRoutineMail(
             title: "Routine email reached today's limit",
             body:
               `${settings.orgDailyCap} routine emails went out in the last day. The rest wait in ` +
-              "Approvals until a person approves them (Settings → Routine email sets the limit).",
+              "Approvals until a person approves them (Settings → Messages sets the limit).",
             dedupeKey: `routine-mail.org-cap:${now.slice(0, 10)}`,
             source: { actor: "system" },
           },
@@ -461,7 +461,7 @@ async function personalLinkAtSend(
   if (!site || !plan.sentTo) {
     return {
       unsent: "failed",
-      why: "a personal link is on the business's site: set it in Settings → Routine email",
+      why: "a personal link is on the business's site: set it in Settings → Messages",
     };
   }
   const problem = await linkFormNow(db, now, plan.formObject, plan.formId);
@@ -534,6 +534,27 @@ export async function settleRoutineMail(
     })
     .where("id", "=", id)
     .execute();
+}
+
+/**
+ * Whether any text or push may need the minute step now: one whose quiet hours ended, a push ready
+ * or cut off, a text waiting to hear of its push, one ready, not yet put to a person or cut off. One
+ * read of the partial indexes the steps themselves use, so a quiet minute asks nothing more.
+ */
+export async function phoneMessagesDue(db: Db, now = new Date().toISOString()): Promise<boolean> {
+  const { rows } = await sql<{ due: unknown }>`SELECT (
+      EXISTS (SELECT 1 FROM core_routine_mail
+               WHERE status = 'waiting' AND wait_until IS NOT NULL AND wait_until <= ${now})
+      OR EXISTS (SELECT 1 FROM core_routine_mail
+               WHERE channel = 'push' AND status IN ('ready', 'sending'))
+      OR EXISTS (SELECT 1 FROM core_routine_mail
+               WHERE after_push_id IS NOT NULL AND status = 'waiting')
+      OR EXISTS (SELECT 1 FROM core_routine_mail
+               WHERE channel = 'text' AND status IN ('ready', 'held') AND pending_action_id IS NULL)
+      OR EXISTS (SELECT 1 FROM core_routine_mail
+               WHERE channel = 'text' AND status = 'sending')
+    ) AS due`.execute(db);
+  return Boolean(rows[0]?.due);
 }
 
 /**

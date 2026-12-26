@@ -406,8 +406,27 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
   async function onUnpause() {
     setError(null);
     try {
-      await unpause.mutateAsync({ id: s.id, reason: "Ended early by staff" });
-      toast.success("Asked the payment provider to end the pause");
+      const out = await unpause.mutateAsync({ id: s.id, reason: "Ended early by staff" });
+      const paused = s.state === "paused";
+      if (out.asked === "unknown") {
+        toast.warning(
+          paused
+            ? "Asked the payment provider to end the pause; its answer was lost. Ask again if it stays paused"
+            : "Asked the payment provider to withdraw the pause; its answer was lost. Ask again if it still shows here",
+        );
+      } else if (out.asked === "pending") {
+        toast.success(
+          paused
+            ? "Ending the pause waits for approval at the payments gatekeeper"
+            : "Withdrawing the pause waits for approval at the payments gatekeeper",
+        );
+      } else {
+        toast.success(
+          paused
+            ? "Asked the payment provider to end the pause"
+            : "Asked the payment provider to withdraw the pause",
+        );
+      }
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -416,8 +435,16 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
   async function onResume() {
     setError(null);
     try {
-      await resume.mutateAsync({ id: s.id });
-      toast.success("Asked the payment provider to keep it going");
+      const out = await resume.mutateAsync({ id: s.id });
+      if (out.asked === "unknown") {
+        toast.warning(
+          "Asked the payment provider to keep it going; its answer was lost. Ask again if it still says it ends",
+        );
+      } else if (out.asked === "pending") {
+        toast.success("Keeping it going waits for approval at the payments gatekeeper");
+      } else {
+        toast.success("Asked the payment provider to keep it going");
+      }
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -454,9 +481,13 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
               .then((out) =>
                 out.asked === "sent" || out.asked === "not_needed"
                   ? toast.success("The change is withdrawn")
-                  : toast.warning(
-                      "Asked the payment provider to undo it; its answer was lost. It shows here until it is undone: try again",
-                    ),
+                  : out.asked === "pending"
+                    ? toast.success(
+                        "Withdrawing the change waits for approval at the payments gatekeeper",
+                      )
+                    : toast.warning(
+                        "Asked the payment provider to undo it; its answer was lost. It shows here until it is undone: try again",
+                      ),
               )
               .catch((err: unknown) => setError(errorMessage(err)));
           }}
@@ -494,12 +525,22 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
         onDone={() => setAsking(null)}
         pending={cancel.isPending}
         onCancel={async (reason) => {
-          await cancel.mutateAsync({ id: s.id, reason, now: asking === "now" });
-          toast.success(
-            asking === "now"
-              ? "Asked the payment provider to end it now"
-              : "Asked the payment provider to end it when the period does",
-          );
+          const out = await cancel.mutateAsync({ id: s.id, reason, now: asking === "now" });
+          if (out.asked === "unknown") {
+            toast.warning(
+              asking === "now"
+                ? "Asked the payment provider to end it; its answer was lost. Ask again if it does not end"
+                : "Asked the payment provider to end it when the period does; its answer was lost. Ask again if it does not show as ending soon",
+            );
+          } else if (out.asked === "pending") {
+            toast.success("Ending it waits for approval at the payments gatekeeper");
+          } else {
+            toast.success(
+              asking === "now"
+                ? "Asked the payment provider to end it now"
+                : "Asked the payment provider to end it when the period does",
+            );
+          }
         }}
       />
     </>

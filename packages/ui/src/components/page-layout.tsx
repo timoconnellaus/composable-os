@@ -85,6 +85,19 @@ export function useScrollElement(): RefObject<HTMLElement | null> | null {
   return useContext(ScrollElementContext);
 }
 
+/**
+ * What the app's frame adds to the head of the page inside it (ADR 2700). A page draws its own
+ * head, and a pack's screen its own too, so the frame hands these down rather than each page asking
+ * for them. Nothing given, nothing drawn: a head is then exactly what its page gives.
+ */
+export interface PageFrame {
+  /** Beside the page's own actions, before them: the link to its area's settings. */
+  settings?: ReactNode;
+  /** Where the person came from: stands in for a page's own link back (`PageBack` with `href`). */
+  back?: ReactNode;
+}
+export const PageFrameContext = createContext<PageFrame>({});
+
 export interface PageLayoutProps {
   title: ReactNode;
   /** A live total next to the title (see PageCount). */
@@ -221,6 +234,7 @@ export function PageHeader({
   toolbar,
   className,
 }: PageHeaderProps) {
+  const { settings } = useContext(PageFrameContext);
   return (
     <header
       data-slot="page-header"
@@ -245,8 +259,9 @@ export function PageHeader({
           {count}
           {titleAddon}
         </div>
-        {actions && (
+        {(settings || actions) && (
           <div className="ml-auto flex shrink-0 items-center justify-end gap-2 self-start">
+            {settings}
             {actions}
           </div>
         )}
@@ -320,6 +335,10 @@ export function PageBack({
   children,
   ...props
 }: ComponentProps<"a"> & { asChild?: boolean }) {
+  const { back } = useContext(PageFrameContext);
+  // A link of the page's own to the list it belongs to. One that is the router's (`asChild`) is
+  // the app's to choose, and one with its own press goes somewhere inside the page.
+  if (back && !asChild && props.href !== undefined && !props.onClick) return back;
   const Comp = asChild ? Slot.Root : "a";
   return (
     <Comp

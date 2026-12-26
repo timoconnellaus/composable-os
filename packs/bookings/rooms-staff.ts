@@ -3,6 +3,7 @@
 // passes (the room's hours, how far ahead, how often) and go on when they say so; the room itself,
 // how many it fits and the ages stay the host's to refuse.
 import { anywaySchema, defineTool, OpsCallError, throughAnyway, z } from "@composable-os/sdk";
+import { gearOn, listedGear, paidHow } from "./gear-said.ts";
 import {
   type Ctx,
   DAY,
@@ -35,9 +36,10 @@ import {
   roomRefusalOf,
   roomRefused,
   roomTime,
+  somewhere,
   toPay,
 } from "./rooms.ts";
-import { byIds, detailsOf, flag, num, staffCaller, text } from "./tools.ts";
+import { byIds, detailsOf, flag, locationsOf, num, placeIn, staffCaller, text } from "./tools.ts";
 
 export const ROOM_BLOCK = "bookings.roomblock";
 /** The front desk: any member of staff, or a coach granted it. */
@@ -86,6 +88,9 @@ const dayItem = z.object({
   paying: z.boolean().describe("Held for a few minutes while they pay for it in the app"),
   lengthId: z.string().nullable(),
   note: z.string().nullable(),
+  gear: listedGear.describe("What they said about each thing the room needs"),
+  gearDue: z.number(),
+  gearPaid: z.enum(["with_booking", "at_desk"]).nullable(),
 });
 
 export const roomDay = defineTool({
@@ -107,6 +112,7 @@ export const roomDay = defineTool({
       z.object({
         id: z.string(),
         name: z.string(),
+        location: somewhere,
         bookable: z.boolean().describe("{Term:customers} book it themselves"),
         byPlace: z.boolean(),
         most: z.number().nullable(),
@@ -153,6 +159,7 @@ export const roomDay = defineTool({
       ctx,
       [...bookings.values()].map((v) => text(v.person)),
     );
+    const locations = await locationsOf(ctx, "location.list", found.items);
     for (const roomId of ids.slice(0, 20)) ctx.live.watch(ROOM_BOOKING, "room", roomId);
     return {
       date,
@@ -162,6 +169,7 @@ export const roomDay = defineTool({
       rooms: found.items.map((r) => ({
         id: r.id,
         name: text(r.values.name) ?? "",
+        location: placeIn(locations, r.values.location),
         bookable: flag(r.values.bookable),
         byPlace: flag(r.values.byPlace),
         most: num(r.values.most),
@@ -196,6 +204,9 @@ export const roomDay = defineTool({
               paying: v?.state === "pending",
               lengthId: text(v?.length),
               note: text(v?.note),
+              gear: v ? gearOn(v) : [],
+              gearDue: num(v?.gearDue) ?? 0,
+              gearPaid: paidHow(v?.gearPaid),
             };
           }),
       })),
@@ -371,7 +382,8 @@ export const roomFor = defineTool({
     "paid, the desk has taken it. Outside the room's hours, further ahead than {term:customers} " +
     "may book, or more often than one person can, it answers ask with what it passes: call " +
     "again with sure. The room being taken and more people than it fits are refused. So are its " +
-    "ages, and a person on hold or limited in what they can book: a person on the staff goes on " +
+    "ages, what it needs first (a level or a skill), and a person on hold or limited in what " +
+    "they can book: a person on the staff goes on " +
     "by naming the refusal's code in anyway.rules (a hold or a limit needs a reason). Charges " +
     "nothing itself.",
   input: z.object({

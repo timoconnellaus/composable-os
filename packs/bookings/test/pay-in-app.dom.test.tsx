@@ -12,6 +12,7 @@ import {
   myWeek,
   timetableOf,
 } from "../../../apps/screens/previews/data/bookings.ts";
+import { reformerNeeds } from "../../../apps/screens/previews/data/bring.ts";
 import { check, oneToOneHooks } from "../../../apps/screens/previews/data/one-to-ones.ts";
 import { payInApp } from "../../../apps/screens/previews/data/pay.ts";
 import { myRooms, roomCheck, roomHooks } from "../../../apps/screens/previews/data/rooms.ts";
@@ -388,6 +389,59 @@ describe("a class", () => {
     expect(sent[1]).toMatchObject({ payNow: true });
     expect(given.did).toEqual(["charged 2400"]);
     says("Paid.");
+  });
+
+  const socks = {
+    ...reformerNeeds,
+    gear: reformerNeeds.gear.slice(0, 1).map((one) => ({ ...one, start: null, last: false })),
+  } as BookingsOperations["x.bookings.whatToBring"]["output"];
+
+  it("what they borrow is on the one payment, and is said before it", async () => {
+    const sent: Record<string, unknown>[] = [];
+    await timetable(host(), { ...nothingPays(sent), "x.bookings.whatToBring": socks });
+    await press("Kids Gymnastics");
+    await press("Borrow$3.00");
+    says("$3.00 is added to your payment.");
+    await press("Pay $27.00");
+    says("Held for you until 9:40 am");
+    expect(sent[1]).toMatchObject({
+      payNow: true,
+      gear: [{ item: "gear_socks", way: "borrow" }],
+    });
+  });
+
+  it("every week: only this class is paid for, and the weeks after are set once it is", async () => {
+    const given = host();
+    const sent: Record<string, unknown>[] = [];
+    const set: unknown[] = [];
+    await timetable(given, {
+      ...nothingPays(sent),
+      "x.bookings.whatToBring": { ...reformerNeeds, gear: [], know: [], rules: [] },
+      "x.bookings.repeatFor": {
+        may: true,
+        repeatId: null,
+        weekday: 1,
+        minute: 960,
+        timeZone: "Europe/London",
+        held: 0,
+        dates: [],
+      } as never,
+      "x.bookings.repeatSet": (input) => {
+        set.push(input);
+        return { result: "set", repeatId: "r_1", weekday: 1, minute: 960, dates: [] };
+      },
+    });
+    await press("Kids Gymnastics");
+    await press("Every Monday");
+    await press("Pay $24.00");
+    expect(set).toEqual([]);
+    await press("Pay $24.00");
+    expect(given.did).toEqual(["charged 2400"]);
+    expect(set).toHaveLength(1);
+    says("Paid.");
+    says("every Monday");
+    // Nothing takes back what the card paid for but a cancel.
+    expect(find("Undo")).toBeUndefined();
   });
 
   it.each([

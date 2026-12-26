@@ -6,7 +6,7 @@ editUrl: false
 
 My account (stage 48), for the web: the signed-in customer's own area, one page of sections. The base sections come with it: Calendar (everything booked, with `calendar` given) and Phone calendar (its link for a calendar app, with `hostUrl` given too), Orders, credit (only for someone who has some, or where there are gift cards), Agreements, Family, Payment method (only for someone who pays a subscription), Your details, Contact preferences (stage 30) and Sign-in and devices. The packs' sections are passed in `sections`, each the pack's own block, and take their place by `order` (a pack's come first). It decides nothing: which sections this customer has, in what order, and whether Payment method shows is the host's answer (me.portal, ADR 0710); what each section shows is the host's answer to the section's own call. `cos add web-account` copies the packs' section blocks and writes `../account-sections.gen.ts`, which names them; the page passes them through `usePackSections`: import { ACCOUNT_SECTIONS } from "../blocks/account-sections.gen.ts"; const react = { useQuery, useMutation, useState, useEffect }; // at module level: made once const sections = usePackSections(ACCOUNT_SECTIONS, react, api, returnUrl); &lt;MyAccount account={account} agreements={agreements} sections={sections} … /&gt; so the page names no pack. "Needs your attention" sits at the top (me.attention, ADR 0711), each item leading to the section that deals with it (money owed on an order: the order's row in Orders, which pays it with order.checkout). A base section the host lists that this copy draws nothing for (added to the platform later) is left out (`portalSections`' `base`). Changing the sign-in address (under Your details) and Delete my account need a recent sign-in: when the host asks for one, they sign the customer in again in place through `signIn` and carry on (ADR 0712).
 
-<img class="cos-screen" src="/screens/web-account.png" alt="web-account, drawn with dummy data" width="1024" height="7925" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/web-account.png" alt="web-account, drawn with dummy data" width="1024" height="8569" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 
@@ -35,6 +35,16 @@ Through its hooks; the host decides what each caller may do.
 - [`me.contact.choices`](/reference/operations/me/#mecontactchoices)
 - [`me.contact.setChoices`](/reference/operations/me/#mecontactsetchoices)
 - [`me.family`](/reference/operations/me/#mefamily)
+- [`me.family.view`](/reference/operations/me/#mefamilyview)
+- [`me.family.add`](/reference/operations/me/#mefamilyadd)
+- [`me.family.remove`](/reference/operations/me/#mefamilyremove)
+- [`me.family.signIn`](/reference/operations/me/#mefamilysignin)
+- [`me.family.statement`](/reference/operations/me/#mefamilystatement)
+- [`me.family.sign`](/reference/operations/me/#mefamilysign)
+- [`me.family.askToSign`](/reference/operations/me/#mefamilyasktosign)
+- [`me.family.keepParent`](/reference/operations/me/#mefamilykeepparent)
+- [`me.family.tooOldOptions`](/reference/operations/me/#mefamilytoooldoptions)
+- [`me.family.tooOldAnswer`](/reference/operations/me/#mefamilytoooldanswer)
 - [`my.list`](/reference/operations/my/#mylist)
 - [`subscription.list`](/reference/operations/subscription/#subscriptionlist)
 - [`subscription.portal`](/reference/operations/subscription/#subscriptionportal)

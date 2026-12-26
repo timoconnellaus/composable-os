@@ -145,6 +145,17 @@ export function priceWords(
   return `${formatRate(amount, currency)} ${everyWords(every)}`;
 }
 
+/** `$64 every 2 weeks`, from an amount in the minor unit; one paid once is the amount alone. */
+export function rateWords(
+  minor: number,
+  currency: string | null | undefined,
+  every: PaidEvery | null,
+): string {
+  return every
+    ? priceWords(minor / 10 ** currencyDigits(currency), currency, every)
+    : formatMinor(minor, currency);
+}
+
 /** Weeks in a month and in a year of the calendar's 400-year round (146,097 days). */
 const WEEKS_IN = { week: 1, month: 146_097 / 4800 / 7, year: 146_097 / 400 / 7 } as const;
 
@@ -329,6 +340,17 @@ export function formatClockRange(
   const start = formatClock(startsAt, zone);
   const end = formatClock(endsAt, zone);
   return start && end ? `${start}–${end}` : start;
+}
+
+/** A zone's name at a moment, as people there say it: `AEDT`, `GMT+8`; the zone itself if unknown. */
+export function formatZone(iso: string | Date, zone: string, locale = "en-AU"): string {
+  const at = instant(iso);
+  if (!at || !isTimeZone(zone)) return zone;
+  const parts = new Intl.DateTimeFormat(locale, {
+    timeZone: zone,
+    timeZoneName: "short",
+  }).formatToParts(at);
+  return parts.find((p) => p.type === "timeZoneName")?.value ?? zone;
 }
 
 /**
@@ -592,3 +614,7 @@ export function wordedForChild<V extends ChildWording>(
       : {}),
   };
 }
+
+/** A name inside a sentence: "Joining fee" is "joining fee", "VIP key" is left alone. */
+export const inSentence = (name: string): string =>
+  /^\p{Lu}\p{Ll}/u.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name;

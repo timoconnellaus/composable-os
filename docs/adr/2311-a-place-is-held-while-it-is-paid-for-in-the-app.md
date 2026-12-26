@@ -29,7 +29,12 @@ two phones.
    and cancelling one says the refund waits for approval, not to give the money back at the desk. While
    somebody is paying, the desk is told who and until when, and moves, cancels or blocks nothing in it.
 8. **A paid booking that is moved keeps its order**, so cancelling the new time in time refunds it once.
-   A person still approves every refund.
+   A person still approves every refund. The buyer of a class is refused one that costs more now (ADR
+   2262); a room or a one to one keeps what was paid, as the pack's own move does.
+9. **The card pays for one booking, never for a repeat.** The weeks after one paid for by card are set
+   once it is paid, and are the host's own bookings, which open no payment.
+10. **Whatever stops a booking stops it being held**: ages, what somebody needs first, a parent's signature
+   and agreements, in that order, then the gear. Nobody pays for a place they then cannot have.
 
 ## Considered
 

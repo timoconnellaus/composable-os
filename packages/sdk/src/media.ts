@@ -162,3 +162,40 @@ export function recordFileProblem(bytes: Uint8Array): string | null {
   }
   return null;
 }
+
+// --- Members' files (stage 150, ADR 2100) --------------------------------------------------------
+//
+// A picture or a private file a member adds from their phone. The same rule again: the type is the
+// file's first bytes. A picture is never kept as it was sent (the host makes it again from its
+// pixels, ADR 2101), so a phone's own HEIC is taken as it is. A PDF is for a private file only.
+
+/** What a member may send. */
+export const MEMBER_PICTURE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+] as const;
+export type MemberPictureType = (typeof MEMBER_PICTURE_TYPES)[number];
+
+/** The most a member's picture may be as it is sent, in bytes. */
+export const MEMBER_PICTURE_MAX_BYTES = 15 * 1024 * 1024;
+/** The most a member's PDF may be, in bytes. */
+export const MEMBER_PDF_MAX_BYTES = 10 * 1024 * 1024;
+
+/** The brands a HEIC picture names itself by (one picture, or several in one file). */
+const HEIC_BRANDS = ["heic", "heix", "heim", "heis", "mif1", "msf1"];
+
+/** The type `bytes` are, from their first bytes, or null when a member may not send it. */
+export function sniffMemberFile(bytes: Uint8Array): MemberPictureType | "application/pdf" | null {
+  const picture = sniffMediaType(bytes);
+  if (picture === "image/jpeg" || picture === "image/png" || picture === "image/webp") {
+    return picture;
+  }
+  // GIF and AVIF are the library's.
+  if (picture) return null;
+  if (ascii(bytes, 4, "ftyp") && HEIC_BRANDS.some((brand) => ascii(bytes, 8, brand))) {
+    return "image/heic";
+  }
+  return sniffFileType(bytes);
+}

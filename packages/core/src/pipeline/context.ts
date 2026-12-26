@@ -38,6 +38,7 @@ import type { MineLimit } from "../pack-role-mine.ts";
 import type { TodayLimits } from "../pack-role-today.ts";
 import type { WritesLimit } from "../pack-role-writes.ts";
 import type { PersonCodeKeys } from "../people-codes/keys.ts";
+import type { PhotoLinks } from "../photos/links.ts";
 import type {
   ActingUser,
   Actor,
@@ -150,6 +151,8 @@ export interface InvocationContext {
    * request's body, never from an operation's input. Not passed to nested calls.
    */
   upload?: MediaUpload;
+  /** Signs and checks a member's picture's addresses (ADR 2102), from the host's auth secret. */
+  photoLinks?: PhotoLinks;
   /** Actor `extension` only: the calling extension and its declared permissions (ADR 0025). */
   extension?: ExtensionCaller;
   /** Model roles (ADR 0009); absent when the deployment has no AI binding. */
@@ -365,9 +368,14 @@ export interface OutsideInvocationContext {
   personCodes?: PersonCodeKeys;
   /**
    * Where media originals are kept, given only to a `hostInternal` core operation's handler
-   * called by a paired screen: `screen.picture` (issue #851) hands it a slide's pictures.
+   * called by a paired screen: `screen.picture` (issue #851) hands it a slide's pictures. And to
+   * the `photo.*` operations (stage 150, ADR 2100), which keep a customer's own.
    */
   media?: MediaStore;
+  /** The bytes a customer sent, for `photo.upload` only: from the request, never the input. */
+  upload?: MediaUpload;
+  /** Signs and checks a member's picture's addresses (ADR 2102): the `photo.*` operations only. */
+  photoLinks?: PhotoLinks;
   /**
    * The public-write door's runtime (stage 29, ADR 0722), built by the adapter from the env-only
    * Turnstile secret: given only to the `intake.*` operations' handlers.

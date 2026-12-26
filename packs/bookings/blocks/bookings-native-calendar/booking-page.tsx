@@ -1,9 +1,11 @@
 // A class booking opened from the member's calendar (stage 142): when, for whom, who coaches it and
 // where, until when it is free to change, "Add to phone calendar", and Cancel booking along the
 // foot. Written by hand from the shared phone parts, to match the drawing the owner agreed
-// (.kim/mockups/gym/one-calendar/). Whether a cancel is in time, and whether a cancelled place can
-// be had back, is the host's answer. A class joined online has its link here once it is open, and
-// one the business cancelled what it wrote for its members (stage 154).
+// (.kim/mockups/gym/one-calendar/). Since stage 166 it can be changed to another time while that is
+// free, and one booked every week can be skipped or stopped (.kim/mockups/gym/classes/, "intime" and
+// "rep-one"). Whether a cancel is in time, and whether a cancelled place can be had back, is the
+// host's answer. A class joined online has its link here once it is open, and one the business
+// cancelled what it wrote for its members (stage 154).
 import {
   CALENDAR_SAYS,
   type CalendarEntry,
@@ -17,32 +19,56 @@ import {
   classPaidWords,
   classTime,
   coachOf,
+  everyDay,
   freeToChangeLabel,
   hasPlace,
   linkLine,
   type MyBooking,
   refusalMessage,
   startsLabel,
+  useBring,
+  useWeeklyBooking,
+  type WeeklyBooking,
   waitlistPlace,
+  weekdayName,
+  weekOf,
+  whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
 import { toPayFor } from "../bookings-native-timetable/bookings-screen.tsx";
 import { useBookingCancel } from "../bookings-native-timetable/cancel-booking.ts";
 import { useClassLink, useClock, withLink } from "../bookings-native-timetable/class-link.tsx";
+import type { ClassViewAction } from "../bookings-native-timetable/class-view.tsx";
+import { StopSheet } from "../bookings-native-timetable/repeat-parts.tsx";
 import { type OpenedEntry, useAddToPhone } from "../native-calendar/calendar-screen.tsx";
 import { type EntryFact, EntryPage } from "../native-calendar/entry-page.tsx";
 import { PayStep, usePayOffer } from "../native-pay/pay-step.tsx";
+import { ChangePage } from "./change-page.tsx";
+import type { RepeatHooks } from "./week-page.tsx";
 
 export type BookingPageHooks = Pick<
   BookingsHooks,
-  "useMyBookings" | "useBook" | "useCancel" | "useLeaveWaitlist" | "useJoinLink"
->;
+  | "useMyBookings"
+  | "useBook"
+  | "useCancel"
+  | "useLeaveWaitlist"
+  | "useJoinLink"
+  | "useChangeOptions"
+  | "useChange"
+  | "useWhatToBring"
+  | "useChangeGear"
+> &
+  RepeatHooks;
+
+const CHANGE = () => t("gym.repeat.changeTime");
 
 /** What the page says of a booking: whose it is, who coaches it and where, and what is left to do. */
 function factsOf(
   entry: CalendarEntry | null,
   booking: MyBooking | undefined,
+  repeat: WeeklyBooking | undefined,
   now: number,
 ): EntryFact[] {
   const waiting = booking?.state === "waiting";
@@ -50,7 +76,10 @@ function factsOf(
   const facts: { label: string; value: string | null | undefined }[] = [
     { label: CALENDAR_SAYS.whose, value: entry && (entry.person.name ?? CALENDAR_SAYS.you) },
     { label: t("gym.bookings.coach"), value: (booking && coachOf(booking, true)) || entry?.who },
-    { label: t("gym.bookings.where"), value: joining ? null : (booking?.room ?? entry?.place) },
+    {
+      label: t("gym.bookings.where"),
+      value: joining ? null : (booking && whereLabel(booking)) || entry?.place,
+    },
     {
       label: t("gym.bookings.yourPlace"),
       value: waiting
@@ -63,6 +92,7 @@ function factsOf(
       label: t("gym.classes.online"),
       value: booking?.online && linkLine(booking.online, booking.timeZone, now),
     },
+    { label: t("gym.repeat.repeats"), value: repeat && everyDay(repeat) },
     { label: t("gym.app.booking.freeToChange"), value: booking && freeToChangeLabel(booking) },
     // "Came", "Missed", "Cancelled": what the waitlist's place has not said already.
     { label: entry?.label ?? "", value: entry && !waiting ? entryState(entry) : null },
@@ -92,6 +122,15 @@ export function BookingPage({
   const unpaid = booking ? toPayFor(booking) : null;
   const offer = usePayOffer(pay, unpaid ? undefined : null);
   const cancelledClass = booking?.classState === "cancelled";
+  const bring = useBring(
+    { useState },
+    bookings,
+    booking && !cancelledClass ? { bookingId: booking.id } : null,
+    {
+      locked: Date.parse(booking?.startsAt ?? "") <= now,
+      who: entry && !entry.person.self ? entry.person.name : null,
+    },
+  );
   const cancelling = useBookingCancel({
     bookings,
     onRefused: () => void mine.refetch?.(),
@@ -112,6 +151,48 @@ export function BookingPage({
     },
   });
 
+  const [changing, setChanging] = useState(false);
+  const found = weekOf(bookings.useRepeats().data?.repeats, id);
+  const steps = useWeeklyBooking({ useState }, bookings, {
+    said: (message, undo) =>
+      done({ message, ...(undo ? { action: t("gym.app.undo"), onAction: undo } : {}) }),
+    stale: () => {
+      void mine.refetch?.();
+      refresh();
+    },
+  });
+
+  /** What the foot offers: the cancel being asked about, or what can still be done to it. */
+  function footOf(was: MyBooking): { line?: string; actions: ClassViewAction[] } {
+    const foot = cancelling.footOf(was);
+    if (foot.line) return foot;
+    if (!found) {
+      if (!was.changeBy) return foot;
+      return { actions: [{ label: CHANGE(), onPress: () => setChanging(true) }, ...foot.actions] };
+    }
+    const { repeat, week } = found;
+    const stop: ClassViewAction = {
+      label: t("gym.repeat.stop", { day: weekdayName(repeat.weekday) }),
+      destructive: true,
+      disabled: steps.busy,
+      onPress: () =>
+        steps.askStop({ repeatId: repeat.id, weekday: repeat.weekday, held: repeat.held }),
+    };
+    // Too late to give the place back for free: the cancel says what it costs.
+    if (was.state === "booked" && !was.cancelBy) return { actions: [...foot.actions, stop] };
+    return {
+      actions: [
+        {
+          label: t("gym.repeat.skip"),
+          quiet: true,
+          busy: steps.busy && !steps.asked,
+          onPress: () => void steps.skip(repeat, week),
+        },
+        stop,
+      ],
+    };
+  }
+
   /** Undo: the same class for the same person, from what it was booked with, if it can be had. */
   async function bookBack(was: MyBooking, classId: string) {
     try {
@@ -120,6 +201,8 @@ export function BookingPage({
         ...(child ? { forPersonId: child } : {}),
         ...(was.holderId ? { holderId: was.holderId } : {}),
         ...(was.online?.joining ? { online: true } : {}),
+        // How they had what it needs, as it stood.
+        ...bring.gear,
         waitlist: false,
       });
       say({
@@ -164,19 +247,46 @@ export function BookingPage({
     );
   }
 
+  if (changing && booking) {
+    return (
+      <ChangePage
+        bookings={bookings}
+        booking={booking}
+        onBack={() => setChanging(false)}
+        onChanged={(message) => done({ message })}
+        onStale={() => {
+          void mine.refetch?.();
+          refresh();
+        }}
+      />
+    );
+  }
+
   return (
-    <EntryPage
-      back={back}
-      onBack={onBack}
-      title={booking?.title ?? entry?.title ?? "Class"}
-      when={entry ? entryWhen(entry) : booking ? classTime(booking) : ""}
-      facts={factsOf(entry, booking, now)}
-      rows={phone.rows}
-      toast={phone.said}
-      problem={
-        booking ? (cancelledClass ? cancelledWords(booking) : cancelling.problemOf(booking)) : null
-      }
-      {...(booking && !cancelledClass ? withLink(cancelling.footOf(booking), link) : {})}
-    />
+    <>
+      <EntryPage
+        back={back}
+        onBack={onBack}
+        title={booking?.title ?? entry?.title ?? "Class"}
+        when={entry ? entryWhen(entry) : booking ? classTime(booking) : ""}
+        facts={factsOf(entry, booking, found?.repeat, now)}
+        rows={[
+          ...(found && booking?.changeBy && !cancelledClass
+            ? [{ label: CHANGE(), onPress: () => setChanging(true) }]
+            : []),
+          ...phone.rows,
+        ]}
+        toast={phone.said}
+        problem={
+          booking && cancelledClass
+            ? cancelledWords(booking)
+            : ((booking && cancelling.problemOf(booking)) ?? steps.problem)
+        }
+        {...(booking && !cancelledClass ? withLink(footOf(booking), link) : {})}
+      >
+        <WhatToBring bring={bring} />
+      </EntryPage>
+      <StopSheet steps={steps} />
+    </>
   );
 }

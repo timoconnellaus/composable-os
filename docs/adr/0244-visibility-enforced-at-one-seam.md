@@ -104,3 +104,9 @@ The build records this in ADR 0950 (block CD).
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
 the code as they are.
+
+## Amended 2026-12-25 (stage 149, ADR 2090)
+A customer may now read what another customer made, on an object that is part of a `circle`: a
+post, a comment, a group. The seam decides which, in `visibility/circle.ts`, from reads it makes
+before the scope is worked out. A source built without those reads holds the caller's own records
+only.

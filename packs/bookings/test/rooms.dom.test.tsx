@@ -22,13 +22,14 @@ import { RoomDay } from "../blocks/bookings-room-day/room-day.tsx";
 import { RoomSetup } from "../blocks/bookings-room-setup/setup.tsx";
 import { Rooms } from "../blocks/bookings-rooms/rooms.tsx";
 import type { BookingsOperations } from "../client/index.ts";
-import { page, says, saysNo } from "./pressing.tsx";
+import { page, says, saysNo, signsFirst } from "./pressing.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 wearWords(true);
 
 type Given = Answers<BookingsOperations>;
 type In<K extends keyof BookingsOperations> = BookingsOperations[K]["input"];
+type Out<K extends keyof BookingsOperations> = BookingsOperations[K]["output"];
 
 const { draw, find, press, type } = page(new Date(`${NOW}Z`));
 
@@ -80,6 +81,26 @@ describe.each([
   ["on the phone", phone, phoneOne, "Increase How many people?"],
   ["on the website", web, webOne, "One more"],
 ])("a member's rooms %s", (_where, open, openOne, more) => {
+  it("says what they need first on the room's page, before a time is picked", async () => {
+    await open({
+      "x.bookings.rooms": {
+        currency: "AUD",
+        timeZone: "UTC",
+        rooms: roomAnswersRooms().map((r) => ({
+          ...r,
+          needs: {
+            words: "Needs Barbell Basics",
+            met: false,
+            message: "Sauna needs Barbell Basics first. Book Reformer Intro to get it.",
+            from: [],
+          },
+        })),
+      },
+    });
+    await press("SaunaYours");
+    says("Sauna needs Barbell Basics first. Book Reformer Intro to get it.");
+  });
+
   it("sees what a second person adds and what it fits before pressing, then books with Undo", async () => {
     const sent: In<"x.bookings.bookRoom">[] = [];
     const undone: In<"x.bookings.cancelRoom">[] = [];
@@ -183,6 +204,25 @@ describe.each([
     expect(sent).toEqual([]);
   });
 
+  it("says how they have what the room needs, the child named (stage 179)", async () => {
+    const sent: unknown[] = [];
+    await open({
+      "x.bookings.bookRoom": (input) => {
+        sent.push(input);
+        return booked(input);
+      },
+    });
+    await press("SaunaYours");
+    await press("Ava");
+    await press("4:00");
+    await press("Check and book");
+    says("Has Ava got their towel?");
+    says("Shower before you go in");
+    await press("Borrow$2.00");
+    await press("Book · $2.00");
+    expect(sent).toMatchObject([{ gear: [{ item: "gear_towel", way: "borrow" }] }]);
+  });
+
   it("no date of birth held: asked for in place, with nothing booked", async () => {
     await open({
       "x.bookings.bookRoom": () =>
@@ -209,6 +249,38 @@ describe.each([
     await press("Book");
     says("Your date of birth");
     saysNo("Booked:");
+  });
+
+  it("a parent signs for a child in place, and the booking goes on", async () => {
+    const signed: unknown[] = [];
+    const sent: In<"x.bookings.bookRoom">[] = [];
+    await open({
+      "me.family.statement": { statement: "I am Ava's parent or guardian." },
+      "me.family.sign": ((input: unknown) => {
+        signed.push(input);
+        return { state: "signed", by: "Priya Nair" };
+      }) as never,
+      "x.bookings.bookRoom": (input) => {
+        if (!signed.length) throw signsFirst("Ava");
+        sent.push(input);
+        return booked(input);
+      },
+    });
+    await press("SaunaYours");
+    await press("Ava");
+    await press("4:00");
+    await press("Check and book");
+    await press("Book");
+    says("I am Ava's parent or guardian.");
+    saysNo("Booked:");
+    await press("Mother");
+    await type("Your full name", "Priya Nair");
+    await press("Sign");
+    expect(signed).toEqual([
+      { personId: "per_ava", typedName: "Priya Nair", relationship: "Mother" },
+    ]);
+    expect(sent).toEqual([expect.objectContaining({ roomId: "rm_sauna", personId: "per_ava" })]);
+    says("Booked: Sauna");
   });
 
   it("a day they have used up says when they can book again", async () => {
@@ -320,6 +392,20 @@ describe("the desk's day of rooms", () => {
     for (const button of ["Move", "Cancel booking", "Mark as paid"]) {
       expect(find(button), button).toBeUndefined();
     }
+  });
+
+  it("says what to hand over with it, and marks that paid (stage 179)", async () => {
+    const sent: In<"x.bookings.gearPaid">[] = [];
+    await day({
+      "x.bookings.gearPaid": (input) => {
+        sent.push(input);
+        return { result: "saved", due: 2, paid: "at_desk" };
+      },
+    });
+    await press("Priya Nair");
+    says("Towel to borrow");
+    await press("Gear paid $2");
+    expect(sent).toEqual([{ roomBookingId: "rbk_1", paid: true }]);
   });
 
   it("someone on hold is moved only with a reason, naming the rule that was shown", async () => {
@@ -437,6 +523,55 @@ describe("setting a room up", () => {
         ],
       }),
     );
+  });
+
+  it("says where it is, and saves it, where the business has more than one location", async () => {
+    const { rooms, currency } = roomAnswers["x.bookings.roomSetup"] as Out<"x.bookings.roomSetup">;
+    const saves: In<"x.bookings.roomSave">[] = [];
+    await setUp({
+      "x.bookings.roomSetup": {
+        currency,
+        locations: [
+          { id: "loc_main", name: "Kestrel Lane" },
+          { id: "loc_road", name: "Harbour Road" },
+        ],
+        rooms: rooms.map((r) => ({ ...r, location: "loc_road" })),
+      },
+      "x.bookings.roomSave": (input) => {
+        saves.push(input);
+        return { result: "saved", roomId: "rm_sauna", bookable: true, lengthIds: ["a", "b"] };
+      },
+    });
+    says("Harbour Road · ");
+    await press("Sauna");
+    says("Location");
+    await press("Save room");
+    expect(saves[0]).toMatchObject({ location: "loc_road" });
+  });
+
+  it("a level or a skill somebody needs first is picked and saved", async () => {
+    const saves: In<"x.bookings.roomSave">[] = [];
+    await setUp({
+      "x.bookings.roomSave": (input) => {
+        saves.push(input);
+        return { result: "saved", roomId: "rm_sauna", bookable: true, lengthIds: ["a", "b"] };
+      },
+    });
+    await press("Sauna");
+    await press("Needs");
+    await press("What it needs");
+    await press("Barbell Basics");
+    await press("Save room");
+    expect(saves[0]?.needs).toMatchObject({
+      match: "all",
+      items: [{ of: "levels.skill", id: "skl_basics" }],
+    });
+  });
+
+  it("offers no needs where nothing says what people have", async () => {
+    await setUp({ "needs.choices": { lists: [] } });
+    await press("Sauna");
+    saysNo("What somebody needs first");
   });
 
   it("with no memberships in the business, has nothing about plans", async () => {

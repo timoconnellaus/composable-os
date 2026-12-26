@@ -64,7 +64,8 @@ describe("an idle minute", () => {
     // bound leaves room for a new step's few reads; the stamp (a read of every extension field)
     // runs at most twice. 62 on 2026-12-22 (stage 103): one indexed read each for the follow-ups
     // due and the campaigns still going, and on each fifth minute (this one) one read for sends
-    // a stopped host left half done.
+    // a stopped host left half done. 60 on 2026-12-25 (stage 148): one read says whether any text
+    // or push is due, in place of each step's own.
     expect(meter.statements.length).toBeLessThanOrEqual(64);
     const stamps = meter.statements.filter((s) => STAMP.test(s.sql));
     expect(stamps.length).toBeLessThanOrEqual(2);

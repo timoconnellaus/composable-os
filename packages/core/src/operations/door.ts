@@ -16,6 +16,7 @@
 //
 // The code is answered by `door.code.get` and `me.getIn.code` alone, and each hides it from its own
 // audit row. None of the three code operations is open to an AI, MCP, an automation or pack code.
+import { needsSchema } from "@composable-os/sdk";
 import { z } from "zod";
 import { attachedDocuments } from "../agreements/due.ts";
 import { type BookedNow, bookedBetween } from "../door/booked.ts";
@@ -39,6 +40,7 @@ import {
   type PlaceNow,
   placeNow,
 } from "../door/may.ts";
+import { writeDoorNeeds } from "../door/needs.ts";
 import {
   DOOR_WAYS,
   GETS_IN,
@@ -52,6 +54,9 @@ import { queueVisit, tickedValues, VISIT_HOURS, VISIT_HOWS } from "../door/visit
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { MAIN_LOCATION_ID } from "../fields/location.ts";
+import { homeOf } from "../locations/home.ts";
+import { loadLocation } from "../locations/index.ts";
+import { assertNeedsHere } from "../needs/write.ts";
 import { type Weekly, weeklySchema } from "../opening/hours.ts";
 import { storedHours } from "../opening/load.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
@@ -73,6 +78,7 @@ const locationId = z
   .max(64)
   .optional()
   .describe("The location (loc_…); left out, the main one");
+const atHome = locationId.describe("The location (loc_…); left out, the person's home one");
 const personId = z.string().min(1).max(64).describe("The person (per_…)");
 const placeOut = z.object({ id: z.string(), name: z.string(), timezone: z.string() });
 const placeOf = ({ place }: PlaceNow) => ({
@@ -93,6 +99,18 @@ async function requireLocation(ctx: HandlerContext, id = MAIN_LOCATION_ID): Prom
     .executeTakeFirst();
   if (!row) throw new NotFoundError("location", id);
   return row.id;
+}
+
+/** The location asked about, else the person's home (stage 168), or the main one if that closed. */
+async function locationFor(
+  ctx: HandlerContext,
+  id: string | undefined,
+  person: string,
+): Promise<string> {
+  if (id) return requireLocation(ctx, id);
+  const home = await homeOf(ctx.db, person);
+  const closed = home && (await loadLocation(ctx, home))?.state === "closed";
+  return requireLocation(ctx, closed ? undefined : (home ?? undefined));
 }
 
 // --- Settings ------------------------------------------------------------------------------------
@@ -125,6 +143,9 @@ const settingsFields = {
   helpPhone: line(40).describe("Who to call after hours, shown when nobody is on"),
   defibrillator: line(200).describe("Where it is, shown when nobody is on"),
   firstAid: line(200).describe("Where the kit is, shown when nobody is on"),
+  needs: needsSchema
+    .nullable()
+    .describe("Levels or skills people must have first (needs.choices lists them); null: nothing"),
 };
 
 const planOut = z.object({
@@ -231,6 +252,7 @@ export const doorSettingsUpdate = defineOperation({
     helpPhone: settingsFields.helpPhone.optional(),
     defibrillator: settingsFields.defibrillator.optional(),
     firstAid: settingsFields.firstAid.optional(),
+    needs: settingsFields.needs.optional(),
     plans: z
       .array(
         z.object({
@@ -262,6 +284,10 @@ export const doorSettingsUpdate = defineOperation({
       throw new ConflictError("Set the door code first.", { rule: "no_door_code", field: "way" });
     }
     if (JSON.stringify(after) !== JSON.stringify(before)) {
+      if (JSON.stringify(after.needs) !== JSON.stringify(before.needs)) {
+        if (after.needs) await assertNeedsHere(ctx.db, after.needs, "needs");
+        writeDoorNeeds(ctx, id, after.needs);
+      }
       const values = {
         way: after.way,
         remind_weeks: after.remindWeeks,
@@ -406,6 +432,7 @@ const REASON_LABELS: Record<DoorReasonCode, string> = {
   plan_hours: "Outside their plan's times",
   bookings_only: "Nothing booked now",
   staffed_only: "Only while staff are here",
+  needs: "Something they need first",
   birth_date_needed: "No date of birth",
   too_young: "Too young when nobody is on",
   sign_alone: "Extra document not signed",
@@ -463,15 +490,16 @@ export const doorMay = defineOperation({
   name: "door.may",
   description:
     "Whether a person may come in at a location right now, and the first thing that stops them: a " +
-    "hold, no plan, closed, outside their plan's times, too young when nobody is on, something to " +
+    "hold, no plan, closed, outside their plan's times, something they need first, too young when nobody is on, something to " +
     "sign, money owed. Also what they are booked into about now. asked code judges it as the " +
     "door code on their own phone is; desk as staff and the check-in tablet do. Read-only.",
   input: z.object({
     personId,
-    location: locationId,
+    location: atHome,
     asked: z.enum(["code", "desk"]).default("desk"),
   }),
   output: z.object({
+    location: placeOut,
     comeIn: z.boolean(),
     reason: reasonOut.nullable(),
     nobodyOn: z.boolean().describe("Nobody is on now"),
@@ -482,12 +510,13 @@ export const doorMay = defineOperation({
   mcp: { idempotent: true },
   async handler(input, ctx) {
     await requirePerson(ctx, input.personId);
-    const here = await placeNow(ctx, await requireLocation(ctx, input.location));
+    const here = await placeNow(ctx, await locationFor(ctx, input.location, input.personId));
     const { reason, booked } = await mayComeIn(ctx, input.personId, here, {
       asked: input.asked,
       why: seesWhy(ctx),
     });
     return {
+      location: placeOf(here),
       comeIn: !reason,
       reason: staffReason(ctx, reason),
       nobodyOn: nobodyOn(here, input.asked),
@@ -526,7 +555,6 @@ export const doorLog = defineOperation({
   risk: "read",
   mcp: { idempotent: true },
   async handler(input, ctx) {
-    const id = await requireLocation(ctx, input.location);
     let query = ctx.db
       .selectFrom("core_door_event as e")
       .innerJoin(visibleSource(ctx, "person", "p"), "p.id", "e.person_id")
@@ -539,8 +567,11 @@ export const doorLog = defineOperation({
         "e.last_at",
         "p.id as person",
         "p.display_name",
-      ])
-      .where("e.location_id", "=", id);
+      ]);
+    // One person's are at every location, unless one is named.
+    if (input.location || !input.personId) {
+      query = query.where("e.location_id", "=", await requireLocation(ctx, input.location));
+    }
     if (input.what) query = query.where("e.what", "=", input.what);
     if (input.personId) query = query.where("e.person_id", "=", input.personId);
     const rows = await query
@@ -569,9 +600,13 @@ export const doorLog = defineOperation({
 const CAME_BEFORE_MS = 60 * 60_000;
 
 /** What someone checking in now came for: the next thing they are booked into, or are in now. */
-async function cameFor(ctx: HandlerContext, person: string): Promise<BookedNow[]> {
+async function cameFor(
+  ctx: HandlerContext,
+  person: string,
+  location: string,
+): Promise<BookedNow[]> {
   const until = new Date(Date.parse(ctx.now) + CAME_BEFORE_MS).toISOString();
-  return bookedBetween(ctx, person, ctx.now, until);
+  return bookedBetween(ctx, person, ctx.now, until, location);
 }
 
 /** Ticks a booking as here, as the host does: the move's own hook writes the visit. */
@@ -585,11 +620,12 @@ async function tick(ctx: HandlerContext, booking: BookedNow): Promise<void> {
 }
 
 /** Whether there is a visit of theirs already that a check-in now would be part of. */
-async function visitNow(ctx: HandlerContext, person: string) {
+async function visitNow(ctx: HandlerContext, person: string, location: string) {
   return ctx.db
     .selectFrom("core_visit")
     .select(["id", "at", "record_id"])
     .where("person_id", "=", person)
+    .where("location_id", "=", location)
     .where("at", ">", new Date(Date.parse(ctx.now) - VISIT_HOURS * 3_600_000).toISOString())
     .orderBy("at", "desc")
     .limit(1)
@@ -644,8 +680,8 @@ export const visitCheckIn = defineOperation({
       };
     }
     const [visit, bookings] = await Promise.all([
-      visitNow(ctx, input.personId),
-      cameFor(ctx, input.personId),
+      visitNow(ctx, input.personId, here.place.id),
+      cameFor(ctx, input.personId, here.place.id),
     ]);
     const next = bookings.find((b) => !b.came);
     const ticks = next?.opens ? next : null;
@@ -875,7 +911,7 @@ export const meGetIn = defineOperation({
     "(hold your own check-in code up to the tablet) or null (staff let you in: show no button). " +
     "button says whether to show Get in at all. help is what to know when nobody is on. Never the " +
     "code. Read-only.",
-  input: z.object({ location: locationId }),
+  input: z.object({ location: atHome }),
   output: z.object({
     location: placeOut,
     way: z.enum(["code", "tablet"]).nullable(),
@@ -895,9 +931,9 @@ export const meGetIn = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     const me = customerId(ctx);
-    const here = await placeNow(ctx, await requireLocation(ctx, input.location));
+    const here = await placeNow(ctx, await locationFor(ctx, input.location, me));
     const way: "code" | "tablet" | null =
-      here.door.way === "code" ? "code" : (await hasTablet(ctx)) ? "tablet" : null;
+      here.door.way === "code" ? "code" : (await hasTablet(ctx, here)) ? "tablet" : null;
     const asked = way === "code" ? "code" : "desk";
     const alone = nobodyOn(here, asked);
     const reason = way ? (await mayComeIn(ctx, me, here, { asked, why: true })).reason : null;
@@ -924,8 +960,12 @@ export const meGetIn = defineOperation({
   },
 });
 
-/** Whether a check-in tablet is on: enrolled, claimed and not revoked. */
-async function hasTablet(ctx: HandlerContext): Promise<boolean> {
+/**
+ * Whether a check-in tablet is on: enrolled, claimed and not revoked. A tablet stands at the main
+ * location (ADR 2293), so no other has one.
+ */
+async function hasTablet(ctx: HandlerContext, here: PlaceNow): Promise<boolean> {
+  if (here.place.id !== MAIN_LOCATION_ID) return false;
   const row = await ctx.db
     .selectFrom("core_device")
     .select("id")
@@ -944,7 +984,7 @@ export const meGetInCode = defineOperation({
     "why not. Judged afresh on every call: show the code only for showFor seconds, ask again, and " +
     "hide it if the answer changes. Each showing is recorded, and counts as coming in. warning is " +
     "said the first time: what bringing someone in leads to.",
-  input: z.object({ location: locationId }),
+  input: z.object({ location: atHome }),
   output: z.object({
     code: z.string().nullable(),
     showFor: z.number().nullable().describe("Seconds"),
@@ -961,7 +1001,7 @@ export const meGetInCode = defineOperation({
   auditSummary: (output) => ({ shown: output.code !== null, reason: output.reason?.code ?? null }),
   async handler(input, ctx) {
     const me = customerId(ctx);
-    const location = await requireLocation(ctx, input.location);
+    const location = await locationFor(ctx, input.location, me);
     const here = await placeNow(ctx, location);
     if (here.door.way !== "code") {
       throw new ConflictError("There is no door code here. Staff let you in.", {
@@ -1061,7 +1101,7 @@ export const visitArrive = defineOperation({
       });
       return answer("desk");
     }
-    const bookings = await cameFor(ctx, personId);
+    const bookings = await cameFor(ctx, personId, location);
     const next = bookings.find((b) => !b.came);
     queueVisit(ctx, {
       personId,

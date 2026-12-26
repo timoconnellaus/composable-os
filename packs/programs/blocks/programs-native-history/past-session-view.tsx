@@ -2,6 +2,7 @@ import { t } from "@composable-os/pack-programs/messages";
 import { type ComponentProps, Fragment } from "react";
 import { StyleSheet, View } from "react-native";
 import { BackHeader } from "../native-base/back-header.tsx";
+import { Button } from "../native-base/button.tsx";
 import { CheckRow } from "../native-base/check-row.tsx";
 import { GroupHeading } from "../native-base/group-heading.tsx";
 import { List } from "../native-base/list.tsx";
@@ -34,6 +35,8 @@ export interface PastSessionViewProps {
   sessionName: string;
   groupHeadings: PastSessionViewGroupHeading[];
   historyBack: ComponentProps<typeof BackHeader>["onBack"];
+  /** Deletes a workout of the member's own; left out for a program's session. */
+  deletePress?: (() => void) | undefined;
 }
 
 export function PastSessionView({
@@ -41,6 +44,7 @@ export function PastSessionView({
   sessionName,
   groupHeadings,
   historyBack,
+  deletePress,
 }: PastSessionViewProps) {
   return (
     <View style={styles.root}>
@@ -84,6 +88,9 @@ export function PastSessionView({
                   </View>
                 </Fragment>
               ))}
+              {deletePress ? (
+                <Button destructive label={t("gym.own.deleteWorkout")} onPress={deletePress} />
+              ) : null}
             </>
           }
         </Screen>

@@ -173,3 +173,8 @@ decided on 2026-12-22 that this is fine as built.
 gym app plan the owner approved a gym choosing its app's look, so `settings.memberApp`
 (`{ mode, offered }`: light, dark or not chosen) is open to customers. It is about the business's
 app and holds nothing about a person. `settings.get` stays staff only.
+
+**Amendment proposed 2026-12-26, not in force** (stage 200, [ADR 2800](2800-a-member-connects-their-own-ai-agent.md)):
+a customer's own AI agent would reach a short list of customer operations at an MCP address of its own,
+as that customer. Until the owner agrees it, customers reach no MCP at all. The staff's `/mcp`, the admin
+UI, Code Mode and `query.sql` stay closed to them either way.

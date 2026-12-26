@@ -7,9 +7,16 @@
 //
 // What must be agreed to first (stage 44) is asked for on the way, from "Book": the documents take
 // the screen one by one, and the last one's button books.
-import { type AgreementsHooks, formatClock, type PayInApp } from "@composable-os/client";
+import {
+  type AgreementsHooks,
+  formatClock,
+  type PayInApp,
+  type SigningHooks,
+  signingHooksOf,
+} from "@composable-os/client";
 import type {
   BookingsHooks,
+  CoachPageAt,
   OneToOneBooked,
   OneToOneBooking,
   OneToOneService,
@@ -19,8 +26,10 @@ import {
   cardWayWords,
   dayStrip,
   extraLabel,
+  firstNameOf,
   leftAfter,
   minutesWith,
+  oneToOneNeeds,
   oneToOneTime,
   readCardWay,
   shortPrice,
@@ -29,8 +38,9 @@ import {
   usesLine,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
+import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
 import { AgreementStep } from "../native-agree/agreement-step.tsx";
 import type { AskHooks } from "../native-agree/ask-guardian.tsx";
 import { Button } from "../native-base/button.tsx";
@@ -42,6 +52,7 @@ import { Row } from "../native-base/row.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import { BirthDateStep } from "../native-birth-date/birth-date-step.tsx";
+import { SignStep } from "../native-family/sign-step.tsx";
 import { PayStep, usePayOffer } from "../native-pay/pay-step.tsx";
 import { Choices, DayStrip } from "./choices.tsx";
 import { Page } from "./page.tsx";
@@ -51,16 +62,31 @@ const STRIP_DAYS = 28;
 
 export type BookOneToOneHooks = Pick<
   BookingsHooks,
-  "useFamily" | "useOneToOneTimes" | "useOneToOneCheck" | "useBookOneToOne" | "useGiveBirthDate"
->;
+  | "useFamily"
+  | "useOneToOneTimes"
+  | "useOneToOneCheck"
+  | "useBookOneToOne"
+  | "useGiveBirthDate"
+  | "useWhatToBring"
+  | "useChangeGear"
+> &
+  Partial<SigningHooks>;
+/** Which coaches have a page, and how one is drawn. */
+export interface OneToOneCoaches {
+  has: (id: string) => boolean;
+  render: (at: CoachPageAt) => ReactNode;
+}
 export type OneToOneAgreements = Pick<AgreementsHooks, "useDue" | "useAccept"> & Partial<AskHooks>;
 
 export function BookOneToOne({
   bookings,
   agreements,
   service,
+  location = null,
   currency,
   mediaUrl,
+  withStaffMember,
+  coaches,
   back,
   onBack,
   onBooked,
@@ -71,9 +97,15 @@ export function BookOneToOne({
   /** For what must be agreed to first. Without it, the refusal is only named. */
   agreements?: OneToOneAgreements | undefined;
   service: OneToOneService;
+  /** Where it would be (stage 168); null while the business has one location. */
+  location?: string | null;
   currency: string | null;
   /** A picture of the business's media library, at a width. Without it there is none. */
   mediaUrl?: ((id: string, width: number) => string) | undefined;
+  /** Whom it is with to begin with: whose page it was opened from. */
+  withStaffMember?: string | undefined;
+  /** The coaches' own pages (`useCoachPages`): whoever it is with can be read about. */
+  coaches?: OneToOneCoaches | null | undefined;
   /** Where the way back goes: "Book". */
   back: string;
   onBack: () => void;
@@ -84,10 +116,16 @@ export function BookOneToOne({
   onSaid?: ((said: string) => void) | undefined;
 }) {
   const said = (words: string) => onSaid?.(words);
-  const run = useOneToOneBooking({ useState }, bookings, service, onBooked, {
-    offer: usePayOffer(pay),
-    onPaid: said,
-  });
+  const run = useOneToOneBooking(
+    { useState },
+    bookings,
+    service,
+    onBooked,
+    location,
+    withStaffMember,
+    { offer: usePayOffer(pay), onPaid: said },
+  );
+  const [about, setAbout] = useState<string | null>(null);
   if (run.held && run.told && pay) {
     return (
       <PayStep
@@ -108,6 +146,9 @@ export function BookOneToOne({
         onPaying={said}
       />
     );
+  }
+  if (about && coaches) {
+    return coaches.render({ id: about, back: service.title, onBack: () => setAbout(null) });
   }
   if (run.due) {
     return agreements ? (
@@ -143,6 +184,25 @@ export function BookOneToOne({
       />
     );
   }
+  if (run.sign) {
+    const signing = signingHooksOf(bookings);
+    return signing ? (
+      <SignStep
+        asked={run.sign}
+        hooks={signing}
+        back={t("gym.oneToOne.checkAndBook")}
+        onBack={run.notNow}
+        onSigned={() => run.confirm()}
+      />
+    ) : (
+      <Page
+        back={t("gym.oneToOne.checkAndBook")}
+        onBack={run.notNow}
+        title={service.title}
+        problem={run.sign.message}
+      />
+    );
+  }
   if (run.step === "time") return <PickTime run={run} service={service} currency={currency} />;
   if (run.step === "check") return <CheckAndBook run={run} service={service} />;
   return (
@@ -153,6 +213,7 @@ export function BookOneToOne({
       mediaUrl={mediaUrl}
       back={back}
       onBack={onBack}
+      onCoach={coaches ? (id) => (coaches.has(id) ? () => setAbout(id) : null) : undefined}
     />
   );
 }
@@ -165,6 +226,7 @@ function Pick({
   mediaUrl,
   back,
   onBack,
+  onCoach,
 }: {
   run: OneToOneBooking;
   service: OneToOneService;
@@ -172,9 +234,14 @@ function Pick({
   mediaUrl: ((id: string, width: number) => string) | undefined;
   back: string;
   onBack: () => void;
+  /** What opens a coach's page; null when they have none. */
+  onCoach?: ((id: string) => (() => void) | null) | undefined;
 }) {
+  const who = run.chosen ?? (run.staff.length === 1 ? run.staff[0] : undefined);
+  const openCoach = who && onCoach?.(who.id);
   const [one, ...more] = service.lengths;
   const extras = run.staff.some((s) => s.extra > 0);
+  const needs = oneToOneNeeds(service, Boolean(run.child));
   return (
     <Page
       back={back}
@@ -206,6 +273,7 @@ function Pick({
         />
       ) : null}
       {service.description ? <Text tone="muted">{service.description}</Text> : null}
+      {needs ? <Text>{needs}</Text> : null}
       {run.people.length > 1 ? (
         <Choices
           label={t("gym.oneToOne.whoFor")}
@@ -267,6 +335,13 @@ function Pick({
             ))}
           </List>
         </>
+      ) : null}
+      {who && openCoach ? (
+        <Button
+          quiet
+          label={t("gym.coachPage.see", { name: firstNameOf(who.name ?? "") })}
+          onPress={openCoach}
+        />
       ) : null}
     </Page>
   );
@@ -404,6 +479,8 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
   const holder = told.holders.find((h) => h.id === pay);
   const byCard = readCardWay(pay);
   const now = told.now?.amount ?? 0;
+  // By card, what is borrowed or bought is paid for with it; any other way, at the desk.
+  const bringLine = run.bring.missing ?? (byCard ? run.bring.added : run.bring.line);
   return (
     <Page
       {...page}
@@ -415,8 +492,10 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
             size="large"
             label={
               byCard
-                ? t("gym.oneToOne.payAndBook", { price: shortPrice(now, told.currency) })
-                : t("gym.oneToOne.book")
+                ? t("gym.oneToOne.payAndBook", {
+                    price: shortPrice(now + run.bring.due, told.currency),
+                  })
+                : run.bring.withPrice(t("gym.oneToOne.book"))
             }
             busy={run.booking}
             onPress={() => void run.confirm()}
@@ -435,7 +514,7 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
             .filter(Boolean)
             .join(" · ")}
         />
-        <Row title={oneToOneTime(told)} />
+        <Row title={oneToOneTime(told)} detail={told.location?.name ?? ""} />
         {told.staffMember ? (
           <Row
             title={told.staffMember.name ?? t("gym.bookings.coach")}
@@ -491,6 +570,8 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
               holder ? { uses: told.uses } : byCard ? { card: true } : { there: true },
             )}
           </Text>
+          <WhatToBring bring={run.bring} />
+          {bringLine ? <Text tone="muted">{bringLine}</Text> : null}
         </>
       ) : (
         <NoticeCard title={t("gym.oneToOne.notCovered")} line={t("gym.oneToOne.notCoveredLine")} />

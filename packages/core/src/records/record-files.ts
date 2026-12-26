@@ -8,11 +8,15 @@
 // the pipeline as the caller (`record.get`) on every request. It stays with its record: a new value
 // replaces the old file, which is deleted in the same batch; the erase, a dropped object and a
 // dropped field delete it with the record; the Trash keeps it, unserved, as it keeps the record.
+//
+// A file field declared `members` holds a member's file instead (stage 150, ADR 2100): its rows are
+// core_member_file's and its rules are photos/store.ts's; the same writes attach and delete it.
 import type { CoreDatabase } from "@composable-os/db";
 import { type CompiledQuery, type Kysely, sql } from "kysely";
 import { ForbiddenError, ValidationError } from "../errors.ts";
 import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import { attachMemberFile } from "../photos/store.ts";
 import { jsonList } from "./common.ts";
 import { STAGED_FILE_HOURS } from "./files.ts";
 
@@ -65,10 +69,11 @@ export async function recordFileWrites(
     const next = written[field.name] ?? null;
     const was = before?.[field.name] ?? null;
     if (next === was) continue;
+    const members = field.options?.members !== undefined;
     if (typeof was === "string") {
       statements.push(
         ctx.db
-          .deleteFrom("core_record_file")
+          .deleteFrom(members ? "core_member_file" : "core_record_file")
           .where("id", "=", was)
           .where("object_type", "=", object.name)
           .where("record_id", "=", id)
@@ -76,6 +81,21 @@ export async function recordFileWrites(
       );
     }
     if (typeof next !== "string") continue;
+    if (members) {
+      // A customer's own write, or one a pack's tool makes for them: the account it is made for.
+      const caller = ctx.onBehalfOf;
+      const sender =
+        caller?.kind === "customer"
+          ? { customer: caller.customerId, person: caller.personId }
+          : { user: uploaderOf(ctx, object, field.name) };
+      statements.push(
+        ...(await attachMemberFile(ctx, object, id, field, next, sender, {
+          ...before,
+          ...written,
+        })),
+      );
+      continue;
+    }
     const uploader = uploaderOf(ctx, object, field.name);
     const since = new Date(Date.parse(ctx.now) - STAGED_FILE_HOURS * 3_600_000).toISOString();
     const waiting = sql<boolean>`id = ${next} AND attached_at IS NULL AND uploaded_by = ${uploader} AND created_at >= ${since}`;
@@ -118,8 +138,10 @@ export function deleteFilesOfRecords(
   object: string,
   recordIds: readonly string[],
 ) {
-  return db
-    .deleteFrom("core_record_file")
-    .where("object_type", "=", object)
-    .where("record_id", "in", jsonList(recordIds));
+  return (["core_record_file", "core_member_file"] as const).map((table) =>
+    db
+      .deleteFrom(table)
+      .where("object_type", "=", object)
+      .where("record_id", "in", jsonList(recordIds)),
+  );
 }

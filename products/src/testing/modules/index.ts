@@ -1,6 +1,7 @@
 // Every general pack's journey (stage 78), by pack id. A new general pack adds its own here:
 // products/test/modules.test.ts fails until it does.
 import { bookings } from "./bookings.ts";
+import { community } from "./community.ts";
 import { content } from "./content.ts";
 import { courses } from "./courses.ts";
 import { dailychecks } from "./dailychecks.ts";
@@ -27,6 +28,7 @@ import { ticketing } from "./ticketing.ts";
 
 export const JOURNEYS: Readonly<Record<string, Journey>> = Object.freeze({
   bookings,
+  community,
   content,
   courses,
   dailychecks,

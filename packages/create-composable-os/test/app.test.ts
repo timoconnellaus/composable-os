@@ -286,6 +286,25 @@ describe("the app's identity from product.ts (criteria 1 and 10)", () => {
       android: { package: "com.example.gym" },
       extra: { hostUrl: "https://admin.gym.example" },
     });
+    // Alerts on the phone only for an app that asks for them (ADR 2080), whose build needs Apple's
+    // ability and Google's file.
+    expect(JSON.stringify(live)).not.toContain("expo-notifications");
+    expect(live.extra).toMatchObject({ alerts: false });
+    const before = read("product.ts");
+    const asked = before.replace(
+      'purchases: "none"',
+      'purchases: "none", alerts: { firebase: "apps/mobile/google-services.json" }',
+    );
+    expect(asked).not.toBe(before);
+    write("product.ts", asked);
+    // One more variable, so the config is read again.
+    const alerting = await appConfig({ COS_ENV: "live", COS_APP_BUILD: "8" });
+    write("product.ts", before);
+    expect(JSON.stringify(alerting.plugins)).toContain("expo-notifications");
+    expect(alerting).toMatchObject({
+      extra: { alerts: true },
+      android: { googleServicesFile: expect.stringMatching(/google-services\.json$/) },
+    });
     await expect(appConfig({ COS_ENV: "" })).rejects.toThrow(/name the app's environment/);
     // No host address is written in the app's own files: only product.ts holds it.
     const files: string[] = [];

@@ -265,6 +265,17 @@ become the Person's that the verified payment matches the address to, in the pay
 A class held while a signed-in customer pays counts towards their limits, and is refused past one
 as a booking is. A visitor with no account cannot be counted.
 
+## Amended 2026-12-25: gear on the line
+
+A held place's price includes the gear its person borrows or buys with it, worked out by the host, and
+the line says so ("with grip socks") ([ADR
+2390](2390-a-business-says-what-to-bring-and-the-host-asks.md)).
+
+## Amended 2026-12-25 (stage 166, [ADR 2262](2262-a-customer-changes-a-booking-to-another-time.md))
+
+A paid drop-in its buyer moves keeps its order and the price it was bought at. The buyer is refused
+one that costs more now.
+
 ## Amended 2026-12-25 (stage 171, ADRs [2310](2310-the-app-sells-what-is-used-in-person.md) and [2311](2311-a-place-is-held-while-it-is-paid-for-in-the-app.md))
 A room booking and a one to one are held and paid for the same way, in the phone app. `moves.hold` names
 the setting for how long that is (a website drop-in keeps its 15 minutes), `moves.paidAt` the field that

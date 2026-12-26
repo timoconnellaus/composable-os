@@ -26,6 +26,7 @@ import {
   runAutomation,
   runExtension,
   type StartedBy,
+  type Together,
 } from "@composable-os/sdk";
 import { IN_HOST_MODULES } from "../generated/in-host.ts";
 import { SHIPPED_EXTENSIONS } from "../generated/shipped.ts";
@@ -136,26 +137,41 @@ function crossed(value: unknown, what: string): unknown {
   return JSON.parse(text);
 }
 
-/** The run's declared host modules, each call as the door makes it. */
-function hostModules(host: RunHost, modules: readonly HostModule[]): RawHostModules {
+/** A host call as the door makes it: copies both ways, and outside the pack's own run. */
+function doorCall(call: (args: unknown[]) => Promise<unknown>) {
+  return async (...args: unknown[]): Promise<unknown> => {
+    const sent = crossed(args, "The call") as unknown[];
+    try {
+      // Outside the pack's run: the host's own work is not the pack's to answer for.
+      const value = await packRun.run(null, () => call(sent));
+      return crossed(value, "The host's answer");
+    } catch (error) {
+      const { name: kind, message } = wireError(error);
+      throw rebuiltError({ name: kind, message });
+    }
+  };
+}
+
+/** The run's declared host modules. */
+function hostModules(pack: string, host: RunHost, modules: readonly HostModule[]): RawHostModules {
   const raw: Record<string, Record<string, (...args: unknown[]) => Promise<unknown>>> = {};
   for (const name of modules) {
     raw[name] = Object.fromEntries(
       HOST_METHODS[name].map((method) => [
         method,
-        async (...args: unknown[]) => {
-          const sent = crossed(args, "The call") as unknown[];
-          try {
-            // Outside the pack's run: the host's own work is not the pack's to answer for.
-            const value = await packRun.run(null, () => host.call(name, method, sent));
-            return crossed(value, "The host's answer");
-          } catch (error) {
-            const { name: kind, message } = wireError(error);
-            throw rebuiltError({ name: kind, message });
-          }
-        },
+        doorCall((args) => host.call(name, method, args)),
       ]),
     );
+  }
+  if (raw.ops) {
+    // Several saves as one unit (ADR 2601): the pack's own function runs inside the host's.
+    const together: Together = (work) =>
+      packRun.run(null, () =>
+        host.together((call) =>
+          packRun.run({ pack }, () => work(doorCall((args) => call(...args)))),
+        ),
+      );
+    raw.ops.together = together as (...args: unknown[]) => Promise<unknown>;
   }
   return raw;
 }
@@ -196,7 +212,9 @@ export async function inHostWorker(
   ): Promise<RunResponse> => {
     const { default: extension } = await load();
     if (!isExtension(extension)) return NOT_AN_EXTENSION;
-    const answer = await packRun.run({ pack: id }, () => fn(extension, hostModules(host, modules)));
+    const answer = await packRun.run({ pack: id }, () =>
+      fn(extension, hostModules(id, host, modules)),
+    );
     // Copied outside the pack's code: what it kept hold of is not what the host reads.
     return crossed(answer, "The answer") as RunResponse;
   };

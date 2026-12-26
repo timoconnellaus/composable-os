@@ -13,7 +13,8 @@
 //   - a customer-facing route (`/api/v<n>/…`, customer and practitioner sign-in) called from the
 //     client's own web address or an origin in its `API_ALLOWED_ORIGINS` (the existing allow-list
 //     of the HTTP surface, ADR 0403; never one under the fleet's registrable domain, which is a
-//     sibling, not the client's own site), and
+//     sibling, not the client's own site; one under a product's domain, a sibling too, is left
+//     out where the environment is built, ADR 1820), and
 //   - a request that carries `Authorization` and no `Cookie`: a token call (a native app, `cos`,
 //     an MCP client, the browser build's token sign-in) uses no ambient credential, so there is
 //     nothing a page elsewhere could ride on; the surface's own origin check still decides which

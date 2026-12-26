@@ -18,7 +18,14 @@ try {
   console.error(`cos-host: ${error.message}`);
   process.exit(1);
 }
-const host = server.startHost(settings);
+const host = server.startHost({
+  ...settings,
+  // The thread that makes members' pictures again (stage 150), beside the server in the build.
+  pictures: {
+    worker: fileURLToPath(new URL("../dist/server/pictures/worker.js", import.meta.url)),
+    wasm: fileURLToPath(new URL("../dist/server/pictures/magick.wasm", import.meta.url)),
+  },
+});
 const web = server.servesHttp(settings.role)
   ? await server.serveHost(host, {
       clientDir: fileURLToPath(new URL("../dist/client", import.meta.url)),

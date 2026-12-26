@@ -18,6 +18,8 @@
 // came of the first ask and `end_outcome` of the second. A lost or refused ask is made again, an
 // hour later at the soonest; a refusal tells staff once.
 //
+// `then_plan_id` says the move is to another plan too: someone too old for theirs (ADR 2233).
+//
 // It waits for a subscription that is failing, paused or has another change open, and does nothing
 // for one set to end. If its day passes meanwhile, the new price starts at the end of what is paid.
 import type { CoreDatabase, CrmDb } from "@composable-os/db";
@@ -30,6 +32,7 @@ import { invokeByName } from "../invoke.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { type AfterCommit, afterCommit, type HandlerContext } from "../operation.ts";
 import { grantedObjects } from "../orders/upfront.ts";
+import { anyProofDue } from "../proof/store.ts";
 import { SYSTEM_USER } from "../users.ts";
 import {
   askProvider,
@@ -39,6 +42,7 @@ import {
   openChange,
   WAITING_LIFE_MS,
 } from "./changes.ts";
+import { DEAL_ASK_WITHIN_MS } from "./deals.ts";
 import type { SubscriptionRow } from "./events.ts";
 import { addPeriods, lastPart } from "./terms.ts";
 
@@ -133,6 +137,24 @@ async function dueAsks(db: Kysely<CoreDatabase>, now: string): Promise<DueAsk[]>
     .where("current_period_end", ">", now)
     .where(
       sql<boolean>`moves_at < current_period_end + (interval_count || ' ' || "interval")::interval`,
+    )
+    // A deal that stands on something may change its mind until the day is near (deals.ts).
+    .where(({ not, exists, selectFrom }) =>
+      not(
+        exists(
+          selectFrom("core_subscription_deal as d")
+            .select("d.subscription_id")
+            .whereRef("d.subscription_id", "=", "core_subscription.id")
+            .where("d.state", "=", "running")
+            .where("d.holds", "is not", null)
+            .whereRef("core_subscription.moves_at", "=", "core_subscription.current_period_end")
+            .where(
+              "core_subscription.current_period_end",
+              ">",
+              new Date(at(now) + DEAL_ASK_WITHIN_MS).toISOString(),
+            ),
+        ),
+      ),
     )
     // The new price shows already, and only its day is waited for.
     .where(({ not, exists, selectFrom }) =>
@@ -261,6 +283,10 @@ export async function sweepMoves(ctx: HandlerContext): Promise<AfterCommit<{ ask
   });
 }
 
+/** Why it moves, for staff and the provider: never anything about the person. */
+const movesFor = (row: SubscriptionRow) =>
+  row.then_plan_id ? "Too old for the plan they had" : "The price agreed when they joined";
+
 function moveChange(ctx: HandlerContext, row: Moving, id: string, step: MoveStep): ChangeRow {
   const starts = step.do === "move" ? (step.startsAt ?? row.current_period_end) : row.moves_at;
   return {
@@ -273,8 +299,9 @@ function moveChange(ctx: HandlerContext, row: Moving, id: string, step: MoveStep
     from_amount: row.amount,
     from_interval: row.interval,
     from_interval_count: row.interval_count,
-    to_plan_id: row.plan_id,
-    to_plan_title: row.plan_title,
+    // Someone too old for their plan moves to another one with its price (ADR 2233).
+    to_plan_id: row.then_plan_id ?? row.plan_id,
+    to_plan_title: row.then_plan_title ?? row.plan_title,
     to_amount: row.then_amount,
     to_price_id: row.then_price_id,
     to_interval: row.then_interval,
@@ -292,7 +319,7 @@ function moveChange(ctx: HandlerContext, row: Moving, id: string, step: MoveStep
     end_outcome: null,
     end_error: null,
     end_at: null,
-    reason: "The price agreed when they joined",
+    reason: movesFor(row),
     requested_by: "host",
     requested_at: ctx.now,
     applied_at: null,
@@ -322,10 +349,14 @@ function ask(
           intervalCount: row.then_interval_count,
           ...(step.startsAt ? { startsAt: step.startsAt } : {}),
         }),
-    description: row.plan_title.slice(0, 200) || row.plan_id,
+    description:
+      (step.do === "move" ? (row.then_plan_title ?? row.plan_title) : row.plan_title).slice(
+        0,
+        200,
+      ) || row.plan_id,
     when: "next_period",
     taxed: row.tax_code !== null,
-    reason: "The price agreed when they joined",
+    reason: movesFor(row),
   });
 }
 
@@ -343,7 +374,7 @@ export interface PlanPriceSweepOptions {
 export async function runPlanPriceSweep(
   crm: CrmDb,
   { integrations, floor, events, clock }: PlanPriceSweepOptions = {},
-): Promise<{ asked: number; ended: number }> {
+): Promise<{ asked: number; ended: number; repriced: number }> {
   const now = (clock?.() ?? new Date()).toISOString();
   const host = {
     actor: "automation" as const,
@@ -355,18 +386,31 @@ export async function runPlanPriceSweep(
     ...(events ? { events } : {}),
     ...(clock ? { clock } : {}),
   };
-  const out = { asked: 0, ended: 0 };
+  const out = { asked: 0, ended: 0, repriced: 0 };
   // One read, of two small indexes, answers for a business with neither.
   const granted = grantedObjects();
   const upfrontDue = granted.length
     ? sql`EXISTS (SELECT 1 FROM core_order_grant WHERE ends_at IS NOT NULL AND ends_at <= ${now}
         AND object_type IN (${sql.join(granted)}))`
     : sql`FALSE`;
-  const found = await sql<{ moves: boolean; upfront: boolean }>`SELECT
+  const found = await sql<{
+    moves: boolean;
+    deals: boolean;
+    proofs: boolean;
+    upfront: boolean;
+  }>`SELECT
     EXISTS (SELECT 1 FROM core_subscription WHERE moves_at IS NOT NULL) AS moves,
+    EXISTS (SELECT 1 FROM core_subscription_deal WHERE check_at <= ${now}) AS deals,
+    EXISTS (SELECT 1 FROM core_person_proof WHERE state = 'approved') AS proofs,
     ${upfrontDue} AS upfront`
     .execute(crm.query)
     .then((r) => r.rows[0]);
+  // What a price stands on first, so that a move it writes can be asked for at once.
+  if (found?.deals || (found?.proofs && (await anyProofDue(crm.query, now)))) {
+    out.repriced = (
+      (await invokeByName("subscription.dealSweep", {}, host)) as { changed: number }
+    ).changed;
+  }
   if (found?.moves && (await dueAsks(crm.query, now)).length) {
     out.asked = (
       (await invokeByName("subscription.moveSweep", {}, host)) as { asked: number }

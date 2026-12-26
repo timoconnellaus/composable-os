@@ -43,7 +43,19 @@ event, a pass, a plan or gear. Online courses stay on the website, as the phone 
 | One payment open at a time, so nobody pays twice | `closePayments` (ADR 2311) |
 | Paid means the payment provider's verified event | ADR 0429 |
 | A saved card is the person's own, charged once, for the amount they saw | ADR 2312 |
+| At a location, it costs what that location charges; a plan or a pass is priced at the home location of whoever will hold it | `startHeld`, `joiningHome` (ADR 2283) |
+| Ages, what they need first, a parent's signature and agreements are asked before a place is held; then what they bring | `startHeld` (`orders/moves.ts`) |
+| What they borrow or buy for it is on the same payment, and goes back with it | `gearForHeld` (ADR 2390) |
 | Cancelled in time, the money goes back once a person approves it | `core_sellable_refund_due` (ADR 0560) |
+
+## Children, and every week
+
+A parent pays for a child linked to them: a class, a room, a one to one, a pass or a plan. The payment and
+the saved card are the parent's; the booking, the ages and what is needed first are the child's.
+
+"Every week" on a class nothing they hold covers: the card pays for that one class. Once it is paid for,
+the weeks after are set, and each is paid for by what they hold then. The host's own weekly bookings never
+open a payment, so a week nothing covers is not booked, and they are told.
 
 ## Settings
 
@@ -92,3 +104,8 @@ screen of ours shows them yet.
 
 - **Step 3** — built — PR #1341 — "People can pay in the app" and the minutes a place is kept, the store
   notes in `docs/app-publishing.md`, and what Stripe's webhook must send.
+
+- **With what was merged since** — built — PR #1341 — Prices at a location, what somebody needs first, gear
+  on the same payment, a class every week, a child's booking, plan and pass paid for by a parent, and joining
+  fees and offers in the app. Tests: `apps/runner/test/bookings-pay-in-app.test.ts` and
+  `packages/core/test/offers-on-plans.test.ts`.

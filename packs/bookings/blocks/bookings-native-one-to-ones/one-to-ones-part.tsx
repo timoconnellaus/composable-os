@@ -26,6 +26,7 @@ import {
   CouldNotLoad,
   Loading,
   type OneToOneAgreements,
+  type OneToOneCoaches,
 } from "./book-one-to-one.tsx";
 import { MyOneToOnePage } from "./my-one-to-one.tsx";
 
@@ -39,6 +40,8 @@ export interface OneToOnesProps {
   mediaUrl?: (id: string, width: number) => string;
   /** Paying by card in the app (stage 171). Without it one is paid for at the business. */
   pay?: PayInApp;
+  /** The coaches' own pages (`useCoachPages`). */
+  coaches?: OneToOneCoaches | null;
 }
 
 export interface OneToOnesPart {
@@ -58,7 +61,7 @@ export function oneToOnesPart(props: OneToOnesProps): OneToOnesPart {
 
 /** The part, once the business offers customers a one to one; nothing until then. */
 export function useOneToOnesPart(props: OneToOnesProps): OneToOnesPart | null {
-  const { bookings, agreements, mediaUrl, pay } = props;
+  const { bookings, agreements, mediaUrl, pay, coaches } = props;
   const offered = (bookings.useOneToOnes().data?.services.length ?? 0) > 0;
   return useMemo(
     () =>
@@ -68,9 +71,10 @@ export function useOneToOnesPart(props: OneToOnesProps): OneToOnesPart | null {
             ...(agreements ? { agreements } : {}),
             ...(mediaUrl ? { mediaUrl } : {}),
             ...(pay ? { pay } : {}),
+            ...(coaches ? { coaches } : {}),
           })
         : null,
-    [offered, bookings, agreements, mediaUrl, pay],
+    [offered, bookings, agreements, mediaUrl, pay, coaches],
   );
 }
 
@@ -85,9 +89,12 @@ export function OneToOnesScreen({
   agreements,
   mediaUrl,
   pay,
+  coaches,
   context,
-}: OneToOnesProps & { context: Pick<TabPartContext, "from"> }) {
-  const offered = bookings.useOneToOnes();
+}: OneToOnesProps & { context: Pick<TabPartContext, "from" | "location"> }) {
+  // Where they would be: the location Book is about, with what they cost there (stage 168).
+  const location = context.location ?? null;
+  const offered = bookings.useOneToOnes(location);
   const family = bookings.useFamily();
   const people = family.data?.people ?? [];
   // Read so that an Undo that would cost something can open the one it is about.
@@ -135,12 +142,14 @@ export function OneToOnesScreen({
     if (service) {
       return (
         <BookOneToOne
-          key={service.id}
+          key={`${service.id} ${location}`}
           bookings={bookings}
+          location={location}
           agreements={agreements}
           service={service}
           currency={currency}
           mediaUrl={mediaUrl}
+          coaches={coaches}
           back={context.from}
           onBack={() => setOpened(null)}
           pay={pay}

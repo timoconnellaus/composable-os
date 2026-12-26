@@ -30,7 +30,8 @@ It requires no other pack. Beside Bookings it also counts the classes a person a
   a grading, or nobody, because it happens by itself.
 - **Skill** (`levels.skill`): something a person can do, in a level or as the one skill of its set.
   It may have a video, may run out after a number of months and, beside Bookings, may be done by
-  itself after a number of classes.
+  itself after a number of classes. Beside Bookings it says where people get it: a class type, a
+  one to one, or, with neither, they ask at the desk.
 - **Standing** (`levels.standing`): that a person reached a level, since when and by whom. A
   person's level is the highest one they hold.
 - **Done** (`levels.done`): that a person has a skill, when, by whom, and the day it runs out.
@@ -52,6 +53,10 @@ It requires no other pack. Beside Bookings it also counts the classes a person a
   call to do so waits for a person.
 - **Without Bookings** the part that counts classes is off: its fields, its screen on a class and
   its automation are not there, and levels are reached by skills and time.
+- **Something can need it first.** A class type, a one to one, a plan, a pass or the door can ask for a
+  level (or higher) or a skill ([`needed`](/reference/behaviours/#needed)). The host refuses whoever
+  hasn't it, and says where to get it. While something needs a level, a skill or a set, it can't be
+  removed, and the refusal names what needs it.
 - **Other packs ask `holds`**: does this person have this level or higher, and no higher than
   another, or this skill, today?
 
@@ -77,7 +82,7 @@ account's section on the web and in the app with a part for an app's Training ta
 `move`, `undoMove`, `holds` and `mine`, and the automations that move people by themselves after a
 class and each morning.
 
-Stopping a booking by level, grading days, certificates and telling a parent are later stages.
+Grading days, certificates and telling a parent are later stages.
 
 
 ## Reference

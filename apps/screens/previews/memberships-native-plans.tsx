@@ -12,6 +12,11 @@ const memberships = createMembershipsHooks(
   fakeClient<MembershipsOperations>(MEMBERSHIPS_HOOKS_CALL, {
     "x.memberships.plans": plans,
     "x.memberships.passTypes": passTypes,
+    "me.family": {
+      self: { personId: "per_me", name: "Hannah Okafor" },
+      dependants: [],
+      guardians: [],
+    },
     "subscription.quote": quoteFor,
   }),
 );

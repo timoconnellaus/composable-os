@@ -1,6 +1,6 @@
 // Stage 151 (ADRs 2110 to 2113): a plan's prices, in the host, with a fixture extension shaped like
 // the Memberships pack and a small provider that keeps a subscription's schedule as the real one
-// does (`Schedule` below). The clock is each test's own: a year of periods runs in a moment.
+// does (`Schedule`, plan-schedule.ts). The clock is each test's own: a year of periods runs in a moment.
 //
 // What is checked, by the spec's acceptance criteria:
 //   1  $54 every 2 weeks for 12 months and $64 every 2 weeks with no contract, on one plan: six
@@ -17,28 +17,20 @@
 import { jsonColumn } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import {
-  type ActingUser,
-  addPeriods,
-  memoryEventSink,
-  type PaymentsEvent,
-  type ProviderInvoice,
-  type ProviderSubscription,
-  runPlanPriceSweep,
-} from "../src/index.ts";
+import { type ActingUser, memoryEventSink, runPlanPriceSweep } from "../src/index.ts";
 import { rawSql } from "./database.ts";
 import { extId, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { type Buyer, CURRENCY, createBuyer, outside, refusal, run } from "./order-fixtures.ts";
 import { paymentsDouble } from "./payments-double.ts";
 import { planPricesFixture } from "./plan-prices-fixture.ts";
+import { plusDays, type ScheduleEnv, schedules } from "./plan-schedule.ts";
 
 const GYM = extId("planprices");
 const PLAN = `${GYM}.plan`;
 const PRICE = `${GYM}.price`;
 const MEMBERSHIP = `${GYM}.membership`;
 const RETURN = "https://gym.example.com/account";
-const DAY = 86_400_000;
 
 let events: ReturnType<typeof memoryEventSink>;
 const payments = paymentsDouble(() => events);
@@ -49,8 +41,6 @@ let ana: Buyer;
 /** The moment every call runs at, in this test. */
 let now = "2027-02-01T00:00:00.000Z";
 const clock = () => new Date(now);
-const plusDays = (iso: string, days: number) =>
-  new Date(Date.parse(iso) + days * DAY).toISOString();
 
 const staff = () => context(admin, { integrations: runtime, events, clock });
 const as = (buyer: Buyer) => outside(buyer.principal, { integrations: runtime, events, clock });
@@ -75,153 +65,17 @@ const newPrice = (plan: string, amount: number, values: Record<string, unknown> 
     ...values,
   });
 
-/**
- * A provider's subscription: charges at each period's end what its price then is, and does what a
- * change asks as Stripe does (checked 2026-12-25): between prices paid alike, the new price from
- * the next charge; with `startsAt`, the period paid for ends there and the new price starts on it.
- */
-class Schedule {
-  sub: ProviderSubscription;
-  private answered = gw.changes.length;
-  private seen = 0;
-  readonly invoices: ProviderInvoice[] = [];
-
-  constructor(readonly id: string) {
-    const page = gw.subscriptions.find((s) => s.subscriptionId === id) as unknown as {
-      amount: number;
-      interval: "week" | "month" | "year";
-      intervalCount: number;
-      firstPart?: { amount: number; until: string };
-      trialDays?: number;
-      trialEnd?: string;
-    };
-    const free = page.trialDays ? plusDays(now, page.trialDays) : (page.trialEnd ?? null);
-    this.sub = {
-      provider: "fake",
-      ref: `fsub_${id}`,
-      customerRef: `fcus_${id}`,
-      subscriptionId: id,
-      status: free ? "trialing" : "active",
-      amount: page.amount,
-      currency: CURRENCY,
-      interval: page.interval,
-      intervalCount: page.intervalCount,
-      cancelAtPeriodEnd: false,
-      cancelAt: null,
-      trialEnd: free,
-      currentPeriodStart: now,
-      currentPeriodEnd:
-        free ?? page.firstPart?.until ?? addPeriods(now, page.interval, page.intervalCount),
-      canceledAt: null,
-      endedAt: null,
-      endReason: null,
-      observedAt: now,
-    };
-    this.first = page.firstPart?.amount ?? page.amount;
-  }
-  private first: number;
-
-  private deliver(
-    trigger: Extract<PaymentsEvent, { kind: "subscription" }>["trigger"],
-    invoice?: ProviderInvoice,
-  ) {
-    this.seen += 1;
-    this.sub = {
-      ...this.sub,
-      observedAt: new Date(Date.parse(now) + this.seen).toISOString(),
-    };
-    return payments.deliver(
-      {
-        kind: "subscription",
-        provider: "fake",
-        eventId: `fevt_${unique("s")}`,
-        trigger,
-        subscription: this.sub,
-        ...(invoice ? { invoice } : {}),
-        occurredAt: now,
-      },
-      () => new Date(Date.parse(now) + this.seen),
-    );
-  }
-
-  private invoice(amount: number, billingReason: string): ProviderInvoice {
-    const invoice: ProviderInvoice = {
-      ref: `fin_${unique("i")}`,
-      status: "paid",
-      amountPaid: amount,
-      amountDue: amount,
-      currency: CURRENCY,
-      paymentRef: `fpi_${unique("p")}`,
-      periodStart: this.sub.currentPeriodStart ?? now,
-      periodEnd: this.sub.currentPeriodEnd ?? now,
-      billingReason,
-      attemptCount: 1,
-      nextAttemptAt: null,
-      hostedUrl: null,
-    };
-    this.invoices.push(invoice);
-    return invoice;
-  }
-
-  /** The page is paid: the subscription starts, and its first invoice unless it starts free. */
-  async paid() {
-    await this.deliver("checkout_completed");
-    if (!this.sub.trialEnd) {
-      await this.deliver("invoice_paid", this.invoice(this.first, "subscription_create"));
-    }
-    return this;
-  }
-
-  /** What the host asked for since: the provider's subscription does it, and says so. */
-  async asked() {
-    const mine = gw.changes
-      .slice(this.answered)
-      .filter((c) => c.method === "changeSubscription" && c.request.subscriptionId === this.id);
-    this.answered = gw.changes.length;
-    for (const { request } of mine) {
-      this.sub = {
-        ...this.sub,
-        amount: request.amount as number,
-        interval: request.interval as "week" | "month" | "year",
-        intervalCount: (request.intervalCount as number | undefined) ?? 1,
-        currentPeriodEnd: (request.startsAt as string | undefined) ?? this.sub.currentPeriodEnd,
-      };
-      await this.deliver("updated");
-    }
-    return mine.map((c) => c.request);
-  }
-
-  /** The host's minute step, at the test's time, and the provider doing what it asked. */
-  async minute() {
-    await runPlanPriceSweep(db, { integrations: runtime, events, clock });
-    return this.asked();
-  }
-
-  /** The period ends: the next one starts and is charged at the price it is now. */
-  async renew() {
-    now = this.sub.currentPeriodEnd as string;
-    const { interval, intervalCount } = this.sub;
-    this.sub = {
-      ...this.sub,
-      status: "active",
-      currentPeriodStart: now,
-      currentPeriodEnd: addPeriods(now, interval as "week", intervalCount),
-    };
-    await this.deliver("updated");
-    await this.deliver("invoice_paid", this.invoice(this.sub.amount, "subscription_cycle"));
-  }
-
-  /** `count` renewals, with the host's minute step just after each and just before the next. */
-  async run(count: number) {
-    for (let n = 0; n < count; n += 1) {
-      now = plusDays(now, 1 / 1440);
-      await this.minute();
-      await this.renew();
-    }
-    now = plusDays(now, 1 / 1440);
-    await this.minute();
-  }
-}
+const env: ScheduleEnv = {
+  get now() {
+    return now;
+  },
+  set now(at) {
+    now = at;
+  },
+  payments,
+  events: () => events,
+};
+const Schedule = schedules(env);
 
 async function orders(subscriptionId: string) {
   return (
@@ -606,11 +460,13 @@ describe("a plan paid once, upfront (criterion 4)", () => {
     expect(await runPlanPriceSweep(db, { integrations: runtime, events, clock })).toEqual({
       asked: 0,
       ended: 0,
+      repriced: 0,
     });
     now = plusDays(end.toISOString(), 1);
     expect(await runPlanPriceSweep(db, { integrations: runtime, events, clock })).toEqual({
       asked: 0,
       ended: 1,
+      repriced: 0,
     });
     expect((await membershipsOf(ana.principal.personId))[0]?.values.status).toBe("ended");
   });
@@ -630,6 +486,7 @@ describe("a plan paid once, upfront (criterion 4)", () => {
     expect(await runPlanPriceSweep(db, { integrations: runtime, events, clock })).toEqual({
       asked: 0,
       ended: 1,
+      repriced: 0,
     });
     expect((await membershipsOf(ana.principal.personId))[0]?.values.status).toBe("ended");
     // Theirs are still there to end once it is back.
@@ -959,5 +816,161 @@ describe("changing to another price (criterion 7)", () => {
       period_flag: null,
     });
     expect(await told(`subscription.terms_changed:fake:${started.subscriptionId}`)).toBe(0);
+  });
+});
+
+describe("joining at a location (stage 168, ADR 2282)", () => {
+  const MAIN = "loc_00000000000000000000000001";
+  let harbour: string;
+  let hidden: string;
+  let plan: string;
+  let usual: string;
+  let once: string;
+
+  beforeAll(async () => {
+    const place = async (values: Record<string, unknown>) =>
+      (await run<{ id: string }>("location.create", values, context(admin))).id;
+    harbour = await place({ name: unique("Harbour Road") });
+    hidden = await place({ name: unique("Not open yet"), public: false });
+    plan = await newPlan("Anywhere");
+    usual = await newPrice(plan, 60);
+    once = await newPrice(plan, 600, { unit: "once", count: 1, lengthUnit: "months", length: 12 });
+    await run(
+      "location.values.set",
+      { of: { object: PRICE, id: usual }, field: "amount", location: harbour, value: 40 },
+      context(admin),
+    );
+  });
+
+  const homeRow = async (buyer: Buyer) =>
+    (
+      await rawSql.first<{ location_id: string }>(
+        "SELECT location_id FROM core_person_location WHERE person_id = ?",
+        buyer.principal.personId,
+      )
+    )?.location_id ?? null;
+  const moveOf = (id: string) =>
+    rawSql.first<Record<string, unknown>>(
+      "SELECT amount, moves_at, then_amount FROM core_subscription WHERE id = ?",
+      id,
+    );
+  type Who = ReturnType<typeof as> | ReturnType<typeof staff>;
+  const order = (location: string, who: Who = as(ana), extra = {}) =>
+    run<{ id: string; total: number }>(
+      "order.start",
+      { lines: [{ object: PLAN, id: plan, quantity: 1, priceId: once }], location, ...extra },
+      who,
+    );
+  const subscribe = (location: string, who: Who = as(ana), extra = {}) =>
+    run<{ amount: number }>(
+      "subscription.start",
+      { plan: { object: PLAN, id: plan }, priceId: usual, returnUrl: RETURN, location, ...extra },
+      who,
+    );
+  const refusedHome = { details: { rule: "home_location", home: MAIN } };
+
+  it("somebody new joins at a location, at its price, and it is their home from then", async () => {
+    expect((await subscribe(harbour)).amount).toBe(4000);
+    expect(await homeRow(ana)).toBe(harbour);
+    // From then it is moved as anybody moves it.
+    expect(await refusal(subscribe(MAIN))).toMatchObject({
+      details: { rule: "home_location", home: harbour },
+    });
+  });
+
+  it("a member from before the second location keeps the main one, and their price", async () => {
+    const { started } = await join(ana, plan, usual);
+    await run("location.settings.set", { membersCanMove: false }, context(admin));
+    try {
+      expect(await refusal(order(harbour))).toMatchObject(refusedHome);
+      expect(await refusal(subscribe(harbour))).toMatchObject(refusedHome);
+      // Staff and an AI are told the same: `person.location.set` moves it, and an AI's waits there.
+      const { email } = ana;
+      expect(await refusal(order(harbour, staff(), { email }))).toMatchObject(refusedHome);
+      for (const actor of ["assistant", "mcp"] as const) {
+        const ai = context(admin, { integrations: runtime, events, clock, actor });
+        expect(await refusal(order(harbour, ai, { email }))).toMatchObject(refusedHome);
+        expect(await homeRow(ana)).toBeNull();
+      }
+      // Naming the home they have is no change, and nothing is written for it.
+      await order(MAIN);
+    } finally {
+      await run("location.settings.set", { membersCanMove: true }, context(admin));
+    }
+    expect(await homeRow(ana)).toBeNull();
+    expect(await moveOf(started.subscriptionId)).toMatchObject({
+      amount: 6000,
+      moves_at: null,
+      then_amount: null,
+    });
+  });
+
+  it("a child's location is their parent's to say", async () => {
+    const child = await createBuyer(admin, unique("leo"));
+    await run(
+      "person.birthDate.set",
+      { personId: child.principal.personId, birthDate: "2018-03-01" },
+      context(admin),
+    );
+    expect(await refusal(order(harbour, as(child)))).toMatchObject(refusedHome);
+    expect(await homeRow(child)).toBeNull();
+    // The front desk says it for them, while they have nothing here.
+    await order(harbour, staff(), { email: child.email });
+    expect(await homeRow(child)).toBe(harbour);
+  });
+
+  it("a location the public is not shown is not there for a customer or a visitor", async () => {
+    const none = { code: "invalid_input", message: "There is no such location" };
+    const typed = { email: ana.email };
+    expect(await refusal(order(hidden))).toMatchObject(none);
+    expect(await refusal(subscribe(hidden))).toMatchObject(none);
+    // Also for somebody known here, for whom nothing is written.
+    expect(await refusal(subscribe(hidden, visitor(), typed))).toMatchObject(none);
+    expect(
+      await refusal(subscribe(hidden, visitor(), { email: "new@guests.example" })),
+    ).toMatchObject(none);
+    const quoted = { plan: { object: PLAN, id: plan }, priceId: usual, location: hidden };
+    expect(await refusal(run("subscription.quote", quoted, visitor()))).toMatchObject(none);
+    expect(await homeRow(ana)).toBeNull();
+    // Staff can put someone there before it is shown, and it is their home like any other.
+    await order(hidden, staff(), typed);
+    expect(await homeRow(ana)).toBe(hidden);
+    await order(hidden);
+  });
+
+  it("only whoever pays is told what moving would cost", async () => {
+    const parent = await createBuyer(admin, unique("priya"));
+    const { subscriptionId } = await run<{ subscriptionId: string }>(
+      "subscription.start",
+      {
+        plan: { object: PLAN, id: plan },
+        priceId: usual,
+        returnUrl: RETURN,
+        email: parent.email,
+        holderPersonId: ana.principal.personId,
+      },
+      staff(),
+    );
+    await new Schedule(subscriptionId).paid();
+    const own = await join(parent, plan, usual);
+
+    const there = (who: Buyer) =>
+      run<{ canChange: boolean; prices: Record<string, unknown>[] }>(
+        "me.location.get",
+        { to: harbour },
+        as(who),
+      );
+    expect(await there(parent)).toMatchObject({
+      canChange: true,
+      prices: [{ subscriptionId: own.started.subscriptionId, was: 6000, amount: 4000 }],
+    });
+    expect(await there(ana)).toMatchObject({ canChange: false, prices: [] });
+    const refused = await refusal(run("me.location.set", { location: harbour }, as(ana)));
+    expect(refused).toMatchObject({ details: { rule: "home_paid_by_other" } });
+    expect(JSON.stringify(refused)).not.toContain("4000");
+
+    const agreed = [{ subscriptionId: own.started.subscriptionId, amount: 4000 }];
+    await run("me.location.set", { location: harbour, prices: agreed }, as(parent));
+    expect(await moveOf(own.started.subscriptionId)).toMatchObject({ then_amount: 4000 });
   });
 });

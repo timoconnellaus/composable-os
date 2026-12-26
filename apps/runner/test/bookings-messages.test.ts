@@ -23,11 +23,13 @@ import {
   memoryRateLimit,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
+  runRepeatsDue,
   runWaitlistDue,
 } from "@composable-os/core";
 import { flag } from "@composable-os/db";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { env } from "@composable-os/db/testing/env";
+import { formatClock } from "@composable-os/sdk/display";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dispatchAutomationMessages, runDeferredDue } from "../src/automations/dispatch.ts";
 import { runMomentDateRelative } from "../src/automations/schedule.ts";
@@ -48,6 +50,8 @@ const BOOKING = "bookings.booking";
 const AUTOMATIONS = [
   "bookingConfirmed",
   "waitlistPassedOver",
+  "weeklyBooking",
+  "weeklyClassMoved",
   "placeFree",
   "classChanged",
   "classCancelled",
@@ -317,6 +321,81 @@ describe("the waiting list (criterion 5's emails)", () => {
     expect((await mailTo(first.email)).map((m) => m.subject)).toEqual([
       expect.stringMatching(/^Booked: /),
     ]);
+  });
+});
+
+describe("a class every week, and a change of time (stage 166)", { timeout: 60_000 }, () => {
+  /**
+   * Two weeks of one class at one time, set to be booked every week from the first. In 10 minutes
+   * booking opens for the second, and the host books a repeat's place 15 minutes before that.
+   */
+  async function weekly(label: string, uses: number, inMs = 10 * MINUTE) {
+    const kind = await create("bookings.classtype", { name: unique("Mobility") });
+    const first = await klass(kind, inMs);
+    const startsAt = new Date(Date.parse(String((await get(CLASS, first)).startsAt)) + 7 * DAY);
+    const second = await create(CLASS, {
+      classType: kind,
+      startsAt: startsAt.toISOString(),
+      endsAt: new Date(startsAt.getTime() + HOUR).toISOString(),
+      timezone: ZONE,
+      places: 10,
+    });
+    const who = await member(label);
+    await givePass(who.personId, uses);
+    const set = await run<Out>("x.bookings.repeatSet", { classId: first }, as(who));
+    expect(set.result).toBe("set");
+    await mailsOnce(who.email, 1);
+    const tick = () => runRepeatsDue(db, { events: sink, max: 200 });
+    return { who, kind, first, second, repeatId: set.repeatId as string, tick };
+  }
+
+  it("a week with nothing left to pay for it is told, with the reason", async () => {
+    const { who, repeatId, tick } = await weekly("weeklyout", 1);
+    await tick();
+    await finished("weeklyBooking", repeatId);
+    const mails = await mailsOnce(who.email, 2);
+    const told = mails.find((m) => m.subject.startsWith("Not booked: "));
+    expect(told?.text).toContain("there are no classes left on the membership or pass");
+  });
+
+  it("a week booked is a confirmation, and two left on the pass is said once", async () => {
+    const { who, repeatId, tick } = await weekly("weeklytwo", 4);
+    await tick();
+    await finished("weeklyBooking", repeatId);
+    const mails = await mailsOnce(who.email, 3);
+    expect(mails.map((m) => m.subject.split(":")[0]).sort()).toEqual([
+      "Booked",
+      "Booked",
+      "Two classes left on your pass",
+    ]);
+  });
+
+  it("a member's own change says it changed, never that the business moved it", async () => {
+    const { who, kind, first } = await weekly("changer", 5, 2 * DAY);
+    const other = await klass(kind, 3 * DAY);
+    const { items } = await run<{ items: { id: string }[] }>(
+      "record.list",
+      {
+        object: BOOKING,
+        filter: {
+          and: [
+            { field: "person", op: "eq", value: who.personId },
+            { field: "class", op: "eq", value: first },
+          ],
+        },
+      },
+      staff(),
+    );
+    const done = await run<Out>(
+      "x.bookings.change",
+      { bookingId: items[0]?.id, toClassId: other },
+      as(who),
+    );
+    expect(done.result).toBe("changed");
+    const mails = await mailsOnce(who.email, 2);
+    const told = mails.find((m) => m.subject.startsWith("Booking changed: "));
+    expect(told?.text).toContain("Your booking has changed from");
+    expect(told?.attachments).toHaveLength(2);
   });
 });
 
@@ -806,4 +885,45 @@ describe("a closure of more classes than the runs-per-minute rail (ADR 0573)", (
     );
     expect(row?.paused_reason).toBeNull();
   }, 600_000);
+});
+
+// Last: from here the business has two locations, and a class must say which it is at.
+describe("a class at a location in another time zone (stage 168)", () => {
+  it("the reminder goes at its own moment, in that location's time", async () => {
+    const { items } = await run<{ items: { object: string; id: string }[] }>(
+      "location.plans",
+      {},
+      staff(),
+    );
+    const { id: location } = await run<{ id: string }>(
+      "location.create",
+      {
+        name: unique("Harbour Road "),
+        timezone: "Australia/Perth",
+        plans: items.map(({ object, id }) => ({ object, id, works: true })),
+      },
+      staff(),
+    );
+    const startsAt = new Date(Math.ceil((Date.now() + 2 * DAY) / 3_600_000) * 3_600_000);
+    const k = await create(CLASS, {
+      classType: type,
+      startsAt: startsAt.toISOString(),
+      endsAt: new Date(startsAt.getTime() + 60 * MINUTE).toISOString(),
+      places: 10,
+      location,
+    });
+    expect((await get(CLASS, k)).timezone).toBe("Australia/Perth");
+    const who = await member("perth");
+    await givePass(who.personId);
+    await book(who, k);
+    await mailsOnce(who.email, 1);
+    await runMomentDateRelative(env, new Date(startsAt.getTime() - 181 * MINUTE));
+    expect(await runsFor("classReminder", k)).toEqual([]);
+    await runMomentDateRelative(env, new Date(startsAt.getTime() - 180 * MINUTE));
+    await finished("classReminder", k);
+    const there = formatClock(startsAt.toISOString(), "Australia/Perth");
+    const mails = await mailsOnce(who.email, 2);
+    for (const mail of mails) expect(mail.text).toContain(there);
+    expect(mails[1]?.subject).toMatch(/^Reminder: /);
+  });
 });

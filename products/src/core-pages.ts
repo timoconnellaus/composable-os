@@ -12,10 +12,13 @@ export const CORE_PAGES = {
   organisations: { label: "Organisations" },
   suggestedContacts: { label: "Suggested contacts" },
   duplicates: { label: "Duplicates" },
+  // The proof people send for a price (ADR 2301). Offered only where something can ask for it.
+  proofs: { label: "Cards to check" },
   activity: { label: "Activity" },
   inbox: { label: "Inbox" },
   orders: { label: "Orders" },
   subscriptions: { label: "Subscriptions" },
+  owing: { label: "Owes money" },
   dashboards: { label: "Dashboards" },
   settings: { label: "Settings" },
   // The machinery (ADR 1000 decision 1): pages a product puts in no menu. They are reached from

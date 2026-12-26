@@ -79,6 +79,17 @@ and replies, then enable Text messages and bind the sender number (`text://sende
 the fake provider only (development, tests and staging); a real provider module is added with the
 first business's own account.
 
+Phone alerts (stage 148, ADR 2080; a module of the connections process): the business makes an Apple
+push key (a `.p8` file) and a Google service account allowed to send messages for its app, both in its
+own accounts. A person sets `PUSH_PROVIDER=direct`, `PUSH_APPLE_KEY`, `PUSH_APPLE_KEY_ID`,
+`PUSH_APPLE_TEAM_ID`, `PUSH_APPLE_APP_ID` and `PUSH_GOOGLE_KEY` on the connections process, then enables
+Phone alerts and binds the app (`push://app`). The process calls `api.push.apple.com`,
+`oauth2.googleapis.com` and `fcm.googleapis.com` over port 443. Either platform may be left out. The app
+itself needs `mobile.app.alerts` in `product.ts` and a new build
+([app-publishing.md](app-publishing.md)). An admin then ticks App for each message in Settings,
+Messages. Not tried on a real phone yet: send one to an iPhone and one to an Android phone first. A host
+of many clients has no phone alerts yet.
+
 ## Automations and connections
 
 - **Webhook and sync triggers.** An automation with `trigger: { type: "webhook", endpoint }` runs

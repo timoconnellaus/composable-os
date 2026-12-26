@@ -12,7 +12,7 @@
 // and end as a PDF does.
 import type { CoreDatabase } from "@composable-os/db";
 import { RECORD_FILE_TYPES, RECORD_FILES_PER_NOTE, type RecordFileType } from "@composable-os/sdk";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { jsonList } from "./common.ts";
 import { mediaDimensions } from "./media.ts";
@@ -97,6 +97,23 @@ export const DEFAULT_FILES_CAP_BYTES = 10 * 1024 * 1024 * 1024;
 
 /** The setting that holds the cap (core_settings). */
 export const FILES_SETTING = "record_files";
+
+/** What every file kept for a record takes now: the staff's, and members' (both sizes, ADR 2100). */
+export async function filesUsage(
+  db: Kysely<CoreDatabase>,
+): Promise<{ bytes: number; files: number }> {
+  const { rows } = await sql<{ bytes: string | number; files: string | number }>`
+    SELECT ${filesTotalSql()} AS bytes,
+      (SELECT count(*) FROM core_record_file) + (SELECT count(*) FROM core_member_file) AS files`.execute(
+    db,
+  );
+  return { bytes: Number(rows[0]?.bytes ?? 0), files: Number(rows[0]?.files ?? 0) };
+}
+
+/** The same total, for a guard at commit. */
+export function filesTotalSql() {
+  return sql`((SELECT coalesce(sum(bytes), 0) FROM core_record_file) + (SELECT coalesce(sum(bytes + small_bytes), 0) FROM core_member_file))`;
+}
 
 /** Files the daily purge deletes in one round, and rounds in one run. */
 export const FILE_PURGE_BATCH = 100;

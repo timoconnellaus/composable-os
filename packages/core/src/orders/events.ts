@@ -109,6 +109,11 @@ const invoiceRead = z.object({
     .max(2000)
     .nullable(),
   tax: z.object({ amount: minor, country }).optional(),
+  /** What the host put on it beside the plan (ADR 2201). */
+  charges: z
+    .array(z.object({ chargeId: id, ref: id, amount: minor }))
+    .max(100)
+    .optional(),
 });
 
 /** The event as the gatekeeper's hook delivers it, checked before it is stored. */

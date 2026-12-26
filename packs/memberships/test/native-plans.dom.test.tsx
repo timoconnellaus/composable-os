@@ -6,7 +6,7 @@ import type { PayInAppOperations } from "@composable-os/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { passTypes, plans, quoteFor } from "../../../apps/screens/previews/data/memberships.ts";
 import { payInApp } from "../../../apps/screens/previews/data/pay.ts";
 import { type Answers, fakeClient, react } from "../../../apps/screens/src/fake.ts";
@@ -43,7 +43,7 @@ const says = (words: string) => expect(document.body.textContent).toContain(word
 
 async function open(
   answers: Answers<PayInAppOperations> = {},
-  { online = false }: { online?: boolean } = {},
+  { online = false, gym = {} }: { online?: boolean; gym?: Answers<MembershipsOperations> } = {},
 ) {
   const did: string[] = [];
   const pay = payInApp(answers, {
@@ -61,6 +61,7 @@ async function open(
       },
       "x.memberships.passTypes": passTypes,
       "subscription.quote": quoteFor,
+      ...gym,
     }),
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -150,4 +151,104 @@ it("what they must agree to is named before any payment", async () => {
   await press("Pay");
   says("Gym rules");
   expect(did).toEqual([]);
+});
+
+describe("for a child, by the parent who pays", () => {
+  const leo = { personId: "per_leo", name: "Leo", self: false, age: 9 };
+  const family = {
+    self: { personId: "per_me", name: "Priya Nair" },
+    dependants: [{ personId: leo.personId, name: leo.name }],
+    guardians: [],
+  };
+  const gym = {
+    "me.family": family,
+    "x.memberships.plans": (input: { personId?: string }) =>
+      ({ ...plans, for: input.personId ? leo : plans.for }) as typeof plans,
+    "x.memberships.passTypes": (input: { personId?: string }) =>
+      ({ ...passTypes, for: input.personId ? leo : passTypes.for }) as typeof passTypes,
+  } as unknown as Answers<MembershipsOperations>;
+
+  it("a plan is started for them, and the parent signs before any page opens", async () => {
+    const sent: unknown[] = [];
+    const did = await open(
+      {
+        "subscription.startInApp": (input) => {
+          sent.push(input);
+          throw Object.assign(new Error("A parent or guardian signs for Leo first."), {
+            code: "invalid_input",
+            details: {
+              rule: "guardian_signs",
+              personId: leo.personId,
+              name: leo.name,
+              self: false,
+              state: "needed",
+              by: null,
+            },
+          });
+        },
+      },
+      {
+        gym: {
+          ...gym,
+          "me.family.statement": { statement: "I agree for Leo to join." },
+        } as unknown as Answers<MembershipsOperations>,
+      },
+    );
+    await press("Who is it for?");
+    await press("Leo");
+    await press(first);
+    await press("Join, ");
+    says("I agree for Leo to join.");
+    expect(did).toEqual([]);
+    expect(sent).toMatchObject([{ holderPersonId: "per_leo" }]);
+  });
+
+  it("a pass is bought for them", async () => {
+    const sent: unknown[] = [];
+    await open(
+      {
+        "order.startInApp": (input) => {
+          sent.push(input);
+          return { id: "ord_1", expiresAt: null };
+        },
+      },
+      { gym },
+    );
+    await press("Who is it for?");
+    await press("Leo");
+    await press(pass?.title ?? "");
+    await press("Pay");
+    expect(sent).toMatchObject([{ forPersonId: "per_leo" }]);
+  });
+});
+
+describe("what a pass says before it is paid for", () => {
+  const only = (over: object) =>
+    ({
+      "x.memberships.passTypes": { ...passTypes, passTypes: [{ ...pass, ...over }] },
+    }) as unknown as Answers<MembershipsOperations>;
+
+  it("the offer's price is on the button, with the usual one", async () => {
+    const offer = { id: "off_1", title: "Spring", usual: 2_500, amount: 2_000, gift: null };
+    await open({}, { gym: only({ offer }) });
+    await press(pass?.title ?? "");
+    says("Spring");
+    says("Usually £25");
+    expect(find("Pay £20")).toBeDefined();
+  });
+
+  it("one that needs their card or a level first is not paid for here yet", async () => {
+    const who = { words: "people with proof", fits: false, needs: "proof", proofs: [] };
+    await open({}, { gym: only({ who }) });
+    await press(pass?.title ?? "");
+    says("Show us your card");
+    expect(find("Pay £")).toBeUndefined();
+    const needs = { words: "Needs Induction", met: false, message: "You need Induction first." };
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+    await open({}, { gym: only({ needs }) });
+    await press(pass?.title ?? "");
+    says("You need Induction first.");
+    expect(find("Pay £")).toBeUndefined();
+  });
 });

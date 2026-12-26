@@ -34,6 +34,7 @@ import {
   type SetField,
   type SetTarget,
   secondsBetween,
+  sessionFrom,
   setKey,
   setRow,
   timed,
@@ -172,7 +173,7 @@ export function SessionView({
       <CardHeader>
         <CardTitle>{session.name}</CardTitle>
         <CardDescription>
-          {[session.programTitle, session.classTypeName, session.date, session.focus]
+          {[sessionFrom(session), session.classTypeName, session.date, session.focus]
             .filter(Boolean)
             .join(" · ")}
         </CardDescription>

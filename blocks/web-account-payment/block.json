@@ -2,7 +2,7 @@
   "name": "web-account-payment",
   "pack": null,
   "skin": "web",
-  "operations": ["subscription.portal"],
+  "operations": ["subscription.portal", "owing.get"],
   "files": ["payment.tsx", "LICENSE"],
   "dependsOn": ["ui-button", "ui-field"],
   "packages": {

@@ -57,3 +57,6 @@ them (`a+1@x` and `a+2@x`, issue #225): an order held or paid by any of them ref
 late payment is refused when any of them has had one since, and migration 0955's trigger refuses
 the second of two holds at once by such People. A pass given by hand (ADR 0513) is still checked
 for its Person only: a person's override, which counts against the others.
+
+**Amended 2026-12-25** ([ADR 2303](2303-once-each-is-by-person.md)): one per person counts another record
+of the same person, by address, mobile, or name and date of birth.

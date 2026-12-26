@@ -527,6 +527,7 @@ derived: payments' `BASE_URL` is `https://<the environment's host>/gatekeeper/pa
 | `email-send` | none since stage 73 step 6: a module of the connections process, not a Worker the release carries; `ALLOWED_SENDER_DOMAINS` and `INTERNAL_DOMAINS` are the process's settings | none: SES is called with the box's role |
 | `payments` | none since stage 73 step 4: a module of the connections process, not a Worker the release carries | none: the business's Stripe keys are set on its Payments connection (`setStripeKeys`) and sealed there; see "Stripe (payments), in a client repo" |
 | `text` | none since stage 73 step 5: a module of the connections process; `TEXT_PROVIDER` (`fake` only where `live: false`) and `TEXT_SENDER_NUMBER` are the process's settings | the provider's keys, and the fake's `TEXT_FAKE_WEBHOOK_SECRET`, on the process |
+| `push` | `PUSH_PROVIDER`: `direct`, or `fake` only where `live: false`. A setting of the connections process | `PUSH_APPLE_KEY`, `PUSH_APPLE_KEY_ID`, `PUSH_APPLE_TEAM_ID`, `PUSH_APPLE_APP_ID` for iPhones; `PUSH_GOOGLE_KEY` for Android; the fake's `PUSH_FAKE_SECRET`; on the process |
 
 Secrets never go in `product.ts`: `cos deploy` refuses one there. After a deploy it names each
 missing secret and the command to set it, for example
@@ -871,6 +872,21 @@ to where data already is: a bucket cannot be moved by a setting. Given a differe
 data is an export into a new install, which no command does.
 
 
+## The one side menu
+
+A product may have one side menu for its staff app in place of the slices across the top
+([ADR 2700](adr/2700-one-side-menu-behind-a-switch.md)). It is off for every client until it is
+turned on for that client, and a fleet's own environment does not turn it on:
+
+```sh
+cos client setting set gyma COS_SIDE_MENU on --env live    # its staff have the side menu
+cos client setting unset gyma COS_SIDE_MENU --env live     # they have the menu they had before
+```
+
+The host uses the new value within 10 seconds, and a page already open within five minutes or when
+it is loaded again. Off, everything is as it was. For a single-client install or local development,
+set `COS_SIDE_MENU=on` in the host's environment.
+
 ## In-app AI
 
 Model roles (ADR 0009, ADR 0150), summaries (ADR 0153) and search by meaning (ADR 0154, ADR 0155).
@@ -1014,6 +1030,9 @@ cos fleet install $P --env staging --domain staging.<fleet domain> \
 # A client: its registry rows, its schema, its sandbox function and its sender
 # gym-a.<mail domain>; gym-a-admin.<domain> and gym-a-preview.<domain> need no DNS of their own.
 cos client add gym-a $P --env staging --product gym --name "Gym A"   # --add <pack> for an addition
+# The gym product's own domain: from then on a gym is added as <id>.gymproduct.example
+# (docs/second-customer-runbook.md).
+cos fleet product-domain set gym gymproduct.example $P --env staging
 # Its own domain: two records printed for its DNS; verify once they are in (Client domains).
 cos client hostname add gym-a www.gym-a.example $P --env staging
 cos client hostname verify gym-a www.gym-a.example $P --env staging
@@ -1147,6 +1166,7 @@ cos client remove gym-a $P --env staging
 - **A running client's settings** (`cos client setting list|set|unset <id> [NAME] [value]`, and
   `cos client add --setting NAME=VALUE`): only `COS_PRODUCT` (at add; later by `cos client
   product set`), `COS_ADDITIONS`, `COS_CLIENT_NAME`, `COS_BUILD_MONTHLY_USD`, `COS_AI`,
+  `COS_SIDE_MENU`,
   `API_ALLOWED_ORIGINS`, `NATIVE_REDIRECT_URIS` and `APPROVAL_EXPIRY_DAYS`, each value checked
   before it is written; replacing or removing one asks for the client's id (or `--yes`). Every other
   setting is refused, at `add` too, with the reason: the deployment's value applies
@@ -1202,7 +1222,7 @@ cos client remove gym-a $P --env staging
   `COS_PRODUCT` var (`COS_PRESET`, its old name, still read), else its host's `defaultProduct`
   (`crm` for the CRM), and `COS_PACKS="*"` installs that product's packs. A client repository's
   deployment with a bespoke product takes the one `COS_PRODUCT_DEFINITION` pins.
-- **Routine mail's reply address** is the client's admin's (Settings → Your business → Routine email, "Replies"):
+- **Routine mail's reply address** is the client's admin's (Settings → Your business → Messages, "Replies"):
   routine email (a booking's confirmation, a reminder) carries it as its Reply-To and still goes on
   its own. A Reply-To from anywhere else makes an email an ordinary send that waits for a person;
   sign-in codes never carry one.

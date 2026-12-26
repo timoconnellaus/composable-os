@@ -15,10 +15,12 @@ import {
   coreInvoker,
   handleFiles,
   handleMedia,
+  handlePhotos,
   handleScreenVersions,
   isApiPath,
   isFilesPath,
   isMediaPath,
+  isPhotosPath,
   isScreenVersionsPath,
   parseAllowedOrigins,
 } from "@composable-os/core";
@@ -167,6 +169,16 @@ function dispatchOne(
   if (isFilesPath(pathname)) {
     const api = env as unknown as ApiEnv & MediaEnv;
     return handleFiles(request, {
+      invoker: coreInvoker,
+      context: (req) => apiContext(req, api),
+      store: mediaStoreFor(api),
+    });
+  }
+  // Members' photos and private files (stage 150, ADRs 2100 and 2102): a customer or staff send
+  // one, and only somebody photo.serve allows now is sent one. Before the surface, as files are.
+  if (isPhotosPath(pathname)) {
+    const api = env as unknown as ApiEnv & MediaEnv;
+    return handlePhotos(request, {
       invoker: coreInvoker,
       context: (req) => apiContext(req, api),
       store: mediaStoreFor(api),

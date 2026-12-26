@@ -24,6 +24,8 @@
 // - the `web` role holds the live sockets (stage 74, server/live/sockets.ts), bound as
 //   LIVE_SOCKETS, told of each write's live topics by its `cos_live` notice; `upgrade` takes a
 //   socket's upgrade request through the entries (upgrade.ts);
+// - the `web` role holds what makes members' pictures again (stage 150, ADR 2101), a thread of its
+//   own started for the first picture and ended when there is nothing left to make;
 // - every role binds the assistant's threads and the builder's chats as ASSISTANT and BUILDER
 //   (stage 72 step 3: server/assistant/hub.ts, server/build/hub.ts): a turn runs in the web
 //   process that took its message, and the worker posts agents' reports and routines' messages
@@ -38,9 +40,8 @@ import { randomBytes } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import { awsCredentialProvider } from "@composable-os/aws";
-import { LIVE_CHANNEL, setHostAwsCredentials } from "@composable-os/core";
+import { LIVE_CHANNEL, setHostAwsCredentials, setPictureMaker } from "@composable-os/core";
 import { type Held, processHeld } from "@composable-os/core/held";
-
 import { processRateLimits } from "@composable-os/core/rate-limits";
 import { servesManyClients } from "@composable-os/db/client-entries";
 import { runnerCallerProps } from "@composable-os/db/client-proofs";
@@ -49,6 +50,7 @@ import { createNotices } from "@composable-os/db/notices";
 import { pooledDatabase } from "@composable-os/db/postgres-fleet";
 import { s3Bucket } from "@composable-os/db/s3-bucket";
 import type { Sandbox } from "@composable-os/db/sandbox";
+import { createPictureMaker } from "@composable-os/pictures";
 import { conformanceItems } from "@composable-os/runner/conformance";
 import Runner, {
   connectionsClient,
@@ -273,6 +275,10 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
     setHostAwsCredentials(awsCredentialProvider({ env: settings.vars }));
   }
   const sandbox = startSandbox(settings);
+  // What makes a member's picture again from its pixels: one for the process, for all its clients.
+  const pictures =
+    settings.pictures && servesHttp(settings.role) ? createPictureMaker(settings.pictures) : null;
+  if (pictures) setPictureMaker(pictures);
   // The boundary check (stage 69 step 7): asked of the worker, inside its container only.
   const boundary =
     sandbox?.boundary && runsWorker(settings.role)
@@ -413,6 +419,10 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
         const finished = await held.drain(graceMs);
         await stopping;
         await notices.close().catch(() => {});
+        if (pictures) {
+          setPictureMaker(null);
+          await pictures.close();
+        }
         await boundary?.close().catch(() => {});
         sandbox?.close();
         await connections?.close().catch(() => {});

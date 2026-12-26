@@ -10,7 +10,12 @@ import type { RegistryStatements } from "@composable-os/db/postgres-operator";
 import type { ClientId } from "@composable-os/db/registry";
 import { newHostKeys } from "@composable-os/db/registry-sealing";
 import { listSenderDomains } from "@composable-os/db/registry-senders";
-import { listHostnames, readClient, removeClientRows } from "@composable-os/db/registry-writes";
+import {
+  listHostnames,
+  readClient,
+  readProductDomains,
+  removeClientRows,
+} from "@composable-os/db/registry-writes";
 import { repositoryPackIds } from "@composable-os/product/packs";
 import { releasedProducts } from "@composable-os/products/built";
 import {
@@ -41,8 +46,10 @@ import {
   hostnameCommand,
   removeClient,
 } from "../src/fleet/clients.ts";
+import { productDomainCommand } from "../src/fleet/product-domains.ts";
 import { clientArgs, clientCommand } from "../src/fleet/run.ts";
 import { lazyOperator } from "../src/fleet/session.ts";
+import { productCommand, settingCommand } from "../src/fleet/settings.ts";
 import type { Io } from "../src/io.ts";
 import type { Deps } from "../src/main.ts";
 import { testRegistry } from "./registry.ts";
@@ -457,6 +464,213 @@ describe("a client's own domain on CloudFront (stage 70 step 7)", () => {
     );
     expect((await listHostnames(registry, gym)).map((h) => h.hostname)).not.toContain(
       "www.gym.example.com",
+    );
+  });
+});
+
+describe("a product's domain, shared by its customers (stage 133, ADR 1820)", () => {
+  const GYMS = "gymproduct.example";
+  const TRADES = "tradesproduct.example";
+  type World = Awaited<ReturnType<typeof world>>;
+  const add = (w: World, id: string, product: string, more = {}) =>
+    addClient(w.ctx, { id, settings: { COS_PRODUCT: product }, ...more });
+  const set = (w: World, product: string, domain: string) =>
+    productDomainCommand(w.ctx, "set", product, domain);
+  /** Its DNS in place and its certificate issued, `hostname` is verified for `id`. */
+  async function verify(w: World, id: string, hostname: string) {
+    for (const tenant of w.aws.tenants.values()) {
+      if (tenant.domain === hostname) tenant.certificate = "issued";
+    }
+    w.txt[`_cos-client.${hostname}`] = [`cos-client=staging:${id}`];
+    return hostnameCommand(w.ctx, "verify", id, hostname);
+  }
+  /** Its staff and desk names; previews stay on the fleet's own domain. */
+  const names = async (id: string) =>
+    (await listHostnames(registry, id as ClientId))
+      .filter((h) => h.surface !== "preview")
+      .map((h) => `${h.surface} ${h.hostname}${h.verified ? "" : " unverified"}`)
+      .sort();
+
+  it("adds and verifies two customers of each of two products, each on its own address below it", async () => {
+    const w = await world();
+    await set(w, "fixture", GYMS);
+    await set(w, "fixture-b", TRADES);
+    for (const [id, product, domain] of [
+      ["north-gym", "fixture", GYMS],
+      ["south-gym", "fixture", GYMS],
+      ["east-build", "fixture-b", TRADES],
+      ["west-build", "fixture-b", TRADES],
+    ] as const) {
+      expect(await add(w, id, product, { desk: true })).toBe(0);
+      expect(await names(id)).toEqual([
+        `desk ${id}-desk.${domain} unverified`,
+        `staff ${id}-admin.staging.example.app`,
+        `staff ${id}.${domain} unverified`,
+      ]);
+      expect(await verify(w, id, `${id}.${domain}`)).toBe(0);
+      expect(await verify(w, id, `${id}-desk.${domain}`)).toBe(0);
+      expect(await names(id)).toEqual([`desk ${id}-desk.${domain}`, `staff ${id}.${domain}`]);
+    }
+    expect(w.out.lines.join("\n")).toContain(`in our own DNS for ${GYMS}`);
+    await productDomainCommand(w.ctx, "list", undefined, undefined);
+    expect(w.out.lines.join("\n")).toMatch(
+      /fixture {2}gymproduct\.example {2}current, north-gym, south-gym/,
+    );
+  });
+
+  it("refuses an address there that is not the customer's own, another product's customer, and a web hostname", async () => {
+    const w = await world();
+    await set(w, "fixture", GYMS);
+    await add(w, "north-gym", "fixture");
+    await add(w, "south-gym", "fixture");
+    await add(w, "east-build", "fixture-b");
+    expect(await names("east-build")).toEqual(["staff east-build-admin.staging.example.app"]);
+    const staff = { surface: "staff" };
+    for (const [id, hostname, options] of [
+      ["south-gym", `north-gym.${GYMS}`, staff],
+      ["south-gym", `admin.${GYMS}`, staff],
+      ["south-gym", `x.south-gym.${GYMS}`, staff],
+      ["south-gym", `www.${GYMS}`, {}],
+      ["south-gym", `south-gym.${GYMS}`, { surface: "desk" }],
+      ["east-build", `east-build.${GYMS}`, staff],
+    ] as const) {
+      const before = await names(id);
+      await expect(
+        hostnameCommand(w.ctx, "add", id, hostname, options as never),
+        `${id} ${hostname}`,
+      ).rejects.toThrow();
+      expect(await names(id)).toEqual(before);
+    }
+    await expect(
+      add(w, "far-build", "fixture-b", { staffHostname: `far-build.${GYMS}` }),
+    ).rejects.toThrow(/fixture product's domain/);
+    await expect(add(w, "far-gym", "fixture", { webHostname: `far-gym.${GYMS}` })).rejects.toThrow(
+      /no web hostname/,
+    );
+    expect(await readClient(registry, "far-build" as ClientId)).toBeNull();
+    expect(await readClient(registry, "far-gym" as ClientId)).toBeNull();
+    // Nor is a neighbour's address, or its own, one that may write to it.
+    for (const origin of [`https://north-gym.${GYMS}`, `https://${GYMS}`]) {
+      await expect(
+        settingCommand(w.ctx, null, "set", "south-gym", "API_ALLOWED_ORIGINS", origin),
+      ).rejects.toThrow(/customers share/);
+    }
+    // A domain no product has is still one customer's.
+    await hostnameCommand(w.ctx, "add", "north-gym", "www.north.example.com");
+    await expect(
+      hostnameCommand(w.ctx, "add", "south-gym", "www2.north.example.com"),
+    ).rejects.toThrow();
+  });
+
+  it("takes only a domain of its own that fits what is there, for a product of the release", async () => {
+    const w = await world();
+    await add(w, "north-gym", "fixture");
+    await hostnameCommand(w.ctx, "add", "north-gym", "www.northgym.example");
+    await set(w, "fixture", GYMS);
+    for (const [product, domain, why] of [
+      ["fixture", "staging.example.app", /./],
+      ["fixture", "example.app", /fleet's own/],
+      ["fixture", "app.gymproduct.example", /domain of its own/],
+      ["fixture", "co.uk", /domain of its own/],
+      ["fixture", "not a domain", /not a domain/],
+      ["fixture-b", GYMS, /fixture product's/],
+      ["no-such-product", TRADES, /not a product/],
+      ["fixture", "northgym.example", /no web hostname/],
+    ] as const) {
+      await expect(set(w, product, domain), `${product} ${domain}`).rejects.toThrow(why);
+    }
+    await expect(
+      productDomainCommand(w.ctx, "set", "fixture-b", TRADES, { mailDomain: `mail.${TRADES}` }),
+    ).rejects.toThrow(/mail domain/);
+    w.ctx.dryRun = true;
+    expect(await set(w, "fixture-b", TRADES)).toBe(0);
+    expect((await readProductDomains(registry)).map((d) => d.domain)).toEqual([GYMS]);
+  });
+
+  it("changes a product's domain: the customers move one at a time, then the old one goes", async () => {
+    const w = await world();
+    const NEXT = "newgymname.example";
+    await add(w, "north-gym", "fixture", { desk: true });
+    await set(w, "fixture", GYMS);
+    // From the fleet's domain to the product's.
+    for (const surface of ["staff", "desk"] as const) {
+      const hostname = surface === "staff" ? `north-gym.${GYMS}` : `north-gym-desk.${GYMS}`;
+      expect(w.out.lines).toContain(
+        `  cos client hostname add north-gym ${hostname} --surface ${surface}`,
+      );
+      expect(await hostnameCommand(w.ctx, "add", "north-gym", hostname, { surface })).toBe(0);
+      expect(await verify(w, "north-gym", hostname)).toBe(0);
+    }
+    expect(await names("north-gym")).toEqual([
+      `desk north-gym-desk.${GYMS}`,
+      `staff north-gym.${GYMS}`,
+    ]);
+    // The new domain: both serve until the new address is verified.
+    await set(w, "fixture", NEXT);
+    await hostnameCommand(w.ctx, "add", "north-gym", `north-gym.${NEXT}`, { surface: "staff" });
+    await hostnameCommand(w.ctx, "add", "north-gym", `north-gym-desk.${NEXT}`, { surface: "desk" });
+    expect(await names("north-gym")).toContain(`staff north-gym.${GYMS}`);
+    await expect(productDomainCommand(w.ctx, "remove", GYMS, undefined)).rejects.toThrow(
+      /north-gym still has/,
+    );
+    expect(await verify(w, "north-gym", `north-gym.${NEXT}`)).toBe(0);
+    expect(await verify(w, "north-gym", `north-gym-desk.${NEXT}`)).toBe(0);
+    expect(await names("north-gym")).toEqual([
+      `desk north-gym-desk.${NEXT}`,
+      `staff north-gym.${NEXT}`,
+    ]);
+    // What is left for a person to do is said: the old records, and the address its emails link to.
+    const said = w.out.lines.join("\n");
+    expect(said).toContain(`the CNAME north-gym.${GYMS} and the TXT _cos-client.north-gym.${GYMS}`);
+    expect(said).toMatch(new RegExp(`Settings, Messages.*https://north-gym\\.${NEXT}`));
+    // Nothing of the old address is left at CloudFront either.
+    expect([...w.aws.tenants.values()].map((t) => t.domain).sort()).toEqual([
+      `north-gym-desk.${NEXT}`,
+      `north-gym.${NEXT}`,
+    ]);
+    expect(await productDomainCommand(w.ctx, "remove", GYMS, undefined)).toBe(0);
+    expect(await readProductDomains(registry)).toEqual([
+      { domain: NEXT, product: "fixture", current: true },
+    ]);
+  });
+
+  it("carries on an add under the names it was recorded with, after the domain changed", async () => {
+    const w = await world();
+    await set(w, "fixture", GYMS);
+    const migrate = w.ctx.operator.op;
+    w.ctx.operator.op = (async () => {
+      throw new Error("stopped here");
+    }) as never;
+    await expect(add(w, "north-gym", "fixture")).rejects.toThrow(/stopped here/);
+    w.ctx.operator.op = migrate;
+    await set(w, "fixture", "newgymname.example");
+    w.out.lines.length = 0;
+    expect(await add(w, "north-gym", "fixture")).toBe(0);
+    expect(await names("north-gym")).toContain(`staff north-gym.${GYMS} unverified`);
+    const said = w.out.lines.join("\n");
+    expect(said).toContain(`north-gym.${GYMS}`);
+    expect(said).not.toContain("newgymname.example");
+    expect([...w.aws.tenants.values()].map((t) => t.domain)).not.toContain(
+      "north-gym.newgymname.example",
+    );
+  });
+
+  it("says so when a customer on a domain of its own is asked to move to the product's", async () => {
+    const w = await world();
+    await add(w, "north-gym", "fixture", { staffHostname: "admin.northgym.example" });
+    expect(await verify(w, "north-gym", "admin.northgym.example")).toBe(0);
+    await set(w, "fixture", GYMS);
+    await expect(
+      hostnameCommand(w.ctx, "add", "north-gym", `north-gym.${GYMS}`, { surface: "staff" }),
+    ).rejects.toThrow(/on its own domain .*stays there/);
+  });
+
+  it("does not give a customer on a product's domain another product", async () => {
+    const w = await world();
+    await set(w, "fixture", GYMS);
+    await add(w, "north-gym", "fixture");
+    await expect(productCommand(w.ctx, "set", "north-gym", "fixture-b")).rejects.toThrow(
+      /fixture product's domain/,
     );
   });
 });

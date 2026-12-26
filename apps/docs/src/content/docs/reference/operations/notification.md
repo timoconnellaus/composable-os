@@ -94,7 +94,7 @@ Mark your notifications read: some by id, or all of them (all: true). Only your 
 
 ## notification.preferences
 
-Your notification preferences: for each notification type, whether it also reaches you by email or Slack DM (in-app is always on), whether you get the daily digest in the app (digestInApp, on by default) and by email (digest), and which channels an admin has set up. Read-only.
+Your notification preferences: for each notification type, whether it also reaches you by email, Slack DM or an alert on your phone (in-app is always on), whether you get the daily digest in the app (digestInApp, on by default) and by email (digest), and which channels an admin has set up. Read-only.
 
 |  |  |
 | --- | --- |
@@ -116,12 +116,13 @@ No fields.
 | `types[].type` | `"automation.message"`, `"automation.paused"`, `"automation.failed"`, `"approval.pending"`, `"approval.decided"`, `"system.message"`, `"inbox.assigned"`, `"inbox.reply"`, `"inbox.mention"`, `"inbox.due"` | yes |   |   |
 | `types[].label` | string | yes |   |   |
 | `types[].category` | string | yes |   |   |
-| `types[].channels` | array of `"email"`, `"slack"` | yes |   |   |
+| `types[].channels` | array of `"email"`, `"slack"`, `"push"` | yes |   |   |
 | `digest` | boolean | yes |   |   |
 | `digestInApp` | boolean | yes |   |   |
 | `available` | object | yes |   |   |
 | `available.email` | boolean | yes |   |   |
 | `available.slack` | boolean | yes |   |   |
+| `available.push` | boolean | yes |   |   |
 
 ## notification.routes
 
@@ -185,7 +186,7 @@ Send an in-app notification (the bell and inbox) to users: by id ({ userId }), e
 
 ## notification.setPreferences
 
-Change your notification preferences: `channels` maps a notification type to the external channels it should also reach you on (`email`, `slack`; an empty list means in-app only; types you leave out keep their setting), `digest` turns the daily email digest on or off and `digestInApp` the daily digest in the app. Only your own preferences change.
+Change your notification preferences: `channels` maps a notification type to the external channels it should also reach you on (`email`, `slack`, `push` for your phone; an empty list means in-app only; types you leave out keep their setting), `digest` turns the daily email digest on or off and `digestInApp` the daily digest in the app. Only your own preferences change.
 
 |  |  |
 | --- | --- |
@@ -199,7 +200,7 @@ Change your notification preferences: `channels` maps a notification type to the
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `channels` | map of array of `"email"`, `"slack"` |   |   |   |
+| `channels` | map of array of `"email"`, `"slack"`, `"push"` |   |   |   |
 | `digest` | boolean |   |   |   |
 | `digestInApp` | boolean |   |   |   |
 
@@ -211,12 +212,13 @@ Change your notification preferences: `channels` maps a notification type to the
 | `types[].type` | `"automation.message"`, `"automation.paused"`, `"automation.failed"`, `"approval.pending"`, `"approval.decided"`, `"system.message"`, `"inbox.assigned"`, `"inbox.reply"`, `"inbox.mention"`, `"inbox.due"` | yes |   |   |
 | `types[].label` | string | yes |   |   |
 | `types[].category` | string | yes |   |   |
-| `types[].channels` | array of `"email"`, `"slack"` | yes |   |   |
+| `types[].channels` | array of `"email"`, `"slack"`, `"push"` | yes |   |   |
 | `digest` | boolean | yes |   |   |
 | `digestInApp` | boolean | yes |   |   |
 | `available` | object | yes |   |   |
 | `available.email` | boolean | yes |   |   |
 | `available.slack` | boolean | yes |   |   |
+| `available.push` | boolean | yes |   |   |
 
 ## notification.setRoutes
 

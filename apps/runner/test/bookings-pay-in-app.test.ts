@@ -7,13 +7,19 @@
 //   - a plan that covers a room pays for them, and the card only for the people they bring;
 //   - picking another time lets the first one go; not paid in time, it is open to everyone again;
 //   - moved, its payment goes with it, and cancelled in time its money is owed back, once;
-//   - a video one to one and an online place are never sold in the app.
+//   - a video one to one and an online place are never sold in the app;
+//   - at another location it costs what that location charges, and a plan that works only at home
+//     does not pay there; a level, an age and a parent's signature are asked before a place is held;
+//   - the gear is on the one payment and goes back with it; the weeks after are never a payment;
+//   - a parent pays for their child's.
 import {
   type ActingUser,
   type CustomerPrincipal,
   type InvocationContext,
+  MAIN_LOCATION_ID,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
+  runRepeatsDue,
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -22,9 +28,17 @@ import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { executionContext } from "./execution-context.ts";
-import { createAdmin, createMonthlyPlan, db, newCustomer, run, unique } from "./helpers.ts";
+import {
+  createAdmin,
+  createMonthlyPlan,
+  db,
+  newCustomer,
+  refusal,
+  run,
+  unique,
+} from "./helpers.ts";
 import { waitDelivered } from "./jobs.ts";
-import { gymHost as shippedHost } from "./pack-files.ts";
+import { levelsHost as shippedHost } from "./pack-files.ts";
 
 const integrations = integrationRuntime(env);
 const runner = new Runner(executionContext(), env as unknown as Env);
@@ -92,6 +106,7 @@ async function newRoom(values: Record<string, unknown> = {}) {
         // Not at the desk: a card in the app is the only way for somebody with no plan.
         payThere: false,
         lengths: [{ minutes: 60, price: 20, otherPrice: 45 }],
+        location: MAIN_LOCATION_ID,
         ...values,
       },
       staff(),
@@ -148,7 +163,7 @@ beforeAll(async () => {
   admin = await createAdmin();
   await setPreset("balanced");
   await refreshSchemaRegistry(db.query);
-  for (const id of ["bookings", "memberships"]) {
+  for (const id of ["bookings", "memberships", "levels"]) {
     await run("extension.install", { id, shipped: true }, staff());
   }
   await refreshSchemaRegistry(db.query);
@@ -169,6 +184,82 @@ beforeAll(async () => {
     staff(),
   );
 }, 120_000);
+
+/** Their membership of a plan, as the pack gives one. */
+const membership = (who: CustomerPrincipal, plan: string, more: object = {}) =>
+  run(
+    "record.create",
+    {
+      object: "memberships.membership",
+      values: {
+        title: "Unlimited",
+        person: who.personId,
+        plan,
+        per: "week",
+        from: at(-1, 0),
+        ...more,
+      },
+    },
+    staff({
+      actor: "extension",
+      extension: {
+        id: "memberships",
+        tool: {
+          name: "give",
+          humanOnly: true,
+          permission: "memberships:plans",
+          calledBy: { account: admin.id, actor: "human" },
+        },
+        permissions: { operations: [], objects: { "memberships.membership": ["read", "write"] } },
+      } as never,
+    }),
+  );
+
+/** A one to one with one coach, on shift for 40 days. */
+async function service(values: Record<string, unknown> = {}) {
+  const user = await createAdmin();
+  const coach = await create("bookings.staffmember", {
+    name: unique("Tess Walker "),
+    user: user.id,
+  });
+  await rawSql.run(
+    "INSERT INTO core_staff_hours (id, account_id, kind, starts_at, ends_at, zone, set_by, set_at) VALUES (?, ?, 'extra', ?, ?, 'UTC', ?, ?)",
+    unique("hrs_"),
+    user.id,
+    at(0, 0),
+    at(40, 0),
+    admin.id,
+    new Date().toISOString(),
+  );
+  const saved = await call<{ serviceId: string }>(
+    "oneToOneSave",
+    {
+      title: unique("Personal training "),
+      lengths: [{ minutes: 30, price: 45 }],
+      staff: [{ staffMemberId: coach }],
+      payThere: false,
+      online: true,
+      ...values,
+    },
+    staff(),
+  );
+  return { serviceId: saved.serviceId, coach };
+}
+
+/** A yoga class at $24 with one place. */
+async function klass(values: Record<string, unknown> = {}) {
+  const type = await create("bookings.classtype", { name: unique("Yoga "), dropInPrice: 24 });
+  return create("bookings.class", {
+    classType: type,
+    startsAt: at(2, 9),
+    endsAt: at(2, 10),
+    timezone: "UTC",
+    places: 1,
+    ...values,
+  });
+}
+const pay = (who: CustomerPrincipal, classId: string, more: object = {}) =>
+  call("book", { classId, payNow: true, ...more }, as(who));
 
 describe("a room", () => {
   it("is held while it is paid for, booked once by the payment, and theirs to see", async () => {
@@ -270,26 +361,7 @@ describe("a room", () => {
       { roomId: court, plans: [{ id: plan, uses: 2 }] },
       staff(),
     );
-    await run(
-      "record.create",
-      {
-        object: "memberships.membership",
-        values: { title: "Unlimited", person: priya.personId, plan, per: "week", from: at(-1, 0) },
-      },
-      staff({
-        actor: "extension",
-        extension: {
-          id: "memberships",
-          tool: {
-            name: "give",
-            humanOnly: true,
-            permission: "memberships:plans",
-            calledBy: { account: admin.id, actor: "human" },
-          },
-          permissions: { operations: [], objects: { "memberships.membership": ["read", "write"] } },
-        } as never,
-      }),
-    );
+    await membership(priya, plan);
     const check = await call<{ holders: { id: string; left: number }[]; extras: number }>(
       "roomCheck",
       { roomId: court, startsAt: at(8, 9), people: 3 },
@@ -415,36 +487,6 @@ describe("the desk and a room paid for by card", () => {
 });
 
 describe("a one to one", () => {
-  async function service(values: Record<string, unknown> = {}) {
-    const user = await createAdmin();
-    const coach = await create("bookings.staffmember", {
-      name: unique("Tess Walker "),
-      user: user.id,
-    });
-    await rawSql.run(
-      "INSERT INTO core_staff_hours (id, account_id, kind, starts_at, ends_at, zone, set_by, set_at) VALUES (?, ?, 'extra', ?, ?, 'UTC', ?, ?)",
-      unique("hrs_"),
-      user.id,
-      at(0, 0),
-      at(40, 0),
-      admin.id,
-      new Date().toISOString(),
-    );
-    const saved = await call<{ serviceId: string }>(
-      "oneToOneSave",
-      {
-        title: unique("Personal training "),
-        lengths: [{ minutes: 30, price: 45 }],
-        staff: [{ staffMemberId: coach }],
-        payThere: false,
-        online: true,
-        ...values,
-      },
-      staff(),
-    );
-    return { serviceId: saved.serviceId, coach };
-  }
-
   it("is held, paid for and booked with their coach, spending no session", async () => {
     const priya = await member("pt");
     const { serviceId, coach } = await service();
@@ -490,20 +532,6 @@ describe("a one to one", () => {
 });
 
 describe("a class", () => {
-  async function klass(values: Record<string, unknown> = {}) {
-    const type = await create("bookings.classtype", { name: unique("Yoga "), dropInPrice: 24 });
-    return create("bookings.class", {
-      classType: type,
-      startsAt: at(2, 9),
-      endsAt: at(2, 10),
-      timezone: "UTC",
-      places: 1,
-      ...values,
-    });
-  }
-  const pay = (who: CustomerPrincipal, classId: string, more: object = {}) =>
-    call("book", { classId, payNow: true, ...more }, as(who));
-
   it("two people after the last place: one is booked, the other is told and never charged", async () => {
     const priya = await member("first");
     const leo = await member("second");
@@ -530,5 +558,291 @@ describe("a class", () => {
     expect(await pay(await member("remote"), id, { online: true })).toMatchObject({
       result: "refused",
     });
+  });
+});
+
+describe("with the gym's other rules", { timeout: 60_000 }, () => {
+  const nothingHeld = async (who: CustomerPrincipal) =>
+    expect(await rawSql.all("SELECT id FROM core_order WHERE person_id = ?", who.personId)).toEqual(
+      [],
+    );
+  const child = async (parent: CustomerPrincipal, years = 9) => {
+    const { id } = await run<{ id: string }>(
+      "person.create",
+      { givenName: unique("Leo") },
+      staff(),
+    );
+    const born = new Date();
+    born.setUTCFullYear(born.getUTCFullYear() - years);
+    born.setUTCDate(born.getUTCDate() - 30);
+    const birthDate = born.toISOString().slice(0, 10);
+    await run("person.birthDate.set", { personId: id, birthDate }, staff());
+    await run("person.link.add", { guardianId: parent.personId, dependantId: id }, staff());
+    return id;
+  };
+  const gear = async (kind: string, id: string, more: object = {}) => {
+    const { gearId } = await run<{ gearId: string }>(
+      "x.bookings.gearSave",
+      { name: unique("Towel "), must: true, borrow: true, borrowPrice: 3.5, ...more },
+      staff(),
+    );
+    await run(
+      "x.bookings.bringSave",
+      { kind, id, gearIds: [gearId], know: { lines: [] } },
+      staff(),
+    );
+    return gearId;
+  };
+  const typeOf = async (classId: string) =>
+    (await get("bookings.class", classId)).classType as string;
+
+  describe("at another location", () => {
+    let harbour: string;
+    beforeAll(async () => {
+      const { items } = await run<{ items: { object: string; id: string }[] }>(
+        "location.plans",
+        {},
+        staff(),
+      );
+      const plans = items.map(({ object, id }) => ({ object, id, works: true }));
+      harbour = (
+        await run<{ id: string }>(
+          "location.create",
+          { name: unique("Harbour Road "), plans },
+          staff(),
+        )
+      ).id;
+    });
+    const there = (object: string, id: string, field: string, value: number) =>
+      run("location.values.set", { of: { object, id }, field, location: harbour, value }, staff());
+
+    it("a class and a one to one cost what they cost there, shown and charged", async () => {
+      const priya = await member("away");
+      const id = await klass({ location: harbour });
+      await there("bookings.classtype", await typeOf(id), "dropInPrice", 18);
+      const offer = await run<{ price: number }>(
+        "order.inApp",
+        { of: { object: BOOKING, values: { class: id } } },
+        as(priya),
+      );
+      expect(offer.price).toBe(1_800);
+      expect(await pay(priya, id)).toMatchObject({ result: "pending", total: 1_800 });
+
+      const { serviceId } = await service();
+      await there("bookings.service", serviceId, "price", 40);
+      const ask = { serviceId, startsAt: at(12, 9), location: harbour };
+      expect(await call("oneToOneCheck", ask, as(priya))).toMatchObject({ now: { amount: 40 } });
+      const book = { ...ask, payNow: true };
+      expect(await call("bookOneToOne", { ...book, amount: 45 }, as(priya))).toMatchObject({
+        result: "refused",
+        reason: "price_changed",
+      });
+      const held = await call("bookOneToOne", { ...book, amount: 40 }, as(priya));
+      expect(held).toMatchObject({ result: "pending", total: 4_000 });
+      expect(await get(APPOINTMENT, held.appointmentId as string)).toMatchObject({
+        location: harbour,
+      });
+    });
+
+    it("a plan that works at home only is not a room's there: they pay the full price", async () => {
+      const priya = await member("homebody");
+      const [court, away] = [await newRoom(), await newRoom({ location: harbour })];
+      const plan = await createMonthlyPlan(staff(), {
+        title: unique("Home "),
+        price: 60,
+        status: "on_sale",
+        worksAt: "home",
+      });
+      for (const roomId of [court, away]) {
+        await run(
+          "x.memberships.roomPlansSave",
+          { roomId, plans: [{ id: plan, uses: 5 }] },
+          staff(),
+        );
+      }
+      await membership(priya, plan, { worksAt: "home" });
+      const holders = async (roomId: string) =>
+        (
+          await call<{ holders: unknown[] }>(
+            "roomCheck",
+            { roomId, startsAt: at(12, 9) },
+            as(priya),
+          )
+        ).holders;
+      expect(await holders(court)).toHaveLength(1);
+      expect(await holders(away)).toHaveLength(0);
+      expect(await holdRoom(priya, away, at(12, 9))).toMatchObject({ result: "pending" });
+    });
+  });
+
+  it("a level needed first is said before anything is held or paid for", async () => {
+    const priya = await member("beginner");
+    const set = await create("levels.set", { name: "Belts", kind: "levels", style: "belt" });
+    const green = await create("levels.level", { name: "Green belt", set, order: 1 });
+    const needs = { items: [{ of: "levels.level", id: green }] };
+    const id = await klass();
+    await run(
+      "record.update",
+      { object: "bookings.classtype", id: await typeOf(id), values: { needs } },
+      staff(),
+    );
+    await gear("classType", await typeOf(id));
+    const court = await newRoom({ needs });
+    const { serviceId } = await service({ needs });
+    const said = { result: "refused", reason: "needs" };
+    // What they need first comes before what they bring.
+    expect(await pay(priya, id)).toMatchObject(said);
+    expect(await holdRoom(priya, court, at(13, 9))).toMatchObject(said);
+    expect(
+      await call("bookOneToOne", { serviceId, startsAt: at(13, 9), payNow: true }, as(priya)),
+    ).toMatchObject(said);
+    await nothingHeld(priya);
+    await run("x.levels.move", { personId: priya.personId, levelId: green }, staff());
+    expect(await holdRoom(priya, court, at(13, 9))).toMatchObject({ result: "pending" });
+  });
+
+  it("a parent pays for their child, once the child is old enough and they have signed", async () => {
+    const parent = await member("parent");
+    const leo = await child(parent);
+    const theirs = { personId: leo };
+    const sauna = await newRoom({ agesFrom: 16 });
+    expect(await holdRoom(parent, sauna, at(14, 9), theirs)).toMatchObject({ reason: "ages" });
+    const court = await newRoom();
+    await run("ages.updateSettings", { parentSigns: true }, staff());
+    try {
+      const before = await refusal(holdRoom(parent, court, at(14, 9), theirs));
+      expect(before).toMatchObject({
+        details: { details: { rule: "guardian_signs", personId: leo, self: false } },
+      });
+      await nothingHeld(parent);
+      await run(
+        "me.family.sign",
+        { personId: leo, typedName: "Fixture Parent", relationship: "Mother" },
+        as(parent),
+      );
+      const held = await holdRoom(parent, court, at(14, 9), theirs);
+      expect(held).toMatchObject({ result: "pending", total: 4_500 });
+      // The parent's own card and page, and nobody else's.
+      expect(
+        await refusal(
+          run("order.payInApp", { id: held.orderId }, as(await member("somebody-else"))),
+        ),
+      ).toMatchObject({ code: "not_found" });
+      await onThePage(parent, held.orderId as string, "pay");
+      const id = held.roomBookingId as string;
+      await until(ROOM_BOOKING, id, "booked");
+      expect(await get(ROOM_BOOKING, id)).toMatchObject({
+        person: leo,
+        madeBy: parent.personId,
+        amount: 45,
+      });
+    } finally {
+      await run("ages.updateSettings", { parentSigns: false }, staff());
+    }
+    // Somebody else's child is answered as nobody at all.
+    const stranger = await member("stranger");
+    const none = await holdRoom(stranger, court, at(14, 12), theirs).catch((e) => e);
+    expect(none.result).not.toBe("pending");
+  });
+
+  it("the gear is on the one payment, stays with a move, and goes back with it", async () => {
+    const priya = await member("towel");
+    const court = await newRoom();
+    const towel = await gear("room", court);
+    expect(await holdRoom(priya, court, at(9, 9))).toMatchObject({
+      result: "refused",
+      reason: "gear",
+    });
+    await nothingHeld(priya);
+    const held = await holdRoom(priya, court, at(9, 9), {
+      amount: 45,
+      gear: [{ item: towel, way: "borrow" }],
+    });
+    expect(held).toMatchObject({ result: "pending", total: 4_850 });
+    const orderId = held.orderId as string;
+    expect(await onThePage(priya, orderId, "pay")).toBe(4_850);
+    const id = held.roomBookingId as string;
+    await until(ROOM_BOOKING, id, "booked");
+    expect(await get(ROOM_BOOKING, id)).toMatchObject({ gearDue: 3.5, gearPaid: "with_booking" });
+    const moved = await call("moveRoom", { roomBookingId: id, startsAt: at(10, 9) }, as(priya));
+    expect(moved.result).toBe("booked");
+    const now = moved.roomBookingId as string;
+    expect(await get(ROOM_BOOKING, now)).toMatchObject({ gearDue: 3.5, gearPaid: "with_booking" });
+    expect(await mine(priya, now)).toMatchObject({ paid: 48.5, owes: null });
+    expect((await call("cancelRoom", { roomBookingId: now }, as(priya))).result).toBe("cancelled");
+    expect(await owedBack(orderId)).toHaveLength(1);
+    const { total } = await run<{ total: number }>("order.get", { id: orderId }, staff());
+    expect(total).toBe(4_850);
+  });
+
+  it("a one to one its customer paid for by card moves with its payment and its gear", async () => {
+    const priya = await member("moves-pt");
+    const { serviceId } = await service();
+    const towel = await gear("service", serviceId);
+    const held = await call(
+      "bookOneToOne",
+      {
+        serviceId,
+        startsAt: at(17, 9),
+        payNow: true,
+        gear: [{ item: towel, way: "borrow" }],
+      },
+      as(priya),
+    );
+    expect(held).toMatchObject({ result: "pending", total: 4_850 });
+    await onThePage(priya, held.orderId as string, "pay");
+    await until(APPOINTMENT, held.appointmentId as string, "booked");
+    const moved = await call(
+      "moveOneToOne",
+      { appointmentId: held.appointmentId, startsAt: at(18, 9) },
+      as(priya),
+    );
+    expect(moved).toMatchObject({ result: "booked" });
+    expect(await get(APPOINTMENT, moved.appointmentId as string)).toMatchObject({
+      paidOrder: held.orderId,
+      amount: 48.5,
+      gearPaid: "with_booking",
+    });
+    expect(await owedBack(held.orderId as string)).toEqual([]);
+  });
+
+  it("every week from a class paid for by card: the weeks after never ask for a payment", async () => {
+    const priya = await member("weekly");
+    const id = await klass({ places: 10 });
+    const type = await typeOf(id);
+    const towel = await gear("classType", type);
+    const next = await create("bookings.class", {
+      classType: type,
+      startsAt: at(9, 9),
+      endsAt: at(9, 10),
+      timezone: "UTC",
+      places: 10,
+    });
+    const picks = { gear: [{ item: towel, way: "borrow" }] };
+    const held = await pay(priya, id, picks);
+    expect(held).toMatchObject({ result: "pending", total: 2_750 });
+    await onThePage(priya, held.orderId as string, "pay");
+    await until(BOOKING, held.bookingId as string, "booked");
+    const orders = () =>
+      rawSql.all<{ id: string }>("SELECT id FROM core_order WHERE person_id = ?", priya.personId);
+    expect(await orders()).toHaveLength(1);
+    const set = await run<{ result: string; dates: { classId: string; result: string }[] }>(
+      "x.bookings.repeatSet",
+      { classId: id, ...picks },
+      as(priya),
+    );
+    expect(set.result).toBe("set");
+    // The one they paid for is left as it is, and nothing they hold pays for the next.
+    expect(set.dates).not.toContainEqual(
+      expect.objectContaining({ classId: next, result: "booked" }),
+    );
+    await runRepeatsDue(db, { clock: () => new Date(), max: 200 });
+    expect(await orders()).toHaveLength(1);
+    const { items } = await run<{ items: { values: Record<string, unknown> }[] }>(
+      "record.list",
+      { object: BOOKING, filter: { field: "person", op: "eq", value: priya.personId } },
+      staff(),
+    );
+    expect(items.map((b) => [b.values.class, b.values.state])).toEqual([[id, "booked"]]);
   });
 });

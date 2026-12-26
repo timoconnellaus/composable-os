@@ -782,7 +782,52 @@ const lowerWeek2: Session = {
   ),
 };
 
+/** A workout of the member's own, with no program (stage 143): its coach reads it. */
+const ownWorkout: Session = {
+  blocks: [
+    {
+      label: "Block A",
+      items: [
+        {
+          kind: "all",
+          label: "A1",
+          exercises: [{ exercise: "ex_squat", sets: times(3, reps(5, 65)) }],
+        },
+      ],
+    },
+    {
+      label: "Block B",
+      items: [
+        {
+          kind: "all",
+          label: "B1",
+          exercises: [{ exercise: "ex_plank", sets: times(3, hold(45)) }],
+        },
+      ],
+    },
+  ],
+};
+
 const PAST: Past[] = [
+  {
+    session: {
+      ...session({
+        id: "ses_own_lower",
+        name: "Lower body",
+        date: dayAfter(-2),
+        week: null,
+        day: null,
+        state: "done",
+        focus: null,
+        plan: planOf(ownWorkout),
+      }),
+      programTitle: null,
+      own: true,
+      ownKey: "own-lower-body",
+    },
+    plan: ownWorkout,
+    logged: pastLogs(ownWorkout),
+  },
   {
     session: session({
       id: "ses_cond_w2",
@@ -873,7 +918,7 @@ const sessionRecord = (s: SessionOut): RecordOut => ({
   object: "programs.session",
   id: s.id,
   title: s.name,
-  values: { ...s, person: MEMBER.id },
+  values: { ...s, person: MEMBER.id, ...(s.own ? { source: "own" } : {}) },
 });
 
 const logRecord = (sessionId: string, date: string | null, l: LoggedOut): RecordOut => ({

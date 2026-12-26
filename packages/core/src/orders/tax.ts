@@ -17,6 +17,7 @@ import { getObject } from "../fields/index.ts";
 import { orderLineObject } from "../fields/order.ts";
 import type { ObjectDefinition, TaxDefinition } from "../fields/types.ts";
 import { viewColumnOf } from "../records/columns.ts";
+import { FEE_LINE } from "../subscriptions/fees.ts";
 import { type AnyRow, orgReader, visibleSource } from "../visibility/index.ts";
 import { viewRow } from "./sellable.ts";
 import { loadOrderTax, loadOrderTaxCodes } from "./settings.ts";
@@ -181,6 +182,24 @@ export async function checkoutTax(
     const object = getObject(row.object_type);
     return { row, object, code: taxCodeOf(object, overrides) };
   });
+  // A fee is taxed as what it is a fee of (stage 160): the plan it was charged with, or, for an
+  // amount owed by itself, the plan of the person who owes it.
+  const plan = lines.find((line) => line.object?.sellable?.recurring && line.code)?.code ?? null;
+  const owed = lines.some((line) => line.row.object_type === FEE_LINE)
+    ? await db
+        .selectFrom("core_pending_charge")
+        .select(["id", "tax_code"])
+        .where(
+          "id",
+          "in",
+          lines.map((line) => line.row.record_id),
+        )
+        .execute()
+    : [];
+  for (const line of lines) {
+    if (line.row.object_type !== FEE_LINE) continue;
+    line.code = owed.find((charge) => charge.id === line.row.record_id)?.tax_code ?? plan;
+  }
   const coded = lines.filter((line) => line.code !== null);
   if (coded.length === 0) return null;
   if (coded.length !== lines.length) {
@@ -203,13 +222,16 @@ export async function checkoutTax(
   for (const [index, line] of priced.entries()) {
     const share = shares[index] ?? 0;
     if (share <= 0) continue;
-    const object = line.object as ObjectDefinition;
-    const declared = object.sellable?.tax as TaxDefinition;
-    const goes = posted && !declared.place && (object.sellable?.goods || object.sellable?.delivery);
+    const { object } = line;
+    const declared = object?.sellable?.tax;
+    const goes =
+      posted && !declared?.place && (object?.sellable?.goods || object?.sellable?.delivery);
     if (goes) atAddress.add(line.row.id);
     const place = goes
       ? posted
-      : await placeOf(db, object, line.row.record_id, declared, line.row.position);
+      : object && declared
+        ? await placeOf(db, object, line.row.record_id, declared, line.row.position)
+        : undefined;
     const item =
       line.row.quantity > 1 ? `${line.row.quantity} x ${line.row.title}` : line.row.title;
     out.push({

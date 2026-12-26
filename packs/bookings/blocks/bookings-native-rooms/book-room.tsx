@@ -6,7 +6,7 @@
 // at the business where it allows that.
 //
 // What must be agreed to first (stage 44) is asked for on the way, from "Book".
-import type { PayInApp } from "@composable-os/client";
+import { type PayInApp, type SigningHooks, signingHooksOf } from "@composable-os/client";
 import type {
   BookableRoom,
   BookingsHooks,
@@ -17,6 +17,7 @@ import {
   cardWayWords,
   dayStrip,
   extrasLine,
+  oneToOneNeeds,
   peopleLabel,
   pricesDiffer,
   readCardWay,
@@ -39,6 +40,7 @@ import {
 } from "../bookings-native-one-to-ones/book-one-to-one.tsx";
 import { Choices, DayStrip } from "../bookings-native-one-to-ones/choices.tsx";
 import { Page } from "../bookings-native-one-to-ones/page.tsx";
+import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
 import { AgreementStep } from "../native-agree/agreement-step.tsx";
 import { Button } from "../native-base/button.tsx";
 import { GroupHeading } from "../native-base/group-heading.tsx";
@@ -50,13 +52,21 @@ import { Stepper } from "../native-base/stepper.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import { BirthDateStep } from "../native-birth-date/birth-date-step.tsx";
+import { SignStep } from "../native-family/sign-step.tsx";
 import { PayStep, usePayOffer } from "../native-pay/pay-step.tsx";
 import { RoomTimes } from "./room-times.tsx";
 
 export type BookRoomHooks = Pick<
   BookingsHooks,
-  "useFamily" | "useRoomTimes" | "useRoomCheck" | "useBookRoom" | "useGiveBirthDate"
->;
+  | "useFamily"
+  | "useRoomTimes"
+  | "useRoomCheck"
+  | "useBookRoom"
+  | "useGiveBirthDate"
+  | "useWhatToBring"
+  | "useChangeGear"
+> &
+  Partial<SigningHooks>;
 
 export function BookRoom({
   bookings,
@@ -140,6 +150,25 @@ export function BookRoom({
       />
     );
   }
+  if (run.sign) {
+    const signing = signingHooksOf(bookings);
+    return signing ? (
+      <SignStep
+        asked={run.sign}
+        hooks={signing}
+        back={t("gym.room.checkAndBook")}
+        onBack={run.notNow}
+        onSigned={() => run.confirm()}
+      />
+    ) : (
+      <Page
+        back={t("gym.room.checkAndBook")}
+        onBack={run.notNow}
+        title={room.name}
+        problem={run.sign.message}
+      />
+    );
+  }
   if (run.step === "check" && run.chosen) return <CheckAndBook run={run} room={room} />;
   return <Pick run={run} room={room} mediaUrl={mediaUrl} back={back} onBack={onBack} />;
 }
@@ -160,6 +189,8 @@ function Pick({
 }) {
   const zone = run.times.data?.timeZone ?? null;
   const { chosen, told } = run;
+  /** What somebody needs first, and what to do without it (stage 157). */
+  const needs = oneToOneNeeds(room, Boolean(run.child));
   return (
     <Page
       back={back}
@@ -193,6 +224,7 @@ function Pick({
         />
       ) : null}
       {room.about ? <Text tone="muted">{room.about}</Text> : null}
+      {needs ? <Text>{needs}</Text> : null}
       {run.everyone.length > 1 ? (
         <Choices
           label={t("gym.oneToOne.whoFor")}
@@ -344,6 +376,8 @@ function CheckAndBook({ run, room }: { run: RoomBooking; room: BookableRoom }) {
   const extras = extrasLine(told.extras, run.people, told.currency);
   const byCard = readCardWay(pay);
   const cardPays = (holderId: string | null) => (holderId ? told.extras : (told.alone ?? 0));
+  // By card, what is borrowed or bought is paid for with it; any other way, at the desk.
+  const bringLine = run.bring.missing ?? (byCard ? run.bring.added : run.bring.line);
   /** What each way to pay says: a plan, a card with or without one, or at the business. */
   function wayWords(way: string): { title: string; detail: string } {
     if (!told) return { title: "", detail: "" };
@@ -381,9 +415,9 @@ function CheckAndBook({ run, room }: { run: RoomBooking; room: BookableRoom }) {
             label={
               byCard
                 ? t("gym.oneToOne.payAndBook", {
-                    price: shortPrice(cardPays(byCard.holderId), told.currency),
+                    price: shortPrice(cardPays(byCard.holderId) + run.bring.due, told.currency),
                   })
-                : t("gym.oneToOne.book")
+                : run.bring.withPrice(t("gym.oneToOne.book"))
             }
             busy={run.booking}
             onPress={() => void run.confirm()}
@@ -425,6 +459,8 @@ function CheckAndBook({ run, room }: { run: RoomBooking; room: BookableRoom }) {
             })}
           </List>
           <Text tone="muted">{roomTerms(told)}</Text>
+          <WhatToBring bring={run.bring} />
+          {bringLine ? <Text tone="muted">{bringLine}</Text> : null}
         </>
       ) : (
         <NoticeCard title={t("gym.room.notCovered")} line={t("gym.room.notCoveredLine")} />

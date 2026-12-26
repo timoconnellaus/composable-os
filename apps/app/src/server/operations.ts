@@ -43,6 +43,7 @@ import { blobStoreFor, integrationRuntimeFor } from "./integrations.ts";
 import { deleteGrantTokens, type McpEnv } from "./mcp/handler.ts";
 import { mediaStoreFor } from "./media.ts";
 import { personCodeKeysEntry } from "./person-codes.ts";
+import { photoLinksEntry } from "./photo-links.ts";
 import { type RunnerBinding, runner } from "./runner.ts";
 import { updaterRuntimeFor } from "./updater.ts";
 
@@ -417,6 +418,8 @@ export async function staffContext(
     ...(deskHostFor(env, appOrigin) ? { desk: deskHostFor(env, appOrigin) } : {}),
     // Check-in codes, cards and PINs (stage 51, ADR 0783).
     ...personCodeKeysEntry(env),
+    // The addresses of members' photos (stage 150, ADR 2102).
+    ...photoLinksEntry(env),
     // The address lookup (ADR 1690): Google with the host's key, or the fake locally.
     ...addressLookupEntry(env),
     ...aiContextFor(env, db),

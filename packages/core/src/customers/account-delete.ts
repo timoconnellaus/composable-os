@@ -5,7 +5,8 @@
 // - Each subscription they pay that still runs is set to end when its paid period does (decision
 //   1): the provider is asked, as `subscription.cancel` asks it, so nothing is refunded and
 //   nothing new is charged. One already set to end by then is not asked again; one under a
-//   cooling off ends with it (ADR 0647). One the host cannot end at its period's end (an end date
+//   cooling off ends with it (ADR 0647), once the provider has taken that ask: until then the
+//   account can't be deleted. One the host cannot end at its period's end (an end date
 //   set at the provider after the period, waiting for a first payment, unpaid or paused) is left
 //   for staff, and the preview and the admins say it may still charge. A subscription someone
 //   else pays is not theirs to end (ADR 0487).
@@ -22,13 +23,14 @@
 
 import { flag } from "@composable-os/db";
 import { sha256Hex } from "../content/cache.ts";
+import { ConflictError } from "../errors.ts";
 import type { HandlerContext } from "../operation.ts";
 import { changeOrder, loadOrderRow } from "../orders/orders.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
 import { callerMover } from "../records/lifecycle.ts";
 import { dependantsLeftAlone } from "../records/person-links.ts";
 import { creditState } from "../stored-value/history.ts";
-import { coolOffOpen } from "../subscriptions/cooling-off.ts";
+import { coolOffOpen, endedAtProvider } from "../subscriptions/cooling-off.ts";
 import { loadSubscriptionRow } from "../subscriptions/events.ts";
 import { cancelAtPeriodEnd, RUNNING } from "../subscriptions/subscriptions.ts";
 import { countOwnOpenRecords } from "../visibility/own-records.ts";
@@ -53,8 +55,8 @@ export interface EndingSubscription {
   endsAt: string | null;
   /**
    * `period_end`: the provider is asked to end it then. `already`: it is already set to end by
-   * then; nothing more is asked. `cooling_off`: a cooling off under way ends it, with its refund
-   * (ADR 0647); nothing more is asked.
+   * then; nothing more is asked. `cooling_off`: a cooling off the provider has taken ends it, with
+   * its refund (ADR 0647); nothing more is asked.
    */
   ending: "period_end" | "already" | "cooling_off";
 }
@@ -108,7 +110,12 @@ export interface DeletePreview {
   expect: string;
 }
 
-/** What deleting `personId`'s account would do now. Reads only. */
+/**
+ * What deleting `personId`'s account would do now. Reads only. Refused while a cooling off is open
+ * that the provider has not taken (refused, waiting for approval or no clear answer), as it may
+ * lapse and the subscription go on charging. Said here, so nobody confirms a preview that can't be
+ * done, and before anything is asked of the provider.
+ */
 export async function deletePreview(ctx: HandlerContext, personId: string): Promise<DeletePreview> {
   const db = ctx.db;
   // Subscriptions they pay that have not ended (ADR 0487: billing follows the payer).
@@ -155,27 +162,43 @@ export async function deletePreview(ctx: HandlerContext, personId: string): Prom
   const acted = endable.slice(0, ACCOUNT_DELETE_MOST);
   for (const row of endable.slice(ACCOUNT_DELETE_MOST)) toStaff(row, "more");
   // A cooling off under way ends its subscription itself (ADR 0647): one read for all of them,
-  // then the cooling off's own rule for the few asked.
-  const asked = acted.length
+  // then the cooling off's own rule for the few asked. Those left for staff too: one not confirmed
+  // may charge again whatever its state.
+  const asked = paid.length
     ? await db
         .selectFrom("core_subscription_cool_off")
-        .select("subscription_id")
+        .select(["subscription_id", "call_outcome"])
         .where(
           "subscription_id",
           "in",
-          acted.map((row) => row.id),
+          paid.map((row) => row.id),
         )
         .where("state", "=", "asked")
         .execute()
     : [];
   const coolingOff = new Set<string>();
-  for (const { subscription_id } of asked) {
-    if (await coolOffOpen(db, subscription_id, ctx.now)) coolingOff.add(subscription_id);
+  // Of those endable: it ends by the end of the time paid for.
+  const alreadyEnds = (row: (typeof paid)[number]) =>
+    flag(row.cancel_at_period_end) || row.cancel_at !== null;
+  for (const { subscription_id: id, call_outcome } of asked) {
+    if (!(await coolOffOpen(db, id, ctx.now))) continue;
+    if (
+      call_outcome === "sent" ||
+      (await endedAtProvider(ctx, await loadSubscriptionRow(db, id))) === true
+    ) {
+      coolingOff.add(id);
+    } else if (!endable.some((row) => row.id === id && alreadyEnds(row))) {
+      throw new ConflictError(
+        "Your account can't be deleted yet: cooling off on a subscription you pay for is not " +
+          "confirmed, so it may still charge you",
+        { subscription: id, rule: "cooling_off_unconfirmed" },
+      );
+    }
   }
   const subscriptions: EndingSubscription[] = acted.map((row) => {
     const ending: EndingSubscription["ending"] = coolingOff.has(row.id)
       ? "cooling_off"
-      : flag(row.cancel_at_period_end) || row.cancel_at !== null
+      : alreadyEnds(row)
         ? "already"
         : "period_end";
     return {
@@ -263,9 +286,10 @@ export async function deletePreview(ctx: HandlerContext, personId: string): Prom
  * Does what `preview` said, for the calling customer. Each unpaid order's cancel is queued into
  * the calling batch first, so an order the engine refuses stops the deletion before the provider
  * is asked anything. Then the provider is asked to end each subscription at its period's end
- * (before the batch, as `subscription.cancel` does). A refusal there throws and the batch is not
- * run; a subscription asked before it stays set to end (the member can resume it), and asking
- * again (a retry, or two confirms at once) asks the provider for the same end.
+ * (before the batch, as `subscription.cancel` does). Anything but a clear yes throws and the batch
+ * is not run, so nobody is signed out of a subscription that may go on charging them; a
+ * subscription asked before it stays set to end (the member can resume it), and asking again (a
+ * retry, or two confirms at once) asks the provider for the same end.
  */
 export async function applyDeletePreview(
   ctx: HandlerContext,
@@ -277,7 +301,14 @@ export async function applyDeletePreview(
   }
   for (const subscription of preview.subscriptions) {
     if (subscription.ending !== "period_end") continue;
-    await cancelAtPeriodEnd(ctx, await loadSubscriptionRow(ctx.db, subscription.id), DELETE_REASON);
+    const row = await loadSubscriptionRow(ctx.db, subscription.id);
+    const asked = await cancelAtPeriodEnd(ctx, row, DELETE_REASON);
+    if (asked !== "sent") {
+      throw new ConflictError(
+        "Your account was not deleted: a subscription you pay for is not confirmed as ending yet",
+        { subscription: row.id, rule: "subscription_end_unconfirmed" },
+      );
+    }
   }
 }
 

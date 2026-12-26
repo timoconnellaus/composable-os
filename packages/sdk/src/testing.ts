@@ -43,7 +43,13 @@ import { automationOf, mergeParts } from "./parts.ts";
 import { checkGrant } from "./permissions.ts";
 import { documentMaxBytesOf, documentSchemaOf } from "./rich-text.ts";
 import type { RoutineSendInput, RoutineSendResult } from "./routine-mail.ts";
-import { buildContext, type RawHostModules, runExtension } from "./runtime.ts";
+import {
+  buildContext,
+  type RawHostModules,
+  type RunResponse,
+  runExtension,
+  type Together,
+} from "./runtime.ts";
 import { guardedStateTools } from "./states.ts";
 
 type Values = Record<string, unknown> & { id: string };
@@ -54,6 +60,12 @@ export interface TestHostOptions {
   records?: Record<string, Values[]>;
   /** Fakes for operations the harness does not implement, by name. */
   operations?: Record<string, OperationFake>;
+  /**
+   * False runs the pack as the sandbox does, where `ctx.together` is refused (ADR 2601). By default
+   * it works, as for a pack in the host's process: a unit undone puts the records and
+   * notifications back, and nothing a fake of `operations` keeps itself.
+   */
+  together?: boolean;
   /** Fakes for the AI module. Default: deterministic stand-ins. */
   ai?: Partial<AiModule>;
   /** Passed to validateManifest. */
@@ -224,9 +236,12 @@ export interface TestHost {
    * file field's value names. `by` is the uploader (default `usr_admin`). Written into a file field
    * by a tool that person called, the host attaches it to the record; anyone else's, one attached
    * already, or an unknown id is refused, as the host refuses them. Returns its id.
+   * With `members`, a member's file instead (`POST /api/v1/photos`, ADR 2100), for a field that
+   * declares the same `members`; `by: "customer"` is the customer a tool runs for.
    */
   upload(options?: {
     by?: string;
+    members?: "shared" | "private";
     type?: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
   }): string;
   /** Every record file uploaded here, by id: whose, and the record and field it is attached to. */
@@ -238,6 +253,8 @@ export interface TestRecordFile {
   id: string;
   uploadedBy: string;
   type: string;
+  /** What a member's file is for; none on a record file. */
+  members?: "shared" | "private";
   attached: { object: string; id: string; field: string } | null;
 }
 
@@ -508,7 +525,9 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
         );
       }
       const file = typeof value === "string" ? files.get(value) : undefined;
-      if (!file || file.attached || file.uploadedBy !== runningUser) {
+      const local = object.slice(manifest.id.length + 1);
+      const members = manifest.objects[local]?.fields[name]?.members;
+      if (!file || file.attached || file.uploadedBy !== runningUser || file.members !== members) {
         throw new ExtensionToolError(
           "invalid_input",
           `${object}.${name}: no file of yours waiting to be attached: upload it again`,
@@ -928,6 +947,30 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
       },
     };
   }
+  if (raw.ops && options.together !== false) {
+    // One unit, as the host in whose process a proved pack runs (ADR 2601): a write that failed,
+    // or code that threw, puts back every record and drops what else its calls made.
+    const one = raw.ops.call;
+    const together: Together = async (work) => {
+      const before = structuredClone(records);
+      const sent = notifications.length;
+      const keys = new Set(delivered);
+      let failed: { code: string; message: string; details?: unknown } | undefined;
+      const finished = await work(async (operation, input) => {
+        const reply = (await one(operation, input)) as RunResponse;
+        if (!reply.ok && riskOf(String(operation)) !== "read") failed ??= reply.error;
+        return reply;
+      });
+      if (finished && !failed) return { ok: true, value: null };
+      records.clear();
+      for (const [object, rows] of before) records.set(object, rows);
+      notifications.length = sent;
+      delivered.clear();
+      for (const key of keys) delivered.add(key);
+      return { ok: false, error: failed ?? { code: "forbidden", message: "Nothing was saved" } };
+    };
+    raw.ops.together = together as (...args: unknown[]) => Promise<unknown>;
+  }
   if (has("storage")) {
     raw.storage = {
       get: async (key) => storage.get(String(key)) ?? null,
@@ -1246,11 +1289,12 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
     files,
     upload(options = {}) {
       sequence += 1;
-      const id = `fil_test${sequence}`;
+      const id = `${options.members ? "mfl" : "fil"}_test${sequence}`;
       files.set(id, {
         id,
         uploadedBy: options.by ?? "usr_admin",
         type: options.type ?? "image/jpeg",
+        ...(options.members ? { members: options.members } : {}),
         attached: null,
       });
       return id;
@@ -1294,8 +1338,14 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
         runningTool = tool;
         // A tool's record writes are its caller's account's (the host's `user`): whose upload a
         // file field may attach.
-        runningUser = caller.kind === "staff" ? caller.userId : null;
-        runningActor = caller.kind === "staff" ? (caller.actor ?? "human") : null;
+        runningUser =
+          caller.kind === "staff" ? caller.userId : caller.kind === "customer" ? "customer" : null;
+        runningActor =
+          caller.kind === "staff"
+            ? (caller.actor ?? "human")
+            : caller.kind === "customer"
+              ? "human"
+              : null;
         const response = await runExtension(
           extension,
           { kind: "tool", tool, input, caller },

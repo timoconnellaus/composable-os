@@ -126,6 +126,12 @@ export interface HostSettings {
    * connections process (as before stage 73).
    */
   connections: { socket: string | null; key: string | null };
+  /**
+   * The files of the thread that makes members' pictures again (stage 150, ADR 2101): the entry's
+   * word, which knows the build from a checkout, not the environment's. Without them no photo is
+   * taken.
+   */
+  pictures?: { worker: string; wasm: string };
   /** The vars and secrets the code reads as `Env`. */
   vars: Record<string, string>;
 }

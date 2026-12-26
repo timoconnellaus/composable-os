@@ -21,9 +21,11 @@ import {
   formatDay,
   formatDayTime,
   formatMinor,
+  inSentence,
   monthName,
   type PaidEvery,
 } from "./display.ts";
+import { FAMILY_HOOKS_CALL, type FamilyOperations, familyHooks } from "./family.ts";
 import type { ClientHolding, PackClient, UseMutation, UseQuery } from "./hooks.ts";
 import { packHooks } from "./hooks.ts";
 import { joinName, splitName } from "./names.ts";
@@ -216,6 +218,7 @@ export interface AccountPortal {
 export const ATTENTION_KINDS = [
   "agree",
   "card_failing",
+  "to_pay",
   "confirm_payment",
   "balance_due",
   "finish_paying",
@@ -244,6 +247,22 @@ export interface AttentionItem {
   usesLeft: number | null;
   /** The personal link to answer a form by (form_to_fill): its id, never a token. */
   link: string | null;
+  /** The provider's page to pay a failed payment on, when it gave one (stage 160). */
+  payUrl?: string | null;
+  /** What is owed keeps them from booking until it is paid (stage 160). */
+  stopsBookings?: boolean;
+}
+
+/** One of someone's next payments, with every amount on it (`owing.get`, stage 160). */
+export interface NextPayment {
+  subscriptionId: string;
+  title: string;
+  at: string;
+  currency: string;
+  /** The plan's part, in the minor unit; 0 when it ends then. */
+  plan: number;
+  charges: { id: string; title: string; amount: number }[];
+  total: number;
 }
 
 /** What needs the customer's attention, soonest first, and how far ahead it looks. */
@@ -303,9 +322,14 @@ export interface DeleteDone {
 }
 
 /** The operations this entry calls, as the generated client types them. */
-export type AccountOperations = {
+export type AccountOperations = FamilyOperations & {
   "me.portal": { kind: "query"; input: Record<string, never>; output: AccountPortal };
   "me.attention": { kind: "query"; input: Record<string, never>; output: AccountAttention };
+  "owing.get": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { next: NextPayment[] };
+  };
   "me.email.change": {
     kind: "mutation";
     input: { email: string };
@@ -377,12 +401,12 @@ export type AccountOperations = {
   "subscription.cancel": {
     kind: "mutation";
     input: { id: string; reason?: string };
-    output: { id: string; requested: true };
+    output: { id: string; asked: "sent" | "pending" | "unknown"; requested: true };
   };
   "subscription.resume": {
     kind: "mutation";
     input: { id: string };
-    output: { id: string; requested: true };
+    output: { id: string; asked: "sent" | "pending" | "unknown"; requested: true };
   };
   // Paying the customer's own order on the provider's page: the web's Orders only (ADR 0714).
   "order.checkout": {
@@ -826,6 +850,51 @@ export function accountErrorWords(error: unknown): string {
   return "That did not go through. Please try again.";
 }
 
+// --- Cancelling a subscription, or keeping it going ------------------------------------------------
+
+const ASKED_WORDS = {
+  cancel: {
+    sent: "Asked to cancel. It ends when the period does; it shows here once the payment provider confirms.",
+    pending:
+      "Your cancellation is waiting for the business to approve it. Until then it renews as usual.",
+    unknown:
+      "We asked the payment provider to cancel it and did not hear back. If it does not show as ending here soon, try again.",
+    refused:
+      "The payment provider refused to cancel it. If it still shows as renewing here, try again or contact the business.",
+    denied: "This can't be cancelled here, so it still renews. Contact the business to cancel it.",
+  },
+  resume: {
+    sent: "Asked to keep it going. It shows here once the payment provider confirms.",
+    pending:
+      "Your request to keep it going is waiting for the business to approve it. Until then it still ends when the period does.",
+    unknown:
+      "We asked the payment provider to keep it going and did not hear back. If it still shows as ending here, try again.",
+    refused:
+      "The payment provider refused to keep it going, so it still ends when the period does. Try again, or contact the business.",
+    denied:
+      "This can't be kept going from here, so it still ends when the period does. Contact the business.",
+  },
+} as const;
+
+/** What came of `subscription.cancel` or `subscription.resume`, in words. */
+export function askedWords(act: "cancel" | "resume", answer: unknown): string {
+  const asked = (answer as { asked?: unknown } | null | undefined)?.asked;
+  // A host from before `asked` says only that it was asked.
+  return ASKED_WORDS[act][asked === "pending" || asked === "unknown" ? asked : "sent"];
+}
+
+/** Why it failed, in words: a refusal by the provider, or by the host's policy, says what happens to it now. */
+export function askErrorWords(act: "cancel" | "resume", error: unknown): string {
+  switch (refusalRule(error)) {
+    case "provider_refused":
+      return ASKED_WORDS[act].refused;
+    case "policy_denied":
+      return ASKED_WORDS[act].denied;
+    default:
+      return accountErrorWords(error);
+  }
+}
+
 // --- Your details ------------------------------------------------------------------------------------
 
 /** The details form, in memory until saved. The name shown everywhere is the two names joined. */
@@ -1202,6 +1271,25 @@ export function isPreviewChanged(error: unknown): boolean {
   );
 }
 
+/** Subscriptions are ended one by one, so those before the one that failed may be set to end. */
+const OTHERS_MAY_END = "If you pay for any others, they may now be set to end.";
+
+/** Why deleting, or its preview, failed: said when a subscription was not confirmed as ending. */
+export function deleteErrorWords(error: unknown): string {
+  switch (refusalRule(error)) {
+    case "provider_refused":
+      return `Your account was not deleted. The payment provider refused to end a subscription you pay for. ${OTHERS_MAY_END} Try again, or contact the business.`;
+    case "subscription_end_unconfirmed":
+      return `Your account was not deleted. We could not confirm that a subscription you pay for will end. ${OTHERS_MAY_END} Try again later, or contact the business.`;
+    case "cooling_off_unconfirmed":
+      return "Your account can't be deleted yet. Cooling off on a subscription you pay for is not confirmed, so that subscription may still charge you. Try again later, or contact the business.";
+    case "policy_denied":
+      return `Your account was not deleted. A subscription you pay for can't be ended here. ${OTHERS_MAY_END} Contact the business.`;
+    default:
+      return accountErrorWords(error);
+  }
+}
+
 /** The preview in words, every part of it, as the host answered it. Display only. */
 export function deletePreviewWords(
   preview: DeletePreview,
@@ -1304,10 +1392,23 @@ export function attentionWords(
         "Read and agree",
       );
     case "card_failing":
+      if (money) {
+        return words(
+          "Your payment didn't go through",
+          `${money} is owed for ${title}.${item.stopsBookings ? " Pay it to book again." : ""}`,
+          "Change card",
+        );
+      }
       return words(
         `A payment for ${title} failed`,
         "Update your card so it keeps going.",
         "Update your card",
+      );
+    case "to_pay":
+      return words(
+        `${money || "Something"} is owed`,
+        `For ${title}.${item.stopsBookings ? " Pay it to book again." : ""}`,
+        "Pay now",
       );
     case "confirm_payment":
       return words(
@@ -1357,6 +1458,27 @@ export function attentionWords(
 }
 
 /**
+ * The page a failed payment is paid on, with any card, beside changing the card (web only): the
+ * provider's, only at an address that may be followed. Null when there is none.
+ */
+export const attentionPayUrl = (item: AttentionItem): string | null =>
+  item.payUrl && followableUrl(item.payUrl) ? item.payUrl : null;
+
+/**
+ * A next payment and every amount on it (stage 160): "Next payment, Thu 11 Feb: $64.00 + $10.00
+ * late cancel (Spin, Tue 2 Feb)". With more than one plan, `named` says which. Display only.
+ */
+export function nextPaymentWords(next: NextPayment, named = false, locale?: string): string {
+  const money = (amount: number) => formatMinor(amount, next.currency, { locale });
+  const parts = [
+    ...(next.plan > 0 ? [money(next.plan)] : []),
+    ...next.charges.map((charge) => `${money(charge.amount)} ${inSentence(charge.title)}`),
+  ];
+  const day = formatDay(next.at, { weekday: "short", year: false, locale });
+  return `Next payment${named ? ` for ${next.title}` : ""}, ${day}: ${parts.join(" + ")}`;
+}
+
+/**
  * Where an attention item is dealt with: a section of My account (for money owed on an order, the
  * order in Orders, `order`: the web pays it there, the app opens the website), a page, or a form
  * to open.
@@ -1402,6 +1524,7 @@ export function attentionTarget(
         : section("payment");
     case "balance_due":
     case "finish_paying":
+    case "to_pay":
       return has("orders") ? { kind: "section", key: "orders", order: item.record.id } : null;
     case "pass_expiring":
     case "pass_used_up":
@@ -1421,29 +1544,35 @@ export function attentionTarget(
 export type AccountUseQuery = UseQuery;
 export type AccountUseMutation = UseMutation;
 
-/** The operations each hook calls (ADR 0453). */
-export const ACCOUNT_HOOKS_CALL = {
-  usePortal: ["me.portal"],
-  useAttention: ["me.attention"],
-  useChangeEmail: ["me.email.change"],
-  useConfirmEmail: ["me.email.confirm"],
-  useDeleteAccount: ["me.deleteAccount"],
-  useMe: ["me.get"],
-  useUpdateMe: ["me.update"],
-  useBirthday: ["me.birthday.get"],
-  useSetBirthday: ["me.birthday.set"],
-  useSessions: ["me.sessions.list"],
-  useRevokeSession: ["me.sessions.revoke"],
-  useFamily: ["me.family"],
-  useOrders: ["my.list"],
-  useSubscriptions: ["subscription.list"],
-  useCancelSubscription: ["subscription.cancel"],
-  useResumeSubscription: ["subscription.resume"],
-  useBillingPortal: ["subscription.portal"],
-  useCheckoutOrder: ["order.checkout"],
-  useContactChoices: ["me.contact.choices"],
-  useSetContactChoices: ["me.contact.setChoices"],
-} as const;
+/**
+ * The operations each hook calls (ADR 0453). Made by a call marked pure: a spread alone would keep
+ * these names in the bundle of an app that never opens the account.
+ */
+export const ACCOUNT_HOOKS_CALL = /* @__PURE__ */ (() =>
+  ({
+    usePortal: ["me.portal"],
+    useAttention: ["me.attention"],
+    useChangeEmail: ["me.email.change"],
+    useConfirmEmail: ["me.email.confirm"],
+    useDeleteAccount: ["me.deleteAccount"],
+    useMe: ["me.get"],
+    useUpdateMe: ["me.update"],
+    useBirthday: ["me.birthday.get"],
+    useSetBirthday: ["me.birthday.set"],
+    useSessions: ["me.sessions.list"],
+    useRevokeSession: ["me.sessions.revoke"],
+    useFamily: ["me.family"],
+    ...FAMILY_HOOKS_CALL,
+    useOrders: ["my.list"],
+    useSubscriptions: ["subscription.list"],
+    useCancelSubscription: ["subscription.cancel"],
+    useResumeSubscription: ["subscription.resume"],
+    useBillingPortal: ["subscription.portal"],
+    useOwing: ["owing.get"],
+    useCheckoutOrder: ["order.checkout"],
+    useContactChoices: ["me.contact.choices"],
+    useSetContactChoices: ["me.contact.setChoices"],
+  }) as const)();
 
 /**
  * The app's React functions, as far as these hooks use them. `useQueryClient` (TanStack Query's)
@@ -1533,6 +1662,7 @@ function allAccountHooks(react: AccountReact, api: AccountClient) {
     useFamily() {
       return useQuery(api.query("me.family", {}));
     },
+    ...familyHooks(react, api),
     /** One page of their orders with lines, newest first: pass a page's `nextCursor` for the next. */
     useOrders(cursor?: string) {
       // Keyed under my.list, so a mutation that makes my.list stale refreshes it too.
@@ -1556,6 +1686,10 @@ function allAccountHooks(react: AccountReact, api: AccountClient) {
     /** The provider's page for their card and past invoices (web only, never in a frame). */
     useBillingPortal() {
       return useMutation(api.mutation("subscription.portal"));
+    },
+    /** Their next payments, with every amount on each: read before it is taken. */
+    useOwing() {
+      return useQuery(api.query("owing.get", {}));
     },
     /**
      * Pay one of their own orders on the provider's page (web only, ADR 0714): the host says what

@@ -13,6 +13,7 @@ import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
 import { restrictedWrites, splitRestricted } from "../records/restricted.ts";
 import { holdsAccess } from "./access.ts";
+import { circleCreate, circleHostFields, circleUpdate, readyCircle } from "./circle.ts";
 import { unknownObject } from "./customer.ts";
 import { isLiveDependant, linkGuardStatement } from "./guardians.ts";
 import {
@@ -23,6 +24,7 @@ import {
   scopeOf,
   visibleSource,
 } from "./index.ts";
+import { customerMayDelete } from "./private.ts";
 
 /** Fields the host sets on a new record. A create may carry them; no one chooses them. */
 const SET_BY_HOST = new Set(["id", "createdAt", "updatedAt", "createdBy"]);
@@ -91,7 +93,7 @@ export async function assertVisibleWrites(
     if (scope.kind !== "customer") throw unknownObject(change.object);
     // A record of an object that lets its customer remove their own (`customer.delete`): only
     // whose it is matters, checked with the updates below.
-    if (change.action === "delete" && object.customer?.delete) {
+    if (change.action === "delete" && customerMayDelete(object, change.before)) {
       existing.set(object.name, [...(existing.get(object.name) ?? []), change.id]);
       continue;
     }
@@ -222,13 +224,15 @@ function assertSettable(
   values: Record<string, unknown>,
 ): void {
   const widened = writer.widened?.get(object.name);
+  const hostFields = circleHostFields(object);
   for (const name of Object.keys(values)) {
     // Whose record it is, who made it (ADR 0540) and its id are never a caller's or a tool's to
     // set.
     const reserved =
       name === scope.declaration.field ||
       name === "id" ||
-      name === scope.declaration.guardians?.madeBy;
+      name === scope.declaration.guardians?.madeBy ||
+      hostFields.has(name);
     if (!reserved && (scope.writable.has(name) || widened?.has(name))) continue;
     if (!reserved && scope.fields.some((field) => field.name === name)) {
       throw new ValidationError(`${object.name}.${name} cannot be changed`, { field: name });
@@ -259,6 +263,7 @@ async function assertRelationsVisible(
     const missing = (wanted: string) => new NotFoundError(to, wanted);
     if (!target) throw missing(ids[0] ?? "");
     if (scopeOf(reader.principal, target).kind === "none") throw missing(ids[0] ?? "");
+    await readyCircle(reader, target);
     // biome-ignore lint/suspicious/noExplicitAny: the source is a registry-driven view, not a key of the typed schema.
     const rows = (await (reader.db as any)
       .selectFrom(visibleSource(reader, target))
@@ -377,9 +382,12 @@ export async function createVisible(
   assertAuthor(object, restricted, owner === scope.personId);
   await assertRelationsVisible(writer.reader, object, values);
   await assertAccessRequired(writer.reader, object, values, null);
+  // A circle's record (ADR 2090): whether they may make it, and what the host writes on it.
+  const byCircle = await circleCreate(writer.reader, object, values);
   const madeBy = scope.declaration.guardians?.madeBy;
   const owned = {
     ...plain,
+    ...byCircle,
     [scope.declaration.field]: owner,
     ...(madeBy ? { [madeBy]: scope.personId } : {}),
   };
@@ -388,7 +396,11 @@ export async function createVisible(
   // Whose it is is the seam's to set (so the field may be read-only to everyone else), as is who
   // made it. The fields the calling tool lists in customerFields are its extension's own to set
   // when the record is made, read-only ones included (ADR 0862, stage 59 step 5).
-  const seamSet = new Set([scope.declaration.field, ...(madeBy ? [madeBy] : [])]);
+  const seamSet = new Set([
+    scope.declaration.field,
+    ...(madeBy ? [madeBy] : []),
+    ...Object.keys(byCircle),
+  ]);
   const widened = writer.widened?.get(object.name);
   const toolSet = new Set(Object.keys(plain).filter((field) => widened?.has(field)));
   const id = await recording(writer, (host) => create(host, object, owned, { seamSet, toolSet }));
@@ -421,6 +433,7 @@ export async function updateVisible(
     .where("id", "=", id)
     .executeTakeFirst()) as AnyRow | undefined;
   if (!row) throw new NotFoundError(object.name, id);
+  await circleUpdate(writer.reader, object, id, values);
   // A restricted field (ADR 0811): its author's own record only, kept by the store, not the record.
   const { plain, restricted } = splitRestricted(object, values);
   assertAuthor(object, restricted, String(row.owner) === scope.personId);
@@ -476,6 +489,16 @@ export async function deleteVisible(writer: SeamWriter, name: string, id: string
     .where("id", "=", id)
     .executeTakeFirst()) as AnyRow | undefined;
   if (!row) throw new NotFoundError(object.name, id);
+  if (object.customer.delete === "private") {
+    // The object's own view leaves private records out (ADR 2030): one in it is not theirs alone.
+    // biome-ignore lint/suspicious/noExplicitAny: the source is a registry-driven view, not a key of the typed schema.
+    const shared = await (writer.reader.db as any)
+      .selectFrom(object.source)
+      .select("id")
+      .where("id", "=", id)
+      .executeTakeFirst();
+    if (shared) throw new ForbiddenError(`A customer cannot delete this ${object.name}`);
+  }
   const trash = recordWriter.delete;
   await recording(writer, (host) => trash(host, object, id));
 }

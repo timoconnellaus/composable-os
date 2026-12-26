@@ -159,6 +159,17 @@ describe("cos client setting (G4)", () => {
     });
   });
 
+  it("turns the one side menu on or off for one client (ADR 2700), and takes nothing else", async () => {
+    for (const value of ["yes", "true", "ON", ""]) {
+      await expect(set("COS_SIDE_MENU", value), value).rejects.toThrow(/COS_SIDE_MENU/);
+    }
+    expect((await own("gym-a")).COS_SIDE_MENU).not.toBe("on");
+    expect(await set("COS_SIDE_MENU", "on")).toBe(0);
+    expect((await own("gym-a")).COS_SIDE_MENU).toBe("on");
+    expect(await set("COS_SIDE_MENU", "off", { yes: true })).toBe(0);
+    expect((await own("gym-a")).COS_SIDE_MENU).toBe("off");
+  });
+
   it("refuses every allowed origin under the fleet's domain, the client's own staff hostname too, as the host drops them (S4)", async () => {
     await addClient(ctx(), { id: "gym-b", settings: { COS_PRODUCT: "fixture-b" } });
     for (const origin of [

@@ -17,7 +17,7 @@ export default mergeConfig(
     resolve: {
       alias: [
         {
-          find: /^\.\.\/(ui-[a-z-]+|web-agree|web-pay)\//,
+          find: /^\.\.\/(ui-[a-z-]+|web-agree|web-pay|web-who-can)\//,
           replacement: `${join(dir, "../../blocks")}/$1/`,
         },
       ],

@@ -3,7 +3,17 @@
 // declared here: what shares the room and what takes it whole (`occupies.people`), the times it can
 // be booked and the most one person has of it (`occupies.open`), what pays (`allowance`), and until
 // when a cancel or a move is free (the states' windows).
-import { AGES, ageFields, anywayFields, type FieldSpec, type ObjectSpec } from "@composable-os/sdk";
+import {
+  AGES,
+  ageFields,
+  anywayFields,
+  type FieldSpec,
+  GEAR_CHOICES,
+  gearChoiceFields,
+  NEEDS,
+  needsField,
+  type ObjectSpec,
+} from "@composable-os/sdk";
 
 /** A booking that stands: booked, and once they have come. */
 const LIVE = ["booked", "attended"];
@@ -98,11 +108,14 @@ export const roomBookingFields = {
   // staff; {term:customers} only where it is theirs to book, which the host sees to first.
   owable: { type: "formula", label: "Booked now, paid for later", expression: "true" },
   ...ageFields(),
+  // A level or a skill they need first (stage 157, ADR 2170).
+  ...needsField(),
 } as const satisfies Record<string, FieldSpec>;
 
 /** What anyone reads of a room, before they book it. Its name and hours were public already. */
 export const ROOM_READ = [
   "name",
+  "location",
   "hours",
   "about",
   "photo",
@@ -114,6 +127,7 @@ export const ROOM_READ = [
   AGES.from,
   AGES.to,
   AGES.in,
+  NEEDS.field,
 ];
 
 const price = (label: string, description: string) =>
@@ -290,6 +304,14 @@ export const roomObjects = {
         internal: true,
         description: "The room, copied by the host: what a plan's rooms are compared with.",
       },
+      placeId: {
+        type: "text",
+        label: "Location (for plans)",
+        readOnly: true,
+        internal: true,
+        description:
+          "Where the room is, copied by the host: what a plan's locations are compared with.",
+      },
       owes: {
         type: "boolean",
         label: "Not in a plan",
@@ -351,8 +373,12 @@ export const roomObjects = {
         readOnly: true,
         description: "Read by staff only.",
       },
+      // What they said about each thing the room needs, and what it comes to (stage 179).
+      ...gearChoiceFields(),
       ...anywayFields(),
     },
+    // It is where its room is (stage 168): whose staff change it, and what is different there.
+    located: { path: "room.location" },
     states: {
       field: "state",
       initial: "booked",
@@ -426,7 +452,7 @@ export const roomObjects = {
         spendIn: ["pending", "booked"],
         returnIn: ["cancelled", "cancelled_by_us", "moved", "expired"],
         at: "startsAt",
-        copy: { roomId: "room.id" },
+        copy: { roomId: "room.id", placeId: "room.location" },
         local: { zone: "timezone" },
         movedFrom: {
           field: "movedFrom",
@@ -473,6 +499,14 @@ export const roomObjects = {
       enter: ["pending", "booked"],
       anyway: "anywayRules",
     },
+    // What the room needs them to bring (stage 179, ADR 2390).
+    bringOf: {
+      person: "person",
+      of: ["room"],
+      at: "startsAt",
+      ...GEAR_CHOICES,
+      enter: ["pending", "booked"],
+    },
     // On hold, or limited in what they can book, rooms included (stage 146, ADR 2060).
     personRules: {
       person: "person",
@@ -503,8 +537,11 @@ export const roomObjects = {
         "paidAt",
         "paidOtherwise",
         "paidOrder",
+        "gear",
+        "gearDue",
+        "gearPaid",
       ],
-      write: ["room", "length", "startsAt", "endsAt", "people", "state", "holder"],
+      write: ["room", "length", "startsAt", "endsAt", "people", "state", "holder", "gear"],
       createOnly: ["room", "length", "startsAt", "endsAt", "people", "holder"],
       guardians: { write: true, madeBy: "madeBy" },
     },

@@ -2,12 +2,19 @@
 // it gives, each price as a choice, what they pay and the button. The words are the ones the
 // member's own plan page uses (the pack's client), so the two cannot say different things.
 // Drawn from the mock-up .kim/mockups/gym/plan-prices/gym.html, "New plan".
-import { formatMajor, priceWords } from "@composable-os/client";
+import {
+  formatMajor,
+  forWords,
+  pickedWords,
+  priceWords,
+  type WhoPick,
+} from "@composable-os/client";
 import {
   afterFormWords,
   agesOfForm,
   allowsWords,
   everyOf,
+  feesWith,
   hidesPrices,
   lengthWords,
   type PlanForm,
@@ -16,6 +23,7 @@ import {
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { cn } from "../ui-utils/utils.ts";
+import type { WhoChoices } from "./price-row.tsx";
 
 /** What a plan gives, in a line, from what is typed. */
 export const givesWords = (form: PlanForm): string =>
@@ -32,13 +40,26 @@ export const givesWords = (form: PlanForm): string =>
     ],
   });
 
-export function PlanPreview({ form, currency }: { form: PlanForm; currency: string | null }) {
+export function PlanPreview({
+  form,
+  currency,
+  who,
+}: {
+  form: PlanForm;
+  currency: string | null;
+  who: WhoChoices;
+}) {
+  const named = (choices: WhoChoices["plans"]) => new Map(choices.map((c) => [c.value, c.label]));
+  const names = { proofs: named(who.proofs), plans: named(who.plans) };
+  /** "For new people"; null: anyone. */
+  const forOf = (pick: WhoPick) => forWords({ words: pickedWords(pick, names) });
   const hidden = hidesPrices(form);
   const prices = form.prices.flatMap((p) => {
     const price = p.shown ? priceOf(p) : null;
     return price ? [{ form: p, price }] : [];
   });
   const first = prices[0];
+  const fees = first ? feesWith(form, first.form.key) : [];
   const trial = /^\d+$/.test(form.trialDays) ? Number(form.trialDays) : 0;
   return (
     <section
@@ -58,7 +79,7 @@ export function PlanPreview({ form, currency }: { form: PlanForm; currency: stri
             {form.title.trim() || t("gym.memberships.plans.name")}
           </span>
           <span className="text-sm text-muted-foreground">
-            {[givesWords(form), agesOfForm(form)].filter(Boolean).join(" · ")}
+            {[givesWords(form), forOf(form.who), agesOfForm(form)].filter(Boolean).join(" · ")}
           </span>
         </div>
         {hidden ? (
@@ -79,7 +100,9 @@ export function PlanPreview({ form, currency }: { form: PlanForm; currency: stri
                   <span className="flex min-w-0 flex-col">
                     <span className="text-sm font-medium">{lengthWords(price)}</span>
                     <span className="text-xs text-muted-foreground">
-                      {afterFormWords(form, p, currency)}
+                      {[forOf(p.who), afterFormWords(form, p, currency)]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                   </span>
                   <span className="flex shrink-0 flex-col items-end">
@@ -93,17 +116,31 @@ export function PlanPreview({ form, currency }: { form: PlanForm; currency: stri
         ) : null}
         {first ? (
           <>
-            <div className="flex items-baseline justify-between gap-3 rounded-xl bg-card px-3 py-2.5 text-sm">
-              <span className="shrink-0">{t("gym.memberships.plans.youPay")}</span>
-              <span className="text-right font-medium">
-                {priceWords(first.price.amount, currency, everyOf(first.price))}
-              </span>
+            <div className="flex flex-col gap-2 rounded-xl bg-card px-3 py-2.5 text-sm">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="shrink-0">{t("gym.memberships.plans.youPay")}</span>
+                <span className="text-right font-medium">
+                  {priceWords(first.price.amount, currency, everyOf(first.price))}
+                </span>
+              </div>
+              {fees.map((fee, at) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: two fees may share a name while typed.
+                <div key={at} className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 break-words">{fee.name}</span>
+                  <span className="text-right font-medium">
+                    {formatMajor(fee.amount, currency)}
+                  </span>
+                </div>
+              ))}
             </div>
             <div className="mt-auto rounded-full bg-primary px-4 py-2.5 text-center text-sm font-medium text-primary-foreground">
               {trial > 0
                 ? t("gym.memberships.plans.startTrial", { count: trial })
                 : t("gym.memberships.plans.joinToday", {
-                    amount: formatMajor(first.price.amount, currency),
+                    // Nothing is saved yet, so there is no total from the host: the parts are shown.
+                    amount: [first.price, ...fees]
+                      .map((part) => formatMajor(part.amount, currency))
+                      .join(" + "),
                   })}
             </div>
           </>

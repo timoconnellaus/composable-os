@@ -29,9 +29,17 @@ import { type AccountRow, AccountScreen } from "../native-account/account-screen
 import type { AppTab, AppTabContext } from "../native-app/app-shell.tsx";
 import type { TabPart } from "../native-base/tab-parts.tsx";
 import { GetInButton } from "../native-get-in/get-in-button.tsx";
+import {
+  type AppLocations,
+  AtLocation,
+  IfMoreThanOne,
+  PickedLocation,
+} from "../native-locations/at-location.tsx";
+import { HomeLocationScreen } from "../native-locations/home-location-screen.tsx";
 import { OpeningHoursScreen } from "../native-opening-hours/opening-hours-screen.tsx";
 import { type BookPart, BookTab } from "./book-tab.tsx";
 import { HomeScreen } from "./home-screen.tsx";
+import { type HouseRulesHooks, HouseRulesScreen } from "./house-rules-screen.tsx";
 
 export type { BookPart } from "./book-tab.tsx";
 
@@ -49,6 +57,9 @@ const ARE_TABS = new Set(["bookings.mine", "bookings.bookings", "programs.traini
 
 const TABS: readonly string[] = ["home", "book", "calendar", "training", "account"];
 
+/** The key of the one to ones part of Book (`oneToOnesPart`), where a skill can be earned. */
+const ONE_TO_ONES = "one-to-ones";
+
 /** Whether a part names one of the app's own tabs. */
 const isMemberTab = (tab: string): tab is MemberTab => TABS.includes(tab);
 
@@ -59,9 +70,11 @@ export function memberTabs({
   training,
   trainingParts = [],
   bookings,
+  coaches,
   Qr,
   storage,
   hours,
+  locations,
   door,
   pay,
   sections = [],
@@ -83,13 +96,22 @@ export function memberTabs({
   trainingParts?: readonly TabPart[];
   bookings: ComponentProps<typeof TimetableScreen>["bookings"] &
     ComponentProps<typeof BookingsScreen>["bookings"] &
-    CheckInHooks;
+    CheckInHooks &
+    HouseRulesHooks;
+  /** The coaches' own pages (`useCoachPages`), opened from a class. */
+  coaches?: ComponentProps<typeof TimetableScreen>["coaches"];
   /** Draws a QR code. With it, Account has the member's check-in code. */
   Qr?: QrCode;
   /** Keeps what they filter classes by on this phone. Without it the filter lasts while the app is open. */
   storage?: ComponentProps<typeof TimetableScreen>["storage"];
   /** `createOpeningHoursHooks`. With it, Account has when the gym is open and staffed. */
   hours?: ComponentProps<typeof OpeningHoursScreen>["hours"];
+  /**
+   * `createLocationHooks`, and `keptLocation` with the phone's store. With it and `hours`, a gym
+   * with more than one location shows which one Home and Book are about, and Account has the
+   * member's own. A gym with one shows nothing of it.
+   */
+  locations?: Omit<AppLocations, "hours">;
   /** `createDoorHooks`. With it, every tab has Get in while the gym lets people in by the app. */
   door?: ComponentProps<typeof GetInButton>["door"];
   /** Paying by card in the app for a class nothing they hold covers (stage 171). */
@@ -107,6 +129,21 @@ export function memberTabs({
         },
       ]
     : [];
+  const places: AppLocations | null = locations && hours ? { ...locations, hours } : null;
+  /** What a tab draws, once with the location it is about. */
+  const at = (from: string, render: (location: string | null) => ReactNode) =>
+    places ? (
+      <AtLocation app={places} from={from}>
+        {render}
+      </AtLocation>
+    ) : (
+      render(null)
+    );
+  const ownLocation = (app: AppLocations): AccountRow => ({
+    key: "location",
+    label: t("gym.app.yourLocation"),
+    render: ({ onBack }) => <HomeLocationScreen locations={app.locations} onBack={onBack} />,
+  });
   const opening: AccountRow[] = hours
     ? [
         {
@@ -128,48 +165,59 @@ export function memberTabs({
       icon: House,
       ownScreen: true,
       parts: home,
-      render: ({ open }) => (
-        <HomeScreen
-          bookings={bookings}
-          onOpenBooking={(id) => open("calendar", id)}
-          onBook={() => open("book")}
-          bookLabel={bookLabel}
-        />
-      ),
+      render: ({ open }) =>
+        at(t("gym.app.titleHome"), () => (
+          <HomeScreen
+            bookings={bookings}
+            onOpenBooking={(id) => open("calendar", id)}
+            onBook={() => open("book")}
+            bookLabel={bookLabel}
+          />
+        )),
     },
     {
       key: "book",
       label: t("gym.app.tab.book"),
       icon: CirclePlus,
       ownScreen: true,
-      render: ({ at, show, open }) => (
-        <BookTab
-          at={at}
-          context={{
-            from: t("gym.app.titleBook"),
-            show,
-            open: (tab, id) => {
-              if (isMemberTab(tab)) open(tab, id);
-            },
-          }}
-          parts={[
-            {
-              key: "classes",
-              label: t("gym.app.titleClasses"),
-              render: ({ from }) => (
-                <TimetableScreen
-                  title={from}
-                  bookings={bookings}
-                  agreements={account.agreements}
-                  storage={storage}
-                  pay={pay}
-                />
-              ),
-            },
-            ...book,
-          ]}
-        />
-      ),
+      render: ({ at: part, show, open }) =>
+        at(t("gym.app.titleBook"), (location) => (
+          <BookTab
+            at={part}
+            context={{
+              from: t("gym.app.titleBook"),
+              location,
+              show,
+              open: (tab, id) => {
+                if (isMemberTab(tab)) open(tab, id);
+              },
+            }}
+            parts={[
+              {
+                key: "classes",
+                label: t("gym.app.titleClasses"),
+                render: ({ from, open: toPart }) => (
+                  <TimetableScreen
+                    key={location}
+                    title={from}
+                    location={location}
+                    bookings={bookings}
+                    agreements={account.agreements}
+                    storage={storage}
+                    coaches={coaches}
+                    pay={pay}
+                    onOneToOne={
+                      book.some((part) => part?.key === ONE_TO_ONES)
+                        ? () => toPart("book", ONE_TO_ONES)
+                        : undefined
+                    }
+                  />
+                ),
+              },
+              ...book,
+            ]}
+          />
+        )),
     },
     {
       key: "calendar",
@@ -202,48 +250,80 @@ export function memberTabs({
       label: t("gym.app.tab.account"),
       icon: UserRound,
       ownScreen: true,
-      render: ({ signOut }) => (
-        <AccountScreen
-          {...account}
-          title={t("gym.app.titleAccount")}
-          sections={sections.filter((s) => !ARE_TABS.has(s.key))}
-          rows={[...checkIn, ...opening, ...rows]}
-          childAgreed={(name) => t("gym.app.agree.childDone", { name })}
-          onSignOut={signOut}
-          // The account is gone and its tokens with it: the shell goes back to signing in.
-          onDeleted={() => {
-            account.onDeleted();
-            void signOut().catch(() => undefined);
-          }}
-        />
-      ),
+      render: ({ signOut }) => {
+        const screen = (own: AccountRow[]) => (
+          <Account
+            {...account}
+            bookings={bookings}
+            title={t("gym.app.titleAccount")}
+            sections={sections.filter((s) => !ARE_TABS.has(s.key))}
+            rows={[...checkIn, ...own, ...opening, ...rows]}
+            childAgreed={(name) => t("gym.app.agree.childDone", { name })}
+            onSignOut={signOut}
+            // The account is gone and its tokens with it: the shell goes back to signing in.
+            onDeleted={() => {
+              account.onDeleted();
+              void signOut().catch(() => undefined);
+            }}
+          />
+        );
+        if (!places) return screen([]);
+        return (
+          <IfMoreThanOne app={places}>
+            {(more) => screen(more ? [ownLocation(places)] : [])}
+          </IfMoreThanOne>
+        );
+      },
     },
   ];
   if (!door) return tabs;
   // Across from every tab's title. The host says whether there is a button.
   const withGetIn = (tab: AppTab<MemberTab>): AppTab<MemberTab> => ({
     ...tab,
-    headerRight: ({ show, open }) => (
-      <GetInButton
-        door={door}
-        show={show}
-        back={tab.label}
-        agreements={account.agreements}
-        birthDate={bookings}
-        {...(hours ? { hours } : {})}
-        {...(Qr
-          ? { ownCode: (onBack) => <CheckIn bookings={bookings} Qr={Qr} onBack={onBack} /> }
-          : {})}
-        steps={{
-          pay: () => open("account"),
-          book: () => open("book"),
-          plans: () => open("account"),
-        }}
-      />
-    ),
+    headerRight: ({ show, open }) => {
+      const button = (location: string | null) => (
+        <GetInButton
+          door={door}
+          location={location}
+          show={show}
+          back={tab.label}
+          agreements={account.agreements}
+          birthDate={bookings}
+          {...(hours ? { hours } : {})}
+          {...(Qr
+            ? { ownCode: (onBack) => <CheckIn bookings={bookings} Qr={Qr} onBack={onBack} /> }
+            : {})}
+          steps={{
+            pay: () => open("account"),
+            book: () => open("book"),
+            plans: () => open("account"),
+          }}
+        />
+      );
+      // The door of the location the app is about: the one picked on Home or Book.
+      return places ? <PickedLocation app={places}>{button}</PickedLocation> : button(null);
+    },
   });
   const [first, ...rest] = tabs;
   return [withGetIn(first), ...rest.map(withGetIn)];
+}
+
+/** Account, with the gym's house rules after its opening hours once it has written some. */
+function Account({
+  bookings,
+  rows = [],
+  ...account
+}: AccountProps & { bookings: HouseRulesHooks }) {
+  const rules: AccountRow[] = bookings.useHouseRules().data?.groups.length
+    ? [
+        {
+          key: "house-rules",
+          label: t("gym.bring.houseRules"),
+          render: ({ onBack }) => <HouseRulesScreen bookings={bookings} onBack={onBack} />,
+        },
+      ]
+    : [];
+  return <AccountScreen {...account} rows={[...rows, ...rules]} />;
 }
 
 /** The member's code to check in, and their PIN, opened from it. */

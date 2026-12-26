@@ -19,6 +19,7 @@ import {
   purgeDoorEvents,
   purgeIdempotencyKeys,
   purgeIntegrationEvents,
+  purgeMemberFiles,
   purgeNotificationDeliveries,
   purgeNotifications,
   purgeRecordFiles,
@@ -135,6 +136,12 @@ export async function runScheduledMaintenance(env: PurgeEnv, clock?: () => Date)
     purgeRecordFiles(db.query, clock?.() ?? new Date()),
   );
   if (files?.deleted) console.log(`files: ${files.deleted} unattached upload(s) purged`);
+  // Members' photos nothing took within the day, and those of records a day in the Trash (stage
+  // 150, ADR 2100): the same.
+  const photos = await step("customers' photos", () =>
+    purgeMemberFiles(db.query, clock?.() ?? new Date()),
+  );
+  if (photos?.deleted) console.log(`customers' photos: ${photos.deleted} purged`);
   // Wrong guesses per client address are counted per hour, and kept no longer (ADR 0940).
   // What happened at the door, and telling admins a door code is due a change (ADR 2292).
   await step("door log", () => purgeDoorEvents(db.query, now));

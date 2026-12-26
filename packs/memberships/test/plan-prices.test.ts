@@ -9,10 +9,12 @@ import {
   agesOfForm,
   amountOf,
   blankPlan,
+  feesWith,
   formOf,
   hidesPrices,
   inputOf,
   movesToChoices,
+  newFee,
   newPrice,
   type PlanForm,
   problemsOf,
@@ -23,6 +25,7 @@ import {
 import {
   afterWords,
   agreedWords,
+  feeRows,
   leadPrice,
   leadPriceWords,
   lengthWords,
@@ -30,6 +33,7 @@ import {
   paymentRows,
   shownPrice,
   thenWords,
+  todayWords,
 } from "../client/plan-prices.ts";
 import memberships from "../index.ts";
 
@@ -57,8 +61,20 @@ const fortnight = (id: string, amount: number, more: object = {}): Values => ({
   ...more,
 });
 
+interface Own {
+  of: { object: string; id: string };
+  field: string;
+  location: string;
+  value: unknown;
+}
+const LOCATIONS = [
+  { id: "loc_main", name: "Kestrel Lane" },
+  { id: "loc_road", name: "Harbour Road" },
+];
+
 function hostWith(prices: Values[], plans: Values[] = []): TestHost {
   const all = (object: string) => [...(host.records.get(object)?.values() ?? [])];
+  const own: Own[] = [];
   const items = (rows: Record<string, unknown>[]) => ({
     items: rows.map((v) => ({ id: String(v.id), values: v })),
     nextCursor: null,
@@ -72,10 +88,25 @@ function hostWith(prices: Values[], plans: Values[] = []): TestHost {
         ...plans,
       ],
       "memberships.price": prices,
+      "memberships.fee": [],
       "memberships.membership": [],
     },
     operations: {
       // As the host's visibility seam answers the public: a hidden price is not there at all.
+      // Nothing has a price or an age of its own at a location (stage 168).
+      "location.shown": () => ({ items: LOCATIONS, home: null }),
+      "location.values.list": () => ({ items: own }),
+      "location.values.set": (input) => {
+        const { of, field, location, value } = input as unknown as Own;
+        const at = own.findIndex((v) => v.of.id === of.id && v.location === location);
+        if (at >= 0) own.splice(at, 1);
+        if (value !== null) own.push({ of, field, location, value });
+        return input;
+      },
+      "location.values.at": () => ({ location: "loc_main", items: [] }),
+      // Nobody is told apart and nothing is on offer (stage 170).
+      "person.whoFits": () => ({ personId: null, items: [] }),
+      "discount.onSale": () => ({ items: [] }),
       "public.list": (input) =>
         items(
           all(String(input.object)).filter((v) => v.shown !== "hidden" && v.status !== "draft"),
@@ -93,6 +124,15 @@ function hostWith(prices: Values[], plans: Values[] = []): TestHost {
   });
   return host;
 }
+
+const ANYONE = {
+  whoCan: [],
+  whoAway: null,
+  whoPostcodes: null,
+  whoProofs: [],
+  whoPlans: [],
+};
+const HIDDEN = { ...ANYONE, whoAfterId: null, shown: false, saleFrom: null, saleTo: null };
 
 interface Shown {
   plans: { id: string; prices: { id: string; next: PriceLike | null }[] }[];
@@ -257,6 +297,92 @@ describe("the plan editor's save", () => {
     expect(host.calls.filter((c) => /create|update|delete/.test(c.operation))).toEqual([]);
   });
 
+  it("where a plan works and its own prices at a location are saved, and read back", async () => {
+    const host = hostWith([]);
+    const read = async () =>
+      host.runTool<{ plans: StaffPlan[]; locations: { id: string }[] }>(
+        "staffPlans",
+        {},
+        { caller: STAFF },
+      );
+    const plan = { planId: "plan_full", title: "Full Gym", status: "on_sale" };
+    const saved = await save(host, {
+      ...plan,
+      worksAt: "chosen",
+      locations: ["loc_main"],
+      prices: [price({ at: [{ location: "loc_road", amount: 54 }] })],
+    });
+    let out = await read();
+    expect(out.locations).toEqual(LOCATIONS);
+    expect(out.plans[0]).toMatchObject({
+      worksAt: "chosen",
+      locations: ["loc_main"],
+      prices: [{ amount: 64, at: [{ location: "loc_road", amount: 54 }] }],
+    });
+    // Left out, as they are; an empty list, the usual price again.
+    const id = saved.priceIds[0];
+    await save(host, { ...plan, prices: [price({ id })] });
+    out = await read();
+    expect(out.plans[0]?.prices[0]?.at).toHaveLength(1);
+    await save(host, { ...plan, worksAt: "every", prices: [price({ id, at: [] })] });
+    out = await read();
+    expect(out.plans[0]).toMatchObject({ worksAt: "every", locations: [], prices: [{ at: [] }] });
+    await expect(
+      save(host, { ...plan, worksAt: "chosen", prices: [price({ id })] }),
+    ).rejects.toMatchObject({ details: { rule: "locations" } });
+  });
+
+  it("keeps, adds and removes joining fees, each on the plan or one of its prices", async () => {
+    const host = hostWith([fortnight("p_a", 50, { lengthUnit: "months", length: 12 })]);
+    const all = () => [...(host.records.get("memberships.fee")?.values() ?? [])];
+    const first = await save(host, {
+      planId: "plan_full",
+      title: "Full Gym",
+      prices: [price({ id: "p_a", amount: 50 }), price({ amount: 62 })],
+      fees: [
+        { name: "Joining fee", amount: 75, price: 1 },
+        { name: "Key", amount: 89 },
+      ],
+    });
+    expect(all()).toMatchObject([
+      { name: "Joining fee", amount: 75, plan: "plan_full", price: first.priceIds[1] },
+      { name: "Key", amount: 89, plan: "plan_full", price: null, position: 1 },
+    ]);
+    const { plans } = await host.runTool<{ plans: StaffPlan[] }>(
+      "staffPlans",
+      {},
+      { caller: STAFF },
+    );
+    expect(plans[0]?.fees.map((f) => [f.name, f.priceId])).toEqual([
+      ["Joining fee", first.priceIds[1]],
+      ["Key", null],
+    ]);
+    const key = plans[0]?.fees[1];
+    await save(host, {
+      planId: "plan_full",
+      title: "Full Gym",
+      prices: [price({ id: "p_a", amount: 50 })],
+      fees: [{ id: key?.id, name: "Key", amount: 95, at: [{ location: "loc_road", amount: 60 }] }],
+    });
+    expect(all()).toMatchObject([{ id: key?.id, amount: 95, position: 0 }]);
+    // What it is at another location is read back with it.
+    const after = await host.runTool<{ plans: StaffPlan[] }>("staffPlans", {}, { caller: STAFF });
+    expect(after.plans[0]?.fees).toMatchObject([
+      { name: "Key", amount: 95, at: [{ location: "loc_road", amount: 60 }] },
+    ]);
+  });
+
+  it.each([
+    ["with a price that is not in the list", { name: "Key", amount: 5, price: 3 }, "fee_price"],
+    ["another plan's fee", { id: "f_other", name: "Key", amount: 5 }, "not_its_fee"],
+  ])("refuses a joining fee %s, and writes nothing", async (_what, fee, rule) => {
+    const host = hostWith([]);
+    await expect(
+      save(host, { planId: "plan_full", title: "Full Gym", prices: [price()], fees: [fee] }),
+    ).rejects.toMatchObject({ code: "invalid_input", details: { rule } });
+    expect(host.calls.filter((c) => /create|update|delete/.test(c.operation))).toEqual([]);
+  });
+
   it("staffPlans: every plan with its hidden prices and how many hold it, as it was saved", async () => {
     const host = hostWith([]);
     await save(host, {
@@ -344,6 +470,7 @@ describe("how a price reads", () => {
       thenWords({
         currency: "AUD",
         today: 6400,
+        fees: [],
         payments: [{ amount: 6400, from: at("2027-02-01"), every, times: null }],
       }),
     ).toBe("then $64 every 2 weeks");
@@ -351,6 +478,7 @@ describe("how a price reads", () => {
       paymentRows({
         currency: "AUD",
         today: 1400,
+        fees: [],
         payments: [
           { amount: 1400, from: at("2027-02-01"), every, times: 3 },
           { amount: 700, from: at("2027-03-15"), every, times: 1 },
@@ -377,6 +505,43 @@ describe("how a price reads", () => {
         movesTo: { amount: 5000, interval: "week", intervalCount: 2 },
       }),
     ).toMatch(/^Moves to \$50 every 2 weeks on .*22 Mar 2027\.$/);
+  });
+});
+
+describe("joining fees before paying", () => {
+  const every = { interval: "week" as const, count: 2 };
+  const at = (day: string) => `${day}T02:00:00.000Z`;
+  const quote = (more: Partial<Parameters<typeof todayWords>[0]> = {}) => ({
+    currency: "AUD",
+    today: 6400,
+    fees: [],
+    payments: [{ amount: 6400, from: at("2027-02-01"), every, times: null }],
+    ...more,
+  });
+
+  it("says each fee apart from the plan, and what today comes to", () => {
+    expect(todayWords(quote())).toBe("$64.00 today");
+    expect(feeRows(quote())).toEqual([]);
+    const with2 = quote({
+      today: 25_200,
+      fees: [
+        { name: "Joining fee", amount: 9900 },
+        { name: "VIP key", amount: 8900 },
+      ],
+    });
+    expect(todayWords(with2)).toBe("$99.00 joining fee + $89.00 VIP key + $64.00 today");
+    expect(feeRows(with2).at(-1)).toEqual({ label: "Total today", value: "$252.00" });
+    expect(thenWords(with2)).toBe("then $64 every 2 weeks");
+  });
+
+  it("a free trial with a fee: the fee today, and the first payment when it ends", () => {
+    const trial = quote({
+      today: 9900,
+      fees: [{ name: "Joining fee", amount: 9900 }],
+      payments: [{ amount: 6400, from: at("2027-02-08"), every, times: null }],
+    });
+    expect(todayWords(trial)).toBe("$99.00 joining fee today");
+    expect(thenWords(trial)).toMatch(/^then \$64 every 2 weeks from .*8 Feb/);
   });
 });
 
@@ -427,6 +592,31 @@ describe("what the editor holds", () => {
     });
   });
 
+  it("a joining fee goes with every price or one, and leaves with that price", () => {
+    const form = two();
+    const [a, b] = keys(form);
+    const first = { ...newFee([]), amount: "75", price: b };
+    const second = { ...newFee([first]), amount: "89" };
+    const with2 = { ...form, fees: [first, second] };
+    expect([first.name, second.name]).toEqual(["Joining fee", "Key"]);
+    expect(feesWith(with2, a).map((f) => f.amount)).toEqual([89]);
+    expect(feesWith(with2, b).map((f) => f.amount)).toEqual([75, 89]);
+    expect(inputOf(with2, "on_sale").fees).toEqual([
+      { name: "Joining fee", amount: 75, at: [], price: 1 },
+      { name: "Key", amount: 89, at: [], price: null },
+    ]);
+    // Left behind, it would be charged with every price.
+    expect(withoutPrice(with2, b).fees.map((f) => f.name)).toEqual(["Key"]);
+  });
+
+  it("a fee needs a name and an amount before the plan goes on sale", () => {
+    const form = { ...two(), fees: [{ ...newFee([]), name: "" }] };
+    const key = form.fees[0]?.key ?? "";
+    expect(problemsOf(form, false)).toBeNull();
+    expect(inputOf(form, "draft").fees).toEqual([]);
+    expect(Object.keys(problemsOf(form, true)?.fees[key] ?? {})).toEqual(["name", "amount"]);
+  });
+
   it("asks a draft for its name only, and a plan going on sale for its prices", () => {
     const blank = blankPlan();
     expect(problemsOf(blank, false)?.title).toBeTruthy();
@@ -450,6 +640,17 @@ describe("what the editor holds", () => {
     });
     expect(agesOfForm(withAges(kids, { agesFrom: "16" }))).toBe("16 and over");
     expect(agesOfForm(withAges(kids, { agesTo: "3" }))).toBe("3 and under");
+  });
+
+  it("chosen locations need one chosen, and a location's own price an amount", () => {
+    const form = two();
+    expect(problemsOf({ ...form, worksAt: "chosen" }, false)?.locations).toBeTruthy();
+    const [a] = keys(form);
+    const at = (typed: string) => withPrice(form, a, { at: { loc_road: typed } });
+    expect(Object.keys(problemsOf(at(""), true)?.prices ?? {})).toEqual([a]);
+    expect(inputOf(at("12"), "on_sale").prices[0]?.at).toEqual([
+      { location: "loc_road", amount: 12 },
+    ]);
   });
 
   it("gives back a plan it read as it was", () => {
@@ -476,19 +677,42 @@ describe("what the editor holds", () => {
       agesFrom: 6,
       agesTo: 12,
       agesIn: "years",
+      worksAt: "chosen",
+      locations: ["loc_main"],
+      ...ANYONE,
+      tooOld: "move",
+      tooOldPlan: "plan_teens",
+      tooOldPrice: "price_teens",
+      needs: {
+        match: "all",
+        under: 17,
+        items: [{ of: "levels.skill", id: "skl_1" }],
+      },
       prices: [
-        { id: "a", nextId: "b", shown: false, saleFrom: null, saleTo: null, ...like(14.5) },
-        { id: "b", nextId: null, shown: false, saleFrom: null, saleTo: null, ...like(0) },
+        {
+          id: "a",
+          nextId: "b",
+          ...HIDDEN,
+          at: [{ location: "loc_road", amount: 12 }],
+          ...like(14.5),
+        },
+        { id: "b", nextId: null, ...HIDDEN, at: [], ...like(0) },
+      ],
+      fees: [
+        { id: "f", name: "Joining fee", amount: 75, at: [], priceId: "b" },
+        { id: "g", name: "Key", amount: 89.5, at: [], priceId: null },
       ],
     };
-    const { id, members: _m, prices, ...fields } = plan;
+    const { id, members: _m, prices, fees, ...fields } = plan;
     expect(inputOf(formOf(plan), "on_sale")).toEqual({
       ...fields,
       planId: id,
-      prices: prices.map(({ nextId, saleFrom: _f, saleTo: _t, ...p }) => ({
+      prices: prices.map(({ nextId, whoAfterId, saleFrom: _f, saleTo: _t, ...p }) => ({
         ...p,
+        whoAfter: whoAfterId,
         next: nextId ? 1 : null,
       })),
+      fees: fees.map(({ priceId, ...f }) => ({ ...f, price: priceId ? 1 : null })),
     });
     expect(hidesPrices(formOf(plan))).toBe(true);
   });

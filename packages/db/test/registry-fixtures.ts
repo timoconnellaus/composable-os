@@ -64,6 +64,7 @@ export async function emptyRegistry(): Promise<void> {
   await registry.batch([
     registry.prepare("DELETE FROM registry_clients"),
     registry.prepare("DELETE FROM registry_removed_clients"),
+    registry.prepare("DELETE FROM registry_product_domains"),
   ]);
 }
 

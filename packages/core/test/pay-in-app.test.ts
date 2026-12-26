@@ -258,7 +258,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   events = memoryEventSink();
   gw.card = null;
-  gw.nextCharge = "paid";
+  gw.nextCardCharge = "paid";
   await setPreset("balanced");
 });
 
@@ -575,26 +575,26 @@ describe("a card they already have here (ADR 2312)", () => {
     const ready = await pay(priya, order.id, { savedCard: true });
     expect(ready).toMatchObject({ next: "card", url: null, amount: 2_400 });
     // Preparing takes nothing.
-    expect(gw.charged).toEqual([]);
+    expect(gw.cardCharged).toEqual([]);
     const charge = (amount: number) =>
       run<{ status: string }>("order.chargeSavedCard", { id: order.id, amount }, as(priya));
     expect(await refusal(charge(2_000))).toMatchObject({ details: { rule: "price_changed" } });
-    expect(gw.charged).toEqual([]);
+    expect(gw.cardCharged).toEqual([]);
     expect((await charge(2_400)).status).toBe("paid");
     expect((await charge(2_400)).status).toBe("paid");
-    expect(gw.charged).toHaveLength(1);
+    expect(gw.cardCharged).toHaveLength(1);
     // The provider's word books it, not the charge's answer.
     expect(await booking(order.recordId)).toBe("pending");
     expect(await stateOf(priya, order.id)).toBe("paying");
     await providerPays(order.id);
     expect(await booking(order.recordId)).toBe("booked");
     expect((await charge(2_400)).status).toBe("paid");
-    expect(gw.charged).toHaveLength(1);
+    expect(gw.cardCharged).toHaveLength(1);
   });
 
   it("declined takes nothing and keeps the place, and another card can be used", async () => {
     gw.card = { brand: "visa", last4: "4242" };
-    gw.nextCharge = "declined";
+    gw.nextCardCharge = "declined";
     const priya = await createBuyer(admin, "priya");
     await paysForPlan(priya);
     const order = await hold(priya, await klass());
@@ -613,7 +613,7 @@ describe("a card they already have here (ADR 2312)", () => {
 
   it("is not charged once the time to pay is over", async () => {
     gw.card = { brand: "visa", last4: "4242" };
-    gw.charged = [];
+    gw.cardCharged = [];
     const priya = await createBuyer(admin, "priya");
     await paysForPlan(priya);
     const order = await hold(priya, await klass());
@@ -627,6 +627,6 @@ describe("a card they already have here (ADR 2312)", () => {
         ),
       ),
     ).toMatchObject({ details: { rule: "hold_gone" } });
-    expect(gw.charged).toEqual([]);
+    expect(gw.cardCharged).toEqual([]);
   });
 });

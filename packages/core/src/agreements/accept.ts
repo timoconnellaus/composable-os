@@ -35,6 +35,11 @@ export interface AcceptRequest {
   guest?: { orderId?: string | null; subscriptionCheckout?: string | null };
   /** A guardian's own Person (by: guardian). */
   agentPersonId?: string | null;
+  /**
+   * A guardian who signed from an emailed link (ADR 2232), in place of `agentPersonId`: the signing
+   * this very batch records, which the database checks. They are known by it alone.
+   */
+  signingId?: string | null;
   /** The customer account that agreed (self or guardian), or null. */
   accountId?: string | null;
   email?: string | null;
@@ -212,14 +217,18 @@ export async function planAcceptance(
     throw new ForbiddenError("A parent or guardian agrees for you.", { rule: "agreement_minor" });
   }
   if (request.by === "guardian") {
-    const guardian = request.agentPersonId ?? "";
-    // A minor never agrees for anyone (review of PR #274, 7a).
-    if (isMinor(await personFacts(db, guardian, now))) {
-      throw new ForbiddenError("A parent or guardian agrees for you.", { rule: "agreement_minor" });
-    }
-    if (!request.personId || !(await isLiveDependant(db, guardian, request.personId))) {
-      // As if the Person were not there: a link is shown only to its own people (ADR 0540).
-      throw new NotFoundError("person", request.personId ?? "");
+    if (!request.signingId) {
+      const guardian = request.agentPersonId ?? "";
+      // A minor never agrees for anyone (review of PR #274, 7a).
+      if (isMinor(await personFacts(db, guardian, now))) {
+        throw new ForbiddenError("A parent or guardian agrees for you.", {
+          rule: "agreement_minor",
+        });
+      }
+      if (!request.personId || !(await isLiveDependant(db, guardian, request.personId))) {
+        // As if the Person were not there: a link is shown only to its own people (ADR 0540).
+        throw new NotFoundError("person", request.personId ?? "");
+      }
     }
     // A dependant whose date of birth says they are grown agrees for themselves (ADR 2040).
     if (facts && !isMinor(facts)) {
@@ -330,6 +339,7 @@ export async function planAcceptance(
       person_id: request.personId,
       by: request.by,
       agent_person_id: request.by === "guardian" ? (request.agentPersonId ?? null) : null,
+      signing_id: request.by === "guardian" ? (request.signingId ?? null) : null,
       account_id: request.accountId ?? null,
       order_id: request.by === "guest" ? (request.guest?.orderId ?? null) : null,
       subscription_checkout:

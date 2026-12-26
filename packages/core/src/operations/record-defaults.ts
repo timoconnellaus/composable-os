@@ -45,6 +45,27 @@ export async function settingDefaults(
 }
 
 /**
+ * The read-only fields a new record holds the declared default of, because nobody named them: the
+ * manifest's choice, whoever makes the record. A customer's tool makes a post without naming its
+ * state, which only the pack's own code changes after (stage 149).
+ */
+export function declaredDefaults(
+  object: ObjectDefinition,
+  given: Record<string, unknown>,
+): ReadonlySet<string> {
+  return new Set(
+    object.fields
+      .filter(
+        (f) =>
+          f.readOnly &&
+          f.options?.default !== undefined &&
+          (given[f.name] === undefined || given[f.name] === null),
+      )
+      .map((f) => f.name),
+  );
+}
+
+/**
  * Field defaults (ADR 0246) for a new record of an extension object: the declared `default`, or
  * the extension setting named by `defaultSetting` when it has a value. Given values win.
  */

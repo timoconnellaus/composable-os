@@ -66,6 +66,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           },
         },
       ],
+      // The phone's own alerts, only in an app product.ts says takes them (`mobile.app.alerts`).
+      ...(store?.alerts ? ["expo-notifications"] : []),
     ],
     ...(store
       ? {
@@ -93,6 +95,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           android: {
             package: store.ids.android,
             versionCode: number,
+            ...(store.alerts?.firebase
+              ? { googleServicesFile: fromApp(store.alerts.firebase) }
+              : {}),
             adaptiveIcon: {
               foregroundImage: fromApp(store.icon),
               backgroundColor: store.colours.background,
@@ -104,6 +109,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ...config.extra,
       environment: build.environment,
       build: number,
+      alerts: Boolean(store?.alerts),
       hostUrl: process.env.COS_HOST_URL || build.hostUrl || "",
       websiteUrl: build.websiteUrl ?? "",
     },

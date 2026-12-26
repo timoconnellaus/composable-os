@@ -1080,3 +1080,11 @@ details (linked, not read); the page on updating existing subscriptions for tax 
 search result); whether a credit note's tax figure reaches the host on its event; how the first
 client's current booking system and processor export card data, and how long they take; the
 gym's actual price list (question 8).
+
+## Amended 2026-12-25 (stage 160)
+
+Decision 7 and question 15, option (c): the provider's invoice items are now used. An amount that waits
+for someone's next payment is written down in the host first and then given to the provider
+([ADR 2201](../adr/2201-an-amount-waits-for-the-next-payment.md)). A late cancel still costs no money:
+that rule comes with a later piece, which adds its fee this way. Joining fees are
+[ADR 2200](../adr/2200-joining-fees-are-records-and-taken-with-the-first-payment.md).

@@ -31,13 +31,15 @@ import {
 } from "../notifications/preferences.ts";
 import { UNROUTABLE_OBJECTS } from "../notifications/routes.ts";
 import {
-  EXTERNAL_CHANNELS,
+  CONNECTION_CHANNELS,
+  type ConnectionChannelId,
   type ExternalChannelId,
   NOTIFICATION_TYPES,
   type NotificationType,
   ROUTABLE_NOTIFICATION_TYPES,
 } from "../notifications/types.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { pushTarget } from "../push/devices.ts";
 
 // --- Schemas ------------------------------------------------------------------------------------
 
@@ -56,7 +58,7 @@ const preferencesOutput = z.object({
   /** The daily digest in the app (on by default, ADR 0206). */
   digestInApp: z.boolean(),
   /** Whether an admin has set up each channel (choices for an unset channel wait for it). */
-  available: z.object({ email: z.boolean(), slack: z.boolean() }),
+  available: z.object({ email: z.boolean(), slack: z.boolean(), push: z.boolean() }),
 });
 type PreferencesOutput = z.infer<typeof preferencesOutput>;
 
@@ -69,6 +71,7 @@ const routeInputSchema = notificationRouteSchema.extend({
 function preferencesView(
   prefs: UserNotificationPreferences,
   settings: DeliverySettings,
+  push: boolean,
 ): PreferencesOutput {
   return {
     types: ROUTABLE_NOTIFICATION_TYPES.map((type) => ({
@@ -79,7 +82,7 @@ function preferencesView(
     })),
     digest: prefs.digest,
     digestInApp: prefs.digestInApp,
-    available: { email: settings.email !== null, slack: settings.slack !== null },
+    available: { email: settings.email !== null, slack: settings.slack !== null, push },
   };
 }
 
@@ -105,7 +108,7 @@ function settingWrite(ctx: HandlerContext, key: string, value: unknown) {
 /** An org connection of an allowed vendor for the channel, with its sender / workspace bound. */
 async function checkConnection(
   db: Kysely<CoreDatabase>,
-  channel: ExternalChannelId,
+  channel: ConnectionChannelId,
   connectionId: string,
 ): Promise<void> {
   const row = await db
@@ -177,7 +180,7 @@ export const notificationPreferences = defineOperation({
   name: "notification.preferences",
   description:
     "Your notification preferences: for each notification type, whether it also reaches you by " +
-    "email or Slack DM (in-app is always on), whether you get the daily digest in the app " +
+    "email, Slack DM or an alert on your phone (in-app is always on), whether you get the daily digest in the app " +
     "(digestInApp, on by default) and by email (digest), and which channels an admin has set " +
     "up. Read-only.",
   input: z.object({}),
@@ -187,11 +190,16 @@ export const notificationPreferences = defineOperation({
   actors: ["human"],
   mcp: { expose: false },
   async handler(_input, ctx) {
-    const [prefs, settings] = await Promise.all([
+    const [prefs, settings, push] = await Promise.all([
       loadPreferences(ctx.db, [ctx.user.id]),
       loadDeliverySettings(ctx.db),
+      pushTarget(ctx.db),
     ]);
-    return preferencesView(prefs.get(ctx.user.id) ?? { ...DEFAULT_PREFERENCES }, settings);
+    return preferencesView(
+      prefs.get(ctx.user.id) ?? { ...DEFAULT_PREFERENCES },
+      settings,
+      push !== null,
+    );
   },
 });
 
@@ -199,7 +207,7 @@ export const notificationSetPreferences = defineOperation({
   name: "notification.setPreferences",
   description:
     "Change your notification preferences: `channels` maps a notification type to the external " +
-    "channels it should also reach you on (`email`, `slack`; an empty list means in-app only; " +
+    "channels it should also reach you on (`email`, `slack`, `push` for your phone; an empty list means in-app only; " +
     "types you leave out keep their setting), `digest` turns the daily email digest on or off " +
     "and `digestInApp` the daily digest in the app. Only your own preferences change.",
   input: z.object({
@@ -215,9 +223,10 @@ export const notificationSetPreferences = defineOperation({
   actors: ["human"],
   mcp: { expose: false },
   async handler(input, ctx) {
-    const [prefs, settings] = await Promise.all([
+    const [prefs, settings, push] = await Promise.all([
       loadPreferences(ctx.db, [ctx.user.id]),
       loadDeliverySettings(ctx.db),
+      pushTarget(ctx.db),
     ]);
     const current = prefs.get(ctx.user.id) ?? { ...DEFAULT_PREFERENCES };
     const channels = { ...current.channels };
@@ -232,7 +241,7 @@ export const notificationSetPreferences = defineOperation({
       digestInApp: input.digestInApp ?? current.digestInApp,
     };
     ctx.write(savePreferencesStatement(ctx.db, ctx.user.id, next, ctx.now));
-    return preferencesView(next, settings);
+    return preferencesView(next, settings, push !== null);
   },
 });
 
@@ -256,7 +265,7 @@ export const notificationDeliverySettings = defineOperation({
     requireAdmin(ctx);
     const settings = await loadDeliverySettings(ctx.db);
     const problems: string[] = [];
-    for (const channel of EXTERNAL_CHANNELS) {
+    for (const channel of CONNECTION_CHANNELS) {
       const id = settings[channel];
       if (!id) continue;
       const resolved = await resolveChannelTarget(ctx.db, channel, id);
@@ -288,7 +297,7 @@ export const notificationUpdateDeliverySettings = defineOperation({
       ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)),
     };
     after.escalationChannels = [...new Set(after.escalationChannels)];
-    for (const channel of EXTERNAL_CHANNELS) {
+    for (const channel of CONNECTION_CHANNELS) {
       const id = input[channel];
       if (id && id !== before[channel]) await checkConnection(ctx.db, channel, id);
     }

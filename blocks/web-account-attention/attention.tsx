@@ -1,6 +1,6 @@
 // Needs your attention (stage 48), for the web: the top of My account. What needs the signed-in
 // customer, or a child they act for, soonest first: a document to agree to, a card payment that
-// failed, a payment their bank waits on, the rest of a deposit, an order they started paying for,
+// failed (what is owed, "Pay now" on the provider's page and "Change card", stage 160), an amount owed, a payment their bank waits on, the rest of a deposit, an order they started paying for,
 // a pass about to run out or used up, a free trial about to end, a form they were asked to fill
 // in. Each says whose it is when it is a child's, and leads to where it is dealt with: a section
 // of the page (`onSection`; money owed on an order, the order's row in Orders, where it is paid),
@@ -12,6 +12,7 @@ import {
   type AccountHooks,
   type AccountSection,
   type AttentionTarget,
+  attentionPayUrl,
   attentionTarget,
   attentionWords,
   followableUrl,
@@ -63,6 +64,7 @@ export function NeedsAttention({
           {items.map((item) => {
             const words = attentionWords(item);
             const target = attentionTarget(item, sections, subscriptions?.data?.items);
+            const payUrl = attentionPayUrl(item);
             const usable = target && (target.kind !== "form" || onFillForm) ? target : null;
             return (
               <li
@@ -80,11 +82,18 @@ export function NeedsAttention({
                   <strong>{words.title}</strong>
                   {words.detail ? <span className="text-sm">{words.detail}</span> : null}
                 </div>
-                {usable && words.action ? (
-                  <Button type="button" variant="outline" onClick={() => go(usable)}>
-                    {words.action}
-                  </Button>
-                ) : null}
+                <div className="flex flex-wrap gap-2 empty:hidden">
+                  {payUrl ? (
+                    <Button type="button" onClick={() => window.location.assign(payUrl)}>
+                      Pay now
+                    </Button>
+                  ) : null}
+                  {usable && words.action ? (
+                    <Button type="button" variant="outline" onClick={() => go(usable)}>
+                      {words.action}
+                    </Button>
+                  ) : null}
+                </div>
               </li>
             );
           })}

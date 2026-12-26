@@ -2,7 +2,7 @@
 // without a person's approval. The tickets and the balance reminder are about an order and go to
 // that order's own address once a payment was applied (ADR 0560); the reminder the day before is
 // about a ticket and goes to its holder. The host fills every slot from those records, checks
-// what it puts in, and links only to the business's own site (Settings → Routine email).
+// what it puts in, and links only to the business's own site (Settings → Messages).
 //
 // Text and push (ADR 0670): the reminder the day before also has a text's and a push's words,
 // sent only on the channels a human admin switches on; it is optional (a holder may turn it off)
@@ -104,6 +104,8 @@ export const ticketingRoutineMail = {
       time: { field: "event.startsAt", format: "time", zone: "event.timezone", optional: true },
       place: { field: "event.venue", max: 40, optional: true },
       short: { field: "event.name", max: 60 },
+      // The event's own lines (stage 179, ADR 2391).
+      know: { bring: "know", of: "event" },
     },
     messages: {
       one: {
@@ -111,6 +113,7 @@ export const ticketingRoutineMail = {
         text: [
           "{event} is tomorrow[, starting {when}][ at {venue}].",
           "You have a ticket: bring the code.",
+          "[Good to know: {know}]",
         ].join("\n"),
         textMessage: "Tomorrow: {event}[ at {time}][, {place}]. Bring your ticket's code.",
         push: { title: "Tomorrow[ at {time}]", body: "{short}[, {place}]. Bring your ticket." },
@@ -120,6 +123,7 @@ export const ticketingRoutineMail = {
         text: [
           "{event} is tomorrow[, starting {when}][ at {venue}].",
           "You have {count} tickets: bring the code.",
+          "[Good to know: {know}]",
         ].join("\n"),
         textMessage: "Tomorrow: {event}[ at {time}][, {place}]. Bring your {count} tickets' codes.",
         push: {

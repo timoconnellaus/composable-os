@@ -244,6 +244,8 @@ export interface ClientPart {
   addresses?: ClientAddresses;
   /** Its verified sender domains (`RegistrySnapshot.senderDomains`): `COS_SENDER_DOMAINS`. */
   senderDomains?: readonly string[];
+  /** The products' domains (`RegistrySnapshot.productDomains`): none holds an allowed origin. */
+  productDomains?: readonly string[];
   /** Its database: the handle for its schema, opened by the directory (postgres-fleet.ts). */
   database: CrmDb;
   /**
@@ -310,23 +312,25 @@ function frozen<T>(value: T): T {
  * of the callback hostname, which is on the fleet's domain) left out, and every one of `served`,
  * the client's own hostnames cos-app serves (its staff, desk and preview addresses, which since
  * stage 67 step 13 may be on its own domain); anything that is not an http(s) origin is left for
- * the surface's own parser to refuse. With no callback hostname, as is.
+ * the surface's own parser to refuse. Every origin under one of `productDomains` goes too: a
+ * sibling there is another client's (stage 133, ADR 1820).
  */
 export function withoutFleetOrigins(
   value: string,
   callback: string | undefined,
   served: readonly (string | null)[] = [],
+  productDomains: readonly string[] = [],
 ): string {
   const host = canonicalHostname(callback);
-  if (!host) return value;
-  const fleet = registrableDomain(host);
+  if (!host && !productDomains.length) return value;
+  const kept = [...(host ? [registrableDomain(host)] : []), ...productDomains];
   return value
     .split(/[\s,]+/)
     .filter(Boolean)
     .filter((entry) => {
       try {
         const name = canonicalHostname(new URL(entry).hostname);
-        return !(name && (isUnder(name, fleet) || served.includes(name)));
+        return !(name && (kept.some((d) => isUnder(name, d)) || served.includes(name)));
       } catch {
         return true;
       }
@@ -433,6 +437,7 @@ export function buildClientEnvironment<E extends HostBindings>(env: E, part: Cli
       out.API_ALLOWED_ORIGINS,
       (env as unknown as { COS_CALLBACK_HOSTNAME?: string }).COS_CALLBACK_HOSTNAME,
       part.addresses ? [part.addresses.staff, part.addresses.desk, part.addresses.preview] : [],
+      part.productDomains,
     );
   }
   // The client's own secrets: each only into a name `ENV_NAMES` says that kind fills, so a

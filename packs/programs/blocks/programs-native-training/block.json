@@ -9,6 +9,7 @@
     "programs-native-session",
     "programs-native-history",
     "programs-native-progress",
+    "programs-native-own",
     "native-base"
   ],
   "packages": {

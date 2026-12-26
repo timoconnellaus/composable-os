@@ -4,6 +4,8 @@
 // chooses, `order.start` when they pay), holds the stock while they pay, refuses what cannot be
 // sent where they asked, and decides what must be agreed to: this asks and shows the answer.
 //
+// A promo code is typed beside the total, which is priced again with it (stage 170).
+//
 // What must be agreed to first (stage 44: an agreement attached to "Buying from the shop") is the
 // host's refusal of "Pay": the documents are shown inline (the web-agree block's step) and "Pay"
 // is tried again. A visitor's agreements and address travel in the buying call, held in memory
@@ -17,6 +19,7 @@ import {
   agreementRefusal,
   forgetAfter,
   joinName,
+  orderCode,
   type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
@@ -60,6 +63,7 @@ import { Input } from "../ui-input/input.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
+import { PromoCode } from "../web-who-can/promo-code.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
 export type CheckoutAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "useGuestVersions">;
@@ -169,7 +173,9 @@ export function Checkout({
   const delivery: DeliveryChoice | null = option
     ? { object: DELIVERY, id: option.id, ...(address ? { address } : {}) }
     : null;
-  const quote = shop.useQuote(basket.lines, delivery);
+  const [promo, setPromo] = useState<string | null>(null);
+  const quote = shop.useQuote(basket.lines, delivery, promo);
+  const code = promo ? orderCode(quote.data) : null;
 
   if (paying && credit) {
     return (
@@ -210,10 +216,14 @@ export function Checkout({
   const toDo = [
     ...(option ? [] : ["This shop does not post or hand over orders online yet."]),
     ...(priced?.problems
-      .filter((p) => p.rule !== "address_needed" || !fieldsMissing)
+      // What is wrong with a code is said at its box.
+      .filter((p) => p.rule !== "code_not_valid" && (p.rule !== "address_needed" || !fieldsMissing))
       .map((p) => p.message) ?? []),
   ];
-  const ready = Boolean(priced) && toDo.length === 0 && (fieldsMissing || Boolean(priced?.ready));
+  const ready =
+    Boolean(priced) &&
+    toDo.length === 0 &&
+    (fieldsMissing || Boolean(priced?.ready) || code === "not_valid");
 
   async function pay(given: AgreeInput[] | null = agreed) {
     if (!delivery) return;
@@ -224,6 +234,8 @@ export function Checkout({
         forgetAfter(start, {
           lines: orderLines(basket.lines),
           delivery,
+          // One that is not needed (another offer is better) is not sent: the price shown is paid.
+          ...(promo && code === "applied" ? { code: promo } : {}),
           ...(signedIn ? {} : { email: email.trim() }),
           ...(!signedIn && given && previous?.kind !== "read_again" ? { agreements: given } : {}),
         }),
@@ -429,6 +441,7 @@ export function Checkout({
           <p aria-busy="true">Pricing your order…</p>
         ) : null}
       </section>
+      <PromoCode value={promo} answer={code} busy={quote.isPending} onChange={setPromo} />
       {said ? <p role="status">{said}</p> : null}
       {agreed ? (
         <p className="text-sm">

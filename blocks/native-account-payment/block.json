@@ -3,7 +3,7 @@
   "pack": null,
   "skin": "native",
   "noPurchase": true,
-  "operations": [],
+  "operations": ["owing.get"],
   "files": ["payment.tsx", "LICENSE"],
   "dependsOn": ["native-base"],
   "packages": {
