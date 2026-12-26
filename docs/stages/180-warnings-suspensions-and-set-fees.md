@@ -85,6 +85,9 @@ location only (a class has no location on main until stage 168); a message as a 
 5. A membership ended by the business ends on its day, and "can't join again" refuses a new one until
    staff let them back.
 
+6. Payments stay stopped for as long as any suspension that stops them stands, and an end or a pause the
+   provider didn't confirm is never said to be done.
+
 ## Suggested build order
 
 1. The host: the record, the steps, giving one, taking it back, set fees, ending a membership.

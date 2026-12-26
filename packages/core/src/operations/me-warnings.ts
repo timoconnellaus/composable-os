@@ -59,7 +59,17 @@ export const meWarnings = defineOperation({
         fee: z.object({ amount: z.number(), currency: z.string() }).nullable(),
         takenBackAt: z.string().nullable(),
         mayAnswer: z.boolean(),
-        messages: z.array(z.object({ mine: z.boolean(), words: z.string(), at: z.string() })),
+        messages: z.array(
+          z.object({
+            mine: z.boolean().describe("You wrote it"),
+            name: z
+              .string()
+              .nullable()
+              .describe("Who else on your side wrote it; null: you, or the business"),
+            words: z.string(),
+            at: z.string(),
+          }),
+        ),
       }),
     ),
   }),
@@ -82,6 +92,10 @@ export const meWarnings = defineOperation({
       rows.map((r) => r.id),
     );
     const me = ctx.principal.kind === "customer" ? ctx.principal.personId : null;
+    const names = await firstNames(
+      ctx,
+      [...messages.values()].flat().flatMap((m) => (m.by_staff ? [] : [m.author_id])),
+    );
     return {
       items: rows.map((r) => {
         const said = messages.get(r.id) ?? [];
@@ -112,12 +126,32 @@ export const meWarnings = defineOperation({
               : null,
           takenBackAt: r.taken_back_at,
           mayAnswer: !r.taken_back_at && said.length < MESSAGES_MOST,
-          messages: said.map((m) => ({ mine: !m.by_staff, words: m.words, at: m.at })),
+          messages: said.map((m) => {
+            const mine = !m.by_staff && m.author_id === me;
+            return {
+              mine,
+              name: m.by_staff || mine ? null : (names.get(m.author_id ?? "") ?? "Someone else"),
+              words: m.words,
+              at: m.at,
+            };
+          }),
         };
       }),
     };
   },
 });
+
+/** The first names of those who wrote on the person's side: them, and their guardians. */
+async function firstNames(ctx: HandlerContext, ids: readonly (string | null)[]) {
+  const wanted = [...new Set(ids.filter((id) => id !== null))];
+  if (!wanted.length) return new Map<string, string>();
+  const rows = await ctx.db
+    .selectFrom("core_person")
+    .select(["id", "given_name", "display_name"])
+    .where("id", "in", wanted)
+    .execute();
+  return new Map(rows.map((r) => [r.id, r.given_name || r.display_name]));
+}
 
 export const meWarningAnswer = defineOperation({
   name: "me.warning.answer",

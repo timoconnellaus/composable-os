@@ -608,14 +608,17 @@ async function askToEndOrKeep(
   row: SubscriptionRow,
   method: "cancelSubscription" | "resumeSubscription",
   request: Record<string, unknown>,
+  /** Told the approval it waits for. */
+  waits?: (approvalId: string | null) => void,
 ): Promise<Asked> {
-  const { outcome, error, denied } = callOutcomeOf(
-    await callSubscriptionGatekeeper(ctx.integrations, await targetFor(ctx, row), method, {
-      subscriptionId: row.id,
-      subscriptionRef: row.provider_ref,
-      ...request,
-    }),
+  const result = await callSubscriptionGatekeeper(
+    ctx.integrations,
+    await targetFor(ctx, row),
+    method,
+    { subscriptionId: row.id, subscriptionRef: row.provider_ref, ...request },
   );
+  const { outcome, error, denied } = callOutcomeOf(result);
+  if (outcome === "pending") waits?.(result.pending[0]?.actionId ?? null);
   if (outcome !== "refused") return outcome;
   if (denied) {
     throw new ConflictError(POLICY_DENIED, { subscription: row.id, rule: "policy_denied" });
@@ -676,6 +679,7 @@ export async function cancelNow(
   ctx: HandlerContext,
   row: SubscriptionRow,
   reason: string,
+  waits?: (approvalId: string | null) => void,
 ): Promise<Asked> {
   await refuseWhileCoolingOff(ctx, row);
   if (ctx.principal.kind !== "staff") {
@@ -689,7 +693,7 @@ export async function cancelNow(
       state: row.state,
     });
   }
-  return askToEndOrKeep(ctx, row, "cancelSubscription", { when: "now", reason });
+  return askToEndOrKeep(ctx, row, "cancelSubscription", { when: "now", reason }, waits);
 }
 
 /**

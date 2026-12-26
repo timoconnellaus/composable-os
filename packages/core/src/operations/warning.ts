@@ -12,7 +12,6 @@
 // me-warnings.ts. All of it is a person's own act (`actors: ["human"]`): the private note is
 // answered by warning.list alone, never to an AI, MCP, pack code or a customer.
 import type { CoreDatabase } from "@composable-os/db";
-import { jsonColumn } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { ConflictError, ValidationError } from "../errors.ts";
@@ -22,6 +21,7 @@ import { loadOrderCurrency, saveSetting } from "../orders/settings.ts";
 import { MAX_CHARGE } from "../owing/charges.ts";
 import { nextPayments } from "../owing/next.ts";
 import { type StopRecipients, stopRecipients } from "../person-stops/mail.ts";
+import { personMay } from "../person-stops/may.ts";
 import { upcomingBookings } from "../person-stops/upcoming.ts";
 import { warningPhotos } from "../photos/store.ts";
 import { holdsPermission } from "../principals.ts";
@@ -31,7 +31,7 @@ import { localDay } from "../time/local.ts";
 import { visibleSource } from "../visibility/index.ts";
 import { barOf } from "../warnings/bar.ts";
 import { queueWarningMail } from "../warnings/mail.ts";
-import { heldSubscriptions, pausePreview } from "../warnings/payments.ts";
+import { heldSubscriptions, pausePreview, standing, startingAgain } from "../warnings/payments.ts";
 import {
   BOOKINGS_CHOICES,
   feeAmount,
@@ -55,9 +55,11 @@ import {
   countingWarnings,
   loadWarning,
   mayDecide,
+  mayWithout,
   messagesOf,
   ruleObjects,
   ruleWords,
+  type WarningRow,
 } from "../warnings/store.ts";
 import {
   endMessage,
@@ -250,7 +252,7 @@ export async function warningFacts(
   return { name, told, settings, zone, about, child: told.child ? name : null };
 }
 
-/** Who pays a fee for `person`: themselves, or for a child whoever pays for them. */
+/** Who pays a fee for `person`: themselves, or for a child whoever pays for them and is told. */
 export async function feePayer(
   ctx: HandlerContext,
   person: string,
@@ -258,7 +260,10 @@ export async function feePayer(
 ): Promise<string> {
   if (!told.child) return person;
   const [held] = await heldSubscriptions(ctx.db, person);
-  return held?.payer_person_id ?? told.to[0]?.personId ?? person;
+  const payer = held?.payer_person_id;
+  // Nobody pays a fee they were not told of: another guardian who is told has it instead.
+  if (payer && (!told.to.length || told.to.some((r) => r.personId === payer))) return payer;
+  return told.to[0]?.personId ?? person;
 }
 
 /** The set fee chosen, what it comes to and what the person reads. */
@@ -349,7 +354,7 @@ export const warningPreview = defineOperation({
         paidAt: z.string(),
       })
       .nullable()
-      .describe("Ending a membership: their last payment"),
+      .describe("Ending a membership: their last payment, for someone who may pay it back"),
     fee: z.object({ title: z.string(), amount: z.number(), currency: z.string() }).nullable(),
     message: z.string().nullable(),
   }),
@@ -372,7 +377,7 @@ export const warningPreview = defineOperation({
         ? await upcomingBookings(ctx, input.personId, until, from ?? ctx.now)
         : [];
     const payments = suspending
-      ? await pausePreview(ctx, input.personId)
+      ? await pausePreview(ctx, input.personId, until)
       : ending
         ? (await heldSubscriptions(ctx.db, input.personId)).map((s) => ({
             title: s.plan_title,
@@ -391,12 +396,13 @@ export const warningPreview = defineOperation({
         until,
         bookings: input.bookings,
         count: bookings.length,
-        payments:
-          input.payments === "go" && payments.length
-            ? "go"
-            : payments.some((p) => p.ok)
-              ? "stop"
-              : "none",
+        payments: {
+          stop: payments.filter((p) => p.ok && input.payments === "stop").map((p) => p.title),
+          go: payments.filter((p) => !p.ok || input.payments === "go").map((p) => p.title),
+        },
+        longer: (await personMay(ctx.db, input.personId, ctx.now)).reasons.some(
+          (r) => r.id !== null && until !== null && (r.until === null || r.until > until),
+        ),
       });
     } else if (ending) {
       message = endMessage({
@@ -429,7 +435,7 @@ export const warningPreview = defineOperation({
       from,
       bookings,
       payments,
-      lastPaid: ending ? await lastPaid(ctx, input.personId) : null,
+      lastPaid: ending && mayPayBack(ctx) ? await lastPaid(ctx, input.personId) : null,
       fee,
       message,
     };
@@ -453,6 +459,13 @@ const warningOut = z.object({
   from: z.string().nullable(),
   until: z.string().nullable(),
   live: z.boolean().describe("A suspension or an ending that stops them now"),
+  after: z
+    .object({ book: z.boolean(), comeIn: z.boolean(), payments: z.boolean() })
+    .nullable()
+    .describe(
+      "Once one that stops them is over: whether they can book and come in, and whether payments " +
+        "start again. Another hold may still stop them; null: it stops nothing",
+    ),
   endedAt: z.string().nullable().describe("When staff ended a suspension early"),
   ending: z.enum(["due", "done"]).nullable().describe("due: the membership has still to end"),
   barred: z.boolean().describe("They can't join again because of this one"),
@@ -486,6 +499,18 @@ const warningOut = z.object({
   waiting: z.boolean().describe("They wrote last: nobody has answered"),
   takenBack: z.object({ at: z.string(), by: byWhom, why: z.string().nullable() }).nullable(),
 });
+
+/** A suspension or an ending that has started, and is not over or taken back. */
+const stopsNow = (
+  r: Pick<WarningRow, "does" | "starts_at" | "ends_at" | "ended_at" | "taken_back_at">,
+  now: string,
+) =>
+  (r.does === "suspend" || r.does === "end") &&
+  r.starts_at !== null &&
+  r.starts_at <= now &&
+  !r.ended_at &&
+  !r.taken_back_at &&
+  (r.ends_at === null || r.ends_at > now);
 
 export const warningList = defineOperation({
   name: "warning.list",
@@ -528,9 +553,17 @@ export const warningList = defineOperation({
     ]);
     // The same months the next step is worked out from.
     const counted = new Set(await countingWarnings(db, input.personId, ctx.now, settings.months));
+    const after = new Map<string, { book: boolean; comeIn: boolean; payments: boolean }>();
+    for (const r of rows.filter((row) => stopsNow(row, ctx.now))) {
+      const left = await standing(db, r.person_id, ctx.now, { without: r.id });
+      after.set(r.id, {
+        ...(await mayWithout(db, r.person_id, ctx.now, [r.stop_id])),
+        payments:
+          r.stops_payments && (await startingAgain(db, r.person_id, left, ctx.now)).length > 0,
+      });
+    }
     const items = rows.map((r) => {
       const said = messages.get(r.id) ?? [];
-      const started = r.starts_at !== null && r.starts_at <= ctx.now;
       return {
         id: r.id,
         does: r.does,
@@ -543,12 +576,8 @@ export const warningList = defineOperation({
         counts: counted.has(r.id),
         from: r.starts_at,
         until: r.ends_at,
-        live:
-          (r.does === "suspend" || r.does === "end") &&
-          started &&
-          !r.ended_at &&
-          !r.taken_back_at &&
-          (r.ends_at === null || r.ends_at > ctx.now),
+        live: stopsNow(r, ctx.now),
+        after: after.get(r.id) ?? null,
         endedAt: r.ended_at,
         ending: r.taken_back_at ? null : r.ending,
         barred: Boolean(r.barred) && !r.let_back_at && !r.taken_back_at,
@@ -667,8 +696,9 @@ export function mayCharge(ctx: HandlerContext): boolean {
   return holdsPermission(ctx.user, ctx.permissionGrants, "subscriptions:manage");
 }
 
-/** The ids of the pauses a suspension asked for. */
-export const pausesOf = (row: { pauses: unknown }) => jsonColumn<string[]>(row.pauses as string);
+/** Whether the caller may pay some of an order back, as order.refund asks. */
+const mayPayBack = (ctx: HandlerContext) =>
+  holdsPermission(ctx.user, ctx.permissionGrants, "orders:refund");
 
 export const warningOperations = [
   warningSettingsGet,

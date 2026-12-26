@@ -28,11 +28,13 @@ const mine: Out<"me.warnings"> = {
       messages: [
         {
           mine: true,
+          name: null,
           words: "They were my sister and her partner. I thought a visit was fine.",
           at: at("09:22"),
         },
         {
           mine: false,
+          name: null,
           words:
             "Thanks for telling us. Visitors need to sign in at the desk first. Call in and we'll talk it over.",
           at: at("09:28"),

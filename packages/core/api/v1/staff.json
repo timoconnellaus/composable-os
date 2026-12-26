@@ -124247,7 +124247,7 @@
     },
     {
       "name": "subscription.unpause",
-      "description": "End a subscription's pause now, before its date: the payment provider resumes it and charges a new period from today, and what it gives starts again once the provider confirms. Or withdraw a pause asked for later that has not started. Staff only, with subscriptions:manage. A person decides, not an AI assistant.",
+      "description": "End a subscription's pause now, before its date: the payment provider resumes it and charges a new period from today, and what it gives starts again once the provider confirms. Or withdraw a pause asked for later that has not started. Refused while a suspension stops their payments. Staff only, with subscriptions:manage. A person decides, not an AI assistant.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -138951,7 +138951,7 @@
     },
     {
       "name": "warning.end",
-      "description": "End a suspension now, before its day: they can book and come in again and payments start again. It still counts, and bookings it cancelled stay cancelled. They are told it is over. An owner's, unless the business lets managers.",
+      "description": "End a suspension now, before its day: they can book and come in again and payments start again, unless another suspension or hold of theirs still stands. It still counts, and bookings it cancelled stay cancelled. They are told it is over. An owner's, unless the business lets managers.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -139004,11 +139004,21 @@
               ],
               "additionalProperties": false
             }
+          },
+          "book": {
+            "type": "boolean",
+            "description": "They can book now"
+          },
+          "comeIn": {
+            "type": "boolean",
+            "description": "They can come in now"
           }
         },
         "required": [
           "id",
-          "payments"
+          "payments",
+          "book",
+          "comeIn"
         ],
         "additionalProperties": false
       },
@@ -139323,10 +139333,20 @@
         "properties": {
           "id": {
             "type": "string"
+          },
+          "book": {
+            "type": "boolean",
+            "description": "They can book now"
+          },
+          "comeIn": {
+            "type": "boolean",
+            "description": "They can come in now"
           }
         },
         "required": [
-          "id"
+          "id",
+          "book",
+          "comeIn"
         ],
         "additionalProperties": false
       },
@@ -139456,6 +139476,34 @@
                 "live": {
                   "type": "boolean",
                   "description": "A suspension or an ending that stops them now"
+                },
+                "after": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "book": {
+                          "type": "boolean"
+                        },
+                        "comeIn": {
+                          "type": "boolean"
+                        },
+                        "payments": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "book",
+                        "comeIn",
+                        "payments"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Once one that stops them is over: whether they can book and come in, and whether payments start again. Another hold may still stop them; null: it stops nothing"
                 },
                 "endedAt": {
                   "description": "When staff ended a suspension early",
@@ -139678,6 +139726,7 @@
                 "from",
                 "until",
                 "live",
+                "after",
                 "endedAt",
                 "ending",
                 "barred",
@@ -140008,7 +140057,7 @@
                 "type": "null"
               }
             ],
-            "description": "Ending a membership: their last payment"
+            "description": "Ending a membership: their last payment, for someone who may pay it back"
           },
           "fee": {
             "anyOf": [
@@ -140577,7 +140626,7 @@
     },
     {
       "name": "warning.sweep",
-      "description": "The host's hourly step for memberships the business ends: on the day set, what is still booked is cancelled and the payment provider is asked to end the plan, again each hour until it has. The host's own cron only.",
+      "description": "The host's hourly step for one person: end a membership whose day has come (what is still booked is cancelled, and the payment provider is asked again each hour until it has ended), or keep the payments of what they hold as their suspensions say. The host's own cron only.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -140585,21 +140634,30 @@
       "kind": "mutation",
       "input": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The warning (wrn_…)"
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          }
+        }
       },
       "output": {
         "type": "object",
         "properties": {
-          "ended": {
-            "type": "number"
-          },
-          "waiting": {
-            "type": "number"
+          "done": {
+            "type": "boolean"
           }
         },
         "required": [
-          "ended",
-          "waiting"
+          "done"
         ],
         "additionalProperties": false
       },
@@ -140612,7 +140670,7 @@
     },
     {
       "name": "warning.takeBack",
-      "description": "Take back a warning, a suspension, the ending of a membership or a set fee: it no longer counts, they can book and come in again, payments start again, a fee not paid yet comes off, and what lost bookings used is given back. They are told (not for something only written down). Answers which bookings can be made again: ask warning.giveBack for each. A membership that has already ended stays ended. An owner's, unless the business lets managers.",
+      "description": "Take back a warning, a suspension, the ending of a membership or a set fee: it no longer counts, its hold is over and payments start again, unless another suspension or hold of theirs still stands, a fee not paid yet comes off, and what lost bookings used is given back. They are told (not for something only written down). Answers which bookings can be made again: ask warning.giveBack for each. A membership that has already ended stays ended. An owner's, unless the business lets managers.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -140740,8 +140798,19 @@
             "description": "paid: refund the order instead"
           },
           "stillEnded": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The plans that have already ended: they join again to have them"
+          },
+          "book": {
             "type": "boolean",
-            "description": "Their membership has already ended: they join again"
+            "description": "They can book now"
+          },
+          "comeIn": {
+            "type": "boolean",
+            "description": "They can come in now"
           }
         },
         "required": [
@@ -140750,7 +140819,9 @@
           "refunded",
           "payments",
           "fee",
-          "stillEnded"
+          "stillEnded",
+          "book",
+          "comeIn"
         ],
         "additionalProperties": false
       },

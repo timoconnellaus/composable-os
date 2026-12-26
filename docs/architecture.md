@@ -2330,7 +2330,9 @@ runner's minute step sends the emails of a hold, and nothing else waits for it.
 of the kind `suspended`, the end of a membership, or neither. `warning.preview` says first what that
 does, and which of the business's steps comes next. `personRules` also names how the object's bookings
 are lost (`lose`) and made again (`again`), and an object with `houseRules` is what a warning can be
-about. `warning.takeBack` undoes the hold, the paused payments and the fee. A set fee is a waiting charge.
+about. `warning.takeBack` undoes the hold, the paused payments and the fee. While any suspension that
+stops payments stands, `warnings/payments.ts` keeps what the person holds paused, and `warning.sweep`
+checks it each hour, one person to a save. A set fee is a waiting charge.
 Suspending, ending and taking back are for an owner unless the setting lets managers. The private note
 and photo go to staff with `people:hold` alone; `me.warnings` gives a customer, or a child's parent, the
 message and the answers.

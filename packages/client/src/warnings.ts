@@ -23,7 +23,8 @@ export interface MyWarning {
   fee: { amount: number; currency: string } | null;
   takenBackAt: string | null;
   mayAnswer: boolean;
-  messages: { mine: boolean; words: string; at: string }[];
+  /** `name`: who else on their side wrote it, a parent or the child; null: the reader, or the team. */
+  messages: { mine: boolean; name: string | null; words: string; at: string }[];
 }
 
 /** The operations the warning hooks call, as the generated client types them. */
@@ -60,6 +61,10 @@ export function warningTitle(warning: MyWarning, locale?: string): string {
   }[warning.does]();
   return warning.person.self ? what : `${warning.person.name}: ${what}`;
 }
+
+/** Who wrote a message, as its reader sees it. */
+export const warningAuthor = (message: MyWarning["messages"][number]): string =>
+  message.mine ? "You" : (message.name ?? "The team");
 
 /** What is under the title: the rule, the day it was given, and whether it was taken back. */
 export function warningNotes(warning: MyWarning, locale?: string): string[] {

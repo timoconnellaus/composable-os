@@ -626,7 +626,7 @@ export type Operations = {
   "me.warnings": {
     kind: "query";
     input: Record<string, unknown>;
-    output: { items: ({ id: string; person: { id: string; name: string; self: boolean }; does: ("warn") | ("suspend") | ("end") | ("fee"); about: (string) | (null); told: (string) | (null); at: string; from: (string) | (null); until: (string) | (null); live: boolean; over: boolean; fee: ({ amount: number; currency: string }) | (null); takenBackAt: (string) | (null); mayAnswer: boolean; messages: { mine: boolean; words: string; at: string }[] })[] };
+    output: { items: ({ id: string; person: { id: string; name: string; self: boolean }; does: ("warn") | ("suspend") | ("end") | ("fee"); about: (string) | (null); told: (string) | (null); at: string; from: (string) | (null); until: (string) | (null); live: boolean; over: boolean; fee: ({ amount: number; currency: string }) | (null); takenBackAt: (string) | (null); mayAnswer: boolean; messages: ({ mine: boolean; name: (string) | (null); words: string; at: string })[] })[] };
   };
   /**
    * A short-lived token to play one ready video, and where it plays (HLS, DASH, Stream's player), signed by the host: staff may play any; a customer or the public only a video that a published record they may read shows, in a part they may read (a lesson's video only for a holder of access to its course, a trailer for anyone). Anything else, and a made-up id, is not found. The token is for this video only, lives at most an hour, and never allows a download. Read-only.

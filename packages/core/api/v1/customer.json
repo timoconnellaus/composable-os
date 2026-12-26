@@ -9483,7 +9483,15 @@
                     "type": "object",
                     "properties": {
                       "mine": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "You wrote it"
+                      },
+                      "name": {
+                        "description": "Who else on your side wrote it; null: you, or the business",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "words": {
                         "type": "string"
@@ -9494,6 +9502,7 @@
                     },
                     "required": [
                       "mine",
+                      "name",
                       "words",
                       "at"
                     ],

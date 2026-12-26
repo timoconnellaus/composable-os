@@ -34,6 +34,8 @@ follows, and the person reads it in plain words, with a way to answer. Everythin
   door need nothing new. An object says how its bookings are given back or lost with
   [`personRules`](/reference/behaviours/#personrules).
 - Payments of a plan are paused and started again through the payment provider, as staff would do it.
+  While any suspension that stops payments stands, what the person holds stays paused. Every hour the host
+  checks that, asks again for anything the provider didn't confirm, and tells owners which payments go on.
 - A set fee is a waiting charge ([Joining fees and late payments](/capabilities/late-payments/)).
 
 ## Main flows
@@ -43,7 +45,8 @@ follows, and the person reads it in plain words, with a way to answer. Everythin
   change. Nothing happens until they press the button at the foot.
 - **Hear their side.** The person reads the message in My account, under Warnings, and answers there. For
   a child, their parents or guardians do. Staff answer on the person's page.
-- **Take it back.** The hold ends, payments start again and a fee comes off. Bookings that still have a
+- **Take it back.** The hold ends, payments start again and a fee comes off. When another suspension or
+  hold still stands, nothing starts until that is over, and the message says so. Bookings that still have a
   place are booked again, and staff see which don't.
 - **Add a set fee.** Staff pick it, say for how long where it goes by the minute, and add a note. The
   person is emailed, and it is on their next payment.

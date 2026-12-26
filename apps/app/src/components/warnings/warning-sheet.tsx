@@ -16,7 +16,7 @@ import { formatDateTime, holdDay } from "#/lib/format";
 import { callOp } from "#/lib/operations";
 import { errorMessage, invalidateOps, useOp, useOpMutation } from "#/lib/query";
 import { CHANGES, sayUnpaid } from "./warning-banner";
-import { didWords, feeState, titleOf, type Warning } from "./words";
+import { didWords, feeState, mayWords, titleOf, type Warning } from "./words";
 
 export function WarningSheet({
   warning,
@@ -39,8 +39,8 @@ export function WarningSheet({
 
   async function onLetBack() {
     try {
-      await letBack.mutateAsync({ id: warning.id });
-      toast.success(`${name} can join again`);
+      const may = await letBack.mutateAsync({ id: warning.id });
+      toast.success(may.book ? `${name} can join again` : `Done. ${mayWords(name, may)}`);
     } catch (error) {
       toast.error(errorMessage(error));
     }
@@ -288,7 +288,11 @@ function TakeBack({
         toast.warning("The fee was already paid. Open its order to pay it back.");
       }
       if (done.refunded) toast.success("What they paid for single bookings is being paid back");
-      if (done.stillEnded) toast.warning("Their membership had already ended, so they join again");
+      if (done.stillEnded.length) {
+        toast.warning(
+          `Already ended, so they join again to have it: ${done.stillEnded.join(", ")}`,
+        );
+      }
       toast.success(warning.does === "note" ? "Taken back" : `Taken back. ${name} is being told.`);
       onDone(again);
     } catch (error) {
@@ -329,14 +333,15 @@ function TakeBack({
 /** What taking it back does, before it is done. */
 export function takeBackWords(warning: Warning, name: string): string {
   const parts = ["It won't count any more."];
-  if (warning.does === "suspend") {
-    parts.push(`${name} can book and come in again, and payments start again.`);
+  if (warning.does === "suspend" && warning.after) {
+    parts.push(mayWords(name, warning.after));
+    if (warning.after?.payments) parts.push("Payments start again.");
   }
   if (warning.does === "end") {
     parts.push(
       warning.ending === "due"
         ? "The membership carries on."
-        : `${name} can book and come in again. A membership that has ended stays ended.`,
+        : `The membership has ended and stays ended. ${warning.after?.book ? `${name} can join again.` : mayWords(name, warning.after)}`,
     );
   }
   if (warning.does === "fee") parts.push("The fee comes off if it isn't paid yet.");

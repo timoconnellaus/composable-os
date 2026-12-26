@@ -6,6 +6,7 @@ import {
   accountTime,
   type MyWarning,
   type WarningsHooks,
+  warningAuthor,
   warningErrorWords,
   warningNotes,
   warningTitle,
@@ -69,7 +70,7 @@ function OneWarning({
       {warning.told ? <Text style={styles.body}>{warning.told}</Text> : null}
       {warning.messages.map((m) => (
         <View key={`${m.at} ${m.words}`} style={styles.message}>
-          <Text style={styles.who}>{m.mine ? "You" : "The team"}</Text>
+          <Text style={styles.who}>{warningAuthor(m)}</Text>
           <Text style={styles.body}>{m.words}</Text>
           <Text style={styles.muted}>{accountTime(m.at)}</Text>
         </View>

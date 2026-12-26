@@ -13,7 +13,7 @@ import { untilDay } from "../person-stops/may.ts";
 import { cancelBookings, upcomingBookings } from "../person-stops/upcoming.ts";
 import { attachWarningPhoto } from "../photos/store.ts";
 import { queueWarningMail } from "../warnings/mail.ts";
-import { endMemberships, type PaymentStep, startPauses } from "../warnings/payments.ts";
+import { endMemberships, type PaymentStep, planPayments, standing } from "../warnings/payments.ts";
 import { assertMayDecide } from "../warnings/store.ts";
 import { subjectOf } from "../warnings/words.ts";
 import { endOf } from "./person-hold.ts";
@@ -164,10 +164,14 @@ export const warningGive = defineOperation({
       suspending || ending
         ? writeHold(ctx, { personId: input.personId, from, until, words: heldFor(does, about) })
         : null;
-    const pauses =
-      suspending && input.payments === "stop"
-        ? await startPauses(ctx, input.personId, until)
-        : null;
+    const stops = suspending && input.payments === "stop";
+    const pauses = stops
+      ? await planPayments(
+          ctx,
+          input.personId,
+          await standing(ctx.db, input.personId, ctx.now, { adding: { until } }),
+        )
+      : null;
     let charge: Awaited<ReturnType<typeof addPendingCharge>> | null = null;
     let feeName: string | null = null;
     if (does === "fee") {
@@ -195,7 +199,7 @@ export const warningGive = defineOperation({
         starts_at: suspending || ending ? from : null,
         ends_at: until,
         stop_id: stopId,
-        pauses: JSON.stringify(pauses?.changeIds ?? []),
+        stops_payments: stops,
         ending: ending ? "due" : null,
         barred: ending && input.barred,
         charge_id: charge?.id ?? null,
@@ -242,8 +246,8 @@ export const warningGive = defineOperation({
       let payments: PaymentStep[] = [];
       if (pauses) payments = await pauses.ask();
       if (now) {
-        payments = await endMemberships(ctx, input.personId);
-        // One the provider would not end stays due: the hourly step asks again.
+        payments = await endMemberships(ctx, { id, asked: "{}" }, input.personId);
+        // One not known to have ended stays due: the hourly step asks again.
         if (payments.every((p) => p.ok)) {
           await db
             .updateTable("core_warning")

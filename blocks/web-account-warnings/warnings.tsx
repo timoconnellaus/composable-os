@@ -6,6 +6,7 @@ import {
   accountTime,
   type MyWarning,
   type WarningsHooks,
+  warningAuthor,
   warningErrorWords,
   warningNotes,
   warningTitle,
@@ -72,7 +73,7 @@ function OneWarning({
         <ul className="grid gap-2" aria-label="What was said">
           {warning.messages.map((m) => (
             <li key={`${m.at} ${m.words}`} className="grid gap-0.5 rounded-md bg-muted p-3 text-sm">
-              <span className="font-medium">{m.mine ? "You" : "The team"}</span>
+              <span className="font-medium">{warningAuthor(m)}</span>
               <span className="break-words whitespace-pre-line">{m.words}</span>
               <span className="text-muted-foreground">{accountTime(m.at)}</span>
             </li>

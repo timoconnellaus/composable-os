@@ -1818,6 +1818,7 @@ No fields.
 | `items[].takenBackAt` | string or null | yes |   |   |
 | `items[].mayAnswer` | boolean | yes |   |   |
 | `items[].messages` | array of object | yes |   |   |
-| `items[].messages[].mine` | boolean | yes |   |   |
+| `items[].messages[].mine` | boolean | yes |   | You wrote it |
+| `items[].messages[].name` | string or null | yes |   | Who else on your side wrote it; null: you, or the business |
 | `items[].messages[].words` | string | yes |   |   |
 | `items[].messages[].at` | string | yes |   |   |

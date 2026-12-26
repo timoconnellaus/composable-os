@@ -95,3 +95,12 @@ export function feeState(warning: Warning): string | null {
       return null;
   }
 }
+
+/** What they may do once this is over: another hold may still stop them. */
+export function mayWords(name: string, may: { book: boolean; comeIn: boolean } | null): string {
+  if (!may || (may.book && may.comeIn)) return `${name} can book and come in again.`;
+  const other = "because of another hold";
+  if (may.book) return `${name} can book again, but still can't come in, ${other}.`;
+  if (may.comeIn) return `${name} can come in again, but still can't book, ${other}.`;
+  return `${name} still can't book or come in, ${other}.`;
+}

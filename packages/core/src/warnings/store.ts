@@ -12,6 +12,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadRecord } from "../operations/record-shape.ts";
+import { personMay } from "../person-stops/may.ts";
 import { jsonList } from "../records/common.ts";
 import type { WarningSettings } from "./settings.ts";
 
@@ -111,6 +112,21 @@ export const mayDecide = (ctx: HandlerContext, settings: Pick<WarningSettings, "
 export function assertMayDecide(ctx: HandlerContext, settings: WarningSettings): void {
   if (mayDecide(ctx, settings)) return;
   throw new ForbiddenError("Only an owner can do this. Ask one.", { rule: "warning_owner" });
+}
+
+/** What `personId` may do once the holds `without` are over: another may still stop them. */
+export async function mayWithout(
+  db: Db,
+  personId: string,
+  now: string,
+  without: readonly (string | null)[],
+): Promise<{ book: boolean; comeIn: boolean }> {
+  const { reasons } = await personMay(db, personId, now);
+  const left = reasons.filter((r) => r.id === null || !without.includes(r.id));
+  return {
+    book: !left.some((r) => r.covers !== "door"),
+    comeIn: !left.some((r) => r.covers !== "bookings"),
+  };
 }
 
 /** The objects whose records are the business's house rules (`houseRules` in their manifest). */

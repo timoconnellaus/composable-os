@@ -142,7 +142,8 @@ export async function runOrdersTick(env: Env, at: Date) {
           clock: () => at,
         })
       : { told: 0, ended: 0 };
-  // Memberships the business ends, once their day has come (stage 180, ADR 2402): hourly.
+  // Memberships the business ends, once their day has come, and payments a suspension keeps
+  // stopped (stage 180, ADRs 2400 and 2402): hourly.
   const endings =
     at.getUTCMinutes() === SUBSCRIPTION_SWEEP_MINUTE
       ? await runWarningSweep(deps.crm, {
@@ -151,7 +152,7 @@ export async function runOrdersTick(env: Env, at: Date) {
           events: deps.events,
           clock: () => at,
         })
-      : { ended: 0, waiting: 0 };
+      : { ended: 0, waiting: 0, payments: 0 };
   // Paid guest drop-ins nobody said whose by the time booking closed: one call each (ADR 0560).
   const unsettled = await runUnsettledGuests(deps.crm, {
     floor: deps.floor,

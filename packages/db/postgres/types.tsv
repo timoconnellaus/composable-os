@@ -2947,6 +2947,11 @@ core_subscription_change	to_interval	TEXT	text	kysely-text
 core_subscription_change	to_interval_count	INTEGER	bigint	kysely-number	
 core_subscription_change	to_committed_until	TEXT	timestamptz	kysely-instant	
 core_subscription_change	part_amount	INTEGER	bigint	kysely-number	
+core_subscription_change	suspended	-	boolean	judgment	migration 2600 (stage 180): no SQLite column
+core_subscription_change	own_until	-	timestamptz	judgment	migration 2600 (stage 180): no SQLite column
+core_subscription_change	end_moved_to	-	timestamptz	judgment	migration 2600 (stage 180): no SQLite column
+core_subscription_change	move_outcome	-	text	judgment	migration 2600 (stage 180): no SQLite column
+core_subscription_change	approval_id	-	text	judgment	migration 2600 (stage 180): no SQLite column
 core_subscription_checkout	id	TEXT	text	kysely-text	
 core_subscription_checkout	provider	TEXT	text	kysely-text	
 core_subscription_checkout	ref	TEXT	text	kysely-text	
@@ -3676,8 +3681,9 @@ core_warning	given_at	-	timestamptz	judgment	migration 2600 (stage 180): no SQLi
 core_warning	starts_at	-	timestamptz	judgment	migration 2600 (stage 180): no SQLite column
 core_warning	ends_at	-	timestamptz	judgment	migration 2600 (stage 180): no SQLite column
 core_warning	stop_id	-	text	judgment	migration 2600 (stage 180): no SQLite column
-core_warning	pauses	-	jsonb	judgment	migration 2600 (stage 180): no SQLite column
+core_warning	stops_payments	-	boolean	judgment	migration 2600 (stage 180): no SQLite column
 core_warning	ending	-	text	judgment	migration 2600 (stage 180): no SQLite column
+core_warning	asked	-	jsonb	judgment	migration 2600 (stage 180): no SQLite column
 core_warning	barred	-	boolean	judgment	migration 2600 (stage 180): no SQLite column
 core_warning	let_back_at	-	timestamptz	judgment	migration 2600 (stage 180): no SQLite column
 core_warning	let_back_by	-	text	judgment	migration 2600 (stage 180): no SQLite column

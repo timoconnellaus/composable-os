@@ -35,7 +35,9 @@ const WARNING: MyWarning = {
   fee: null,
   takenBackAt: null,
   mayAnswer: true,
-  messages: [{ mine: false, words: "Call in any time.", at: "2027-02-02T03:00:00.000Z" }],
+  messages: [
+    { mine: false, name: null, words: "Call in any time.", at: "2027-02-02T03:00:00.000Z" },
+  ],
 };
 
 function draw(items: MyWarning[], send = vi.fn(async (_: unknown) => ({ id: "wrn_1" }))) {
@@ -72,6 +74,23 @@ describe("Warnings in My account", () => {
     expect(host.textContent).toContain("You're suspended until Tue 16 February.");
     expect(host.textContent).toContain("The team");
     expect(host.textContent).toContain("Call in any time.");
+  });
+
+  it("names the other parent, and says You only for what the reader wrote", () => {
+    const at = "2027-02-02T03:00:00.000Z";
+    draw([
+      {
+        ...WARNING,
+        messages: [
+          { mine: false, name: "Sam", words: "He was tired.", at },
+          { mine: true, name: null, words: "It won't happen again.", at },
+        ],
+      },
+    ]);
+    expect([...host.querySelectorAll("li li span.font-medium")].map((s) => s.textContent)).toEqual([
+      "Sam",
+      "You",
+    ]);
   });
 
   it("sends their side, and nothing when nothing is written", async () => {

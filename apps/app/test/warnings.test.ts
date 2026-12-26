@@ -80,8 +80,15 @@ describe("what was done", () => {
 
 describe("taking it back", () => {
   it("says what comes back before it is pressed", () => {
-    expect(takeBackWords(warning(), "Priya")).toBe(
-      "It won't count any more. Priya can book and come in again, and payments start again. They are told.",
+    const after = { book: true, comeIn: true, payments: true };
+    expect(takeBackWords(warning({ after }), "Priya")).toBe(
+      "It won't count any more. Priya can book and come in again. Payments start again. They are told.",
+    );
+    // Another suspension still stands.
+    expect(
+      takeBackWords(warning({ after: { book: false, comeIn: false, payments: false } }), "Priya"),
+    ).toBe(
+      "It won't count any more. Priya still can't book or come in, because of another hold. They are told.",
     );
     const lost = [{ how: "lost" }] as unknown as Warning["bookings"];
     expect(takeBackWords(warning({ bookings: lost }), "Priya")).toContain(
@@ -92,7 +99,7 @@ describe("taking it back", () => {
 
   it("never says an ended membership comes back", () => {
     expect(takeBackWords(warning({ does: "end", ending: "done" as never }), "Priya")).toContain(
-      "A membership that has ended stays ended.",
+      "The membership has ended and stays ended.",
     );
   });
 });

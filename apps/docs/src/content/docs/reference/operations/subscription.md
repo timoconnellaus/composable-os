@@ -842,7 +842,7 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 
 ## subscription.unpause
 
-End a subscription's pause now, before its date: the payment provider resumes it and charges a new period from today, and what it gives starts again once the provider confirms. Or withdraw a pause asked for later that has not started. Staff only, with subscriptions:manage. A person decides, not an AI assistant.
+End a subscription's pause now, before its date: the payment provider resumes it and charges a new period from today, and what it gives starts again once the provider confirms. Or withdraw a pause asked for later that has not started. Refused while a suspension stops their payments. Staff only, with subscriptions:manage. A person decides, not an AI assistant.
 
 |  |  |
 | --- | --- |

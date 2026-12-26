@@ -30,7 +30,7 @@
 import { anywaySchema } from "@composable-os/sdk";
 import { z } from "zod";
 import { guestAcceptancesSchema } from "../agreements/enforce.ts";
-import { ForbiddenError } from "../errors.ts";
+import { ConflictError, ForbiddenError } from "../errors.ts";
 import { resumeTooOld } from "../family/too-old.ts";
 import { SUBSCRIPTION_STATES } from "../fields/subscription.ts";
 import { filterSchema } from "../filter.ts";
@@ -65,6 +65,7 @@ import {
 } from "../subscriptions/subscriptions.ts";
 import { NO_TRIAL_REASONS } from "../subscriptions/trial.ts";
 import type { VisibleRecord } from "../visibility/records.ts";
+import { standing } from "../warnings/payments.ts";
 import { codeSchema } from "./order.ts";
 
 const subscriptionId = z.string().min(1).max(64).describe("Subscription id (sbs_…)");
@@ -771,7 +772,8 @@ export const subscriptionUnpause = defineOperation({
   description:
     "End a subscription's pause now, before its date: the payment provider resumes it and charges " +
     "a new period from today, and what it gives starts again once the provider confirms. Or " +
-    "withdraw a pause asked for later that has not started. Staff only, with " +
+    "withdraw a pause asked for later that has not started. Refused while a suspension stops " +
+    "their payments. Staff only, with " +
     "subscriptions:manage. A person decides, not an AI assistant.",
   input: z.object({
     id: subscriptionId,
@@ -793,6 +795,13 @@ export const subscriptionUnpause = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     const row = await subscriptionForChange(ctx, input.id);
+    const holder = row.holder_person_id;
+    if (holder && (await standing(ctx.db, holder, ctx.now))) {
+      throw new ConflictError(
+        "They are suspended, which stops these payments. End the suspension on their page first.",
+        { subscription: row.id, rule: "suspended" },
+      );
+    }
     return requestUnpause(ctx, row, input.reason);
   },
 });

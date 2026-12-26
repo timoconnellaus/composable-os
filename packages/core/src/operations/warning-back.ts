@@ -5,7 +5,8 @@
 //   warning.giveBack   then, one booking at a time: book it again where there is still a place
 //   warning.end        end a suspension now, early: it still counts, and nothing comes back
 //   warning.letBack    they may join again
-//   warning.sweep      the host's own cron: end the memberships whose day has come
+//   warning.sweep      the host's own cron: end a membership whose day has come, and keep payments
+//                      stopped for as long as a suspension stands
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -20,9 +21,23 @@ import { cancelBookings, upcomingBookings } from "../person-stops/upcoming.ts";
 import { callerMover } from "../records/lifecycle.ts";
 import { assertCreateRules } from "../records/states.ts";
 import { orgReader } from "../visibility/index.ts";
-import { endMemberships, endPauses } from "../warnings/payments.ts";
+import { withdrawApproval } from "../warnings/approvals.ts";
+import {
+  endedAlready,
+  endMemberships,
+  heldSubscriptions,
+  planPayments,
+  standing,
+  startingAgain,
+} from "../warnings/payments.ts";
 import { loadWarningSettings } from "../warnings/settings.ts";
-import { assertMayDecide, bookingsOf, loadWarning, type WarningRow } from "../warnings/store.ts";
+import {
+  assertMayDecide,
+  bookingsOf,
+  loadWarning,
+  mayWithout,
+  type WarningRow,
+} from "../warnings/store.ts";
 import { takenBackMessage } from "../warnings/words.ts";
 import { requirePerson } from "./person-hold.ts";
 import { createRecord, updateRecordAsHost } from "./record.ts";
@@ -30,8 +45,8 @@ import { loadRecord } from "./record-shape.ts";
 import {
   mayCharge,
   PERSONS_ACT,
-  pausesOf,
   paymentStep,
+  personId,
   RIGHT,
   tellAbout,
   warningId,
@@ -113,13 +128,29 @@ async function bookingAgain(
   return { object, old, again, paidBy: paidBy ? String(paidBy) : null };
 }
 
+/** What they may do afterwards: another hold may still stop them. */
+const mayOut = {
+  book: z.boolean().describe("They can book now"),
+  comeIn: z.boolean().describe("They can come in now"),
+};
+
+/** The suspensions that still stop payments without `row`, and asking for what that changes. */
+async function paymentsWithout(ctx: HandlerContext, row: WarningRow) {
+  if (!row.stops_payments) return { starts: [], ask: async () => [] };
+  const left = await standing(ctx.db, row.person_id, ctx.now, { without: row.id });
+  return {
+    starts: await startingAgain(ctx.db, row.person_id, left, ctx.now),
+    ask: (await planPayments(ctx, row.person_id, left)).ask,
+  };
+}
+
 export const warningTakeBack = defineOperation({
   name: "warning.takeBack",
   description:
     "Take back a warning, a suspension, the ending of a membership or a set fee: it no longer " +
-    "counts, they can book and come in again, payments start again, a fee not paid yet comes off, " +
-    "and what lost bookings used is given back. They are told (not for something only written " +
-    "down). Answers which bookings can be made again: ask warning.giveBack for each. A membership " +
+    "counts, its hold is over and payments start again, unless another suspension or hold of theirs " +
+    "still stands, a fee not paid yet comes off, and what lost bookings used is given back. " +
+    "They are told (not for something only written down). Answers which bookings can be made again: ask warning.giveBack for each. A membership " +
     "that has already ended stays ended. An owner's, unless the business lets managers.",
   input: z.object({
     id: warningId,
@@ -144,7 +175,10 @@ export const warningTakeBack = defineOperation({
       .object({ state: z.enum(FEE_STATES), orderId: z.string().nullable() })
       .nullable()
       .describe("paid: refund the order instead"),
-    stillEnded: z.boolean().describe("Their membership has already ended: they join again"),
+    stillEnded: z
+      .array(z.string())
+      .describe("The plans that have already ended: they join again to have them"),
+    ...mayOut,
   }),
   permission: RIGHT,
   risk: "write",
@@ -207,6 +241,10 @@ export const warningTakeBack = defineOperation({
         });
       }
     }
+    const may = await mayWithout(ctx.db, row.person_id, ctx.now, [row.stop_id]);
+    const payments = open ? await paymentsWithout(ctx, row) : { starts: [], ask: async () => [] };
+    const { ids, titles: ended, waiting } = await endedAlready(ctx, row);
+    const held = await heldSubscriptions(ctx.db, row.person_id);
     if (row.does !== "note") {
       const child = await childTold(ctx, row.person_id);
       await tellAbout(
@@ -218,18 +256,26 @@ export const warningTakeBack = defineOperation({
           does: row.does,
           bookings: ahead.length > 0,
           feeOff: fee?.state === "off",
-          paused: pausesOf(row).length > 0 && open,
+          starts: payments.starts,
+          may,
+          ended,
+          all: held.every((s) => ids.includes(s.id)),
         }),
       );
     }
-    return ctx.afterCommit(async () => ({
-      id: row.id,
-      bookings: ahead,
-      refunded,
-      payments: open ? await endPauses(ctx, pausesOf(row)) : [],
-      fee,
-      stillEnded: row.does === "end" && row.ending === "done",
-    }));
+    return ctx.afterCommit(async () => {
+      // An end nobody has approved yet is not wanted any more.
+      for (const id of waiting) await withdrawApproval(ctx, id);
+      return {
+        id: row.id,
+        bookings: ahead,
+        refunded,
+        payments: await payments.ask(),
+        fee,
+        stillEnded: ended,
+        ...may,
+      };
+    });
   },
 });
 
@@ -304,10 +350,10 @@ export const warningEnd = defineOperation({
   name: "warning.end",
   description:
     "End a suspension now, before its day: they can book and come in again and payments start " +
-    "again. It still counts, and bookings it cancelled stay cancelled. They are told it is over. " +
+    "again, unless another suspension or hold of theirs still stands. It still counts, and bookings it cancelled stay cancelled. They are told it is over. " +
     "An owner's, unless the business lets managers.",
   input: z.object({ id: warningId }),
-  output: z.object({ id: z.string(), payments: z.array(paymentStep) }),
+  output: z.object({ id: z.string(), payments: z.array(paymentStep), ...mayOut }),
   permission: RIGHT,
   risk: "write",
   ...PERSONS_ACT,
@@ -330,9 +376,12 @@ export const warningEnd = defineOperation({
       payload: { kind: "person_hold", action: "ended", holdId: row.stop_id },
       links: [{ object: "person", id: row.person_id }],
     });
+    const may = await mayWithout(ctx.db, row.person_id, ctx.now, [row.stop_id]);
+    const payments = await paymentsWithout(ctx, row);
     return ctx.afterCommit(async () => ({
       id: row.id,
-      payments: await endPauses(ctx, pausesOf(row)),
+      payments: await payments.ask(),
+      ...may,
     }));
   },
 });
@@ -343,7 +392,7 @@ export const warningLetBack = defineOperation({
     "Let someone join again after their membership was ended with 'can't join again': they can buy " +
     "a plan or a pass, book and come in. An owner's, unless the business lets managers.",
   input: z.object({ id: warningId }),
-  output: z.object({ id: z.string() }),
+  output: z.object({ id: z.string(), ...mayOut }),
   permission: RIGHT,
   risk: "write",
   ...PERSONS_ACT,
@@ -372,50 +421,60 @@ export const warningLetBack = defineOperation({
         links: [{ object: "person", id: row.person_id }],
       });
     }
-    return { id: row.id };
+    return {
+      id: row.id,
+      ...(await mayWithout(ctx.db, row.person_id, ctx.now, [row.stop_id])),
+    };
   },
 });
 
 export const warningSweep = defineOperation({
   name: "warning.sweep",
   description:
-    "The host's hourly step for memberships the business ends: on the day set, what is still " +
-    "booked is cancelled and the payment provider is asked to end the plan, again each hour until " +
-    "it has. The host's own cron only.",
-  input: z.object({}),
-  output: z.object({ ended: z.number(), waiting: z.number() }),
+    "The host's hourly step for one person: end a membership whose day has come (what is still " +
+    "booked is cancelled, and the payment provider is asked again each hour until it has ended), or " +
+    "keep the payments of what they hold as their suspensions say. The host's own cron only.",
+  input: z
+    .object({ id: warningId.optional(), personId: personId.optional() })
+    .refine((v) => Boolean(v.id) !== Boolean(v.personId), "Give a warning or a person"),
+  output: z.object({ done: z.boolean() }),
   permission: RIGHT,
   risk: "write",
   actors: ["automation"],
   hostStep: true,
   mcp: { expose: false },
-  async handler(_input, ctx) {
+  async handler(input, ctx) {
     if (ctx.origin.surface !== "system") {
-      throw new ForbiddenError("Only the host's own cron ends a membership");
+      throw new ForbiddenError("Only the host's own cron runs this");
     }
     const db = ctx.db as Kysely<CoreDatabase>;
-    let ended = 0;
-    let waiting = 0;
-    for (const row of await endingsDue(db, ctx.now).selectAll().limit(20).execute()) {
-      await cancelBookings(ctx, await upcomingBookings(ctx, row.person_id, null));
-      // Asked before this is written: the provider is asked again, harmlessly, if the save fails.
-      const steps = await endMemberships(ctx, row.person_id);
-      const stuck = steps.find((s) => !s.ok);
-      if (stuck) {
-        waiting += 1;
-        await adminNotice(db, ctx.now, {
-          title: "A membership could not be ended",
-          body:
-            `${stuck.title}: ${stuck.why}. It is tried again every hour. Look at it under ` +
-            "Payments, Subscriptions.",
-          dedupeKey: `warning.ending:${row.id}`,
-        });
-        continue;
-      }
-      ctx.write(db.updateTable("core_warning").set({ ending: "done" }).where("id", "=", row.id));
-      ended += 1;
+    if (input.personId) {
+      const person = input.personId;
+      const { ask } = await planPayments(ctx, person, await standing(db, person, ctx.now));
+      return ctx.afterCommit(async () => ({ done: (await ask()).every((step) => step.ok) }));
     }
-    return { ended, waiting };
+    const row = await endingsDue(db, ctx.now)
+      .selectAll()
+      .where("id", "=", input.id as string)
+      .executeTakeFirst();
+    if (!row) return { done: true };
+    // Asked before this is written, so payments end even while a booking can't be cancelled. What
+    // came of it is kept as it happens: nothing sent is asked for twice when the save fails.
+    const steps = await endMemberships(ctx, row, row.person_id);
+    await cancelBookings(ctx, await upcomingBookings(ctx, row.person_id, null));
+    const stuck = steps.find((s) => !s.ok);
+    if (stuck) {
+      await adminNotice(db, ctx.now, {
+        title: "A membership has not ended yet",
+        body:
+          `${await requirePerson(ctx, row.person_id)}, ${stuck.title}: ${stuck.why}. Payments go ` +
+          "on until it has ended. Look at it under Payments, Subscriptions.",
+        dedupeKey: `warning.ending:${row.id}`,
+      });
+      return { done: false };
+    }
+    ctx.write(db.updateTable("core_warning").set({ ending: "done" }).where("id", "=", row.id));
+    return { done: true };
   },
 });
 

@@ -14,8 +14,8 @@ why, how often, and a way for the person to answer.
 ## Decision
 
 1. **`core_warning` holds one thing staff did about one person**: written down, warned, suspended,
-   ended, or a set fee. It points at the hold (`core_person_stop`, kind `suspended`), the pauses and
-   the charge it made. It never stops anyone itself: every rule that does stays in the one question of
+   ended, or a set fee. It points at the hold (`core_person_stop`, kind `suspended`) and the charge it
+   made. It never stops anyone itself: every rule that does stays in the one question of
    ADR 2060.
 2. **The steps are a setting**, a list the business orders. Which time this is, is worked out when it
    is asked: warnings, suspensions and endings inside the months set, not taken back. What was only
@@ -34,11 +34,25 @@ why, how often, and a way for the person to answer.
    `person.hold.end` refuses one, because the payments it stopped must start again too.
 8. **Payments stop by the provider's own pause** on the subscriptions the person holds, never on ones
    they only pay for: a suspended parent's child keeps training. The plan's shortest and longest pause
-   are rules for a member's break and do not bind it. "Keep going" is refused unless the business
+   are rules for a member's break and do not bind it. **While any suspension that stops payments stands,
+   what they hold stays paused**, and payments start again only when the last one is over. The pause is
+   the subscription's, not the warning's: `planPayments` compares what stands with each pause and asks
+   for the difference, when a suspension is given, ended or taken back, and every hour. So a second
+   suspension moves the end of the pause there is; one with no end day (or a far one) is moved on a
+   month before the provider's 366 days run out; a shorter break of the member's own is made longer and
+   given back its end; and a plan bought meanwhile is paused. `subscription.unpause` is refused while
+   one stands. Moving an end charges nothing (the gatekeeper's `unpauseSubscription` with `until`, which
+   changes the resume date of Stripe's pause schedule). "Keep going" is refused unless the business
    turned it on, which its page says to ask a lawyer about first. A payment that can't be paused is
-   said before the suspension starts and after it.
+   said before the suspension starts and after it, and owners are told with the day of its next payment.
+   **Only an answer that says it was sent counts.** A lost one is asked for again each hour. One that
+   waits for approval says so and is asked for once; it is withdrawn when it is not wanted any more, and
+   one turned down is not asked for again for that suspension.
 9. **A set fee is a waiting charge** (ADR 2201) with its own warning record, so the person can answer it
-   and it can be taken back. The email goes out in the save that adds it.
+   and it can be taken back. The email goes out in the save that adds it. A child's fee is for whoever
+   pays for them, when they are one of those told; otherwise for a guardian who is.
+10. **A message says what is so for them**: another hold that still stands, a plan whose payments go on,
+   a membership that has already ended. A parent reads another parent's answer under their name.
 
 ## Consequences
 

@@ -192,16 +192,23 @@ function describePause(change: StoredPause) {
 function describeUnpause(change: StoredUnpause) {
   const { input } = change;
   const builder = buildDescription(
-    `Ends the pause of subscription ${input.subscriptionId} through ` +
-      `${PROVIDER_TITLES[change.provider]} now (or withdraws one not yet started): the provider ` +
-      "charges a new period from today.",
+    input.until
+      ? `Moves the end of the pause of subscription ${input.subscriptionId} through ` +
+          `${PROVIDER_TITLES[change.provider]}: it stays paused, with nothing charged, until the ` +
+          "moment below, when the provider charges a new period."
+      : `Ends the pause of subscription ${input.subscriptionId} through ` +
+          `${PROVIDER_TITLES[change.provider]} now (or withdraws one not yet started): the provider ` +
+          "charges a new period from today.",
   )
     .inline("Provider", PROVIDER_TITLES[change.provider])
     .inline("Subscription", input.subscriptionId)
     .inline("Provider's reference", input.subscriptionRef)
+    .inline("Ends", input.until ?? "now")
     .verbatim("Reason", input.reason);
   return {
-    title: sanitizeTitle(`End the pause of subscription ${input.subscriptionId}`),
+    title: sanitizeTitle(
+      `${input.until ? "Move the end of" : "End"} the pause of subscription ${input.subscriptionId}`,
+    ),
     ...builder.finish(),
     implementsRevert: false,
   };

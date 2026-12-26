@@ -630,13 +630,22 @@ export function parsePauseSubscriptionInput(
   };
 }
 
-export function parseUnpauseSubscriptionInput(value: unknown): PaymentsUnpauseSubscriptionInput {
+export function parseUnpauseSubscriptionInput(
+  value: unknown,
+  nowMs: number = Date.now(),
+): PaymentsUnpauseSubscriptionInput {
   const input = record(value, "The unpause input");
-  refuseUnknownKeys(input, ["subscriptionId", "subscriptionRef", "pauseId", "reason"]);
+  refuseUnknownKeys(input, ["subscriptionId", "subscriptionRef", "pauseId", "until", "reason"]);
+  const until = input.until === undefined ? null : moment(input.until, "until");
+  if (until !== null && until <= nowMs) throw new TypeError("until must be ahead of now.");
+  if (until !== null && until > nowMs + MAX_PAUSE_DAYS * 86_400_000) {
+    throw new TypeError(`A pause ends at most ${MAX_PAUSE_DAYS} days from now.`);
+  }
   return {
     subscriptionId: assertSubscriptionId(input.subscriptionId),
     subscriptionRef: assertProviderRef(input.subscriptionRef, "subscriptionRef"),
     pauseId: assertSubscriptionId(input.pauseId),
+    ...(until === null ? {} : { until: new Date(until).toISOString() }),
     reason: boundedString(input.reason, "reason", 500),
   };
 }

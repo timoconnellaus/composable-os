@@ -13,15 +13,19 @@ import { toast } from "sonner";
 import { useBusinessZone } from "#/components/people/hold-access";
 import { holdDay } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
-import type { Warning } from "./words";
+import { mayWords, type Warning } from "./words";
 
 /** What ending or taking back a suspension, or letting someone back, changes on their page. */
 export const CHANGES = ["person.", "record.", "extension.", "subscription.", "owing."];
 
-/** What to say when a plan's payments did not start again. */
+/** What to say when a plan's payments are not yet as they should be after a suspension is over. */
 export function sayUnpaid(payments: readonly { title: string; ok: boolean; why: string | null }[]) {
   for (const step of payments) {
-    if (!step.ok) toast.error(`${step.title}: payments did not start again. ${step.why ?? ""}`);
+    if (!step.ok) {
+      toast.error(
+        `Payments for ${step.title} haven't changed yet: ${step.why ?? "look again soon"}`,
+      );
+    }
   }
 }
 
@@ -43,9 +47,14 @@ export function WarningBanner({
 
   async function onEnd(warning: Warning) {
     try {
-      if (ended) await letBack.mutateAsync({ id: warning.id });
-      else sayUnpaid((await end.mutateAsync({ id: warning.id })).payments);
-      toast.success(ended ? `${name} can join again` : `Ended. ${name} can book again.`);
+      if (ended) {
+        const may = await letBack.mutateAsync({ id: warning.id });
+        toast.success(may.book ? `${name} can join again` : `Done. ${mayWords(name, may)}`);
+        return;
+      }
+      const done = await end.mutateAsync({ id: warning.id });
+      sayUnpaid(done.payments);
+      toast.success(`Ended. ${mayWords(name, done)}`);
     } catch (error) {
       toast.error(errorMessage(error));
     }

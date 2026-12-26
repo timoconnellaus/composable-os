@@ -618,7 +618,10 @@ export async function withdrawPlanChange(
  * Until when only the days before a shared payment day are paid (ADR 2112), or null: the
  * subscription's own schedule has not started yet.
  */
-async function heldUntil(ctx: HandlerContext, row: SubscriptionRow): Promise<string | null> {
+async function heldUntil(
+  ctx: Pick<HandlerContext, "db" | "now">,
+  row: SubscriptionRow,
+): Promise<string | null> {
   const checkout = await ctx.db
     .selectFrom("core_subscription_checkout")
     .select("first_until")
@@ -668,7 +671,7 @@ export interface RequestedPause {
  * suspension starts (stage 180), so nobody is told payments stop when they won't.
  */
 export async function whyNotPaused(
-  ctx: HandlerContext,
+  ctx: Pick<HandlerContext, "db" | "now">,
   row: SubscriptionRow,
 ): Promise<string | null> {
   if (row.state === "paused") return "it is already paused";
@@ -695,10 +698,9 @@ export async function requestPause(
     reason: string;
     /**
      * The business suspends them (stage 180, ADR 2400): the plan's shortest and longest pause are
-     * rules for a member's break and do not bind it. Only the provider's own limit does. The change
-     * is written with this id, which the warning keeps.
+     * rules for a member's break and do not bind it. Only the provider's own limit does.
      */
-    suspension?: string;
+    suspension?: boolean;
   },
 ): Promise<AfterCommit<RequestedPause>> {
   if (ctx.principal.kind !== "staff") {
@@ -730,7 +732,7 @@ export async function requestPause(
     );
   }
   await claimChangeSlot(ctx, row);
-  const id = input.suspension ?? newId("subscriptionChange");
+  const id = newId("subscriptionChange");
   ctx.write(
     ctx.db.insertInto("core_subscription_change").values({
       id,
@@ -745,6 +747,7 @@ export async function requestPause(
       to_amount: null,
       pause_from: from,
       pause_until: until,
+      suspended: input.suspension ?? false,
       effective_at: from ?? ctx.now,
       // A day after it was due to start, never shown paused: lapsed.
       expires_at: plus(from ?? ctx.now, ASKED_LIFE_MS),
@@ -842,6 +845,76 @@ export async function requestUnpause(
   });
 }
 
+/**
+ * Asks again for a pause from now whose answer was lost (stage 180). The provider is read first: one
+ * it shows paused is done, and its event is on the way. The same id is asked for, so a call that did
+ * land is not made twice.
+ */
+export async function askPauseAgain(
+  ctx: HandlerContext,
+  row: SubscriptionRow,
+  change: ChangeRow,
+): Promise<"sent" | "pending" | "unknown"> {
+  const read = await readFromProvider(ctx, row);
+  if (read?.status === "paused") {
+    await recordOutcome(ctx, change.id, "call", { call_outcome: "sent", call_error: null }, [
+      "requested",
+    ]);
+    return "sent";
+  }
+  return askProvider(ctx, row, change.id, "call", "pauseSubscription", {
+    subscriptionId: row.id,
+    subscriptionRef: row.provider_ref,
+    pauseId: change.id,
+    from: null,
+    until: change.pause_until,
+    reason: change.reason,
+  });
+}
+
+/**
+ * Moves the end of `row`'s running pause to `until` (stage 180): a suspension keeps payments stopped
+ * for as long as it stands, and a break of the member's own is given its end back after. Nothing is
+ * charged by it. `keep` is written with the new end, once the provider has it.
+ */
+export async function movePauseEnd(
+  ctx: HandlerContext,
+  row: SubscriptionRow,
+  change: ChangeRow,
+  until: string,
+  keep: Pick<Partial<ChangeRow>, "suspended" | "own_until">,
+): Promise<"sent" | "pending" | "unknown"> {
+  const asked = await askProvider(
+    ctx,
+    row,
+    change.id,
+    "move",
+    "unpauseSubscription",
+    {
+      subscriptionId: row.id,
+      subscriptionRef: row.provider_ref,
+      pauseId: change.id,
+      until,
+      reason: change.reason,
+    },
+    { end_moved_to: until },
+  );
+  if (asked === "sent") await writeMovedEnd(ctx, change.id, until, keep);
+  return asked;
+}
+
+/** The new end of a pause, once the provider has it: at once, or when its approval was given. */
+export const writeMovedEnd = (
+  ctx: HandlerContext,
+  changeId: string,
+  until: string,
+  keep: Pick<Partial<ChangeRow>, "suspended" | "own_until">,
+) =>
+  recordOutcome(ctx, changeId, "move", { pause_until: until, move_outcome: "sent", ...keep }, [
+    "requested",
+    "applied",
+  ]);
+
 /** Said when this host's own policy denied a call, so it was never sent. */
 export const POLICY_DENIED =
   "This was not sent to the payment provider: the approval policy blocks it, so nothing changed";
@@ -891,7 +964,7 @@ export type AskContext = Pick<HandlerContext, "db" | "integrations" | "operation
 async function recordOutcome(
   ctx: AskContext,
   changeId: string,
-  what: "call" | "end" | "withdraw",
+  what: "call" | "end" | "withdraw" | "move",
   values: Partial<ChangeRow>,
   fromStates: ChangeRow["state"][],
 ): Promise<boolean> {
@@ -938,31 +1011,43 @@ export async function askProvider(
   ctx: AskContext,
   row: SubscriptionRow,
   changeId: string,
-  which: "call" | "end",
+  which: "call" | "end" | "move",
   method: "changeSubscription" | "pauseSubscription" | "unpauseSubscription" | "voidPendingUpdate",
   request: Record<string, unknown>,
+  /** Written on the change with what came of it. */
+  more: Partial<ChangeRow> = {},
 ): Promise<"sent" | "pending" | "unknown"> {
   const at = new Date().toISOString();
-  const record = (outcome: CallOutcome, error: string | null) =>
-    which === "call"
+  // The approval it waits for, so that it is never asked for twice (stage 180).
+  const record = (outcome: CallOutcome, error: string | null, approval: string | null = null) =>
+    which === "move"
       ? recordOutcome(
           ctx,
           changeId,
-          "call",
-          {
-            call_outcome: outcome,
-            call_error: error,
-            ...(outcome === "refused" ? { state: "lapsed" as const } : {}),
-          },
-          ["requested", "waiting"],
+          "move",
+          { ...more, move_outcome: outcome, approval_id: approval },
+          ["requested", "applied"],
         )
-      : recordOutcome(
-          ctx,
-          changeId,
-          "end",
-          { end_outcome: outcome, end_error: error, end_at: at },
-          ["requested", "waiting", "applied"],
-        );
+      : which === "call"
+        ? recordOutcome(
+            ctx,
+            changeId,
+            "call",
+            {
+              call_outcome: outcome,
+              call_error: error,
+              approval_id: approval,
+              ...(outcome === "refused" ? { state: "lapsed" as const } : {}),
+            },
+            ["requested", "waiting"],
+          )
+        : recordOutcome(
+            ctx,
+            changeId,
+            "end",
+            { end_outcome: outcome, end_error: error, end_at: at, approval_id: approval },
+            ["requested", "waiting", "applied"],
+          );
   const target = await paymentsTarget(ctx.db);
   if (target.provider !== row.provider) {
     const message = `This subscription is with ${row.provider}, and payments now use ${target.provider}`;
@@ -978,7 +1063,7 @@ export async function askProvider(
     return "unknown";
   }
   const { outcome, error, denied } = callOutcomeOf(result);
-  await record(outcome, error);
+  await record(outcome, error, result.pending[0]?.actionId ?? null);
   if (denied) {
     throw new ConflictError(POLICY_DENIED, {
       subscription: row.id,

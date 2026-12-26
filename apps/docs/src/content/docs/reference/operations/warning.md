@@ -8,7 +8,7 @@ editUrl: false
 
 ## warning.end
 
-End a suspension now, before its day: they can book and come in again and payments start again. It still counts, and bookings it cancelled stay cancelled. They are told it is over. An owner's, unless the business lets managers.
+End a suspension now, before its day: they can book and come in again and payments start again, unless another suspension or hold of theirs still stands. It still counts, and bookings it cancelled stay cancelled. They are told it is over. An owner's, unless the business lets managers.
 
 |  |  |
 | --- | --- |
@@ -33,6 +33,8 @@ End a suspension now, before its day: they can book and come in again and paymen
 | `payments[].title` | string | yes |   | The plan |
 | `payments[].ok` | boolean | yes |   |   |
 | `payments[].why` | string or null | yes |   | Why not, when it could not |
+| `book` | boolean | yes |   | They can book now |
+| `comeIn` | boolean | yes |   | They can come in now |
 
 ## warning.give
 
@@ -132,6 +134,8 @@ Let someone join again after their membership was ended with 'can't join again':
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
+| `book` | boolean | yes |   | They can book now |
+| `comeIn` | boolean | yes |   | They can come in now |
 
 ## warning.list
 
@@ -170,6 +174,10 @@ Someone's warnings, suspensions and set fees, the newest first: which house rule
 | `items[].from` | string or null | yes |   |   |
 | `items[].until` | string or null | yes |   |   |
 | `items[].live` | boolean | yes |   | A suspension or an ending that stops them now |
+| `items[].after` | object or null | yes |   | Once one that stops them is over: whether they can book and come in, and whether payments start again. Another hold may still stop them; null: it stops nothing |
+| `items[].after.book` | boolean | yes |   |   |
+| `items[].after.comeIn` | boolean | yes |   |   |
+| `items[].after.payments` | boolean | yes |   |   |
 | `items[].endedAt` | string or null | yes |   | When staff ended a suspension early |
 | `items[].ending` | `"due"`, `"done"` or null | yes |   | due: the membership has still to end |
 | `items[].barred` | boolean | yes |   | They can't join again because of this one |
@@ -259,7 +267,7 @@ Before giving someone a warning: which time this is inside the months the busine
 | `payments[].title` | string | yes |   | The plan |
 | `payments[].ok` | boolean | yes |   |   |
 | `payments[].why` | string or null | yes |   | Why not, when it could not |
-| `lastPaid` | object or null | yes |   | Ending a membership: their last payment |
+| `lastPaid` | object or null | yes |   | Ending a membership: their last payment, for someone who may pay it back |
 | `lastPaid.orderId` | string | yes |   |   |
 | `lastPaid.title` | string | yes |   |   |
 | `lastPaid.left` | number | yes |   | What can still be paid back, in minor units |
@@ -402,7 +410,7 @@ Set what follows when someone breaks a house rule (1 to 10 steps, the last one r
 
 ## warning.sweep
 
-The host's hourly step for memberships the business ends: on the day set, what is still booked is cancelled and the payment provider is asked to end the plan, again each hour until it has. The host's own cron only.
+The host's hourly step for one person: end a membership whose day has come (what is still booked is cancelled, and the payment provider is asked again each hour until it has ended), or keep the payments of what they hold as their suspensions say. The host's own cron only.
 
 |  |  |
 | --- | --- |
@@ -414,18 +422,20 @@ The host's hourly step for memberships the business ends: on the day set, what i
 
 ### Input
 
-No fields.
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string |   | min length 1, max length 64 | The warning (wrn_…) |
+| `personId` | string |   | min length 1, max length 64 | The person (per_…) |
 
 ### Output
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `ended` | number | yes |   |   |
-| `waiting` | number | yes |   |   |
+| `done` | boolean | yes |   |   |
 
 ## warning.takeBack
 
-Take back a warning, a suspension, the ending of a membership or a set fee: it no longer counts, they can book and come in again, payments start again, a fee not paid yet comes off, and what lost bookings used is given back. They are told (not for something only written down). Answers which bookings can be made again: ask warning.giveBack for each. A membership that has already ended stays ended. An owner's, unless the business lets managers.
+Take back a warning, a suspension, the ending of a membership or a set fee: it no longer counts, its hold is over and payments start again, unless another suspension or hold of theirs still stands, a fee not paid yet comes off, and what lost bookings used is given back. They are told (not for something only written down). Answers which bookings can be made again: ask warning.giveBack for each. A membership that has already ended stays ended. An owner's, unless the business lets managers.
 
 |  |  |
 | --- | --- |
@@ -461,4 +471,6 @@ Take back a warning, a suspension, the ending of a membership or a set fee: it n
 | `fee` | object or null | yes |   | paid: refund the order instead |
 | `fee.state` | `"off"`, `"paid"` | yes |   |   |
 | `fee.orderId` | string or null | yes |   |   |
-| `stillEnded` | boolean | yes |   | Their membership has already ended: they join again |
+| `stillEnded` | array of string | yes |   | The plans that have already ended: they join again to have them |
+| `book` | boolean | yes |   | They can book now |
+| `comeIn` | boolean | yes |   | They can come in now |

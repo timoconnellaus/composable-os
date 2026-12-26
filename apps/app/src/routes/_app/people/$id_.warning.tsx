@@ -394,13 +394,15 @@ function Decide({
         suspending
           ? `${name} is suspended${told}`
           : ending
-            ? `The membership ${fromDay ? `ends on ${fromDay}` : "has ended"}`
+            ? `The membership ${fromDay ? `ends on ${fromDay}` : given.payments.every((p) => p.ok) ? "has ended" : "is being ended"}`
             : shown.tells.length
               ? `${name} is being told`
               : "The warning is on their page",
       );
       for (const step of given.payments) {
-        if (!step.ok) toast.error(`${step.title}: payments did not stop. ${step.why ?? ""}`);
+        if (step.ok) continue;
+        const not = ending ? `${step.title} hasn't ended yet` : `Payments for ${step.title} go on`;
+        toast.error(`${not}: ${step.why ?? "ask the payment company"}`);
       }
       await payBack();
       await onDone();

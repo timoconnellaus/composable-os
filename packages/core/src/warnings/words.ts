@@ -17,6 +17,21 @@ export function howLong(days: number): string {
   return `${n} ${unit}${n === 1 ? "" : "s"}`;
 }
 
+const list = (names: readonly string[]) =>
+  names.length < 2 ? names.join() : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+
+/** "Payments", or which plans' when `others` do something else. */
+const paymentsFor = (plans: readonly string[], others: readonly string[]) =>
+  others.length ? `Payments for ${list([...new Set(plans)])}` : "Payments";
+
+/** What they may do now that this is over: something else may still stop them. */
+export function mayAgain(who: string, may: { book: boolean; comeIn: boolean }): string {
+  if (may.book && may.comeIn) return `${who} can book and come in again`;
+  if (may.book) return `${who} can book again, but still can't come in, because of another hold`;
+  if (may.comeIn) return `${who} can come in again, but still can't book, because of another hold`;
+  return `${who} still can't book or come in, because of another hold`;
+}
+
 export interface MessageFacts {
   /** The child's first name, when it goes to a parent. */
   child: string | null;
@@ -44,11 +59,14 @@ export function suspendMessage(
     until: string | null;
     bookings: BookingsChoice;
     count: number;
-    /** Payments of theirs that stop; `go`: they keep going; `none`: they pay for nothing. */
-    payments: "stop" | "go" | "none";
+    /** The plans whose payments stop, and those whose payments go on; both empty: none. */
+    payments: { stop: readonly string[]; go: readonly string[] };
+    /** Another hold of theirs lasts longer than this one. */
+    longer: boolean;
   },
 ): string {
-  const { child, until, count } = facts;
+  const { child, until, count, longer } = facts;
+  const { stop, go } = facts.payments;
   const day = until ? untilDay(until, facts.now, facts.zone) : null;
   const who = child ?? "you";
   const had = `the ${count === 1 ? "booking" : `${count} bookings`} ${who} had in that time`;
@@ -63,9 +81,10 @@ export function suspendMessage(
     count > 0 &&
       facts.bookings === "lose" &&
       `${had.charAt(0).toUpperCase()}${had.slice(1)} ${count === 1 ? "is" : "are"} lost, and ${count === 1 ? "isn't" : "aren't"} paid back.`,
-    facts.payments === "stop" && `Payments stop${day ? " until then" : " too"}.`,
-    facts.payments === "go" && "Payments keep going.",
-    day && "Everything comes back by itself.",
+    stop.length > 0 &&
+      `${paymentsFor(stop, go)} stop${longer ? "" : day ? " until then" : " too"}.`,
+    go.length > 0 && `${paymentsFor(go, stop)} keep going.`,
+    day && !longer && "Everything comes back by itself.",
     ANSWER,
   ]);
 }
@@ -111,22 +130,37 @@ export function takenBackMessage(
     bookings: boolean;
     /** The fee comes off; false: it was already on a payment or an order. */
     feeOff: boolean;
-    /** Payments it stopped start again. */
-    paused: boolean;
+    /** The plans whose payments start again. */
+    starts: readonly string[];
+    may: { book: boolean; comeIn: boolean };
+    /** An ending: the plans that have ended all the same, and whether that is all they had. */
+    ended: readonly string[];
+    all: boolean;
   },
 ): string {
-  const { child, does } = facts;
+  const { child, does, ended, all } = facts;
   const whose = child ? `${child}'s` : "your";
   const who = child ?? "you";
   const Who = child ?? "You";
+  const again = `${mayAgain(Who, facts.may)}.`;
   return join([
     does === "warn" && `We've taken back ${whose} warning. It no longer counts.`,
     does === "fee" &&
       (facts.feeOff ? "We've taken back the fee. You don't pay it." : "We've taken back the fee."),
-    does === "suspend" &&
-      `We've taken back ${whose} suspension. ${Who} can book and come in again${facts.paused ? ", and payments start again" : ""}.`,
+    does === "suspend" && `We've taken back ${whose} suspension. ${again}`,
+    facts.starts.length > 0 && "Payments start again.",
     does === "end" &&
-      `We've changed our mind about ending ${whose} membership. ${Who} can book and come in again.`,
+      ended.length === 0 &&
+      `We've changed our mind about ending ${whose} membership. ${again}`,
+    does === "end" &&
+      ended.length > 0 &&
+      (all
+        ? `We've taken back our decision to end ${whose} membership, but it has already ended. ` +
+          (facts.may.book
+            ? `${Who} can join again whenever ${child ? "they" : "you"} like.`
+            : again)
+        : `We've taken back our decision to end ${whose} membership. ${list([...new Set(ended)])} ` +
+          `${ended.length === 1 ? "has" : "have"} already ended, and the rest carries on. ${again}`),
     facts.bookings &&
       `We're booking ${who} back in where there's still a place. The bookings in your account show which.`,
   ]);

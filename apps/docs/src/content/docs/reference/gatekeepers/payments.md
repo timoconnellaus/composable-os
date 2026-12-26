@@ -383,11 +383,16 @@ export interface PaymentsPauseSubscriptionInput {
   reason: string;
 }
 
-/** What `unpauseSubscription()` takes: end a pause now (or withdraw one not yet started). */
+/**
+ * What `unpauseSubscription()` takes: end a pause now (or withdraw one not yet started), or with
+ * `until`, move the end of one that is running and change nothing else (stage 180).
+ */
 export interface PaymentsUnpauseSubscriptionInput {
   subscriptionId: string;
   subscriptionRef: string;
   pauseId: string;
+  /** When the running pause ends instead (ISO 8601): ahead of now, at most 366 days. */
+  until?: string;
   reason: string;
 }
 
@@ -790,7 +795,7 @@ export interface PaymentsSession {
   pauseSubscription(
     input: PaymentsPauseSubscriptionInput,
   ): Promise<PaymentsSubscriptionChangeReceipt>;
-  /** Submits `payments.subscription.unpause`: ends a pause now, or withdraws one not started. */
+  /** Submits `payments.subscription.unpause`: ends a pause now or on another day, or withdraws one. */
   unpauseSubscription(
     input: PaymentsUnpauseSubscriptionInput,
   ): Promise<PaymentsSubscriptionChangeReceipt>;

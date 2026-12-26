@@ -217,6 +217,9 @@ Use a membership plan of 30.00 and two more (70.00, 15.00), with `pauseMinDays` 
    Record whether a release on its own keeps a paused subscription paused (not documented).
    **Check 37:** with a card that declines, ending a pause leaves it paused; the host shows "ending
    the pause did not finish", and asking again once the card works resumes it.
+   **Check 37b:** suspend a member for 2 weeks (Give a warning), then again for 4: the schedule's
+   `resume_at` moves to the later day, the subscription stays `paused` and nothing is charged. End the
+   longer one: it moves back. End the last one: it resumes and charges once.
    **Check 38:** `POST /v1/subscriptions/:id/resume` on a paused subscription with no schedule
    accepts `billing_cycle_anchor[type]=now` with the pinned version.
 6a. **Upgrade needing 3D Secure.** With a card that requires authentication, ask an upgrade.

@@ -1048,12 +1048,21 @@ export class FakePaymentsLedger {
     return { ok: true, deliveries: [this.#delivery("updated", sub)] };
   }
 
-  /** Ends a pause now, or withdraws one that has not started. */
+  /** Ends a pause now, moves the end of one that is running, or withdraws one not started. */
   async unpause(
     input: PaymentsUnpauseSubscriptionInput,
   ): Promise<{ ok: true; deliveries: FakeWebhookBody[] } | { ok: false; reason: string }> {
     const sub = await this.getSubscription(input.subscriptionRef);
     if (!sub) return { ok: false, reason: "no subscription has that reference" };
+    if (input.until) {
+      if (sub.status !== "paused" || !sub.resumeAt) {
+        return { ok: false, reason: "the subscription is not paused" };
+      }
+      sub.resumeAt = input.until;
+      this.#tick();
+      this.#putSubscription(sub);
+      return { ok: true, deliveries: [this.#delivery("updated", sub)] };
+    }
     if (sub.status !== "paused") {
       if (!sub.pauseAt) return { ok: false, reason: "the subscription is not paused" };
       sub.pauseAt = null;

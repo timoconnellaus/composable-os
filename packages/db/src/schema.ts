@@ -1701,9 +1701,11 @@ export interface CoreWarningTable {
   starts_at: string | null;
   ends_at: string | null;
   stop_id: string | null;
-  /** Ids of core_subscription_change. */
-  pauses: Defaulted<string>;
+  /** While it stands, what they hold stays paused. */
+  stops_payments: Defaulted<boolean>;
   ending: "due" | "done" | null;
+  /** Subscription id to "sent", "unknown" or the id of the approval its end waits for. */
+  asked: Defaulted<string>;
   barred: Defaulted<boolean>;
   let_back_at: Defaulted<string | null>;
   let_back_by: Defaulted<string | null>;
@@ -5107,6 +5109,12 @@ export interface CoreSubscriptionChangeTable {
   to_interval_count: Defaulted<number | null>;
   to_committed_until: Defaulted<Timestamp | null>;
   part_amount: Defaulted<number | null>;
+  /** Migration 2600 (stage 180): a pause a suspension asked for, or whose end it moved. */
+  suspended: Defaulted<boolean>;
+  own_until: Defaulted<Timestamp | null>;
+  end_moved_to: Defaulted<Timestamp | null>;
+  move_outcome: Defaulted<"sent" | "pending" | "unknown" | "refused" | null>;
+  approval_id: Defaulted<string | null>;
 }
 
 /**
