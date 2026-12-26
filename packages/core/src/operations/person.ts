@@ -99,6 +99,8 @@ import {
 
 export { TRASH_RETENTION_DAYS } from "../records/common.ts";
 
+import { queueEraseWarnings, queueMergeWarnings } from "../warnings/people.ts";
+
 // --- Schemas -----------------------------------------------------------------------------------
 
 const personId = z.string().startsWith("per_").max(64).describe("Person id (per_…)");
@@ -1266,6 +1268,7 @@ export const personMerge = defineOperation({
     // What their family asked, signed and was told (stage 163, ADR 2230).
     queueMergeFamily(ctx, survivor.id, merged.id);
     queueMergeOwing(ctx, survivor.id, merged.id);
+    queueMergeWarnings(ctx, survivor.id, merged.id);
     queueMergeVisits(ctx, survivor.id, merged.id);
     const familyLinks = {
       moved: plan.moved,
@@ -1599,6 +1602,7 @@ export const personErase = defineOperation({
     queueEraseProof(ctx, ids);
     queueEraseFamily(ctx, ids, subject.addresses);
     queueEraseOwing(ctx, ids);
+    queueEraseWarnings(ctx, ids);
     queueEraseVisits(ctx, ids);
     const counts = await queueErase(ctx, {
       object: "person",

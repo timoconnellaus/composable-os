@@ -664,6 +664,23 @@ export interface RequestedPause {
 }
 
 /**
+ * Why `row` can't be paused now, in a few words for staff; null when it can. Asked before a
+ * suspension starts (stage 180), so nobody is told payments stop when they won't.
+ */
+export async function whyNotPaused(
+  ctx: HandlerContext,
+  row: SubscriptionRow,
+): Promise<string | null> {
+  if (row.state === "paused") return "it is already paused";
+  if (row.state === "trialing") return "its free time isn't over";
+  if (row.state !== "active") return "a payment is owed";
+  if (flag(row.cancel_at_period_end) || row.cancel_at !== null) return "it is already ending";
+  if (await heldUntil(ctx, row)) return "its regular payments haven't started";
+  const { open } = await openChange(ctx.db, row.id, ctx.now);
+  return open ? "another change to it is waiting" : null;
+}
+
+/**
  * Asks the provider to pause `row` from now (or `from`) until `until` (decision 10: staff only,
  * for a set time within the plan's bounds). The host refuses what the provider would (on trial,
  * unpaid, paused, set to end, or held until a shared payment day, which the provider calls a
@@ -672,12 +689,22 @@ export interface RequestedPause {
 export async function requestPause(
   ctx: HandlerContext,
   row: SubscriptionRow,
-  input: { from?: string | undefined; until: string; reason: string },
+  input: {
+    from?: string | undefined;
+    until: string;
+    reason: string;
+    /**
+     * The business suspends them (stage 180, ADR 2400): the plan's shortest and longest pause are
+     * rules for a member's break and do not bind it. Only the provider's own limit does. The change
+     * is written with this id, which the warning keeps.
+     */
+    suspension?: string;
+  },
 ): Promise<AfterCommit<RequestedPause>> {
   if (ctx.principal.kind !== "staff") {
     throw new ValidationError("Only staff pause a subscription", { rule: "staff" });
   }
-  const bounds = await pauseBounds(ctx, row);
+  const bounds = input.suspension ? { min: 0, max: MAX_PAUSE_DAYS } : await pauseBounds(ctx, row);
   if (!bounds) {
     throw new ValidationError("Subscriptions to this plan are not paused", { rule: "no_pause" });
   }
@@ -703,7 +730,7 @@ export async function requestPause(
     );
   }
   await claimChangeSlot(ctx, row);
-  const id = newId("subscriptionChange");
+  const id = input.suspension ?? newId("subscriptionChange");
   ctx.write(
     ctx.db.insertInto("core_subscription_change").values({
       id,

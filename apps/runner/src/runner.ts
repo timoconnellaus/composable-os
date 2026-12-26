@@ -58,6 +58,7 @@ import {
   sendReadyPushes,
   sendReadyTexts,
   sendScheduledTexts,
+  sendWarningMail,
   setDeployedProduct,
   setDeployedTestEnvironment,
   type WorkingCopy,
@@ -603,6 +604,7 @@ export async function minuteTick(env: Env, at: Date) {
       offerMail: null,
       familyMail: null,
       owing: null,
+      warningMail: null,
       quotes: null,
       customerSignup: null,
       deferredRuns: null,
@@ -768,6 +770,13 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.owing },
     ),
   );
+  // The emails about warnings and set fees (stage 180, ADR 2400).
+  const warningMail = await minuteStep("warning emails", () =>
+    sendWarningMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.warnings },
+    ),
+  );
   // Quotes (stage 35 step 6, ADR 0736): sent quotes past their valid-until expire. A quiet minute
   // is one indexed read.
   const quotes = await minuteStep("quotes", () =>
@@ -847,6 +856,7 @@ export async function minuteTick(env: Env, at: Date) {
     offerMail,
     familyMail,
     owing,
+    warningMail,
     quotes,
     customerSignup,
 

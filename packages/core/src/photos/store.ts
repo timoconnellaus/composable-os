@@ -21,6 +21,7 @@ import { getObject, listObjects } from "../fields/index.ts";
 import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadRecord } from "../operations/record-shape.ts";
+import { holdsPermission } from "../principals.ts";
 import { jsonList } from "../records/common.ts";
 import { FILE_PURGE_BATCH, FILE_PURGE_ROUNDS, STAGED_FILE_HOURS } from "../records/files.ts";
 import { isLiveDependant } from "../visibility/guardians.ts";
@@ -81,6 +82,9 @@ export async function memberFile(
 /** What a picture of a card sent as proof is on (ADR 2301): `core_person_proof`, no pack's record. */
 const PROOF_CARD = { object: "personProof", field: "card" } as const;
 
+/** What a photo of what happened is on (ADR 2400): `core_warning`. */
+const WARNING_PHOTO = { object: "warning", field: "photo" } as const;
+
 /** The field of `object` that holds members' files of this use, by name. */
 function memberField(
   row: MemberFileRow,
@@ -119,6 +123,13 @@ export async function mayOpen(
     if (!row.person_id || !person) return false;
     if (caller.kind === "customer") return actsFor(ctx, row.person_id);
     const may = ctx.user.role === "admin" || (ctx.permissionGrants ?? []).includes("proof:check");
+    return may && (await loadRecord(ctx, person, row.person_id)) !== null;
+  }
+  // What happened is private to the staff who may put people on hold (ADR 2400): never the person.
+  if (row.object_type === WARNING_PHOTO.object) {
+    const person = getObject("person");
+    if (caller.kind !== "staff" || !row.person_id || !person) return false;
+    const may = holdsPermission(ctx.user, ctx.permissionGrants, "people:hold");
     return may && (await loadRecord(ctx, person, row.person_id)) !== null;
   }
   const at = memberField(row);
@@ -320,6 +331,41 @@ export async function attachProofCard(
     });
   }
   ctx.write(...placed.statements);
+}
+
+/** Puts a photo staff just added about `personId` on a warning, in the warning's batch. */
+export async function attachWarningPhoto(
+  ctx: HandlerContext,
+  file: string,
+  warning: { id: string; personId: string },
+): Promise<void> {
+  const placed = await placeFile(
+    ctx,
+    file,
+    sql`use = 'private' AND user_id = ${ctx.user.id} AND person_id = ${warning.personId}`,
+    { ...WARNING_PHOTO, id: warning.id },
+  );
+  if (!placed) {
+    throw new ValidationError("That photo isn't here any more. Add it again.", {
+      field: "photoId",
+      rule: "file_not_found",
+    });
+  }
+  ctx.write(...placed.statements);
+}
+
+/** The photo of what happened, for each warning that has one, by warning. */
+export async function warningPhotos(
+  db: Kysely<CoreDatabase>,
+  warningIds: readonly string[],
+): Promise<Map<string, string>> {
+  const rows = await db
+    .selectFrom("core_member_file")
+    .select(["id", "record_id"])
+    .where("object_type", "=", WARNING_PHOTO.object)
+    .where("record_id", "in", jsonList(warningIds))
+    .execute();
+  return new Map(rows.map((row) => [String(row.record_id), row.id]));
 }
 
 /** The picture of its card, for each proof that has one, by proof. */

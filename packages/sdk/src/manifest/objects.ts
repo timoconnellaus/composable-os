@@ -204,6 +204,7 @@ export const objectManifestSchema = z.object({
   needed: neededManifestSchema.optional(),
   healthNotes: healthNotesManifestSchema.optional(),
   personRules: personRulesManifestSchema.optional(),
+  houseRules: z.literal(true).optional(),
   states: statesManifestSchema.optional(),
   claims: claimsManifestSchema.optional(),
   unique: uniqueManifestSchema.optional(),

@@ -174,12 +174,22 @@ const BOOKING_STATES = [
   { value: "attended", label: "Attended" },
   { value: "no_show", label: "No-show" },
   { value: "cancelled_by_us", label: "Cancelled by the {term:business}" },
+  // Taken by a suspension, the use kept (stage 180, ADR 2401). Never why: every coach reads it.
+  { value: "lost", label: "Lost while on hold" },
   { value: "moved", label: "Moved" },
   { value: "expired", label: "Expired" },
 ];
 
 /** Cancelled with a class the gym cancels: each booking holding a place or a use, or waiting. */
-const FOLLOW_CANCEL = ["booked", "waiting", "pending", "attended", "no_show", "late_cancelled"];
+const FOLLOW_CANCEL = [
+  "booked",
+  "waiting",
+  "pending",
+  "attended",
+  "no_show",
+  "late_cancelled",
+  "lost",
+];
 
 /** A booking that holds or waits for a place, and so counts as the Person's one for its class. */
 const ACTIVE = ["pending", "booked", "waiting", "attended", "no_show"];
@@ -237,6 +247,7 @@ const APPOINTMENT_STATES = [
   { value: "attended", label: "Attended" },
   { value: "no_show", label: "No-show" },
   { value: "cancelled_by_us", label: "Cancelled by the business" },
+  { value: "lost", label: "Lost while on hold" },
   { value: "moved", label: "Moved" },
   { value: "expired", label: "Expired" },
 ];
@@ -278,6 +289,7 @@ const APPOINTMENT_SCHEDULED = archetypes.scheduled({
     late_cancelled: "cancelled",
     excused: "cancelled",
     cancelled_by_us: "cancelled",
+    lost: "cancelled",
     moved: "cancelled",
     expired: "cancelled",
   },
@@ -781,6 +793,7 @@ export default defineExtension({
     // A house rule (stage 179): one line, with a sentence more when it needs one. Shown everywhere,
     // or only for one room or one class type. None to start with.
     houserule: {
+      houseRules: true,
       label: "House rule",
       plural: "House rules",
       icon: "list-checks",
@@ -1455,6 +1468,9 @@ export default defineExtension({
           },
           { from: "no_show", to: "attended", by: ["staff"] },
           { from: FOLLOW_CANCEL, to: "cancelled_by_us", by: ["host"], final: true },
+          // A suspension takes it (stage 180, ADR 2401): the place is free, the use stays spent. Taken
+          // back, it is cancelled as the business's by the move above.
+          { from: "booked", to: "lost", by: ["host"] },
           // A move to another class: made only by making the new booking (`movedFrom`), in its
           // batch (ADR 0551), and only before the class starts; after it, giving the use back is a
           // person's act (returnUse). A member's own change is free until their cancel would be
@@ -1519,6 +1535,8 @@ export default defineExtension({
         zone: "class.timezone",
         what: ["class.classType"],
         cancel: "cancelled_by_us",
+        lose: "lost",
+        again: ["person", "class", "online", "paidOtherwise", "madeBy", "note", "gear"],
         anyway: "anywayRules",
         // Ticked in, they came: a visit (stage 169, ADR 2290). The check-in tablet ticks them.
         came: { state: "attended", ends: "class.endsAt", at: "markedAt" },
@@ -1682,6 +1700,7 @@ export default defineExtension({
           late_cancelled: "cancelled",
           excused: "cancelled",
           cancelled_by_us: "called_off",
+          lost: "called_off",
         },
       },
       timelineLinks: ["person"],
@@ -2456,6 +2475,9 @@ export default defineExtension({
             tools: ["cancelAppointmentByUs"],
             final: true,
           },
+          // Taken by a suspension, the session kept; given back when staff take that back (ADR 2401).
+          { from: "booked", to: "lost", by: ["host"] },
+          { from: "lost", to: "cancelled_by_us", by: ["host"], final: true },
         ],
         // Nobody marked it: attended, 30 minutes after it ends (the spec's decision 9). The
         // session is kept either way, so this changes only reporting. Never one whose coach left
@@ -2542,6 +2564,22 @@ export default defineExtension({
         zone: "timezone",
         what: ["service"],
         cancel: "cancelled_by_us",
+        lose: "lost",
+        again: [
+          "person",
+          "service",
+          "lengthOption",
+          "staffMember",
+          "room",
+          "startsAt",
+          "endsAt",
+          "timezone",
+          "paidOtherwise",
+          "owes",
+          "madeBy",
+          "note",
+          "gear",
+        ],
         anyway: "anywayRules",
         // A visit too (stage 169, ADR 2290).
         came: { state: "attended", ends: "endsAt", at: "markedAt" },
@@ -2609,6 +2647,7 @@ export default defineExtension({
           late_cancelled: "cancelled",
           excused: "cancelled",
           cancelled_by_us: "called_off",
+          lost: "called_off",
         },
       },
       // Before an appointment (stage 44, ADRs 0641 and 0644): what the business attaches here is

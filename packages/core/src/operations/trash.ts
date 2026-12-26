@@ -29,6 +29,7 @@ import { deleteFilesOfNotes } from "../records/files.ts";
 import { queueEraseLinks } from "../records/person-links.ts";
 import { queueEraseRestricted } from "../records/restricted.ts";
 import { visibleTable } from "../visibility/index.ts";
+import { queueEraseWarnings } from "../warnings/people.ts";
 
 /**
  * Everything in Trash: what trash.list shows, the UI can restore, and trash.purge hard-deletes
@@ -303,6 +304,10 @@ export const trashPurge = defineOperation({
     );
     // And what they owed (stage 160, ADR 2202).
     queueEraseOwing(
+      ctx,
+      purged.filter((r) => r.object === "person").map((r) => r.id),
+    );
+    queueEraseWarnings(
       ctx,
       purged.filter((r) => r.object === "person").map((r) => r.id),
     );

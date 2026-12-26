@@ -1683,6 +1683,83 @@ export interface CoreFamilyMailTable {
   created_at: string;
 }
 
+/** Migration 2600 (ADR 2400): one thing staff did about one Person who broke a house rule. */
+export interface CoreWarningTable {
+  id: string;
+  person_id: string;
+  does: "note" | "warn" | "suspend" | "end" | "fee";
+  rule_object: string | null;
+  rule_id: string | null;
+  /** The house rule's words as they were, or a set fee's name. */
+  about: string | null;
+  /** Private: only a person on the staff with `people:hold` reads it. */
+  note: string | null;
+  /** What they were told; null: nobody was. */
+  told: string | null;
+  given_by: string | null;
+  given_at: string;
+  starts_at: string | null;
+  ends_at: string | null;
+  stop_id: string | null;
+  /** Ids of core_subscription_change. */
+  pauses: Defaulted<string>;
+  ending: "due" | "done" | null;
+  barred: Defaulted<boolean>;
+  let_back_at: Defaulted<string | null>;
+  let_back_by: Defaulted<string | null>;
+  charge_id: string | null;
+  amount: number | null;
+  currency: string | null;
+  ended_at: Defaulted<string | null>;
+  ended_by: Defaulted<string | null>;
+  taken_back_at: Defaulted<string | null>;
+  taken_back_by: Defaulted<string | null>;
+  taken_back_why: Defaulted<string | null>;
+}
+
+/** Migration 2600: the person's side of a warning, and what staff answered. */
+export interface CoreWarningMessageTable {
+  id: string;
+  warning_id: string;
+  by_staff: boolean;
+  author_id: string | null;
+  words: string;
+  at: string;
+}
+
+/** Migration 2600 (ADR 2401): a booking a suspension or an ending took. */
+export interface CoreWarningBookingTable {
+  warning_id: string;
+  object: string;
+  record_id: string;
+  title: string;
+  starts_at: string;
+  zone: string;
+  how: "given_back" | "lost";
+  /** The booking made in its place once it was taken back. */
+  again_id: Defaulted<string | null>;
+}
+
+/** Migration 2600: one email about a warning. */
+export interface CoreWarningMailTable {
+  id: string;
+  warning_id: string;
+  person_id: string;
+  what: "given" | "answer" | "taken_back";
+  to_address: string;
+  subject: string;
+  words: string;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: string | null;
+  claimed_at: Defaulted<string | null>;
+  sent_at: Defaulted<string | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: string;
+}
+
 /** Migration 2260 (ADR 2063): what one Person can book, until a moment. */
 export interface CorePersonLimitTable {
   person_id: string;
@@ -6442,6 +6519,10 @@ export interface CoreDatabase {
   core_person_stop: CorePersonStopTable;
   core_person_limit: CorePersonLimitTable;
   core_person_stop_mail: CorePersonStopMailTable;
+  core_warning: CoreWarningTable;
+  core_warning_message: CoreWarningMessageTable;
+  core_warning_booking: CoreWarningBookingTable;
+  core_warning_mail: CoreWarningMailTable;
   core_family_request: CoreFamilyRequestTable;
   core_guardian_signing: CoreGuardianSigningTable;
   core_age_step: CoreAgeStepTable;

@@ -714,6 +714,44 @@ describe("on hold, or limited in what they can book", () => {
     expect(await book(limited, other.roomId, at(6, 9))).toMatchObject({ reason: "limited" });
     expect((await book(limited, roomId, at(6, 9))).result).toBe("booked");
   });
+
+  it("is lost in a suspension, and booked again with what was paid when that is taken back", async () => {
+    const { roomId, lengthIds } = await newRoom();
+    const who = await member("suspended");
+    const ask = { roomId, lengthId: lengthIds[0], personId: who.personId, startsAt: at(6, 9) };
+    const booked = await call("roomFor", { ...ask, pays: "there", sure: true }, staff());
+    const id = booked.roomBookingId as string;
+    await call("roomPaid", { roomBookingId: id }, staff());
+    const { id: warning } = await run<{ id: string }>(
+      "warning.give",
+      {
+        personId: who.personId,
+        does: "suspend",
+        bookings: "lose",
+        bookingIds: [id],
+        message: "Told.",
+      },
+      staff(),
+    );
+    expect((await get(BOOKING, id)).state).toBe("lost");
+    const { bookings } = await run<{ bookings: { object: string; id: string }[] }>(
+      "warning.takeBack",
+      { id: warning },
+      staff(),
+    );
+    expect(bookings).toMatchObject([{ object: BOOKING, id }]);
+    const again = await run<{ id: string }>(
+      "warning.giveBack",
+      { id: warning, object: BOOKING, bookingId: id },
+      staff(),
+    );
+    const [was, now] = [await get(BOOKING, id), await get(BOOKING, again.id)];
+    expect(was.state).toBe("cancelled_by_us");
+    for (const field of ["room", "startsAt", "endsAt", "person", "amount", "paidAt"]) {
+      expect(now[field], field).toEqual(was[field]);
+    }
+    expect(now).toMatchObject({ state: "booked", person: who.personId });
+  });
 });
 
 describe("at the desk", () => {
