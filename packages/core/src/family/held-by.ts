@@ -7,11 +7,27 @@ import { NotFoundError, ValidationError } from "../errors.ts";
 import type { HandlerContext } from "../operation.ts";
 import { isLiveDependant, linkGuardStatement } from "../visibility/guardians.ts";
 
+type Field = "holderPersonId" | "forPersonId" | "personId";
+
 export async function heldBy(
   ctx: HandlerContext,
   payerPersonId: string | null,
   named: string | undefined,
-  field: "holderPersonId" | "forPersonId",
+  field: Field,
+): Promise<string | null> {
+  const holder = await wouldHold(ctx, payerPersonId, named, field);
+  if (ctx.principal.kind === "customer" && holder !== null && holder !== payerPersonId) {
+    ctx.write(linkGuardStatement(ctx.principal.personId, holder));
+  }
+  return holder;
+}
+
+/** The same answer for a price asked before anyone buys: nothing is written, so no guard. */
+export async function wouldHold(
+  ctx: HandlerContext,
+  payerPersonId: string | null,
+  named: string | undefined,
+  field: Field,
 ): Promise<string | null> {
   if (named === undefined || named === payerPersonId) return payerPersonId;
   const { principal } = ctx;
@@ -19,7 +35,6 @@ export async function heldBy(
     if (!(await isLiveDependant(ctx.db, principal.personId, named))) {
       throw new NotFoundError("person", named);
     }
-    ctx.write(linkGuardStatement(principal.personId, named));
     return named;
   }
   if (principal.kind !== "staff") {

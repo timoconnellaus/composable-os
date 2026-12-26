@@ -8,6 +8,8 @@ import {
   CheckSquareIcon,
   ClockIcon,
   CopyIcon,
+  DoorOpenIcon,
+  HandCoinsIcon,
   HomeIcon,
   InboxIcon,
   LayoutDashboardIcon,
@@ -42,6 +44,7 @@ export interface NavItem {
     | "/organisations"
     | "/orders"
     | "/subscriptions"
+    | "/owing"
     | "/tasks"
     | "/automations"
     | "/notifications"
@@ -62,6 +65,7 @@ export interface NavItem {
     | "/settings/ai"
     | "/settings/duplicates"
     | "/settings/opening-hours"
+    | "/settings/getting-in"
     | "/settings/orders"
     | "/settings/inbox"
     | "/status";
@@ -110,6 +114,13 @@ export const MAIN_NAV: NavItem[] = [
     label: "Subscriptions",
     icon: RepeatIcon,
     keywords: ["members", "trials", "past due", "failing", "recurring", "plans", "cancel"],
+  },
+  {
+    to: "/owing",
+    label: "Owes money",
+    icon: HandCoinsIcon,
+    keywords: ["debt", "failed payment", "overdue", "unpaid", "arrears", "late"],
+    permission: "subscriptions:manage",
   },
   { to: "/tasks", label: "Tasks", icon: CheckSquareIcon, keywords: ["todo"] },
   {
@@ -234,10 +245,26 @@ export const SETTINGS_NAV: NavItem[] = [
     keywords: ["staffed", "public holidays", "special days", "closed", "rooms", "settings"],
   },
   {
+    to: "/settings/getting-in",
+    label: "Getting in",
+    icon: DoorOpenIcon,
+    keywords: ["door", "door code", "access", "after hours", "check in", "off-peak", "settings"],
+  },
+  {
     to: "/settings/orders",
     label: "Order settings",
     icon: ShoppingBagIcon,
-    keywords: ["currency", "payments", "expiry", "part payment", "return sites", "settings"],
+    keywords: [
+      "currency",
+      "payments",
+      "failed payment",
+      "late",
+      "owed",
+      "expiry",
+      "part payment",
+      "return sites",
+      "settings",
+    ],
     adminOnly: true,
   },
   {

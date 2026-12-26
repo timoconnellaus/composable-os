@@ -21,6 +21,8 @@ export default defineNodeTestConfig({
     // What wrangler.jsonc's vars and the Workers suite's bindings gave the runner.
     COS_PACKS: "*",
     COS_ORG_EXTENSIONS: "",
+    // The packs whose suites run a second time in the host process (ADR 2600, scripts/test.mjs).
+    COS_IN_HOST_PACKS: process.env.COS_TEST_IN_HOST_PACKS ?? "",
     COS_TEST_ENVIRONMENT: "",
     APPROVAL_FLOOR: "",
     COS_CHECKS_URL: "",
@@ -34,6 +36,9 @@ export default defineNodeTestConfig({
     TEXT_PROVIDER: "fake",
     TEXT_SENDER_NUMBER: "+61400000999",
     TEXT_FAKE_WEBHOOK_SECRET: "fake-text-test-secret",
+    // The push module's fake provider (stage 148).
+    PUSH_PROVIDER: "fake",
+    PUSH_FAKE_SECRET: "fake-push-test-secret",
     // The email-send module (stage 73 step 6): the domains a sender may use and the colleagues'.
     // No AWS keys: SES is signed with the box's role, which the fake SES answers for
     // (test/fake-ses.ts), so nothing else in the suite reaches AWS.

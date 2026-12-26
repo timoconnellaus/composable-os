@@ -1,13 +1,13 @@
 ---
 title: "Bookings"
-description: "A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; and one-to-one appointments staff book."
+description: "A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; one to ones and rooms, which members or staff book."
 sidebar:
   label: "Overview"
   order: 0
 editUrl: false
 ---
 
-A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; and one-to-one appointments staff book.
+A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; one to ones and rooms, which members or staff book.
 
 
 ## What it is for
@@ -21,9 +21,14 @@ single class on the web. Coaches see the day's classes and tick who came. The bu
 types only staff book) hold for everyone: members, staff, the assistant and any API call.
 
 It also runs one-to-one sessions (appointments): the business's kinds of session (a 60-minute
-personal training session), booked by staff for a client with one of its coaches, paid from a pass
-that covers sessions or at the desk. A coach is never booked into a session over a class, a duty
+personal training session, a first assessment, a massage), booked by staff for a client or by the
+member themselves on the phone app or the website, with one of its coaches, paid from a pass or
+membership that covers sessions or at the desk. A coach is never booked into a session over a class, a duty
 or another session, and a private room is never taken twice.
+
+And it lets members book a room for themselves (a sauna, a recovery room, a studio, a court), whole or
+by the place, for so long and so many people, inside the room's hours and its own limits. Their
+membership's plan includes it, or they pay its price at the business.
 
 It requires no other pack: its class types are its own. It spends the uses that
 [Memberships](/packs/memberships/) holds, when that pack is installed. The Programs pack, a gym's
@@ -35,6 +40,9 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
   Strength). A class type is in one stream or none, and anyone who reads the timetable reads a
   class's stream with it, unless its class type is booked by staff only: the public and members
   do not read that class type, but for a member booked into it.
+- **Label** (`bookings.label`): the business's own word on a class (Beginner, Silent, Women only),
+  on a class type or on one date of it. Members filter the timetable by labels. None ship with the
+  pack, and a label stops nobody booking.
 - **Class type** (`bookings.classtype`): a kind of class (Strength, Yoga, Kids), with its name,
   order and colour, and its own rules when they differ from the organisation's: how many days
   ahead it opens, when booking closes, when a cancel is late, when the waitlist stops, when the
@@ -49,10 +57,18 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
   read too, so their class's session is answered from it.
 - **Class** (`bookings.class`): one dated class, made by a series or by hand. It has places, a
   coach and a room. Its times, zone, class type, coach's shift and room are the scheduled
-  archetype's, as an appointment's and a job's visit are.
+  archetype's, as an appointment's and a job's visit are. One class can have its own labels, a note
+  members read, a place it moves to in wet weather, and whoever usually takes it, so a stand-in
+  shows as "Sam for Mia".
+- **An online class**: a class type, or one class, is here, here or online, or online only, with a
+  link. A booking to join online takes no place in the room. Its person is given the link from some
+  minutes before the start until the class ends (`joinLink`), and nobody else is given it at all.
 - **Booking** (`bookings.booking`): one Person's place in one class. Its state says where it is:
   booked, waiting, held while paying, cancelled, cancelled late, attended, no-show, moved and the
   rest.
+- **Weekly booking** (`bookings.repeat`): one Person's class at one weekday and local time every week,
+  with an optional first and last day, the weeks they skip, and whether to join the waitlist. The
+  host books each week from it. It is active, asking (its class moved to another time) or ended.
 - **Closure** (`bookings.closure`): dates on which a series makes no classes.
 - **Room** and **coach** (`bookings.room`, `bookings.staffmember`): where a class is and who coaches it.
   A coach is a staff account with a coach profile.
@@ -64,7 +80,12 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
 - **Service** (`bookings.service`): a kind of one-to-one session: its length, a buffer before and
   after, the rooms it may use in order, the step its start times keep, and its own booking rules
   when they differ from the business's. Who gives it is a qualification (Rostering's), not a list
-  on the service.
+  on the service. Members book it only once a person has opened it to them (`bookable`); until then it
+  is the desk's. It may allow paying at the business (`payThere`) and be held by video.
+- **Length** (`bookings.servicelength`): another length a service may be booked for, with its price and
+  how many sessions of a pass it uses. The service's own length is the first.
+- **Extra** (`bookings.serviceextra`): what one coach costs on top of the price. Only what is paid in
+  money: a pass pays for the session whoever gives it.
 - **Appointment** (`bookings.appointment`): one booked session: a client, a coach, a service, a
   start and an end, and the room it takes. Its state is booked, cancelled, cancelled late, moved,
   attended, no-show, excused (a late cancel or no-show given back) or cancelled by the business.
@@ -74,6 +95,17 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
   Staff book one from its list with "Book an appointment", which calls `bookAppointment`: the
   coach and room must be free, and it spends a session of what the client holds unless they paid
   at the desk.
+
+- **What a room says of being booked**: off until a person opens it to members (`bookable`). Whole or by
+  the place, the most people, its photo and words, when it is open, minutes between starts and kept free
+  after, how far ahead, the most one person has in a day and a week, two in a row or not, until when a
+  booking is free to change, and its ages.
+- **Room length** and **room price** (`bookings.roomlength`, `bookings.roomprice`): the minutes a room is
+  booked for, with a price for members, for everyone else and for each extra person; and another price for
+  starts on some days between two times. Where two cover a start, the lower is charged.
+- **Room booking** (`bookings.roombooking`): a room one person has for a time: who for, how many, what paid
+  and what is owed. Booked, cancelled, moved, or cancelled by the business.
+- **Blocked time** (`bookings.roomblock`): a time staff keep a room for something else.
 
 ## How the pieces fit
 
@@ -89,6 +121,11 @@ the host's operations and add no rules of their own.
 - A booking declares [`unique`](/reference/behaviours/#unique) (one live booking per Person per
   class) and [`allowance`](/reference/behaviours/#allowance): entering `booked` spends a use of the
   Person's membership or pass, and an in-time cancel gives it back.
+- A weekly booking declares [`repeats`](/reference/behaviours/#repeats): the host makes each week's
+  booking a little before booking opens for that person, in the order the weekly bookings were set,
+  by the same rules as their own press. A week it cannot book is written on the record with the
+  reason, and tried again the next week. When nothing they hold covers it they are emailed once,
+  not every week.
 - The booking windows and staff-only class types are time windows on the booking's
   [`states`](/reference/behaviours/#states), read from the class type or, when it is empty, the
   business's setting.
@@ -109,6 +146,11 @@ the host's operations and add no rules of their own.
 - A class declares [`staffed`](/reference/behaviours/#staffed) (its coach's shift, shared with
   [Rostering](/packs/rostering/)) and [`occupies`](/reference/behaviours/#occupies) (a room that
   takes one class at a time is never double booked).
+- A booking declares [`gives`](/reference/behaviours/#gives): the online link, answered by the host
+  to the person booked and between two times.
+- Which classes the public reads is on the class: scheduled and cancelled ones, but not to visitors
+  when its class type is left off the website or the business keeps its timetable for members. The
+  host holds it for every read, not only the timetable's.
 - Drop-ins use [`sellable`](/reference/behaviours/#sellable): the booking is held while its order
   is unpaid and booked when the payment is verified.
 - An appointment declares [`staffed`](/reference/behaviours/#staffed) too, with the service's
@@ -127,7 +169,7 @@ the host's operations and add no rules of their own.
   phone's calendar app can follow (`calendarEntry`).
 - Messages are automations that email members through the `email-send` gatekeeper on what the
   host did, as [routine mail](/packs/bookings/messages/) an admin can turn off. A member's reply
-  goes to the reply address an admin sets on Settings → Your business → Routine email, if one is set.
+  goes to the reply address an admin sets on Settings → Your business → Messages, if one is set.
 - **Feedback after a class** is routine mail too (`feedback`, a follow-up a member can stop with
   one tap): a few hours after a member is ticked as come (`feedbackMinutes`, 3 hours by default),
   when a Forms form answered by personal link is chosen (`feedbackForm`, its address), the host
@@ -164,26 +206,38 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
 
 1. **Set the timetable.** Staff make a series for each regular class; the host makes its classes
    ahead, at least as far as the longest booking window any class type sets.
-2. **Book.** A member books from the timetable (`book`) within the class type's window. The host
+2. **Find a class.** A member picks a day, or filters by class, coach, part of the day or label
+   (`timetable`). The filter is of every class in the two weeks. A cancelled class stays on the list,
+   crossed out, with what the business wrote for members and the next one of its kind.
+3. **Book.** A member books from the timetable (`book`) within the class type's window. The host
    holds a place and spends a use; a member with nothing to spend is refused. Staff book a member
    or a walk-in (`bookFor`), optionally paid at the desk, which spends no use.
-3. **Wait for a place.** In a full class, a member joins the waitlist, spending nothing. When a
+4. **Wait for a place.** In a full class, a member joins the waitlist, spending nothing. When a
    place is given back before the cut-off, the host moves the first waiter in and spends their use,
    or passes them over when nothing they hold can pay.
-4. **Cancel.** A member's cancel (`cancel`) is resolved by the host's clock to cancelled (use given
+5. **Cancel.** A member's cancel (`cancel`) is resolved by the host's clock to cancelled (use given
    back) or cancelled late (use kept); the preview shows which before it is confirmed.
-5. **Book for a child.** A parent with a family link books their child (`me.family`, `book`). A
+6. **Book it every week.** On a booked class a member turns on every week (`repeatSet`), or books the
+   next dates at once (`bookDates`, up to ten). They read theirs (`repeats`), skip a week or put it back
+   (`repeatSkip`), and stop it, keeping or cancelling what is booked (`repeatStop`). When the class
+   moves to another time they are asked first (`repeatFollow`). Staff read who has a class every week
+   (`repeatsFor`), set one (`repeatSetFor`) and stop one (`repeatStopFor`).
+7. **Change to another time.** While a cancel is still free, a member sees the other times of the same
+   class with a place (`changeOptions`) and changes in one step (`change`). A full class changes nothing.
+   What paid for the old booking pays for the new.
+8. **Book for a child.** A parent with a family link books their child (`me.family`, `book`). A
    class for some ages goes by the child's age, not the parent's.
-6. **Drop in.** A visitor, or a member with nothing to spend, pays for one class on the web
+9. **Drop in.** A visitor, or a member with nothing to spend, pays for one class on the web
    (`buy`); a paid drop-in cancelled in time, or by the business, owes the money back, which a
    person approves.
-7. **Take attendance.** From an hour before the class, a coach ticks who came (`day`, `roster`,
+10. **Take attendance.** From an hour before the class, a coach ticks who came (`day`, `roster`,
    `markAttended`, `markAll`). After the class, the host makes the bookings still booked no-shows,
    only when someone was ticked.
-8. **Move or cancel.** Staff move a booking to another class (`move`) in one batch, or cancel a
+11. **Move or cancel.** Staff move a booking to another class (`move`) in one batch, or cancel a
    class (`cancelClass`, a person's act or a person's approval of an assistant's request), which
-   cancels its bookings and gives their uses back.
-9. **Book a session for a client.** Staff book an appointment (`bookAppointment`) with a coach,
+   cancels its bookings and gives their uses back. They write what members read about it apart from
+   the reason kept for staff.
+12. **Book a session for a client.** Staff book an appointment (`bookAppointment`) with a coach,
    or with whichever qualified coach is free then; the host refuses a clash and says what it was
    made with (the coach away, not qualified, outside their open hours, the client busy). Staff
    move it (`moveAppointment`, the session moving with it), cancel it (`cancelAppointment`, in time
@@ -191,10 +245,31 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
    or no-show (`excuseAppointment`, a person only), give it to another coach
    (`reassignAppointment`), or cancel it for the business (`cancelAppointmentByUs`, a person's
    act); the coaches' day (`staffMemberDay`) lists each coach's classes, appointments and duties.
-10. **Tell people.** The host emails confirmations, waitlist news, changes, cancellations, a
+13. **Book your own.** A member sees what is open to them (`oneToOnes`), the free times over the next
+   days (`oneToOneTimes`), and what would pay and until when a cancel is free (`oneToOneCheck`), then
+   books (`bookOneToOne`), for themselves or a linked child. Two people pressing for one time: one
+   gets it, the other is told and shown what is left. They read theirs and their children's
+   (`myOneToOnes`), move one while it is free (`moveOneToOne`), and cancel it (`cancelOneToOne`), told
+   first whether it uses the session.
+14. **A coach's day.** A coach sees their own one to ones for the day (`coachOneToOnes`,
+   `coachOneToOne`), marks one done or a no-show (`coachMark`) and books the same client's next
+   (`coachTimes`, `coachBookNext`). Another coach's is answered as not there.
+15. **Set one up.** The One to ones screen reads and saves it whole (`oneToOneSetup`, `oneToOneSave`,
+   a person only), and says why nobody can book it yet: nobody gives it, or they have no hours set.
+16. **Book a room.** A member sees the rooms open to them (`rooms`), the free times with the price of each
+   (`roomTimes`), what pays and until when it can be changed (`roomCheck`), then books (`bookRoom`), for
+   themselves or a linked child. They read theirs (`myRooms`), move one (`moveRoom`) or cancel it
+   (`cancelRoom`) while it is free to change; after that neither, and they are told they can still come.
+17. **The rooms at the desk.** Staff see a day of the rooms (`roomDay`), pick a time for someone
+   (`roomSlots`) and book it (`roomFor`), told first what it passes; move, cancel or mark one paid
+   (`roomMoveFor`, `roomCancelFor`, `roomPaid`). Blocking a time (`roomBlock`, `roomUnblock`) shows who is in
+   the way, and cancels them only when asked again.
+18. **Set a room up.** Rooms in the settings reads and saves a room whole (`roomSetup`, `roomSave`, a person
+   only). With Memberships installed, the plans that include it are set there too.
+19. **Tell people.** The host emails confirmations, waitlist news, changes, cancellations, a
    reminder before the class with an add-to-calendar file, and drop-in refunds; staff are told of
    a class whose list was not taken.
-11. **Ask for feedback.** Choose a Forms form in the settings; members ticked as come are asked
+20. **Ask for feedback.** Choose a Forms form in the settings; members ticked as come are asked
    by email (`feedbackAfterClass`) and in the app, and answer once by their personal link.
 
 ## What is built
@@ -217,6 +292,16 @@ Stage 31a's steps 3 to 9, as the code has them:
   paying from a pass or at the desk, late cancels and no-shows with no fee, excusing, moving,
   reassigning and the coaches' day, under `bookings:desk` or the grantable
   `bookings:appointments`;
+- one to ones members book themselves (stage 152): more than one length, longer ones using more
+  sessions, paying at the business where it is allowed, the phone, website and My account screens, a
+  coach's own day, the set-up screen, and the confirmation, change and reminder emails, each with a
+  calendar file and also a text where the business turns texts on;
+- a class every week and changing to another time (stage 166): on the phone's class page, calendar and
+  booking page, in the website's My bookings, in Class settings, and under "Every week" on a class and a
+  person for the desk (`bookings-weekly`), with the Weekly bookings emails;
+- rooms members book (stage 158): whole or by the place, prices by length and time of day, plans that
+  include one, the phone, website and My account screens, the desk's day of rooms with blocked times, the
+  set-up screen, and the booked and cancelled emails;
 - the member's Calendar tab (stage 142): everything booked for them and their children, by any pack, with
   a class booking's own page to change or cancel it (`bookings-native-calendar`);
 - feedback after a class by a personal link to a Forms form (stage 29's step 5);
@@ -237,13 +322,15 @@ Stage 31a's steps 3 to 9, as the code has them:
   (`classMove`, this week or every week), the gym is closed for a day or more and opened again
   (`closeGym`, `openGym`), and each asks first with the classes and bookings it moves or cancels.
   A member's bookings and the timetable say the stream a class is in.
+- a timetable members can read (stage 154): days to pick from, the filter, labels, online classes,
+  cancelled classes kept with a reason, stand-ins, notes, one-off classes, and settings for places
+  left, who the timetable is for, when the link opens and telling people about a change of coach;
 - live staff screens (stage 74): a booking's class and an appointment's coach are live fields,
   and the day view, a class's lists and the coaches' day are live reads, so the Front desk and a
   class's list show a booking made anywhere else within a couple of seconds, with no reload.
 
-Not in the code: `cos bookings import` (31a's step 10), and members booking appointments
-themselves, appointment emails, outside practitioners, paying per session and standing
-appointments ([stage 49](/planned/)'s later steps).
+Not in the code: `cos bookings import` (31a's step 10), and outside practitioners, paying by card
+for a session or a room and standing appointments ([stage 49](/planned/)'s later steps).
 
 
 ## Reference

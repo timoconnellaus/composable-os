@@ -726,7 +726,7 @@ What putting this person on hold would do, before it does: the bookings they hav
 
 ## person.hold.settings.get
 
-Whether money owed stops bookings, and after how many days. Read-only.
+Whether money owed stops bookings, after how many days, and whether it also holds the children of whoever owes it and stops them getting in. Read-only.
 
 |  |  |
 | --- | --- |
@@ -742,11 +742,13 @@ No fields.
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `owingDays` | number or null | yes |   | Money owed for more than this many days stops bookings; null: it never does |
+| `owingDays` | number or null | yes |   | Bookings go on hold once money has been owed this many days: 0 is at once, null never |
+| `owingChildren` | boolean | yes |   | Whether the children of whoever owes it are held too |
+| `owingEntry` | boolean | yes |   | Whether it also stops them getting in at the door |
 
 ## person.hold.settings.update
 
-Set how many days money may be owed before it stops bookings, or null for never. It stops whoever owes it, from the moment it is asked, and is over as soon as it is paid. Bookings already made stay. Admins only, and only a human can call it.
+Set how many days money may be owed before it stops bookings (0 for at once, null for never), whether the children of whoever owes it are held too, and whether it also stops them getting in. It counts from the moment it is asked, and is over as soon as it is paid. Bookings already made stay. Admins only, and only a human can call it.
 
 |  |  |
 | --- | --- |
@@ -760,13 +762,17 @@ Set how many days money may be owed before it stops bookings, or null for never.
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `owingDays` | integer or null | yes |   |   |
+| `owingDays` | integer or null |   |   |   |
+| `owingChildren` | boolean |   |   |   |
+| `owingEntry` | boolean |   |   |   |
 
 ### Output
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `owingDays` | number or null | yes |   | Money owed for more than this many days stops bookings; null: it never does |
+| `owingDays` | number or null | yes |   | Bookings go on hold once money has been owed this many days: 0 is at once, null never |
+| `owingChildren` | boolean | yes |   | Whether the children of whoever owes it are held too |
+| `owingEntry` | boolean | yes |   | Whether it also stops them getting in at the door |
 
 ## person.hold.start
 

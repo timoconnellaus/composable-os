@@ -43,19 +43,27 @@ const REPLACED: Record<string, string> = {
  * level kept by the ledger, and refused to anything else. Migration 2240 (stage 144): a date of
  * birth or the signing age moves the agreements revision, and nobody agrees for an adult. Migration
  * 2350 (stage 155): credit and gift cards, whose balance only their ledger moves. Migration 2330
- * (stage 153): how many records one person may hold.
+ * (stage 153): how many records one person may hold. Migration 2300 (stage 150): a member's file,
+ * whose limits, keys and place are held. Migration 2400 (stage 160): an amount waiting for a next
+ * payment settles once.
  */
 const ADDED = {
   functions: [
     "core_agreement_rev_birth_date",
     "core_agreement_rev_signing_age",
     "core_limit_guard_check",
+    "core_member_file_ad",
+    "core_member_file_fixed",
+    "core_member_file_guard_check",
+    "core_pending_charge_settles",
     "core_stock_level_guard",
     "core_stock_level_move",
     "core_stored_value_balance",
     "core_stored_value_entry_apply",
     "core_stored_value_entry_fixed",
     "core_stored_value_kept",
+    "core_thing_share_check",
+    "core_thing_time_shared",
   ],
   /** Triggers that share a function above: credit and its entries are both kept by one. */
   sharing: ["core_stored_value_entry_kept"],
@@ -66,7 +74,12 @@ const ADDED = {
     "core_limit_at_once",
     "core_limit_in_day",
     "core_limit_in_row",
+    "core_limit_in_week",
     "core_limit_overlap",
+    "core_member_file_day_full",
+    "core_member_file_fixed",
+    "core_member_file_person_full",
+    "core_pending_charge_settled",
     "core_stock_level_derived",
     "core_stock_place_short",
     "core_stored_value_fixed",
@@ -74,6 +87,7 @@ const ADDED = {
     "core_stored_value_kept",
     "core_stored_value_ledger",
     "core_stored_value_short",
+    "core_thing_full",
   ],
 };
 
@@ -215,7 +229,7 @@ describe("the write guards", () => {
   it("core_limit_guard refuses at the most, naming the limit, and keeps no row", async () => {
     const insert = (rule: string, others: number) =>
       `INSERT INTO core_limit_guard (object_type, record_id, rule, most, others) VALUES ('b', 'r', '${rule}', 2, ${others})`;
-    for (const rule of ["overlap", "in_row", "in_day", "at_once"]) {
+    for (const rule of ["overlap", "in_row", "in_day", "in_week", "at_once"]) {
       await run(insert(rule, 1));
       await raises(`core_limit_${rule}`, insert(rule, 2));
     }
@@ -256,6 +270,46 @@ describe("the write guards", () => {
         VALUES ('fil_t2', 'user_t', 'files/fil_t2', 'a.jpg', 'image/jpeg', 3, repeat('a', 64), now(),
           'x.shot', 'r3', 'picture')`),
     ).rejects.toThrow(/core_record_file_owner/);
+  });
+
+  it("a member's file keeps what it is, and both its sizes go with it (migration 2300)", async () => {
+    await run("INSERT INTO core_member_file_guard (rule, ok) VALUES ('cap', true)");
+    for (const [rule, code] of [
+      ["cap", "core_file_cap"],
+      ["day", "core_member_file_day_full"],
+      ["person", "core_member_file_person_full"],
+      ["attach", "core_file_changed"],
+      ["waiting", "core_file_staged_full"],
+    ] as const) {
+      await raises(code, `INSERT INTO core_member_file_guard (rule, ok) VALUES ('${rule}', false)`);
+    }
+    const insert = (id: string, values: string) =>
+      `INSERT INTO core_member_file (id, use, person_id, customer_id, user_id, type, key, bytes,
+        width, height, small_key, created_at) VALUES ('${id}', ${values}, now())`;
+    await run(
+      insert("mfl_t1", "'shared', 'per_1', 'cus_1', NULL, 'image/jpeg', 'm/1', 3, 1, 1, 'm/1s'"),
+      "UPDATE core_member_file SET object_type = 'x.post', record_id = 'r1', field = 'photo', attached_at = now() WHERE id = 'mfl_t1'",
+      "UPDATE core_member_file SET object_type = 'x.note', hidden_at = now() WHERE id = 'mfl_t1'",
+    );
+    for (const change of ["use = 'private'", "record_id = 'r2'", "key = 'm/2'"]) {
+      await raises(
+        "core_member_file_fixed",
+        `UPDATE core_member_file SET ${change} WHERE id = 'mfl_t1'`,
+      );
+    }
+    // A shared PDF, a private file of nobody's, a file two accounts sent.
+    for (const [values, check] of [
+      ["'shared', 'per_1', 'cus_1', NULL, 'application/pdf', 'm/3', 3, NULL, NULL, NULL", "sizes"],
+      ["'private', NULL, NULL, 'usr_1', 'application/pdf', 'm/3', 3, NULL, NULL, NULL", "person"],
+      ["'shared', 'per_1', 'cus_1', 'usr_1', 'image/jpeg', 'm/3', 3, 1, 1, 'm/3s'", "sender"],
+    ] as const) {
+      await expect(run(insert("mfl_t3", values))).rejects.toThrow(`core_member_file_${check}`);
+    }
+    await run("DELETE FROM core_member_file WHERE id = 'mfl_t1'");
+    const queued = await rows<{ key: string }>(
+      "SELECT key FROM core_blob_deletion WHERE key LIKE 'm/%' ORDER BY key",
+    );
+    expect(queued.map((row) => row.key)).toEqual(["m/1", "m/1s"]);
   });
 
   it("core_recurrence_guard compares an occurrence's version and a series' sum", async () => {
@@ -469,6 +523,35 @@ describe("a sample of each area's rules", () => {
       "core_screen_pairing_used",
       "UPDATE core_screen_pairing SET device_id = 'dv2' WHERE id = 'sp1'",
     );
+  });
+
+  it("shared things: places are counted at each moment, and never beside a claim on the whole", async () => {
+    // Offsets are hours from now, so none of it is history yet.
+    const share = (id: string, from: number, to: number, people: number, thing = "r1") =>
+      `INSERT INTO core_thing_share (object_type, record_id, thing_object, thing_record, starts, ends, people, places)
+        VALUES ('b', '${id}', 'room', '${thing}', extract(epoch FROM now())::bigint + ${from * 3600},
+          extract(epoch FROM now())::bigint + ${to * 3600}, ${people}, 4)`;
+    const whole = (id: string, from: number, to: number, thing = "r1") =>
+      `INSERT INTO core_thing_time (object_type, record_id, thing_object, thing_record, starts, ends)
+        VALUES ('k', '${id}', 'room', '${thing}', extract(epoch FROM now())::bigint + ${from * 3600},
+          extract(epoch FROM now())::bigint + ${to * 3600})`;
+    await run(share("a", 10, 12, 2), share("b", 11, 13, 1), share("c", 12, 14, 3));
+    // Two from 10 and one from 11 to 13: one place is left from 11 to 12, none from 12 to 13.
+    await raises("core_thing_full", share("d", 11, 12, 2));
+    await raises("core_thing_full", share("d", 9, 15, 1));
+    await run(share("d", 11, 12, 1), share("d2", 9, 11, 2), share("d3", 13, 14, 1));
+    await raises(
+      "core_thing_full",
+      "UPDATE core_thing_share SET people = 3 WHERE record_id = 'd2'",
+    );
+    await run("UPDATE core_thing_share SET people = 1 WHERE record_id = 'd2'");
+    await raises("core_thing_double_booked", whole("k", 13.5, 15));
+    await run(whole("k", 14, 15), whole("other", 10, 14, "r2"));
+    await raises("core_thing_double_booked", share("e", 14.5, 16, 1));
+    await raises("core_thing_double_booked", share("e", 9, 10.5, 1, "r2"));
+    await run(share("e", 15, 16, 4));
+    // What has ended refuses nothing.
+    await run(share("p", -3, -1, 4), share("p2", -3, -1, 4), whole("pk", -3, -1));
   });
 
   it("audit: entries are append-only but for a redaction's erasing", async () => {

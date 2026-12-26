@@ -13,8 +13,10 @@ import { billableManifestSchema } from "../billable.ts";
 import { calendarEntryManifestSchema } from "../calendar-entry.ts";
 import { capacityManifestSchema, claimsManifestSchema } from "../capacity.ts";
 import { checklistsManifestSchema } from "../checklists.ts";
+import { circleManifestSchema } from "../circle.ts";
 import { STAGE_TYPES } from "../contract.ts";
 import { discountManifestSchema } from "../discount.ts";
+import { givesManifestSchema } from "../gives.ts";
 import { intakeManifestSchema } from "../intake.ts";
 import { keepsHoursManifestSchema } from "../keeps-hours.ts";
 import { limitsManifestSchema } from "../limits.ts";
@@ -24,6 +26,7 @@ import { partiesManifestSchema } from "../parties.ts";
 import { personRulesManifestSchema } from "../person-rules.ts";
 import { quotedManifestSchema } from "../quoted.ts";
 import { recurringManifestSchema } from "../recurring.ts";
+import { repeatsManifestSchema } from "../repeats.ts";
 import { sellableManifestSchema } from "../sellable.ts";
 import { staffedManifestSchema } from "../staffed.ts";
 import { statesManifestSchema } from "../states.ts";
@@ -42,14 +45,18 @@ const readConditionSchema = z
     field: z.string().max(40).optional(),
     in: z.array(z.string().max(100)).min(1).max(20).optional(),
     is: z.boolean().optional(),
+    setting: z.string().max(64).optional(),
+    visitorsOnly: z.literal(true).optional(),
   })
   .strict();
+
+// One condition, or up to three that must all hold (ADR 0689).
+const whenSchema = z.union([readConditionSchema, z.array(readConditionSchema).min(1).max(3)]);
 
 const readDeclarationSchema = z
   .object({
     read: z.array(z.string().max(40)).min(1).max(100),
-    // One condition, or up to three that must all hold (ADR 0689).
-    when: z.union([readConditionSchema, z.array(readConditionSchema).min(1).max(3)]).optional(),
+    when: whenSchema.optional(),
   })
   .strict();
 
@@ -191,6 +198,7 @@ export const objectManifestSchema = z.object({
   claims: claimsManifestSchema.optional(),
   unique: uniqueManifestSchema.optional(),
   limits: limitsManifestSchema.optional(),
+  repeats: repeatsManifestSchema.optional(),
   recurring: recurringManifestSchema.optional(),
   staffed: staffedManifestSchema.optional(),
   workedOn: workedOnManifestSchema.optional(),
@@ -202,6 +210,8 @@ export const objectManifestSchema = z.object({
   located: locatedManifestSchema.optional(),
   agree: agreeManifestSchema.optional(),
   calendarEntry: calendarEntryManifestSchema.optional(),
+  circle: circleManifestSchema.optional(),
+  gives: givesManifestSchema.optional(),
   intake: intakeManifestSchema.optional(),
   checklists: checklistsManifestSchema.optional(),
   /** The roles parties can have on its records (stage 89 step 5, ADR 1141). */
@@ -214,10 +224,27 @@ export const objectManifestSchema = z.object({
       write: z.array(z.string().max(40)).max(100),
       requireAccess: z.array(z.string().max(40)).max(10).optional(),
       createOnly: z.array(z.string().max(40)).max(100).optional(),
-      delete: z.boolean().optional(),
+      delete: z.union([z.boolean(), z.literal("private")]).optional(),
       guardians: z
-        .object({ write: z.boolean().optional(), madeBy: z.string().max(40).optional() })
+        .object({
+          write: z.boolean().optional(),
+          madeBy: z.string().max(40).optional(),
+          // Which of a dependant's records their guardian reads (ADR 2072).
+          when: whenSchema.optional(),
+        })
         .strict()
+        .optional(),
+      private: z
+        .union([
+          z.literal(true),
+          z.literal("alone"),
+          z
+            .object({
+              field: z.string().max(40),
+              in: z.array(z.string().min(1).max(100)).min(1).max(20),
+            })
+            .strict(),
+        ])
         .optional(),
     })
     .strict()

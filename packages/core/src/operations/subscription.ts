@@ -49,6 +49,7 @@ import {
   releaseFollowUp,
   sweepCoolOffs,
 } from "../subscriptions/cooling-off.ts";
+import { MAX_JOINING_FEES } from "../subscriptions/fees.ts";
 import { sweepMoves } from "../subscriptions/moves.ts";
 import { subscriptionPayments } from "../subscriptions/payments.ts";
 import { quotePlan } from "../subscriptions/quote.ts";
@@ -216,6 +217,14 @@ function fromRecord(record: VisibleRecord, staff: boolean): Subscription {
   });
 }
 
+const joiningFeesSchema = z.array(
+  z.object({
+    id: z.string().describe("The fee's record"),
+    name: z.string(),
+    amount: z.number().describe("In minor units, tax included"),
+  }),
+);
+
 export const subscriptionStart = defineOperation({
   name: "subscription.start",
   description:
@@ -276,6 +285,11 @@ export const subscriptionStart = defineOperation({
       ),
     agreements: guestAcceptancesSchema.optional(),
     anyway: anywaySchema.optional(),
+    leaveOutFees: z
+      .array(z.string().min(1).max(64))
+      .max(MAX_JOINING_FEES)
+      .optional()
+      .describe("Staff only: joining fees not charged to this person, by id"),
   }),
   output: z.object({
     subscriptionId: z.string(),
@@ -284,7 +298,12 @@ export const subscriptionStart = defineOperation({
     currency: z.string(),
     interval: z.enum(["week", "month", "year"]),
     intervalCount: z.number().describe("Paid every this many of `interval`"),
-    today: z.number().describe("Paid on the provider's page now, in minor units"),
+    today: z
+      .number()
+      .describe("Paid on the provider's page now, joining fees with it, in minor units"),
+    fees: joiningFeesSchema.describe(
+      "Joining fees inside `today`, charged once; none for someone already on such a plan",
+    ),
     committedUntil: z.string().nullable().describe("The contract's last moment, or null"),
     trialDays: z.number().nullable().describe("The free days given; null: charged from the start"),
     freeUntil: z
@@ -312,7 +331,7 @@ export const subscriptionStart = defineOperation({
   // nothing yet: counted per address at the flood level.
   publicLimit: { tier: "write", perCaller: {}, group: "subscription.start" },
   // A holder is a parent's to name too, for a child linked to them (ADR 2231).
-  staffInput: ["anyway"],
+  staffInput: ["anyway", "leaveOutFees"],
   hostInternal: true,
   mcp: { expose: false },
   // What a visitor typed, drew and answered never reaches the audit log.
@@ -324,6 +343,7 @@ export const subscriptionStart = defineOperation({
     amount: output.amount,
     ...(input.offerId ? { offerId: input.offerId, freeUntil: output.freeUntil } : {}),
     ...(input.holderPersonId ? { holderPersonId: input.holderPersonId } : {}),
+    ...(input.leaveOutFees?.length ? { leaveOutFees: input.leaveOutFees } : {}),
   }),
   async handler(input, ctx) {
     return startSubscription(ctx, input);
@@ -355,6 +375,15 @@ export const subscriptionQuote = defineOperation({
       .optional()
       .describe("Which of the plan's prices; needed when it has several"),
     once: z.boolean().default(false).describe("The price is one paid once, upfront"),
+    personId: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe(
+        "Who would hold it: for staff, anyone; for a signed-in customer, a child on their " +
+          "account. Someone already on such a plan pays no joining fee.",
+      ),
   }),
   output: z.object({
     planId: z.string(),
@@ -363,7 +392,10 @@ export const subscriptionQuote = defineOperation({
     currency: z.string(),
     amount: z.number().describe("One payment, in minor units, tax included"),
     every: everySchema.nullable().describe("How often it is paid; null: once"),
-    today: z.number().describe("Taken today, in minor units"),
+    today: z.number().describe("Taken today, joining fees with it, in minor units"),
+    fees: joiningFeesSchema.describe(
+      "Joining fees inside `today`, charged once and never again while the person stays",
+    ),
     trialDays: z.number().nullable(),
     freeUntil: when.describe("Free until then: nothing is taken today"),
     payments: z

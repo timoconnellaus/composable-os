@@ -251,6 +251,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "capacity/waitlist.ts": [5, WHY.org],
   "dashboards/describe.ts": [5, WHY.sql],
   "dashboards/overview.ts": [12, WHY.sql],
+  // The Person's row locked, so two signs of one arrival are taken in turn (ADR 2290).
+  "door/visits.ts": [1, WHY.write],
   "duplicates/check.ts": [5, WHY.write],
   "duplicates/rules.ts": [9, WHY.write],
   "duplicates/scan.ts": [10, WHY.org],
@@ -383,9 +385,6 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "stored-value/pay.ts": [1, WHY.host],
   "stored-value/people.ts": [1, WHY.write],
   "outside/match.ts": [1, WHY.outside],
-  // Programs' coach role (ADR 0889): the People an account looks after (its team's live records)
-  // and whether a record is one of theirs; it only narrows what a staff read reaches.
-  "pack-role-looks-after.ts": [4, WHY.role],
   "pack-role-mine.ts": [8, WHY.role],
   // ADR 1001: which records a pack role making or changing them itself may change (its own and
   // those of the People it looks after), and `access.mine` asking it for a screen.
@@ -396,6 +395,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Which lines of an order are plans paid once, upfront (stage 151, ADR 2113).
   "orders/upfront.ts": [1, WHY.host],
   "people-codes/identify.ts": [3, WHY.codes],
+  // Members' photos (stage 150, ADR 2100): the daily purge's check that the record a file is on
+  // has been in the Trash for a day, or is gone. No caller.
+  "photos/store.ts": [1, WHY.host],
   // What holds a record out of the Trash (ADR 1340): the documents and published versions that
   // name it, whoever the caller is (what they cannot see still holds it); ids and where, and a
   // title only through the seam. And a replacement followed from a deleted record.
@@ -489,7 +491,13 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "family/too-old.ts": [1, WHY.family],
   "family/turning.ts": [3, WHY.family],
   "operations/family.ts": [4, WHY.family],
-  "person-stops/computed.ts": [1, WHY.owing],
+  // What is owed (stage 160, ADR 2203): the orders owed by the People the host was given, or by
+  // everybody for the staff list, whose operation asks for `subscriptions:manage`.
+  "owing/owed.ts": [3, WHY.owing],
+  // The hourly notice to admins about money owed too long.
+  "owing/sweep.ts": [1, WHY.org],
+  // The joining fees of the plan being bought (stage 160, ADR 2200): the host prices the start.
+  "subscriptions/fees.ts": [2, WHY.host],
   "sync/ingest.ts": [8, WHY.org],
 };
 

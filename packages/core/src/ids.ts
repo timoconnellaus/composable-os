@@ -112,12 +112,21 @@ export const ID_PREFIXES = {
   guardianSigning: "gsg",
   ageStep: "ags",
   familyMail: "fml",
+  /** An amount for someone's next payment, a payment that failed, and an email about it (stage 160). */
+  pendingCharge: "pch",
+  owedPayment: "owp",
+  owingMail: "owm",
+  /** A time a Person came in, and what happened at the door (stage 169, ADR 2290). */
+  visit: "vis",
+  doorEvent: "dre",
   /** Stage 56 (ADR 0831): a staff account that looks after a Person. */
   personCarer: "pcr",
   /** A kind of note and its template (stage 56 step 2, ADR 0833). */
   noteKind: "nkd",
   /** A photo or PDF attached to a note (stage 56 step 3, ADR 0834). */
   recordFile: "fil",
+  /** A picture or a private file a member added (stage 150, ADR 2100). */
+  memberFile: "mfl",
   /** A Person's check-in code: an app code or a card (stage 51, ADR 0783). */
   personCode: "pc",
   refundDue: "rdu",
@@ -130,6 +139,8 @@ export const ID_PREFIXES = {
   intakeLink: "ilk",
   /** A code sent to a Person's number to check it (stage 30, ADR 0673). */
   phoneCheck: "phk",
+  /** Stage 148 (ADR 2080): a phone the app is signed in on. */
+  pushDevice: "pud",
   /** One text to or from a person (stage 98, ADR 1320). */
   textMessage: "txm",
   /** One follow-up lined up for a card (stage 103, ADR 1370). */

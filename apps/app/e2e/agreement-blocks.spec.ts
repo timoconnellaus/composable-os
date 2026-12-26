@@ -20,7 +20,7 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-import { choose, fillName, open, unique } from "./helpers.ts";
+import { choose, fillName, onItsDay, open, unique } from "./helpers.ts";
 import {
   addFakeResource,
   connectFake,
@@ -205,17 +205,18 @@ async function oneOff(page: Page, startsIn: number, typeValues: Record<string, u
     object: "bookings.classtype",
     values: { name, ...typeValues },
   });
+  const startsAt = new Date(Date.now() + startsIn).toISOString();
   const klass = await op<{ id: string }>(page.request, "record.create", {
     object: "bookings.class",
     values: {
       classType: classType.id,
-      startsAt: new Date(Date.now() + startsIn).toISOString(),
+      startsAt,
       endsAt: new Date(Date.now() + startsIn + HOUR).toISOString(),
       timezone: "UTC",
       places: 6,
     },
   });
-  return { id: klass.id, name };
+  return { id: klass.id, name, startsAt };
 }
 
 async function newPerson(page: Page, label: string, uses = 0) {
@@ -384,6 +385,7 @@ test("a member agrees on Before you go on, then books a class", async ({
 
     await screen.goto(block("bookings-timetable", "Timetable"));
     const timetable = screen.getByRole("region", { name: "Timetable" });
+    await onItsDay(timetable, klass.startsAt);
     await timetable.getByRole("button", { name: `Book ${klass.name}` }).click();
     await expect(timetable.getByRole("status")).toContainText(`Booked: ${klass.name}`);
     expect((await bookings(page, klass.id)).items.map((b) => b.values)).toEqual([
@@ -526,6 +528,7 @@ test("a parent agrees for their child on My agreements, and books the child a cl
     await screen.goto(block("bookings-timetable", "Timetable"));
     const timetable = screen.getByRole("region", { name: "Timetable" });
     await choose(timetable.getByLabel("Who is it for?"), new RegExp(childName));
+    await onItsDay(timetable, klass.startsAt);
     await timetable.getByRole("button", { name: `Book ${klass.name}` }).click();
     await expect(timetable.getByRole("status")).toContainText("Booked for");
     expect((await bookings(page, klass.id)).items.map((b) => b.values)).toEqual([
@@ -557,11 +560,13 @@ test("a new version to agree to again is asked inline at the member's next booki
     const screen = await context.newPage();
     await screen.goto(block("bookings-timetable", "Timetable"));
     const timetable = screen.getByRole("region", { name: "Timetable" });
+    await onItsDay(timetable, first.startsAt);
     await timetable.getByRole("button", { name: `Book ${first.name}` }).click();
     await expect(timetable.getByRole("status")).toContainText(`Booked: ${first.name}`);
 
     // Staff publish version 2, which everyone must agree to again.
     await agreeAgain(page, waiver);
+    await onItsDay(timetable, next.startsAt);
     await timetable.getByRole("button", { name: `Book ${next.name}` }).click();
     const step = timetable.getByRole("region", { name: "Before you go on" });
     const form = step.getByRole("form", { name: waiver.title });

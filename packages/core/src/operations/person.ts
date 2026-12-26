@@ -15,6 +15,7 @@ import { queueMergeAllowances } from "../allowance/people.ts";
 import { assignOwner, recordAssignment } from "../assignment/index.ts";
 import { mergeChoiceStatements } from "../contact/register.ts";
 import { queueMergeCustomers } from "../customers/merge.ts";
+import { queueEraseVisits, queueMergeVisits } from "../door/people.ts";
 import { checkPerson } from "../duplicates/check.ts";
 import { personNameKey } from "../duplicates/normalise.ts";
 import { queueClosePairs } from "../duplicates/pairs.ts";
@@ -44,8 +45,10 @@ import { defineOperation, type HandlerContext } from "../operation.ts";
 import { queueMergeOrders } from "../orders/merge.ts";
 import { queueMergeOutside } from "../outside/erase.ts";
 import { matchPersonAddresses } from "../outside/match.ts";
+import { queueEraseOwing, queueMergeOwing } from "../owing/people.ts";
 import { queueMergePersonCodes } from "../people-codes/people.ts";
 import { queueErasePersonStops, queueMergePersonStops } from "../person-stops/people.ts";
+import { mergeMemberFiles } from "../photos/store.ts";
 import { queueMergePractitioners } from "../practitioners/merge.ts";
 import { holdsPermission } from "../principals.ts";
 import { bulkTagListSchema, queueBulkTags } from "../records/bulk-tags.ts";
@@ -1220,6 +1223,8 @@ export const personMerge = defineOperation({
     await queueMergeSubscriptions(ctx, survivor.id, merged.id);
     // Passes' and memberships' terms and uses follow the Person too (stage 32b, ADR 0494).
     queueMergeAllowances(ctx, survivor.id, merged.id);
+    // The pictures and private files they added (ADR 2100).
+    mergeMemberFiles(ctx, survivor.id, merged.id);
     // Journey signals: the survivor keeps the later of each (stage 53, ADR 0802).
     queueMergeSignals(ctx, survivor.id, merged.id);
     // Tallies add up and the later answer is kept (stage 82, ADR 1020).
@@ -1258,6 +1263,8 @@ export const personMerge = defineOperation({
     queueMergePersonStops(ctx, survivor.id, merged.id);
     // What their family asked, signed and was told (stage 163, ADR 2230).
     queueMergeFamily(ctx, survivor.id, merged.id);
+    queueMergeOwing(ctx, survivor.id, merged.id);
+    queueMergeVisits(ctx, survivor.id, merged.id);
     const familyLinks = {
       moved: plan.moved,
       ended: plan.ended,
@@ -1588,6 +1595,8 @@ export const personErase = defineOperation({
     queueEraseLinks(ctx, ids, leftAlone);
     queueErasePersonStops(ctx, ids);
     queueEraseFamily(ctx, ids, subject.addresses);
+    queueEraseOwing(ctx, ids);
+    queueEraseVisits(ctx, ids);
     const counts = await queueErase(ctx, {
       object: "person",
       recordId: input.id,

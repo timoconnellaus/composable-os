@@ -46,7 +46,17 @@ check), `apps/runner/test/bookings-attendance.test.ts` (a move with its use, ful
 cannot be spent, already booked, a direct write to `moved`, after the class started, desk-paid,
 the hand-on, a held place not taken).
 
+## Amended 2026-12-25 (stage 152, [ADR 2121](2121-a-customer-picks-the-time-and-moves-their-own.md))
+
+A customer may make the new record of a move too, for a record of their own, where the object lists
+that move by `customer` and inside its window. Somebody else's record is answered as not found.
+
 ## Amended 2026-12-25 (stage 153, ADR 2131)
 
 `x.bookings.move`, like `bookFor`, answers `confirm` with the rules the new class passes for that
 person, and moves them when called again with `anyway`.
+
+## Amended 2026-12-25 (stage 166, [ADR 2262](2262-a-customer-changes-a-booking-to-another-time.md))
+
+A member may move their own class booking to another time of the same class, until a cancel would be
+late, while the business's setting allows it (`customerIf`). Staff's move is as it was.

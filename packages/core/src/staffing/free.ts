@@ -17,13 +17,21 @@
 import { flag, jsonList } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { sortedJson } from "../ai/sorted-json.ts";
+import { keptByMove } from "../allowance/moved.ts";
+import { spenderOf } from "../allowance/records.ts";
 import { addDaysToDate } from "../automations/cron.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
 import { getObject } from "../fields/index.ts";
-import type { ObjectDefinition, StaffedOpenDefinition } from "../fields/types.ts";
+import type {
+  ObjectDefinition,
+  OccupiesDefinition,
+  StaffedOpenDefinition,
+} from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import type { Mover } from "../records/transitions.ts";
 import { pathReader, staffOnlySet, windowJudge } from "../records/windows.ts";
+import type { MarkSource } from "../routine-mail/marks.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { instantSeconds, localParts, wallClockOf, wallClockToInstant } from "../time/local.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
@@ -60,6 +68,10 @@ export interface FreeTime {
 export interface FreeQuery {
   object: ObjectDefinition;
   kind: string;
+  /** One of the kind's own lengths (`open.length.choice`, ADR 2120); left out, the kind's length. */
+  length?: string | null | undefined;
+  /** How long it lasts, in seconds, whatever the kind says: a booking being moved keeps its own. */
+  seconds?: number | null | undefined;
   /** Start times from `from` (inclusive) to `to` (exclusive), unix seconds. */
   from: number;
   to: number;
@@ -97,7 +109,7 @@ const ids = (value: unknown): string[] => {
  * Open intervals of start times that are not free, sorted and merged so a lookup is a binary
  * search. A start `s` is blocked by (l, r) when l < s < r.
  */
-function merged(intervals: Range[]): Range[] {
+export function merged(intervals: Range[]): Range[] {
   const sorted = intervals.filter((i) => i.ends > i.starts).sort((a, b) => a.starts - b.starts);
   const out: Range[] = [];
   for (const i of sorted) {
@@ -109,7 +121,7 @@ function merged(intervals: Range[]): Range[] {
 }
 
 /** Whether `s` lies inside one of the merged open intervals. */
-function blocked(list: readonly Range[], s: number): boolean {
+export function blocked(list: readonly Range[], s: number): boolean {
   let lo = 0;
   let hi = list.length - 1;
   let found = -1;
@@ -124,7 +136,7 @@ function blocked(list: readonly Range[], s: number): boolean {
 }
 
 /** Whether the merged open-hours ranges hold the whole of `s`..`s + length`. */
-function covered(ranges: readonly Range[], s: number, length: number): boolean {
+export function covered(ranges: readonly Range[], s: number, length: number): boolean {
   let lo = 0;
   let hi = ranges.length - 1;
   let found = -1;
@@ -141,6 +153,18 @@ function covered(ranges: readonly Range[], s: number, length: number): boolean {
 /** A field's column on an object, from the registry. */
 const columnOf = (object: ObjectDefinition | undefined, field: string | undefined) =>
   field ? object?.fields.find((f) => f.name === field)?.column : undefined;
+/** Every claim on a room, whole or by the place (ADR 2180): a shift needs the whole of it. */
+const ROOM_TIME = sql`(SELECT object_type, record_id, thing_object, thing_record, starts, ends
+  FROM core_thing_time UNION ALL SELECT object_type, record_id, thing_object, thing_record, starts,
+  ends FROM core_thing_share)`;
+/** The room's `only` flags, read as `only0`, `only1`; and whether one of them is on. */
+const onlyColumns = (thing: ObjectDefinition | undefined, occupies: OccupiesDefinition) =>
+  (occupies.only ?? []).flatMap((f, i) => {
+    const column = columnOf(thing, f);
+    return column ? [`${column} as only${i}`] : [];
+  });
+const isClaimed = (occupies: OccupiesDefinition, row: Record<string, unknown>) =>
+  !occupies.only || occupies.only.some((_, i) => flag(row[`only${i}`]));
 /** The kind's field a `kind.field` path names. */
 const kindLocal = (path: { field: string } | undefined) => path?.field.split(".")[1];
 
@@ -155,12 +179,69 @@ interface KindFacts {
   roomAfter: number;
 }
 
+/**
+ * The minutes of one of a kind's own lengths (ADR 2120), read org-wide; refused as not found when
+ * there is none of that id, or it is another kind's.
+ */
+async function chosenMinutes(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  open: StaffedOpenDefinition,
+  kind: string,
+  choice: string,
+): Promise<number> {
+  const spec = open.length.choice;
+  const to = spec ? object.fields.find((f) => f.name === spec.by)?.options?.to : undefined;
+  const lengths = to ? getObject(to) : undefined;
+  const minutes = columnOf(lengths, spec?.field);
+  const of = columnOf(lengths, spec?.of);
+  const row =
+    lengths && minutes && of
+      ? ((await (ctx.db as AnyDb)
+          .selectFrom(visibleSource(orgReader(ctx.db), lengths))
+          .select([`${minutes} as minutes`])
+          .where("id", "=", choice)
+          .where(of, "=", kind)
+          .executeTakeFirst()) as { minutes: unknown } | undefined)
+      : undefined;
+  if (!row) throw new NotFoundError(to ?? object.name, choice);
+  return Number(row.minutes);
+}
+
+/** How long a shift lasts, in seconds, from its own times; null when it has none. */
+export function lastsOf(
+  object: ObjectDefinition,
+  values: Record<string, unknown> | null,
+): number | null {
+  const def = object.staffed;
+  const starts = def && values ? instantSeconds(values[def.starts]) : null;
+  const ends = def && values ? instantSeconds(values[def.ends]) : null;
+  return starts !== null && ends !== null && ends > starts ? ends - starts : null;
+}
+
+/**
+ * Refuses a new shift naming a length that is not its kind's (`open.length.choice`, ADR 2120), for
+ * every writer: how long it lasts, what it costs and how many uses it spends are read from it.
+ */
+export async function assertLengthOfKind(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  values: Record<string, unknown>,
+): Promise<void> {
+  const def = object.staffed;
+  const by = def?.open?.length.choice?.by;
+  const choice = by ? text(values[by]) : null;
+  if (!def?.open || !choice) return;
+  await chosenMinutes(ctx, object, def.open, text(values[def.kind]) ?? "", choice);
+}
+
 /** The kind record's facts, read once, org-wide (the caller's reach to it is the operation's). */
 async function kindFacts(
   ctx: HandlerContext,
   object: ObjectDefinition,
   open: StaffedOpenDefinition,
   kind: string,
+  choice?: string | null,
 ): Promise<KindFacts | null> {
   const def = object.staffed;
   const kindName = kindObjectOf(object);
@@ -188,7 +269,9 @@ async function kindFacts(
     .where("id", "=", kind)
     .executeTakeFirst()) as Record<string, unknown> | undefined;
   if (!row) return null;
-  const minutes = Number(row.length);
+  const minutes = choice
+    ? await chosenMinutes(ctx, object, open, kind, choice)
+    : Number(row.length);
   const step = Math.trunc(Number(row.step));
   return {
     length: Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes * 60) : 0,
@@ -243,6 +326,49 @@ async function providersOf(
   return rows.filter((r) => !seen.has(r.account) && seen.add(r.account));
 }
 
+/**
+ * Whose word a booked shift's times are when no person of the business wrote them (ADR 0590, as
+ * amended for stage 152): its end is its start and the kind's length, and a customer's start is one
+ * the host offered for that length (`assertOnFreeTime` refuses any other). Both stand as the length
+ * does, so a confirmation that names them is routine. One moved from another lasts as long as that
+ * one, and stands as its end does. An end that is neither is whoever wrote it's.
+ */
+export async function openShiftSources(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  values: Record<string, unknown>,
+  by: Mover,
+): Promise<Record<string, MarkSource[]>> {
+  const def = object.staffed;
+  const open = def?.open;
+  const kindObject = kindObjectOf(object);
+  const kind = def ? text(values[def.kind]) : null;
+  if (!def || !open || !kindObject || !kind) return {};
+  const spec = open.length.choice;
+  const choice = spec ? text(values[spec.by]) : null;
+  const facts = await kindFacts(ctx, object, open, kind, choice);
+  const starts = instantSeconds(values[def.starts]);
+  const ends = instantSeconds(values[def.ends]);
+  if (!facts || starts === null || ends === null) return {};
+  const of = (source: MarkSource) => ({
+    [def.ends]: [source],
+    ...(by === "customer" && open.customer ? { [def.starts]: [source] } : {}),
+  });
+  if (ends - starts !== facts.length) {
+    const kept = await keptByMove(ctx, object, values);
+    const from = text(values[spenderOf(object)?.movedFrom?.field ?? ""]);
+    if (!kept || !from || lastsOf(object, kept) !== ends - starts) return {};
+    return of({ object: object.name, id: from, field: def.ends, value: kept[def.ends] });
+  }
+  const lengths = spec ? object.fields.find((f) => f.name === spec.by)?.options?.to : undefined;
+  const value = facts.length / 60;
+  const source: MarkSource =
+    spec && choice && lengths
+      ? { object: lengths, id: choice, field: spec.field, value }
+      : { object: kindObject, id: kind, field: kindLocal(open.length) ?? "", value };
+  return of(source);
+}
+
 /** The org's local midnight starting `date`, unix seconds. */
 const midnight = (date: string, zone: string) =>
   wallClockToInstant(wallClockOf(date, 0), zone) / 1000;
@@ -251,7 +377,7 @@ const midnight = (date: string, zone: string) =>
  * The start times on the step, from `from` to `to`, by the org's wall clock: each a whole number
  * of steps after its local midnight, so a clock change keeps 09:00 and 09:30 where they are.
  */
-function grid(from: number, to: number, step: number, zone: string): number[] {
+export function grid(from: number, to: number, step: number, zone: string): number[] {
   const out: number[] = [];
   const align = (t: number) => {
     const parts = localParts(t * 1000, zone);
@@ -270,9 +396,10 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
   const kindObject = kindObjectOf(object);
   const table = objectTableOf(object.name);
   if (!def || !open || !kindObject || !table) return [];
-  const facts = await kindFacts(ctx, object, open, query.kind);
+  const facts = await kindFacts(ctx, object, open, query.kind, query.seconds ? null : query.length);
   if (!facts) throw new NotFoundError(kindObject, query.kind);
-  const { length, step } = facts;
+  const length = query.seconds || facts.length;
+  const { step } = facts;
   if (!length) return [];
   const now = Math.floor(Date.parse(ctx.now) / 1000);
   // Never a time that has started.
@@ -398,19 +525,18 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
   if (facts.rooms?.length && object.occupies) {
     const occupies = object.occupies;
     const thing = getObject(occupies.thingObject);
-    const onlyCol = columnOf(thing, occupies.only);
     const found = thing
       ? ((await (ctx.db as AnyDb)
           .selectFrom(visibleSource(orgReader(ctx.db), thing))
-          .select(["id", ...(onlyCol ? [`${onlyCol} as only`] : [])])
+          .select(["id", ...onlyColumns(thing, occupies)])
           .where("id", "in", jsonList(facts.rooms))
-          .execute()) as { id: string; only?: unknown }[])
+          .execute()) as ({ id: string } & Record<string, unknown>)[])
       : [];
-    const claimed = new Set(found.filter((r) => !occupies.only || flag(r.only)).map((r) => r.id));
+    const claimed = new Set(found.filter((r) => isClaimed(occupies, r)).map((r) => r.id));
     const held = claimed.size
       ? (
           await sql<{ thing_record: string; starts: number; ends: number }>`
-            SELECT thing_record, starts, ends FROM core_thing_time
+            SELECT thing_record, starts, ends FROM ${ROOM_TIME} c
             WHERE thing_object = ${occupies.thingObject}
               AND thing_record IN ${jsonList([...claimed])}
               AND starts < ${hi} AND ends > ${lo}
@@ -535,6 +661,7 @@ function asksCheck(
     def.starts,
     def.ends,
     def.kind,
+    def.open.length.choice?.by,
     def.open.client,
     object.occupies?.thing,
   ].every(same);
@@ -573,6 +700,9 @@ export async function assertOnFreeTime(
   const [time] = await freeTimes(ctx, {
     object,
     kind,
+    length: open.length.choice ? text(after[open.length.choice.by]) : null,
+    // Moved from another: as long as that one was booked for (ADR 2120, as amended).
+    seconds: before === null ? lastsOf(object, await keptByMove(ctx, object, after)) : null,
     from: starts,
     to: starts + 1,
     providers: [who],
@@ -662,23 +792,22 @@ export async function hostRoomFor(
   const facts = await kindFacts(ctx, object, open, kind);
   if (!facts?.rooms?.length) return undefined;
   const thing = getObject(occupies.thingObject);
-  const onlyCol = columnOf(thing, occupies.only);
   const found = thing
     ? ((await (ctx.db as AnyDb)
         .selectFrom(visibleSource(orgReader(ctx.db), thing))
-        .select(["id", ...(onlyCol ? [`${onlyCol} as only`] : [])])
+        .select(["id", ...onlyColumns(thing, occupies)])
         .where("id", "in", jsonList(facts.rooms))
-        .execute()) as { id: string; only?: unknown }[])
+        .execute()) as ({ id: string } & Record<string, unknown>)[])
     : [];
   const there = new Set(found.map((r) => r.id));
-  const claimed = found.filter((r) => !occupies.only || flag(r.only)).map((r) => r.id);
+  const claimed = found.filter((r) => isClaimed(occupies, r)).map((r) => r.id);
   const from = starts - facts.roomBefore;
   const to = ends + facts.roomAfter;
   const held = new Set(
     claimed.length
       ? (
           await sql<{ thing_record: string }>`
-            SELECT DISTINCT thing_record FROM core_thing_time
+            SELECT DISTINCT thing_record FROM ${ROOM_TIME} c
             WHERE thing_object = ${occupies.thingObject}
               AND thing_record IN ${jsonList(claimed)}
               AND starts < ${to} AND ends > ${from}`.execute(ctx.db)

@@ -47,6 +47,7 @@ import { applyTransition } from "../records/lifecycle.ts";
 import { callerOf, type Mover } from "../records/transitions.ts";
 import { extensionSettingValues } from "../records/windows.ts";
 import { loadGeneralSettings } from "../settings.ts";
+import { FEE_LINE, feesFor, type Joiner } from "../subscriptions/fees.ts";
 import {
   choosePrice,
   type PlanPrice,
@@ -520,6 +521,10 @@ export async function priceOrder(
     noDeal?: boolean | undefined;
     /** Wrong codes per client address, on a call from outside the org (ADR 0940). */
     guesses?: Guesses | undefined;
+    /** Joining fees staff leave out for this person (ADR 2200). */
+    leaveOutFees?: readonly string[] | undefined;
+    /** The child it is bought for (ADR 2231): the one who joins, so whose joining fees they are. */
+    forPersonId?: string | null | undefined;
   } = {},
 ): Promise<PricedOrder> {
   const all = delivery
@@ -527,7 +532,14 @@ export async function priceOrder(
     : [...lines];
   const priced = options.priced
     ? [...options.priced]
-    : await priceLines(db, all, currency, now, buyer);
+    : await withJoiningFees(db, await priceLines(db, all, currency, now, buyer), currency, now, {
+        // A visitor only typed an address: new to the host, whoever it matches (ADR 2200).
+        personId:
+          options.dealBuyer?.placedAs === "public"
+            ? null
+            : (options.forPersonId ?? options.dealBuyer?.personId ?? null),
+        leaveOut: options.leaveOutFees,
+      });
   const worked: { deal: Deal | null; code: CodeOutcome } = options.noDeal
     ? { deal: null, code: { given: false } }
     : await workOutDeal(
@@ -535,7 +547,8 @@ export async function priceOrder(
         priced.map((line) => ({
           ...line,
           delivery: Boolean(line.delivery),
-          plan: Boolean(line.upfront),
+          // A joining fee is the plan's: money off goods and passes never reaches it.
+          plan: Boolean(line.upfront) || line.object === FEE_LINE,
         })),
         options.dealBuyer ?? { personId: null, placedAs: "public" },
         options.code,
@@ -565,6 +578,45 @@ export async function priceOrder(
     deal: worked.deal,
     code: worked.code,
     adjusted,
+  };
+}
+
+/** `priced` with the joining fees of each plan paid once on it, each its own line, after them. */
+async function withJoiningFees(
+  db: Kysely<CoreDatabase>,
+  priced: PricedLine[],
+  currency: string,
+  now: string,
+  joiner: Joiner,
+): Promise<PricedLine[]> {
+  const out = [...priced];
+  for (const line of priced) {
+    const plan = line.upfront ? getObject(line.object) : undefined;
+    if (!plan || !line.upfront) continue;
+    const bought = { planId: line.recordId, priceId: line.upfront.priceId, currency, now };
+    for (const fee of await feesFor(db, plan, bought, joiner)) {
+      out.push(feeLine({ recordId: fee.id, title: fee.name, amount: fee.amount }, out.length));
+    }
+  }
+  return out;
+}
+
+/** A line the host prices itself: a joining fee (ADR 2200) or an amount someone owes (ADR 2201). */
+export function feeLine(
+  fee: { recordId: string; title: string; amount: number },
+  position: number,
+): PricedLine {
+  return {
+    id: newId("orderLine"),
+    position,
+    object: FEE_LINE,
+    recordId: fee.recordId,
+    title: fee.title,
+    quantity: 1,
+    unitPrice: fee.amount,
+    total: fee.amount,
+    discount: 0,
+    deposit: null,
   };
 }
 
@@ -615,6 +667,13 @@ export interface NewOrder {
   invoice?: InvoiceOrder | undefined;
   /** Platform code only: no discount or member's price applies (a gift card, ADR 2152). */
   noDeal?: boolean | undefined;
+  /**
+   * Platform code only (`charge.add`, ADR 2201): the order is owed from now and never expires, as
+   * an invoice's is. Its due date is when it was made.
+   */
+  due?: boolean | undefined;
+  /** Joining fees staff leave out for this person (ADR 2200), by id. */
+  leaveOutFees?: readonly string[] | undefined;
 }
 
 /** An adjustment an invoice brings to its order (ADR 0731): the document's own money off. */
@@ -696,6 +755,8 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
       priced: input.priced,
       noDeal: Boolean(input.invoice) || input.noDeal === true,
       guesses: ctx.guesses,
+      leaveOutFees: input.leaveOutFees,
+      forPersonId: input.forPersonId,
     },
   );
   const invoice = input.invoice;
@@ -814,8 +875,9 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     pay,
     deposit,
     // An invoice's order is due, not expiring (ADR 0731): its due date is the invoice's.
-    balance_due_at: invoice ? invoice.dueAt : balanceDueAt,
-    expires_at: invoice ? null : new Date(Date.parse(ctx.now) + minutes * 60_000).toISOString(),
+    balance_due_at: invoice ? invoice.dueAt : input.due ? ctx.now : balanceDueAt,
+    expires_at:
+      invoice || input.due ? null : new Date(Date.parse(ctx.now) + minutes * 60_000).toISOString(),
     placed_as: input.placedAs,
     provider: null,
     provider_ref: null,

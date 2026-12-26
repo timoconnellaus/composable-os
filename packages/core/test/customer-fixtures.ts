@@ -15,6 +15,7 @@ import {
   invoke,
   LIST_MAX_LIMIT,
   loadPerson,
+  MAIN_LOCATION_ID,
   type OutsideInvocationContext,
   type PublicPrincipal,
   refreshSchemaRegistry,
@@ -70,6 +71,11 @@ export const ASSIGNMENT = `${SHOP}.assignment`;
 export const SESSION = `${SHOP}.session`;
 export const LOG = `${SHOP}.log`;
 /**
+ * Stage 143 (ADR 2030): a customer's own workout, private to them and the staff who look after
+ * them now. Only its customer makes one.
+ */
+export const WORKOUT = `${SHOP}.workout`;
+/**
  * Stage 28 (ADR 0442): a post, publishable, that the public reads by its slug: only its published
  * version, only the declared fields. Its working copy, a draft and an unpublished one are hidden.
  */
@@ -82,6 +88,13 @@ export const POST = `${SHOP}.post`;
 export const VISIT = `${SHOP}.visit`;
 export const HOLDING = `${SHOP}.holding`;
 export const DAY = `${SHOP}.day`;
+/**
+ * Stage 147 (ADR 2072): a grade, which a guardian reads of their child only where its band says
+ * so (as a parent sees a child's belt); and the badge a grade gives, read through the grade.
+ */
+export const BAND = `${SHOP}.band`;
+export const GRADE = `${SHOP}.grade`;
+export const BADGE = `${SHOP}.badge`;
 
 const PLAN_SCHEMA = {
   root: {
@@ -309,6 +322,47 @@ export async function installShop(): Promise<void> {
           },
           customerVia: { from: `${SHOP}.visit`, field: "day", read: ["name"] },
         },
+        band: {
+          label: "Band",
+          plural: "Bands",
+          titleField: "name",
+          fields: {
+            name: { type: "text", label: "Name", required: true },
+            see: {
+              type: "select",
+              label: "Guardians see it",
+              options: [
+                { value: "yes", label: "Yes" },
+                { value: "no", label: "No" },
+              ],
+            },
+          },
+        },
+        badge: {
+          label: "Badge",
+          plural: "Badges",
+          titleField: "name",
+          fields: { name: { type: "text", label: "Name", required: true } },
+          customerVia: { from: `${SHOP}.grade`, field: "badge", read: ["name"] },
+        },
+        grade: {
+          label: "Grade",
+          plural: "Grades",
+          titleField: "label",
+          fields: {
+            label: { type: "text", label: "Label" },
+            person: { type: "relation", label: "Person", to: "person" },
+            band: { type: "relation", label: "Band", to: `${SHOP}.band` },
+            badge: { type: "relation", label: "Badge", to: `${SHOP}.badge` },
+            staffNote: { type: "text", label: "Staff note" },
+          },
+          customer: {
+            field: "person",
+            read: ["person", "label", "badge"],
+            write: [],
+            guardians: { when: { via: "band", field: "see", in: ["yes"] } },
+          },
+        },
         supplier: {
           label: "Supplier",
           plural: "Suppliers",
@@ -367,6 +421,28 @@ export async function installShop(): Promise<void> {
           signedIn: {
             read: ["name", "kind", "assignment", "plan"],
             when: { via: "assignment", field: "kind", in: ["class"] },
+          },
+        },
+        workout: {
+          label: "Workout",
+          plural: "Workouts",
+          titleField: "label",
+          fields: {
+            label: { type: "text", label: "Label", required: true },
+            person: { type: "relation", label: "Person", to: "person" },
+            minutes: { type: "number", label: "Minutes" },
+            source: {
+              type: "select",
+              label: "Source",
+              options: [{ value: "own", label: "Own" }],
+            },
+          },
+          customer: {
+            field: "person",
+            read: ["label", "minutes", "source"],
+            write: ["label", "minutes", "source"],
+            createOnly: ["source"],
+            private: { field: "source", in: ["own"] },
           },
         },
         log: {
@@ -455,6 +531,8 @@ export interface Customer {
   label: string;
   /** Record ids by object. */
   records: Record<string, string[]>;
+  /** Their child's records they may not read (`guardians.when`, ADR 2072), by object. */
+  hidden: Record<string, string[]>;
   /** Every value in this customer's rows that no one else may see, as it would print in JSON. */
   secrets: string[];
   /** Values by object and field, of the customer's first record of each object. */
@@ -504,6 +582,7 @@ export async function createCustomer(
     label,
     principal: { kind: "customer", customerId: `cus_${tag}`, personId: person.id },
     dependants: [],
+    hidden: {},
     records: { [ORDER]: [], [TICKET]: [], [REQUEST]: [], [SHOW]: [held.id] },
     secrets: [
       `Given-${tag}`,
@@ -571,6 +650,28 @@ export async function createCustomer(
     new Date().toISOString(),
   );
   customer.secrets.push(stop, `HoldWords-${tag}`, `HoldNote-${tag}`);
+  // Getting in (stage 169, ADRs 2290 and 2292): why staff let them past, and what stopped them.
+  const [visit, doorEvent] = [`vis_${tag}`, `dre_${tag}`];
+  const now = new Date().toISOString();
+  await rawSql.run(
+    "INSERT INTO core_visit (id, person_id, location_id, at, how, reason, created_at) VALUES (?, ?, ?, ?, 'staff', ?, ?)",
+    visit,
+    person.id,
+    MAIN_LOCATION_ID,
+    now,
+    `VisitReason-${tag}`,
+    now,
+  );
+  await rawSql.run(
+    "INSERT INTO core_door_event (id, person_id, location_id, what, reason, at, last_at) VALUES (?, ?, ?, 'stopped', ?, ?, ?)",
+    doorEvent,
+    person.id,
+    MAIN_LOCATION_ID,
+    `DoorReason-${tag}`,
+    now,
+    now,
+  );
+  customer.secrets.push(visit, doorEvent, `VisitReason-${tag}`, `DoorReason-${tag}`);
   await givePrograms(admin, customer, person.id, tag);
   if (options.family) await giveFamily(admin, customer, person.id, tag);
   return customer;
@@ -631,6 +732,29 @@ async function giveFamily(
       `Holding${who}-${tag}`,
       `HoldingStaff${who}-${tag}`,
     );
+    // A grade in a band guardians see, and one in a band they do not.
+    for (const see of ["yes", "no"]) {
+      const name = `${who}-${see}-${tag}`;
+      const create = async (object: string, values: Record<string, unknown>) => {
+        const { id } = await invoke("record.create", { object, values }, context(admin));
+        customer.secrets.push(id);
+        return id as string;
+      };
+      const band = await create(BAND, { name: `Band${name}`, see });
+      const badge = await create(BADGE, { name: `Badge${name}` });
+      const grade = await create(GRADE, {
+        label: `Grade${name}`,
+        person: owner,
+        band,
+        badge,
+        staffNote: `GradeStaff${name}`,
+      });
+      const into = who === "Kid" && see === "no" ? customer.hidden : customer.records;
+      into[GRADE] = [...(into[GRADE] ?? []), grade];
+      into[BADGE] = [...(into[BADGE] ?? []), badge];
+      customer.values[GRADE] ??= { label: `Grade${name}`, person: owner };
+      customer.secrets.push(`Band${name}`, `Badge${name}`, `Grade${name}`, `GradeStaff${name}`);
+    }
   }
 }
 
@@ -678,6 +802,17 @@ async function givePrograms(
     reps: secretNumber(),
     coachNote: `LogCoach-${tag}`,
   });
+  // Theirs alone to make, so it is made as they make it (stage 143).
+  const workout = { label: `Workout-${tag}`, minutes: secretNumber(), source: "own" };
+  const made = await invoker.invokeByName(
+    "fixture.myCreate",
+    { object: WORKOUT, values: workout },
+    outside(customer.principal),
+  );
+  const { id } = made as { id: string };
+  customer.records[WORKOUT] = [id];
+  customer.values[WORKOUT] = workout;
+  customer.secrets.push(id, workout.label, String(workout.minutes));
   customer.secrets.push(
     `Assignment-${tag}`,
     `Goal-${tag}`,
@@ -860,11 +995,39 @@ export async function createSupplier(
 }
 
 /** The rows of a customer's records and their Person, exactly as stored. */
+/**
+ * A customer's own files (stage 150, ADR 2100): a private one on no record yet and their profile
+ * picture. Rows only: the host is asked for them, never for their bytes.
+ */
+export async function givePhotos(customer: Customer): Promise<void> {
+  const tag = customer.principal.customerId.slice("cus_".length);
+  customer.records.memberFile = [];
+  for (const use of ["private", "profile"]) {
+    const id = `mfl_${use}${tag}`;
+    await rawSql.run(
+      "INSERT INTO core_member_file (id, use, person_id, customer_id, type, width, height, key, bytes, small_key, small_bytes, attached_at, created_at) VALUES (?, ?, ?, ?, 'image/jpeg', 4, 4, ?, 10, ?, 5, ?, ?)",
+      id,
+      use,
+      customer.principal.personId,
+      customer.principal.customerId,
+      `members/${id}`,
+      `members/${id}-small`,
+      use === "profile" ? new Date().toISOString() : null,
+      new Date().toISOString(),
+    );
+    customer.records.memberFile.push(id);
+    customer.secrets.push(id);
+  }
+}
+
 export async function snapshot(customer: Customer): Promise<string> {
   const rows: unknown[] = [];
   for (const [object, ids] of Object.entries(customer.records)) {
-    const table = (objectTableOf(object) ??
-      BASE_TABLES[object as keyof typeof BASE_TABLES]) as string;
+    const table = (
+      object === "memberFile"
+        ? "core_member_file"
+        : (objectTableOf(object) ?? BASE_TABLES[object as keyof typeof BASE_TABLES])
+    ) as string;
     for (const id of ids) {
       rows.push(await rawSql.first(`SELECT * FROM ${table} WHERE id = ?`, id));
     }
@@ -883,6 +1046,15 @@ export async function snapshot(customer: Customer): Promise<string> {
       customer.principal.personId,
     ),
   );
+  // And when they came in (ADR 2290).
+  for (const table of ["core_visit", "core_door_event"]) {
+    rows.push(
+      await rawSql.all(
+        `SELECT * FROM ${table} WHERE person_id = ? ORDER BY id`,
+        customer.principal.personId,
+      ),
+    );
+  }
   // Their children and the links (ADR 0540): no one else's call may change them either.
   for (const id of customer.dependants) {
     rows.push(await rawSql.first("SELECT * FROM core_person WHERE id = ?", id));
@@ -912,7 +1084,10 @@ const recordOut = z.object({
   id: z.string(),
   values: z.record(z.string(), z.unknown()),
 });
-const valuesIn = z.record(z.string().max(80), z.union([z.string(), z.number(), z.null()]));
+const valuesIn = z.record(
+  z.string().max(80),
+  z.union([z.string(), z.number(), z.boolean(), z.null()]),
+);
 const customerOnly = {
   permission: "records:read",
   audiences: ["customer"],

@@ -103,7 +103,7 @@ type Hooks = Pick<
   | "useConfirmEmail"
   | "useDeleteAccount"
 > &
-  Partial<FamilyHooks>;
+  Partial<FamilyHooks & Pick<AccountHooks, "useOwing">>;
 
 export function MyAccount({
   account,

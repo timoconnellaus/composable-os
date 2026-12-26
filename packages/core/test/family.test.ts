@@ -608,7 +608,7 @@ describe("a parent or guardian signs", () => {
       personId: sam.principal.personId,
       signerName: "Fixture Dad",
       relationship: "Father",
-      signedOn: env.now.slice(0, 10),
+      signedOn: plusDays(env.now, -1).slice(0, 10),
     };
     expect((await refusal(run("family.recordSignature", paper, staff(member)))).code).toBe(
       "forbidden",

@@ -24,6 +24,11 @@
         "today.get",
         "today.rows",
         "x.bookings.bookFor",
+        "x.bookings.coachBookNext",
+        "x.bookings.coachMark",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachTimes",
         "x.bookings.day",
         "x.bookings.findPeople",
         "x.bookings.markAll",
@@ -89,6 +94,48 @@
         "x.jobs.writeWorkDone",
         "x.knowledge.confirm",
         "x.knowledge.toRead",
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.myTransfers",
+        "x.stockkeeping.partsToAsk"
+      ]
+    },
+    {
+      "name": "levels.staffmember",
+      "pack": "levels",
+      "label": "{Term:staffmember}",
+      "description": "Levels: sees where everyone is on each set of levels, ticks skills and moves people up; does not change what a level takes.",
+      "read": [],
+      "operations": [
+        "access.mine",
+        "ack.confirm",
+        "ack.mine",
+        "content.search",
+        "content.staffGet",
+        "content.staffList",
+        "places.mine",
+        "screens.mine",
+        "settings.timezone",
+        "today.get",
+        "today.rows",
+        "x.dailychecks.day",
+        "x.dailychecks.done",
+        "x.dailychecks.tick",
+        "x.dailychecks.today",
+        "x.knowledge.confirm",
+        "x.knowledge.toRead",
+        "x.levels.classLevels",
+        "x.levels.find",
+        "x.levels.holds",
+        "x.levels.move",
+        "x.levels.people",
+        "x.levels.person",
+        "x.levels.sets",
+        "x.levels.tickSkill",
+        "x.levels.undoMove",
+        "x.levels.untick",
         "x.stockkeeping.countMine",
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
@@ -433,6 +480,9 @@
         "x.bookings.excuseAppointment",
         "x.bookings.markAppointment",
         "x.bookings.moveAppointment",
+        "x.bookings.oneToOnePaid",
+        "x.bookings.oneToOneSave",
+        "x.bookings.oneToOneSetup",
         "x.bookings.reassignAppointment",
         "x.bookings.staffMemberDay"
       ]
@@ -454,8 +504,35 @@
         "x.bookings.markAppointment",
         "x.bookings.move",
         "x.bookings.moveAppointment",
+        "x.bookings.oneToOnePaid",
+        "x.bookings.repeatSetFor",
+        "x.bookings.repeatStopFor",
+        "x.bookings.repeatsFor",
         "x.bookings.returnUse",
+        "x.bookings.roomBlock",
+        "x.bookings.roomCancelFor",
+        "x.bookings.roomDay",
+        "x.bookings.roomFor",
+        "x.bookings.roomMoveFor",
+        "x.bookings.roomPaid",
+        "x.bookings.roomSlots",
+        "x.bookings.roomUnblock",
         "x.bookings.staffMemberDay"
+      ]
+    },
+    {
+      "permission": "community:check",
+      "pack": "community",
+      "label": "Community: look at what was reported, remove it or put it back",
+      "restricted": true,
+      "operations": [
+        "x.community.checkItem",
+        "x.community.endPause",
+        "x.community.putBack",
+        "x.community.removeAndPause",
+        "x.community.removeIt",
+        "x.community.starterWords",
+        "x.community.toCheck"
       ]
     },
     {
@@ -562,6 +639,13 @@
       "operations": ["x.knowledge.draftHelpPage", "x.knowledge.draftProcedure"]
     },
     {
+      "permission": "levels:setup",
+      "pack": "levels",
+      "label": "Levels: set up the levels and skills, and what each takes",
+      "restricted": false,
+      "operations": ["x.levels.putBack", "x.levels.remove", "x.levels.save", "x.levels.sets"]
+    },
+    {
       "permission": "memberships:passes",
       "pack": "memberships",
       "label": "memberships:passes",
@@ -573,7 +657,11 @@
       "pack": "memberships",
       "label": "memberships:plans",
       "restricted": false,
-      "operations": ["x.memberships.savePlan"]
+      "operations": [
+        "x.memberships.roomPlans",
+        "x.memberships.roomPlansSave",
+        "x.memberships.savePlan"
+      ]
     },
     {
       "permission": "reviews:ask",
@@ -729,6 +817,7 @@
   },
   "tiers": {
     "bookings": "general",
+    "community": "general",
     "content": "general",
     "courses": "general",
     "dailychecks": "general",
@@ -740,6 +829,7 @@
     "jobs": "general",
     "knowledge": "general",
     "leads": "general",
+    "levels": "general",
     "lifecycle": "general",
     "memberships": "general",
     "offers": "general",
@@ -767,10 +857,22 @@
     ]
   },
   "parts": {
+    "community": {
+      "classGroups": {
+        "label": "Groups for a class type",
+        "needs": ["bookings"]
+      }
+    },
     "courses": {
       "sessionLesson": {
         "label": "Training sessions as lessons",
         "needs": ["programs"]
+      }
+    },
+    "levels": {
+      "classes": {
+        "label": "Classes",
+        "needs": ["bookings"]
       }
     }
   },
@@ -801,6 +903,22 @@
             "block": "bookings-native-timetable",
             "export": "TimetableScreen"
           }
+        },
+        "oneToOnes": {
+          "label": "One to ones",
+          "order": 11,
+          "web": {
+            "block": "bookings-one-to-ones",
+            "export": "OneToOnes"
+          }
+        },
+        "rooms": {
+          "label": "Rooms",
+          "order": 12,
+          "web": {
+            "block": "bookings-rooms",
+            "export": "Rooms"
+          }
         }
       }
     },
@@ -817,6 +935,23 @@
           "native": {
             "block": "courses-native-my-courses",
             "export": "MyCoursesSectionScreen"
+          }
+        }
+      }
+    },
+    "levels": {
+      "hooks": "createLevelsHooks",
+      "sections": {
+        "mine": {
+          "label": "Levels",
+          "order": 25,
+          "web": {
+            "block": "levels-mine",
+            "export": "MyLevels"
+          },
+          "native": {
+            "block": "levels-native-mine",
+            "export": "MyLevelsScreen"
           }
         }
       }

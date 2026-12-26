@@ -13,7 +13,7 @@ packs, menu and words) is `products/<id>/product.ts`; a deployed host is `hosts/
   (Working in parallel), not in the roadmap. Read progress with `pnpm stage:status` (`--next`).
 - If the spec is wrong or ambiguous, stop and ask, or record the deviation and why in the PR.
 - A significant decision gets an ADR (`docs/adr/NNNN-title.md`, next free number); a changed one is
-  amended with a dated note, never deleted. Keep `docs/architecture.md` and `CONTEXT.md` true.
+  amended with a dated note. Keep `docs/architecture.md` and `CONTEXT.md` true.
 
 ## Skills
 
@@ -31,13 +31,11 @@ product skill (`product-gym`, `product-tradies`). A change to `products/<id>/` u
   with zod schemas, a model-facing description, a permission, a risk class and its audiences
   (`staff` by default; opening one to `customer` or `public` is a reviewed change, ADR 0402). UI,
   MCP and extension code call operations, never the database.
-- **Schema.** Core tables are `core_*`, changed only by migrations in `packages/db`, which never
-  touch `x_*` tables.
+- **Schema.** Core tables are `core_*`, changed only by migrations in `packages/db`.
 - **No ambient authority.** Dynamic workers run with `globalOutbound: null` and get only host
   modules; external access goes only through gatekeepers.
 - **Identity and policy are not AI-configurable.** Auth secrets are env-only; only a human admin
   loosens approval policy.
-- **Code asks for a model role, never a model id.**
 - **A host-dependent name is written once,** in `hosts/<id>/host.ts` (a client product: its
   `product.ts`, issue #155). Packages name Workers and resources `cos-*`; `pnpm lint` refuses a
   retired name.
@@ -45,7 +43,6 @@ product skill (`product-gym`, `product-tradies`). A change to `products/<id>/` u
   and the visibility seam, never a block or client app (ADRs 0401, 0404). Client code reaches the
   host only through the typed client, never the database (ADR 0403). A new behaviour is platform
   work; a pack composes behaviours and does not hook writes.
-- **Web and native share logic, not screens.**
 - **Screens** follow [`docs/ui-rules.md`](docs/ui-rules.md) and
   [`docs/screen-standards.md`](docs/screen-standards.md): a PR names the rules it applies and each
   screen's kind; a screen is drawn as a mock-up from the shared parts and the owner agrees it
@@ -77,7 +74,7 @@ screen pictures up to date in the same PR: [`apps/docs/README.md`](apps/docs/REA
 
 ## Tooling
 
-- pnpm + Turborepo; Biome only (no ESLint or Prettier). Run `pnpm lint`, `pnpm typecheck` and
+- pnpm + Turborepo; Biome. Run `pnpm lint`, `pnpm typecheck` and
   `pnpm test` before pushing.
 - Tests run against real bindings over mocks: `packages/core` and `packages/db` in Node against a
   real Postgres (stage 68), the rest in workerd (`@cloudflare/vitest-plugin`) until stage 68 moves

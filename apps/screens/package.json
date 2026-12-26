@@ -15,6 +15,7 @@
   "dependencies": {
     "@composable-os/client": "workspace:*",
     "@composable-os/pack-bookings": "workspace:*",
+    "@composable-os/pack-community": "workspace:*",
     "@composable-os/pack-content": "workspace:*",
     "@composable-os/pack-courses": "workspace:*",
     "@composable-os/pack-dailychecks": "workspace:*",
@@ -22,6 +23,7 @@
     "@composable-os/pack-forms": "workspace:*",
     "@composable-os/pack-jobs": "workspace:*",
     "@composable-os/pack-knowledge": "workspace:*",
+    "@composable-os/pack-levels": "workspace:*",
     "@composable-os/pack-memberships": "workspace:*",
     "@composable-os/pack-pipelines": "workspace:*",
     "@composable-os/pack-programs": "workspace:*",

@@ -37,11 +37,13 @@ import {
   useRecordRuns,
 } from "#/components/automations/record-automations";
 import { PersonCreditCard } from "#/components/credit/person-credit-card";
+import { PersonGettingIn } from "#/components/door/person-getting-in";
 import { EmptyState } from "#/components/empty-state";
 import { ExtensionFieldsCards } from "#/components/fields/fields-card";
 import { useInboxAccess } from "#/components/inbox/access";
 import { PersonConversations } from "#/components/inbox/person-conversations";
 import { useMergeAction } from "#/components/merge/merge-action";
+import { PersonOwingCard } from "#/components/owing/person-owing-card";
 import { BookingRules } from "#/components/people/booking-rules";
 import { CoachPersonBasics } from "#/components/people/coach-members";
 import { CustomerAccountCard } from "#/components/people/customer-account-card";
@@ -296,6 +298,10 @@ function PersonRecord({
       holds && !deleted && canBook.data?.choices.length
         ? { content: <BookingRules personId={person.id} name={firstName} /> }
         : null,
+    // Not on a page in the Trash: the host answers for nobody there.
+    "getting-in": deleted
+      ? null
+      : { content: <PersonGettingIn personId={person.id} name={firstName} /> },
     timeline: { content: timelinePanel() },
     // The inbox's section, for an account that reads the inbox.
     conversations: inbox.reads ? { content: <PersonConversations personId={person.id} /> } : null,
@@ -304,6 +310,11 @@ function PersonRecord({
       content: (
         <div className="grid content-start gap-4">
           <PersonCreditCard
+            personId={person.id}
+            personName={person.displayName}
+            readOnly={deleted}
+          />
+          <PersonOwingCard
             personId={person.id}
             personName={person.displayName}
             readOnly={deleted}

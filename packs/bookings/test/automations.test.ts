@@ -77,21 +77,41 @@ describe("the manifest", () => {
       "classCancelled",
       "classChanged",
       "classReminder",
+      // Stage 154: somebody else takes the class, told only where the business chose to.
+      "coachChanged",
       "dropInOrder",
       // Stage 29 step 5: feedback after a class, by a personal link to a Forms form.
       "feedbackAfterClass",
       "noAttendanceTaken",
+      // Stage 152: one to ones.
+      "oneToOneBooked",
+      "oneToOneCancelled",
+      "oneToOneChanged",
+      "oneToOneReminder",
       "placeFree",
+      // Stage 158: rooms.
+      "roomBooked",
+      "roomCancelled",
       "waitlistPassedOver",
+      "weeklyBooking",
+      "weeklyClassMoved",
     ]);
     expect(Object.keys(bookings.routineMail ?? {}).sort()).toEqual([
       "cancellation",
       "change",
+      "coachChange",
       "confirmation",
       "dropIn",
       "feedback",
+      "oneToOneCancellation",
+      "oneToOneChange",
+      "oneToOneConfirmation",
+      "oneToOneReminder",
       "reminder",
+      "roomCancellation",
+      "roomConfirmation",
       "waitingList",
+      "weekly",
     ]);
     expect(bookings.permissions?.modules).toContain("routine-mail");
     expect(a.classReminder?.trigger).toEqual({
@@ -129,7 +149,10 @@ describe("the manifest", () => {
 describe("bookingConfirmed", () => {
   it("tells which booked message a change is, and none for a correction", () => {
     expect(bookedKind({ action: "created", diff: {} }, {})).toBe("booked");
-    expect(bookedKind({ action: "created", diff: {} }, { movedFrom: "bkg_0" })).toBe("moved");
+    expect(bookedKind({ action: "created", diff: {} }, { movedFrom: "bkg_0" })).toBe("changed");
+    expect(
+      bookedKind({ action: "created", diff: {} }, { movedFrom: "bkg_0", bookedBy: "usr_1" }),
+    ).toBe("moved");
     // Created waiting or held, and read after it was moved in or paid: its move's run tells it.
     expect(
       bookedKind({ action: "created", diff: {} }, { promotedAt: "2026-11-23T00:00:00Z" }),
@@ -137,7 +160,7 @@ describe("bookingConfirmed", () => {
     expect(bookedKind({ action: "created", diff: {} }, { dropInOrder: "ord_1" })).toBeNull();
     expect(
       bookedKind({ action: "created", diff: {} }, { movedFrom: "bkg_0", dropInOrder: "ord_1" }),
-    ).toBe("moved");
+    ).toBe("changed");
     const moved = (before: string) => ({
       action: "updated",
       diff: { state: { before, after: "booked" } },
@@ -201,13 +224,97 @@ describe("bookingConfirmed", () => {
   it("asks for a staff move's message (the host attaches both calendar files)", async () => {
     const h = host({
       "bookings.class": [CLASS],
-      "bookings.booking": [booking({ movedFrom: "bkg_0" })],
+      "bookings.booking": [booking({ movedFrom: "bkg_0", bookedBy: "usr_1" })],
     });
     await h.runAutomation("bookingConfirmed", {
       record: { object: "bookings.booking", id: "bkg_1" },
       change: { action: "created", diff: {} },
     });
     expect(asked(h)).toEqual([{ kind: "confirmation", record: "bkg_1", message: "moved" }]);
+  });
+});
+
+describe("a class every week (stage 166)", () => {
+  const repeat = (values: Record<string, unknown>) => ({
+    id: "rpt_1",
+    person: "per_ann",
+    weekday: 2,
+    minute: 1_050,
+    state: "active",
+    lastClass: "cls_1",
+    lastAt: "2026-11-23T00:00:00Z",
+    ...values,
+  });
+  /** `before` is the reason of the week before; the same one is not in the change at all. */
+  const told = async (
+    values: Record<string, unknown>,
+    left: number | null = null,
+    before: string | null = null,
+  ) => {
+    const reason = (values.lastReason as string | undefined) ?? null;
+    const h = host(
+      { "bookings.class": [CLASS], "bookings.repeat": [repeat(values)] },
+      { "repeat.left": () => ({ left }) },
+    );
+    const run = await h.runAutomation(
+      values.state === "asking" ? "weeklyClassMoved" : "weeklyBooking",
+      {
+        record: { object: "bookings.repeat", id: "rpt_1" },
+        change: {
+          action: "updated",
+          diff:
+            values.state === "asking"
+              ? { state: { before: "active", after: "asking" } }
+              : {
+                  lastAt: { before: null, after: "2026-11-23T00:00:00Z" },
+                  ...(reason === before ? {} : { lastReason: { before, after: reason } }),
+                },
+        },
+      },
+    );
+    expect(run.undeclared).toEqual([]);
+    return asked(h);
+  };
+  const weekly = (message: string, why = "other") => [
+    { kind: "weekly", record: "rpt_1", message, values: { weekday: "tue", why } },
+  ];
+
+  it("a week not booked says why; the waiting list and a week moved have their own words", async () => {
+    expect(await told({ lastReason: "no_uses_left" })).toEqual(weekly("notBooked", "noUsesLeft"));
+    expect(await told({ lastReason: "limit_at_once" })).toEqual(weekly("notBooked", "limit"));
+    expect(await told({ lastReason: "waiting" })).toEqual(weekly("waiting"));
+    expect(await told({ lastReason: "class_moved" })).toEqual(weekly("movedOnce"));
+  });
+
+  it("nothing left, or nothing that covers it, is told once and not every week", async () => {
+    const toldAfter = (before: string | null, lastReason: string) =>
+      told({ lastReason }, null, before);
+    expect(await toldAfter("no_uses_left", "no_uses_left")).toEqual([]);
+    expect(await toldAfter("ended", "ended")).toEqual([]);
+    // Another word for the same thing is not news either; another reason is.
+    expect(await toldAfter("ended", "no_holder")).toEqual([]);
+    expect(await toldAfter("no_uses_left", "ended")).toEqual(weekly("notBooked", "notCovered"));
+    // A week that was booked clears the reason, so the next time is told.
+    expect(await toldAfter(null, "no_uses_left")).toEqual(weekly("notBooked", "noUsesLeft"));
+    // A full class is this week's news, every week.
+    expect(await toldAfter("capacity", "capacity")).toEqual(weekly("notBooked", "full"));
+  });
+
+  it("a paused membership is not told every week, nor a week that was booked", async () => {
+    expect(await told({ lastReason: "not_live" })).toEqual([]);
+    expect(await told({}, null)).toEqual([]);
+    expect(await told({}, 5)).toEqual([]);
+  });
+
+  it("says so when two are left on the pass that paid", async () => {
+    expect(await told({}, 2)).toEqual(weekly("twoLeft"));
+  });
+
+  it("asks whether to follow a class whose time changed, and tells of one that is over", async () => {
+    expect(await told({ state: "asking", newWeekday: 2, newMinute: 1_080 })).toEqual(
+      weekly("newTime"),
+    );
+    expect(await told({ state: "asking" })).toEqual(weekly("over"));
   });
 });
 
@@ -317,7 +424,44 @@ describe("a change or a cancellation by the gym", () => {
     ]);
   });
 
-  it("sends nothing for a coach swap (decision 16)", async () => {
+  // Stage 154, amending stage 31's decision 16.
+  const swap = (before: string, after: string) => ({
+    record: { object: "bookings.class", id: "cls_1" },
+    change: { action: "updated" as const, diff: { staffMember: { before, after } } },
+  });
+  const telling = (on: boolean) => ({
+    "extensionSettings.list": () => ({
+      items: [{ extension: "bookings", values: { tellCoachChange: on } }],
+    }),
+  });
+  const taken = { "bookings.class": [{ ...CLASS, staffMember: "coach_2" }] };
+
+  it("a stand-in: those booked are told, never the waiting, where the business chose to", async () => {
+    const h = host({ ...records, ...taken }, telling(true));
+    const run = await h.runAutomation("coachChanged", swap("coach_1", "coach_2"));
+    expect(run.undeclared).toEqual([]);
+    expect(asked(h)).toMatchObject([{ kind: "coachChange", record: "bkg_1", message: "changed" }]);
+    expect(asked(h)).toHaveLength(1);
+  });
+
+  it("a stand-in: nobody is told to begin with, nor of one changed back or a class called off", async () => {
+    const quiet = async (
+      classes: Record<string, unknown>,
+      on: boolean,
+      event = swap("coach_1", "coach_2"),
+    ) => {
+      const h = host({ ...records, "bookings.class": [{ ...CLASS, ...classes }] }, telling(on));
+      await h.runAutomation("coachChanged", event);
+      expect(h.routineSends).toEqual([]);
+    };
+    await quiet({ staffMember: "coach_2" }, false);
+    await quiet({ staffMember: "coach_1" }, true);
+    await quiet({ staffMember: null }, true);
+    await quiet({ staffMember: "coach_2", state: "cancelled" }, true);
+    expect(bookings.settings?.tellCoachChange?.default).toBe(false);
+  });
+
+  it("a time or room change's email is not sent for a coach swap (decision 16)", async () => {
     const h = host(records);
     const run = await h.runAutomation("classChanged", {
       record: { object: "bookings.class", id: "cls_1" },
@@ -725,5 +869,82 @@ describe("feedbackAfterClass (stage 29 step 5)", () => {
       field: "markedAt",
       minutesAfter: { setting: "feedbackMinutes" },
     });
+  });
+});
+
+describe("one to ones (stage 152)", () => {
+  const appointment = (values: Record<string, unknown> = {}) => ({
+    id: "apt_1",
+    service: "svc_1",
+    person: "per_ann",
+    staffMember: "coach_1",
+    startsAt: inHours(30),
+    endsAt: inHours(31),
+    timezone: "Australia/Sydney",
+    state: "booked",
+    ...values,
+  });
+  const told = async (
+    automation: "oneToOneBooked" | "oneToOneChanged" | "oneToOneCancelled" | "oneToOneReminder",
+    values: Record<string, unknown>,
+    service: Record<string, unknown> = {},
+  ) => {
+    const h = host({
+      "bookings.service": [{ id: "svc_1", title: "Personal training", ...service }],
+      "bookings.appointment": [appointment(values)],
+    });
+    const run = await h.runAutomation(automation, {
+      record: { object: "bookings.appointment", id: "apt_1" },
+    });
+    expect(run.undeclared).toEqual([]);
+    return asked(h).map(({ kind, message, values: sent }) => ({ kind, message, ...sent }));
+  };
+
+  it("says it is booked, or moved when it came from another time", async () => {
+    expect(await told("oneToOneBooked", {})).toEqual([
+      { kind: "oneToOneConfirmation", message: "booked", video: false },
+    ]);
+    expect(await told("oneToOneBooked", { movedFrom: "apt_0" }, { video: true })).toEqual([
+      { kind: "oneToOneConfirmation", message: "moved", video: true },
+    ]);
+  });
+
+  it("says what comes back when the gym cancels: a session, nothing to pay, or money", async () => {
+    const cancelled = (values: Record<string, unknown>) =>
+      told("oneToOneCancelled", { state: "cancelled_by_us", ...values });
+    expect(await cancelled({ holder: "pass_1" })).toMatchObject([{ money: "returned" }]);
+    expect(await cancelled({ owes: true, amount: 55 })).toMatchObject([{ money: "unpaid" }]);
+    expect(await cancelled({ owes: true, paidAt: inHours(-1) })).toMatchObject([{ money: "paid" }]);
+  });
+
+  it("tells of a change of coach and reminds, and says nothing of one that has been", async () => {
+    expect(await told("oneToOneChanged", {})).toMatchObject([{ message: "changed" }]);
+    expect(await told("oneToOneReminder", {})).toMatchObject([{ message: "reminder" }]);
+    const past = { startsAt: inHours(-2), endsAt: inHours(-1) };
+    expect(await told("oneToOneBooked", past)).toEqual([]);
+    expect(await told("oneToOneChanged", past)).toEqual([]);
+  });
+
+  it("reads plainly, with or without a coach, a room and a video call", () => {
+    const { booked, moved } = bookingsRoutineMail.oneToOneConfirmation.messages;
+    const values = {
+      session: "Personal training",
+      when: "Thursday 4 February at 06:30",
+      coach: "Tess",
+      room: null,
+      video: null,
+      link: null,
+      oldWhen: "Tuesday 2 February at 07:00",
+    };
+    const words = (template: string, over: Record<string, string | null> = {}) =>
+      renderTemplate(parseTemplate(template), { ...values, ...over });
+    expect(words(booked.text).split("\n")[0]).toBe(
+      "You are booked for Personal training with Tess on Thursday 4 February at 06:30.",
+    );
+    expect(words(booked.text)).not.toContain("video");
+    expect(words(booked.text, { video: "" })).toContain("It is by video.");
+    expect(words(moved.text).split("\n")[0]).toBe(
+      "Personal training has moved from Tuesday 2 February at 07:00 to Thursday 4 February at 06:30, with Tess.",
+    );
   });
 });

@@ -261,6 +261,23 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
       },
       at: opened,
     },
+    // A joining fee on Unlimited without the contract, as gyms often have it (stage 160).
+    ...imports(
+      "memberships.fee",
+      [
+        {
+          key: "fee:unlimited",
+          values: {
+            name: "Joining fee",
+            plan: ref("plan:unlimited"),
+            price: ref("price:unlimited"),
+            amount: 75,
+            position: 0,
+          },
+        },
+      ],
+      { at: opened },
+    ),
     ...imports(
       "memberships.passtype",
       PASS_TYPES.map((p) => ({

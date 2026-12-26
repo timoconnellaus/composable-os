@@ -1,7 +1,7 @@
 // One price in the plan editor (stage 151): the amount, how often it is paid and how long it lasts
 // in one line, what members see it as under it, and after a length whether it keeps going or moves
 // to another of the plan's prices.
-import { formatMajor, priceWords } from "@composable-os/client";
+import { priceWords } from "@composable-os/client";
 import {
   EVERY_CHOICES,
   everyLabel,
@@ -31,12 +31,10 @@ import {
   SelectValue,
 } from "../ui-select/select.tsx";
 import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
+import { AmountInput } from "./amount-input.tsx";
 
 const OTHER = "other";
 const KEEPS = "keeps";
-
-/** The currency's own sign, as an amount is written with it: "$". */
-const signOf = (currency: string | null) => formatMajor(0, currency).replace(/[\d.,\s]/g, "");
 
 export function PriceRow({
   form,
@@ -76,24 +74,13 @@ export function PriceRow({
       data-cos="part:memberships.plan.price"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-28">
-          <span
-            className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground"
-            aria-hidden
-          >
-            {signOf(currency)}
-          </span>
-          <Input
-            className="pl-7 tabular-nums max-sm:h-11"
-            inputMode="decimal"
-            autoComplete="off"
-            aria-label={t("gym.memberships.plans.amount", { n })}
-            aria-invalid={problem ? true : undefined}
-            aria-describedby={problem ? errorId : undefined}
-            value={price.amount}
-            onChange={(e) => onChange({ amount: e.target.value })}
-          />
-        </div>
+        <AmountInput
+          label={t("gym.memberships.plans.amount", { n })}
+          currency={currency}
+          value={price.amount}
+          errorId={problem ? errorId : undefined}
+          onChange={(amount) => onChange({ amount })}
+        />
         <Select
           value={everyValue(price)}
           onValueChange={(value) => {

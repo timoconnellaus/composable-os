@@ -5,14 +5,16 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { Timetable } from "../../../packs/bookings/blocks/bookings-timetable/timetable.tsx";
 import { fakeClient, react } from "../src/fake.ts";
-import { family, myWeek, week } from "./data/bookings.ts";
+import { busyDay, family, myWeek, timetableOf } from "./data/bookings.ts";
+import { familyRepeats } from "./data/calendar.ts";
 
 const bookings = createBookingsHooks(
   react,
   fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, {
-    "x.bookings.timetable": week,
+    "x.bookings.timetable": timetableOf(busyDay),
     "me.family": family,
     "x.bookings.mine": myWeek,
+    "x.bookings.repeats": familyRepeats,
   }),
 );
 

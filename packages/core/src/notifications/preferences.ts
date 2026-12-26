@@ -8,6 +8,7 @@ import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { jsonList } from "../records/common.ts";
 import {
+  CONNECTION_CHANNELS,
   EXTERNAL_CHANNELS,
   type ExternalChannelId,
   NOTIFICATION_TYPES,
@@ -131,7 +132,7 @@ export const deliverySettingsSchema = z.object({
     .max(ESCALATION_MINUTES_MAX)
     .refine((m) => m === 0 || m >= 5, "must be 0 (off) or at least 5 minutes"),
   /** Where escalations go. */
-  escalationChannels: z.array(externalChannelSchema).max(10),
+  escalationChannels: z.array(z.enum(CONNECTION_CHANNELS)).max(10),
   /** The local hour (automation timezone) the daily digest goes out. */
   digestHour: z.number().int().min(0).max(23),
 });

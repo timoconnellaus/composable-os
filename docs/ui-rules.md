@@ -8,8 +8,8 @@ website and in its app. They were agreed with the owner on 2026-11-30.
 - What a mockup is compared with before the owner sees it, and every correction the owner has given
   on one, is in [`.kim/design-rules`](../.kim/design-rules/rules.md).
 - What a finished screen must have, by kind of screen, is in [screen-standards.md](screen-standards.md).
-- A finding no rule covers adds a rule: a PR to this file, with the owner's agreement. Rules are
-  numbered in order and a number is never reused.
+- A finding no rule covers adds a rule: a PR to this file, with the owner's agreement. A
+  retired rule's number is never reused.
 
 Each rule has the rule in one line, why it holds, how to check a screen against it, an example, and
 its source. Most sources are Nielsen's 10 usability heuristics; the rest are named on the rule.
@@ -193,8 +193,7 @@ with a checkbox column at the far right.
 **Why:** people stop a mistake when they see its effects, not when they see "Are you sure?".
 
 **Check:** for each dangerous or lasting action (one that can't be undone, tells people, charges
-money or changes who may do what, such as a role change), the confirmation names its effects; none
-is just "Are you sure?".
+money or changes who may do what, such as a role change), the confirmation names its effects.
 
 **Example:** "Cancel this class? The 12 people booked are emailed. Those who booked with a
 membership or pass get the class back; anyone who paid on the website is refunded once a member of
@@ -235,9 +234,9 @@ breaks it; so do "Desk" and "Plan" each meaning three things.
 
 ### U14. Never show the machinery
 
-**Rule:** no formulas, JSON, internal keys, "(computed: …)", "(untitled)" or raw minute counts on
-any screen, and none of the platform's own words for how it is built (extension, pack, object,
-operation, host) outside Settings → Platform.
+**Rule:** no formulas, JSON, internal keys or raw minute counts on any screen, and none of the
+platform's own words for how it is built (extension, pack, object, operation, host) outside
+Settings → Platform.
 
 **Why:** the machinery means nothing to the person and makes the screen look unfinished.
 
@@ -317,8 +316,7 @@ approval.
 
 ### U19. Errors say how to fix them
 
-**Rule:** an error names what went wrong in the person's terms and the next step, never a code or
-"Something went wrong".
+**Rule:** an error names what went wrong in the person's terms and the next step, never a code.
 
 **Why:** a person can act on what went wrong and what to do; they can't act on a code.
 

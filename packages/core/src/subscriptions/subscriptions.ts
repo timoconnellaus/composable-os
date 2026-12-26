@@ -40,6 +40,7 @@ import { loadGeneralSettings } from "../settings.ts";
 import { coolingOffDaysNow, coolOffOpen } from "./cooling-off.ts";
 import { refuseWithoutBoth } from "./erase.ts";
 import { loadSubscriptionRow, type SubscriptionRow } from "./events.ts";
+import { feesFor, feesTotal, type JoiningFee } from "./fees.ts";
 import { holdOfferStatements, prepareOfferTake } from "./offers.ts";
 import { joiningTerms } from "./terms.ts";
 import {
@@ -71,6 +72,8 @@ export interface StartedSubscription {
   intervalCount: number;
   /** Paid on the provider's page now: the price, a shared payment day's first part, or 0. */
   today: number;
+  /** Charged once, inside `today` (ADR 2200). */
+  fees: JoiningFee[];
   /** The contract's last moment; null with no contract. */
   committedUntil: string | null;
   trialDays: number | null;
@@ -101,6 +104,8 @@ export async function startSubscription(
     agreements?: readonly GuestAcceptance[] | undefined;
     /** A person on the staff starts it although of the holder's age (ADR 2041). */
     anyway?: Anyway | undefined;
+    /** Joining fees staff leave out for this person (ADR 2200), by id. */
+    leaveOutFees?: readonly string[] | undefined;
   },
 ): Promise<StartedSubscription> {
   // The same setup "a plan is on sale" reads (ADR 0459), so the two cannot drift.
@@ -232,6 +237,28 @@ export async function startSubscription(
       : caller.kind === "staff"
         ? `staff:${caller.userId}`
         : "public";
+  // What is paid once on joining (ADR 2200). Someone moving from another plan of this kind pays
+  // none, nor does a member brought over from another system by an offer; a visitor only typed an
+  // address, so is new. Only staff leave one out.
+  if (input.leaveOutFees?.length && caller.kind !== "staff") {
+    throw new ValidationError("Only staff leave out a joining fee", {
+      field: "leaveOutFees",
+      rule: "staff_only",
+    });
+  }
+  const planObject = getObject(plan.object);
+  const fees =
+    planObject && input.offerId === undefined
+      ? await feesFor(
+          ctx.db,
+          planObject,
+          { planId: plan.recordId, priceId: price?.id ?? null, currency, now: ctx.now },
+          {
+            personId: caller.kind === "public" ? null : holderPersonId,
+            leaveOut: input.leaveOutFees,
+          },
+        )
+      : [];
   // Taking a continuation offer: free until its date, never the plan's trial (ADR 0492).
   const offer = input.offerId
     ? await prepareOfferTake(ctx, {
@@ -252,6 +279,7 @@ export async function startSubscription(
       interval: offer.open.interval,
       intervalCount: offer.open.intervalCount,
       today: offer.open.freeUntil ? 0 : offer.open.amount,
+      fees: [],
       committedUntil: offer.open.committedUntil,
       trialDays: null,
       freeUntil: offer.open.freeUntil,
@@ -268,6 +296,7 @@ export async function startSubscription(
           planObject: plan.object,
           planId: plan.recordId,
           priceId: price?.id ?? null,
+          fees,
           caller: openedBy,
           allowed,
           target,
@@ -284,7 +313,8 @@ export async function startSubscription(
       currency,
       interval: decision.open.interval,
       intervalCount: decision.open.intervalCount,
-      today: 0,
+      today: feesTotal(decision.open.fees),
+      fees: decision.open.fees,
       committedUntil: decision.open.committedUntil,
       trialDays: decision.open.trialDays,
       freeUntil: null,
@@ -313,6 +343,7 @@ export async function startSubscription(
     freeUntil: offered,
     payDay: plan.payDay ?? null,
     timeZone: (await loadGeneralSettings(ctx.db)).timezone || "UTC",
+    fees: feesTotal(fees),
   });
   // A trial that runs on to the shared payment day is given its date; any other, its days.
   const trialEnd = plan.payDay ? terms.freeUntil : offered;
@@ -329,6 +360,15 @@ export async function startSubscription(
             ...terms.first,
             description: `${plan.title.slice(0, 160) || id}: to ${terms.first.until.slice(0, 10)}`,
           },
+        }
+      : {}),
+    ...(fees.length
+      ? {
+          fees: fees.map((fee) => ({
+            ref: fee.id,
+            amount: fee.amount,
+            description: fee.name.slice(0, 200),
+          })),
         }
       : {}),
     description: plan.title.slice(0, 200) || id,
@@ -389,6 +429,7 @@ export async function startSubscription(
         : {}),
       first_amount: terms.first?.amount ?? null,
       first_until: terms.first?.until ?? null,
+      fees: fees.length ? JSON.stringify(fees) : null,
       trial_days: trialDays,
       trial_end: trialEnd,
       tax_code: taxCode,
@@ -444,6 +485,7 @@ export async function startSubscription(
     interval,
     intervalCount: count,
     today: terms.today,
+    fees,
     committedUntil: terms.committedUntil,
     trialDays,
     freeUntil: trialEnd,

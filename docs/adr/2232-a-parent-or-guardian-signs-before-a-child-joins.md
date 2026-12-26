@@ -11,7 +11,9 @@ Status: accepted, 2026-12-25 ([stage 163](../stages/163-parents-and-children.md)
    Settings says so beside the switch.
 2. **With it on, one check** (`family/signed.ts`), after ages and before agreements: nobody under the
    signing age starts a plan, buys a pass or is booked until a signing stands for them. The refusal
-   is the same for the child, their parent, staff and an AI (`guardian_signs`).
+   is the same for the child, their parent, staff and an AI (`guardian_signs`). A class, a room and
+   a one to one ask the same, in place, and then carry on. A class booked every week (ADR 2260) is
+   not booked by the host until it is signed, and the email says so.
 3. **Three ways to sign.** A parent linked to the child signs in their account. A child who joins
    alone, or staff for them, gives a parent's name and email, and the parent signs from the link.
    Staff record one signed on paper. Each keeps the name typed, what they are to the child, the

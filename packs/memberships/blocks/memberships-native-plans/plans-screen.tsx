@@ -2,18 +2,20 @@
 // one plan's page with its prices to compare and what the one chosen comes to today and after, in
 // the host's words (`subscription.quote`). Joining is done on the website, which `onJoin` opens:
 // no operation here starts or changes a subscription. A plan with no price shown says to ask.
-import { formatDay, formatMinor, priceWords } from "@composable-os/client";
+import { formatDay, priceWords } from "@composable-os/client";
 import type { MembershipsHooks, Plan } from "@composable-os/pack-memberships/client";
 import {
   afterWords,
   allowsWords,
   everyOf,
+  feeRows,
   leadPrice,
   leadPriceWords,
   lengthWords,
   paymentRows,
   shownPrice,
   thenWords,
+  todayWords,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { type ReactNode, useState } from "react";
@@ -167,6 +169,7 @@ function PlanPage({
   const quote = memberships.useQuote(
     plan.id,
     price ? { id: price.id, once: price.unit === "once" } : null,
+    child?.personId,
   );
   const comes = quote.data && quote.data.priceId === price?.id ? quote.data : null;
   const rows = comes ? paymentRows(comes) : [];
@@ -208,6 +211,10 @@ function PlanPage({
                   value={priceWords(price.amount, currency, everyOf(price))}
                 />
               ) : null}
+              {feeRows(comes).map((r, at) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: two fees may share a name.
+                <Fact key={at} label={r.label} value={r.value} />
+              ))}
               {comes.freeUntil ? (
                 <Fact
                   label={t("gym.memberships.plans.freeUntil")}
@@ -231,16 +238,7 @@ function PlanPage({
             <Text accessibilityRole="alert">{t("gym.memberships.plans.noQuote")}</Text>
           ) : null}
           {comes ? (
-            <Text weight="semibold">
-              {[
-                t("gym.memberships.plans.today", {
-                  amount: formatMinor(comes.today, comes.currency),
-                }),
-                then,
-              ]
-                .filter(Boolean)
-                .join(", ")}
-            </Text>
+            <Text weight="semibold">{[todayWords(comes), then].filter(Boolean).join(", ")}</Text>
           ) : null}
           {onJoin ? (
             <Button

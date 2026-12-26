@@ -38,6 +38,7 @@ import {
   listHostnames,
   readClient,
   readClientSettings,
+  readProductDomains,
   setClientProduct,
   setClientSetting,
   setFirstAdmin,
@@ -50,6 +51,7 @@ import {
   confirmFor,
   type FleetContext,
   FleetError,
+  otherProductProblem,
   type PackCatalogue,
   productProblems,
   registrableDomain,
@@ -183,6 +185,7 @@ export async function settingCommand(
     ownHostnames,
     appHostnames,
     fleetDomain,
+    productDomains: (await readProductDomains(ctx.registry)).map((d) => d.domain),
     ...releaseProductContext(catalogue),
   });
   if (problem) throw new FleetError(problem);
@@ -284,6 +287,12 @@ export async function productCommand(
   const named = operatorSettingProblem("COS_PRODUCT", product, releaseProductContext(ctx.packs));
   if (named) throw new FleetError(named);
   if (!(await readClient(ctx.registry, id))) throw new FleetError(`No client ${id}`);
+  // On another product's domain it moves first: a domain is one product's clients' (ADR 1820).
+  const domains = await readProductDomains(ctx.registry);
+  const elsewhere = (await listHostnames(ctx.registry, id))
+    .map((h) => otherProductProblem(h.hostname, product, domains))
+    .find((p) => p !== null);
+  if (elsewhere) throw new FleetError(`Cannot give ${id} the product ${product}: ${elsewhere}`);
   const own = await readClientSettings(ctx.registry, id);
   const before = seenNow(own, ctx.packs);
   const moved = additionsFrom(before.packs.join(","), product, ctx.packs);

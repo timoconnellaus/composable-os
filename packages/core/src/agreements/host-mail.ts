@@ -24,6 +24,8 @@ export interface HostMailWaiting {
   holds: boolean;
   /** An email about a family is due (stage 163). */
   family: boolean;
+  /** An email about money owed is due, or an amount waits to be given to the provider (ADR 2201). */
+  owing: boolean;
 }
 
 /**
@@ -43,11 +45,17 @@ export async function hostMailWaiting(
       AS holds,
     EXISTS (SELECT 1 FROM core_family_mail
       WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
-      AS family`.execute(db);
+      AS family,
+    (EXISTS (SELECT 1 FROM core_owing_mail
+        WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
+      OR EXISTS (SELECT 1 FROM core_pending_charge
+        WHERE state = 'waiting' AND subscription_id IS NOT NULL AND provider_ref IS NULL))
+      AS owing`.execute(db);
   return {
     asks: Boolean(rows[0]?.asks),
     holds: Boolean(rows[0]?.holds),
     family: Boolean(rows[0]?.family),
+    owing: Boolean(rows[0]?.owing),
   };
 }
 

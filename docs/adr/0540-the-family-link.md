@@ -155,3 +155,8 @@ child, and asks staff to link one already on file (ADR [2230](2230-a-parent-adds
 the dependant's 18th birthday unless they said it may stay (ADR [2234](2234-turning-18-ends-a-parents-access.md)). A parent may buy a
 plan or a pass that their child holds (ADR [2231](2231-a-parent-buys-and-the-child-holds.md)). One hop, one direction and the one seam
 stand.
+
+## Amended 2026-12-25: a condition on what a guardian reads (stage 147, [ADR 2072](2072-what-a-guardian-reads-can-have-a-condition.md))
+
+`customer.guardians.when` limits which of a dependant's records their guardian reads. Left out,
+every one, as before.

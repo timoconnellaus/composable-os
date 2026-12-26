@@ -134,13 +134,22 @@ export function WaitlistLine({ rule, says }: { rule: NumberRule; says?: ReactNod
   );
 }
 
-export function ReminderLine({ rule }: { rule: NumberRule }) {
+export function ReminderLine({
+  rule,
+  label = t("gym.classSettings.reminder.label"),
+  title = t("gym.classSettings.reminder.title"),
+}: {
+  rule: NumberRule;
+  /** What the choice is called, where it is not about a class. */
+  label?: string;
+  title?: string;
+}) {
   return (
     <SettingLine>
       <span>{t("gym.classSettings.reminder.remind")}</span>
       <BeforePick
-        label={t("gym.classSettings.reminder.label")}
-        title={t("gym.classSettings.reminder.title")}
+        label={label}
+        title={title}
         start={t("gym.classSettings.asItStarts")}
         usual={REMINDER_MINUTES}
         most={2880}

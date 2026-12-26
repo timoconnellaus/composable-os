@@ -603,3 +603,7 @@ export function wordedForChild<V extends ChildWording>(
       : {}),
   };
 }
+
+/** A name inside a sentence: "Joining fee" is "joining fee", "VIP key" is left alone. */
+export const inSentence = (name: string): string =>
+  /^\p{Lu}\p{Ll}/u.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name;

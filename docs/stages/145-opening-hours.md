@@ -98,3 +98,7 @@ hours are kept for each location, and the page sets the main one's.
   words live in the client package, so the phone and a website say the same. Days that repeat are
   one row with day buttons, not a row a day as drawn. A closure over several days is changed on the
   timetable, and closing from Settings waits for one open location (ADR 2053).
+
+## Note (2026-12-25, stage 169)
+
+Getting in reads these hours: whether it is open and whether someone is on (ADR 2291).

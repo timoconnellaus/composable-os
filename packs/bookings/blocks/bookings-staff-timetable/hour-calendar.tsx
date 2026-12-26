@@ -137,6 +137,8 @@ interface Dragged<T> {
 export interface CalendarDay<T extends HourItem = HourItem> {
   /** The day as its column says it: "Mon". */
   name: string;
+  /** What stands over the column, where it is not a day of the week with its number: a room. */
+  head?: string;
   /** The day in full, for a screen reader: "Monday". */
   long: string;
   date: string;
@@ -159,6 +161,7 @@ export function HourCalendar<T extends HourItem>({
   onClosed,
   onDrag,
   onAdd,
+  addWords = (day, at) => `Add a class on ${day} at ${at}`,
   movable,
   className,
 }: {
@@ -182,6 +185,8 @@ export function HourCalendar<T extends HourItem>({
   onDrag?: (t: T, on: string, date: string, starts: string, length: string) => void;
   /** An empty time pressed, and where the pointer was: a class is added there. */
   onAdd?: (date: string, starts: string, at: { x: number; y: number }) => void;
+  /** What pressing an empty time does, for a screen reader. */
+  addWords?: (day: string, at: string) => string;
   /** Whether a class can be dragged: not one that has started or is off. Default every class. */
   movable?: (t: T) => boolean;
   className?: string;
@@ -436,7 +441,7 @@ export function HourCalendar<T extends HourItem>({
           <div ref={head} className="sticky top-0 z-20 grid border-b bg-background" style={columns}>
             <span className="sticky left-0 bg-background" />
             {days.map((d) => {
-              const words = `${d.name} ${Number(d.date.slice(8))}`;
+              const words = d.head ?? `${d.name} ${Number(d.date.slice(8))}`;
               const look = cn(
                 "py-2 text-left text-sm font-medium whitespace-nowrap",
                 snug ? "px-1" : "px-2",
@@ -490,7 +495,7 @@ export function HourCalendar<T extends HourItem>({
                         <Pressable
                           className="block size-full cursor-pointer hover:bg-muted/60"
                           press={{
-                            "aria-label": `Add a class on ${d.long} at ${clockLine(at)}`,
+                            "aria-label": addWords(d.long, clockLine(at)),
                             "data-add": `${d.date} ${at}`,
                             tabIndex: -1,
                             onClick: (e) => onAdd(d.date, at, { x: e.clientX, y: e.clientY }),

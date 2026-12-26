@@ -15,6 +15,10 @@ other than the payer for staff.
 3. **An order keeps who it was for** (`core_order.for_person_id`), so what is granted goes to the
    child. Erasing the child takes the name off the order and leaves the parent's payments.
 4. **Each child's plan is its own charge.** Two charges on one day are two lines, never one sum.
+5. **The child is the one who joins** (ADR 2200): their joining fee is theirs, whatever plan the
+   parent has, and a parent who pays for a child's year at once has not joined themselves. A price
+   asked before buying names the child too (`subscription.quote { personId }`, `order.quote
+   { forPersonId }`), so what is shown is what is taken.
 
 ## Consequences
 

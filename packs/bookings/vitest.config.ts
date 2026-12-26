@@ -18,7 +18,7 @@ export default mergeConfig(
         { find: /^react-native$/, replacement: join(blocks, "test/react-native-shim.tsx") },
         { find: /^lucide-react-native$/, replacement: join(blocks, "test/lucide-shim.tsx") },
         { find: /^react-native-svg$/, replacement: join(blocks, "test/svg-shim.tsx") },
-        { find: /^\.\.\/((?:ui|native)-[a-z-]+)\//, replacement: `${blocks}/$1/` },
+        { find: /^\.\.\/((?:ui|native|web)-[a-z-]+)\//, replacement: `${blocks}/$1/` },
       ],
     },
   },

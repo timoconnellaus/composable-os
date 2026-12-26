@@ -9,7 +9,7 @@ import type { ObjectDefinition } from "../fields/types.ts";
 import { defaultZoneOf, withLocationDefault } from "../locations/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadGeneralSettings } from "../settings.ts";
-import { visibleSource } from "../visibility/index.ts";
+import { type Reader, visibleSource } from "../visibility/index.ts";
 
 /**
  * The fields of a new record filled from an extension setting (`defaultSetting`) that is not one a
@@ -42,6 +42,27 @@ export async function settingDefaults(
   return fields
     .filter((f) => settings[f.options?.defaultSetting ?? ""]?.personApproves !== true)
     .map((f) => f.name);
+}
+
+/**
+ * The read-only fields a new record holds the declared default of, because nobody named them: the
+ * manifest's choice, whoever makes the record. A customer's tool makes a post without naming its
+ * state, which only the pack's own code changes after (stage 149).
+ */
+export function declaredDefaults(
+  object: ObjectDefinition,
+  given: Record<string, unknown>,
+): ReadonlySet<string> {
+  return new Set(
+    object.fields
+      .filter(
+        (f) =>
+          f.readOnly &&
+          f.options?.default !== undefined &&
+          (given[f.name] === undefined || given[f.name] === null),
+      )
+      .map((f) => f.name),
+  );
 }
 
 /**
@@ -153,7 +174,7 @@ async function withDefaultTitle(
 }
 
 /** Titles of records by id (relation targets), for timeline labels. */
-export async function titleOf(ctx: HandlerContext, to: string | undefined, id: unknown) {
+export async function titleOf(ctx: Reader, to: string | undefined, id: unknown) {
   if (typeof id !== "string" || !to) return null;
   const target = getObject(to);
   const column = target?.titleField

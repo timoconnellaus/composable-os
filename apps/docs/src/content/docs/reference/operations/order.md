@@ -832,6 +832,7 @@ Price a basket without starting an order: the host's price of each line, the del
 | `delivery.address.postcode` | string |   | max length 20 |   |
 | `delivery.address.country` | string | yes | pattern `^[A-Za-z]{2}$` |   |
 | `code` | string |   | min length 1, max length 64 | A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason. |
+| `forPersonId` | string |   | min length 1, max length 64 | Who holds what it gives, when not the buyer: a child linked to the signed-in parent buying it, or anyone staff name. The buyer pays |
 
 ### Output
 
@@ -1563,7 +1564,7 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | Risk | `write` |
 | Audiences | `staff`, `customer`, `public` |
 | Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
-| Staff-only input | `anyway` |
+| Staff-only input | `anyway`, `leaveOutFees` |
 
 ### Input
 
@@ -1603,6 +1604,7 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | `delivery.address.region` | string |   | max length 100 | State, county or province |
 | `delivery.address.postcode` | string |   | max length 20 |   |
 | `delivery.address.country` | string | yes | pattern `^[A-Za-z]{2}$` |   |
+| `leaveOutFees` | array of string |   | at most 10 | Staff only: joining fees of a plan paid once that this person is not charged, by id |
 
 ### Output
 

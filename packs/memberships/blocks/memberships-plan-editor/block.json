@@ -7,6 +7,8 @@
     "plans-and-passes.tsx",
     "plan-editor.tsx",
     "price-row.tsx",
+    "joining-fees.tsx",
+    "amount-input.tsx",
     "plan-preview.tsx",
     "LICENSE"
   ],

@@ -19,11 +19,14 @@ const PAY_DAY = {
 };
 const PAY_NAMES = { day: "payDay", weekday: "payWeekday", date: "payDate", first: "payFirst" };
 
-/** `prices: false`: the plan as it was before, with one price of its own a month. */
+/**
+ * `prices: false`: the plan as it was before, with one price of its own a month. `fees`: joining
+ * fees of their own records, on a plan or one of its prices (stage 160). `point`: where the business
+ * asks for its documents when a plan is started.
+ */
 export function planPricesFixture(
   id: string,
-  /** `point`: where the business asks for its documents when a plan is started. */
-  { prices = true, point }: { prices?: boolean; point?: string } = {},
+  { prices = true, fees = false, point }: { prices?: boolean; fees?: boolean; point?: string } = {},
 ): ExtensionManifest {
   return manifest(id, {
     ...(prices ? { settings: PAY_DAY } : {}),
@@ -71,6 +74,18 @@ export function planPricesFixture(
                   },
                   payDay: { settings: PAY_NAMES, plan: PAY_NAMES },
                   tooOld: { what: "tooOld", plan: "tooOldPlan", price: "tooOldPrice" },
+                }
+              : {}),
+            ...(fees
+              ? {
+                  joiningFees: {
+                    object: "fee",
+                    plan: "plan",
+                    price: "price",
+                    name: "name",
+                    amount: "amount",
+                    order: "position",
+                  },
                 }
               : {}),
             pause: {},
@@ -130,6 +145,32 @@ export function planPricesFixture(
               public: {
                 read: ["title", "plan", "amount", "unit", "count", "lengthUnit", "length", "next"],
                 when: [{ field: "shown", in: ["shown"] }, { via: "plan" }],
+              },
+            },
+          }
+        : {}),
+      ...(fees
+        ? {
+            fee: {
+              label: "Joining fee",
+              plural: "Joining fees",
+              titleField: "name",
+              fields: {
+                name: { type: "text" as const, label: "Name", required: true },
+                plan: {
+                  type: "relation" as const,
+                  label: "Plan",
+                  to: `${id}.plan`,
+                  required: true,
+                },
+                price: { type: "relation" as const, label: "Price", to: `${id}.price` },
+                amount: {
+                  type: "currency" as const,
+                  label: "Amount",
+                  currency: CURRENCY,
+                  required: true,
+                },
+                position: { type: "number" as const, label: "Order" },
               },
             },
           }

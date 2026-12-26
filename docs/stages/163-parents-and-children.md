@@ -33,7 +33,8 @@ A business that changes no setting is as it was: staff link a child to a parent.
 3. **Buying for a child** (ADR 2231): the parent pays and the child holds it, whether it is paid
    once or again and again. Each child's plan is its own charge, on one card.
 4. **Signing** (ADR 2232): with the switch on, nobody under the signing age joins or books until a
-   parent or guardian signs: in the app, by an emailed link, or on paper at the desk.
+   parent or guardian signs: in the app, by an emailed link, or on paper at the desk. A class, a room
+   and a one to one ask for it where the booking is made.
 5. **Two parents**: staff link a second adult. Each sees the child's bookings. Only whoever pays sees
    prices and payments.
 6. **Too old for a plan** (ADR 2233): move to a chosen plan and price, end, or ask the family, who
@@ -65,8 +66,7 @@ lawyer first: what a parent can sign for a child is different in each state.
 ## Not here
 
 One plan with several people on it, family prices (piece 30), a child checked in at class (piece
-33), who may collect a child, an adult who must stay (piece 27), and a child's level on the account
-(piece 07 brings levels). A plan paid once upfront ends by itself, so nothing happens to it on a
+33), who may collect a child, an adult who must stay (piece 27), and a child's level on the account. A plan paid once upfront ends by itself, so nothing happens to it on a
 birthday.
 
 ## Status

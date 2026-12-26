@@ -115,3 +115,8 @@ amended the same day), set to the caller's own upload by a person's write or the
 person called. It is never `many`, a title, indexed, restricted, given a default or written by a
 customer. `agentReads: "testEnvironment"` lets an agent read its picture on a test environment
 only (`file.read`). Feedback's comment `screenshot` is the first.
+
+## Note, 2026-12-25 (stage 154): the `web` format
+
+A `url` field people are sent to declares `format: "web"`. Like a text's `timeOfDay` it is checked on
+every write: only an http or https address is taken. Bookings' online links declare it (ADR 2141).

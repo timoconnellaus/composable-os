@@ -11,6 +11,7 @@
 // and when another is sent. A wrong id, a wrong token and an old link are one answer.
 import type { CoreGuardianSigningTable } from "@composable-os/db";
 import type { Selectable } from "kysely";
+import { businessDayAt } from "../ages/store.ts";
 import { businessName, firstNameOf, paperCopyAddress } from "../agreements/copy.ts";
 import { isMinor, personFacts } from "../agreements/due.ts";
 import { usableAddress } from "../customers/address-person.ts";
@@ -161,12 +162,8 @@ export async function recordPaper(
   input: { signerName: string; relationship: string; signedOn: string },
 ): Promise<void> {
   await requireNeeded(ctx, personId);
-  if (input.signedOn > ctx.now.slice(0, 10)) {
-    // A day ahead of UTC is still today somewhere; the database keeps the day as given.
-    const tomorrow = new Date(Date.parse(ctx.now) + DAY).toISOString().slice(0, 10);
-    if (input.signedOn > tomorrow) {
-      throw new ValidationError("That day has not come yet.", { field: "signedOn" });
-    }
+  if (input.signedOn > (await businessDayAt(ctx.db, ctx.now))) {
+    throw new ValidationError("That day has not come yet.", { field: "signedOn" });
   }
   closeWaiting(ctx, personId);
   await insertSigned(ctx, personId, {

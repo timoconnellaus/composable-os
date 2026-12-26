@@ -47,7 +47,7 @@ import { enforcePurchase, guestAcceptancesSchema, pointsOfObjects } from "../agr
 import { sameEmailPeople } from "../customers/accounts.ts";
 import { CODE_MAX_LENGTH, type Deal } from "../discounts/deal.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
-import { heldBy } from "../family/held-by.ts";
+import { heldBy, wouldHold } from "../family/held-by.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import { ORDER_STATES } from "../fields/order.ts";
 import type { ObjectDefinition, StockDefinition } from "../fields/types.ts";
@@ -157,6 +157,7 @@ import { readStockNumbersOf } from "../stock/index.ts";
 import { giftCardsInUse, holdCard, takeCardsOff } from "../stored-value/gift-cards.ts";
 import { drawn, heldFor, take } from "../stored-value/ledger.ts";
 import { creditFor, creditOn, creditRefused, planCredit } from "../stored-value/pay.ts";
+import { MAX_JOINING_FEES } from "../subscriptions/fees.ts";
 import type { VisibleRecord } from "../visibility/records.ts";
 import { outsideStockView, stockStatus } from "../visibility/stock.ts";
 
@@ -506,6 +507,13 @@ export const orderStartInput = z.object({
         "the option says so) and works out from it whether the order is online or in person; " +
         "each goods line must be sold there.",
     ),
+  leaveOutFees: z
+    .array(z.string().min(1).max(64))
+    .max(MAX_JOINING_FEES)
+    .optional()
+    .describe(
+      "Staff only: joining fees of a plan paid once that this person is not charged, by id",
+    ),
 });
 
 export const orderStart = defineOperation({
@@ -540,7 +548,7 @@ export const orderStart = defineOperation({
   // Per caller, with order.startHeld: one count for both (ADR 0940). Each start holds stock and
   // places until it expires. A guest names no order yet: counted per address at the flood level.
   publicLimit: { tier: "write", perCaller: {}, group: "order.start", guesses: "code" },
-  staffInput: ["anyway"],
+  staffInput: ["anyway", "leaveOutFees"],
   hostInternal: true,
   mcp: { expose: false },
   // What a visitor typed, drew and answered never reaches the audit log.
@@ -588,6 +596,7 @@ export const orderStart = defineOperation({
       forPersonId: await heldBy(ctx, personId, input.forPersonId, "forPersonId"),
       agreements: input.agreements,
       agesPast: letPast(ctx, input.anyway, AGE_RULES),
+      leaveOutFees: input.leaveOutFees,
       delivery: input.delivery,
       code: input.code,
     });
@@ -644,6 +653,7 @@ export const orderQuote = defineOperation({
           "the option posts there). Left out, the quote says one is needed when there are goods.",
       ),
     code: codeSchema.optional(),
+    forPersonId: orderStartInput.shape.forPersonId,
   }),
   output: z.object({
     currency: z.string(),
@@ -724,6 +734,12 @@ export const orderQuote = defineOperation({
           caller.kind === "customer"
             ? { personId: caller.personId, placedAs: "customer" }
             : { personId: null, placedAs: caller.kind === "staff" ? "staff" : "public" },
+        forPersonId: await wouldHold(
+          ctx,
+          caller.kind === "customer" ? caller.personId : null,
+          input.forPersonId,
+          "forPersonId",
+        ),
       },
     );
     const deliveryLine = outcome.delivery?.line;

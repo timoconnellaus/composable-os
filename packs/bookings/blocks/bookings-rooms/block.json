@@ -1,0 +1,40 @@
+{
+  "name": "bookings-rooms",
+  "pack": "bookings",
+  "skin": "web",
+  "operations": [
+    "me.birthDate.set",
+    "x.bookings.rooms",
+    "x.bookings.roomTimes",
+    "x.bookings.roomCheck",
+    "x.bookings.bookRoom",
+    "x.bookings.myRooms",
+    "x.bookings.cancelRoom",
+    "x.bookings.moveRoom",
+    "me.family",
+    "me.family.statement",
+    "me.family.sign",
+    "me.family.askToSign",
+    "me.agreements.due",
+    "me.agreements.accept"
+  ],
+  "files": ["rooms.tsx", "book-room.tsx", "room-times.tsx", "my-room.tsx", "LICENSE"],
+  "dependsOn": [
+    "bookings-one-to-one-parts",
+    "bookings-one-to-ones",
+    "ui-button",
+    "ui-dialog",
+    "ui-empty-state",
+    "ui-field",
+    "ui-item",
+    "ui-toggle-group",
+    "web-agree",
+    "web-birth-date",
+    "web-family"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-bookings": "*",
+    "lucide-react": "1.67.0"
+  }
+}

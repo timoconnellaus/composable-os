@@ -127,6 +127,9 @@ export function quoteFor(input: { priceId?: string }): Out<"subscription.quote">
   const every = price.unit === "once" ? null : { interval: price.unit, count: price.count };
   const amount = price.amount * 100;
   const free = every && plan.trialDays ? plan.trialDays : null;
+  const fees =
+    every && !price.length ? [{ id: "fee_join", name: "Joining fee", amount: 7500 }] : [];
+  const joining = fees.reduce((sum, fee) => sum + fee.amount, 0);
   return {
     planId: plan.id,
     planTitle: plan.title ?? "",
@@ -134,7 +137,8 @@ export function quoteFor(input: { priceId?: string }): Out<"subscription.quote">
     currency: "GBP",
     amount,
     every,
-    today: free ? 0 : amount,
+    today: joining + (free ? 0 : amount),
+    fees,
     trialDays: free,
     freeUntil: free ? day(free) : null,
     payments: [{ amount, from: day(free ?? 0), every, times: every ? null : 1 }],
@@ -175,6 +179,7 @@ const staffPlan = (
   tooOld: null,
   tooOldPlan: null,
   tooOldPrice: null,
+  fees: [],
   ...more,
 });
 const staffPrice = (
@@ -202,6 +207,10 @@ export const staffPlans: Out<"x.memberships.staffPlans"> = {
     staffPlan("plan_full", "Full Gym", {
       members: 184,
       summary: "Every class and open gym",
+      fees: [
+        { id: "fee_join", name: "Joining fee", amount: 75, priceId: "pr_full" },
+        { id: "fee_key", name: "Key", amount: 20, priceId: null },
+      ],
       prices: [
         staffPrice("pr_full", 64),
         staffPrice("pr_full_year", 54, { lengthUnit: "months", length: 12 }),

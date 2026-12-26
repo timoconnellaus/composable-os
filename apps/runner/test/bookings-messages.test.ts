@@ -23,6 +23,7 @@ import {
   memoryRateLimit,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
+  runRepeatsDue,
   runWaitlistDue,
 } from "@composable-os/core";
 import { flag } from "@composable-os/db";
@@ -34,7 +35,7 @@ import { runMomentDateRelative } from "../src/automations/schedule.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { dispatch, setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
-import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";
+import { createAdmin, createMember, db, newCustomer, run, unique } from "./helpers.ts";
 import { drainJobs, type FastEngines, fastEngines, waitWithJobs } from "./jobs.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 
@@ -48,11 +49,16 @@ const BOOKING = "bookings.booking";
 const AUTOMATIONS = [
   "bookingConfirmed",
   "waitlistPassedOver",
+  "weeklyBooking",
+  "weeklyClassMoved",
   "placeFree",
   "classChanged",
   "classCancelled",
   "classReminder",
   "dropInOrder",
+  "oneToOneBooked",
+  "oneToOneCancelled",
+  "oneToOneReminder",
 ];
 
 /** Workflows started in this file skip their waits (a class change settles for two minutes). */
@@ -317,6 +323,81 @@ describe("the waiting list (criterion 5's emails)", () => {
   });
 });
 
+describe("a class every week, and a change of time (stage 166)", { timeout: 60_000 }, () => {
+  /**
+   * Two weeks of one class at one time, set to be booked every week from the first. In 10 minutes
+   * booking opens for the second, and the host books a repeat's place 15 minutes before that.
+   */
+  async function weekly(label: string, uses: number, inMs = 10 * MINUTE) {
+    const kind = await create("bookings.classtype", { name: unique("Mobility") });
+    const first = await klass(kind, inMs);
+    const startsAt = new Date(Date.parse(String((await get(CLASS, first)).startsAt)) + 7 * DAY);
+    const second = await create(CLASS, {
+      classType: kind,
+      startsAt: startsAt.toISOString(),
+      endsAt: new Date(startsAt.getTime() + HOUR).toISOString(),
+      timezone: ZONE,
+      places: 10,
+    });
+    const who = await member(label);
+    await givePass(who.personId, uses);
+    const set = await run<Out>("x.bookings.repeatSet", { classId: first }, as(who));
+    expect(set.result).toBe("set");
+    await mailsOnce(who.email, 1);
+    const tick = () => runRepeatsDue(db, { events: sink, max: 200 });
+    return { who, kind, first, second, repeatId: set.repeatId as string, tick };
+  }
+
+  it("a week with nothing left to pay for it is told, with the reason", async () => {
+    const { who, repeatId, tick } = await weekly("weeklyout", 1);
+    await tick();
+    await finished("weeklyBooking", repeatId);
+    const mails = await mailsOnce(who.email, 2);
+    const told = mails.find((m) => m.subject.startsWith("Not booked: "));
+    expect(told?.text).toContain("there are no classes left on the membership or pass");
+  });
+
+  it("a week booked is a confirmation, and two left on the pass is said once", async () => {
+    const { who, repeatId, tick } = await weekly("weeklytwo", 4);
+    await tick();
+    await finished("weeklyBooking", repeatId);
+    const mails = await mailsOnce(who.email, 3);
+    expect(mails.map((m) => m.subject.split(":")[0]).sort()).toEqual([
+      "Booked",
+      "Booked",
+      "Two classes left on your pass",
+    ]);
+  });
+
+  it("a member's own change says it changed, never that the business moved it", async () => {
+    const { who, kind, first } = await weekly("changer", 5, 2 * DAY);
+    const other = await klass(kind, 3 * DAY);
+    const { items } = await run<{ items: { id: string }[] }>(
+      "record.list",
+      {
+        object: BOOKING,
+        filter: {
+          and: [
+            { field: "person", op: "eq", value: who.personId },
+            { field: "class", op: "eq", value: first },
+          ],
+        },
+      },
+      staff(),
+    );
+    const done = await run<Out>(
+      "x.bookings.change",
+      { bookingId: items[0]?.id, toClassId: other },
+      as(who),
+    );
+    expect(done.result).toBe("changed");
+    const mails = await mailsOnce(who.email, 2);
+    const told = mails.find((m) => m.subject.startsWith("Booking changed: "));
+    expect(told?.text).toContain("Your booking has changed from");
+    expect(told?.attachments).toHaveLength(2);
+  });
+});
+
 // Each class change runs per edit and agrees with the others which tells: slow under a full run.
 describe("a change or a cancellation by the gym (criterion 13)", { timeout: 60_000 }, () => {
   it("a coach swap sends nothing; a new time sends each member one email with an updated file", async () => {
@@ -470,7 +551,7 @@ describe("a change or a cancellation by the gym (criterion 13)", { timeout: 60_0
     await mailsOnce(other.email, 1);
     const asked = await run(
       "x.bookings.cancelClass",
-      { classId: k, reason: "The coach is unwell" },
+      { classId: k, reason: "Private: pay", membersReason: "The coach is unwell" },
       staff({ actor: "assistant" }),
     ).catch((e: { code?: string; details?: { actionId?: string } }) => e);
     expect((asked as { code?: string }).code).toBe("pending_approval");
@@ -495,6 +576,8 @@ describe("a change or a cancellation by the gym (criterion 13)", { timeout: 60_0
         expect.stringMatching(/^Cancelled by the business: /),
       ]);
       expect(mails[1]?.text).toContain("The reason: The coach is unwell");
+      // Staff's own reason is theirs alone (stage 154, ADR 2143).
+      expect(mails[1]?.text).not.toContain("Private");
       expect(mails[1]?.attachments?.[0]?.content).toContain("METHOD:CANCEL");
     }
     // The reminder of a cancelled class is never sent (its conditions: scheduled).
@@ -548,6 +631,75 @@ describe("the reminder (criterion 13)", () => {
     expect(await runsFor("classReminder", k)).toEqual([]);
     await runMomentDateRelative(env, new Date(startsAt - 59 * MINUTE));
     await finished("classReminder", k);
+  });
+});
+
+describe("one to ones (stage 152)", { timeout: 60_000 }, () => {
+  it("emails what is booked with a calendar file, reminds a day before, and says when the gym cancels", async () => {
+    const coach = await createMember();
+    const staffMember = await create("bookings.staffmember", { name: "Tess", user: coach.id });
+    const room = await create("bookings.room", { name: "Room 2" });
+    const startsAt = Math.ceil(Date.now() / HOUR) * HOUR + 3 * DAY;
+    await rawSql.run(
+      "INSERT INTO core_staff_hours (id, account_id, kind, starts_at, ends_at, zone, set_by, set_at) VALUES (?, ?, 'extra', ?, ?, 'UTC', ?, ?)",
+      unique("hrs_"),
+      coach.id,
+      new Date(startsAt).toISOString(),
+      new Date(startsAt + HOUR).toISOString(),
+      admin.id,
+      new Date().toISOString(),
+    );
+    const { serviceId } = await run<{ serviceId: string }>(
+      "x.bookings.oneToOneSave",
+      {
+        title: unique("Assessment "),
+        lengths: [{ minutes: 60, price: 90 }],
+        staff: [{ staffMemberId: staffMember }],
+        roomIds: [room],
+        payThere: true,
+        online: true,
+      },
+      staff(),
+    );
+    // Booked by the member with whoever is free: the host picks the coach and the room.
+    const who = await member("onetoone");
+    const out = await run<{ result: string; appointmentId: string }>(
+      "x.bookings.bookOneToOne",
+      { serviceId, startsAt: new Date(startsAt).toISOString(), payThere: true },
+      as(who),
+    );
+    expect(out.result).toBe("booked");
+    const id = out.appointmentId;
+    await finished("oneToOneBooked", id);
+    // Nothing in it waits for a person.
+    const [row] = await rawSql.all<{ held_reason: string | null }>(
+      "SELECT held_reason FROM core_routine_mail WHERE record_id = ?",
+      id,
+    );
+    expect(row?.held_reason).toBeNull();
+    const [booked] = await mailsOnce(who.email, 1);
+    expect(booked?.subject).toMatch(/^Booked: Assessment/);
+    // The host picked the coach and the room, and its times are the ones the host offered.
+    expect(booked?.text).toContain("with Tess on");
+    expect(booked?.text).toContain("in Room 2");
+    expect(booked?.text).not.toContain("video");
+    expect(booked?.attachments?.[0]).toMatchObject({ filename: "invite.ics" });
+    await runMomentDateRelative(env, new Date(startsAt - DAY - MINUTE));
+    expect(await runsFor("oneToOneReminder", id)).toEqual([]);
+    await runMomentDateRelative(env, new Date(startsAt - DAY));
+    await finished("oneToOneReminder", id);
+    expect((await mailsOnce(who.email, 2))[1]?.subject).toMatch(/^Reminder: Assessment/);
+    await run(
+      "x.bookings.cancelAppointmentByUs",
+      { appointmentId: id, reason: "Tess hurt her knee" },
+      staff(),
+    );
+    await finished("oneToOneCancelled", id);
+    const last = (await mailsOnce(who.email, 3))[2];
+    expect(last?.subject).toMatch(/^Cancelled by the /);
+    expect(last?.text).toContain("You have nothing to pay.");
+    // Why is the staff's note: it is never sent.
+    expect(last?.text).not.toContain("knee");
   });
 });
 

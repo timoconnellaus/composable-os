@@ -91,6 +91,16 @@ describe("a pack's screens (ADR 0660)", () => {
     ]);
   });
 
+  it("may name packs it does without where they are not installed (ADR 1385, stage 158)", () => {
+    const front = { ...ok, uses: ["rostering"], usesIfInstalled: ["memberships"] };
+    expect(issues({ front })).toEqual([]);
+    expect(toManifest(pack({ front })).screens?.front?.usesIfInstalled).toEqual(["memberships"]);
+    expect(issues({ front: { ...front, usesIfInstalled: ["desk", "rostering"] } })).toEqual([
+      "screens.front.usesIfInstalled.0: A screen is always given its own pack's hooks",
+      'screens.front.usesIfInstalled.1: "rostering" is named twice',
+    ]);
+  });
+
   it("refuses an empty gate, another pack's tool, and an unknown one", () => {
     expect(issues({ front: { ...ok, opens: [] } })).toEqual([
       "screens.front.opens: A screen names at least one tool (opens) or object (writes) that gates it",
@@ -131,16 +141,26 @@ describe("a pack's screens (ADR 0660)", () => {
     expect(
       issues({ front: { ...ok, record: { object: "other.visit", as: "visitId", tab: "visits" } } }),
     ).toEqual([
-      'screens.front.record.object: "other.visit" must be an object of this pack (desk.<object>), person or organisation',
+      'screens.front.record.object: "other.visit" must be an object of this pack (desk.<object>) or of one it names in uses, person or organisation',
     ]);
     expect(
       issues({ front: { ...ok, record: { object: "task", as: "taskId", tab: "visits" } } }),
     ).toEqual([
-      'screens.front.record.object: "task" must be an object of this pack (desk.<object>), person or organisation',
+      'screens.front.record.object: "task" must be an object of this pack (desk.<object>) or of one it names in uses, person or organisation',
     ]);
     expect(
       issues({ front: { ...ok, record: { object: "desk.visit", as: "visit-id", tab: "visits" } } }),
     ).toEqual(['screens.front.record.as: "visit-id" must be a camelCase prop']);
+    // Of a pack it reads (ADR 2071): Levels, on a class of Bookings.
+    expect(
+      issues({
+        front: {
+          ...ok,
+          uses: ["other"],
+          record: { object: "other.visit", as: "visitId", tab: "visits" },
+        },
+      }),
+    ).toEqual([]);
   });
 
   it("may be gated by an object of this pack it writes, instead of or beside tools", () => {

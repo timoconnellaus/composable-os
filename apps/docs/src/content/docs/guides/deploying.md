@@ -113,8 +113,8 @@ the steps are in [docs/deploying.md](https://github.com/timoconnellaus/composabl
 - **A client's own name.** `--name <name>` at `add` (`--label` for one more release), or the
   `COS_CLIENT_NAME` setting: the client's screens, sign-in page and mail name it so, never
   another client's.
-- **Replies to routine mail** go to the address the client's admin sets on Settings → Routine
-  email; routine mail keeps going on its own with it. Sign-in codes carry no reply address.
+- **Replies to routine mail** go to the address the client's admin sets on Settings →
+  Messages; routine mail keeps going on its own with it. Sign-in codes carry no reply address.
   ([ADR 0618](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0618-the-operators-commands-for-a-host-of-many-clients.md), "The first
   client's day one".)
 

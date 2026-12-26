@@ -17,6 +17,8 @@ Status: accepted, 2026-12-25 ([stage 163](../stages/163-parents-and-children.md)
    already 18 when this was released stay as they were: staff made them knowing it.
 6. It is 18 whatever the signing age is. A business that signs from 16 still lets a parent of a 17
    year old book for them.
+7. **A parent's debt stops holding them** (ADR 2202) on the same day, where the business has set that
+   money a parent owes stops their children's bookings.
 
 ## Consequences
 

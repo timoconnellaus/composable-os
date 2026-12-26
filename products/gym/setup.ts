@@ -18,6 +18,20 @@ export const setup = [
     key: "core:parents-add",
     call: { op: "ages.updateSettings", input: { parentsAdd: true } },
   },
+  // When a payment fails (stage 160, ADR 2202): bookings and getting in go on hold after 7 days
+  // owed, and staff are told after 14. No fee. The gym changes them in Settings, Orders. A gym
+  // already running has none of them set, and nothing new happens there until it sets one.
+  {
+    key: "core:owing-hold",
+    call: {
+      op: "person.hold.settings.update",
+      input: { owingDays: 7, owingChildren: false, owingEntry: true },
+    },
+  },
+  {
+    key: "core:owing-tell-staff",
+    call: { op: "owing.settings.update", input: { failedFee: null, tellStaffDays: 14 } },
+  },
   // Knowledge: the sections staff procedures are filed under.
   {
     key: "knowledge:section:safety",
