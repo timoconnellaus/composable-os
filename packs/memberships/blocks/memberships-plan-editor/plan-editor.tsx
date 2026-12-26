@@ -251,7 +251,17 @@ function TooOldChoice({
   );
 }
 
-type Extra = "who" | "ages" | "trial" | "payDay" | "description" | "group" | "hide" | "showAs";
+type Extra =
+  | "session"
+  | "makeUps"
+  | "who"
+  | "ages"
+  | "trial"
+  | "payDay"
+  | "description"
+  | "group"
+  | "hide"
+  | "showAs";
 
 export function PlanEditor({
   memberships,
@@ -303,6 +313,10 @@ export function PlanEditor({
   const open = (extra: Extra) => setOpened((was) => new Set([...was, extra]));
   const shows: Record<Extra, boolean> = {
     who: opened.has("who") || form.who.whoCan.length > 0,
+    // Two uses of one count (stage 182): a one to one may take two of the classes.
+    session:
+      form.sessions && form.uses !== "" && (opened.has("session") || form.sessionUses !== ""),
+    makeUps: form.classes && (opened.has("makeUps") || !form.makeUps),
     ages: opened.has("ages") || form.agesFrom !== "" || form.agesTo !== "",
     trial: opened.has("trial") || form.trialDays !== "",
     payDay: opened.has("payDay") || form.payDay !== null,
@@ -493,6 +507,48 @@ export function PlanEditor({
                 />
               </>
             ) : null}
+            {shows.session ? (
+              <Sentence
+                before={t("gym.memberships.passes.sessionTakes")}
+                after={t("gym.memberships.passes.sessionTakesAfter")}
+                choices={[...new Set([1, 2, 3, 4, 5, Number(form.sessionUses) || 1])]
+                  .sort((a, b) => a - b)
+                  .map((n) => ({ value: String(n), label: String(n) }))}
+                value={form.sessionUses || "1"}
+                onPick={(value) => {
+                  open("session");
+                  set({ sessionUses: value === "1" ? "" : value });
+                }}
+              />
+            ) : null}
+            {shows.makeUps ? (
+              <SettingSentence
+                control="switch"
+                before={t("gym.memberships.passes.makeUps")}
+                hasAfter={false}
+                hasSays
+                says={t("gym.memberships.passes.makeUpsSays")}
+                switchProps={{
+                  checked: form.makeUps,
+                  onCheckedChange: (makeUps) => {
+                    open("makeUps");
+                    set({ makeUps });
+                  },
+                }}
+              />
+            ) : null}
+            <div className="flex flex-wrap gap-x-4 empty:hidden">
+              {!form.sessions || !form.uses || shows.session ? null : (
+                <AddLink onClick={() => open("session")}>
+                  {t("gym.memberships.passes.sessionTakesAdd")}
+                </AddLink>
+              )}
+              {!form.classes || shows.makeUps ? null : (
+                <AddLink onClick={() => open("makeUps")}>
+                  {t("gym.memberships.passes.makeUpsAdd")}
+                </AddLink>
+              )}
+            </div>
           </Section>
 
           <Section title={t("gym.memberships.plans.price")}>

@@ -200,7 +200,6 @@ export const movePass = defineTool({
         until,
         movedReason: signed(input.reason, ctx),
       },
-      from: "active",
     });
     return { passId: input.passId, from, until };
   },

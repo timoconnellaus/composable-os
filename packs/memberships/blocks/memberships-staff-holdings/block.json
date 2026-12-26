@@ -6,6 +6,7 @@
     "x.memberships.holdings",
     "x.memberships.givePass",
     "x.memberships.voidPass",
+    "x.memberships.movePass",
     "subscription.list",
     "subscription.pause",
     "subscription.unpause",

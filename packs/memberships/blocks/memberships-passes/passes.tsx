@@ -13,6 +13,9 @@
 // A pass may be for some ages (stage 144): it says so, a member with no date of birth is asked for
 // it here, once, and one it is not for is told why, by the host.
 //
+// Its buyer may pick its first day, and is told of a day pass that it can't be paused or cancelled
+// before they pay (stage 182).
+//
 // A pass may be for some people only and may have an offer (stage 170): one for others is left out,
 // one they could open says how, and its price stands beside the usual one. A promo code is priced by
 // the host before anything is started.
@@ -20,12 +23,14 @@ import {
   type AgeRefusal,
   type AgreeInput,
   type AgreementsHooks,
+  addDays,
   ageRefusal,
   agreementRefusal,
   askFor,
   asksBirthDate,
   asksWho,
   forgetAfter,
+  formatDay,
   formatMinor,
   forWords,
   openWords,
@@ -38,12 +43,23 @@ import {
   showsWho,
   signingHooksOf,
   signingRefusal,
+  todayIn,
   type WhoAsk,
   whoRefusal,
   withAgreements,
 } from "@composable-os/client";
 import type { MembershipsHooks } from "@composable-os/pack-memberships/client";
-import { allowsWords, formatPrice, refusalWords } from "@composable-os/pack-memberships/client";
+import {
+  allowsWords,
+  datesWords,
+  firstDays,
+  formatPrice,
+  isDayPass,
+  lastsWords,
+  refusalWords,
+  startsWords,
+} from "@composable-os/pack-memberships/client";
+import { t } from "@composable-os/pack-memberships/messages";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
@@ -52,6 +68,13 @@ import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { OfferPrice } from "../ui-offer-price/offer-price.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
 import { SignStep } from "../web-family/sign-step.tsx";
@@ -126,6 +149,8 @@ export function Passes({
   const [busy, setBusy] = useState(false);
   // The order started, when credit or a gift card may pay some of it first.
   const [paying, setPaying] = useState<PayingOrder | null>(null);
+  // The first day picked for each pass; today until they do.
+  const [firstDay, setFirstDay] = useState<Record<string, string>>({});
   useForgetOnLeave(() => setAgreed(null));
   if (paying && credit) {
     return (
@@ -152,6 +177,7 @@ export function Passes({
       const outcome = await withAgreements((previous) =>
         forgetAfter(start, {
           passTypeId,
+          ...(firstDay[passTypeId] ? { firstDay: firstDay[passTypeId] } : {}),
           // A code that was refused, or is not needed, is not sent: the price shown is the one paid.
           ...(promo?.id === passTypeId && answer === "applied" ? { code: promo.code } : {}),
           ...(childId ? { forPersonId: childId } : {}),
@@ -317,6 +343,8 @@ export function Passes({
         // With the code when it is on; else the offer that applies by itself.
         const now = coded ? coded.total : offer && offer.amount < offer.usual ? offer.amount : null;
         const ask = askFor(who, type.title ?? "", data.for);
+        const first = firstDay[type.id] ?? todayIn();
+        const picks = type.validDays && type.firstDayAhead ? type.firstDayAhead : 0;
         return (
           <Card key={type.id} data-intro={type.onePerPerson ? "true" : undefined}>
             <CardHeader>
@@ -325,7 +353,8 @@ export function Passes({
                 {[
                   now === null ? formatPrice(type.price, data.currency) : null,
                   type.summary ?? allowsWords({ ...type, per: "total" }),
-                  type.validDays ? `valid ${type.validDays} days` : null,
+                  lastsWords(type),
+                  startsWords(type),
                   forWords(who),
                   type.ages,
                 ]
@@ -375,6 +404,43 @@ export function Passes({
                     />
                   </Field>
                 )}
+                {who.needs || !picks ? null : (
+                  <Field className="gap-2">
+                    <FieldLabel htmlFor={`pass-first-${type.id}`}>
+                      {t("gym.memberships.passes.firstDayPick")}
+                    </FieldLabel>
+                    <Select
+                      value={first}
+                      onValueChange={(day) => setFirstDay((was) => ({ ...was, [type.id]: day }))}
+                    >
+                      <SelectTrigger id={`pass-first-${type.id}`} className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {firstDays(picks, todayIn()).map((day) => (
+                          <SelectItem key={day.value} value={day.value}>
+                            {day.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+                {isDayPass(type) && type.validDays ? (
+                  <p className="text-sm">
+                    {type.starts && type.starts !== "bought"
+                      ? t("gym.memberships.passes.noChangeLater")
+                      : [
+                          datesWords(first, type.validDays),
+                          t("gym.memberships.passes.noChange", {
+                            day: formatDay(addDays(first, type.validDays - 1), {
+                              weekday: "short",
+                              year: false,
+                            }),
+                          }),
+                        ].join(". ")}
+                  </p>
+                ) : null}
                 {who.needs ? null : (
                   <PromoCode
                     value={promo?.id === type.id ? promo.code : null}

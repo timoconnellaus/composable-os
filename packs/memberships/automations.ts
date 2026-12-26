@@ -1,8 +1,8 @@
-// What a member is told before an intro ends (stage 170, piece 30 of the gym app plan): the plan the
-// business picked on the pass type, suggested once, three days before. The words and who is written
-// to are the host's (routine-mail.ts); this only decides whether there is anything to say, and
-// writes no record.
-import { defineAutomation, type ExtensionContext } from "@composable-os/sdk";
+// What a member is told before a pass ends (stages 170 and 182): every morning, passes with 14 days
+// left and with 3, and with 3 the plan the business picked on the pass type to follow it. The words
+// and who is written to are the host's (routine-mail.ts); this only decides whether there is
+// anything to say, and writes no record.
+import { defineAutomation, type ExtensionContext, momentAt } from "@composable-os/sdk";
 
 const PASS = "memberships.pass";
 const PASS_TYPE = "memberships.passtype";
@@ -15,8 +15,12 @@ const MAIL = {
   purpose: "Email {term:customers} about what comes after their pass",
 } as const;
 
-/** Three days, in minutes. */
-const BEFORE = 3 * 24 * 60;
+const DAY_MS = 86_400_000;
+/** How many days before its last one a pass is told of. */
+const TOLD_AT = [14, 3] as const;
+/** The most passes one morning's run reads for each: more than any gym ends in a day. */
+const PAGE = 100;
+const PAGES = 20;
 
 interface RecordShape {
   id: string;
@@ -30,6 +34,18 @@ async function read(ctx: ExtensionContext, object: string, id: string) {
   return (await ctx.ops.call<RecordShape>("record.get", { object, id })).values;
 }
 
+/** What each pass has left, as the host counts it; null: as many as they like. */
+async function leftOf(ctx: ExtensionContext, passes: readonly RecordShape[]) {
+  const items = new Map<string, number | null>();
+  for (let at = 0; at < passes.length; at += PAGE) {
+    const counted = await ctx.ops.call<{
+      items: { id: string; period?: { left?: number | null } | null }[];
+    }>("allowance.list", { object: PASS, ids: passes.slice(at, at + PAGE).map((p) => p.id) });
+    for (const one of counted.items) items.set(one.id, one.period?.left ?? null);
+  }
+  return items;
+}
+
 async function some(ctx: ExtensionContext, object: string, and: Record<string, unknown>[]) {
   const { items } = await ctx.ops.call<{ items: RecordShape[] }>("record.list", {
     object,
@@ -39,67 +55,118 @@ async function some(ctx: ExtensionContext, object: string, and: Record<string, u
   return items.length > 0;
 }
 
+/** Whether to suggest the plan its pass type names, three days before it ends. */
+async function suggests(ctx: ExtensionContext, pass: Record<string, unknown>): Promise<boolean> {
+  const type = text(pass.passtype);
+  const planId = type ? text((await read(ctx, PASS_TYPE, type)).suggestPlan) : null;
+  if (!planId) return false;
+  if (text((await read(ctx, PLAN, planId)).status) !== "on_sale") return false;
+  const about = { object: PLAN, ids: [planId], personId: text(pass.person) };
+  const who = await ctx.ops.call<{ items: { fits: boolean }[] }>("person.whoFits", about);
+  const ages = await ctx.ops.call<{ items: { fits: boolean | null }[] }>("person.agesFit", about);
+  return who.items.every((one) => one.fits) && ages.items.every((one) => one.fits !== false);
+}
+
+/** Whether they have something that goes on longer: a membership, or another pass. */
+async function hasMore(ctx: ExtensionContext, pass: Record<string, unknown>): Promise<boolean> {
+  const theirs = { field: "person", op: "eq", value: text(pass.person) };
+  return (
+    (await some(ctx, MEMBERSHIP, [
+      theirs,
+      { field: "status", op: "in", value: ["trialing", "active", "past_due", "paused"] },
+    ])) ||
+    (await some(ctx, PASS, [
+      theirs,
+      { field: "status", op: "eq", value: "active" },
+      { field: "until", op: "gt", value: text(pass.until) },
+    ]))
+  );
+}
+
+type Message = { record: string; kind: "passEnding" | "passRunningOut"; message?: string };
+
 export const passEnding = defineAutomation({
-  label: "Suggest a plan before an intro ends",
+  label: "Tell people their pass is running out",
   description:
-    "Three days before a pass ends, when its pass type says which plan to suggest, emails its " +
-    "{term:customer} that plan. Once for each pass, and not when they have a membership, a pass " +
-    "that goes on longer, or the plan is not for them. Routine email: What comes after an intro.",
-  trigger: { type: "dateRelative", object: PASS, field: "until", minutesBefore: BEFORE },
-  conditions: { field: "status", op: "eq", value: "active" },
+    "Every morning, emails each {term:customer} whose pass ends in 14 days or in 3, with a link to " +
+    "book. With 3 days left, when the pass type says which plan to suggest, it suggests that plan " +
+    "instead. Not when the pass is used up or was never that long, nor when they have a membership " +
+    "or a pass that goes on longer. Routine email: A pass running out, and What comes after an intro.",
+  trigger: { type: "schedule", cron: "0 9 * * *" },
   connections: [MAIL],
   steps: [
     {
       name: "decide",
-      label: "Read what they have and the plan to suggest",
+      label: "Find the passes ending in 14 days or 3, and what to say",
       reads: [PASS, PASS_TYPE, MEMBERSHIP, PLAN],
+      calls: ["settings.timezone", "allowance.list", "person.whoFits", "person.agesFit"],
     },
-    { name: "send", label: "Email the {term:customer} (and their guardians)" },
+    { name: "send", label: "Email each {term:customer} (and their guardians)" },
   ],
   async run(event, step, ctx) {
-    const passId = event.record?.id;
-    if (!passId) return { skipped: "no pass" };
-    const suggest = await step.do("decide", async () => {
-      const pass = await read(ctx, PASS, passId);
-      const person = text(pass.person);
-      const until = text(pass.until);
-      const type = text(pass.passtype);
-      if (text(pass.status) !== "active" || !person || !until || !type) return false;
-      // Run late for one already over: nothing to say.
-      if (Date.parse(until) <= Date.now()) return false;
-      const planId = text((await read(ctx, PASS_TYPE, type)).suggestPlan);
-      if (!planId) return false;
-      if (text((await read(ctx, PLAN, planId)).status) !== "on_sale") return false;
-      const theirs = { field: "person", op: "eq", value: person };
-      if (
-        await some(ctx, MEMBERSHIP, [
-          theirs,
-          { field: "status", op: "in", value: ["trialing", "active", "past_due", "paused"] },
-        ])
-      ) {
-        return false;
+    const messages = await step.do("decide", async () => {
+      const { timezone } = await ctx.ops.call<{ timezone: string }>("settings.timezone", {});
+      const today = event.period?.slice(0, 10) ?? new Date().toISOString().slice(0, 10);
+      const midnight = (days: number) =>
+        momentAt(
+          new Date(Date.parse(`${today}T00:00:00.000Z`) + days * DAY_MS).toISOString().slice(0, 10),
+          0,
+          0,
+          timezone,
+        );
+      const found: Message[] = [];
+      for (const days of TOLD_AT) {
+        const ending: RecordShape[] = [];
+        let cursor: string | null = null;
+        for (let page = 0; page < PAGES; page += 1) {
+          const list: { items: RecordShape[]; nextCursor?: string | null } = await ctx.ops.call(
+            "record.list",
+            {
+              object: PASS,
+              filter: {
+                and: [
+                  { field: "status", op: "eq", value: "active" },
+                  { field: "until", op: "gte", value: midnight(days) },
+                  { field: "until", op: "lt", value: midnight(days + 1) },
+                ],
+              },
+              sort: { field: "until", direction: "asc" },
+              limit: PAGE,
+              ...(cursor ? { cursor } : {}),
+            },
+          );
+          ending.push(...list.items);
+          cursor = list.nextCursor ?? null;
+          if (!cursor) break;
+        }
+        const counts = await leftOf(ctx, ending);
+        for (const { id, values } of ending) {
+          if (!text(values.person) || counts.get(id) === 0) continue;
+          if (await hasMore(ctx, values)) continue;
+          if (days === 3 && (await suggests(ctx, values))) {
+            found.push({ record: id, kind: "passEnding" });
+            continue;
+          }
+          const waits = !text(values.from) && Boolean(text(values.starts));
+          // One of 14 days is not told on its first day that it has 14 left.
+          const from = text(values.from);
+          const until = text(values.until);
+          const lasts = from && until ? (Date.parse(until) - Date.parse(from)) / DAY_MS : null;
+          if (!waits && lasts !== null && lasts <= days * 2) continue;
+          found.push({
+            record: id,
+            kind: "passRunningOut",
+            message: waits ? "notStarted" : "ends",
+          });
+        }
       }
-      if (
-        await some(ctx, PASS, [
-          theirs,
-          { field: "status", op: "eq", value: "active" },
-          { field: "until", op: "gt", value: until },
-        ])
-      ) {
-        return false;
-      }
-      const about = { object: PLAN, ids: [planId], personId: person };
-      const who = await ctx.ops.call<{ items: { fits: boolean }[] }>("person.whoFits", about);
-      const ages = await ctx.ops.call<{ items: { fits: boolean | null }[] }>(
-        "person.agesFit",
-        about,
-      );
-      return who.items.every((one) => one.fits) && ages.items.every((one) => one.fits !== false);
+      return found;
     });
-    if (!suggest) return { sent: 0 };
+    if (!messages.length) return { sent: 0 };
     return step.do("send", async () => {
-      const { sent, held } = await ctx.routineMail.send({ kind: "passEnding", record: passId });
-      return { sent, held };
+      let sent = 0;
+      for (const message of messages) sent += (await ctx.routineMail.send(message)).sent;
+      return { sent };
     });
   },
 });

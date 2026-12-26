@@ -102,6 +102,20 @@ export function waitsWords(
     .join(" ");
 }
 
+/** Its days, in a line: what starts them, or its last one. Null for one with no last day. */
+export function daysOf(
+  holding: Pick<Holding, "kind" | "status" | "waits" | "days" | "startBy" | "until">,
+  whose: "yours" | "theirs" = "yours",
+): string | null {
+  if (holding.waits && holding.status === "active") return waitsWords(holding, whose);
+  if (!holding.until) return null;
+  return holding.kind === "pass"
+    ? t("gym.memberships.passes.useBy", {
+        day: formatDay(holding.until, { weekday: "short" }),
+      })
+    : t("gym.memberships.passes.until", { day: formatDay(holding.until) });
+}
+
 // --- The pass editor -----------------------------------------------------------------------------
 
 export interface PassForm {

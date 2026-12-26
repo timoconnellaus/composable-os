@@ -30,6 +30,7 @@ import {
   coolOffProgressWords,
   coolOffRefusalWords,
   day,
+  daysOf,
   everyOf,
   formatMinor,
   isLive,
@@ -327,9 +328,7 @@ function Holdings({ holdings }: { holdings: readonly Holding[] }) {
       </CardHeader>
       <CardContent className="grid gap-1">
         <p data-testid="holding-left">{leftWords(h)}</p>
-        {h.until ? (
-          <p className="text-sm">{`${h.kind === "pass" ? "Expires" : "Until"} ${day(h.until)}`}</p>
-        ) : null}
+        {daysOf(h) ? <p className="text-sm">{daysOf(h)}</p> : null}
       </CardContent>
     </Card>
   ));

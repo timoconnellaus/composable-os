@@ -17,7 +17,7 @@ import {
   changeWords,
   coolingOffClosedWords,
   coolOffProgressWords,
-  day,
+  daysOf,
   isLive,
   leftWords,
   localDay,
@@ -95,7 +95,7 @@ function holdingRows(holdings: readonly Holding[]) {
     <Row
       key={h.id}
       title={h.title ?? ""}
-      detail={`${leftWords(h)} · ${allowsWords(h)}${h.until ? ` · until ${day(h.until)}` : ""}`}
+      detail={[leftWords(h), allowsWords(h), daysOf(h)].filter(Boolean).join(" · ")}
     />
   ));
 }

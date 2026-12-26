@@ -30,6 +30,7 @@
     "ui-hooks",
     "ui-input",
     "ui-offer-price",
+    "ui-select",
     "web-agree",
     "web-pay",
     "web-birth-date",

@@ -1337,6 +1337,14 @@ export default defineExtension({
         "intro pass ends, when it is on your site (Settings → Routine email). Empty: no link.",
       personApproves: true,
     },
+    bookUrl: {
+      type: "text",
+      label: "Where people book",
+      description:
+        "The page on your site where people book (https), linked from the email sent before a pass " +
+        "runs out, when it is on your site (Settings → Routine email). Empty: no link.",
+      personApproves: true,
+    },
     // One payment day (stage 151, ADR 2112). It changes nothing for a member who has joined.
     payDay: {
       type: "select",
