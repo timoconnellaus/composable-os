@@ -304,11 +304,11 @@ export function HireSheet({
           />
         </Field>
         <div className="grid gap-2">
-          <FieldTitle>{t("shop.howMany")}</FieldTitle>
+          <FieldTitle>{t("shop.keepTrack")}</FieldTitle>
           <ToggleGroup
             type="single"
             variant="outline"
-            aria-label={t("shop.howMany")}
+            aria-label={t("shop.keepTrack")}
             value={draft.numbered ? "numbers" : "count"}
             onValueChange={(next: string) => next && change({ numbered: next === "numbers" })}
           >

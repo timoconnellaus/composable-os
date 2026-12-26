@@ -989,6 +989,24 @@
     "height": 948,
     "fingerprint": "7a5f3b2618d484cf"
   },
+  "shop-count": {
+    "skin": "web",
+    "width": 390,
+    "height": 889,
+    "fingerprint": "ae2a7e6222e58d6a"
+  },
+  "shop-gear": {
+    "skin": "web",
+    "width": 1280,
+    "height": 603,
+    "fingerprint": "fe4e0467f9092713"
+  },
+  "shop-hire-setup": {
+    "skin": "web",
+    "width": 1280,
+    "height": 380,
+    "fingerprint": "0fd9898668fd1bf2"
+  },
   "shop-item": {
     "skin": "web",
     "width": 900,
@@ -1000,6 +1018,42 @@
     "width": 900,
     "height": 467,
     "fingerprint": "7635eb18dfd2745f"
+  },
+  "shop-mine": {
+    "skin": "web",
+    "width": 1024,
+    "height": 199,
+    "fingerprint": "6c26c63898e38314"
+  },
+  "shop-native-mine": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "d73b4dec48842c41"
+  },
+  "shop-native-parts": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "20cfd6a42fb478ba"
+  },
+  "shop-native-shop": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "dab4c78f271c9ef4"
+  },
+  "shop-parts": {
+    "skin": "web",
+    "width": 480,
+    "height": 264,
+    "fingerprint": "2e314ea3d24098b9"
+  },
+  "shop-sell": {
+    "skin": "web",
+    "width": 1280,
+    "height": 385,
+    "fingerprint": "ff8433417727b5f4"
   },
   "signage-control": {
     "skin": "web",

@@ -412,16 +412,30 @@ interface Page {
   dispatchEvent(event: unknown): boolean;
 }
 
-/** The browser page, or null when this runs on the server. */
+/** The browser page, or null on the server and in a phone app, whose `window` hears no events. */
 function page(): Page | null {
   const g = globalThis as unknown as { window?: Page };
-  return g.window ?? null;
+  return typeof g.window?.addEventListener === "function" ? g.window : null;
+}
+
+/**
+ * A basket kept while the app is open, for a phone app (`createShopHooks`'s `storage`): it has no
+ * localStorage. Made once, so every screen has the same basket.
+ */
+export function memoryStorage(): BasketStorage {
+  const kept = new Map<string, string>();
+  return {
+    getItem: (key) => kept.get(key) ?? null,
+    setItem: (key, value) => void kept.set(key, value),
+    removeItem: (key) => void kept.delete(key),
+  };
 }
 
 /** The page's localStorage, or null on the server or where the browser refuses it. */
 export function browserStorage(): BasketStorage | null {
   try {
-    return page()?.localStorage ?? null;
+    const g = globalThis as unknown as { window?: Page };
+    return g.window?.localStorage ?? null;
   } catch {
     return null;
   }
@@ -678,7 +692,10 @@ function allShopHooks(react: ShopReact, api: ShopClient, storage: () => BasketSt
           // A full or refused storage keeps the basket for this page only.
         }
         setLines(next);
-        page()?.dispatchEvent(new Event(BASKET_EVENT));
+        // A phone app has no such event: the basket is told by the state above.
+        const here = page();
+        const { Event: Heard } = globalThis as unknown as { Event: new (type: string) => unknown };
+        here?.dispatchEvent(new Heard(BASKET_EVENT));
       };
       const current = () => parseBasket(storage()?.getItem(BASKET_KEY) ?? null);
       return {

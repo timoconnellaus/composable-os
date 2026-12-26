@@ -133,7 +133,7 @@ export function SellAtDesk({ shop, links }: { shop: SellHooks; links?: ScreenLin
         {found.length ? (
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-3">
             {found.map((row) => {
-              const soldOut = row.available !== null && row.available <= 0;
+              const { soldOut } = row;
               const has = inBasket(row.id);
               return (
                 <li key={row.id}>
@@ -152,9 +152,9 @@ export function SellAtDesk({ shop, links }: { shop: SellHooks; links?: ScreenLin
                             : formatMajor(row.price, asked.data?.currency ?? null),
                           soldOut
                             ? t("shop.soldOut")
-                            : row.available === null
-                              ? null
-                              : t("shop.left", { count: row.available }),
+                            : row.counted
+                              ? t("shop.left", { count: row.available ?? 0 })
+                              : null,
                         ]
                           .filter(Boolean)
                           .join(" · ")}

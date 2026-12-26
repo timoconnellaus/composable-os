@@ -42,7 +42,7 @@ import {
 } from "@composable-os/sdk";
 import { shopAutomations } from "./automations.ts";
 import { shopDashboards } from "./dashboards.ts";
-import { HIRE, HIRE_SETUP, hireObjects, LEND } from "./hire.ts";
+import { HIRE, HIRE_SETUP, hireObjects, LEND, LOAN } from "./hire.ts";
 import {
   findPeople,
   giveBack,
@@ -687,6 +687,16 @@ export default defineExtension({
       width: "wide",
       place: { key: "shop", order: 9 },
       opens: ["shelf", "findPeople"],
+    },
+  },
+  portal: {
+    // For whoever has something on hire. Taking the first one is in the app's shop.
+    mine: {
+      label: "Lockers and hire",
+      web: { block: "shop-mine", export: "MyHires" },
+      native: { block: "shop-native-mine", export: "MyHiresScreen" },
+      order: 45,
+      has: [LOAN],
     },
   },
   settingsPlace: "shop",

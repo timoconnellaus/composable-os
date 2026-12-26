@@ -10,6 +10,7 @@ import {
   type PaidBy,
   type ShelfRow,
   type ShopHooks,
+  saleToPay,
   shelfName,
   staffRefusal,
 } from "@composable-os/pack-shop/client";
@@ -62,9 +63,7 @@ export function SalePanel({
   const useCredit = shop.useSpendCredit();
   const pay = shop.useTakePayment();
   const price = quote.data;
-  const has = credit && price && credit.currency === price.currency ? credit.balance : 0;
-  const fromCredit = price && spend ? Math.min(has, price.total) : 0;
-  const toPay = price ? price.total - fromCredit : 0;
+  const { credit: has, fromCredit, toPay } = saleToPay(price, credit, spend);
 
   async function take() {
     if (!person) {
@@ -89,19 +88,19 @@ export function SalePanel({
         return;
       }
       orderId = order.id;
-      let left = order.balance;
-      if (fromCredit && left) {
-        left = (await useCredit.mutateAsync({ id: order.id })).order.balance;
+      let owing = order.balance;
+      if (fromCredit && owing) {
+        owing = (await useCredit.mutateAsync({ id: order.id })).order.balance;
       }
-      // What is taken is what the button said: credit spent somewhere else meanwhile is asked again.
-      if (left > toPay) {
+      // What is taken is what the button said, and nothing when their credit went elsewhere meanwhile.
+      if (owing !== toPay) {
         onSold(order.id, t("shop.startedUnpaid"), true);
         return;
       }
-      if (left) {
+      if (owing) {
         await pay.mutateAsync({
           id: order.id,
-          amount: left,
+          amount: owing,
           kind,
           receivedOn: todayIn(viewerTimeZone()),
         });
@@ -140,7 +139,7 @@ export function SalePanel({
                 <span className="block font-medium text-sm">{what}</span>
                 {priced && price ? (
                   <span className="block text-muted-foreground text-sm tabular-nums">
-                    {formatMinor(priced.total - priced.discount, price.currency)}
+                    {formatMinor(priced.total, price.currency)}
                   </span>
                 ) : null}
               </span>
@@ -190,6 +189,12 @@ export function SalePanel({
       {quote.error ? <FieldError>{t("shop.quoteNone")}</FieldError> : null}
       {price ? (
         <dl className="grid gap-1 text-sm tabular-nums">
+          {price.discount ? (
+            <div className="flex justify-between">
+              <dt>{t("shop.off")}</dt>
+              <dd>{`−${formatMinor(price.discount, price.currency)}`}</dd>
+            </div>
+          ) : null}
           <div className="flex justify-between font-medium text-base">
             <dt>{t("shop.total")}</dt>
             <dd>{formatMinor(price.total, price.currency)}</dd>

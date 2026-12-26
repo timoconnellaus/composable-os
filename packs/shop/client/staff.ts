@@ -194,6 +194,21 @@ export const shelfName = (row: Pick<ShelfRow, "item" | "version">): string =>
   row.version ? `${row.item}, ${row.version}` : row.item;
 
 /**
+ * What the button of a sale says is taken, and how much of their credit goes first. The host spends
+ * the credit and answers what is left on the order; the screen takes nothing when that is not this.
+ */
+export function saleToPay(
+  sale: Pick<DeskQuote, "total" | "currency"> | undefined,
+  credit: { balance: number; currency: string } | undefined,
+  spend: boolean,
+): { credit: number; fromCredit: number; toPay: number } {
+  const total = sale?.total ?? 0;
+  const has = credit && credit.currency === sale?.currency ? credit.balance : 0;
+  const fromCredit = spend ? Math.min(has, total) : 0;
+  return { credit: has, fromCredit, toPay: total - fromCredit };
+}
+
+/**
  * What the host said when it refused, for staff: its own words where it gave any. A pack's tool
  * carries them in its details.
  */

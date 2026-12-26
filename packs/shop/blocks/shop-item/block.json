@@ -2,7 +2,7 @@
   "name": "shop-item",
   "pack": "shop",
   "skin": "web",
-  "operations": ["x.shop.itemsOnSale"],
+  "operations": ["x.shop.itemsOnSale", "x.shop.wantedMine", "x.shop.tellMe", "order.prices"],
   "files": ["item-page.tsx", "LICENSE"],
   "dependsOn": [
     "ui-button",
