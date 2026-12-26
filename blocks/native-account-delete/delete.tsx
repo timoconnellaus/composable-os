@@ -22,6 +22,7 @@ import {
   type DeletePreview,
   deleteConfirmInput,
   deletedWords,
+  deleteErrorWords,
   deletePreviewWords,
   isDeletePreview,
   isPreviewChanged,
@@ -94,7 +95,7 @@ export function DeleteAccount({
     if (outcome.kind === "sign_in_again") setStep({ kind: "sign_in_again" });
     else if (outcome.kind === "failed") {
       if (isPreviewChanged(outcome.error)) void preview(true);
-      else setProblem(accountErrorWords(outcome.error));
+      else setProblem(deleteErrorWords(outcome.error));
     } else if (!isDeletePreview(outcome.value)) {
       setStep({ kind: "done", words: deletedWords(outcome.value) });
     }

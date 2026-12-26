@@ -784,6 +784,12 @@ describe("too old for a plan", () => {
         /^Leo turns 13 on .*To choose another plan, open Family in your account\.$/,
       );
       expect(asks("resumeSubscription", schedule.id)).toEqual([]);
+      // Refused by the provider: nothing changed, so it isn't taken as the answer.
+      payments.gw.nextResume = "refused";
+      expect(await refusal(resume(staff()))).toMatchObject({
+        details: { rule: "provider_refused" },
+      });
+      expect(await step(schedule.id)).toMatchObject({ state: "told" });
       await resume(staff());
       await schedule.ending(false);
       const before = asks("cancelSubscription", schedule.id).length;

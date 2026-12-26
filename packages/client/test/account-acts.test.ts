@@ -9,6 +9,8 @@ import {
   type AccountOrder,
   ApiError,
   type AttentionItem,
+  askErrorWords,
+  askedWords,
   attentionPayUrl,
   attentionTarget,
   attentionWords,
@@ -17,6 +19,7 @@ import {
   DELETE_WORD,
   type DeletePreview,
   deleteConfirmInput,
+  deleteErrorWords,
   deletePreviewWords,
   emailChangeErrorWords,
   emailChangeProblem,
@@ -158,6 +161,36 @@ describe("deleting the account", () => {
     const changed = new ApiError("conflict", "changed", 409, { rule: "preview_changed" });
     expect(isPreviewChanged(changed)).toBe(true);
     expect(isPreviewChanged(new ApiError("conflict", "other", 409, { rule: "x" }))).toBe(false);
+  });
+
+  it("says the account was not deleted when a subscription could not be ended", () => {
+    for (const rule of ["provider_refused", "subscription_end_unconfirmed", "policy_denied"]) {
+      expect(deleteErrorWords(new ApiError("conflict", "x", 409, { rule }))).toMatch(
+        /^Your account was not deleted\. .*subscription you pay for/,
+      );
+    }
+    expect(deleteErrorWords(new Error("x"))).toBe("That did not go through. Please try again.");
+  });
+});
+
+describe("cancelling a subscription, or keeping it going", () => {
+  it("says it was asked only when it was sent, and what happens to it when it was not", () => {
+    expect(askedWords("cancel", { asked: "sent" })).toMatch(/^Asked to cancel\./);
+    expect(askedWords("cancel", { requested: true })).toMatch(/^Asked to cancel\./);
+    expect(askedWords("cancel", { asked: "pending" })).toContain("it renews as usual");
+    expect(askedWords("cancel", { asked: "unknown" })).toContain("did not hear back");
+    expect(askedWords("resume", { asked: "sent" })).toMatch(/^Asked to keep it going\./);
+    expect(askedWords("resume", { asked: "pending" })).toContain("it still ends");
+    expect(askedWords("resume", { asked: "unknown" })).toContain("did not hear back");
+    const refused = new ApiError("conflict", "x", 409, { rule: "provider_refused" });
+    expect(askErrorWords("cancel", refused)).toContain("refused to cancel it");
+    const denied = new ApiError("conflict", "x", 409, { rule: "policy_denied" });
+    expect(askErrorWords("cancel", denied)).toContain("it still renews");
+    expect(askErrorWords("resume", denied)).toContain("it still ends");
+    expect(askErrorWords("resume", refused)).toContain("it still ends");
+    expect(askErrorWords("cancel", new Error("x"))).toBe(
+      "That did not go through. Please try again.",
+    );
   });
 });
 

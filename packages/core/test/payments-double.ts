@@ -42,11 +42,13 @@ export interface Gateway {
    * Stage 32b: how the next plan change, pause or unpause goes at the gatekeeper: applied (the
    * default), refused with nothing changed, an unknown outcome, or the call itself failing.
    */
-  nextChange: "applied" | "refused" | "unknown" | "throw";
+  nextChange: "applied" | "refused" | "unknown" | "throw" | "denied";
   /** Stage 163: how the next resumeSubscription goes at the gatekeeper (as nextChange). */
-  nextResume: "applied" | "refused" | "throw";
+  nextResume: "applied" | "refused" | "unknown" | "throw" | "pending" | "retryable" | "denied";
   /** Stage 44 step 7: how the next cancelSubscription goes at the gatekeeper (as nextChange). */
-  nextCancel: "applied" | "refused" | "unknown" | "throw" | "pending" | "retryable";
+  nextCancel: "applied" | "refused" | "unknown" | "throw" | "pending" | "retryable" | "denied";
+  /** The subscription whose cancel is refused, whatever `nextCancel` says, until it is cleared. */
+  refuseCancelOf?: string | undefined;
   /** Stage 32b second review: what the provider's subscription reads as (getSubscription). */
   providerReads: Map<string, Record<string, unknown>>;
   /** Run before the next plan change, pause or unpause answers (a verified read landing meanwhile). */
@@ -226,7 +228,9 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
         const how = changing
           ? gw.nextChange
           : cancelling
-            ? gw.nextCancel
+            ? (input.args[0] as { subscriptionId?: string }).subscriptionId === gw.refuseCancelOf
+              ? "refused"
+              : gw.nextCancel
             : resuming
               ? gw.nextResume
               : "applied";
@@ -279,6 +283,8 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
           // A cancel waiting for a person at the gatekeeper: only its presence is read.
           pending: waiting && waiting.decision === "review" ? [waiting.pending] : [],
           applied: (changing || cancelling || resuming) && how !== "applied" ? [] : [action],
+          // The deploy-time floor denied it: never sent, and in no other list.
+          ...(how === "denied" ? { denied: [action.action] } : {}),
           ...(how === "retryable"
             ? {
                 failed: [
