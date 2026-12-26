@@ -848,13 +848,10 @@ async function invokeOnce<O extends AnyOperation>(
   // hold it whole). The audit row takes the operation's redactions.
   // Nor is a write of a private record a coach may make (`teamWrites`, ADR 2320): whoever approves
   // would read what only its customer and their coach may.
-  const forNobodyElse = getObject(operationObject(op, input) ?? "")?.customer?.teamWrites === true;
-  if (
-    (op.neverQueued || forNobodyElse) &&
+  const forNobodyElse =
     op.risk !== "read" &&
-    decision === "review" &&
-    !ctx.approval
-  ) {
+    getObject(operationObject(op, input) ?? "")?.customer?.teamWrites === true;
+  if ((op.neverQueued || forNobodyElse) && decision === "review" && !ctx.approval) {
     const error = new GateDeniedError(
       `${op.name} would have to wait for approval here, and it cannot: a waiting call keeps its ` +
         "input, and this one's input is never kept. Ask an admin to let a " +

@@ -25,7 +25,9 @@ the wrong people here. And the owner's rule is that nobody under 18 has one.
    the host would take. It answers yes or no about the caller, or about somebody they look after, and never an
    age. What a person has already stays theirs to read and delete.
 3. **Such a write never waits for approval.** Whoever approved it would read what only two people
-   may. Where the policy asks for a review it goes ahead, as `neverQueued` operations do.
+   may. A coach's own tool (`humanOnly`) goes ahead under every approval policy, as any person's tool
+   does. Where a deployment's floor would still hold it, it is refused and says why, as a
+   `neverQueued` operation is, and nothing of it is kept.
 4. **Nothing else hears of it.** The audit log has that the tool ran, with the inputs the tool lists
    in `redact` left out, and the change with no values. No event, search text, embedding, count or live
    topic is made.
