@@ -242,7 +242,7 @@ edits. Do not edit:
 - `CORE_SCHEMA_VERSION`. It is generated from the migration files
   (`packages/db/scripts/schema-version.mjs`, run on install and before `@composable-os/db`'s
   typecheck, test and build). Adding a migration is adding its file (and its types in
-  `src/schema.ts` and `src/schema-postgres.ts`).
+  `src/schema.ts`).
 - The release golden manifest, for a migration. The release ships the files of
   `packages/db/postgres` as they are. Regenerate the golden only when a Worker's config changes.
 - A stage's row in `docs/roadmap.md`, or a block's row in `docs/parallel-work.md`, per build

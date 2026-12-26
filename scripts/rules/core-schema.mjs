@@ -1,14 +1,14 @@
 // A core column is written in three places by hand: its migration, the type map
 // (packages/db/postgres/types.tsv, which packages/db/test/baseline.test.ts holds to the database)
-// and the Kysely types, in SQLite's shapes (schema.ts) and in Postgres's (schema-postgres.ts). This
-// holds the last two to the map, so a migration that leaves one out fails here.
+// and the Kysely types (packages/db/src/schema.ts). This holds the types to the map, so a migration
+// that leaves one out fails here.
 import ts from "typescript";
 
 export const why =
-  "A migration that adds or removes a column changes packages/db/postgres/types.tsv, packages/db/src/schema.ts and packages/db/src/schema-postgres.ts with it.";
+  "A migration that adds or removes a column changes packages/db/postgres/types.tsv and packages/db/src/schema.ts with it.";
 
 const MAP = "packages/db/postgres/types.tsv";
-const TYPES = ["packages/db/src/schema.ts", "packages/db/src/schema-postgres.ts"];
+const TYPES = "packages/db/src/schema.ts";
 
 /** The type map's columns, by table. */
 export function mappedColumns(tsv) {
@@ -79,5 +79,5 @@ export function differences(file, mapped, typed) {
 
 export function find({ read }) {
   const mapped = mappedColumns(read(MAP));
-  return TYPES.flatMap((file) => differences(file, mapped, typedColumns(file, read(file))));
+  return differences(TYPES, mapped, typedColumns(TYPES, read(TYPES)));
 }

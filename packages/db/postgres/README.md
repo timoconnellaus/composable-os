@@ -14,7 +14,6 @@ SQLite is the record of how each part was ported. A change now is a migration in
 | `views.sql` | The 36 views in their final form, in the map's types | A person |
 | `triggers/<area>.sql` | The triggers, ported by hand, one file per area (records, audit, capacity, subscriptions, rostering, checklists, agreements, commerce, finance, content), each table's triggers together | A person, by the conventions below |
 | `registry.sql` | The registry's own tables, checks and triggers, the `registry` schema of a fleet's database (stage 67 step 10), equal to `registry-migrations/` up to 1738 | A person, by the conventions below |
-| `../src/schema-postgres.ts` | The Kysely table types for Postgres, beside the SQLite-shaped ones in `schema.ts` that the handle still uses | The generator, from the map |
 
 ## Running the generator (retired at the switch)
 

@@ -43,8 +43,7 @@ uses.
   pool's own in its place, `packages/config/workers-test-env.ts`, stage 68 step 2).
 
 The handle's Kysely table types are still `src/schema.ts`, in SQLite's shapes (a flag is read
-with `flag()`, JSON with `jsonColumn()`, from `src/postgres-forms.ts`); `src/schema-postgres.ts`
-holds the Postgres types, not yet swapped in. `CORE_SCHEMA_VERSION` is the baseline's
+with `flag()`, JSON with `jsonColumn()`, from `src/postgres-forms.ts`). `CORE_SCHEMA_VERSION` is the baseline's
 version or the highest migration after it, generated from the files by
 `scripts/schema-version.mjs` into the gitignored `src/generated/` (on install and before this
 package's typecheck, test and build), so nobody edits it.
@@ -53,5 +52,5 @@ To add a migration: create `postgres/migrations/NNNN_name.sql` (numbered above t
 version; parallel stages take ranges, so numbers may skip) and keep rule codes as the
 triggers raise them. `pnpm lint` says where a new column is written too
 (`scripts/rules/core-schema.mjs`) and what no migration does (`scripts/check-migrations.mjs`). It
-compares names only: a changed type or `NOT NULL` is changed by hand in `postgres/types.tsv`,
-`src/schema.ts` and `src/schema-postgres.ts`.
+compares names only: a changed type or `NOT NULL` is changed by hand in `postgres/types.tsv`
+and `src/schema.ts`.
