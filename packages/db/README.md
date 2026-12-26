@@ -43,14 +43,13 @@ uses.
   pool's own in its place, `packages/config/workers-test-env.ts`, stage 68 step 2).
 
 The handle's Kysely table types are still `src/schema.ts`, in SQLite's shapes (a flag is read
-with `flag()`, JSON with `jsonColumn()`, from `src/postgres-forms.ts`); `src/schema-postgres.ts`
-holds the Postgres types, not yet swapped in. `CORE_SCHEMA_VERSION` is the baseline's
+with `flag()`, JSON with `jsonColumn()`, from `src/postgres-forms.ts`). `CORE_SCHEMA_VERSION` is the baseline's
 version or the highest migration after it, generated from the files by
 `scripts/schema-version.mjs` into the gitignored `src/generated/` (on install and before this
 package's typecheck, test and build), so nobody edits it.
 
 To add a migration: create `postgres/migrations/NNNN_name.sql` (numbered above the baseline's
-version; parallel stages take ranges, so numbers may skip), update `src/schema.ts`, `src/schema-postgres.ts`
+version; parallel stages take ranges, so numbers may skip), update `src/schema.ts`
 and `postgres/types.tsv`, and keep rule codes as the triggers raise them. Never edit `baseline.sql`.
 Change the person, organisation, activity and task read views through their `core_base_*` views,
 never the `rec_*` views themselves (the schema reconciler owns those).
