@@ -1986,8 +1986,11 @@ export function checkGrantedHolder(
   const op = `objects.${local}`;
   const terms = new Set<string>([h.person, h.uses]);
   if (typeof h.per === "object") terms.add(h.per.field);
-  for (const f of [h.from, h.until, h.zone]) if (f) terms.add(f);
+  for (const f of [h.from, h.until, h.zone, h.starts?.on, h.starts?.days, h.within]) {
+    if (f) terms.add(f);
+  }
   for (const target of spendsOnList(h)) {
+    if (target.takes) terms.add(target.takes);
     for (const clause of target.when ?? []) {
       for (const v of [clause.in, clause.atLeast, clause.below]) {
         if (typeof v === "string") terms.add(v.split(".")[0] as string);
