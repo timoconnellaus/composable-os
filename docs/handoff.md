@@ -64,9 +64,7 @@ release becomes Apache 2.0 after two years) with a CLA.
 - **PRs are squash-merged. Never force-push.** Never bypass CI (`--admin`). Bring `main` into a
   branch by merging it, and resolve conflicts by keeping both sides.
 - Parallel builds use **disjoint migration and ADR number ranges** ([`parallel-work.md`](parallel-work.md)).
-  `CORE_SCHEMA_VERSION` (generated from the migration files, never edited) equals the highest
-  migration, and the database's schema version is the highest migration applied, so out-of-order
-  ranges are safe (ADR 0002 amendment).
+  Out-of-order ranges are safe (ADR 0002 amendment).
 
 ## Standing rules
 

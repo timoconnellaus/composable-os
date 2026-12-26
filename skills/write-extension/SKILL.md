@@ -54,8 +54,7 @@ Read these before writing. They are the source of truth; this skill only gives t
    so say that when you report the work.
    **Declare its tier** in `defineExtension`: `tier: "general"` when a business of a different
    kind would install it unchanged (words do not decide it, its objects and rules do), else
-   `tier: "domain"` (Programs, a gym's training, is the one today; ADR 0980). Every pack in
-   `packs/` declares one: `pnpm lint` refuses a pack without (`scripts/check-pack-tiers.mjs`). A
+   `tier: "domain"` (Programs, a gym's training, is the one today; ADR 0980). A
    general pack never requires a domain pack, nor names a domain pack's object outside a part that
    needs it: `cos ext check` and the install refuse both, naming the two packs.
    **A word that depends on the kind of business is a term** (ADR 1400): in a general pack's
