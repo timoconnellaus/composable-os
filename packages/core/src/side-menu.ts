@@ -272,7 +272,13 @@ export function buildSideMenu(input: BuildSideInput): MySideMenu {
         tabs: pageTabs,
         words: [...(page.words ?? [])],
         views: page.views ?? false,
-        columns: mixed && page.all ? page.all.columns.map((c) => ({ ...c })) : null,
+        // The first is each line's name; another is there where a list this person reads fills it.
+        columns:
+          mixed && page.all
+            ? page.all.columns
+                .filter((c, i) => i === 0 || held.some((tab) => tab.view?.row?.cells[c.key]))
+                .map((c) => ({ ...c }))
+            : null,
         add: mixed ? (page.all?.add ?? null) : null,
       });
     }

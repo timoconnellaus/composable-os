@@ -25,6 +25,7 @@ import {
   areaOfRecord,
   findResults,
   isPage,
+  isView,
   locationOf,
   type MySide,
   type MySideArea,
@@ -391,15 +392,32 @@ describe("a page with views", () => {
   });
 
   it("shows a button for what is always there, what there is any of and what is open", () => {
-    const shown = (at: MySideTab, count?: number) =>
+    const shown = (at: MySideTab, count?: number | null) =>
       viewsOf(gear, at, (t) => (t === cards ? count : undefined)).map((t) => t.label);
     expect(shown(all)).toEqual(["All", "Faults"]);
     expect(shown(all, 0)).toEqual(["All", "Faults"]);
     expect(shown(all, 2)).toEqual(["All", "Faults", "Cards to check"]);
     expect(shown(cards, 0)).toEqual(["All", "Faults", "Cards to check"]);
+    // Not known because it could not be read: there may be some.
+    expect(shown(all, null)).toEqual(["All", "Faults", "Cards to check"]);
     expect(shown(faults, 2)).toEqual([]);
     expect(viewsOf({ ...gear, tabs: [all, cards] }, all, none0)).toEqual([]);
     expect(viewsOf({ ...gear, views: false }, all, none0)).toEqual([]);
+  });
+
+  it("marks no button where the list is on a saved view none of them opens", () => {
+    const at = (href: string) => {
+      const where = areaAt(
+        { ...side, areas: [area("gear", "Equipment", [only])] },
+        locationOf(href),
+      );
+      return where && [where.tab.label, isView(where.tab, locationOf(href))];
+    };
+    const only = { ...gear, tabs: [all, open] };
+    expect(at("/x/gear.fault?view=open")).toEqual(["Faults", true]);
+    expect(at("/x/gear.fault?view=mine")).toEqual(["Faults", false]);
+    expect(at("/x/gear.fault")).toEqual(["Faults", false]);
+    expect(at("/x/gear.item?view=mine")).toEqual(["All", true]);
   });
 
   it("is found by each view's own words, what has no button too", () => {

@@ -2,7 +2,7 @@
 // the keyboard's. The server is the fixture product's; what each role's menu holds is proven at the
 // host (packages/core/test/side-menu.test.ts), and with the switch off every other spec draws the
 // slices.
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import {
   createPerson,
   open,
@@ -12,17 +12,7 @@ import {
   watchRefusals,
 } from "../helpers.ts";
 import { byName } from "../names.ts";
-import { expectReadable, mine, words } from "./frame.ts";
-
-/** A record made through the host, as the signed-in owner. */
-async function made(page: Page, object: string, values: Record<string, unknown>) {
-  const response = await page.request.post("/api/v1/op/record.create", {
-    data: { object, values },
-    headers: { "idempotency-key": crypto.randomUUID() },
-  });
-  expect(response.status(), await response.text()).toBe(200);
-  return ((await response.json()) as { data: { id: string } }).data;
-}
+import { expectReadable, made, mine, words } from "./frame.ts";
 
 test("an owner moves round by one menu that stays put", async ({ page }) => {
   await open(page, "/");

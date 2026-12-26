@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
+import { FieldError } from "@composable-os/ui/components/field";
 import {
   Item,
   ItemContent,
@@ -26,6 +27,7 @@ import {
   TableRow,
 } from "@composable-os/ui/components/table";
 import { useIsMobile } from "@composable-os/ui/hooks/use-mobile";
+import { cn } from "@composable-os/ui/lib/utils";
 import { useInfiniteQuery, useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { BoxIcon, PlusIcon } from "lucide-react";
@@ -39,6 +41,7 @@ import { countQueryOptions } from "#/lib/count";
 import { type MixedPage, mixedLines } from "#/lib/mixed-list";
 import { callOp } from "#/lib/operations";
 import { PUBLISH_STATE_LABEL } from "#/lib/publish-state";
+import { errorMessage } from "#/lib/query";
 import { type ObjectInfo, useSuspenseSchemaObjects } from "#/lib/schema";
 import type { MySidePage, MySideTab } from "#/lib/side";
 import { RouteLink } from "./route-link.tsx";
@@ -177,12 +180,12 @@ function AddTo({ sources, label }: { sources: readonly Source[]; label: string }
 }
 
 /** The name, a link to the record it is. */
-function LineName({ line }: { line: Line }) {
+function LineName({ line, className }: { line: Line; className?: string }) {
   return (
     <Link
       to="/x/$object/$id"
       params={{ object: line.source.info.name, id: line.id }}
-      className="font-medium hover:underline"
+      className={cn("font-medium hover:underline", className)}
     >
       {nameOf(line)}
     </Link>
@@ -205,23 +208,24 @@ function Lines({
     return (
       <ItemGroup aria-label={label}>
         {lines.map((line) => (
-          <Item key={keyOf(line)} role="listitem" size="sm" className="px-0" asChild>
-            <Link to="/x/$object/$id" params={{ object: line.source.info.name, id: line.id }}>
-              <ItemContent>
-                <ItemTitle>{nameOf(line)}</ItemTitle>
-                <ItemDescription className="flex flex-wrap items-center gap-x-1.5">
-                  {rest
-                    .map((c) => ({ key: c.key, said: cellOf(line, c.key) }))
-                    .filter((c) => c.said !== null)
-                    .map((c, i) => (
-                      <span key={c.key} className="inline-flex items-center gap-1.5">
-                        {i > 0 && <span aria-hidden>·</span>}
-                        {c.said}
-                      </span>
-                    ))}
-                </ItemDescription>
-              </ItemContent>
-            </Link>
+          <Item key={keyOf(line)} role="listitem" size="sm" className="relative px-0">
+            <ItemContent>
+              <ItemTitle>
+                {/* The whole line is the link's to press; what is read out is the name. */}
+                <LineName line={line} className="after:absolute after:inset-0" />
+              </ItemTitle>
+              <ItemDescription className="flex flex-wrap items-center gap-x-1.5">
+                {rest
+                  .map((c) => ({ key: c.key, said: cellOf(line, c.key) }))
+                  .filter((c) => c.said !== null)
+                  .map((c, i) => (
+                    <span key={c.key} className="inline-flex items-center gap-1.5">
+                      {i > 0 && <span aria-hidden>·</span>}
+                      {c.said}
+                    </span>
+                  ))}
+              </ItemDescription>
+            </ItemContent>
           </Item>
         ))}
       </ItemGroup>
@@ -286,11 +290,12 @@ export function MixedList({
           value={counted ? counts.reduce((sum, c) => sum + (c.data?.count ?? 0), 0) : undefined}
           capped={counts.some((c) => c.data?.capped)}
           isPending={counts.some((c) => c.isPending)}
+          noun="in all"
         />
       }
       actions={page.add && <AddTo sources={sources} label={page.add} />}
     >
-      {list.isError ? (
+      {list.isError && !list.data ? (
         <ErrorState
           title="Couldn’t load this page"
           error={list.error}
@@ -304,7 +309,20 @@ export function MixedList({
       ) : lines.length ? (
         <>
           <Lines lines={lines} columns={columns} label={page.label} />
-          {list.hasNextPage && (
+          {list.isFetchNextPageError && (
+            <div className="flex items-center gap-2 text-sm">
+              <FieldError>Could not load more: {errorMessage(list.error)}</FieldError>
+              <Button
+                variant="outline"
+                size="sm"
+                className="ml-auto"
+                onClick={() => void list.fetchNextPage({ cancelRefetch: false })}
+              >
+                Try again
+              </Button>
+            </div>
+          )}
+          {list.hasNextPage && !list.isFetchNextPageError && (
             <Button
               variant="outline"
               className="justify-self-center"

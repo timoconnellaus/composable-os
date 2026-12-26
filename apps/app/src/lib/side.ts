@@ -168,21 +168,31 @@ export function pageName(
 }
 
 /**
+ * Whether a view is what its list shows. Not where the list is on a saved view that no button of
+ * the page opens and the page has no view of the whole list: then none of the buttons is.
+ */
+export function isView(tab: MySideTab, at: SideLocation): boolean {
+  const { view } = splitRoute(tab.parts[0]?.route ?? "/");
+  return view === null || view === (at.view ?? null);
+}
+
+/**
  * A page's views as buttons under its name: those always there, and those there are any of, or that
  * are open. None where only one would stand, or what is open is something only search opens.
- * `countOf`: how many a view has; undefined while it is not known.
+ * `countOf`: how many a view has; undefined while it is not known, and null where that could not
+ * be read: its button is there then, since there may be some.
  */
 export function viewsOf(
   page: MySidePage,
   open: MySideTab,
-  countOf: (tab: MySideTab) => number | undefined,
+  countOf: (tab: MySideTab) => number | null | undefined,
 ): MySideTab[] {
   if (!page.views || bySearch(page, open)) return [];
   const shown = page.tabs.filter(
     (tab) =>
       tab.key === open.key ||
       tab.view?.shown === "always" ||
-      (tab.view?.shown === "any" && (countOf(tab) ?? 0) > 0),
+      (tab.view?.shown === "any" && (countOf(tab) === null || (countOf(tab) ?? 0) > 0)),
   );
   return shown.length > 1 ? shown : [];
 }

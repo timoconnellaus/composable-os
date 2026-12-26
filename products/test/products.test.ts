@@ -843,6 +843,18 @@ describe("a side menu (ADR 2700)", () => {
       ).toContain("on a page without views");
     });
 
+    it("has a mixed list only of several lists, each line's name in the first column", () => {
+      const one = website((page) => {
+        for (const tab of page.holds.slice(1)) delete (tab as { row?: unknown }).row;
+      });
+      expect(one).toContain("fewer than two lists");
+      const named = website((page) => {
+        const cells = page.holds.find((tab) => tab.row)?.row?.cells as Record<string, string>;
+        cells[page.all?.columns[0]?.key ?? ""] = "title";
+      });
+      expect(named).toContain("the first column, which is its name");
+    });
+
     it("may open a list on a saved view, one the pack has", () => {
       const view = (name: string) =>
         broken((side) => {

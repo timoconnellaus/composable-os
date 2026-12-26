@@ -249,7 +249,10 @@ function checkViews(
   if (page.all && !words(page.all.label)) issue(at, "its mixed list has a label");
   if (page.all?.add !== undefined && !words(page.all.add)) issue(at, "its add button has words");
   if (page.all && columns.size !== page.all.columns.length) issue(at, "two columns share a key");
-  if (page.all && rows.length === 0) issue(at, "its mixed list has nothing in it (row)");
+  // One list alone is that list's own view, unless search is all that opens it.
+  if (page.all && rows.length < 2 && !rows.some((tab) => tab.shown === "search")) {
+    issue(at, "its mixed list has fewer than two lists in it (row)");
+  }
   const said = new Set(page.all ? [page.all.label.trim().toLowerCase()] : []);
   for (const tab of page.holds) {
     const items = tabItems(tab);
@@ -289,6 +292,9 @@ function checkViews(
     }
     for (const key of Object.keys(tab.row.cells ?? {})) {
       if (!columns.has(key)) issue(at, `${name} fills "${key}", which is no column`);
+      if (key === page.all?.columns[0]?.key) {
+        issue(at, `${name} fills "${key}", the first column, which is its name (row.name)`);
+      }
     }
     if (!list) continue;
     const named = Object.values(tab.row.cells ?? {}).filter(

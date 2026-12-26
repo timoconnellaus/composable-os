@@ -3,7 +3,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectNoHorizontalScroll, open, staffAccount, unique, watchRefusals } from "../helpers.ts";
 import { byName } from "../names.ts";
-import { expectReadable, mine, words } from "./frame.ts";
+import { expectReadable, made, mine, words } from "./frame.ts";
 
 /** The bar holds the role's places in its order, each a finger's height, and nothing runs off. */
 async function expectBar(page: Page): Promise<void> {
@@ -111,6 +111,44 @@ test("a page's views are a row of buttons a finger presses, under its name", asy
   // Nothing by that name: said so, inside the menu.
   await open(page, "/page/nothing");
   await expect(page.getByText("This page isn’t here")).toBeVisible();
+});
+
+test("a list of several lists says when more of it could not be read, and keeps what it has", async ({
+  page,
+}) => {
+  const name = unique("Strength ");
+  const type = await made(page, "bookings.classtype", { name });
+  const series = () =>
+    made(page, "bookings.series", {
+      classType: type.id,
+      weekdays: ["mon"],
+      time: "12:00",
+      length: 60,
+      places: 6,
+      firstDate: "2030-01-07",
+      timezone: "UTC",
+    });
+  // One more than a list is read at a time; reading on from there fails.
+  for (let i = 0; i < 51; i += 1) await series();
+  await page.route("**/_serverFn/**", (route) => {
+    const asked = `${decodeURIComponent(route.request().url())}${route.request().postData() ?? ""}`;
+    return asked.includes("record.list") && asked.includes("cursor")
+      ? route.abort()
+      : route.continue();
+  });
+  await open(page, "/page/allBookings");
+  const line = page
+    .getByRole("listitem")
+    .getByRole("link", { name: new RegExp(name) })
+    .first();
+  await expect(line).toBeVisible();
+  await page.getByRole("button", { name: "Show more" }).click();
+  await expect(page.getByText("Could not load more")).toBeVisible({ timeout: 30_000 });
+  await expect(line).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  await line.click();
+  await expect(page).toHaveURL(/\/x\/bookings\.series\//);
 });
 
 test("the front desk and a coach have their own bar and menu", async ({

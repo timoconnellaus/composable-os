@@ -465,7 +465,7 @@ function PageFrame({ where, children }: { where: SideWhere | null; children: Rea
   const next = useMemo(
     () => ({
       name: page && tab ? pageName(page, tab, locationOf(at), olderNames) : null,
-      views: page?.views && tab ? <PageViews page={page} open={tab} /> : null,
+      views: page?.views && tab ? <PageViews page={page} open={tab} at={locationOf(at)} /> : null,
     }),
     [at, page, tab],
   );
