@@ -822,6 +822,7 @@ describe("the closed handler context (ADR 0413)", () => {
       "order.inApp",
       "order.inAppState",
       "order.letGo",
+      "order.onPlan",
       "order.payInApp",
       "order.people",
       // Stage 183 (ADR 2430): what everybody pays, and what members pay, for a list on sale.

@@ -31,10 +31,21 @@ import {
 import { Preview } from "./preview.tsx";
 
 /** What sits behind a "+" until it is wanted, or already holds something. */
-type Extra = "uses" | "costs" | "room" | "gap" | "times" | "members" | "video" | "needs" | "words";
+type Extra =
+  | "uses"
+  | "memberPrice"
+  | "costs"
+  | "room"
+  | "gap"
+  | "times"
+  | "members"
+  | "video"
+  | "needs"
+  | "words";
 
 const holds: Record<Extra, (d: Draft) => boolean> = {
   uses: (d) => d.lengths.some((l) => l.uses !== "1"),
+  memberPrice: (d) => d.lengths.some((l) => l.memberPrice),
   costs: (d) => d.staff.some((s) => s.extra),
   room: (d) => d.roomIds.length > 0,
   gap: (d) => d.gapAfter > 0,
@@ -299,6 +310,19 @@ export function EditOneToOne({
                     value={l.price}
                     onChange={(e) => lengthAt(l.key, { price: e.target.value })}
                   />
+                  {shown("memberPrice") ? (
+                    <>
+                      <span>{t("gym.setUp.memberPriceBefore", { symbol })}</span>
+                      <Input
+                        className="w-24 max-md:h-11"
+                        inputMode="decimal"
+                        aria-label={t("gym.setUp.memberPriceLabel", nth)}
+                        value={l.memberPrice}
+                        onChange={(e) => lengthAt(l.key, { memberPrice: e.target.value })}
+                      />
+                      <span>{t("gym.setUp.memberPriceAfter")}</span>
+                    </>
+                  ) : null}
                   {shown("uses") ? (
                     <Pick
                       before={t("gym.setUp.usesBefore")}

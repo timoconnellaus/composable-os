@@ -31698,7 +31698,14 @@
                         "type": "number"
                       },
                       "price": {
-                        "description": "Paid on its own, in the major unit of `currency`; null: not sold alone",
+                        "description": "Paid on its own, in the major unit of `currency`: this person's price; null: not sold alone",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "usual": {
+                        "description": "What everybody else pays, when this person's price is another; else null",
                         "type": [
                           "number",
                           "null"
@@ -31713,6 +31720,7 @@
                       "id",
                       "minutes",
                       "price",
+                      "usual",
                       "uses"
                     ],
                     "additionalProperties": false

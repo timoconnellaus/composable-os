@@ -154443,6 +154443,18 @@
                     }
                   ]
                 },
+                "memberPrice": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0.01
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What someone on a plan pays; null: the same price. Left out, it stays"
+                },
                 "uses": {
                   "default": 1,
                   "type": "integer",
@@ -154767,6 +154779,13 @@
                           "null"
                         ]
                       },
+                      "memberPrice": {
+                        "description": "What someone on a plan pays; null: the same price",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
                       "uses": {
                         "type": "number"
                       }
@@ -154775,6 +154794,7 @@
                       "id",
                       "minutes",
                       "price",
+                      "memberPrice",
                       "uses"
                     ],
                     "additionalProperties": false

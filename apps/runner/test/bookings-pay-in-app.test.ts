@@ -848,3 +848,85 @@ describe("with the gym's other rules", { timeout: 60_000 }, () => {
     expect(items.map((b) => [b.values.class, b.values.state])).toEqual([[id, "booked"]]);
   });
 });
+
+describe("the price for people on a plan (stage 183, ADR 2430)", () => {
+  /** A plan that covers no class and no one to one, and somebody on it. */
+  async function onPlan(label: string) {
+    const plan = await createMonthlyPlan(staff(), {
+      title: unique("Swim only "),
+      price: 40,
+      status: "on_sale",
+    });
+    const who = await member(label);
+    await membership(who, plan);
+    return { who, plan };
+  }
+
+  it("a class: theirs is less, for the plans it names, and free when it is nothing", async () => {
+    const { who, plan } = await onPlan("swimmer");
+    const type = await create("bookings.classtype", {
+      name: unique("Reformer "),
+      dropInPrice: 24,
+      memberPrice: 12,
+      memberPlans: [plan],
+    });
+    const next = () => klass({ classType: type, places: 5 });
+    const held = await pay(who, await next());
+    expect(held).toMatchObject({ result: "pending", total: 1_200 });
+    expect(await onThePage(who, held.orderId as string, "pay")).toBe(1_200);
+    await until(BOOKING, held.bookingId as string, "booked");
+    // Nobody else's price moves: not a customer's with no plan, nor one's on another plan.
+    expect((await pay(await member("walk-in"), await next())).total).toBe(2_400);
+    const other = await onPlan("elsewhere");
+    expect((await pay(other.who, await next())).total).toBe(2_400);
+
+    await run(
+      "record.update",
+      { object: "bookings.classtype", id: type, values: { memberPrice: 0 } },
+      staff(),
+    );
+    const free = await pay(who, await next());
+    expect(free.total).toBe(0);
+    // The app opens it as any other, and there is nothing to pay.
+    expect(await run("order.payInApp", { id: free.orderId }, as(who))).toMatchObject({
+      next: "paid",
+    });
+    await until(BOOKING, free.bookingId as string, "booked");
+    expect((await pay(await member("walk-in"), await next())).total).toBe(2_400);
+  });
+
+  it("a one to one: shown, checked and charged, with what somebody costs on top", async () => {
+    const { who } = await onPlan("lifter");
+    const { serviceId } = await service({
+      lengths: [
+        { minutes: 30, price: 45, memberPrice: 30 },
+        { minutes: 60, price: 80 },
+      ],
+    });
+    const prices = async (ctx: OutsideInvocationContext) =>
+      (
+        await call<{
+          services: { id: string; lengths: { price: number; usual: number | null }[] }[];
+        }>("oneToOnes", {}, ctx)
+      ).services
+        .find((one) => one.id === serviceId)
+        ?.lengths.map((length) => [length.price, length.usual]);
+    const walkIn = as(await member("walk-in"));
+    expect(await prices(as(who))).toEqual([
+      [30, 45],
+      [80, null],
+    ]);
+    expect(await prices(walkIn)).toEqual([
+      [45, null],
+      [80, null],
+    ]);
+    const booking = { serviceId, startsAt: at(8, 9), payNow: true };
+    expect(await call("bookOneToOne", { ...booking, amount: 45 }, as(who))).toMatchObject({
+      reason: "price_changed",
+    });
+    const held = await call("bookOneToOne", { ...booking, amount: 30 }, as(who));
+    expect(held).toMatchObject({ result: "pending", total: 3_000 });
+    const usual = { ...booking, startsAt: at(9, 9) };
+    expect((await call("bookOneToOne", usual, walkIn)).total).toBe(4_500);
+  });
+});

@@ -125,7 +125,10 @@ const currency = z
 const lengthOut = z.object({
   id: z.string().nullable().describe("Pass it as lengthId; null is the first length"),
   minutes: z.number(),
-  price: money.describe("Paid on its own, in the major unit of `currency`; null: not sold alone"),
+  price: money.describe(
+    "Paid on its own, in the major unit of `currency`: this person's price; null: not sold alone",
+  ),
+  usual: money.describe("What everybody else pays, when this person's price is another; else null"),
   uses: z.number().describe("How many sessions of a pass or membership it uses"),
 });
 type LengthOut = z.infer<typeof lengthOut>;
@@ -136,21 +139,51 @@ const picture = z
   .nullable()
   .describe("Its photo, as the host gives it");
 
-export const lengthsOf = (service: Record<string, unknown>, others: RecordShape[]): LengthOut[] =>
+/** What one of these costs: with `member`, the price for people on a plan, where it has one. */
+const pricesOf = (values: Record<string, unknown>, member: boolean) => {
+  const usual = num(values.price);
+  const own = member ? num(values.memberPrice) : null;
+  return own === null || own === usual ? { price: usual, usual: null } : { price: own, usual };
+};
+
+export const lengthsOf = (
+  service: Record<string, unknown>,
+  others: RecordShape[],
+  member = false,
+): LengthOut[] =>
   [
     {
       id: null,
       minutes: num(service.length) ?? 0,
-      price: num(service.price),
+      ...pricesOf(service, member),
       uses: num(service.uses) ?? 1,
     },
     ...others.map((l) => ({
       id: l.id,
       minutes: num(l.values.minutes) ?? 0,
-      price: num(l.values.price),
+      ...pricesOf(l.values, member),
       uses: num(l.values.uses) ?? 1,
     })),
   ].sort((a, b) => a.minutes - b.minutes);
+
+/**
+ * Whether somebody pays a service's price for people on a plan (ADR 2430). The host is asked only
+ * where there is such a price.
+ */
+export async function paysAsMember(
+  ctx: Ctx,
+  service: RecordShape,
+  others: RecordShape[],
+  personId: string | undefined,
+): Promise<boolean> {
+  if (![service, ...others].some((one) => num(one.values.memberPrice) !== null)) return false;
+  const { on } = await ctx.ops.call<{ on: boolean }>("order.onPlan", {
+    object: SERVICE,
+    id: service.id,
+    ...(personId ? { personId } : {}),
+  });
+  return on;
+}
 
 /** Whether it may be booked now and paid for when they come, as the service says (`owable`). */
 export const paysThere = (service: Record<string, unknown>) =>
@@ -230,6 +263,16 @@ export const oneToOnes = defineTool({
           ? (input.personId ?? (await familyOf(ctx)).self.personId)
           : null,
     );
+    const lengthsFor = (id: string) => others.filter((l) => text(l.values.service) === id);
+    const members = new Set(
+      (
+        await Promise.all(
+          offered.map(async (s) =>
+            (await paysAsMember(ctx, s, lengthsFor(s.id), input.personId)) ? [s.id] : [],
+          ),
+        )
+      ).flat(),
+    );
     return {
       currency: services.currency ?? null,
       services: offered.map((s) => ({
@@ -240,10 +283,7 @@ export const oneToOnes = defineTool({
         video: flag(s.values.video),
         membersOnly: text(s.values.whoBooks) === "members",
         payThere: paysThere(s.values),
-        lengths: lengthsOf(
-          s.values,
-          others.filter((l) => text(l.values.service) === s.id),
-        ),
+        lengths: lengthsOf(s.values, lengthsFor(s.id), members.has(s.id)),
         needs: needs.get(s.id) ?? null,
       })),
     };
@@ -579,7 +619,9 @@ async function chosen(
     atLocation(ctx, SERVICE, [service], where),
     length ? atLocation(ctx, LENGTH, [length], where).then((l) => l.items) : [],
   ]);
-  const lengths = lengthsOf(here.items[0]?.values ?? service.values, others);
+  const priced = { ...service, values: here.items[0]?.values ?? service.values };
+  const member = await paysAsMember(ctx, priced, others, where.personId);
+  const lengths = lengthsOf(priced.values, others, member);
   const one = lengths.find((l) => l.id === (lengthId ?? null)) as LengthOut;
   return { service, length: one, location: here.location };
 }

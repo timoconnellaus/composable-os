@@ -892,6 +892,10 @@
         "label": "Gear from the shop",
         "needs": ["shop"]
       },
+      "planPrices": {
+        "label": "Prices for some plans",
+        "needs": ["memberships"]
+      },
       "planGear": {
         "label": "Gear that comes with a plan",
         "needs": ["memberships"]

@@ -161,9 +161,7 @@ async function priceFor(
       spec.plans ? await reader.read(spec.plans) : null,
     ];
     const forMembers =
-      amount === UNREADABLE
-        ? null
-        : memberPriceIn(amount, plans === UNREADABLE ? null : plans, currency);
+      amount === UNREADABLE || plans === UNREADABLE ? null : memberPriceIn(amount, plans, currency);
     if (forMembers && (await new MembersNow(ctx.db, ctx.now).has(personId, forMembers.plans))) {
       return { price: amount, member: true };
     }

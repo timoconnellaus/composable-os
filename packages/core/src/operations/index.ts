@@ -105,7 +105,7 @@ import { notificationOperations } from "./notification.ts";
 import { notificationDeliveryOperations } from "./notification-delivery.ts";
 import { openingHoursOperations } from "./opening-hours.ts";
 import { orderOperations } from "./order.ts";
-import { orderPrices } from "./order-prices.ts";
+import { orderOnPlan, orderPrices } from "./order-prices.ts";
 import { organisationOperations } from "./organisation.ts";
 import { outsideOperations } from "./outside.ts";
 import { owingOperations } from "./owing.ts";
@@ -307,6 +307,7 @@ export const coreOperations = [
   ...giftCardOperations,
   ...discountOperations,
   orderPrices,
+  orderOnPlan,
   ...addressOperations,
   ...subscriptionOperations,
   ...subscriptionOfferOperations,
