@@ -53,6 +53,18 @@ export function isOpenOutside(op: Pick<AudienceDeclaration, "audiences">): boole
   return audiencesOf(op).some((audience) => audience !== "staff");
 }
 
+/**
+ * Whether a staff-only `toolOnly` operation is called from where it may be: an extension tool's
+ * run (ADR 0621) or, where it says so, a step of an extension's automation (ADR 2192).
+ */
+export function fromPackCode(
+  op: { readonly automationsToo?: boolean | undefined },
+  ctx: { actor: string; extension?: { tool?: unknown } | undefined },
+): boolean {
+  if (ctx.actor === "extension") return Boolean(ctx.extension?.tool);
+  return op.automationsToo === true && ctx.actor === "automation" && Boolean(ctx.extension);
+}
+
 /** The audience a caller belongs to. A caller has exactly one. */
 export function audienceOf(principal: Pick<Principal, "kind">): Audience {
   return principal.kind;

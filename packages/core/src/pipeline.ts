@@ -28,7 +28,7 @@ import {
 } from "./approvals/simulation.ts";
 import { isAssignmentConflict } from "./assignment/index.ts";
 import { outsideSession } from "./assistant/grants.ts";
-import { allowsAudience, isOpenOutside } from "./audiences.ts";
+import { allowsAudience, fromPackCode, isOpenOutside } from "./audiences.ts";
 import { eventOriginOf, isBulkOperation, recordEventMessages } from "./automations/events.ts";
 import type { TestSimulation } from "./automations/simulate.ts";
 import type { AutomationQueueMessage } from "./automations/types.ts";
@@ -275,9 +275,10 @@ async function invokeOnce<O extends AnyOperation>(
     throw new OperationError("internal", "Unknown actor");
   }
   if (!allowsAudience(op, staffPrincipal(ctx.user))) throw new UnknownOperationError(op.name);
-  // A staff-only tool-only operation (ADR 0621) is reached only from a tool's run. One open to
+  // A staff-only tool-only operation (ADR 0621) is reached only from a tool's run,
+  // or an automation's where it says so. One open to
   // customers too is tool-only for them alone (ADR 0414): staff call it directly.
-  if (op.toolOnly && !isOpenOutside(op) && !(ctx.actor === "extension" && ctx.extension?.tool)) {
+  if (op.toolOnly && !isOpenOutside(op) && !fromPackCode(op, ctx)) {
     throw new UnknownOperationError(op.name);
   }
   // Build is the product's to turn off (ADR 1420): then every `build.*` operation is refused here,

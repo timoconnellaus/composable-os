@@ -278,9 +278,20 @@ interface Joins {
 const joinsFor = async (ctx: ExtensionContext, people: string[]) =>
   (await ctx.ops.call<{ people: Joins[] }>("circle.whoJoins", { people })).people;
 
-/** Says the group is a children's class's once a child has booked it, so its chat says so too. */
+/**
+ * Says the group is a children's class's once a child has booked it, so its chat says so too. A
+ * class adults book for themselves as well is not one.
+ */
 async function forChildren(ctx: ExtensionContext, group: HostRecord): Promise<void> {
   if (group.values.children === true) return;
+  const { items } = await ctx.ops.call<Page>("record.list", {
+    object: MEMBER,
+    filter: {
+      and: [is("group", group.id), is("state", "in"), { field: "forChild", op: "is_null" }],
+    },
+    limit: 1,
+  });
+  if (items.length) return;
   await ctx.ops.call("record.update", {
     object: GROUP,
     id: group.id,

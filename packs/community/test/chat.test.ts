@@ -1,0 +1,349 @@
+// The chat tools and what happens around a message. Who may be in a chat, read it or be alerted is
+// the host's: apps/runner/test/community-chat.test.ts and packages/core/test/circle-chat.test.ts.
+import { OpsCallError } from "@composable-os/sdk";
+import { createTestHost } from "@composable-os/sdk/testing";
+import { expect, it } from "vitest";
+import extension from "../index.ts";
+
+const MESSAGE = "community.message";
+const MARK = "community.chatmark";
+const MEMBER = "community.member";
+const GROUP = "community.group";
+type Row = { id: string } & Record<string, unknown>;
+type Values = Record<string, unknown>;
+
+/** The pack beside a business's records; `tell` and `joins` keep what the host was asked. */
+function gym(over: Record<string, Row[]> = {}, settings: Values = {}) {
+  const told: Values[] = [];
+  const host = createTestHost(extension, {
+    records: {
+      [GROUP]: [
+        {
+          id: "grp_run",
+          name: "Run Club",
+          state: "active",
+          people: "join",
+          chat: true,
+          chatOpen: true,
+        },
+      ],
+      [MESSAGE]: [
+        {
+          id: "msg_1",
+          group: "grp_run",
+          key: "abcdefgh1",
+          words: "Slow ones stay home",
+          author: "per_dean",
+          shownName: "Dean H",
+          kind: "member",
+          state: "shown",
+          createdAt: "2026-03-01T09:00:00.000Z",
+        },
+      ],
+      ...over,
+    },
+    operations: {
+      "extensionSettings.list": () => ({
+        items: [
+          { values: { chats: true, childrenPhotos: false, keepChatsMonths: 24, ...settings } },
+        ],
+      }),
+      "circle.replies": (input) => ({
+        posts: (input.ids as string[]).map((id) => ({ id, replies: {} })),
+      }),
+      "circle.tell": (input) => {
+        told.push(input as Values);
+        return { told: 1 };
+      },
+      "circle.whoJoins": (input) => ({
+        people: (input.people as string[]).map((person) =>
+          person.startsWith("kid_")
+            ? { person, child: true, join: ["per_priya"] }
+            : { person, child: false, join: [person] },
+        ),
+      }),
+    },
+  });
+  const rows = (object: string) => [...(host.records.get(object)?.values() ?? [])] as Row[];
+  return { host, told, rows };
+}
+
+/** One member's side: the host's answers for `chats`, `chat` and their own acts. */
+function app(standing: Values = {}, clash?: string) {
+  const calls: [string, Values][] = [];
+  const act = (name: string) => (input: unknown) => {
+    calls.push([name, input as Values]);
+    if (clash && name === "create") throw new OpsCallError(clash, "Already there");
+    return { id: "new_1", values: {} };
+  };
+  const rows: Record<string, Row[]> = {
+    [GROUP]: [{ id: "grp_kids", name: "Junior Gymnastics", children: true, chatOpen: true }],
+    [MEMBER]: [{ id: "mem_1", group: "grp_kids", state: "in", forChild: "per_leo" }],
+    [MESSAGE]: [
+      {
+        id: "msg_1",
+        group: "grp_kids",
+        words: "Beam on Saturday",
+        shownName: "Tess",
+        kind: "staff",
+        state: "shown",
+      },
+      {
+        id: "msg_2",
+        group: "grp_kids",
+        words: null,
+        shownName: "Priya N",
+        author: "per_priya",
+        kind: "member",
+        state: "gone",
+        answers: "msg_1",
+      },
+    ],
+    [MARK]: [],
+    "community.profile": [{ id: "pro_1", rulesSeenAt: "2026-03-01T00:00:00.000Z" }],
+  };
+  const page = (object: unknown) => ({
+    items: (rows[String(object)] ?? []).map(({ id, ...values }) => ({ id, values })),
+    nextCursor: null,
+  });
+  const host = createTestHost(extension, {
+    operations: {
+      "circle.standing": () => ({
+        on: false,
+        chats: true,
+        refusal: null,
+        pausedUntil: null,
+        everyone: false,
+        replies: {},
+        settings: { houseRules: "Be kind.", contact: "", childrenPhotos: false },
+        ...standing,
+      }),
+      "circle.chats": () => ({
+        chats: [{ group: "grp_kids", people: 8, unread: 2, last: "msg_2" }],
+      }),
+      "circle.replies": (input) => ({
+        posts: (input.ids as string[]).map((id) => ({
+          id,
+          replies: { "community.messagelike": { count: 4, mine: false } },
+        })),
+      }),
+      "me.family": () => ({
+        self: "per_priya",
+        dependants: [{ personId: "per_leo", name: "Leo Nair" }],
+        guardians: [],
+      }),
+      "my.list": (input) => page(input.object),
+      "my.get": (input) => page(input.object).items.find((row) => row.id === input.id),
+      "my.create": act("create"),
+      "my.update": act("update"),
+      "my.delete": act("delete"),
+    },
+  });
+  const caller = { kind: "customer", customerId: "cus_1", personId: "per_priya" } as never;
+  return {
+    calls,
+    run: <T = Values>(tool: string, input: Values = {}) => host.runTool<T>(tool, input, { caller }),
+  };
+}
+
+it("chats: off in every business until someone turns them on, with a word about the lawyer", () => {
+  const { chats, childrenPhotos, clearOldChats } = extension.settings ?? {};
+  for (const setting of [chats, childrenPhotos, clearOldChats]) {
+    expect(setting).toMatchObject({ default: false, personApproves: true });
+    expect(setting?.description).toContain("lawyer");
+  }
+  expect(extension.objects?.group?.fields.chat).toMatchObject({ default: false });
+});
+
+it("chats says who a parent is there for by first name, and the last thing said", async () => {
+  const { chats } = await app().run<{ chats: Values[] }>("chats");
+  expect(chats).toMatchObject([
+    { name: "Junior Gymnastics", forChild: "Leo", parents: true, unread: 2, youMayLeave: true },
+  ]);
+  expect(chats[0]?.last).toMatchObject({ gone: true, name: "Priya N", words: null });
+});
+
+it("chat gives names, never ids, and quotes what a message answers", async () => {
+  const said = await app().run<{ messages: Values[] }>("chat", { chatId: "grp_kids" });
+  expect(said.messages).toMatchObject([
+    { name: "Tess", staff: true, yours: false, likes: { count: 4 } },
+    { yours: true, gone: true, answers: { name: "Tess", words: "Beam on Saturday" } },
+  ]);
+  expect(JSON.stringify(said)).not.toContain("per_");
+  await expect(app().run("chat", { chatId: "grp_other" })).rejects.toThrow("not in this chat");
+});
+
+it("say: sent twice is sent once, and a photo waits in a children's class's chat", async () => {
+  const words = { chatId: "grp_kids", key: "phone-key-1", words: "He loved it" };
+  const { run, calls } = app();
+  await run("say", words);
+  expect(calls).toEqual([
+    [
+      "create",
+      {
+        object: MESSAGE,
+        values: { group: "grp_kids", key: "phone-key-1", words: "He loved it" },
+      },
+    ],
+  ]);
+  expect(await app({}, "conflict").run("say", words)).toEqual({ sent: true });
+  await expect(app({}, "forbidden").run("say", words)).rejects.toThrow();
+  await expect(run("say", { ...words, words: undefined })).rejects.toThrow();
+  await expect(run("say", { ...words, photo: "fil_1" })).rejects.toThrow("Photos are off");
+  const allowed = app({ settings: { childrenPhotos: true } });
+  expect(await allowed.run("say", { ...words, photo: "fil_1" })).toEqual({ sent: true });
+  await expect(run("say", { ...words, words: "what a wh0re" })).rejects.toThrow(
+    "Change this before you send it",
+  );
+});
+
+it("unsend takes the words and the photo; likeMessage, readChat and chatAlerts are their own", async () => {
+  const { run, calls } = app();
+  await run("unsend", { messageId: "msg_2" });
+  expect(calls[0]?.[1]).toMatchObject({ values: { state: "gone", words: null, photo: null } });
+  expect(await run("likeMessage", { messageId: "msg_1" })).toEqual({ on: true });
+  expect(await app({}, "conflict").run("likeMessage", { messageId: "msg_1" })).toEqual({
+    on: true,
+  });
+  await run("readChat", { chatId: "grp_kids" });
+  await run("chatAlerts", { chatId: "grp_kids", alerts: "replies" });
+  expect(calls.at(-1)?.[1]).toMatchObject({
+    object: MARK,
+    values: { group: "grp_kids", alerts: "replies" },
+  });
+});
+
+it("staffChats, staffChatOpen and staffSay: under a first name, marked staff, and closed when off", async () => {
+  const { host, rows } = gym();
+  const listed = await host.runTool<{ chats: Values[] }>("staffChats", {});
+  expect(listed).toMatchObject({
+    on: true,
+    chats: [{ name: "Run Club", people: 0, last: { name: "Dean H" } }],
+  });
+  const caller = { kind: "staff", userId: "usr_1", name: "Tess Walker" } as never;
+  const say = { chatId: "grp_run", key: "screen-key-1", words: "Moved to 7", answers: "msg_1" };
+  await host.runTool("staffSay", say, { caller });
+  expect(rows(MESSAGE)).toHaveLength(2);
+  expect(rows(MESSAGE)[1]).toMatchObject({ kind: "staff", shownName: "Tess", words: "Moved to 7" });
+  const open = await host.runTool<{ messages: Values[] }>("staffChatOpen", { chatId: "grp_run" });
+  expect(open.messages).toHaveLength(2);
+  expect(extension.tools?.staffSay).toMatchObject({ personApproves: true });
+  await expect(gym({}, { chats: false }).host.runTool("staffSay", say, { caller })).rejects.toThrow(
+    "This chat is closed",
+  );
+});
+
+it("tellChat leaves out whoever asked for none, or for answers to them alone", async () => {
+  const mark = (id: string, person: string, alerts: string) => ({
+    id,
+    group: "grp_run",
+    person,
+    alerts,
+  });
+  const said = { group: "grp_run", words: "Hi", author: "per_tom", state: "shown" };
+  const { host, told } = gym({
+    [MESSAGE]: [
+      { id: "msg_1", ...said, author: "per_dean" },
+      { id: "msg_2", ...said },
+      { id: "msg_3", ...said, answers: "msg_1" },
+    ],
+    [MARK]: [
+      mark("mrk_1", "per_dean", "replies"),
+      mark("mrk_2", "per_mei", "replies"),
+      mark("mrk_3", "per_kai", "none"),
+      mark("mrk_4", "per_tom", "all"),
+    ],
+  });
+  for (const id of ["msg_2", "msg_3"]) {
+    await host.runAutomation("tellChat", { record: { object: MESSAGE, id } } as never);
+  }
+  const except = told.map((one) => [...(one.except as string[])].sort());
+  expect(except).toEqual([
+    ["per_dean", "per_kai", "per_mei"],
+    ["per_kai", "per_mei"],
+  ]);
+});
+
+it("clearOld deletes nothing until it is on, and keeps what someone reported", async () => {
+  const old = (id: string) => ({
+    id,
+    group: "grp_run",
+    words: "Old news",
+    author: "per_dean",
+    shownName: "Dean H",
+    state: "shown",
+    createdAt: "2020-01-01T00:00:00.000Z",
+  });
+  const recent = { ...old("msg_new"), createdAt: new Date().toISOString() };
+  const over = {
+    [MESSAGE]: [old("msg_1"), old("msg_2"), recent],
+    "community.report": [{ id: "rep_1", message: "msg_2", state: "open" }],
+  };
+  const off = gym(over);
+  await off.host.runAutomation("clearOld", {} as never);
+  expect(off.rows(MESSAGE).map((row) => row.state)).toEqual(["shown", "shown", "shown"]);
+  const on = gym(over, { clearOldChats: true });
+  await on.host.runAutomation("clearOld", {} as never);
+  expect(on.rows(MESSAGE).map((row) => [row.id, row.state, row.words])).toEqual([
+    ["msg_1", "cleared", null],
+    ["msg_2", "shown", "Old news"],
+    ["msg_new", "shown", "Old news"],
+  ]);
+});
+
+it("messageAskedAgain tells who checks, and messageDeleted closes its reports", async () => {
+  const { host, rows } = gym({
+    "community.report": [{ id: "rep_1", message: "msg_1", state: "open" }],
+  });
+  const record = { object: MESSAGE, id: "msg_1", data: { words: "Slow ones stay home" } };
+  await host.runAutomation("messageAskedAgain", { record } as never);
+  expect(host.notifications).toHaveLength(1);
+  expect(JSON.stringify(host.notifications)).not.toContain("Slow ones");
+  await host.runAutomation("messageDeleted", { record } as never);
+  expect(rows("community.report")[0]?.state).toBe("removed");
+});
+
+it("a child who books brings a parent in, never the child, and says the group is a children's", async () => {
+  const booking = (id: string, classType: string, person: string) => ({
+    id,
+    classType,
+    person,
+    state: "booked",
+  });
+  const group = { state: "active", people: "rule" };
+  const { host, rows } = gym({
+    [GROUP]: [
+      { id: "grp_kids", name: "Juniors", classType: "typ_kids", ...group },
+      { id: "grp_open", name: "Open gym", classType: "typ_open", ...group },
+    ],
+    "bookings.booking": [
+      booking("bkg_1", "typ_kids", "kid_leo"),
+      booking("bkg_2", "typ_kids", "kid_ava"),
+      booking("bkg_3", "typ_open", "per_tom"),
+      booking("bkg_4", "typ_open", "kid_leo"),
+    ],
+    [MEMBER]: [],
+  });
+  for (const id of ["bkg_1", "bkg_2", "bkg_3", "bkg_4"]) {
+    await host.runAutomation("addBooked", { record: { object: "bookings.booking", id } } as never);
+  }
+  const people = () => rows(MEMBER).map((row) => [row.group, row.person, row.forChild ?? null]);
+  expect(people()).toEqual([
+    ["grp_kids", "per_priya", "kid_ava"],
+    ["grp_open", "per_tom", null],
+    ["grp_open", "per_priya", "kid_leo"],
+  ]);
+  // A class adults book for themselves too is not a children's.
+  expect(rows(GROUP).map((row) => row.children === true)).toEqual([true, false]);
+
+  const later = gym({
+    [GROUP]: [{ id: "grp_new", name: "Juniors", classType: "typ_kids", ...group }],
+    "bookings.booking": [booking("bkg_1", "typ_kids", "kid_leo")],
+    [MEMBER]: [],
+  });
+  await later.host.runAutomation("fillGroup", {
+    record: { object: GROUP, id: "grp_new" },
+  } as never);
+  expect(later.rows(MEMBER)).toMatchObject([{ person: "per_priya", forChild: "kid_leo" }]);
+  expect(later.rows(GROUP)[0]?.children).toBe(true);
+});

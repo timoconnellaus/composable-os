@@ -579,12 +579,11 @@ export default defineExtension({
       fields: {
         group: { type: "relation", label: "Group", to: GROUP, readOnly: true },
         person: { type: "relation", label: "Person", to: "person", readOnly: true },
-        readAt: { type: "datetime", label: "Read up to", readOnly: true },
+        readAt: { type: "datetime", label: "Read up to" },
         alerts: {
           type: "select",
           label: "Alerts",
           default: "all",
-          readOnly: true,
           options: [
             { value: "all", label: "Every message" },
             { value: "replies", label: "Only replies to them" },

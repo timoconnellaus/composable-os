@@ -776,16 +776,17 @@ export async function circleCreate(
  * A change to what others read of a record needs what making it does: a person who was paused, or
  * whose plan ended, does not change the words others see. What it answers, or the group it is in,
  * never changes. Going back into a group is joining it again. Anything else on their own record
- * (asking again about one that was removed) is theirs.
+ * (asking again about one that was removed) is theirs. True when it takes their own message back:
+ * the one change a customer's tool makes to read-only fields, and it only empties them.
  */
 export async function circleUpdate(
   reader: CircleReader,
   object: ObjectDefinition,
   id: string,
   values: Record<string, unknown>,
-): Promise<void> {
+): Promise<boolean> {
   const part = object.circle;
-  if (!part) return;
+  if (!part) return false;
   const fixed =
     part.role === "post"
       ? part.group && [part.group.field]
@@ -802,23 +803,48 @@ export async function circleUpdate(
   }
   if (part.role === "member" && part.in.in.includes(String(values[part.in.field] ?? ""))) {
     const s = await readyCircle(reader, object);
-    if (!s) return;
+    if (!s) return false;
     if (!chatsOn(s) || s.refusal) assertTakesPart(s, object, true);
     const { rows } = await sql<{
       to: string;
     }>`SELECT ${col(object, part.of)} AS to FROM ${table(object)} WHERE ${idOf(object)} = ${id}`.execute(
       reader.db,
     );
-    return assertJoins(reader, s, rows[0]?.to ?? "");
+    await assertJoins(reader, s, rows[0]?.to ?? "");
+    return false;
   }
-  if (!("read" in part) || !part.read) return;
+  if (!("read" in part) || !part.read) return false;
   // Taking back their own message is theirs whether or not they are still in the chat.
-  if (part.role === "message" && part.gone.in.includes(String(values[part.gone.field] ?? "")))
-    return;
+  if (part.role === "message" && part.gone.in.includes(String(values[part.gone.field] ?? ""))) {
+    await assertTakesBack(reader, object, part, id, values);
+    return true;
+  }
   const read = new Set<string>(part.read);
-  if (!Object.keys(values).some((name) => read.has(name))) return;
+  if (!Object.keys(values).some((name) => read.has(name))) return false;
   const s = await readyCircle(reader, object);
   if (s) (part.role === "message" ? assertChats : assertTakesPart)(s, object, false);
+  return false;
+}
+
+/** Taking a message back empties it, and only one others still read: not one that was removed. */
+async function assertTakesBack(
+  reader: CircleReader,
+  object: ObjectDefinition,
+  part: Part<"message">,
+  id: string,
+  values: Record<string, unknown>,
+): Promise<void> {
+  const kept = Object.keys(values).find(
+    (name) => name !== part.gone.field && values[name] !== null,
+  );
+  if (kept) {
+    throw new ValidationError("A message taken back keeps nothing", { field: kept });
+  }
+  const { rows } =
+    await sql`SELECT 1 FROM ${table(object)} WHERE ${idOf(object)} = ${id} AND ${holds(object, part.when)}`.execute(
+      reader.db,
+    );
+  if (!rows.length) throw refused(object, "This message was removed already", "removed");
 }
 
 async function assertPostsIn(reader: CircleReader, s: CircleStanding, id: string): Promise<void> {

@@ -191,6 +191,7 @@ export const circleWhoJoins = defineOperation({
   risk: "read",
   audiences: ["staff"],
   toolOnly: true,
+  automationsToo: true,
   mcp: { expose: false },
   handler: async (input, ctx) => ({ people: await whoJoins(ctx.db, input.people) }),
 });
@@ -220,6 +221,7 @@ export const circleTell = defineOperation({
   risk: "write",
   audiences: ["staff"],
   toolOnly: true,
+  automationsToo: true,
   mcp: { expose: false },
   async handler(input, ctx) {
     const object = messages(input.object);

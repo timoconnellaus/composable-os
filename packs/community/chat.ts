@@ -119,7 +119,7 @@ async function chatsOf(ctx: ExtensionContext) {
         people: chat.people,
         /** The first name: the parent knows the rest. */
         forChild: forName?.split(/\s+/)[0] ?? null,
-        parents: v.children === true || child !== null,
+        parents: v.children === true,
         youWrite: v.chatOpen === true,
         youMayLeave: placeOf.has(group.id),
         alerts: (text(markOf.get(group.id)?.values.alerts) ?? "all") as Alerts,

@@ -32,6 +32,8 @@ export async function prepareValues(
     by?: Mover;
     seamSet?: ReadonlySet<string>;
     toolSet?: ReadonlySet<string>;
+    /** The write takes back its writer's own message (ADR 2190). */
+    takenBack?: boolean;
     /** Read-only fields holding their declared default: nobody named them (`declaredDefaults`). */
     defaulted?: ReadonlySet<string>;
   } = {},
@@ -119,9 +121,9 @@ export async function prepareValues(
     // 0862 for stage 59 step 5), set when the tool makes the customer's record through the seam:
     // the declaring extension's own code writing its own field (customerFields names only that
     // extension's objects), as its staff tools do. Never a holder's term or a fact a stage waits
-    // on, and never after the record is made.
+    // on, and after the record is made only to empty a message its writer takes back (ADR 2190).
     const toolCode =
-      mode === "create" &&
+      (mode === "create" || options.takenBack === true) &&
       options.toolSet?.has(name) === true &&
       field.fieldType !== "formula" &&
       field.extension !== undefined &&

@@ -146,8 +146,10 @@ export async function updateRecord(
     imported?: boolean;
     /** Host facts platform code withdraws without moving the record (ADR 0757). */
     withdraws?: readonly string[];
-    // Read-only fields the customer's tool lists (its customerFields): never set on an update.
+    // Read-only fields the customer's tool lists (its customerFields): set on an update only to
+    // empty a message its writer takes back (`takenBack`, judged by the visibility seam).
     toolSet?: ReadonlySet<string>;
+    takenBack?: boolean;
   } = {},
 ): Promise<boolean> {
   const before = await loadRecord(ctx, object, id);
