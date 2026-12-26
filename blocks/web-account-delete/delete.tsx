@@ -23,6 +23,7 @@ import {
   type DeletePreview,
   deleteConfirmInput,
   deletedWords,
+  deleteErrorWords,
   deletePreviewWords,
   isDeletePreview,
   isPreviewChanged,
@@ -90,7 +91,7 @@ export function DeleteAccount({
     if (outcome.kind === "failed") {
       // What deleting does changed since it was shown: show it again, never confirm it unseen.
       if (isPreviewChanged(outcome.error)) void preview(true);
-      else setProblem(accountErrorWords(outcome.error));
+      else setProblem(deleteErrorWords(outcome.error));
       return;
     }
     if (isDeletePreview(outcome.value)) return;

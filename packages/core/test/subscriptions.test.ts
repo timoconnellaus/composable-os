@@ -898,6 +898,62 @@ describe("the payer's own cancel, resume and portal", () => {
     expect((await subscriptionRow(id))?.cancel_at_period_end).toBe(false);
   });
 
+  // The integration host answers a refusal in `failed`: it does not throw (#1365).
+  it.each(["refused", "retryable"] as const)(
+    "says a cancel the provider did not take (%s) changed nothing, and can be asked again",
+    async (how) => {
+      const { buyer, id } = await trialing();
+      gw.nextCancel = how;
+      const mine = await refusal(run("subscription.cancel", { id }, as(buyer)));
+      expect(mine).toMatchObject({ code: "conflict", details: { rule: "provider_refused" } });
+      // The provider's own words are for staff.
+      expect(mine.message).toBe("The payment provider refused it, so nothing changed");
+      gw.nextCancel = how;
+      const theirs = await refusal(run("subscription.cancel", { id, now: true }, staff()));
+      expect(theirs).toMatchObject({ code: "conflict", details: { rule: "provider_refused" } });
+      expect(theirs.message).toMatch(/by the provider|at the gatekeeper/);
+      expect((await subscriptionRow(id))?.cancel_at_period_end).toBe(false);
+      expect(await run("subscription.cancel", { id }, as(buyer))).toEqual({
+        id,
+        asked: "sent",
+        requested: true,
+      });
+    },
+  );
+
+  it.each(["pending", "unknown"] as const)(
+    "says a cancel is %s, never that it was sent",
+    async (how) => {
+      const { buyer, id } = await trialing();
+      gw.nextCancel = how;
+      expect(await run("subscription.cancel", { id }, as(buyer))).toMatchObject({ asked: how });
+      gw.nextCancel = how;
+      expect(await run("subscription.cancel", { id, now: true }, staff())).toMatchObject({
+        asked: how,
+      });
+    },
+  );
+
+  it("says the same of keeping it going", async () => {
+    const { buyer, id } = await trialing();
+    await deliver("updated", read(id, { cancelAtPeriodEnd: true }));
+    for (const who of [as(buyer), staff()]) {
+      gw.nextResume = "refused";
+      expect(await refusal(run("subscription.resume", { id }, who))).toMatchObject({
+        code: "conflict",
+        details: { rule: "provider_refused" },
+      });
+    }
+    expect((await subscriptionRow(id))?.cancel_at_period_end).toBe(true);
+    gw.nextResume = "unknown";
+    expect(await run("subscription.resume", { id }, as(buyer))).toMatchObject({ asked: "unknown" });
+    expect(await run("subscription.resume", { id }, as(buyer))).toEqual({
+      id,
+      asked: "sent",
+      requested: true,
+    });
+  });
+
   it("refuses another customer's subscription, an ended one, and an AI caller", async () => {
     const { id } = await trialing();
     const other = await createBuyer(admin, "nosy");

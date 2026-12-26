@@ -44,7 +44,7 @@ export interface Gateway {
    */
   nextChange: "applied" | "refused" | "unknown" | "throw";
   /** Stage 163: how the next resumeSubscription goes at the gatekeeper (as nextChange). */
-  nextResume: "applied" | "refused" | "throw";
+  nextResume: "applied" | "refused" | "unknown" | "throw" | "pending" | "retryable";
   /** Stage 44 step 7: how the next cancelSubscription goes at the gatekeeper (as nextChange). */
   nextCancel: "applied" | "refused" | "unknown" | "throw" | "pending" | "retryable";
   /** Stage 32b second review: what the provider's subscription reads as (getSubscription). */

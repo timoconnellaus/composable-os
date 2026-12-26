@@ -813,7 +813,7 @@ export async function requestUnpause(
  * approval (`pending`), refused by the gatekeeper with nothing changed (`refused`), or anything else
  * (`unknown`: it may have reached the provider).
  */
-function outcomeOf(result: {
+export function callOutcomeOf(result: {
   pending: unknown[];
   applied: unknown[];
   failed?: { outcome: "refused" | "unknown" | "retryable"; message: string }[];
@@ -932,7 +932,7 @@ export async function askProvider(
     await record("unknown", error instanceof Error ? error.message.slice(0, 500) : String(error));
     return "unknown";
   }
-  const { outcome, error } = outcomeOf(result);
+  const { outcome, error } = callOutcomeOf(result);
   await record(outcome, error);
   if (outcome === "refused") {
     throw new ConflictError(`The payment provider refused it, so nothing changed: ${error}`, {

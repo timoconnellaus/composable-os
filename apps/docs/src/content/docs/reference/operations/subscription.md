@@ -32,6 +32,7 @@ End a subscription when its current paid period (or trial) ends: nothing more is
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
+| `asked` | `"sent"`, `"pending"`, `"unknown"` | yes |   | Whether the payment provider was asked: sent, waiting for approval, or no clear answer (it may have been sent). A refusal is an error and changes nothing |
 | `requested` | `true` | yes |   | Asked of the provider; the subscription shows it once the provider confirms |
 
 ## subscription.change
@@ -774,6 +775,7 @@ Keep a subscription going that was set to end when its period does, before that 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
+| `asked` | `"sent"`, `"pending"`, `"unknown"` | yes |   | Whether the payment provider was asked: sent, waiting for approval, or no clear answer (it may have been sent). A refusal is an error and changes nothing |
 | `requested` | `true` | yes |   | Asked of the provider; the subscription shows it once the provider confirms |
 
 ## subscription.start

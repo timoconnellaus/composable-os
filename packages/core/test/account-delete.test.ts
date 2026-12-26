@@ -443,6 +443,45 @@ describe("confirming (criterion 10)", () => {
     });
   });
 
+  // The integration host answers these in its result: it does not throw (#1365).
+  it.each([
+    ["refused", "provider_refused"],
+    ["retryable", "provider_refused"],
+    ["pending", "subscription_end_unconfirmed"],
+    ["unknown", "subscription_end_unconfirmed"],
+  ] as const)(
+    "deletes nothing when the provider's answer to ending a subscription is %s",
+    async (how, rule) => {
+      const { buyer, unpaid } = await busyMember();
+      await signedIn(buyer);
+      const seen = await preview(buyer);
+      gw.nextCancel = how;
+      expect(await refusal(confirm(buyer, seen.expect))).toMatchObject({
+        code: "conflict",
+        details: { rule },
+      });
+      // Still signed in, on the web and the app.
+      const sessions = await sessionsOf(buyer);
+      expect(sessions.web).toBeGreaterThan(0);
+      expect(sessions.device).toBeGreaterThan(0);
+      expect(await orderRow(unpaid.id)).toMatchObject({ state: "pending" });
+      expect(
+        await rawSql.first(
+          "SELECT status FROM core_customer WHERE id = ?",
+          buyer.principal.customerId,
+        ),
+      ).toEqual({ status: "active" });
+      expect(
+        await rawSql.first(
+          "SELECT id FROM core_erase_request WHERE person_id = ?",
+          buyer.principal.personId,
+        ),
+      ).toBeNull();
+      // Asked again and sent, it goes through.
+      expect(await confirm(buyer, (await preview(buyer)).expect)).toMatchObject({ deleted: true });
+    },
+  );
+
   it("asks nothing more of a subscription they already set to end", async () => {
     const buyer = await createBuyer(admin, "ending");
     const { id } = await subscribed(buyer);

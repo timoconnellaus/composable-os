@@ -645,14 +645,16 @@ export async function resumeChosen(
   step: AgeStepRow,
   row: SubscriptionRow,
 ): Promise<void> {
-  const sent = await resumeSubscription(ctx, row, { mayBeEnding: true }).catch((error: unknown) => {
-    console.error(
-      "a plan kept past a birthday was not resumed at the provider",
-      error instanceof Error ? error.name : "error",
-    );
-    return false;
-  });
-  if (!sent) await tellFamilyStaffNow(ctx.db, ctx.now, await notResumed(ctx, step));
+  const asked = await resumeSubscription(ctx, row, { mayBeEnding: true }).catch(
+    (error: unknown) => {
+      console.error(
+        "a plan kept past a birthday was not resumed at the provider",
+        error instanceof Error ? error.name : "error",
+      );
+      return "refused" as const;
+    },
+  );
+  if (asked !== "sent") await tellFamilyStaffNow(ctx.db, ctx.now, await notResumed(ctx, step));
 }
 
 /** What staff are told when a plan was kept and the provider may not know it. */

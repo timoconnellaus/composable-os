@@ -22,6 +22,7 @@
 
 import { flag } from "@composable-os/db";
 import { sha256Hex } from "../content/cache.ts";
+import { ConflictError } from "../errors.ts";
 import type { HandlerContext } from "../operation.ts";
 import { changeOrder, loadOrderRow } from "../orders/orders.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
@@ -263,8 +264,8 @@ export async function deletePreview(ctx: HandlerContext, personId: string): Prom
  * Does what `preview` said, for the calling customer. Each unpaid order's cancel is queued into
  * the calling batch first, so an order the engine refuses stops the deletion before the provider
  * is asked anything. Then the provider is asked to end each subscription at its period's end
- * (before the batch, as `subscription.cancel` does). A refusal there throws and the batch is not
- * run; a subscription asked before it stays set to end (the member can resume it), and asking
+ * (before the batch, as `subscription.cancel` does). Anything but a clear yes throws and the batch
+ * is not run, so nobody is signed out of a subscription that may go on charging them; a subscription asked before it stays set to end (the member can resume it), and asking
  * again (a retry, or two confirms at once) asks the provider for the same end.
  */
 export async function applyDeletePreview(
@@ -277,7 +278,14 @@ export async function applyDeletePreview(
   }
   for (const subscription of preview.subscriptions) {
     if (subscription.ending !== "period_end") continue;
-    await cancelAtPeriodEnd(ctx, await loadSubscriptionRow(ctx.db, subscription.id), DELETE_REASON);
+    const row = await loadSubscriptionRow(ctx.db, subscription.id);
+    const asked = await cancelAtPeriodEnd(ctx, row, DELETE_REASON);
+    if (asked !== "sent") {
+      throw new ConflictError(
+        "Your account was not deleted: a subscription you pay for is not confirmed as ending yet",
+        { subscription: row.id, rule: "subscription_end_unconfirmed" },
+      );
+    }
   }
 }
 

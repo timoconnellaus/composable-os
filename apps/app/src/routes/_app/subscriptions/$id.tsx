@@ -416,8 +416,16 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
   async function onResume() {
     setError(null);
     try {
-      await resume.mutateAsync({ id: s.id });
-      toast.success("Asked the payment provider to keep it going");
+      const out = await resume.mutateAsync({ id: s.id });
+      if (out.asked === "unknown") {
+        toast.warning(
+          "Asked the payment provider to keep it going; its answer was lost. Ask again if it still says it ends",
+        );
+      } else if (out.asked === "pending") {
+        toast.success("Keeping it going waits for approval at the payments gatekeeper");
+      } else {
+        toast.success("Asked the payment provider to keep it going");
+      }
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -494,12 +502,20 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
         onDone={() => setAsking(null)}
         pending={cancel.isPending}
         onCancel={async (reason) => {
-          await cancel.mutateAsync({ id: s.id, reason, now: asking === "now" });
-          toast.success(
-            asking === "now"
-              ? "Asked the payment provider to end it now"
-              : "Asked the payment provider to end it when the period does",
-          );
+          const out = await cancel.mutateAsync({ id: s.id, reason, now: asking === "now" });
+          if (out.asked === "unknown") {
+            toast.warning(
+              "Asked the payment provider to end it; its answer was lost. Ask again if it does not end",
+            );
+          } else if (out.asked === "pending") {
+            toast.success("Ending it waits for approval at the payments gatekeeper");
+          } else {
+            toast.success(
+              asking === "now"
+                ? "Asked the payment provider to end it now"
+                : "Asked the payment provider to end it when the period does",
+            );
+          }
         }}
       />
     </>

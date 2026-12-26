@@ -16205,6 +16205,15 @@
           "id": {
             "type": "string"
           },
+          "asked": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "pending",
+              "unknown"
+            ],
+            "description": "Whether the payment provider was asked: sent, waiting for approval, or no clear answer (it may have been sent). A refusal is an error and changes nothing"
+          },
           "requested": {
             "type": "boolean",
             "const": true,
@@ -16213,6 +16222,7 @@
         },
         "required": [
           "id",
+          "asked",
           "requested"
         ],
         "additionalProperties": false
@@ -18221,6 +18231,15 @@
           "id": {
             "type": "string"
           },
+          "asked": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "pending",
+              "unknown"
+            ],
+            "description": "Whether the payment provider was asked: sent, waiting for approval, or no clear answer (it may have been sent). A refusal is an error and changes nothing"
+          },
           "requested": {
             "type": "boolean",
             "const": true,
@@ -18229,6 +18248,7 @@
         },
         "required": [
           "id",
+          "asked",
           "requested"
         ],
         "additionalProperties": false
