@@ -20,6 +20,7 @@ import {
   type ExtensionContext,
   momentAt,
   type RoutineSendInput,
+  todayIn,
 } from "@composable-os/sdk";
 import { MAKEUP } from "./make-ups.ts";
 
@@ -1141,7 +1142,7 @@ export const makeUpEnding = defineAutomation({
   async run(event, step, ctx) {
     const found = await step.do("decide", async () => {
       const { timezone } = await ctx.ops.call<{ timezone: string }>("settings.timezone", {});
-      const today = event.period?.slice(0, 10) ?? new Date().toISOString().slice(0, 10);
+      const today = event.period?.slice(0, 10) ?? todayIn(timezone);
       const midnight = (days: number) =>
         momentAt(
           new Date(Date.parse(`${today}T00:00:00.000Z`) + days * DAY).toISOString().slice(0, 10),

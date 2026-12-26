@@ -169,6 +169,7 @@ export const fixture = defineProduct({
           "bookings.room",
           "bookings.staffmember",
           "bookings.closure",
+          "bookings.term",
           "bookings.service",
         ],
       },
@@ -179,6 +180,7 @@ export const fixture = defineProduct({
     leaves: [
       "bookings.class",
       "bookings.repeat",
+      "bookings.makeup",
       "bookings/oneToOnes",
       "bookings/oneToOneSetup",
       "bookings/roomDay",

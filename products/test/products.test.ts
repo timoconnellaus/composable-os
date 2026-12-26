@@ -493,6 +493,7 @@ describe("the product check (stage 81 step 2)", () => {
         "bookings.label",
         "bookings.staffmember",
         "bookings.closure",
+        "bookings.term",
       ].map(
         (list) =>
           `packs.bookings: set-up list ${list} has a place and the product neither holds nor leaves it`,

@@ -2,7 +2,7 @@
 // left and with 3, and with 3 the plan the business picked on the pass type to follow it. The words
 // and who is written to are the host's (routine-mail.ts); this only decides whether there is
 // anything to say, and writes no record.
-import { defineAutomation, type ExtensionContext, momentAt } from "@composable-os/sdk";
+import { defineAutomation, type ExtensionContext, momentAt, todayIn } from "@composable-os/sdk";
 
 const PASS = "memberships.pass";
 const PASS_TYPE = "memberships.passtype";
@@ -106,7 +106,7 @@ export const passEnding = defineAutomation({
   async run(event, step, ctx) {
     const messages = await step.do("decide", async () => {
       const { timezone } = await ctx.ops.call<{ timezone: string }>("settings.timezone", {});
-      const today = event.period?.slice(0, 10) ?? new Date().toISOString().slice(0, 10);
+      const today = event.period?.slice(0, 10) ?? todayIn(timezone);
       const midnight = (days: number) =>
         momentAt(
           new Date(Date.parse(`${today}T00:00:00.000Z`) + days * DAY_MS).toISOString().slice(0, 10),

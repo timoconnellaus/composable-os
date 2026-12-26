@@ -335,6 +335,8 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     },
     allowance: {
       spends: {
+        // Stage 182: a pass whose days start at the first visit begins here.
+        came: ["attended"],
         at: "startsAt",
         copy: { serviceId: "service.id" },
         holder: "holder",

@@ -12,7 +12,13 @@ stages [32](32-memberships.md) and [153](153-when-and-how-much-people-book.md), 
 **Spec agreed (owner, 2026-12-25).** Piece 42 of the gym app plan. Numbers: migrations 2620 to 2629,
 ADRs 2420 to 2429.
 
-@@STATUS@@
+- **All steps** — built — PR #1359 — When a pass's days start, days in a row, rooms on a pass, make-up classes, what pays for a class, and the messages before a pass or a make-up ends; migration 2620, ADRs 2420-2424
+
+Different from the plan: the make-up rules are set once in Class settings, with a switch on each plan and
+pass type, where the drawing had them on every pass; the class goes back on a pass that lasts longer than the
+make-up would; a plan can't start straight after a pass (a subscription has no later first day), so a pass
+suggests one instead; paying for a guest is piece 41's. The make-up screens had no drawing. Not yet tried on
+a real phone.
 
 ## Goal
 
