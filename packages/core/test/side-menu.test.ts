@@ -231,6 +231,20 @@ describe.each(["fixture", "gym"] as const)("the %s's side menu", (product) => {
     if (!side.more) expect(side.bar).toHaveLength(keys.length);
   });
 
+  // On a phone a page's tabs stand under its area's pages: a tab named as the page, or a first tab
+  // that starts as the area's first page does, reads as the same row twice.
+  it.each(ROLES)("on, a $name reads no page's name again in its tabs", async (who) => {
+    const user = await account(who);
+    await use(product, "on");
+    const first = (label?: string) => label?.toLowerCase().split(" ")[0];
+    for (const { pages } of sideOf(await mine(user)).areas.filter((a) => a.pages.length > 1)) {
+      for (const page of pages.filter((p) => p.tabs.length > 1)) {
+        expect(page.tabs.map((t) => t.label)).not.toContain(page.label);
+        expect(first(page.tabs[0]?.label), page.label).not.toBe(first(pages[0]?.label));
+      }
+    }
+  });
+
   it("has no way to the assistant with AI off", async () => {
     await use(product, "on");
     const answer = await mine(owner, { aiEnv: { COS_AI: "off" } });

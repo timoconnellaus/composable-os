@@ -2,6 +2,11 @@
 // finds, and the way back. What the answer holds for each role is the host's, tested there
 // (packages/core/test/side-menu.test.ts); the frame in a browser is e2e/side-menu.
 import {
+  type PageFrame,
+  PageFrameContext,
+  PageHeader,
+} from "@composable-os/ui/components/page-layout";
+import {
   FootBar,
   FootBarItem,
   SideArea,
@@ -14,6 +19,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { searchWords } from "../src/components/frame/side-frame.tsx";
 import { PREFERENCES } from "../src/components/user-menu.tsx";
+import type { PlaceTab } from "../src/lib/places.ts";
 import {
   areaOfRecord,
   findResults,
@@ -24,6 +30,9 @@ import {
   type MySidePage,
   nextTrail,
   OWN_PREFERENCES,
+  onePerAddress,
+  pageName,
+  type SideResult,
   type Step,
   sideAt,
   sideResults,
@@ -215,6 +224,30 @@ describe("search over the menu", () => {
     expect(routes).toHaveLength(answered.size);
   });
 
+  // The menu and the palette can each have a line for one address (#1378).
+  it("shows one line for an address two of them open, found by either name", () => {
+    const line = (id: string, kind: SideResult["kind"], label: string, route: string | null) => ({
+      id,
+      kind,
+      label,
+      hint: null,
+      icon: null,
+      route,
+      words: [`${id} words`],
+    });
+    const lines = onePerAddress([
+      line("a", "page", "Time off", "/s/rostering/leave"),
+      line("b", "other", "My time off", "/s/rostering/leave"),
+      line("c", "add", "Time off", "/s/rostering/leave"),
+      line("d", "other", "Shortcuts", null),
+      line("e", "other", "Appearance", null),
+    ]);
+    expect(lines.map((l) => l.id)).toEqual(["a", "c", "d", "e"]);
+    expect(findResults(lines, "my time off").map((l) => l.id)).toEqual(["a"]);
+    // What finds a line of another kind would bring this one up for words that are not its own.
+    expect(findResults(lines, "b words")).toEqual([]);
+  });
+
   it("offers what the person may add, and nothing for no words", () => {
     expect(findResults(all, "add member")).toMatchObject([{ kind: "add" }]);
     expect(findResults(all, "  ")).toEqual([]);
@@ -229,6 +262,51 @@ describe("search over the menu", () => {
     expect(searchWords(SIDE, true)).toBe("Search people, pages and settings");
     expect(searchWords({ ...SIDE, settings: null }, true)).toBe("Search people and pages");
     expect(searchWords(SIDE, false)).toBe("Search pages");
+  });
+});
+
+describe("a page's title", () => {
+  const timetable = SIDE.areas[1]?.pages[0] as MySidePage;
+  const everyone = SIDE.areas[2]?.pages[0] as MySidePage;
+  const title = (name: PageFrame["name"], head: { title: string; dated?: boolean }) =>
+    renderToStaticMarkup(
+      <PageFrameContext value={name ? { name } : {}}>
+        <PageHeader {...head} count={false} />
+      </PageFrameContext>,
+    );
+  const h1 = (html: string) => html.match(/<h1[^>]*>(.*?)<\/h1>/)?.[1];
+
+  it("is the page's name on its first tab, and another tab's own", () => {
+    const [first, second] = timetable.tabs as [PlaceTab, PlaceTab];
+    expect(pageName(timetable, first, none).label).toBe("Timetable");
+    expect(pageName(timetable, second, none).label).toBe("Bookings");
+  });
+
+  it("takes the place of a name the page had before, and of no other", () => {
+    const name = pageName(everyone, everyone.tabs[0] as PlaceTab, () => ["Contacts"]);
+    for (const old of ["People", "Memberships", "Contacts", "Everyone"]) {
+      expect(h1(title(name, { title: old })), old).toBe("Everyone");
+    }
+    expect(h1(title(name, { title: "Sam Reed" }))).toBe("Sam Reed");
+  });
+
+  it("stands over the days a page shows, which are still said", () => {
+    const name = pageName(timetable, timetable.tabs[0] as PlaceTab, none);
+    const html = title(name, { title: "Week of 28 Dec", dated: true });
+    expect(h1(html)).toBe("Timetable");
+    expect(html).toContain("Week of 28 Dec");
+  });
+
+  it("is the page's own where no menu names it", () => {
+    for (const head of [{ title: "People" }, { title: "Week of 28 Dec", dated: true }]) {
+      const html = title(undefined, head);
+      expect(h1(html)).toBe(head.title);
+      expect(html.split(head.title)).toHaveLength(2);
+    }
+    // To the letter: what says the days changes nothing by itself.
+    expect(title(undefined, { title: "Week of 28 Dec", dated: true })).toBe(
+      title(undefined, { title: "Week of 28 Dec" }),
+    );
   });
 });
 

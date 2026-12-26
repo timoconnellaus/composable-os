@@ -747,6 +747,16 @@ describe("a side menu (ADR 2700)", () => {
     ).toContain("an area has 6 pages at most, not 7");
   });
 
+  it("refuses a tab with its page's own name, where a phone shows both", () => {
+    const named = (key: string) =>
+      broken((side) => {
+        const page = area(side, key).pages[0];
+        if (page?.holds[0]) page.holds[0].label = page.label.toLowerCase();
+      }).join("\n");
+    expect(named("classes")).toContain('its tab "timetable" has the page\'s own name');
+    expect(named("today")).toBe("");
+  });
+
   it("refuses a page lost, held twice or not the menu's", () => {
     expect(broken((side) => area(side, "classes").pages.pop()).join("\n")).toMatch(
       /ticketing\.event is in the menu's places and on no page of the side menu/,

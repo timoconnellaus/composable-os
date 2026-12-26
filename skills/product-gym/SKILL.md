@@ -89,7 +89,9 @@ not, so it is not shown.
 Its areas for the owner: Today, Inbox, Classes, Members, Programs, Shop, then Money, Team, Equipment,
 Marketing and Reports, with Settings at the foot. Events is a page of Classes and Courses a page of
 Programs. `add` in the same file is what each role's Add lists, `bar` the four or five along the
-foot of a phone, and `words` the old names a page is found by. The gym's rules for it are U25 and U29.
+foot of a phone, and `words` the old names a page is found by. A page's title is its name here, not
+its list's ("Enquiries" over the Pipelines board), and its first tab is named for what it shows
+("Calendar" on Timetable, "All" on Everyone). The gym's rules for it are U25 and U29.
 
 With the switch off, the staff app is in slices (stage 86, ADR 1080): links across the top, the open slice's places as
 the sidebar with its settings link, then the places across the business. The owner's menu (the

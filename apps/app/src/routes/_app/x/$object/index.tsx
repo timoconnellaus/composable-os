@@ -10,10 +10,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
-import { ListToolbar } from "@composable-os/ui/components/page-layout";
+import { ListToolbar, PageFrameContext } from "@composable-os/ui/components/page-layout";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { BoxIcon, DownloadIcon, EllipsisIcon, PlusIcon, UploadIcon } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useContext, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useManualAutomations } from "#/components/automations/hooks";
 import { AutomationBulkActions } from "#/components/automations/record-automations";
@@ -197,11 +197,13 @@ function ObjectList({ info }: { info: ObjectInfo }) {
   }, [info, titleField]);
 
   const plural = info.plural ?? info.label;
+  // A list the menu names goes by that name.
+  const { name: named } = useContext(PageFrameContext);
   const count = useRecordCount(info.name, view.state.filter);
   const type = view.state.type;
   return (
     <PageLayout
-      title={plural}
+      title={named?.label ?? plural}
       scroll={scrollFor(type)}
       count={
         <PageCount

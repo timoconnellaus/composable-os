@@ -3,6 +3,7 @@
 //   - more than twelve areas with Settings for a role, or more than six pages in an area;
 //   - an area or page key used twice, or two areas or pages of one role with the same name (an
 //     area of one page shares its page's);
+//   - a tab with its page's own name, where a phone shows both rows;
 //   - a page holding what the menu's places do not hold, or anything held twice (U2);
 //   - anything a place holds that no page and no line of the settings menu names: a tab is never
 //     lost by turning the side menu on;
@@ -90,6 +91,14 @@ export function checkSideMenu(menu: Menu): ProductIssue[] {
       pageKeys.add(page.key);
       if (!words(page.label)) issue(pageAt, "a page has a label");
       if (page.holds.length === 0) issue(pageAt, "a page holds at least one thing");
+      // On a phone the tabs are a row under the area's pages.
+      if (area.pages.length > 1 && page.holds.length > 1) {
+        for (const tab of page.holds) {
+          if (tab.label?.trim().toLowerCase() === page.label.trim().toLowerCase()) {
+            issue(pageAt, `its tab "${tab.label}" has the page's own name`);
+          }
+        }
+      }
       for (const tab of page.holds) for (const item of tabItems(tab)) hold(item, pageAt);
     }
   }

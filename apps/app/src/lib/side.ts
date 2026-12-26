@@ -102,9 +102,28 @@ export function sideAt(side: MySide, at: SideLocation): SideWhere | null {
   return area;
 }
 
-/** What a page is called where a way back names it: its own words, or the open tab's. */
+/**
+ * What the open page is called, over it and where a way back names it: the menu's own words for
+ * what its line opens (the page's first tab), and another tab's own.
+ */
 export function pageWords(page: MySidePage, tab: PlaceTab): string {
-  return page.tabs.length > 1 ? tab.label : page.label;
+  return page.tabs.length > 1 && page.tabs[0]?.key !== tab.key ? tab.label : page.label;
+}
+
+/** A page's name for its title, and in lower case the names it had before (`PageFrame`). */
+export function pageName(
+  page: MySidePage,
+  tab: PlaceTab,
+  olderWords: (path: string) => readonly string[],
+): { label: string; was: string[] } {
+  const was = [
+    tab.label,
+    ...tab.keywords,
+    ...tab.parts.flatMap((p) => [p.label, ...olderWords(splitRoute(p.route).path)]),
+    ...page.words,
+    page.label,
+  ];
+  return { label: pageWords(page, tab), was: [...new Set(was.map((w) => w.toLowerCase()))] };
 }
 
 /** Whether a location is a page of the menu, an area's or Settings', and not a record under one. */
@@ -184,13 +203,7 @@ export function sideResults(
   olderWords: (path: string) => readonly string[],
 ): SideResult[] {
   const out: SideResult[] = [];
-  const seen = new Set<string>();
-  const push = (result: SideResult) => {
-    const key = `${result.kind === "add" ? result.id : ""}${result.route}`;
-    if (result.route !== null && seen.has(key)) return;
-    seen.add(key);
-    out.push(result);
-  };
+  const push = (result: SideResult) => out.push(result);
   const older = (route: string) => olderWords(splitRoute(route).path);
   for (const area of side.areas) {
     for (const page of area.pages) {
@@ -266,7 +279,35 @@ export function sideResults(
       words: ["new", "create"],
     });
   }
-  return out;
+  return onePerAddress(out);
+}
+
+/**
+ * One line for each address, the first. A later one's name finds it too, and so do its other words
+ * when it is the same kind of thing. What Add offers is not a page, so a line of it stands beside
+ * the page it opens.
+ */
+export function onePerAddress(results: readonly SideResult[]): SideResult[] {
+  const out = new Map<string, SideResult>();
+  for (const result of results) {
+    const own = result.kind === "add" || result.route === null;
+    const key = own ? `${result.kind} ${result.id}` : `at ${result.route}`;
+    const first = out.get(key);
+    out.set(
+      key,
+      first
+        ? {
+            ...first,
+            words: [
+              ...first.words,
+              result.label,
+              ...(first.kind === result.kind ? result.words : []),
+            ],
+          }
+        : result,
+    );
+  }
+  return [...out.values()];
 }
 
 /** The results a query finds: what its own name starts with first, else in the menu's order. */

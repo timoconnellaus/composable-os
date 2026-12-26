@@ -38,6 +38,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { MenuIcon, SearchIcon, SettingsIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useKeepTrail, useTrail, useWayBack } from "#/lib/back-trail";
+import { olderNames } from "#/lib/nav-unplaced";
 import { type Place, placeIcon, useWhere } from "#/lib/places";
 import {
   areaAt,
@@ -45,6 +46,7 @@ import {
   locationOf,
   type MySide,
   type MySideArea,
+  pageName,
   pageRoute,
   type SideWhere,
   sideAt,
@@ -446,7 +448,7 @@ function PhoneFoot({
   );
 }
 
-/** What the frame's page heads show: its area's settings, and the way back (page-layout.tsx). */
+/** What the frame's page heads show: the menu's name, its area's settings, the way back (page-layout.tsx). */
 function PageFrame({ where, children }: { where: SideWhere | null; children: ReactNode }) {
   const settings = where?.kind === "area" && where.exact ? where.area.settings : null;
   const wayBack = useWayBack(() => null);
@@ -454,8 +456,11 @@ function PageFrame({ where, children }: { where: SideWhere | null; children: Rea
   const label = wayBack?.label;
   const route = settings?.route;
   const words = settings?.label;
+  const page = where?.kind === "area" && where.exact ? where.page : null;
+  const tab = where?.kind === "area" ? where.tab : null;
   const value = useMemo(
     () => ({
+      ...(page && tab ? { name: pageName(page, tab, olderNames) } : {}),
       ...(route && words
         ? {
             settings: (
@@ -482,7 +487,7 @@ function PageFrame({ where, children }: { where: SideWhere | null; children: Rea
           }
         : {}),
     }),
-    [href, label, route, words],
+    [href, label, page, route, tab, words],
   );
   return (
     <PageFrameContext.Provider value={value}>

@@ -49,6 +49,23 @@ test("an owner moves round by one menu that stays put", async ({ page }) => {
   await expect(byName(menu, "part:side-page-memberships")).toHaveAttribute("aria-current", "page");
 });
 
+test("a page is called what the menu calls it, from its first drawing", async ({ page }) => {
+  const title = page.locator("main [data-page-title]");
+  // One of each: the app's own list, a pack's list, a page headed by its days, and a later tab.
+  for (const [path, name] of [
+    ["/people", "Everyone"],
+    ["/x/memberships.membership", "Memberships"],
+    ["/s/bookings/timetable", "Timetable"],
+    ["/x/memberships.plan", "Plans"],
+  ] as const) {
+    await open(page, path);
+    await expect(title).toHaveText(name);
+  }
+  // The server draws the name too: a title doesn't change once the page is up.
+  const drawn = await (await page.request.get("/people")).text();
+  expect(drawn).toMatch(/data-page-title[^>]*>Everyone</);
+});
+
 test("the settings of an area are one press away, and one press back", async ({ page }) => {
   await open(page, "/people");
   const menu = byName(page, "part:side-menu");
