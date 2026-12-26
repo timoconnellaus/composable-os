@@ -2331,7 +2331,9 @@ ifAnyIn? }]`: once `at` (a datetime of the record or one relation away) plus `mi
 passed, the minute cron's `runTimedMovesDue` moves each record still in `from` to `to` as the host,
 one batch each, through `state.after` (system origin only, a host step), within a 14-day look-back;
 `ifAnyIn` requires another record on the same related record in one of those states. Bookings'
-no-shows. The cascade (`states.follows`) guards the parent's counter at commit, and a create judged
+no-shows. `ifFree: { of, in? }` ([ADR 2450](adr/2450-told-when-there-is-one-to-be-had.md)) makes the
+move due while the thing a relation names has one left on its counter, with no look-back and `at`
+optional: "Tell me when it's back". The cascade (`states.follows`) guards the parent's counter at commit, and a create judged
 against `create.closed` guards that the record it reads has not moved (migration 0670), so a class
 cancel and a booking racing it never leave a booking on a cancelled class. Widened
 ([ADR 0841](adr/0841-cascades-widened.md)): a follower may name a parent in an extension it

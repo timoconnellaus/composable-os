@@ -2869,7 +2869,9 @@ cancelled with it, places and uses given back. A person's act: an AI may ask, an
 
 **Timed move** (`states.after`)
 A move the host makes by itself once a moment has passed (a booking after its class, a no-show),
-found by the minute cron and made from where the record was read or not at all (ADR 0550).
+found by the minute cron and made from where the record was read or not at all (ADR 0550). With
+`ifFree` it waits for a thing to have one left instead: somebody who asked is **told** once it is
+back or a place is free (ADR 2450).
 
 **Guardian** and **Dependant** (the family link)
 A **guardian** (a parent) is a Person linked to a **dependant** (a child) they may act for: a

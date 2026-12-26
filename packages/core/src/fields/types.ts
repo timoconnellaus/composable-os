@@ -1033,11 +1033,13 @@ export interface StatesDefinition {
     | readonly {
         from: string | readonly string[];
         to: string;
-        at: string;
+        at?: string | undefined;
         minutesAfter?: number | undefined;
         ifAnyIn?: readonly string[] | undefined;
         /** Only while each of these fields has a value (ADR 0764). */
         ifSet?: readonly string[] | undefined;
+        /** Only while what this relation names has one to be had (ADR 2450). */
+        ifFree?: { of: string; in?: readonly string[] | undefined } | undefined;
       }[]
     | undefined;
 }
