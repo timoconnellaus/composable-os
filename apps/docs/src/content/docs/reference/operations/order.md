@@ -2134,7 +2134,7 @@ No fields.
 
 ## order.useCredit
 
-At the desk: pay an order still owed money with the credit of the person it is for (for a child's drop-in, the child's first). It pays all it can, up to what is owed; a drop-in that books a place is paid in full or not at all, so record the rest at the same time instead (order.recordPayment with credit). Never for a plan, an invoice or a gift card. A person only, with the permission to record payments. Returns what was used and the order.
+At the desk: pay an order with the credit of the person it is for (for a child's drop-in, the child's first). It pays all it can, up to what is owed; a drop-in that books a place is paid in full or not at all, so record the rest at the same time instead (order.recordPayment with credit). An order that comes to nothing (free with a plan) uses none and is finished by it: paid, and what it sold is given. Never for a plan, an invoice or a gift card. A person only, with the permission to record payments. Returns what was used and the order.
 
 |  |  |
 | --- | --- |

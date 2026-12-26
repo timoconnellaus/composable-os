@@ -827,7 +827,7 @@
     {
       "permission": "shop:lend",
       "pack": "shop",
-      "label": "Shop hire: lend gear and lockers, take them back, and see who has what and when it is due.",
+      "label": "Shop hire: lend gear and lockers, take them back, and see who has what and when it is due. To choose who borrows, it finds anybody by name and shows their email address.",
       "restricted": false,
       "operations": [
         "x.shop.findPeople",

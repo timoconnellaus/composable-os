@@ -274,6 +274,62 @@ describe("lockers", { timeout: 60_000 }, () => {
   });
 });
 
+describe("gear kept by the week", { timeout: 60_000 }, () => {
+  it("is charged no more once given up in the app, and stays on What's out until it is back", async () => {
+    const harness = await saveHire({
+      name: "Harness",
+      weekPrice: 9,
+      open: true,
+      units: [{ name: "Harness 1" }],
+    });
+    const zoe = await member("harness");
+    await onAPlan(zoe);
+    const taken = await tool<{ id: string }>(
+      "takeOne",
+      { hire: harness.id, each: "week" },
+      as(zoe),
+    );
+    const { due } = await tool<{ due: string | null }>("giveUp", { id: taken.id }, as(zoe));
+    expect(Date.parse(due as string)).toBeGreaterThan(Date.now() + 6 * DAY);
+    await runLendsDue(db, { clock: () => new Date(Date.now() + 30 * DAY) });
+    expect(await chargesOf(zoe.personId)).toHaveLength(1);
+    const { out } = await tool<{ out: Loan[] }>("whatsOut", { personId: zoe.personId });
+    expect(out).toMatchObject([{ id: taken.id, state: "out", due }]);
+  });
+});
+
+describe("a sale that is free with a plan", { timeout: 60_000 }, () => {
+  it("is finished at the desk with no payment, and comes off the count", async () => {
+    const item = await create("shop.item", { name: "Chalk", whereSold: "both" });
+    await run("record.publish", { object: "shop.item", id: item }, staff());
+    const variant = await create(VARIANT, { item, name: "Chalk", price: 6, memberPrice: 0 });
+    await run("stock.count", { object: VARIANT, id: variant, counted: true, onHand: 4 }, staff());
+    const kim = await member("chalk");
+    await onAPlan(kim);
+    const { takeNow } = await tool<{ takeNow: string }>("shelf", { sale: true });
+    const order = await run<{ id: string; total: number }>(
+      "order.start",
+      {
+        lines: [{ object: VARIANT, id: variant, quantity: 1 }],
+        personId: kim.personId,
+        delivery: { object: "shop.delivery", id: takeNow },
+      },
+      staff(),
+    );
+    expect(order.total).toBe(0);
+    const done = await run<{ used: number; order: { state: string } }>(
+      "order.useCredit",
+      { id: order.id },
+      staff(),
+    );
+    expect(done).toMatchObject({ used: 0, order: { state: "paid" } });
+    expect(await run("stock.get", { object: VARIANT, id: variant }, staff())).toMatchObject({
+      onHand: 3,
+      held: 0,
+    });
+  });
+});
+
 describe("with a class", { timeout: 60_000 }, () => {
   it("keeps one for whoever borrows, shows it to hand out, and frees it on a cancel", async () => {
     const shoes = await saveHire({ name: "Climbing shoes", counts: [{ count: 1 }] });

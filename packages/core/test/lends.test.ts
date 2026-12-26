@@ -88,6 +88,7 @@ const fixture = manifest(ext, {
         name: { type: "text", label: "Name", required: true },
         state: select("State", ["active", "retired"]),
         ...hireFields(),
+        kind: select("Kind", ["gear", "locker"]),
         notBack: { type: "currency", label: "Not brought back" },
         ...memberPriceField(),
         ...memberPlansField(o("plan")),
@@ -108,6 +109,7 @@ const fixture = manifest(ext, {
         hire: { type: "relation", label: "Of", to: o("hire"), required: true },
         shared: { type: "boolean", label: "Several alike" },
         most: { type: "number", label: "How many" },
+        location: { type: "relation", label: "Location", to: "location" },
         state: select("State", ["active", "away"]),
       },
       states: {
@@ -164,7 +166,8 @@ const fixture = manifest(ext, {
         pooled: "pooled",
         charged: "charged",
         terms: { ...HIRE_TERMS, notBack: "notBack" },
-        unit: { of: "hire", live: ["active"] },
+        unit: { of: "hire", live: ["active"], location: "location" },
+        giveUp: { stopped: "stopped", atOnce: { field: "kind", in: ["locker"] } },
         states: {
           booked: "booked",
           out: "out",
@@ -179,8 +182,9 @@ const fixture = manifest(ext, {
       ],
       customer: {
         field: "person",
-        read: ["name", "hire", "unit", "out", "due", "each", "price", "paidTo", "state"],
-        write: ["hire", "unit", "each", "state"],
+        read: ["name", "hire", "unit", "out", "due", "each", "price", "paidTo", "state", "stopped"],
+        write: ["hire", "unit", "each", "state", "stopped"],
+        createOnly: ["hire", "unit", "each"],
       },
     },
     product: {
@@ -342,6 +346,9 @@ const loansOf = async (personId: string) =>
     })
   ).items as { id: string; values: Record<string, unknown> }[];
 
+const unitOf = (loan: Record<string, unknown> | undefined) =>
+  (loan?.unit as { id?: string } | undefined)?.id ?? loan?.unit;
+
 beforeAll(async () => {
   admin = await createUser("admin");
   await rawSql.run(
@@ -497,7 +504,9 @@ describe("what it costs", () => {
   });
 
   it("charges a locker each month until the day it is given up", async () => {
-    const hire = await create("hire", { name: "Locker", monthPrice: 20, open: true });
+    const hire = await create("hire", {
+      ...{ name: "Locker", kind: "locker", monthPrice: 20, open: true },
+    });
     await numbered(hire, ["Locker 1"]);
     const priya = await someone("Priya");
     await onAPlan(priya.personId);
@@ -529,6 +538,125 @@ describe("what it costs", () => {
     await create("loan", { hire, person: tom.personId, each: "month" });
   });
 
+  it("keeps gear out until the desk has it, charged no more once it is given up", async () => {
+    const hire = await create("hire", {
+      name: "Harness",
+      kind: "gear",
+      price: 0,
+      weekPrice: 5,
+      open: true,
+    });
+    const [unit] = await numbered(hire, ["Harness 1"]);
+    const [priya, tom] = [await someone("Priya"), await someone("Tom")];
+    await onAPlan(priya.personId);
+    const { id } = await priya.call("my.create", {
+      object: o("loan"),
+      values: { hire, each: "week" },
+    });
+    const change = (values: Record<string, unknown>) =>
+      priya.call("my.update", { object: o("loan"), id, values });
+    // It is in their bag: saying it is back is the desk's.
+    expect(await refusal(change({ state: "back" }))).toMatchObject({
+      details: { rule: "ask_desk" },
+    });
+    const due = "2027-03-12T00:00:00.000Z";
+    await change({ stopped: true });
+    expect(await read("loan", id)).toMatchObject({ state: "out", due, paidTo: null });
+    expect(await refusal(change({ stopped: false }))).toMatchObject({
+      details: { rule: "not_kept" },
+    });
+    await runLendsDue(db, { clock: at("2027-04-30T00:00:00.000Z") });
+    expect(await charges(priya.personId)).toHaveLength(1);
+    // Nobody else is lent it, before it is due or after, until it is back.
+    const lend = (now: string) => create("loan", { hire, unit, person: tom.personId }, now);
+    for (const now of [NOW, "2027-03-12T03:00:00.000Z"]) {
+      expect(await refusal(lend(now))).toMatchObject({ details: { rule: "none_free" } });
+    }
+    await update("loan", id, { state: "back" });
+    await lend(NOW);
+  });
+
+  it("is not charged for the next week by a renewal that crosses with giving it up", async () => {
+    const hire = await create("hire", { name: "Harness", kind: "gear", weekPrice: 5, open: true });
+    await numbered(hire, ["Harness 1"]);
+    const priya = await someone("Priya");
+    await onAPlan(priya.personId);
+    const { id } = await priya.call("my.create", {
+      object: o("loan"),
+      values: { hire, each: "week" },
+    });
+    const now = "2027-03-12T00:00:00.000Z";
+    const input = { object: o("loan"), id, values: { stopped: true } };
+    const [gave] = await Promise.allSettled([
+      priya.call("my.update", input, now),
+      runLendsDue(db, { clock: at(now) }),
+    ]);
+    if (gave.status === "rejected") await priya.call("my.update", input, now);
+    const { due, paidTo } = await read("loan", id);
+    expect(paidTo).toBeNull();
+    // What they paid for is what they have: a week, or two when the renewal was first.
+    const paid = (await charges(priya.personId)).length;
+    expect(due).toBe(paid === 1 ? now : "2027-03-19T00:00:00.000Z");
+  });
+
+  it("does not let somebody on hold take one, while the desk still can lend it", async () => {
+    const hire = await create("hire", {
+      name: "Locker",
+      kind: "locker",
+      monthPrice: 0,
+      open: true,
+    });
+    await numbered(hire, ["Locker 1"]);
+    const priya = await someone("Priya");
+    await rawSql.run(
+      "INSERT INTO core_person_stop (id, person_id, kind, covers, words, note, starts_at, set_at) VALUES (?, ?, 'staff', 'both', 'See us first', 'Private', ?, ?)",
+      unique("pst"),
+      priya.personId,
+      NOW,
+      NOW,
+    );
+    const values = { hire, each: "month" };
+    const refused = await refusal(priya.call("my.create", { object: o("loan"), values }));
+    expect(refused).toMatchObject({ details: { rule: "person_on_hold" } });
+    expect(JSON.stringify(refused)).not.toContain("Private");
+    await create("loan", { ...values, person: priya.personId });
+  });
+
+  it("keeps what it is, which one and how it is paid from being changed later", async () => {
+    const hire = await create("hire", {
+      name: "Locker",
+      kind: "locker",
+      monthPrice: 0,
+      open: true,
+    });
+    const [, two] = await numbered(hire, ["Locker 1", "Locker 2"]);
+    const priya = await someone("Priya");
+    const { id } = await priya.call("my.create", {
+      object: o("loan"),
+      values: { hire, each: "month" },
+    });
+    for (const values of [{ unit: two }, { each: "week" }, { hire }]) {
+      expect(
+        await refusal(priya.call("my.update", { object: o("loan"), id, values })),
+      ).toMatchObject({ code: "invalid_input" });
+    }
+  });
+
+  it("waits for a person when an AI lends something, because it is charged for", async () => {
+    const hire = await create("hire", { name: "Wraps", price: 3 });
+    await pile(hire, 9);
+    const tom = await someone("Tom");
+    const asked = await refusal(
+      invoke(
+        "record.create" as never,
+        { object: o("loan"), values: { hire, person: tom.personId } } as never,
+        context(admin, { clock: at(NOW), actor: "assistant" }),
+      ),
+    );
+    expect(asked.code).toBe("pending_approval");
+    expect(await charges(tom.personId)).toEqual([]);
+  });
+
   it("is due back, never charged, when the plan it was paid with has ended", async () => {
     const hire = await create("hire", { name: "Locker", weekPrice: 5, open: true });
     await numbered(hire, ["Locker 1"]);
@@ -548,6 +676,61 @@ describe("what it costs", () => {
     expect(await charges(priya.personId)).toHaveLength(1);
     await runTimedMovesDue(db, { clock: at("2027-03-12T01:30:00.000Z") });
     expect((await read("loan", id)).state).toBe("late");
+  });
+});
+
+describe("at several locations", () => {
+  it("says where each is, their own first, and never picks one somewhere else for them", async () => {
+    const place = async (name: string, shown = true) =>
+      (await staff("location.create", { name: unique(name), public: shown })).id;
+    const [annexe, hidden] = [await place("Annexe"), await place("Store", false)];
+    const main = "loc_00000000000000000000000001";
+    const hire = await create("hire", {
+      name: "Locker",
+      kind: "locker",
+      monthPrice: 0,
+      open: true,
+    });
+    const at12 = (location: string) => create("unit", { hire, name: "Locker 12", location });
+    const [here, there] = [await at12(main), await at12(annexe)];
+    const away = await at12(hidden);
+    const [priya, tom] = [await someone("Priya"), await someone("Tom")];
+    await rawSql.run(
+      "INSERT INTO core_person_location (person_id, location_id, set_at) VALUES (?, ?, ?)",
+      priya.personId,
+      annexe,
+      NOW,
+    );
+    const free = async (who: typeof priya) =>
+      (
+        (await who.call("lend.options", { object: o("loan") })).items as {
+          id: string;
+          left: number;
+          units: { id: string; place: string }[];
+        }[]
+      ).find((i) => i.id === hire);
+    expect(await free(priya)).toMatchObject({
+      left: 2,
+      units: [
+        { id: there, place: expect.stringContaining("Annexe") },
+        { id: here, place: expect.any(String) },
+      ],
+    });
+    expect((await free(tom))?.units.map((u) => u.id)).toEqual([here, there]);
+    const take = (who: typeof priya, unit?: string) =>
+      who.call("my.create", {
+        object: o("loan"),
+        values: { hire, each: "month", ...(unit ? { unit } : {}) },
+      });
+    expect(unitOf((await take(priya)).values)).toBe(there);
+    // One at a location the public is not told of is not theirs to take.
+    expect(await refusal(take(tom, away))).toMatchObject({ details: { rule: "none_free" } });
+    expect(unitOf((await take(tom)).values)).toBe(here);
+    const mei = await someone("Mei");
+    expect(await refusal(take(mei))).toMatchObject({ details: { rule: "none_free" } });
+    // At the desk, only what is at the location asked for.
+    const desk = await staff("lend.options", { object: o("loan"), of: hire, location: annexe });
+    expect(desk.items).toMatchObject([{ left: 0, units: [] }]);
   });
 });
 
@@ -644,6 +827,84 @@ describe("with a booking", () => {
     await create("loan", { hire, person: tom.personId, out: STARTS, due: ENDS });
     await update("klass", klass, { startsAt: STARTS, endsAt: ENDS });
     expect((await loansOf(priya.personId))[0]?.values.state).toBe("cancelled");
+  });
+
+  /** A class with this many people, each borrowing one of a numbered hire or a pile. */
+  const borrowed = async (names: string[] | number, people: number) => {
+    const hire = await create("hire", { name: "Harness" });
+    const units = Array.isArray(names) ? await numbered(hire, names) : [await pile(hire, names)];
+    const thing = await create("thing", {
+      name: unique("Harness"),
+      borrow: true,
+      borrowPrice: 0,
+      lend: hire,
+    });
+    const values = { name: "Climb", startsAt: STARTS, endsAt: ENDS, needs: [thing] };
+    const klass = await create("klass", values);
+    const loans: string[] = [];
+    for (let i = 0; i < people; i += 1) {
+      const { personId, call } = await someone("Priya");
+      const answers = { klass, gear: said([thing, "borrow"]) };
+      await call("my.create", { object: o("booking"), values: answers });
+      loans.push(String((await loansOf(personId))[0]?.id));
+    }
+    const kept = () => Promise.all(loans.map((id) => read("loan", id)));
+    return { hire, units, thing, klass, kept };
+  };
+
+  it("moves two numbered ones with their class, each keeping its own", async () => {
+    const { klass, units, kept } = await borrowed(["Harness 1", "Harness 2"], 2);
+    // An overlapping time too: neither is in the other's way.
+    for (const [startsAt, endsAt] of [
+      [LATER, LATER_ENDS],
+      ["2027-03-11T08:30:00.000Z", "2027-03-11T09:30:00.000Z"],
+    ]) {
+      await update("klass", klass, { startsAt, endsAt });
+      const loans = await kept();
+      expect(loans).toMatchObject([
+        { state: "booked", out: startsAt, name: "Harness 1" },
+        { state: "booked", out: startsAt, name: "Harness 2" },
+      ]);
+      expect(loans.map(unitOf)).toEqual(units);
+    }
+  });
+
+  it("gives another one to whoever's own is out then, and never one twice", async () => {
+    const { hire, units, klass, kept } = await borrowed(["Harness 1", "Harness 2"], 2);
+    await numbered(hire, ["Harness 3"]);
+    const tom = await someone("Tom");
+    await create("loan", {
+      ...{ hire, person: tom.personId, unit: units[0] },
+      ...{ out: LATER, due: LATER_ENDS },
+    });
+    await update("klass", klass, { startsAt: LATER, endsAt: LATER_ENDS });
+    expect(await kept()).toMatchObject([
+      { state: "booked", name: "Harness 3" },
+      { state: "booked", name: "Harness 2" },
+    ]);
+  });
+
+  it("moves as many of a pile as are free then, and lets the others go", async () => {
+    const { hire, klass, kept } = await borrowed(3, 3);
+    for (const name of ["Tom", "Mei"]) {
+      const { personId } = await someone(name);
+      await create("loan", { hire, person: personId, out: LATER, due: LATER_ENDS });
+    }
+    await update("klass", klass, { startsAt: LATER, endsAt: LATER_ENDS });
+    expect((await kept()).map((l) => l.state)).toEqual(["booked", "cancelled", "cancelled"]);
+  });
+
+  it("keeps two different numbered ones for two things on one booking", async () => {
+    const { hire, thing, klass } = await borrowed(["Harness 1", "Harness 2"], 0);
+    const second = await create("thing", { name: unique("Spare"), borrow: true, lend: hire });
+    await update("klass", klass, { needs: [thing, second] });
+    const { personId, call } = await someone("Priya");
+    const gear = said([thing, "borrow"], [second, "borrow"]);
+    await call("my.create", { object: o("booking"), values: { klass, gear } });
+    const names = async () => (await loansOf(personId)).map((l) => l.values.name).sort();
+    expect(await names()).toEqual(["Harness 1", "Harness 2"]);
+    await update("klass", klass, { startsAt: LATER, endsAt: LATER_ENDS });
+    expect(await names()).toEqual(["Harness 1", "Harness 2"]);
   });
 
   it("takes what is bought off the shelf, and puts it back when it is cancelled", async () => {

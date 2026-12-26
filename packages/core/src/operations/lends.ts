@@ -17,7 +17,15 @@ import { getObject } from "../fields/index.ts";
 import type { GateFloor } from "../gate.ts";
 import { invoke } from "../invoke.ts";
 import { columnOn, dueBack, freeUnits, type Lender } from "../lends/free.ts";
-import { lenderOf, lenders, loadHire, priceFor, renewed } from "../lends/index.ts";
+import {
+  lenderOf,
+  lenders,
+  loadHire,
+  openPlaces,
+  placesFor,
+  priceFor,
+  renewed,
+} from "../lends/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { MembersNow } from "../orders/member-price.ts";
 import { loadOrderCurrency, noOrderCurrency, toMinorUnits } from "../orders/settings.ts";
@@ -51,10 +59,14 @@ const optionSchema = z.object({
         name: z.string(),
         left: z.number(),
         location: z.string().nullable(),
+        place: z
+          .string()
+          .nullable()
+          .describe("The name of its location; null with one location, or kept at none"),
         pooled: z.boolean().describe("One of several alike, not a numbered one"),
       }),
     )
-    .describe("The free ones, to pick from"),
+    .describe("The free ones, to pick from: a customer's home location first"),
 });
 
 async function hiresOf(ctx: HandlerContext, { hire, lends }: Lender, open: boolean) {
@@ -103,6 +115,11 @@ export const lendOptions = defineOperation({
     const { timezone } = await businessName(ctx.db);
     const from = customer || !input.from ? ctx.now : new Date(input.from).toISOString();
     const members = new MembersNow(ctx.db, ctx.now);
+    // Somebody is offered none at a location the public isn't told of, and their own first.
+    const theirs = customer ? await placesFor(ctx) : null;
+    const names = theirs?.names ?? (await openPlaces(ctx.db, false));
+    const several = names.size > 1;
+    const far = (location: string | null) => Number(location !== null && location !== theirs?.home);
     const items: z.infer<typeof optionSchema>[] = [];
     for (const id of ids) {
       const hire = await loadHire(ctx, lender, id);
@@ -119,19 +136,28 @@ export const lendOptions = defineOperation({
         !customer && input.to
           ? new Date(input.to).toISOString()
           : dueBack(lender, hire.values, from, timezone);
-      const units = await freeUnits(ctx, lender, {
+      const free = await freeUnits(ctx, lender, {
         hire: id,
         from,
         to: due,
         location: input.location ?? null,
       });
+      const units = theirs
+        ? free
+            .filter((u) => !u.location || names.has(u.location))
+            .sort((a, b) => far(a.location) - far(b.location))
+        : free;
       items.push({
         id,
         name: hire.title,
         ways,
         left: units.reduce((n, u) => n + u.left, 0),
         dueBack: due,
-        units: units.map(({ title, ...u }) => ({ ...u, name: title })),
+        units: units.map(({ title, ...u }) => ({
+          ...u,
+          name: title,
+          place: (several && names.get(u.location ?? "")) || null,
+        })),
       });
     }
     return { items, currency: await loadOrderCurrency(ctx.db) };

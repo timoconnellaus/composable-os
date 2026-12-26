@@ -83,6 +83,25 @@ export function mineWords(
   return dueWords(hire, timezone, now);
 }
 
+/** Whether they keep one by the week or month, and have not given it up already. */
+export const canGiveUp = (hire: MyHire): boolean =>
+  hire.each !== "once" && hire.state !== "booked" && hire.due === null;
+
+/** What giving one up means, before they do: a locker is left empty, gear is brought back. */
+export function giveUpWords(hire: MyHire, timezone: string | null): string {
+  if (hire.kind === "locker") return t("shop.giveUpSays");
+  return t("shop.giveUpGear", { day: formatDay(hire.paidTo, { zone: timezone, year: false }) });
+}
+
+/** The same once it is done; `due`: when gear is to be back. */
+export const gaveUpWords = (hire: MyHire, due: string | null, timezone: string | null): string =>
+  due
+    ? t("shop.gaveUpGear", {
+        what: hire.name,
+        day: formatDay(due, { zone: timezone, year: false }),
+      })
+    : t("shop.gaveUp", { what: hire.name });
+
 /** What to say of a price: "$20.00", and "$15.00 with your plan" under it when they have one. */
 export function priceForMe(
   major: number | null,

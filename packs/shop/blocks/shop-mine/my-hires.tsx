@@ -1,6 +1,9 @@
 // Lockers and hire in My account on the website (stage 185): what somebody has, when it is due or
 // next paid, and giving a locker up. It shows for whoever has something.
 import {
+  canGiveUp,
+  gaveUpWords,
+  giveUpWords,
   type MyHire,
   type MyHires as MyHiresAnswer,
   mineWords,
@@ -31,15 +34,15 @@ function Mine({
           <span className="block font-medium">{hire.name}</span>
           <span className="block text-muted-foreground text-sm">{mineWords(hire, data)}</span>
         </span>
-        {hire.each !== "once" && hire.state !== "booked" && !asking ? (
+        {canGiveUp(hire) && !asking ? (
           <Button variant="outline" size="touch" onClick={() => setAsking(true)}>
             {t("shop.giveUp")}
           </Button>
         ) : null}
       </div>
-      {asking ? (
+      {asking && canGiveUp(hire) ? (
         <div className="grid gap-3">
-          <p className="text-sm">{t("shop.giveUpSays")}</p>
+          <p className="text-sm">{giveUpWords(hire, data.timezone)}</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="destructive" size="touch" disabled={busy} onClick={onGiveUp}>
               {t("shop.giveUp")}
@@ -61,12 +64,13 @@ export function MyHires({ shop }: { shop: Pick<ShopHooks, "useMyHires" | "useGiv
   const [problem, setProblem] = useState<string | null>(null);
   if (isPending) return <p aria-busy="true">{t("shop.loading")}</p>;
   if (error || !data) return <FieldError>{t("shop.notLoaded")}</FieldError>;
+  const { timezone } = data;
   async function giveUp(hire: MyHire) {
     setProblem(null);
     setSaid(null);
     try {
-      await give.mutateAsync({ id: hire.id });
-      setSaid(t("shop.gaveUp", { what: hire.name }));
+      const { due } = await give.mutateAsync({ id: hire.id });
+      setSaid(gaveUpWords(hire, due, timezone));
     } catch (refused) {
       setProblem(staffRefusal(refused));
     }

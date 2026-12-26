@@ -5,8 +5,8 @@
 //   booked or its answer changed   what is wanted now is kept, what is not is let go
 //   cancelled, moved, called off   what was kept is free again (`bringOf.leave`), and what was bought
 //                                  is back on the shelf
-//   the class itself moves         what was kept moves with it; one not free at the new time is let go
-//                                  and the staff are told
+//   the class itself moves         what was kept moves with it, each its own where that is free then;
+//                                  what doesn't fit at the new time is let go and the staff are told
 //
 // What went out already stays out until it is given back. Whether money goes back is the booking's.
 
@@ -26,7 +26,17 @@ import { toldOf, watchLow } from "../stock/low.ts";
 import { stockHeldAt } from "../stock/places.ts";
 import { hostView } from "../visibility/host-view.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
-import { columnOn, dueBack, freeUnits, type Lender, lenderFor, type Values } from "./free.ts";
+import {
+  columnOn,
+  dueBack,
+  type FreeUnit,
+  freeUnits,
+  type Lender,
+  lenderFor,
+  noteGiven,
+  noteLeft,
+  type Values,
+} from "./free.ts";
 import { loadHire } from "./index.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema; names come from the registry.
@@ -69,6 +79,7 @@ export function gearSource(gear: ObjectDefinition, values: Values): GearSource {
 interface Kept {
   id: string;
   hire: string;
+  unit: string;
   state: string;
   starts: unknown;
   ends: unknown;
@@ -83,6 +94,7 @@ async function keptWith(ctx: HandlerContext, lender: Lender, sources: string[]):
     .select([
       "id",
       `${col(lends.of)} as hire`,
+      `${col(occupies.thing)} as unit`,
       `${col(object.states?.field)} as state`,
       `${col(occupies.starts)} as starts`,
       `${col(occupies.ends)} as ends`,
@@ -146,6 +158,7 @@ export async function lendable(
 async function release(ctx: HandlerContext, lender: Lender, loan: Kept): Promise<void> {
   const { object, lends } = lender;
   const { updateRecord } = await import("../operations/record.ts");
+  noteLeft(ctx, loan.id);
   await updateRecord(
     ctx,
     object,
@@ -233,29 +246,26 @@ export async function keepForBooking(
     }
     const kept = before ? await keptWith(ctx, lender, [source]) : [];
     const wanted = borrows.filter((b) => b.lender.object.name === loans.name);
+    const staying: Kept[] = [];
     for (const loan of kept) {
       const i = wanted.findIndex((w) => w.hire === loan.hire);
       if (i >= 0) {
         wanted.splice(i, 1);
-        if (time && loan.state === lends.states.booked) {
-          if (!(await moveLoan(ctx, lender, loan, time))) {
-            await tellLost(ctx, lender, object, id, after, 1);
-          }
-        }
+        if (loan.state === lends.states.booked) staying.push(loan);
       } else if (loan.state === lends.states.booked) await release(ctx, lender, loan);
     }
+    const lost = time ? await moveLoans(ctx, lender, staying, time) : 0;
+    if (lost) await tellLost(ctx, lender, object, id, after, lost);
     for (const want of wanted) {
       if (!time) break;
       const hire = await loadHire(ctx, lender, want.hire);
       if (!hire) continue;
       const ends = dueBack(lender, hire.values, time.starts, time.zone, time.until);
-      const not = await ownLoans(ctx, lender, object, [oldId]);
       const [unit] = await freeUnits(ctx, lender, {
         hire: want.hire,
         from: time.starts,
         to: ends,
         location: time.location,
-        not,
       });
       // Offered a moment ago (bring/gear.ts): none now means somebody took the last meanwhile.
       if (!unit) {
@@ -264,6 +274,7 @@ export async function keepForBooking(
           { rule: "gear", changed: true },
         );
       }
+      noteGiven(ctx, unit.id, time.starts, ends);
       await createRecord(
         ctx,
         loans,
@@ -365,40 +376,83 @@ async function tellLost(
   });
 }
 
-/** Moves a loan kept aside to its booking's new time; false when it is not free then. */
-async function moveLoan(ctx: HandlerContext, lender: Lender, loan: Kept, time: Time) {
-  const { object, occupies, hire: hires } = lender;
-  const hire = await loadRecord(orgReader(ctx.db), hires, loan.hire);
-  if (!hire) return true;
-  const ends = dueBack(lender, hire.values, time.starts, time.zone, time.until);
-  const same = (a: unknown, b: string) => typeof a === "string" && Date.parse(a) === Date.parse(b);
-  if (same(loan.starts, time.starts) && same(loan.ends, ends)) return true;
-  const [unit] = await freeUnits(ctx, lender, {
-    hire: loan.hire,
-    from: time.starts,
-    to: ends,
-    location: time.location,
-    not: new Set([loan.id]),
-  });
-  if (!unit) {
-    await release(ctx, lender, loan);
-    return false;
-  }
+/**
+ * Moves loans kept aside to their bookings' new time, all in this one batch, and says how many are
+ * not free then and were let go. Each keeps its own one where that is free; only then do the others
+ * take what is left, so nobody is given one that somebody else is keeping.
+ */
+async function moveLoans(
+  ctx: HandlerContext,
+  lender: Lender,
+  loans: readonly Kept[],
+  time: Time,
+): Promise<number> {
+  const { object, lends, occupies, hire: hires } = lender;
   const { updateRecord } = await import("../operations/record.ts");
-  await updateRecord(
-    ctx,
-    object,
-    loan.id,
-    {
-      [occupies.thing]: unit.id,
-      [occupies.starts]: time.starts,
-      [occupies.ends]: ends,
-      ...(object.titleField ? { [object.titleField]: unit.title } : {}),
-      [lender.lends.pooled]: unit.pooled ? true : null,
-    },
-    { by: "host" },
-  );
-  return true;
+  const same = (a: unknown, b: string) => typeof a === "string" && Date.parse(a) === Date.parse(b);
+  let lost = 0;
+  for (const hireId of new Set(loans.map((l) => l.hire))) {
+    const hire = await loadRecord(orgReader(ctx.db), hires, hireId);
+    if (!hire) continue;
+    const ends = dueBack(lender, hire.values, time.starts, time.zone, time.until);
+    const moving = loans.filter(
+      (l) => l.hire === hireId && !(same(l.starts, time.starts) && same(l.ends, ends)),
+    );
+    if (!moving.length) continue;
+    for (const loan of moving) noteLeft(ctx, loan.id);
+    const free = await freeUnits(ctx, lender, {
+      hire: hireId,
+      from: time.starts,
+      to: ends,
+      location: time.location,
+    });
+    const taking = new Map<string, FreeUnit>();
+    const take = (loan: Kept, unit: FreeUnit | undefined) => {
+      if (!unit) return;
+      unit.left -= 1;
+      taking.set(loan.id, unit);
+    };
+    for (const loan of moving) {
+      take(
+        loan,
+        free.find((u) => u.id === loan.unit && u.left > 0),
+      );
+    }
+    for (const loan of moving) {
+      if (!taking.has(loan.id)) {
+        take(
+          loan,
+          free.find((u) => u.left > 0),
+        );
+      }
+    }
+    // Let go first, then those that keep their own: nothing is claimed before it is free.
+    for (const loan of moving) {
+      if (taking.has(loan.id)) continue;
+      await release(ctx, lender, loan);
+      lost += 1;
+    }
+    const keeps = (loan: Kept) => Number(taking.get(loan.id)?.id !== loan.unit);
+    for (const loan of [...moving].sort((a, b) => keeps(a) - keeps(b))) {
+      const unit = taking.get(loan.id);
+      if (!unit) continue;
+      noteGiven(ctx, unit.id, time.starts, ends);
+      await updateRecord(
+        ctx,
+        object,
+        loan.id,
+        {
+          [occupies.thing]: unit.id,
+          [occupies.starts]: time.starts,
+          [occupies.ends]: ends,
+          ...(object.titleField ? { [object.titleField]: unit.title } : {}),
+          [lends.pooled]: unit.pooled ? true : null,
+        },
+        { by: "host" },
+      );
+    }
+  }
+  return lost;
 }
 
 /**
@@ -421,15 +475,16 @@ export async function moveKept(
     if (link?.options?.to !== object.name) continue;
     if (![field, until].some((f) => f && (before[f] ?? null) !== (after[f] ?? null))) continue;
     const things = gearOf(bookings);
-    const lenders = things.flatMap(
-      (gear) => lenderFor(relationOn(gear, gear.gear?.lend)?.options?.to) ?? [],
-    );
-    const lender = lenders[0];
+    const from = new Map<string, Lender>();
+    for (const gear of things) {
+      const lender = lenderFor(relationOn(gear, gear.gear?.lend)?.options?.to);
+      if (lender) from.set(lender.object.name, lender);
+    }
     const [linkColumn, stateColumn] = [
       columnOn(bookings, relation),
       columnOn(bookings, bookings.states?.field),
     ];
-    if (!lender || !linkColumn || !stateColumn) continue;
+    if (!from.size || !linkColumn || !stateColumn) continue;
     const ctx = hostView(outer);
     const starts = text(after[field]);
     if (!starts) continue;
@@ -438,11 +493,6 @@ export async function moveKept(
       WHERE b.${sql.id(linkColumn)} = ${id} AND b.${sql.id(stateColumn)} IN (${sql.join([...spec.enter])})
       ORDER BY b.created_at, b.id`.execute(ctx.db);
     if (!rows.length) continue;
-    const loans = await keptWith(
-      ctx,
-      lender,
-      rows.map((r) => sourceOf(bookings, r.id)),
-    );
     const first = rows[0] as { id: string };
     const booking = await loadRecord(orgReader(ctx.db), bookings, first.id);
     const time = booking ? await timeOf(ctx, bookings, booking.values) : null;
@@ -452,11 +502,13 @@ export async function moveKept(
       starts: new Date(starts).toISOString(),
       until: until ? text(after[until]) : null,
     };
-    let lost = 0;
-    for (const loan of loans) {
-      if (loan.state !== lender.lends.states.booked) continue;
-      if (!(await moveLoan(ctx, lender, loan, at))) lost += 1;
+    const sources = rows.map((r) => sourceOf(bookings, r.id));
+    for (const lender of from.values()) {
+      const kept = (await keptWith(ctx, lender, sources)).filter(
+        (loan) => loan.state === lender.lends.states.booked,
+      );
+      const lost = await moveLoans(ctx, lender, kept, at);
+      if (lost) await tellLost(ctx, lender, object, id, after, lost);
     }
-    if (lost) await tellLost(ctx, lender, object, id, after, lost);
   }
 }

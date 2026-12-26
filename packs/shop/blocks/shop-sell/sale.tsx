@@ -89,7 +89,8 @@ export function SalePanel({
       }
       orderId = order.id;
       let owing = order.balance;
-      if (fromCredit && owing) {
+      // Free with their plan: nothing is taken, and this is what finishes it.
+      if (!order.total || (fromCredit && owing)) {
         owing = (await useCredit.mutateAsync({ id: order.id })).order.balance;
       }
       // What is taken is what the button said, and nothing when their credit went elsewhere meanwhile.

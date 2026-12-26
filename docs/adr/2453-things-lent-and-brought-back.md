@@ -25,9 +25,20 @@ it. Money for it should go where the rest of what somebody pays goes, never thro
 5. **Late is told, never charged.** An hour after it was due the state moves to late, and the person is
    told once. Charging for one that isn't coming back is `lend.charge`: a person's press, the amount set
    on the hire, once, and only while it is out. It needs the permission to change what people pay.
-6. **Given back is one press**, with Undo. It is free again at once. When somebody gives up a locker in
-   the app, the staff who hold the pack's lending permission are told to clear it.
-7. **One late is taken as not coming back** for anything that starts within the day, so the same belt is
+6. **Given back is one press**, with Undo. It is free again at once.
+7. **Somebody gives up what they keep in the app, and what that means depends on the thing.** A locker is
+   emptied where it stands, so it is free at once, and the staff who hold the pack's lending permission
+   are told to clear it. Anything else is still in their bag: it is charged no more from that moment, is
+   due back when what they paid for ends, and stays on "What's out" until the desk has it. The pack says
+   which things are free at once (`lends.giveUp`).
+8. **It is lent where it is.** The app says which location each one is at, the person's own first, and
+   leaves out a location the public isn't told of. When nobody names one, the host picks at their own
+   location and never at another. The desk is given only what is at the location it chose.
+9. **Somebody on hold can't take one themselves** (ADR [2060](2060-one-place-that-says-whether-a-person-may-book.md)),
+   and reads the same words as when they try to book. The desk still can: staff see the person and decide.
+10. **An AI that lends waits for a person.** Lending puts a price on somebody's next payment, as adding a
+   charge does, so a person says yes first.
+11. **One late is taken as not coming back** for anything that starts within the day, so the same belt is
    not promised to the next class.
 
 ## Consequences

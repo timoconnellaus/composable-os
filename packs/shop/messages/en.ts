@@ -227,8 +227,11 @@ export const WORDS: Record<string, string> = {
   "shop.giveUpTitle": "Give up {what}?",
   "shop.giveUpSays":
     "Take your things out first. Nothing more is charged. What you paid stays paid.",
+  "shop.giveUpGear":
+    "Nothing more is charged. What you paid stays paid. Bring it back to the front desk by {day}.",
   "shop.keepIt": "Keep it",
   "shop.gaveUp": "You gave up {what}. Nothing more is charged.",
+  "shop.gaveUpGear": "Nothing more is charged for {what}. Bring it back by {day}.",
 };
 
 /** A word key's words, in the product's own terms, with what t() is given filled in. */

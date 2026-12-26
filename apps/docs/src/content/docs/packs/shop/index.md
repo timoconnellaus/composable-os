@@ -126,7 +126,9 @@ about too. Where they sit is the client's preset's (the gym's Shop), each place 
 6. **Count.** On a phone, staff press plus and minus and save. Each save is the change made, so two people
    counting at once both keep theirs. What sold out says who is waiting; they are told once it is back.
 7. **Lend.** Gear and hire lists what is out and what a class needs. "It's back" is one press, with Undo.
-   Members take a free locker in the app and give it up there or on the website.
+   Members take a free locker in the app, where each says which location it is at, and give it up there or
+   on the website. Gear they keep by the week is charged no more once they give it up, and is due back when
+   what they paid for ends.
 8. **Sell at the desk.** Sell has the same things as a basket: who is buying, their credit, then card, cash or
    transfer.
 9. **Buy in the app.** The shop is under Account: a version, the basket, paying by card, and collecting at the

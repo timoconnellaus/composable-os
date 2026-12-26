@@ -7,6 +7,7 @@ import {
   type LoanRow,
   type ShopHooks,
   staffRefusal,
+  unitWords,
 } from "@composable-os/pack-shop/client";
 import { t } from "@composable-os/pack-shop/messages";
 import { type FormEvent, useId, useState } from "react";
@@ -59,7 +60,7 @@ function OtherUnit({
         <SelectContent>
           {units.map((u) => (
             <SelectItem key={u.id} value={u.id}>
-              {u.size ? `${u.name}, ${u.size}` : u.name}
+              {unitWords(u)}
             </SelectItem>
           ))}
         </SelectContent>

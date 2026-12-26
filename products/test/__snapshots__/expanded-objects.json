@@ -26953,6 +26953,11 @@
   },
   "shop.loan": {
     "customer": {
+      "createOnly": [
+        "hire",
+        "unit",
+        "each"
+      ],
       "field": "person",
       "read": [
         "name",
@@ -26964,13 +26969,15 @@
         "price",
         "paidTo",
         "state",
-        "backAt"
+        "backAt",
+        "stopped"
       ],
       "write": [
         "hire",
         "unit",
         "each",
-        "state"
+        "state",
+        "stopped"
       ]
     },
     "description": "One thing somebody has, or will have: since when, when it is due back and what it cost.",
@@ -27062,6 +27069,11 @@
         "readOnly": true,
         "type": "boolean"
       },
+      "stopped": {
+        "description": "A kept one that is charged no more. It is out until it is brought back.",
+        "label": "Given up",
+        "type": "boolean"
+      },
       "backAt": {
         "label": "Given back",
         "readOnly": true,
@@ -27127,6 +27139,15 @@
     "lends": {
       "charged": "charged",
       "each": "each",
+      "giveUp": {
+        "atOnce": {
+          "field": "kind",
+          "in": [
+            "locker"
+          ]
+        },
+        "stopped": "stopped"
+      },
       "given": "given",
       "notify": "shop:lend",
       "of": "hire",

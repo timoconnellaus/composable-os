@@ -516,13 +516,14 @@ Who has something of ours: everything out now, the late ones first and then by w
 
 ### lendOne
 
-Lend something at the desk to one person, now. The host picks a free one unless `unit` names one, says when it is due back, and puts what it costs on their next payment, or on an order to pay when they have none coming.
+Lend something at the desk to one person, now. The host picks a free one unless `unit` names one, at `location` when that is given, says when it is due back, and puts what it costs on their next payment, or on an order to pay when they have none coming.
 
 |  |  |
 | --- | --- |
 | Risk | `write` |
 | Audiences | `staff` |
 | Permission | `shop:lend` |
+| Approval | a person approves anyone else's call (`personApproves`) |
 
 #### Input
 
@@ -532,6 +533,7 @@ Lend something at the desk to one person, now. The host picks a free one unless 
 | `personId` | string | yes | min length 1, max length 64 |   |
 | `each` | `"once"`, `"week"`, `"month"` |   | default `"once"` |   |
 | `unit` | string |   | min length 1, max length 64 |   |
+| `location` | string |   | min length 1, max length 64 | Where it is lent: only one kept there, or at none |
 | `due` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` | When it is due back, if not the usual time |
 
 #### Output
@@ -760,6 +762,7 @@ What is free to lend now at the desk, for one person: each thing with how many a
 | `hires[].units[].name` | string | yes |   |   |
 | `hires[].units[].size` | string or null | yes |   |   |
 | `hires[].units[].left` | number | yes |   |   |
+| `hires[].units[].place` | string or null | yes |   | Which location it is at; null where there is one |
 | `currency` | string or null | yes |   |   |
 
 ### myHires
@@ -809,6 +812,7 @@ No fields.
 | `open[].units[].name` | string | yes |   |   |
 | `open[].units[].size` | string or null | yes |   |   |
 | `open[].units[].left` | number | yes |   |   |
+| `open[].units[].place` | string or null | yes |   | Which location it is at; null where there is one |
 | `currency` | string or null | yes |   |   |
 | `timezone` | string or null | yes |   |   |
 
@@ -827,7 +831,7 @@ Take something to hire, such as a locker, for the signed-in customer: one they w
 | --- | --- | --- | --- | --- |
 | `hire` | string | yes | min length 1, max length 64 |   |
 | `each` | `"once"`, `"week"`, `"month"` | yes |   |   |
-| `unit` | string |   | min length 1, max length 64 | Which one; left out, any that is free |
+| `unit` | string |   | min length 1, max length 64 | Which one; left out, any that is free at their own location |
 
 #### Output
 
@@ -838,7 +842,7 @@ Take something to hire, such as a locker, for the signed-in customer: one they w
 
 ### giveUp
 
-Give up a locker or anything else the signed-in customer keeps by the week or month. It is free for others at once, and nothing more is charged. What they paid already stays paid.
+Give up a locker or anything else the signed-in customer keeps by the week or month. Nothing more is charged, and what they paid already stays paid. A locker is free for others at once. Gear is theirs to bring back, by `due`, when what they paid for ends.
 
 |  |  |
 | --- | --- |
@@ -856,6 +860,7 @@ Give up a locker or anything else the signed-in customer keeps by the week or mo
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
+| `due` | string or null | yes |   | When to bring it back; null for a locker |
 
 ### shelf
 

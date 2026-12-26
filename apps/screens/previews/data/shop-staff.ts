@@ -77,6 +77,7 @@ const lockerUnits = [3, 5, 12, 16, 21].map((n) => ({
   name: `Locker ${n}`,
   size: n > 12 ? "Tall" : null,
   left: 1,
+  place: null,
 }));
 export const choices: HireChoices = {
   currency: "AUD",
@@ -104,7 +105,7 @@ export const choices: HireChoices = {
       ways: [{ each: "once", price: 0, full: 0 }],
       left: 4,
       dueBack: at("21:00"),
-      units: [{ id: "unit_belts", name: "Kettlebell belts", size: null, left: 4 }],
+      units: [{ id: "unit_belts", name: "Kettlebell belts", size: null, left: 4, place: null }],
     },
   ],
 };

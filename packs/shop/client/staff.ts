@@ -185,6 +185,19 @@ export const wayLine = (
   now = new Date(),
 ): string => t(`shop.way.${way.each}`, { when: backWhen(dueBack, zone, now) });
 
+type Unit = HireChoice["units"][number];
+/** One to pick, with what tells it from the others: "Locker 12, Tall, Annexe". */
+export const unitWords = (unit: Pick<Unit, "name" | "size" | "place">): string =>
+  [unit.name, unit.size, unit.place].filter(Boolean).join(", ");
+
+/** Several alike in one place have nothing to choose between. */
+export const numberedUnits = (hire: Pick<HireChoice, "name" | "units">): boolean =>
+  hire.units.some((u) => u.name !== hire.name || u.size);
+
+/** Whether the free ones are at more than one location. */
+export const atSeveralPlaces = (hire: Pick<HireChoice, "units">): boolean =>
+  new Set(hire.units.map((u) => u.place)).size > 1;
+
 /** How long one is lent for: "One visit", "2 days". */
 export const lastsWords = (hire: Pick<HireRow, "length" | "lengthUnit">): string =>
   t(`shop.lasts.${hire.lengthUnit}`, { count: hire.length ?? 1 });

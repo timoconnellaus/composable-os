@@ -78,6 +78,37 @@ export interface FreeQuery {
   unit?: string | undefined;
 }
 
+/**
+ * What this call has given out and taken back so far. Its batch has not committed, so the claims in
+ * the database don't show it, and the next one picked would be the same one. Keyed by the call's
+ * `write`, as occupies/index.ts keeps what a run of a series has planned.
+ */
+interface Given {
+  /** Loans that no longer hold what their claim says. */
+  left: Set<string>;
+  held: { unit: string; from: string; to: string }[];
+}
+const batches = new WeakMap<object, Given>();
+type InBatch = Pick<HandlerContext, "write">;
+function givenIn(ctx: InBatch): Given {
+  let given = batches.get(ctx.write);
+  if (!given) {
+    given = { left: new Set(), held: [] };
+    batches.set(ctx.write, given);
+  }
+  return given;
+}
+
+/** A loan let go, or about to be given a new time, by this call. */
+export function noteLeft(ctx: InBatch, loan: string): void {
+  givenIn(ctx).left.add(loan);
+}
+
+/** One given out by this call. */
+export function noteGiven(ctx: InBatch, unit: string, from: string, to: string): void {
+  givenIn(ctx).held.push({ unit, from, to });
+}
+
 /** The most people at once between `from` and `to`, among what overlaps it. */
 function peak(times: readonly { starts: number; ends: number; people: number }[], from: number) {
   let most = 0;
@@ -89,9 +120,12 @@ function peak(times: readonly { starts: number; ends: number; people: number }[]
   return most;
 }
 
-/** The units of a hire with one free for the whole of a time, in the order of their names. */
+/**
+ * The units of a hire with one free for the whole of a time, in the order of their names: after
+ * what this call itself has given out and let go.
+ */
 export async function freeUnits(
-  ctx: Pick<HandlerContext, "db" | "now">,
+  ctx: Pick<HandlerContext, "db" | "now" | "write">,
   { object, lends, occupies, unit }: Lender,
   query: FreeQuery,
 ): Promise<FreeUnit[]> {
@@ -119,6 +153,8 @@ export async function freeUnits(
   const [from, to] = [instantSeconds(query.from), instantSeconds(query.to)];
   if (!here.length || from === null || to === null || to <= from) return [];
   const ids = here.map((u) => String(u.id));
+  const given = givenIn(ctx);
+  const gone = (loan: string) => given.left.has(loan) || query.not?.has(loan) === true;
   const claims = async (table: "core_thing_time" | "core_thing_share") =>
     (
       (await db
@@ -129,7 +165,7 @@ export async function freeUnits(
         .where("starts", "<", to)
         .where("ends", ">", from)
         .execute()) as Record<string, unknown>[]
-    ).filter((c) => !(c.object_type === object.name && query.not?.has(String(c.record_id))));
+    ).filter((c) => !(c.object_type === object.name && gone(String(c.record_id))));
   const [whole, shares] = await Promise.all([
     claims("core_thing_time"),
     claims("core_thing_share"),
@@ -150,9 +186,15 @@ export async function freeUnits(
       .where(at.ends as string, "<=", query.from)
       .execute()) as { id: string; unit: string }[];
     for (const row of rows) {
-      if (!query.not?.has(row.id)) late.set(row.unit, (late.get(row.unit) ?? 0) + 1);
+      if (!gone(row.id)) late.set(row.unit, (late.get(row.unit) ?? 0) + 1);
     }
   }
+  const held = given.held.flatMap(({ unit: id, ...h }) => {
+    const [starts, ends] = [instantSeconds(h.from), instantSeconds(h.to)];
+    return starts !== null && ends !== null && starts < to && ends > from
+      ? [{ id, starts, ends, people: 1 }]
+      : [];
+  });
   return here
     .map((u) => {
       const id = String(u.id);
@@ -160,7 +202,8 @@ export async function freeUnits(
       const taken = whole.some((c) => c.thing_record === id);
       const mine = shares
         .filter((c) => c.thing_record === id)
-        .map((c) => ({ starts: Number(c.starts), ends: Number(c.ends), people: Number(c.people) }));
+        .map((c) => ({ starts: Number(c.starts), ends: Number(c.ends), people: Number(c.people) }))
+        .concat(held.filter((h) => h.id === id));
       const places = pooled ? Math.max(1, Math.trunc(Number(u.most ?? 1))) : 1;
       return {
         id,

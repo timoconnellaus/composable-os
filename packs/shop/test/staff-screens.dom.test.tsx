@@ -117,8 +117,8 @@ describe("Gear and hire", () => {
       left: 2,
       dueBack: "2026-03-02T19:00:00.000Z",
       units: [
-        { id: "u_12", name: "Locker 12", size: null, left: 1 },
-        { id: "u_14", name: "Locker 14", size: null, left: 1 },
+        { id: "u_12", name: "Locker 12", size: null, left: 1, place: null },
+        { id: "u_14", name: "Locker 14", size: null, left: 1, place: null },
       ],
       ways: [{ each: "month", price: 20, full: 20 }],
     };
@@ -151,6 +151,73 @@ describe("Gear and hire", () => {
       ["x.shop.lendOne", { hire: "h_2", personId: "per_mei", each: "month" }],
     ]);
     expect(words()).toContain("Mei Zhou has Locker 12");
+  });
+});
+
+describe("Lending at one of two locations", () => {
+  const belt = (id: string, place: string) => ({ id, name: "Belts", size: null, left: 3, place });
+  const belts = (units: ReturnType<typeof belt>[]) => ({
+    ...{ id: "h_3", name: "Belts", description: null, picture: null, kind: "gear" },
+    ...{ left: 3 * units.length, dueBack: "2026-03-02T19:00:00.000Z", units },
+    ways: [{ each: "once", price: 0, full: 0 }],
+  });
+  /** Opens a list with a key and picks one of its options, as a person does. */
+  const choose = async (list: number, option: string) => {
+    const box = document.body.querySelectorAll<HTMLElement>('[role="combobox"]')[list];
+    act(() => box?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    await settle();
+    const found = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((o) =>
+      o.textContent?.includes(option),
+    );
+    act(() => {
+      found?.focus();
+      found?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    await settle();
+  };
+  const over = () =>
+    shopOver({
+      "location.list": TWO_PLACES,
+      "x.shop.whatsOut": { out: [], needed: [], timezone: "UTC" },
+      "x.shop.findPeople": { people: [{ id: "per_mei", name: "Mei Zhou", email: null }] },
+      "x.shop.hireChoices": (input: { location?: string }) => ({
+        hires: [
+          belts([
+            ...(input.location === "loc_2" ? [] : [belt("u_main", "Main")]),
+            ...(input.location === "loc_1" ? [] : [belt("u_annexe", "Annexe")]),
+          ]),
+        ],
+        currency: "AUD",
+      }),
+      "x.shop.lendOne": { loan: { ...BELT, name: "Belts", person: "Mei Zhou" } },
+    });
+  const lend = async () => {
+    await press("Lend something");
+    await type("Name", "mei");
+    await press("Mei Zhou");
+  };
+
+  it("asks for one at the location chosen", async () => {
+    const { shop, wrote } = over();
+    await show(<GearAndHire shop={shop} />);
+    await choose(0, "Annexe");
+    await lend();
+    await choose(1, "Belts");
+    await press("Lend it");
+    expect(wrote.at(-1)).toEqual([
+      "x.shop.lendOne",
+      { hire: "h_3", personId: "per_mei", each: "once", location: "loc_2" },
+    ]);
+  });
+
+  it("names which location's it is when none is chosen", async () => {
+    const { shop, wrote } = over();
+    await show(<GearAndHire shop={shop} />);
+    await lend();
+    await choose(1, "Belts");
+    expect(words()).toContain("Belts, Main");
+    await press("Lend it");
+    expect(wrote.at(-1)?.[1]).toMatchObject({ hire: "h_3", unit: "u_main" });
   });
 });
 
@@ -305,6 +372,23 @@ describe("Sell", () => {
       ],
     ]);
     expect(words()).toContain("Sold to Tom Ferreira. $32");
+  });
+
+  it("finishes one that is free with their plan, and takes nothing", async () => {
+    const { shop, wrote } = shopOver({
+      ...base,
+      "credit.get": { balance: 1000, currency: "AUD" },
+      "order.quote": (input: { forPersonId?: string }) => price(input.forPersonId ? 0 : 4000),
+      "order.start": order(0),
+      "order.useCredit": { used: 0, order: { ...order(0), state: "paid" } },
+    });
+    await show(<SellAtDesk shop={shop} />);
+    await fill();
+    await press("Finish");
+    expect(wrote.map(([name]) => name)).toEqual(["order.start", "order.useCredit"]);
+    expect(wrote[1]?.[1]).toEqual({ id: "ord_1" });
+    expect(words()).toContain("Tom Ferreira");
+    expect(words()).not.toContain("Basket, 1 item");
   });
 
   it("spends their credit first, and takes only the rest", async () => {

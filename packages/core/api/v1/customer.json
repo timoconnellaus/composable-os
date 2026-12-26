@@ -45663,7 +45663,7 @@
     },
     {
       "name": "x.shop.giveUp",
-      "description": "Give up a locker or anything else the signed-in customer keeps by the week or month. It is free for others at once, and nothing more is charged. What they paid already stays paid. (Extension tool from Shop 0.1.0.)",
+      "description": "Give up a locker or anything else the signed-in customer keeps by the week or month. Nothing more is charged, and what they paid already stays paid. A locker is free for others at once. Gear is theirs to bring back, by `due`, when what they paid for ends. (Extension tool from Shop 0.1.0.)",
       "risk": "write",
       "audiences": [
         "customer"
@@ -45688,10 +45688,18 @@
         "properties": {
           "id": {
             "type": "string"
+          },
+          "due": {
+            "description": "When to bring it back; null for a locker",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
-          "id"
+          "id",
+          "due"
         ],
         "additionalProperties": false
       },
@@ -46195,13 +46203,21 @@
                       },
                       "left": {
                         "type": "number"
+                      },
+                      "place": {
+                        "description": "Which location it is at; null where there is one",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
                       "id",
                       "name",
                       "size",
-                      "left"
+                      "left",
+                      "place"
                     ],
                     "additionalProperties": false
                   }
@@ -46273,7 +46289,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "Which one; left out, any that is free"
+            "description": "Which one; left out, any that is free at their own location"
           }
         },
         "required": [

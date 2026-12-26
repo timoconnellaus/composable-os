@@ -41,8 +41,8 @@ const LOCKERS: MyHiresAnswer["open"][number] = {
   left: 2,
   dueBack: "2026-03-02T19:00:00.000Z",
   units: [
-    { id: "u_12", name: "Locker 12", size: null, left: 1 },
-    { id: "u_14", name: "Locker 14", size: "Tall", left: 1 },
+    { id: "u_12", name: "Locker 12", size: null, left: 1, place: null },
+    { id: "u_14", name: "Locker 14", size: "Tall", left: 1, place: null },
   ],
   ways: [{ each: "month", price: 20, full: 20 }],
 };
@@ -224,7 +224,7 @@ describe("Lockers and hire", () => {
       },
       "x.shop.giveUp": () => {
         mine = [];
-        return { id: "ln_1" };
+        return { id: "ln_1", due: null };
       },
     });
     await show(<ShopScreen shop={shop} pay={payOver(true)} mediaUrl={photos} onBack={nowhere} />);
@@ -246,10 +246,50 @@ describe("Lockers and hire", () => {
     expect(words()).toContain("You gave up Locker 14.");
   });
 
+  it("says which location each is at, and asks for the one picked", async () => {
+    const at = (id: string, place: string) => ({
+      ...{ id, name: "Locker 12", size: null, left: 1, place },
+    });
+    const { shop, wrote } = shopOver({
+      ...base,
+      "x.shop.myHires": hires({
+        open: [{ ...LOCKERS, units: [at("u_a", "Annexe"), at("u_m", "Main")] }],
+      }),
+      "x.shop.takeOne": { id: "ln_1", name: "Locker 12" },
+    });
+    await show(<ShopScreen shop={shop} pay={payOver(true)} mediaUrl={photos} onBack={nowhere} />);
+    await press("Lockers and hire");
+    await press("Lockers");
+    expect(words()).toContain("Annexe");
+    expect(words()).toContain("Main");
+    // The first is at their own location.
+    await press("Take Locker 12");
+    expect(wrote).toEqual([["x.shop.takeOne", { hire: "h_1", each: "month", unit: "u_a" }]]);
+  });
+
+  it("tells somebody who gives up gear to bring it back, and when", async () => {
+    const harness = { ...MINE, name: "Harness 2", hire: "Harnesses", kind: "gear" as const };
+    let mine = harness;
+    const { shop } = shopOver({
+      "x.shop.myHires": () => hires({ mine: [mine] }),
+      "x.shop.giveUp": () => {
+        mine = { ...harness, due: "2026-04-02T00:00:00.000Z", paidTo: null } as never;
+        return { id: "ln_1", due: "2026-04-02T00:00:00.000Z" };
+      },
+    });
+    await show(<MyHires shop={shop} />);
+    await press("Give it up");
+    expect(words()).toContain("Bring it back to the front desk by 2 Apr.");
+    await press("Give it up");
+    expect(words()).toContain("Nothing more is charged for Harness 2. Bring it back by 2 Apr.");
+    expect(words()).toContain("Due back Thu 2 Apr");
+    expect(words()).not.toContain("Give it up");
+  });
+
   it("is given up on the website too, after being asked once", async () => {
     const { shop, wrote } = shopOver({
       "x.shop.myHires": hires({ mine: [MINE] }),
-      "x.shop.giveUp": { id: "ln_1" },
+      "x.shop.giveUp": { id: "ln_1", due: null },
     });
     await show(<MyHires shop={shop} />);
     await press("Give it up");

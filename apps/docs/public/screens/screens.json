@@ -981,79 +981,79 @@
     "skin": "web",
     "width": 640,
     "height": 409,
-    "fingerprint": "49045d77ed49adad"
+    "fingerprint": "0c0de8e4f5b615ce"
   },
   "shop-checkout": {
     "skin": "web",
     "width": 640,
     "height": 948,
-    "fingerprint": "57ae0e1890fe7c52"
+    "fingerprint": "1888b161c38983c0"
   },
   "shop-count": {
     "skin": "web",
     "width": 390,
     "height": 889,
-    "fingerprint": "b5fb45e6f805f3fd"
+    "fingerprint": "eb48714873752719"
   },
   "shop-gear": {
     "skin": "web",
     "width": 1280,
     "height": 603,
-    "fingerprint": "efc7132c9eef87e0"
+    "fingerprint": "c2b3e69c1a7eabe7"
   },
   "shop-hire-setup": {
     "skin": "web",
     "width": 1280,
     "height": 380,
-    "fingerprint": "f8e69cc17a7ea2ac"
+    "fingerprint": "7415bf1e0daaab71"
   },
   "shop-item": {
     "skin": "web",
     "width": 900,
     "height": 567,
-    "fingerprint": "b8d41d00d33aba28"
+    "fingerprint": "a127b85239f6eb5f"
   },
   "shop-items": {
     "skin": "web",
     "width": 900,
     "height": 467,
-    "fingerprint": "400ca7a179fb8102"
+    "fingerprint": "5a550395a45c343b"
   },
   "shop-mine": {
     "skin": "web",
     "width": 1024,
     "height": 199,
-    "fingerprint": "c2dba5763a1c8087"
+    "fingerprint": "d1d0ce73ead35707"
   },
   "shop-native-mine": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "5ce30631aa200b33"
+    "fingerprint": "b78b0320f3659266"
   },
   "shop-native-parts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "20cfd6a42fb478ba"
+    "fingerprint": "9f70708b49e61a47"
   },
   "shop-native-shop": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "84418fbbb48c94dd"
+    "fingerprint": "ae7391c865f370c1"
   },
   "shop-parts": {
     "skin": "web",
     "width": 480,
     "height": 264,
-    "fingerprint": "5237f02d4c690eb4"
+    "fingerprint": "881bee64495b3960"
   },
   "shop-sell": {
     "skin": "web",
     "width": 1280,
     "height": 385,
-    "fingerprint": "3e82f231f9a0c915"
+    "fingerprint": "1ac4c346137e61e8"
   },
   "signage-control": {
     "skin": "web",

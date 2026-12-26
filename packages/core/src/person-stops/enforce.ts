@@ -155,8 +155,25 @@ export async function enforceHold(
   const past = rulesPast(ctx, object, before, after, written);
   const personId = bookedPerson(object, before, after);
   if (!personId) return null;
+  const may = await assertNotHeld(ctx, personId, {
+    past: past.has(HELD_RULE),
+    anyway: mayAskAnyway(ctx, object, before),
+  });
+  return { personId, may, past };
+}
+
+/**
+ * Refuses for somebody on hold, in the words whoever asks may read, and fails the write if a hold is
+ * set before it commits. For a booking (above) and anything else a hold keeps from somebody, such as
+ * taking a locker (lends/index.ts).
+ */
+export async function assertNotHeld(
+  ctx: HandlerContext,
+  personId: string,
+  { past = false, anyway = false }: { past?: boolean; anyway?: boolean } = {},
+): Promise<PersonMay> {
   const may = await personMay(ctx.db, personId, ctx.now);
-  if (!may.book && !past.has(HELD_RULE)) {
+  if (!may.book && !past) {
     const why = seesWhy(ctx);
     const message = await heldWordsNow(ctx.db, may, ctx.now, why);
     // The audit is read by more people than may know why, and by an AI: its row says they are on
@@ -173,12 +190,12 @@ export async function enforceHold(
       steps: why
         ? [...new Set(may.reasons.filter((r) => r.covers !== "door").map((r) => r.step))]
         : [],
-      anyway: mayAskAnyway(ctx, object, before),
+      anyway,
       ...(logged ? { logged } : {}),
     });
   }
   ctx.write(unchangedGuard(ctx.db, personId, may.mark));
-  return { personId, may, past };
+  return may;
 }
 
 /** Whether `limit` lets one thing be booked: what it is, and when it starts. */

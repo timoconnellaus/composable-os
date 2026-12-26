@@ -86533,7 +86533,7 @@
     },
     {
       "name": "order.useCredit",
-      "description": "At the desk: pay an order still owed money with the credit of the person it is for (for a child's drop-in, the child's first). It pays all it can, up to what is owed; a drop-in that books a place is paid in full or not at all, so record the rest at the same time instead (order.recordPayment with credit). Never for a plan, an invoice or a gift card. A person only, with the permission to record payments. Returns what was used and the order.",
+      "description": "At the desk: pay an order with the credit of the person it is for (for a child's drop-in, the child's first). It pays all it can, up to what is owed; a drop-in that books a place is paid in full or not at all, so record the rest at the same time instead (order.recordPayment with credit). An order that comes to nothing (free with a plan) uses none and is finished by it: paid, and what it sold is given. Never for a plan, an invoice or a gift card. A person only, with the permission to record payments. Returns what was used and the order.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -212773,13 +212773,21 @@
                       },
                       "left": {
                         "type": "number"
+                      },
+                      "place": {
+                        "description": "Which location it is at; null where there is one",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
                       "id",
                       "name",
                       "size",
-                      "left"
+                      "left",
+                      "place"
                     ],
                     "additionalProperties": false
                   }
@@ -213062,7 +213070,7 @@
     },
     {
       "name": "x.shop.lendOne",
-      "description": "Lend something at the desk to one person, now. The host picks a free one unless `unit` names one, says when it is due back, and puts what it costs on their next payment, or on an order to pay when they have none coming. (Extension tool from Shop 0.1.0.)",
+      "description": "Lend something at the desk to one person, now. The host picks a free one unless `unit` names one, at `location` when that is given, says when it is due back, and puts what it costs on their next payment, or on an order to pay when they have none coming. (Extension tool from Shop 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -213094,6 +213102,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Where it is lent: only one kept there, or at none"
           },
           "due": {
             "type": "string",

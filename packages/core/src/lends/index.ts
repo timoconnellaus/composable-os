@@ -8,24 +8,31 @@
 //             (`renewLoan`, the minute cron), once for each however often it is asked. A period whose
 //             charge has nowhere to go (the plan has ended) is not started: it is due back instead.
 //   late      a timed move of the pack's own (`states.after`): told once, never charged by itself.
+//   given up  by whoever has it, in the app: a locker is free at once. Gear is still in their bag, so
+//             it is charged no more and stays out until staff have it (`giveUp`).
 //   back      the claim on the unit goes with the state (`occupies`), so it is free at once, and
 //             nothing more is charged.
 //
 // One lent with a booking is made by lends/booked.ts, already priced on the booking.
 import { LENT_EACH, LENT_UNTIL_GIVEN_UP, type LentEach } from "@composable-os/sdk";
 import { formatDay } from "@composable-os/sdk/display";
+import type { Kysely } from "kysely";
 import { businessName } from "../agreements/copy.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import { locationObject } from "../fields/location.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { homeOf } from "../locations/home.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadRecord } from "../operations/record-shape.ts";
 import { MembersNow, memberPriceIn } from "../orders/member-price.ts";
 import { loadOrderCurrency, noOrderCurrency, toMinorUnits } from "../orders/settings.ts";
 import { addPendingCharge, hasPaymentComing } from "../owing/charges.ts";
+import { assertNotHeld } from "../person-stops/enforce.ts";
+import { sameMomentGuard } from "../records/still-in-state.ts";
 import type { Mover } from "../records/transitions.ts";
 import { queueNotice } from "../staffing/rosterers.ts";
 import { toldOf } from "../stock/low.ts";
-import { orgReader } from "../visibility/index.ts";
+import { orgReader, visibleSource } from "../visibility/index.ts";
 import {
   dueBack,
   endless,
@@ -40,6 +47,9 @@ import {
 } from "./free.ts";
 
 export { lenderFor, lenderOf, lenders } from "./free.ts";
+
+// biome-ignore lint/suspicious/noExplicitAny: a visible source is a view, not a key of the typed schema.
+type AnyDb = Kysely<any>;
 
 const NOTHING: Values = {};
 const text = (value: unknown) => (typeof value === "string" && value ? value : null);
@@ -126,13 +136,16 @@ export async function loanValues(
     throw new ValidationError("It is due back before it goes out.", { field: occupies.ends });
   }
   const wanted = text(given[occupies.thing]) ?? undefined;
+  const places = customer ? await placesFor(ctx) : null;
   const free = await freeUnits(ctx, lender, {
     hire: hireId,
     from: starts,
     to: ends,
     ...(wanted ? { unit: wanted } : {}),
+    // Named none: one where they usually come, never one at a location nobody told them of.
+    ...(places && !wanted ? { location: places.home } : {}),
   });
-  const unit = free[0];
+  const unit = free.find((u) => !places || !u.location || places.names.has(u.location));
   if (!unit) throw noneFree(hire.title, wanted);
   return {
     ...given,
@@ -142,6 +155,30 @@ export async function loanValues(
     [occupies.thing]: unit.id,
     ...(object.titleField ? { [object.titleField]: unit.title } : {}),
   };
+}
+
+/** The locations a customer may take one at, by name, and their own. */
+export async function placesFor(ctx: HandlerContext) {
+  const principal = ctx.onBehalfOf ?? ctx.principal;
+  const [names, home] = await Promise.all([
+    openPlaces(ctx.db, true),
+    homeOf(ctx.db, principal.kind === "customer" ? principal.personId : null),
+  ]);
+  return { names, home };
+}
+
+/** The open locations by id, with their names; `shown`: only those the public is told of. */
+export async function openPlaces(
+  db: HandlerContext["db"],
+  shown: boolean,
+): Promise<Map<string, string>> {
+  const viewer = shown ? { principal: { kind: "public" as const } } : orgReader(db);
+  const rows = (await (db as AnyDb)
+    .selectFrom(visibleSource(viewer, locationObject))
+    .select(["id", "name"])
+    .$if(!shown, (q) => q.where("state", "=", "open"))
+    .execute()) as { id: string; name: string }[];
+  return new Map(rows.map((r) => [r.id, r.name]));
 }
 
 /** "Locker 12, week to 9 Jan 2027", as a payment says it. */
@@ -193,6 +230,8 @@ export async function settleLoan(
     const hire = await loadHire(ctx, lender, String(after[lends.of]));
     if (!hire) throw new NotFoundError(lender.hire.name, String(after[lends.of]));
     const person = text(after[lends.person]);
+    // Nobody on hold takes one themselves (ADR 2060). At the desk staff decide.
+    if (customer && person) await assertNotHeld(ctx, person);
     const each = eachOf(after[lends.each]);
     const priced = await priceFor(ctx, lender, hire.values, each, person);
     const price = priced?.price ?? 0;
@@ -221,15 +260,25 @@ export async function settleLoan(
       [lends.paidTo]: paidTo,
       [lends.given]: customer ? null : true,
       [lends.pooled]: truthy(thing?.values[occupies.people?.shared ?? ""]) ? true : null,
+      ...(lends.giveUp ? { [lends.giveUp.stopped]: null } : {}),
     };
   }
   const stateField = object.states?.field ?? "";
+  const stopped = lends.giveUp?.stopped ?? "";
+  if (stopped && truthy(after[stopped]) !== truthy(before[stopped])) {
+    return stopKeeping(ctx, lender, id, before, after);
+  }
   if (
     customer &&
     after[stateField] === lends.states.back &&
     before[stateField] !== after[stateField]
   ) {
-    if (eachOf(before[lends.each]) === "once") {
+    const atOnce = lends.giveUp?.atOnce;
+    const hire = await loadRecord(orgReader(ctx.db), lender.hire, String(before[lends.of]));
+    if (
+      eachOf(before[lends.each]) === "once" ||
+      !atOnce?.in.includes(String(hire?.values[atOnce.field]))
+    ) {
       throw new ForbiddenError("Give it back at the front desk.", { rule: "ask_desk" });
     }
     await queueNotice(ctx, {
@@ -241,6 +290,58 @@ export async function settleLoan(
     });
   }
   return NOTHING;
+}
+
+const instant = (value: unknown): string | null =>
+  typeof value === "string" && value ? new Date(value).toISOString() : null;
+
+/** Fails the batch when a kept one is paid to another moment by the time it commits. */
+function queueStillPaidTo(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+  field: string,
+  paidTo: string | null,
+): void {
+  const guard = sameMomentGuard(ctx, object, id, field, paidTo);
+  if (guard) ctx.write(guard);
+}
+
+/**
+ * One kept by the week or month that somebody gives up while they still have it: charged no more from
+ * now, and due back when what they paid for ends. It stays out, and on staff's list, until it is back.
+ */
+async function stopKeeping(
+  ctx: HandlerContext,
+  { object, lends, occupies }: Lender,
+  id: string,
+  before: Values,
+  after: Values,
+): Promise<Values> {
+  const out = before[object.states?.field ?? ""] === lends.states.out;
+  if (
+    !truthy(after[lends.giveUp?.stopped ?? ""]) ||
+    !out ||
+    !endless(instant(before[occupies.ends]))
+  ) {
+    throw new ConflictError("It has been given up already. Ask the front desk.", {
+      rule: "not_kept",
+    });
+  }
+  const paidTo = instant(before[lends.paidTo]);
+  const due = paidTo && paidTo > ctx.now ? paidTo : ctx.now;
+  const { timezone } = await businessName(ctx.db);
+  const title = text(before[object.titleField ?? ""]) ?? object.label;
+  // Not charged for the next one a moment later: whichever of the two is second looks again.
+  queueStillPaidTo(ctx, object, id, lends.paidTo, paidTo);
+  await queueNotice(ctx, {
+    to: await toldOf(ctx.db, object, lends.notify),
+    title: `${title} was given up`,
+    body: `They still have it. It is due back ${formatDay(due, { zone: timezone })}, and nothing more is charged.`,
+    link: { kind: "record", object: object.name, id },
+    dedupeKey: `lends.stopped:${id}`,
+  });
+  return { [occupies.ends]: due, [lends.paidTo]: null };
 }
 
 /**
@@ -257,6 +358,7 @@ export async function renewed(
   const lender: Lender = { object, lends, occupies, ...rest };
   const { timezone } = await businessName(ctx.db);
   const paidTo = String(loan[lends.paidTo]);
+  queueStillPaidTo(ctx, object, id, lends.paidTo, paidTo);
   const each = eachOf(loan[lends.each]);
   const person = text(loan[lends.person]);
   const price = Number(loan[lends.price] ?? 0) || 0;

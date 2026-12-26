@@ -6,10 +6,14 @@
 // `MyHiresPage` for whoever may take one.
 import { formatMajor } from "@composable-os/client";
 import {
+  canGiveUp,
+  gaveUpWords,
+  giveUpWords,
   type HireEach,
   type MyHire,
   type MyHires,
   mineWords,
+  numberedUnits,
   type OpenHire,
   type ShopHooks,
   staffRefusal,
@@ -31,16 +35,16 @@ import { Page } from "../shop-native-parts/page.tsx";
 
 export type MineHooks = Pick<ShopHooks, "useMyHires" | "useTakeOne" | "useGiveUp">;
 
-const canGiveUp = (hire: MyHire) => hire.each !== "once" && hire.state !== "booked";
-
 function GiveUp({
   shop,
   hire,
+  timezone,
   onBack,
   onDone,
 }: {
   shop: Pick<ShopHooks, "useGiveUp">;
   hire: MyHire;
+  timezone: string | null;
   onBack: () => void;
   onDone: (said: string) => void;
 }) {
@@ -49,8 +53,8 @@ function GiveUp({
   async function submit() {
     setProblem(null);
     try {
-      await give.mutateAsync({ id: hire.id });
-      onDone(t("shop.gaveUp", { what: hire.name }));
+      const { due } = await give.mutateAsync({ id: hire.id });
+      onDone(gaveUpWords(hire, due, timezone));
     } catch (error) {
       setProblem(staffRefusal(error));
     }
@@ -74,7 +78,7 @@ function GiveUp({
         </>
       }
     >
-      <Text>{t("shop.giveUpSays")}</Text>
+      <Text>{giveUpWords(hire, timezone)}</Text>
     </Page>
   );
 }
@@ -98,8 +102,9 @@ function Take({
   const [each, setEach] = useState<HireEach | null>(hire.ways[0]?.each ?? null);
   const [problem, setProblem] = useState<string | null>(null);
   const way = hire.ways.find((w) => w.each === each) ?? hire.ways[0];
-  // Several alike have nothing to choose between.
-  const numbered = units.some((u) => u.name !== hire.name || u.size);
+  // Several alike have nothing to choose between, unless each is somewhere: then they see where.
+  const numbered = numberedUnits(hire);
+  const choose = numbered || units.some((u) => u.place);
   const picked = units.find((u) => u.id === unit);
 
   async function submit() {
@@ -109,7 +114,7 @@ function Take({
       const made = await take.mutateAsync({
         hire: hire.id,
         each: way.each,
-        ...(numbered && unit ? { unit } : {}),
+        ...(choose && unit ? { unit } : {}),
       });
       onDone(t("shop.isYours", { what: made.name || hire.name }));
     } catch (error) {
@@ -134,7 +139,7 @@ function Take({
         />
       }
     >
-      {numbered ? (
+      {choose ? (
         <>
           <GroupHeading label={t("shop.pickOne")} hasCount={false} />
           <List>
@@ -143,8 +148,8 @@ function Take({
                 key={u.id}
                 divider={i > 0}
                 title={u.name}
-                hasDetail={Boolean(u.size)}
-                detail={u.size ?? ""}
+                hasDetail={Boolean(u.size || u.place)}
+                detail={[u.size, u.place].filter(Boolean).join(" · ")}
                 selected={u.id === unit}
                 onPress={() => setUnit(u.id)}
               />
@@ -192,7 +197,15 @@ function Hires({ shop, frame }: { shop: MineHooks; frame: (inside: ReactNode) =>
     void refetch?.();
   };
   if (step && "giveUp" in step) {
-    return <GiveUp shop={shop} hire={step.giveUp} onBack={() => setStep(null)} onDone={done} />;
+    return (
+      <GiveUp
+        shop={shop}
+        hire={step.giveUp}
+        timezone={data.timezone}
+        onBack={() => setStep(null)}
+        onDone={done}
+      />
+    );
   }
   if (step) {
     return (

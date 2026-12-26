@@ -623,6 +623,7 @@ One thing somebody has, or will have: since when, when it is due back and what i
 | `source` | `text` | Lent with |   | read-only | The booking it was borrowed with. |
 | `given` | `boolean` | Given by staff |   | read-only | Lent at the desk or with a booking. Empty: they took it themselves. |
 | `pooled` | `boolean` | One of several |   | read-only |   |
+| `stopped` | `boolean` | Given up |   |   | A kept one that is charged no more. It is out until it is brought back. |
 | `backAt` | `datetime` | Given back |   | read-only |   |
 | `charged` | `currency` | Charged for not bringing it back |   | read-only |   |
 | `toldAt` | `datetime` | Told it is late |   | read-only |   |
@@ -758,6 +759,15 @@ One thing somebody has, or will have: since when, when it is due back and what i
       ],
       "location": "location"
     },
+    "giveUp": {
+      "stopped": "stopped",
+      "atOnce": {
+        "field": "kind",
+        "in": [
+          "locker"
+        ]
+      }
+    },
     "notify": "shop:lend",
     "states": {
       "booked": "booked",
@@ -802,13 +812,20 @@ One thing somebody has, or will have: since when, when it is due back and what i
       "price",
       "paidTo",
       "state",
-      "backAt"
+      "backAt",
+      "stopped"
     ],
     "write": [
       "hire",
       "unit",
       "each",
-      "state"
+      "state",
+      "stopped"
+    ],
+    "createOnly": [
+      "hire",
+      "unit",
+      "each"
     ]
   }
 }

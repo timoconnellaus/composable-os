@@ -37,8 +37,9 @@ had no drawing. They are made of the shared parts, for the owner to look at.
 5. **What's out**: who has it, since when, due back. "It's back" is one press, with Undo. A late one is
    told once. Staff can then charge for it, once.
 6. **Lockers** are hire by number: for a visit, or by the week or month with the plan's payment. Free ones
-   are shown to pick from. Members give theirs up in the app or on the website, and staff are told to
-   clear it.
+   are shown to pick from, each with its location. Members give theirs up in the app or on the website, and
+   staff are told to clear it. Gear kept by the week is given up the same way, but stays on What's out until
+   it is back.
 7. **Each location has its own count.** A sale comes off the shelf where it is sold.
 8. **The app's shop**, under Account: photo, versions, price, the price with your plan, a basket, paying by
    card and collecting at the desk, then "Ready to collect".

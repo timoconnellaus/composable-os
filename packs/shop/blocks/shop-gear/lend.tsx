@@ -2,10 +2,13 @@
 // says what is free, what it costs them and when it is due back.
 import { formatMajor } from "@composable-os/client";
 import {
+  atSeveralPlaces,
   type HireEach,
   type LoanRow,
+  numberedUnits,
   type ShopHooks,
   staffRefusal,
+  unitWords,
   wayLine,
   wayWords,
 } from "@composable-os/pack-shop/client";
@@ -49,8 +52,11 @@ export function LendPanel({
   const hires = asked.data?.hires ?? [];
   const hire = hires.find((h) => h.id === hireId) ?? null;
   const way = hire?.ways.find((w) => w.each === each) ?? hire?.ways[0] ?? null;
-  // Several alike have no numbers to choose between.
-  const numbered = hire ? hire.units.filter((u) => u.name !== hire.name || u.size) : [];
+  // Several alike in one place have nothing to choose between. In several places, any that is free
+  // could be at the other one, so one is always named.
+  const several = hire ? atSeveralPlaces(hire) : false;
+  const picked = unit || (several ? (hire?.units[0]?.id ?? "") : "");
+  const toPick = hire && (several || numberedUnits(hire)) ? hire.units : [];
 
   async function submit() {
     if (!person || !hire || !way) return;
@@ -60,7 +66,8 @@ export function LendPanel({
         hire: hire.id,
         personId: person.id,
         each: way.each,
-        ...(unit ? { unit } : {}),
+        ...(picked ? { unit: picked } : {}),
+        ...(location ? { location } : {}),
       });
       onLent(loan);
     } catch (error) {
@@ -120,17 +127,21 @@ export function LendPanel({
           </Select>
         </Field>
       ) : null}
-      {hire && numbered.length ? (
+      {toPick.length ? (
         <Field>
           <FieldLabel htmlFor={`${id}-unit`}>{t("shop.which")}</FieldLabel>
-          <Select value={unit} onValueChange={setUnit} none={t("shop.anyFree")}>
+          <Select
+            value={picked}
+            onValueChange={setUnit}
+            {...(several ? {} : { none: t("shop.anyFree") })}
+          >
             <SelectTrigger id={`${id}-unit`} size="touch" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {numbered.map((u) => (
+              {toPick.map((u) => (
                 <SelectItem key={u.id} value={u.id}>
-                  {u.size ? `${u.name}, ${u.size}` : u.name}
+                  {unitWords(u)}
                 </SelectItem>
               ))}
             </SelectContent>

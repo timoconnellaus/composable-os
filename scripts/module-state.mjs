@@ -300,6 +300,7 @@ export const MODULE_STATE = {
   "packages/core/src/fields/field-types.ts#zones": ["independent", "the runtime's time zone names"],
   "packages/core/src/ids.ts#lastTime": ["independent", "the id clock: time and randomness only"],
   "packages/core/src/ids.ts#lastRandom": ["independent", "the id clock: time and randomness only"],
+  "packages/core/src/lends/free.ts#batches": ["client", PER_CALL],
   "packages/core/src/occupies/index.ts#batches": ["client", PER_CALL],
   "packages/core/src/operation.ts#HOST_TOOLS": ["independent", CODE],
   "packages/core/src/operation.ts#AUDITED_READS": ["independent", "operation names, from code"],

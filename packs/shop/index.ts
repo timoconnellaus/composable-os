@@ -725,7 +725,8 @@ export default defineExtension({
   grantable: ["shop:read", "shop:fulfil", LEND, HIRE_SETUP],
   grantableLabels: {
     [LEND]:
-      "Shop hire: lend gear and lockers, take them back, and see who has what and when it is due.",
+      "Shop hire: lend gear and lockers, take them back, and see who has what and when it is due. " +
+      "To choose who borrows, it finds anybody by name and shows their email address.",
     [HIRE_SETUP]: "Shop hire: set up what can be hired, how many there are and what it costs.",
     "shop:read":
       "Shop stock: see every variant's stock, what is held by orders being paid and what is low.",

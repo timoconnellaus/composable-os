@@ -402,7 +402,13 @@ const choice = z.object({
   left: z.number(),
   dueBack: z.string(),
   units: z.array(
-    z.object({ id: z.string(), name: z.string(), size: z.string().nullable(), left: z.number() }),
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      size: z.string().nullable(),
+      left: z.number(),
+      place: z.string().nullable().describe("Which location it is at; null where there is one"),
+    }),
   ),
 });
 interface Options {
@@ -413,7 +419,7 @@ interface Options {
     ways: { each: (typeof LENT_EACH)[number]; price: number; full: number }[];
     left: number;
     dueBack: string;
-    units: { id: string; name: string; left: number; pooled: boolean }[];
+    units: { id: string; name: string; left: number; place: string | null }[];
   }[];
 }
 
@@ -444,6 +450,7 @@ async function choicesFor(
           name: u.name,
           size: sizes.get(u.id) ?? null,
           left: u.left,
+          place: u.place,
         })),
       };
     }),
@@ -463,29 +470,50 @@ export const hireChoices = defineTool({
 
 const loanAnswer = z.object({ loan: loanOut });
 
+/** The first one free at a location; undefined when none was chosen, and the host picks any. */
+async function freeAt(
+  ctx: Ctx,
+  { hire, location, each, due }: { hire: string; location?: string; each: string; due?: string },
+): Promise<string | undefined> {
+  if (!location) return undefined;
+  const { items } = await ctx.ops.call<Options>("lend.options", {
+    object: LOAN,
+    of: hire,
+    location,
+    ...(due ? { to: due } : each === "once" ? {} : { to: LENT_UNTIL_GIVEN_UP }),
+  });
+  const unit = items[0]?.units[0]?.id;
+  if (!unit) throw new OpsCallError("conflict", "None is free here. Look at another location.");
+  return unit;
+}
+
 export const lendOne = defineTool({
   description:
     "Lend something at the desk to one person, now. The host picks a free one unless `unit` names " +
-    "one, says when it is due back, and puts what it costs on their next payment, or on an order to " +
-    "pay when they have none coming.",
+    "one, at `location` when that is given, says when it is due back, and puts what it costs on their " +
+    "next payment, or on an order to pay when they have none coming.",
   input: z.object({
     hire: id,
     personId: id,
     each: each.default("once"),
     unit: id.optional(),
+    location: id.optional().describe("Where it is lent: only one kept there, or at none"),
     due: when.optional().describe("When it is due back, if not the usual time"),
   }),
   output: loanAnswer,
   risk: "write",
+  // It puts a price on somebody's next payment: a person's press, or a person's yes.
+  personApproves: true,
   permission: LEND,
   async handler(input, ctx) {
+    const unit = input.unit ?? (await freeAt(ctx, input));
     const made = await ctx.ops.call<HostRecord>("record.create", {
       object: LOAN,
       values: {
         hire: input.hire,
         person: input.personId,
         each: input.each,
-        ...(input.unit ? { unit: input.unit } : {}),
+        ...(unit ? { unit } : {}),
         ...(input.due ? { due: input.due } : {}),
       },
     });
@@ -645,7 +673,7 @@ export const takeOne = defineTool({
   input: z.object({
     hire: id,
     each,
-    unit: id.optional().describe("Which one; left out, any that is free"),
+    unit: id.optional().describe("Which one; left out, any that is free at their own location"),
   }),
   output: z.object({ id: z.string(), name: z.string() }),
   risk: "write",
@@ -665,14 +693,25 @@ export const takeOne = defineTool({
 
 export const giveUp = defineTool({
   description:
-    "Give up a locker or anything else the signed-in customer keeps by the week or month. It is " +
-    "free for others at once, and nothing more is charged. What they paid already stays paid.",
+    "Give up a locker or anything else the signed-in customer keeps by the week or month. Nothing " +
+    "more is charged, and what they paid already stays paid. A locker is free for others at once. " +
+    "Gear is theirs to bring back, by `due`, when what they paid for ends.",
   input: z.object({ id }),
-  output: z.object({ id: z.string() }),
+  output: z.object({
+    id: z.string(),
+    due: z.string().nullable().describe("When to bring it back; null for a locker"),
+  }),
   risk: "write",
   audiences: ["customer"],
   async handler(input, ctx) {
-    await ctx.ops.call("my.update", { object: LOAN, id: input.id, values: { state: "back" } });
-    return { id: input.id };
+    const loan = await ctx.ops.call<HostRecord>("my.get", { object: LOAN, id: input.id });
+    const [hire] = await allOf(ctx, "public.list", HIRE, "id", [String(loan.values.hire)]);
+    const locker = hire?.values.kind === "locker";
+    const now = await ctx.ops.call<HostRecord>("my.update", {
+      object: LOAN,
+      id: input.id,
+      values: locker ? { state: "back" } : { stopped: true },
+    });
+    return { id: input.id, due: locker ? null : dueOf(now.values.due) };
   },
 });

@@ -34,6 +34,26 @@ export function stillInStateGuard(
   );
 }
 
+/**
+ * The statement that fails the write's batch at commit when a moment the record holds is no longer
+ * `value`, the one its rule was judged by (until when a locker is paid): the second of two writes
+ * that both read it looks again. As above, a guard that can never hold.
+ */
+export function sameMomentGuard(
+  ctx: Pick<HandlerContext, "db">,
+  object: ObjectDefinition,
+  id: string,
+  field: string,
+  value: string | null,
+): CompiledQuery | null {
+  const table = objectTableOf(object.name);
+  const column = fieldStorage(object.name, field)?.column;
+  if (!table || !column) return null;
+  return sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object.name} AS text), CAST(${id} AS text), -1 WHERE NOT EXISTS (SELECT 1 FROM ${sql.table(table)} WHERE id = ${id} AND CAST(${sql.ref(column)} AS timestamptz) IS NOT DISTINCT FROM CAST(${value} AS timestamptz))`.compile(
+    ctx.db,
+  );
+}
+
 /** Queues `stillInStateGuard` when there is one. */
 export function queueStillInState(
   ctx: Pick<HandlerContext, "db" | "write">,

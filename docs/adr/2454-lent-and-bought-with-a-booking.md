@@ -17,8 +17,9 @@ left. Twelve people could borrow eight.
 3. **It is charged with the booking alone.** The loan carries no price of its own.
 4. **It goes when the booking goes.** Cancelled, moved or called off, what was kept is free again and what
    was bought is back on the shelf. What is already in somebody's hands stays out until it is given back.
-5. **A class that moves takes what was kept with it.** One that is not free then is let go, and staff are
-   told which.
+5. **A class that moves takes what was kept with it.** Each keeps its own one where that is free at the
+   new time. The others get what is left, and what does not fit is let go, and staff are told how many. So
+   a class can always be moved, however many people borrowed.
 6. **Something kept and never handed out frees itself** when it would have been due back.
 
 ## Consequences

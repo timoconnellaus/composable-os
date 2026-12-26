@@ -57,6 +57,11 @@ export interface LendsTerms {
  *   `pooled`: read only: true for one of a shared pile. For `unique` rules (`whenEmpty`): one each of
  *   what people take themselves, and one numbered thing out at a time however late it is.
  * - `charged`: read only: what was charged for not bringing it back, written by `lend.charge`.
+ * - `giveUp`: how somebody gives up one they keep by the week or month, in the app. One whose hire
+ *   has one of the values `atOnce.in` in `atOnce.field` (a locker, emptied where it stands) they move
+ *   to `back`, and it is free at once. Anything else is still in their bag: they set `stopped`, a
+ *   boolean. It is charged no more, is due back when what they paid for ends, and stays out until
+ *   staff have it. Left out: only staff end one.
  * - `notify`: the permission whose holders are told of one given up in the app (a locker to clear).
  * - `states`: `booked` (kept aside), `out`, `late`, `back` and `cancelled`.
  */
@@ -72,6 +77,7 @@ export interface LendsSpec {
   charged?: string;
   terms: LendsTerms;
   unit: { of: string; live: readonly string[]; location?: string };
+  giveUp?: { stopped: string; atOnce: { field: string; in: readonly string[] } };
   notify?: string;
   states: { booked: string; out: string; late: string; back: string; cancelled: string };
 }
@@ -106,6 +112,13 @@ export const lendsManifestSchema = z
     unit: z
       .object({ of: local, live: z.array(state).min(1).max(20), location: local.optional() })
       .strict(),
+    giveUp: z
+      .object({
+        stopped: local,
+        atOnce: z.object({ field: local, in: z.array(state).min(1).max(20) }).strict(),
+      })
+      .strict()
+      .optional(),
     notify: z.string().min(3).max(100).optional(),
     states: z
       .object({ booked: state, out: state, late: state, back: state, cancelled: state })
@@ -216,6 +229,11 @@ export function loanFields() {
       description: "Lent at the desk or with a booking. Empty: they took it themselves.",
     },
     pooled: { type: "boolean", label: "One of several", readOnly: true },
+    stopped: {
+      type: "boolean",
+      label: "Given up",
+      description: "A kept one that is charged no more. It is out until it is brought back.",
+    },
   } as const satisfies Record<string, FieldSpec>;
 }
 
@@ -308,6 +326,19 @@ export function checkObjectLends(
     const f = own(object, lends.charged);
     if (f?.type !== "currency" || !f.readOnly) {
       contract(`${at}.charged`, `"${lends.charged}" must be a read-only currency field`);
+    }
+  }
+  if (lends.giveUp) {
+    const { stopped, atOnce } = lends.giveUp;
+    const f = own(object, stopped);
+    if (f?.type !== "boolean" || f.readOnly) {
+      contract(`${at}.giveUp.stopped`, `"${stopped}" must be a boolean field people can set`);
+    }
+    const kinds = own(of?.object, atOnce.field)?.options ?? [];
+    for (const value of atOnce.in) {
+      if (of?.object && !kinds.some((o) => o.value === value)) {
+        contract(`${at}.giveUp.atOnce`, `"${value}" is not one of ${of.to}'s "${atOnce.field}"`);
+      }
     }
   }
   // These two come with a part (the pack with the plans): checked when they are there.

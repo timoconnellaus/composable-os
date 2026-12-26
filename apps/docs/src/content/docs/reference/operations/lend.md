@@ -68,11 +68,12 @@ Tool-only (a pack's tool): what can be lent, for one person: which are free from
 | `items[].ways[].full` | number | yes |   | What it costs others |
 | `items[].left` | number | yes |   | How many are free for the whole of that time |
 | `items[].dueBack` | string | yes |   | When one lent once is due back |
-| `items[].units` | array of object | yes |   | The free ones, to pick from |
+| `items[].units` | array of object | yes |   | The free ones, to pick from: a customer's home location first |
 | `items[].units[].id` | string | yes | min length 1, max length 64 |   |
 | `items[].units[].name` | string | yes |   |   |
 | `items[].units[].left` | number | yes |   |   |
 | `items[].units[].location` | string or null | yes |   |   |
+| `items[].units[].place` | string or null | yes |   | The name of its location; null with one location, or kept at none |
 | `items[].units[].pooled` | boolean | yes |   | One of several alike, not a numbered one |
 | `currency` | string or null | yes |   |   |
 
