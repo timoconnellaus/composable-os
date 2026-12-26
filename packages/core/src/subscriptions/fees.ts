@@ -118,7 +118,8 @@ export async function alreadyMember(
     .selectFrom("core_order as o")
     .innerJoin("core_order_line as l", "l.order_id", "o.id")
     .select("o.id")
-    .where("o.person_id", "=", personId)
+    // Bought for a child, it is the child who joined, not the parent who paid (ADR 2231).
+    .where((eb) => eb(eb.fn.coalesce("o.for_person_id", "o.person_id"), "=", personId))
     .where("o.state", "=", "paid")
     .where("o.period_end", ">", since)
     .where("l.price_id", "is not", null)

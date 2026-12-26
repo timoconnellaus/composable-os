@@ -70,6 +70,7 @@ const ADDED = {
   views: ["rec_stored_value", "rec_stored_value_entry"],
   codes: [
     "core_agreement_not_a_minor",
+    "core_guardian_signing_not_open",
     "core_limit_at_once",
     "core_limit_in_day",
     "core_limit_in_row",

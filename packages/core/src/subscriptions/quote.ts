@@ -2,6 +2,8 @@
 // what is taken today, every payment after it, the contract's last day and the price it moves to.
 // Worked out by the same function `subscription.start` keeps its terms with (terms.ts), from the
 // same priced line, so what the page says and what is charged cannot differ. Reads only.
+
+import { wouldHold } from "../family/held-by.ts";
 import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { priceLines } from "../orders/orders.ts";
@@ -84,7 +86,7 @@ export async function quotePlan(
     plan: { object: string; id: string };
     priceId?: string | undefined;
     once?: boolean;
-    /** Staff only: who would hold it, for whether they pay to join. */
+    /** Who would hold it, for whether they pay to join: staff, anyone; a customer, their child. */
     personId?: string | undefined;
   },
 ): Promise<PlanQuote> {
@@ -115,11 +117,16 @@ export async function quotePlan(
   // As `subscription.start` would answer this caller: a guest gets no trial, a customer one, once.
   let trialDays = plan.recurring?.trialDays ?? null;
   if (trialDays && caller.kind === "public") trialDays = null;
-  if (trialDays && caller.kind === "customer") {
-    const { personId } = caller;
+  const holder = await wouldHold(
+    ctx,
+    caller.kind === "customer" ? caller.personId : null,
+    input.personId,
+    "personId",
+  );
+  if (trialDays && caller.kind === "customer" && holder) {
     if (
-      (await trialUsed(ctx, personId, plan.object)) ||
-      (await hasContinuation(ctx, personId, plan.object))
+      (await trialUsed(ctx, holder, plan.object)) ||
+      (await hasContinuation(ctx, holder, plan.object))
     ) {
       trialDays = null;
     }
@@ -130,7 +137,7 @@ export async function quotePlan(
         ctx.db,
         object,
         { planId: plan.recordId, priceId: price.id, currency, now: ctx.now },
-        { personId: caller.kind === "customer" ? caller.personId : (input.personId ?? null) },
+        { personId: holder },
       )
     : [];
   const terms = joiningTerms({

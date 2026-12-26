@@ -56,6 +56,9 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | `payWeekday` | `select` | Weekday, for prices paid by the week |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7` |   |
 | `payDate` | `number` | Date, for prices paid by the month or year |   | min 1; max 28 |   |
 | `payFirst` | `select` | The first payment is |   | one of `days`, `full` |   |
+| `tooOld` | `select` | When someone is too old for it |   | one of `move`, `end`, `ask` | Empty: as Settings, Ages and families, says. |
+| `tooOldPlan` | `relation` | The plan they move to |   | to `memberships.plan` |   |
+| `tooOldPrice` | `relation` | At this price |   | to `memberships.price` |   |
 | `showAs` | `select` | Show its prices as |   | one of `weeks`, `always`, `never` |   |
 | `status` | `select` | Status |   | one of `draft`, `on_sale`, `retired`; default `"draft"` |   |
 
@@ -64,6 +67,8 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 - `services` → `bookings.service` (many)
 - `classTypes` → `bookings.classtype` (many)
 - `rooms` → `bookings.room` (many)
+- `tooOldPlan` → `memberships.plan`
+- `tooOldPrice` → `memberships.price`
 
 ### Behaviour declarations
 
@@ -151,6 +156,11 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
           "date": "payDate",
           "first": "payFirst"
         }
+      },
+      "tooOld": {
+        "what": "tooOld",
+        "plan": "tooOldPlan",
+        "price": "tooOldPrice"
       },
       "joiningFees": {
         "object": "fee",

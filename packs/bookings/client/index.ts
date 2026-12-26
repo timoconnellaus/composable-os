@@ -20,6 +20,9 @@ import {
   type HoursStretch,
   type PackClient,
   packHooks,
+  SIGNING_HOOKS_CALL,
+  type SigningOperations,
+  signingHooks,
   todayIn,
   type UseMutation,
   type UseQuery,
@@ -118,7 +121,7 @@ type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
 };
 
 /** The operations this entry calls, as the generated client types them. */
-export type BookingsOperations = {
+export type BookingsOperations = SigningOperations & {
   "x.bookings.timetable": { kind: "query" } & Io<typeof timetable>;
   "x.bookings.classGet": { kind: "query" } & Io<typeof classGet>;
   "x.bookings.mine": { kind: "query" } & Io<typeof mine>;
@@ -743,6 +746,7 @@ export const BOOKINGS_HOOKS_CALL = {
   useSaveRecord: ["record.update"],
   useCurrency: ["settings.get"],
   useGiveBirthDate: ["me.birthDate.set"],
+  ...SIGNING_HOOKS_CALL,
   useAddBirthDate: ["person.birthDate.set"],
   useAges: ["person.ages"],
   useMyCode: ["me.code"],
@@ -1039,6 +1043,8 @@ function allBookingsHooks(
     useGiveBirthDate() {
       return useMutation({ ...api.mutation("me.birthDate.set"), gcTime: 0 });
     },
+    /** A parent or guardian signs first (ADR 2232): a parent here, or a child asks theirs. */
+    ...signingHooks(react, api),
     /** Staff: someone's date of birth, added where they had none. */
     useAddBirthDate() {
       return useMutation({ ...api.mutation("person.birthDate.set"), gcTime: 0 });

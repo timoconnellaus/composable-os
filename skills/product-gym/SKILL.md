@@ -181,6 +181,16 @@ age only. The desk is warned in orange and has "Book anyway". A gym with no ages
 for anyone's date. The demo gym has Junior Movers (6 to 12), Barbell Basics (16 and over), a Kids
 plan and two families (`demo/family.ts` and `demo/ages.ts`).
 
+**Parents and children** (stage 163, ADRs 2230 to 2234): a parent adds a child, buys plans and
+passes for them, books, pauses and cancels, all from their own account. Every booking, plan and pass
+screen asks "Who is it for?". On the same settings page the gym says whether parents can add children
+(a new gym starts with yes), what happens when a child is too old for their plan, how long before the
+family is told, and from what age a child has a sign-in of their own. **A parent signs before a child
+joins** is off in every gym, a new one too, until the gym's lawyer has read it: never turn it on in
+the setup or a scenario meant for a live gym. A child's page shows what the desk must check: a child
+to link, a signature to record, a plan they are about to grow out of. At 18 the parent's access ends
+unless the member keeps it; payments carry on. In the demo gym the Kids plan moves to Teens at 13.
+
 A member's page has six tabs: **Overview**, **Bookings**, **Training**, **Payments**, **Messages**,
 **Paperwork**. A supplier's page has its own five. Payments starts with their gym credit: the
 balance, what went in and out, Give credit and Take back (stage 155). Credit starts as never

@@ -111,6 +111,8 @@ function toTerms(row: SubscriptionRow, change: ChangeRow): PriceTerms | null {
 /** Nothing agreed for later: a subscription whose price does not move, or has. */
 export const NO_MOVE = {
   moves_at: null,
+  then_plan_id: null,
+  then_plan_title: null,
   then_price_id: null,
   then_amount: null,
   then_interval: null,
@@ -1005,8 +1007,12 @@ export function followChange(
     }
     set({ state: "applied", applied_at: ctx.now });
     postChange(ctx, row, change);
-    // The same plan: what it grants does not change.
-    return { row: toPlan(), planChanged: false };
+    // Usually the same plan, and what it grants does not change; someone too old for theirs moves to
+    // another (ADR 2233), whose grants they then have.
+    return {
+      row: toPlan(),
+      planChanged: change.to_plan_id !== null && change.to_plan_id !== row.plan_id,
+    };
   }
   if (change.kind === "upgrade") {
     if (change.state !== "requested" || !shown) return { row, planChanged: false };
@@ -1094,7 +1100,7 @@ function postChange(ctx: HandlerContext, row: SubscriptionRow, change: ChangeRow
   const money = (amount: number) => formatMoney(amount, row.currency);
   ctx.postActivity({
     subject:
-      change.kind === "move" && to
+      change.kind === "move" && to && change.to_plan_id === change.from_plan_id
         ? `Price changed as agreed: ${row.plan_title}, ${money(row.amount)} to ${money(to.amount)} every ${everyWords(to.interval, to.count)}`
         : `Plan changed: ${change.from_plan_title} to ${change.to_plan_title}`,
     payload: {

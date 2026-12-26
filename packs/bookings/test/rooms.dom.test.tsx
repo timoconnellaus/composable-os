@@ -21,7 +21,7 @@ import { RoomDay } from "../blocks/bookings-room-day/room-day.tsx";
 import { RoomSetup } from "../blocks/bookings-room-setup/setup.tsx";
 import { Rooms } from "../blocks/bookings-rooms/rooms.tsx";
 import type { BookingsOperations } from "../client/index.ts";
-import { page, says, saysNo } from "./pressing.tsx";
+import { page, says, saysNo, signsFirst } from "./pressing.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 wearWords(true);
@@ -208,6 +208,38 @@ describe.each([
     await press("Book");
     says("Your date of birth");
     saysNo("Booked:");
+  });
+
+  it("a parent signs for a child in place, and the booking goes on", async () => {
+    const signed: unknown[] = [];
+    const sent: In<"x.bookings.bookRoom">[] = [];
+    await open({
+      "me.family.statement": { statement: "I am Ava's parent or guardian." },
+      "me.family.sign": ((input: unknown) => {
+        signed.push(input);
+        return { state: "signed", by: "Priya Nair" };
+      }) as never,
+      "x.bookings.bookRoom": (input) => {
+        if (!signed.length) throw signsFirst("Ava");
+        sent.push(input);
+        return booked(input);
+      },
+    });
+    await press("SaunaYours");
+    await press("Ava");
+    await press("4:00");
+    await press("Check and book");
+    await press("Book");
+    says("I am Ava's parent or guardian.");
+    saysNo("Booked:");
+    await press("Mother");
+    await type("Your full name", "Priya Nair");
+    await press("Sign");
+    expect(signed).toEqual([
+      { personId: "per_ava", typedName: "Priya Nair", relationship: "Mother" },
+    ]);
+    expect(sent).toEqual([expect.objectContaining({ roomId: "rm_sauna", personId: "per_ava" })]);
+    says("Booked: Sauna");
   });
 
   it("a day they have used up says when they can book again", async () => {

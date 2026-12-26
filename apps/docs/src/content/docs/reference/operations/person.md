@@ -964,6 +964,7 @@ Link a guardian (a parent) to a dependant (a child) they may act for: while the 
 | `guardianId` | string | yes | min length 1, max length 64 | The parent or guardian (per_…) |
 | `dependantId` | string | yes | min length 1, max length 64 | The child they may act for (per_…) |
 | `note` | string |   | max length 500 | Why, e.g. mother, legal guardian |
+| `grownAgreed` | boolean |   |   | Someone who is 18 or over said yes to this. Asked for only then (ADR 2234) |
 
 ### Output
 

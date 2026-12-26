@@ -18,11 +18,13 @@ import { heldTerms } from "../allowance/held.ts";
 import { openUse } from "../allowance/records.ts";
 import type { EventSink } from "../automations/types.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import { requireSigned } from "../family/signed.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { GateFloor } from "../gate.ts";
 import { invoke } from "../invoke.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { bookedPerson } from "../person-stops/enforce.ts";
 import { assertCreateRules } from "../records/states.ts";
 import { extensionSettingValues, readCache } from "../records/windows.ts";
 import {
@@ -153,7 +155,9 @@ export const repeatTake = defineOperation({
       }
     }
     await assertCreateRules(early, t.makes, values, "customer");
-    // The host's own records are not asked for agreements; this one is the Person's.
+    // The host's own records are not asked for a parent's signature (ADR 2232) or agreements; this
+    // one is the Person's.
+    await requireSigned(early, bookedPerson(t.makes, null, values));
     await enforceEntry(early, t.makes, null, values, "customer");
     if (input.wait) {
       const { assertWaiting } = await import("../capacity/waitlist.ts");

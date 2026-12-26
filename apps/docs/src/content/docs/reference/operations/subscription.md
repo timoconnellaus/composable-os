@@ -671,7 +671,6 @@ What a plan costs at one of its prices, before anyone pays: what is taken today,
 | Risk | `read` |
 | Audiences | `staff`, `customer`, `public` |
 | Also | host-internal (`hostInternal`) |
-| Staff-only input | `personId` |
 
 ### Input
 
@@ -682,7 +681,7 @@ What a plan costs at one of its prices, before anyone pays: what is taken today,
 | `plan.id` | string | yes | min length 1, max length 64 | The plan |
 | `priceId` | string |   | min length 1, max length 64 | Which of the plan's prices; needed when it has several |
 | `once` | boolean |   | default `false` | The price is one paid once, upfront |
-| `personId` | string |   | min length 1, max length 64 | Staff only: who would hold it. Someone already on such a plan pays no joining fee. |
+| `personId` | string |   | min length 1, max length 64 | Who would hold it: for staff, anyone; for a signed-in customer, a child on their account. Someone already on such a plan pays no joining fee. |
 
 ### Output
 
@@ -716,7 +715,7 @@ What a plan costs at one of its prices, before anyone pays: what is taken today,
 
 ## subscription.resume
 
-Keep a subscription going that was set to end when its period does, before that happens: the provider charges the next period as usual. A signed-in customer resumes their own; staff any, with the subscriptions:manage permission. An end date set at the provider another way is refused: staff change it there. Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.
+Keep a subscription going that was set to end when its period does, before that happens: the provider charges the next period as usual. A signed-in customer resumes their own; staff any, with the subscriptions:manage permission. An end date set at the provider another way is refused: staff change it there. One ending because its holder gets too old for the plan carries on when staff resume it; a customer chooses another plan instead (me.family.tooOldAnswer). Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.
 
 |  |  |
 | --- | --- |
@@ -749,7 +748,7 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | Risk | `write` |
 | Audiences | `staff`, `customer`, `public` |
 | Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
-| Staff-only input | `holderPersonId`, `anyway`, `leaveOutFees` |
+| Staff-only input | `anyway`, `leaveOutFees` |
 
 ### Input
 
@@ -762,7 +761,7 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `returnUrl` | string | yes | min length 1, max length 2000 | Where the payer comes back to |
 | `email` | string |   | max length 320 | The payer's email. Required unless the caller is a signed-in customer. |
 | `offerId` | string |   | min length 1, max length 64 | Take your continuation offer (subscription.offer.mine): free until its date, then charged. A signed-in customer's own offer only. |
-| `holderPersonId` | string |   | min length 1, max length 64 | Staff only: the Person who holds what it gives (a child whose parent pays), when not the payer. The payer, named by email, is billed; the trial and access are the holder's. |
+| `holderPersonId` | string |   | min length 1, max length 64 | The Person who holds what it gives, when not the payer: a child whose parent pays. A signed-in customer names a child linked to them; staff anyone. The payer is billed; the trial and access are the holder's. |
 | `agreements` | array of object |   | at most 20 | A visitor without an account only: what they agreed to on the way to paying, one entry per document the host says is due (each document's current version, the name they typed, a signature for a document agreed to by drawing, every answer for a health form). A signed-in customer agrees first (me.agreements.accept); staff never agree for anyone. |
 | `agreements[].versionId` | string | yes | min length 1, max length 64 | The version's id (agv_…) the visitor read |
 | `agreements[].typedName` | string | yes | min length 1, max length 200 | The name the person typed beside the box: personal data, never shown to an AI |

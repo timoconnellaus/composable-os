@@ -1,7 +1,7 @@
 // What the plan editor holds while a plan is typed (stage 151): the sentences' choices, a plan read
 // into them and written back for `savePlan`, and what is missing before it is saved. No markup and
 // no rule of its own: the tool and the host refuse what they will not take.
-import { ageWords, formatRate, weeksWorth } from "@composable-os/client";
+import { ageWords, formatRate, priceWords, weeksWorth } from "@composable-os/client";
 import { t } from "../messages/en.ts";
 import type { PlanInput, StaffPlan } from "./index.ts";
 import {
@@ -62,6 +62,10 @@ export interface PlanForm {
   agesFrom: string;
   agesTo: string;
   agesIn: StaffPlan["agesIn"];
+  /** On the birthday that makes someone too old for it; null: as Ages and families says. */
+  tooOld: StaffPlan["tooOld"];
+  tooOldPlan: string | null;
+  tooOldPrice: string | null;
   prices: PriceForm[];
   /** Taken once, with the first payment. */
   fees: FeeForm[];
@@ -146,6 +150,9 @@ export const blankPlan = (): PlanForm => ({
   agesFrom: "",
   agesTo: "",
   agesIn: "years",
+  tooOld: null,
+  tooOldPlan: null,
+  tooOldPrice: null,
   prices: [newPrice([])],
   fees: [],
 });
@@ -173,6 +180,9 @@ export const formOf = (plan: StaffPlan): PlanForm => ({
   agesFrom: plan.agesFrom === null ? "" : String(plan.agesFrom),
   agesTo: plan.agesTo === null ? "" : String(plan.agesTo),
   agesIn: plan.agesIn,
+  tooOld: plan.tooOld,
+  tooOldPlan: plan.tooOldPlan,
+  tooOldPrice: plan.tooOldPrice,
   prices: plan.prices.map((p) => ({
     key: p.id,
     id: p.id,
@@ -199,6 +209,41 @@ export const agesOfForm = (form: PlanForm): string | null => {
   const to = wholeOf(form.agesTo);
   return from === null && to === null ? null : ageWords({ from, to, in: form.agesIn });
 };
+
+/** What is saved of growing out of it: nothing without an oldest age, a plan only for a move. */
+const tooOldOf = (form: PlanForm) => {
+  const tooOld = form.agesTo === "" ? null : form.tooOld;
+  const moves = tooOld === "move";
+  return {
+    tooOld,
+    tooOldPlan: moves ? form.tooOldPlan : null,
+    tooOldPrice: moves ? form.tooOldPrice : null,
+  };
+};
+
+/** The plans and prices someone too old for this one may move to, on sale and paid repeatedly. */
+export function moveChoices(
+  form: PlanForm,
+  plans: readonly StaffPlan[],
+  currency: string | null,
+): { planId: string; priceId: string; label: string }[] {
+  return plans
+    .filter((p) => p.id !== form.planId && p.status === "on_sale")
+    .flatMap((p) =>
+      p.prices.flatMap((price) => {
+        const every = everyOf(price);
+        return every
+          ? [
+              {
+                planId: p.id,
+                priceId: price.id,
+                label: `${p.title}, ${priceWords(price.amount, currency, every)}`,
+              },
+            ]
+          : [];
+      }),
+    );
+}
 
 /** The form with one end of its ages changed; the other end gives way when they would cross. */
 export function withAges(
@@ -288,6 +333,7 @@ export interface PlanProblems {
   fees: Record<string, { name?: string; amount?: string }>;
   /** No price at all. */
   noPrice?: string;
+  tooOld?: string;
 }
 
 /** What is missing. A draft needs only its name, and amounts that are amounts. */
@@ -312,6 +358,9 @@ export function problemsOf(form: PlanForm, onSale: boolean): PlanProblems | null
       problems.prices[p.key] = t("gym.memberships.plans.lengthMissing");
     }
   }
+  if (form.agesTo !== "" && form.tooOld === "move" && !form.tooOldPlan) {
+    problems.tooOld = t("gym.memberships.plans.tooOldMissing");
+  }
   for (const f of form.fees) {
     // As a price: one with no amount yet is left out of a draft.
     if (!onSale && f.amount.trim() === "") continue;
@@ -328,6 +377,7 @@ export function problemsOf(form: PlanForm, onSale: boolean): PlanProblems | null
     problems.uses ||
     problems.trialDays ||
     problems.noPrice ||
+    problems.tooOld ||
     Object.keys(problems.prices).length ||
     Object.keys(problems.fees).length
     ? problems
@@ -364,6 +414,7 @@ export function inputOf(form: PlanForm, status: PlanForm["status"]): PlanInput {
     agesFrom: wholeOf(form.agesFrom),
     agesTo: wholeOf(form.agesTo),
     agesIn: form.agesIn,
+    ...tooOldOf(form),
     prices: prices.map((p) => ({
       ...(p.id ? { id: p.id } : {}),
       amount: amountOf(p.amount) ?? 0,

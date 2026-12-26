@@ -31,6 +31,7 @@ import { anywaySchema } from "@composable-os/sdk";
 import { z } from "zod";
 import { guestAcceptancesSchema } from "../agreements/enforce.ts";
 import { ForbiddenError } from "../errors.ts";
+import { resumeTooOld } from "../family/too-old.ts";
 import { SUBSCRIPTION_STATES } from "../fields/subscription.ts";
 import { filterSchema } from "../filter.ts";
 import { LIST_MAX_LIMIT, sortSchema } from "../list.ts";
@@ -278,8 +279,9 @@ export const subscriptionStart = defineOperation({
       .max(64)
       .optional()
       .describe(
-        "Staff only: the Person who holds what it gives (a child whose parent pays), when not " +
-          "the payer. The payer, named by email, is billed; the trial and access are the holder's.",
+        "The Person who holds what it gives, when not the payer: a child whose parent pays. A " +
+          "signed-in customer names a child linked to them; staff anyone. The payer is billed; " +
+          "the trial and access are the holder's.",
       ),
     agreements: guestAcceptancesSchema.optional(),
     anyway: anywaySchema.optional(),
@@ -328,8 +330,8 @@ export const subscriptionStart = defineOperation({
   // Per signed-in account (ADR 0940): each opens the payment provider's page. A guest names
   // nothing yet: counted per address at the flood level.
   publicLimit: { tier: "write", perCaller: {}, group: "subscription.start" },
-  // Naming another holder is staff's until the family link (ADR 0487, amended).
-  staffInput: ["holderPersonId", "anyway", "leaveOutFees"],
+  // A holder is a parent's to name too, for a child linked to them (ADR 2231).
+  staffInput: ["anyway", "leaveOutFees"],
   hostInternal: true,
   mcp: { expose: false },
   // What a visitor typed, drew and answered never reaches the audit log.
@@ -379,7 +381,8 @@ export const subscriptionQuote = defineOperation({
       .max(64)
       .optional()
       .describe(
-        "Staff only: who would hold it. Someone already on such a plan pays no joining fee.",
+        "Who would hold it: for staff, anyone; for a signed-in customer, a child on their " +
+          "account. Someone already on such a plan pays no joining fee.",
       ),
   }),
   output: z.object({
@@ -415,7 +418,6 @@ export const subscriptionQuote = defineOperation({
   // only for a price the caller may buy.
   audiences: ["staff", "customer", "public"],
   publicLimit: { tier: "read", perCaller: {}, group: "subscription.quote" },
-  staffInput: ["personId"],
   hostInternal: true,
   mcp: { idempotent: true },
   async handler(input, ctx) {
@@ -540,7 +542,9 @@ export const subscriptionResume = defineOperation({
     "Keep a subscription going that was set to end when its period does, before that happens: " +
     "the provider charges the next period as usual. A signed-in customer resumes their own; staff " +
     "any, with the subscriptions:manage permission. An end date set at the provider another way " +
-    "is refused: staff change it there. Asked of the payment provider: the subscription shows it " +
+    "is refused: staff change it there. One ending because its holder gets too old for the plan " +
+    "carries on when staff resume it; a customer chooses another plan instead " +
+    "(me.family.tooOldAnswer). Asked of the payment provider: the subscription shows it " +
     "once the provider confirms. " +
     "A person decides, not an AI assistant.",
   input: z.object({ id: subscriptionId }),
@@ -553,7 +557,10 @@ export const subscriptionResume = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     const row = await subscriptionForChange(ctx, input.id);
-    await resumeSubscription(ctx, row);
+    // Set to end for a birthday too old for the plan (ADR 2233): staff keep it, others choose.
+    const keep = await resumeTooOld(ctx, row);
+    const sent = await resumeSubscription(ctx, row);
+    await keep?.(sent);
     return { id: row.id, requested: true as const };
   },
 });

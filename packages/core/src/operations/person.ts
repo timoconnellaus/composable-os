@@ -22,6 +22,7 @@ import { queueClosePairs } from "../duplicates/pairs.ts";
 import { possibleDuplicatesSchema } from "../duplicates/rules.ts";
 import { assertRecordCapacity } from "../entitlements.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import { queueEraseFamily, queueMergeFamily } from "../family/people.ts";
 import { isTimeZoneName } from "../fields/field-types.ts";
 import { getObject } from "../fields/index.ts";
 import { personObject } from "../fields/person.ts";
@@ -1260,6 +1261,8 @@ export const personMerge = defineOperation({
     queueMergeLinks(ctx, survivor.id, merged.id, plan);
     // Holds and what they can book (ADR 2060): a live hold on either keeps holding them.
     queueMergePersonStops(ctx, survivor.id, merged.id);
+    // What their family asked, signed and was told (stage 163, ADR 2230).
+    queueMergeFamily(ctx, survivor.id, merged.id);
     queueMergeOwing(ctx, survivor.id, merged.id);
     queueMergeVisits(ctx, survivor.id, merged.id);
     const familyLinks = {
@@ -1591,6 +1594,7 @@ export const personErase = defineOperation({
       .executeTakeFirst()) as { n: number } | undefined;
     queueEraseLinks(ctx, ids, leftAlone);
     queueErasePersonStops(ctx, ids);
+    queueEraseFamily(ctx, ids, subject.addresses);
     queueEraseOwing(ctx, ids);
     queueEraseVisits(ctx, ids);
     const counts = await queueErase(ctx, {

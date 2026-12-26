@@ -43,6 +43,8 @@ export interface Gateway {
    * default), refused with nothing changed, an unknown outcome, or the call itself failing.
    */
   nextChange: "applied" | "refused" | "unknown" | "throw";
+  /** Stage 163: how the next resumeSubscription goes at the gatekeeper (as nextChange). */
+  nextResume: "applied" | "refused" | "throw";
   /** Stage 44 step 7: how the next cancelSubscription goes at the gatekeeper (as nextChange). */
   nextCancel: "applied" | "refused" | "unknown" | "throw" | "pending" | "retryable";
   /** Stage 32b second review: what the provider's subscription reads as (getSubscription). */
@@ -127,6 +129,7 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
     nextExpiresAt: null,
     nextChange: "applied",
     nextCancel: "applied",
+    nextResume: "applied",
     providerReads: new Map(),
     beforeAnswer: null,
     charges: new Map(),
@@ -219,7 +222,15 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
           input.method === "unpauseSubscription" ||
           input.method === "voidPendingUpdate";
         const cancelling = input.method === "cancelSubscription";
-        const how = changing ? gw.nextChange : cancelling ? gw.nextCancel : "applied";
+        const resuming = input.method === "resumeSubscription";
+        const how = changing
+          ? gw.nextChange
+          : cancelling
+            ? gw.nextCancel
+            : resuming
+              ? gw.nextResume
+              : "applied";
+        if (resuming) gw.nextResume = "applied";
         if (changing) gw.nextChange = "applied";
         if (cancelling) gw.nextCancel = "applied";
         if (changing && gw.beforeAnswer) {
@@ -267,7 +278,7 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
               : { status: how === "applied" ? "sent" : "pending", id: gw.changes.length },
           // A cancel waiting for a person at the gatekeeper: only its presence is read.
           pending: waiting && waiting.decision === "review" ? [waiting.pending] : [],
-          applied: (changing || cancelling) && how !== "applied" ? [] : [action],
+          applied: (changing || cancelling || resuming) && how !== "applied" ? [] : [action],
           ...(how === "retryable"
             ? {
                 failed: [

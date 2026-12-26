@@ -584,6 +584,8 @@ export function refusalOf(
   // what is due inline (the agreements entry in @composable-os/client reads it) and, for a
   // change, asks again and tries once more. Never dressed up as "changed".
   if (rule === "agreements_due" || rule === "agreements_changed") throw error;
+  // A parent or guardian signs first (ADR 2232): back as it is too, and their screen answers it.
+  if (rule === "guardian_signs") throw error;
   const person = personRuleOf(error);
   if (person) {
     return { result: "refused", detail: null, opensAt: null, closesAt: null, ...person };
@@ -4092,6 +4094,8 @@ export function appointmentRefusalOf(
   const rule = typeof details.rule === "string" ? details.rule : "";
   // What must be agreed first goes back as it is (stage 44, ADR 0644), as for a class.
   if (rule === "agreements_due" || rule === "agreements_changed") throw error;
+  // A parent or guardian signs first (ADR 2232): back as it is too, and their screen answers it.
+  if (rule === "guardian_signs") throw error;
   const person = personRuleOf(error);
   if (person) return { result: "refused", detail: null, state: null, ...person };
   const aged = agesRefusalOf(error);

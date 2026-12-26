@@ -122,6 +122,7 @@ Start an order for one pass (a class pack, a drop-in or an intro offer). A signe
 | --- | --- | --- | --- | --- |
 | `passTypeId` | string | yes | min length 1, max length 64 |   |
 | `email` | string |   | max length 320 | A guest's email address |
+| `forPersonId` | string |   | min length 1, max length 64 | The child it is for, linked to the signed-in parent buying it: the parent pays |
 | `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first. |
 
 #### Output
@@ -150,6 +151,7 @@ Start an order for a membership plan at a price paid once, upfront (a price whos
 | `planId` | string | yes | min length 1, max length 64 |   |
 | `priceId` | string | yes | min length 1, max length 64 |   |
 | `email` | string |   | max length 320 | A guest's email address |
+| `forPersonId` | string |   | min length 1, max length 64 | The child it is for, linked to the signed-in parent buying it: the parent pays |
 | `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are |
 
 #### Output
@@ -340,6 +342,9 @@ No fields.
 | `plans[].agesFrom` | number or null | yes |   |   |
 | `plans[].agesTo` | number or null | yes |   |   |
 | `plans[].agesIn` | `"years"`, `"months"` | yes |   |   |
+| `plans[].tooOld` | `"move"`, `"end"`, `"ask"` or null | yes |   |   |
+| `plans[].tooOldPlan` | string or null | yes |   |   |
+| `plans[].tooOldPrice` | string or null | yes |   |   |
 | `plans[].prices` | array of object | yes |   |   |
 | `plans[].prices[].amount` | number | yes |   | In the major unit of `currency` |
 | `plans[].prices[].unit` | `"week"`, `"month"`, `"year"`, `"once"` | yes |   | Paid by the week, month or year; `once`: paid upfront |
@@ -393,6 +398,9 @@ For staff: save a membership plan with all of its prices and joining fees, a new
 | `agesFrom` | integer or null |   | default `null` | The youngest it is for; null: no youngest |
 | `agesTo` | integer or null |   | default `null` | The oldest it is for, included; null: no oldest |
 | `agesIn` | `"years"`, `"months"` |   | default `"years"` | What both ages are in; months for little ones |
+| `tooOld` | `"move"`, `"end"`, `"ask"` or null |   | default `null` | On the birthday that makes someone too old for it: move them to tooOldPlan at tooOldPrice, end it, or ask the family; null: as Settings, Ages and families, says |
+| `tooOldPlan` | string or null |   | default `null` | With move: the plan they move to |
+| `tooOldPrice` | string or null |   | default `null` | With move: that plan's price |
 | `status` | `"draft"`, `"on_sale"`, `"retired"` |   | default `"draft"` |   |
 | `prices` | array of object | yes | at most 12 |   |
 | `prices[].id` | string |   | min length 1, max length 64 | One of the plan's prices to change; left out, a new price |

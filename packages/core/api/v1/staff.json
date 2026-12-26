@@ -8905,7 +8905,7 @@
     },
     {
       "name": "ages.settings",
-      "description": "The business's two choices about ages: the youngest who may join (null for any age), and the age under which a parent or guardian signs first (16 or 18). With what can have ages of its own. Read-only.",
+      "description": "The business's choices about ages and families: the youngest who may join (null for any age), the age under which a parent or guardian signs first (16 or 18), whether parents may add children, whether a parent signs before a child joins, what happens when someone is too old for their plan and how many weeks before they are told, and the youngest with a sign-in of their own. With what can have ages of its own. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -8944,6 +8944,35 @@
             ],
             "description": "Under this age a parent or guardian agrees first: 16 or 18"
           },
+          "parentsAdd": {
+            "type": "boolean",
+            "description": "A parent may add a child from their own account"
+          },
+          "parentSigns": {
+            "type": "boolean",
+            "description": "A parent or guardian signs that a child may join before they buy or book"
+          },
+          "tooOld": {
+            "type": "string",
+            "enum": [
+              "move",
+              "end",
+              "ask"
+            ],
+            "description": "When someone is too old for their plan: move them to the plan that plan names, end it, or ask the family"
+          },
+          "tellWeeks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "How many weeks before that birthday the family is told"
+          },
+          "signInFrom": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 18,
+            "description": "The youngest who may have a sign-in of their own, in years"
+          },
           "things": {
             "type": "array",
             "items": {
@@ -8968,6 +8997,11 @@
         "required": [
           "joinFrom",
           "signingAge",
+          "parentsAdd",
+          "parentSigns",
+          "tooOld",
+          "tellWeeks",
+          "signInFrom",
           "things"
         ],
         "additionalProperties": false
@@ -8976,7 +9010,7 @@
     },
     {
       "name": "ages.updateSettings",
-      "description": "Change the youngest age people can join from (null for any age), or the age under which a parent or guardian signs first (16 or 18). It holds from the next booking, purchase or signature. Admins, and only a person: never the assistant, an MCP client or code.",
+      "description": "Change the business's choices about ages and families (ages.settings), those named only. They hold from the next booking, purchase, signature or sign-in. Admins, and only a person: never the assistant, an MCP client or code.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -9010,6 +9044,35 @@
               }
             ],
             "description": "Under this age a parent or guardian agrees first: 16 or 18"
+          },
+          "parentsAdd": {
+            "type": "boolean",
+            "description": "A parent may add a child from their own account"
+          },
+          "parentSigns": {
+            "type": "boolean",
+            "description": "A parent or guardian signs that a child may join before they buy or book"
+          },
+          "tooOld": {
+            "type": "string",
+            "enum": [
+              "move",
+              "end",
+              "ask"
+            ],
+            "description": "When someone is too old for their plan: move them to the plan that plan names, end it, or ask the family"
+          },
+          "tellWeeks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "How many weeks before that birthday the family is told"
+          },
+          "signInFrom": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 18,
+            "description": "The youngest who may have a sign-in of their own, in years"
           }
         },
         "additionalProperties": false
@@ -9042,11 +9105,45 @@
               }
             ],
             "description": "Under this age a parent or guardian agrees first: 16 or 18"
+          },
+          "parentsAdd": {
+            "type": "boolean",
+            "description": "A parent may add a child from their own account"
+          },
+          "parentSigns": {
+            "type": "boolean",
+            "description": "A parent or guardian signs that a child may join before they buy or book"
+          },
+          "tooOld": {
+            "type": "string",
+            "enum": [
+              "move",
+              "end",
+              "ask"
+            ],
+            "description": "When someone is too old for their plan: move them to the plan that plan names, end it, or ask the family"
+          },
+          "tellWeeks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "How many weeks before that birthday the family is told"
+          },
+          "signInFrom": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 18,
+            "description": "The youngest who may have a sign-in of their own, in years"
           }
         },
         "required": [
           "joinFrom",
-          "signingAge"
+          "signingAge",
+          "parentsAdd",
+          "parentSigns",
+          "tooOld",
+          "tellWeeks",
+          "signInFrom"
         ],
         "additionalProperties": false
       },
@@ -49162,6 +49259,744 @@
       ]
     },
     {
+      "name": "family.askToSign",
+      "description": "Email a parent or guardian a link to read and sign so a child may join, on the child's behalf: their name and address. It replaces a link still waiting. Only a person on the staff with people:link.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "The parent's or guardian's name; never with a web address in it"
+          },
+          "email": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 320,
+            "description": "Their own address: the link to sign goes to it"
+          }
+        },
+        "required": [
+          "personId",
+          "name",
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "none",
+              "needed",
+              "waiting",
+              "signed"
+            ],
+            "description": "none: nobody has to; needed: a parent has to; waiting: their link is not used yet"
+          },
+          "by": {
+            "description": "Who is waited for, or who signed",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "by"
+        ],
+        "additionalProperties": false,
+        "description": "Whether a parent or guardian has to sign before they join or book"
+      },
+      "invalidates": [
+        "family.get",
+        "family.tooOldOptions"
+      ]
+    },
+    {
+      "name": "family.get",
+      "description": "What a person's family needs from staff: requests their parent made (a child to check and link, one to take off, a sign-in address), whether a parent has signed for them and who, and birthdays near that make them too old for a plan. Only for a person on the staff; requests, notes and who signed only with people:link. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "add",
+                    "remove",
+                    "sign_in"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "waiting",
+                    "done",
+                    "refused"
+                  ]
+                },
+                "guardian": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "child": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "age": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The child's age today, from the birthday given"
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "description": "What the parent wrote for staff",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "matches": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "People on file with this name and birthday, for a waiting add"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "state",
+                "guardian",
+                "child",
+                "age",
+                "email",
+                "note",
+                "createdAt",
+                "matches"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "signing": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "needed",
+                  "waiting",
+                  "signed"
+                ],
+                "description": "none: nobody has to; needed: a parent has to; waiting: their link is not used yet"
+              },
+              "by": {
+                "description": "Who is waited for, or who signed",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "relationship": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "how": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "guardian",
+                      "link",
+                      "paper"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "at": {
+                "description": "When it was signed or sent",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "state",
+              "by",
+              "relationship",
+              "how",
+              "at"
+            ],
+            "additionalProperties": false
+          },
+          "tooOld": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "subscriptionId": {
+                  "type": "string"
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "firstName": {
+                  "type": "string"
+                },
+                "planTitle": {
+                  "type": "string"
+                },
+                "age": {
+                  "type": "number",
+                  "description": "The age they turn that day"
+                },
+                "birthday": {
+                  "type": "string",
+                  "description": "YYYY-MM-DD"
+                },
+                "what": {
+                  "type": "string",
+                  "enum": [
+                    "move",
+                    "end",
+                    "ask"
+                  ],
+                  "description": "What happens then; ask: whoever pays chooses"
+                },
+                "happensOn": {
+                  "type": "string",
+                  "description": "YYYY-MM-DD: the birthday, or when what is paid by then runs out"
+                },
+                "toPlanTitle": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "price": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "number"
+                        },
+                        "currency": {
+                          "type": "string"
+                        },
+                        "interval": {
+                          "type": "string",
+                          "enum": [
+                            "week",
+                            "month",
+                            "year"
+                          ]
+                        },
+                        "intervalCount": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "currency",
+                        "interval",
+                        "intervalCount"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What it costs then; only for whoever pays, and staff"
+                },
+                "yours": {
+                  "type": "boolean",
+                  "description": "You pay, so you choose"
+                },
+                "answered": {
+                  "type": "boolean"
+                },
+                "says": {
+                  "type": "string",
+                  "description": "It in words: \"Leo turns 13 on 4 May. Junior ends then.\""
+                }
+              },
+              "required": [
+                "id",
+                "subscriptionId",
+                "personId",
+                "firstName",
+                "planTitle",
+                "age",
+                "birthday",
+                "what",
+                "happensOn",
+                "toPlanTitle",
+                "price",
+                "yours",
+                "answered",
+                "says"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "may": {
+            "type": "object",
+            "properties": {
+              "link": {
+                "type": "boolean"
+              },
+              "plans": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "link",
+              "plans"
+            ],
+            "additionalProperties": false,
+            "description": "What the reader may do here: family links and signing, and changing plans"
+          }
+        },
+        "required": [
+          "requests",
+          "signing",
+          "tooOld",
+          "may"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "family.recordSignature",
+      "description": "Record that a parent or guardian signed on paper so a child may join: their name, what they are to the child and the day they signed. Only a person on the staff with people:link.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "signerName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The name the person typed beside the box: personal data, never shown to an AI"
+          },
+          "relationship": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "What they are to the child, in their own words: mother, father, legal guardian"
+          },
+          "signedOn": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "The date on the form, YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "personId",
+          "signerName",
+          "relationship",
+          "signedOn"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "none",
+              "needed",
+              "waiting",
+              "signed"
+            ],
+            "description": "none: nobody has to; needed: a parent has to; waiting: their link is not used yet"
+          },
+          "by": {
+            "description": "Who is waited for, or who signed",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "by"
+        ],
+        "additionalProperties": false,
+        "description": "Whether a parent or guardian has to sign before they join or book"
+      },
+      "invalidates": [
+        "family.get",
+        "family.tooOldOptions"
+      ]
+    },
+    {
+      "name": "family.requestAnswer",
+      "description": "Answer what a parent asked of their family. For a child who may be on file: link (with the person who has that name and birthday) or add someone new; the parent is emailed. For one to take off, or a sign-in address: accept. Or refuse any of them. Only a person on the staff with people:link.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The request's id (fmr_…)"
+          },
+          "do": {
+            "type": "string",
+            "enum": [
+              "link",
+              "add",
+              "accept",
+              "refuse"
+            ]
+          },
+          "personId": {
+            "description": "For link: who to link",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "id",
+          "do"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "done",
+              "refused"
+            ]
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "family.get",
+        "family.tooOldOptions"
+      ]
+    },
+    {
+      "name": "family.sweep",
+      "description": "The host's own step for families: tells whoever pays about a birthday that makes someone too old for a plan, follows what was agreed, and ends a parent's access on an 18th birthday. Bounded; nothing when nothing is due. The host's own cron only.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "told": {
+            "type": "number"
+          },
+          "ended": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "told",
+          "ended"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "family.get",
+        "family.tooOldOptions"
+      ]
+    },
+    {
+      "name": "family.tooOldAnswer",
+      "description": "Choose for a family what happens to a plan on a birthday that makes its holder too old for it: move to another plan, end, or keep it as it is. Only a person on the staff with subscriptions:manage.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The birthday's id (ags_…)"
+          },
+          "what": {
+            "type": "string",
+            "enum": [
+              "move",
+              "end",
+              "keep"
+            ],
+            "description": "move: to planId; end; keep: the plan carries on"
+          },
+          "planId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "For move: one of the plans offered"
+          },
+          "priceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "For move: its price, when it has several"
+          }
+        },
+        "required": [
+          "id",
+          "what"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "what": {
+            "type": "string",
+            "enum": [
+              "move",
+              "end",
+              "keep"
+            ]
+          }
+        },
+        "required": [
+          "what"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "family.get",
+        "family.tooOldOptions"
+      ]
+    },
+    {
+      "name": "family.tooOldOptions",
+      "description": "The plans and prices someone may move to on a birthday that makes them too old for theirs. Only for a person on the staff with subscriptions:manage. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The birthday's id (ags_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "planId": {
+                  "type": "string"
+                },
+                "planTitle": {
+                  "type": "string"
+                },
+                "priceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "In minor units"
+                },
+                "interval": {
+                  "type": "string",
+                  "enum": [
+                    "week",
+                    "month",
+                    "year"
+                  ]
+                },
+                "intervalCount": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "planId",
+                "planTitle",
+                "priceId",
+                "amount",
+                "interval",
+                "intervalCount"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "options",
+          "currency"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "fieldOptions.add",
       "description": "Add one option to an editable select field (admins), from the field's picker: give its label; its value is made from the label as Settings makes it. Appends to the stored list, so others' edits stay. If an option with that value or label is there already, nothing is written and that option is returned (added false). Pick it on the record with record.update.",
       "risk": "write",
@@ -78874,6 +79709,12 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason."
+          },
+          "forPersonId": {
+            "description": "Who holds what it gives, when not the buyer: a child linked to the signed-in parent buying it, or anyone staff name. The buyer pays",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           }
         },
         "required": [
@@ -82255,6 +83096,12 @@
             "description": "The buyer's email address. Required when the caller is not a signed-in customer; a signed-in customer's order uses their account's address and must not pass one.",
             "type": "string",
             "maxLength": 320
+          },
+          "forPersonId": {
+            "description": "Who holds what it gives, when not the buyer: a child linked to the signed-in parent buying it, or anyone staff name. The buyer pays",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           },
           "agreements": {
             "maxItems": 20,
@@ -92865,6 +93712,10 @@
             "description": "Why, e.g. mother, legal guardian",
             "type": "string",
             "maxLength": 500
+          },
+          "grownAgreed": {
+            "description": "Someone who is 18 or over said yes to this. Asked for only then (ADR 2234)",
+            "type": "boolean"
           }
         },
         "required": [
@@ -116879,6 +117730,342 @@
       "invalidates": []
     },
     {
+      "name": "signing.sign",
+      "description": "Sign for a child from the emailed link, as their parent or guardian: type your name, say what you are to them, and agree to each document the page showed (agreements, one for each). It is done once. The child is emailed that they can join, when they have an address, and nothing is booked or paid by it.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The signing's id (gsg_…), from the link"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The token from the link in the email"
+          },
+          "typedName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The name the person typed beside the box: personal data, never shown to an AI"
+          },
+          "relationship": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "What they are to the child, in their own words: mother, father, legal guardian"
+          },
+          "agreements": {
+            "default": [],
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "versionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The version read (agv_…)"
+                },
+                "typedName": {
+                  "description": "The name typed under it",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "signature": {
+                  "type": "object",
+                  "properties": {
+                    "width": {
+                      "type": "number",
+                      "const": 1000
+                    },
+                    "height": {
+                      "type": "number",
+                      "const": 400
+                    },
+                    "strokes": {
+                      "minItems": 1,
+                      "maxItems": 30,
+                      "type": "array",
+                      "items": {
+                        "minItems": 1,
+                        "maxItems": 5000,
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 400
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "width",
+                    "height",
+                    "strokes"
+                  ],
+                  "additionalProperties": false,
+                  "description": "A drawn signature as strokes in a 1000 by 400 box: personal data"
+                },
+                "answers": {
+                  "minItems": 1,
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "yes": {
+                        "type": "boolean"
+                      },
+                      "note": {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "yes"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "A health form's answers: health information, never shown to an AI or logged"
+                }
+              },
+              "required": [
+                "versionId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "token",
+          "typedName",
+          "relationship"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "const": "signed"
+          },
+          "childName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "childName"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "signing.view"
+      ]
+    },
+    {
+      "name": "signing.view",
+      "description": "See what a parent or guardian is asked to sign, from the link a child had emailed to them: the child's first name, the business, the sentence to sign and the documents due for the child. The link opens this one page, for two weeks. A wrong id, a wrong token and an old link are all not found. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The signing's id (gsg_…), from the link"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The token from the link in the email"
+          }
+        },
+        "required": [
+          "id",
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "signed"
+            ]
+          },
+          "childName": {
+            "type": "string",
+            "description": "The child's first name"
+          },
+          "business": {
+            "type": "string"
+          },
+          "signerName": {
+            "type": "string",
+            "description": "The name the child gave"
+          },
+          "statement": {
+            "type": "string"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "documentId": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "number"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "body": {},
+                "tickLabel": {
+                  "type": "string"
+                },
+                "childTickLabel": {
+                  "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "questions": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "childText": {
+                            "description": "As a parent or guardian is asked it, {name} where the child's first name goes",
+                            "type": "string"
+                          },
+                          "noteOnYes": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "text",
+                          "noteOnYes"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "how": {
+                  "type": "string",
+                  "enum": [
+                    "typed",
+                    "drawn"
+                  ]
+                },
+                "effectiveFrom": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "documentId",
+                "number",
+                "kind",
+                "title",
+                "body",
+                "tickLabel",
+                "childTickLabel",
+                "questions",
+                "how",
+                "effectiveFrom",
+                "hash"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The business's own documents due for the child, to agree to in the same step"
+          },
+          "childEmailed": {
+            "type": "boolean",
+            "description": "Signed, and an email goes to the child to say so; false: they have no address"
+          }
+        },
+        "required": [
+          "state",
+          "childName",
+          "business",
+          "signerName",
+          "statement",
+          "documents",
+          "childEmailed"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "staffing.due",
       "description": "Platform use only (the minute cron, as the host): open offers past their cut-off lapse and their offerers and the rosterers are told; once a day the rosterers hear of every shift with nobody on it in the uncovered window; a time entry left open past its finish is marked finish missing and its person told; once a day each approver hears how many time entries wait. Returns what it did.",
       "risk": "write",
@@ -120335,7 +121522,7 @@
             "type": "boolean"
           },
           "personId": {
-            "description": "Staff only: who would hold it. Someone already on such a plan pays no joining fee.",
+            "description": "Who would hold it: for staff, anyone; for a signed-in customer, a child on their account. Someone already on such a plan pays no joining fee.",
             "type": "string",
             "minLength": 1,
             "maxLength": 64
@@ -120542,7 +121729,7 @@
     },
     {
       "name": "subscription.resume",
-      "description": "Keep a subscription going that was set to end when its period does, before that happens: the provider charges the next period as usual. A signed-in customer resumes their own; staff any, with the subscriptions:manage permission. An end date set at the provider another way is refused: staff change it there. Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.",
+      "description": "Keep a subscription going that was set to end when its period does, before that happens: the provider charges the next period as usual. A signed-in customer resumes their own; staff any, with the subscriptions:manage permission. An end date set at the provider another way is refused: staff change it there. One ending because its holder gets too old for the plan carries on when staff resume it; a customer chooses another plan instead (me.family.tooOldAnswer). Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -120646,7 +121833,7 @@
             "maxLength": 64
           },
           "holderPersonId": {
-            "description": "Staff only: the Person who holds what it gives (a child whose parent pays), when not the payer. The payer, named by email, is billed; the trial and access are the holder's.",
+            "description": "The Person who holds what it gives, when not the payer: a child whose parent pays. A signed-in customer names a child linked to them; staff anyone. The payer is billed; the trial and access are the holder's.",
             "type": "string",
             "minLength": 1,
             "maxLength": 64
@@ -168181,6 +169368,51 @@
               "months"
             ]
           },
+          "tooOld": {
+            "default": null,
+            "description": "On the birthday that makes someone too old for it: move them to tooOldPlan at tooOldPrice, end it, or ask the family; null: as Settings, Ages and families, says",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "move",
+                  "end",
+                  "ask"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tooOldPlan": {
+            "default": null,
+            "description": "With move: the plan they move to",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tooOldPrice": {
+            "default": null,
+            "description": "With move: that plan's price",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "default": "draft",
             "type": "string",
@@ -168526,6 +169758,33 @@
                     "months"
                   ]
                 },
+                "tooOld": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "move",
+                        "end",
+                        "ask"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "tooOldPlan": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tooOldPrice": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "prices": {
                   "type": "array",
                   "items": {
@@ -168665,6 +169924,9 @@
                 "agesFrom",
                 "agesTo",
                 "agesIn",
+                "tooOld",
+                "tooOldPlan",
+                "tooOldPrice",
                 "prices",
                 "fees"
               ],

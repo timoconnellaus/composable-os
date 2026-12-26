@@ -52,6 +52,7 @@ import {
   type StartRunInput,
   sendAgreementAskMail,
   sendAgreementCopies,
+  sendFamilyMail,
   sendPersonStopMail,
   sendReadyPushes,
   sendReadyTexts,
@@ -598,6 +599,7 @@ export async function minuteTick(env: Env, at: Date) {
       agreementCopies: null,
       agreementAsks: null,
       personStopMail: null,
+      familyMail: null,
       owing: null,
       quotes: null,
       customerSignup: null,
@@ -742,6 +744,13 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.holds },
     ),
   );
+  // Emails to families (stage 163): a parent's link to sign, a birthday too old for a plan, 18.
+  const familyMail = await minuteStep("family emails", () =>
+    sendFamilyMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.family },
+    ),
+  );
   // Money owed (stage 160, ADRs 2201 and 2202): emails about it, and amounts to give the payment
   // provider for someone's next payment.
   const owing = await minuteStep("money owed", () =>
@@ -826,6 +835,7 @@ export async function minuteTick(env: Env, at: Date) {
     agreementCopies,
     agreementAsks,
     personStopMail,
+    familyMail,
     owing,
     quotes,
     customerSignup,

@@ -809,6 +809,7 @@ export const WORDS: Record<string, string> = {
   "gym.repeat.why.onHold": "they are on hold",
   "gym.repeat.why.other": "it was not open to book",
   "gym.repeat.why.paused": "their membership is paused",
+  "gym.repeat.why.signs": "a parent or guardian signs first",
   "gym.today.done": "Done",
   "gym.today.stillToRun": "Still to run",
   "gym.today.stillToRunToday": "Still to run today",

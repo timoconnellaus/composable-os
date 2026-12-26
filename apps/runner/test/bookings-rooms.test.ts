@@ -655,6 +655,22 @@ describe("ages", () => {
       person: child.personId,
       madeBy: parent.personId,
     });
+    // Where a parent signs first, the refusal comes back as it is, for the screen to answer.
+    await run("ages.updateSettings", { parentSigns: true }, staff());
+    try {
+      const again = () => book(parent, court.roomId, at(4, 9), { personId: child.personId });
+      await expect(again()).rejects.toMatchObject({
+        details: { details: { rule: "guardian_signs", personId: child.personId, self: false } },
+      });
+      await run(
+        "me.family.sign",
+        { personId: child.personId, typedName: "Fixture Parent", relationship: "Mother" },
+        as(parent),
+      );
+      expect((await again()).result).toBe("booked");
+    } finally {
+      await run("ages.updateSettings", { parentSigns: false }, staff());
+    }
   });
 });
 

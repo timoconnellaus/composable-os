@@ -17,6 +17,9 @@ import {
   formatMajor as formatPrice,
   type PackClient,
   packHooks,
+  SIGNING_HOOKS_CALL,
+  type SigningOperations,
+  signingHooks,
   type UseMutation,
   type UseQuery,
 } from "@composable-os/client";
@@ -249,7 +252,7 @@ export interface PlanQuote {
 }
 
 /** The operations this entry calls, as the generated client types them. */
-export type MembershipsOperations = {
+export type MembershipsOperations = SigningOperations & {
   "x.memberships.plans": { kind: "query" } & Io<typeof plans>;
   "x.memberships.passTypes": { kind: "query" } & Io<typeof passTypes>;
   "x.memberships.buyPlan": { kind: "mutation" } & Io<typeof buyPlan>;
@@ -298,7 +301,12 @@ export type MembershipsOperations = {
   // What a plan comes to at one of its prices, before anyone pays (stage 151, ADR 2111).
   "subscription.quote": {
     kind: "query";
-    input: { plan: { object: string; id: string }; priceId?: string; once?: boolean };
+    input: {
+      plan: { object: string; id: string };
+      priceId?: string;
+      once?: boolean;
+      personId?: string;
+    };
     output: PlanQuote;
   };
   // A membership is a subscription to a plan (stage 32a): the host's own operations, web only.
@@ -310,6 +318,8 @@ export type MembershipsOperations = {
       priceId?: string;
       returnUrl: string;
       email?: string;
+      /** The child it is for, linked to the parent who joins them and pays (ADR 2231). */
+      holderPersonId?: string;
       offerId?: string;
       /**
        * A guest only: what they agreed to on the way (stage 44, ADR 0644), each
@@ -708,6 +718,7 @@ export const MEMBERSHIPS_HOOKS_CALL = {
   useRoomPlansSave: ["x.memberships.roomPlansSave"],
   useStaffPassTypes: ["record.list"],
   useGiveBirthDate: ["me.birthDate.set"],
+  ...SIGNING_HOOKS_CALL,
   useAddBirthDate: ["person.birthDate.set"],
   // A membership's billing (stage 32a's flows). Every action is the web's: a native block may
   // read the subscription only (the block lint).
@@ -767,15 +778,23 @@ function allMembershipsHooks(
     useGiveBirthDate() {
       return useMutation({ ...api.mutation("me.birthDate.set"), gcTime: 0 });
     },
+    /** A parent or guardian signs first (ADR 2232): a parent here, or a child asks theirs. */
+    ...signingHooks(react, api),
     /**
      * What a plan comes to at one of its prices: taken today, each payment after, the contract's
-     * last day. The host's answer, the same it keeps to when they join.
+     * last day. The host's answer, the same it keeps to when they join. `forPersonId`: the child
+     * who joins, who may pay a joining fee their parent does not.
      */
-    useQuote(planId: string, price: { id: string; once: boolean } | null) {
+    useQuote(
+      planId: string,
+      price: { id: string; once: boolean } | null,
+      forPersonId?: string | null,
+    ) {
       return useQuery({
         ...api.query("subscription.quote", {
           plan: { object: PLAN, id: planId },
           ...(price ? { priceId: price.id, once: price.once } : {}),
+          ...(forPersonId ? { personId: forPersonId } : {}),
         }),
         enabled: price !== null,
       });

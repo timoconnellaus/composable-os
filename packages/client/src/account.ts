@@ -25,6 +25,7 @@ import {
   monthName,
   type PaidEvery,
 } from "./display.ts";
+import { FAMILY_HOOKS_CALL, type FamilyOperations, familyHooks } from "./family.ts";
 import type { ClientHolding, PackClient, UseMutation, UseQuery } from "./hooks.ts";
 import { packHooks } from "./hooks.ts";
 import { joinName, splitName } from "./names.ts";
@@ -321,7 +322,7 @@ export interface DeleteDone {
 }
 
 /** The operations this entry calls, as the generated client types them. */
-export type AccountOperations = {
+export type AccountOperations = FamilyOperations & {
   "me.portal": { kind: "query"; input: Record<string, never>; output: AccountPortal };
   "me.attention": { kind: "query"; input: Record<string, never>; output: AccountAttention };
   "owing.get": {
@@ -1479,30 +1480,35 @@ export function attentionTarget(
 export type AccountUseQuery = UseQuery;
 export type AccountUseMutation = UseMutation;
 
-/** The operations each hook calls (ADR 0453). */
-export const ACCOUNT_HOOKS_CALL = {
-  usePortal: ["me.portal"],
-  useAttention: ["me.attention"],
-  useChangeEmail: ["me.email.change"],
-  useConfirmEmail: ["me.email.confirm"],
-  useDeleteAccount: ["me.deleteAccount"],
-  useMe: ["me.get"],
-  useUpdateMe: ["me.update"],
-  useBirthday: ["me.birthday.get"],
-  useSetBirthday: ["me.birthday.set"],
-  useSessions: ["me.sessions.list"],
-  useRevokeSession: ["me.sessions.revoke"],
-  useFamily: ["me.family"],
-  useOrders: ["my.list"],
-  useSubscriptions: ["subscription.list"],
-  useCancelSubscription: ["subscription.cancel"],
-  useResumeSubscription: ["subscription.resume"],
-  useBillingPortal: ["subscription.portal"],
-  useOwing: ["owing.get"],
-  useCheckoutOrder: ["order.checkout"],
-  useContactChoices: ["me.contact.choices"],
-  useSetContactChoices: ["me.contact.setChoices"],
-} as const;
+/**
+ * The operations each hook calls (ADR 0453). Made by a call marked pure: a spread alone would keep
+ * these names in the bundle of an app that never opens the account.
+ */
+export const ACCOUNT_HOOKS_CALL = /* @__PURE__ */ (() =>
+  ({
+    usePortal: ["me.portal"],
+    useAttention: ["me.attention"],
+    useChangeEmail: ["me.email.change"],
+    useConfirmEmail: ["me.email.confirm"],
+    useDeleteAccount: ["me.deleteAccount"],
+    useMe: ["me.get"],
+    useUpdateMe: ["me.update"],
+    useBirthday: ["me.birthday.get"],
+    useSetBirthday: ["me.birthday.set"],
+    useSessions: ["me.sessions.list"],
+    useRevokeSession: ["me.sessions.revoke"],
+    useFamily: ["me.family"],
+    ...FAMILY_HOOKS_CALL,
+    useOrders: ["my.list"],
+    useSubscriptions: ["subscription.list"],
+    useCancelSubscription: ["subscription.cancel"],
+    useResumeSubscription: ["subscription.resume"],
+    useBillingPortal: ["subscription.portal"],
+    useOwing: ["owing.get"],
+    useCheckoutOrder: ["order.checkout"],
+    useContactChoices: ["me.contact.choices"],
+    useSetContactChoices: ["me.contact.setChoices"],
+  }) as const)();
 
 /**
  * The app's React functions, as far as these hooks use them. `useQueryClient` (TanStack Query's)
@@ -1592,6 +1598,7 @@ function allAccountHooks(react: AccountReact, api: AccountClient) {
     useFamily() {
       return useQuery(api.query("me.family", {}));
     },
+    ...familyHooks(react, api),
     /** One page of their orders with lines, newest first: pass a page's `nextCursor` for the next. */
     useOrders(cursor?: string) {
       // Keyed under my.list, so a mutation that makes my.list stale refreshes it too.

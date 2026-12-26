@@ -18,6 +18,8 @@
 // came of the first ask and `end_outcome` of the second. A lost or refused ask is made again, an
 // hour later at the soonest; a refusal tells staff once.
 //
+// `then_plan_id` says the move is to another plan too: someone too old for theirs (ADR 2233).
+//
 // It waits for a subscription that is failing, paused or has another change open, and does nothing
 // for one set to end. If its day passes meanwhile, the new price starts at the end of what is paid.
 import type { CoreDatabase, CrmDb } from "@composable-os/db";
@@ -261,6 +263,10 @@ export async function sweepMoves(ctx: HandlerContext): Promise<AfterCommit<{ ask
   });
 }
 
+/** Why it moves, for staff and the provider: never anything about the person. */
+const movesFor = (row: SubscriptionRow) =>
+  row.then_plan_id ? "Too old for the plan they had" : "The price agreed when they joined";
+
 function moveChange(ctx: HandlerContext, row: Moving, id: string, step: MoveStep): ChangeRow {
   const starts = step.do === "move" ? (step.startsAt ?? row.current_period_end) : row.moves_at;
   return {
@@ -273,8 +279,9 @@ function moveChange(ctx: HandlerContext, row: Moving, id: string, step: MoveStep
     from_amount: row.amount,
     from_interval: row.interval,
     from_interval_count: row.interval_count,
-    to_plan_id: row.plan_id,
-    to_plan_title: row.plan_title,
+    // Someone too old for their plan moves to another one with its price (ADR 2233).
+    to_plan_id: row.then_plan_id ?? row.plan_id,
+    to_plan_title: row.then_plan_title ?? row.plan_title,
     to_amount: row.then_amount,
     to_price_id: row.then_price_id,
     to_interval: row.then_interval,
@@ -292,7 +299,7 @@ function moveChange(ctx: HandlerContext, row: Moving, id: string, step: MoveStep
     end_outcome: null,
     end_error: null,
     end_at: null,
-    reason: "The price agreed when they joined",
+    reason: movesFor(row),
     requested_by: "host",
     requested_at: ctx.now,
     applied_at: null,
@@ -322,10 +329,14 @@ function ask(
           intervalCount: row.then_interval_count,
           ...(step.startsAt ? { startsAt: step.startsAt } : {}),
         }),
-    description: row.plan_title.slice(0, 200) || row.plan_id,
+    description:
+      (step.do === "move" ? (row.then_plan_title ?? row.plan_title) : row.plan_title).slice(
+        0,
+        200,
+      ) || row.plan_id,
     when: "next_period",
     taxed: row.tax_code !== null,
-    reason: "The price agreed when they joined",
+    reason: movesFor(row),
   });
 }
 

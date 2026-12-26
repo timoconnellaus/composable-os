@@ -7,6 +7,7 @@ import {
   formatDay,
   formatMinuteOfDay,
   purchaseErrorWords,
+  signingRefusal,
 } from "@composable-os/client";
 import { t } from "../messages/en.ts";
 import type { BookingsHooks, BookingsOperations } from "./index.ts";
@@ -101,6 +102,7 @@ export function notBookedWords(reason: string): string {
     closed: "gym.repeat.why.full",
     class_moved: "gym.repeat.why.moved",
     agreements_due: "gym.repeat.why.agreement",
+    guardian_signs: "gym.repeat.why.signs",
   };
   return t("gym.repeat.why", { why: t(words[why] ?? "gym.repeat.why.other") });
 }
@@ -119,7 +121,8 @@ export function weekOf(
 
 // --- The steps ---------------------------------------------------------------------------------------
 
-const noAnswer = (error: unknown) => purchaseErrorWords(error) ?? t("gym.repeat.noAnswer");
+const noAnswer = (error: unknown) =>
+  signingRefusal(error)?.message || (purchaseErrorWords(error) ?? t("gym.repeat.noAnswer"));
 
 /** What was done, in words, with what takes it back where something can. */
 export type Said = (message: string, undo?: () => void) => void;

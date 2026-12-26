@@ -29,6 +29,7 @@ import {
   type AccountSignIn,
   type AgreementsHooks,
   type CalendarHooks,
+  type FamilyHooks,
   portalSections,
 } from "@composable-os/client";
 import { type ComponentType, createElement, type ReactNode, useMemo } from "react";
@@ -102,7 +103,7 @@ type Hooks = Pick<
   | "useConfirmEmail"
   | "useDeleteAccount"
 > &
-  Partial<Pick<AccountHooks, "useOwing">>;
+  Partial<FamilyHooks & Pick<AccountHooks, "useOwing">>;
 
 export function MyAccount({
   account,

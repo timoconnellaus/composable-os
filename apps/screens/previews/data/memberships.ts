@@ -176,6 +176,9 @@ const staffPlan = (
   agesFrom: null,
   agesTo: null,
   agesIn: "years",
+  tooOld: null,
+  tooOldPlan: null,
+  tooOldPrice: null,
   fees: [],
   ...more,
 });

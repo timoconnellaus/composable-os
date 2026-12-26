@@ -217,6 +217,9 @@ export const buyPlan = defineTool({
     planId: id,
     priceId: id,
     email: z.string().trim().max(320).optional().describe("A guest's email address"),
+    forPersonId: id
+      .optional()
+      .describe("The child it is for, linked to the signed-in parent buying it: the parent pays"),
     agreements: z
       .array(z.record(z.string(), z.unknown()))
       .max(20)
@@ -245,6 +248,7 @@ export const buyPlan = defineTool({
       lines: [{ object: PLAN, id: input.planId, quantity: 1, priceId: input.priceId }],
       pay: "full",
       ...(input.email === undefined ? {} : { email: input.email }),
+      ...(input.forPersonId === undefined ? {} : { forPersonId: input.forPersonId }),
       ...(input.agreements === undefined ? {} : { agreements: input.agreements }),
     });
     return {
@@ -265,6 +269,7 @@ const payFirst = z.enum(["days", "full"]);
 
 const age = z.number().int().min(0).max(120);
 const agesIn = z.enum(["years", "months"]);
+const tooOld = z.enum(["move", "end", "ask"]);
 
 /** What a plan is, beside its prices: as the editor reads it and saves it. */
 const planFields = {
@@ -309,6 +314,15 @@ const planFields = {
   agesFrom: age.nullable().default(null).describe("The youngest it is for; null: no youngest"),
   agesTo: age.nullable().default(null).describe("The oldest it is for, included; null: no oldest"),
   agesIn: agesIn.default("years").describe("What both ages are in; months for little ones"),
+  tooOld: tooOld
+    .nullable()
+    .default(null)
+    .describe(
+      "On the birthday that makes someone too old for it: move them to tooOldPlan at " +
+        "tooOldPrice, end it, or ask the family; null: as Settings, Ages and families, says",
+    ),
+  tooOldPlan: id.nullable().default(null).describe("With move: the plan they move to"),
+  tooOldPrice: id.nullable().default(null).describe("With move: that plan's price"),
 };
 
 const staffPrice = priceTerms.extend({
@@ -357,6 +371,9 @@ export const staffPlans = defineTool({
         agesFrom: z.number().nullable(),
         agesTo: z.number().nullable(),
         agesIn,
+        tooOld: tooOld.nullable(),
+        tooOldPlan: z.string().nullable(),
+        tooOldPrice: z.string().nullable(),
         prices: z.array(staffPrice),
         fees: z.array(staffFee).describe("Taken once, with the first payment"),
       }),
@@ -403,6 +420,9 @@ export const staffPlans = defineTool({
           agesFrom: num(v.agesFrom),
           agesTo: num(v.agesTo),
           agesIn: oneOf(v.agesIn, agesIn.options, "years"),
+          tooOld: tooOld.nullable().catch(null).parse(text(v.tooOld)),
+          tooOldPlan: text(v.tooOldPlan),
+          tooOldPrice: text(v.tooOldPrice),
           prices: (prices.get(plan.id) ?? []).map((p) => ({
             id: p.id,
             ...termsOf(p),
@@ -536,6 +556,9 @@ export const savePlan = defineTool({
     if (fields.agesFrom !== null && fields.agesTo !== null && fields.agesFrom > fields.agesTo) {
       refuse("The oldest age can't be under the youngest", { rule: "ages", field: "agesTo" });
     }
+    if (fields.tooOld === "move" && (!fields.tooOldPlan || fields.tooOldPlan === planId)) {
+      refuse("Choose the plan they move to", { rule: "too_old_plan", field: "tooOldPlan" });
+    }
     if (wanted === "on_sale" && prices.length === 0) {
       refuse("Add a price first", { rule: "no_price" });
     }
@@ -571,6 +594,7 @@ export const savePlan = defineTool({
     const values = {
       ...fields,
       ...(fields.payDay === "shared" ? {} : { payWeekday: null, payDate: null, payFirst: null }),
+      ...(fields.tooOld === "move" ? {} : { tooOldPlan: null, tooOldPrice: null }),
     };
     const nowOnSale = before?.values.status === "on_sale";
     let savedId = planId;

@@ -50,7 +50,7 @@ export interface PersonCheck {
 const textOf = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
 
 /** The Person a write books now, or null when it books nobody (or nobody new). */
-function bookedPerson(
+export function bookedPerson(
   object: ObjectDefinition,
   before: Record<string, unknown> | null,
   after: Record<string, unknown>,

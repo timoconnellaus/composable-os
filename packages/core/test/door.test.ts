@@ -536,7 +536,7 @@ describe("each reason stops the code with its own sentence", () => {
 
   it("a parent's debt stops their child here only when the business holds children too", async () => {
     const parent = await onPlan();
-    const child = await onPlan();
+    const child = await onPlan("2013-05-01");
     const due = minutes(AT_10, -21 * DAY);
     await rawSql.run(
       `INSERT INTO core_person_link (id, guardian_id, dependant_id, kind, created_by, created_at)

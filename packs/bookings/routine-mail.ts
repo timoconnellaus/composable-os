@@ -717,6 +717,7 @@ export const bookingsRoutineMail = {
           full: "the class is full",
           limit: "it would go past how much one person can book",
           agreement: "there is something to read and agree to first",
+          signs: "a parent or guardian signs first",
           other: "it is not open to book",
         },
       },

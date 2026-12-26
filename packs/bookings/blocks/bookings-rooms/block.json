@@ -12,6 +12,9 @@
     "x.bookings.cancelRoom",
     "x.bookings.moveRoom",
     "me.family",
+    "me.family.statement",
+    "me.family.sign",
+    "me.family.askToSign",
     "me.agreements.due",
     "me.agreements.accept"
   ],
@@ -26,7 +29,8 @@
     "ui-item",
     "ui-toggle-group",
     "web-agree",
-    "web-birth-date"
+    "web-birth-date",
+    "web-family"
   ],
   "packages": {
     "@composable-os/client": "*",

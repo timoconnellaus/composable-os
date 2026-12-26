@@ -5,6 +5,7 @@
 // the business, where it allows that.
 //
 // What must be agreed to first (stage 44) is asked for on the way, from "Book".
+import { type SigningHooks, signingHooksOf } from "@composable-os/client";
 import type {
   BookableRoom,
   BookingsHooks,
@@ -46,12 +47,14 @@ import { Stepper } from "../native-base/stepper.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import { BirthDateStep } from "../native-birth-date/birth-date-step.tsx";
+import { SignStep } from "../native-family/sign-step.tsx";
 import { RoomTimes } from "./room-times.tsx";
 
 export type BookRoomHooks = Pick<
   BookingsHooks,
   "useFamily" | "useRoomTimes" | "useRoomCheck" | "useBookRoom" | "useGiveBirthDate"
->;
+> &
+  Partial<SigningHooks>;
 
 export function BookRoom({
   bookings,
@@ -104,6 +107,25 @@ export function BookRoom({
         onBack={run.notNow}
         submitLabel={t("gym.oneToOne.book")}
         onGiven={() => run.confirm()}
+      />
+    );
+  }
+  if (run.sign) {
+    const signing = signingHooksOf(bookings);
+    return signing ? (
+      <SignStep
+        asked={run.sign}
+        hooks={signing}
+        back={t("gym.room.checkAndBook")}
+        onBack={run.notNow}
+        onSigned={() => run.confirm()}
+      />
+    ) : (
+      <Page
+        back={t("gym.room.checkAndBook")}
+        onBack={run.notNow}
+        title={room.name}
+        problem={run.sign.message}
       />
     );
   }

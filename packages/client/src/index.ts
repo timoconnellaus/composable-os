@@ -12,6 +12,7 @@ export * from "./credit.ts";
 export * from "./display.ts";
 export * from "./door.ts";
 export * from "./errors.ts";
+export * from "./family.ts";
 export * from "./files.ts";
 export * from "./hooks.ts";
 export * from "./hours.ts";

@@ -171,7 +171,8 @@ describe("finding a class on a phone", () => {
     expect(pressables().map((node) => node.textContent)).not.toContain("Book class");
     // A child's own plan says when it opens to them.
     await press(t("gym.app.titleClasses"));
-    await press("Leo Moore");
+    await press("Who is it for?");
+    await press("Leo");
     expect(asked).toContainEqual(expect.objectContaining({ forPersonId: "p_11" }));
   });
 

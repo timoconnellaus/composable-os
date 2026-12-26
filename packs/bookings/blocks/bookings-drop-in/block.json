@@ -12,7 +12,10 @@
     "order.toPay",
     "order.applyGiftCard",
     "order.removeGiftCard",
-    "me.birthDate.set"
+    "me.birthDate.set",
+    "me.family.statement",
+    "me.family.sign",
+    "me.family.askToSign"
   ],
   "files": ["drop-in.tsx", "LICENSE"],
   "dependsOn": [
@@ -23,7 +26,8 @@
     "ui-input",
     "web-agree",
     "web-pay",
-    "web-birth-date"
+    "web-birth-date",
+    "web-family"
   ],
   "packages": {
     "@composable-os/client": "*",

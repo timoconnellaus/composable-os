@@ -18,7 +18,7 @@ import {
   todayWords,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Fact } from "../native-base/fact.tsx";
@@ -28,8 +28,12 @@ import { List } from "../native-base/list.tsx";
 import { OptionRow } from "../native-base/option-row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
+import { WhoFor } from "../native-family/who-for.tsx";
 
-type Hooks = Pick<MembershipsHooks, "usePlans" | "useQuote">;
+/** `useFamily` (stage 163): someone with children on their account is asked who it is for. */
+type Hooks = Pick<MembershipsHooks, "usePlans" | "useQuote"> &
+  Partial<Pick<MembershipsHooks, "useFamily">>;
+type Join = (plan: { planId: string; priceId: string; personId?: string }) => void;
 
 export function PlansScreen({
   memberships,
@@ -40,14 +44,21 @@ export function PlansScreen({
   memberships: Hooks;
   /** The plan open first. */
   planId?: string;
-  /** Opens the plan's page on the business's website, where people join. */
-  onJoin?: (plan: { planId: string; priceId: string }) => void;
+  /** Opens the plan's page on the business's website, where people join; `personId`: the child. */
+  onJoin?: Join;
   /** Opens the way to ask the business, for a plan whose price is not shown. */
   onContact?: () => void;
 }) {
-  const { data, isPending, error } = memberships.usePlans();
+  const [childId, setChildId] = useState<string | null>(null);
+  const { data, isPending, error } = memberships.usePlans(childId ? { personId: childId } : {});
   const [open, setOpen] = useState<string | null>(planId ?? null);
   const plan = data?.plans.find((p) => p.id === open);
+  const child = data?.for && !data.for.self ? data.for : null;
+  // A child's list holds only the plans that are for them, by age.
+  const shown = (data?.plans ?? []).filter((p) => !child || p.fits !== false);
+  const who = memberships.useFamily ? (
+    <Who useFamily={memberships.useFamily} value={childId} onChange={setChildId} />
+  ) : null;
   if (data && plan) {
     return (
       <PlanPage
@@ -55,35 +66,51 @@ export function PlansScreen({
         memberships={memberships}
         plan={plan}
         currency={data.currency}
+        child={child}
+        who={who}
         onBack={() => setOpen(null)}
         onJoin={onJoin}
         onContact={onContact}
       />
     );
   }
-  const groups = [...new Set((data?.plans ?? []).map((p) => p.group))];
+  const groups = [...new Set(shown.map((p) => p.group))];
   return (
     <Screen title={t("gym.memberships.plans.plans")}>
+      {who}
       {isPending ? (
         <Text tone="muted" accessibilityRole="progressbar">
           {t("gym.memberships.plans.loading")}
         </Text>
       ) : null}
       {error ? <Text accessibilityRole="alert">{t("gym.memberships.plans.notLoaded")}</Text> : null}
-      {data && !data.plans.length ? (
+      {data && !shown.length ? (
         <List empty={t("gym.memberships.plans.noneOnSale")}>{[]}</List>
       ) : null}
       {groups.map((group) => (
         <Group
           key={group ?? ""}
           group={group}
-          plans={(data?.plans ?? []).filter((p) => p.group === group)}
+          plans={shown.filter((p) => p.group === group)}
           currency={data?.currency ?? null}
           onOpen={setOpen}
         />
       ))}
     </Screen>
   );
+}
+
+/** Their children, asked for only where the app can read the family. */
+function Who({
+  useFamily,
+  value,
+  onChange,
+}: {
+  useFamily: MembershipsHooks["useFamily"];
+  value: string | null;
+  onChange: (personId: string | null) => void;
+}) {
+  return <WhoFor people={useFamily().data?.dependants ?? []} value={value} onChange={onChange} />;
 }
 
 function Group({
@@ -121,6 +148,8 @@ function PlanPage({
   memberships,
   plan,
   currency,
+  child,
+  who,
   onBack,
   onJoin,
   onContact,
@@ -128,8 +157,11 @@ function PlanPage({
   memberships: Hooks;
   plan: Plan;
   currency: string | null;
+  /** The child who will hold it; null: the reader. */
+  child: { personId: string; name: string } | null;
+  who: ReactNode;
   onBack: () => void;
-  onJoin?: (plan: { planId: string; priceId: string }) => void;
+  onJoin?: Join;
   onContact?: () => void;
 }) {
   const [priceId, setPriceId] = useState(plan.prices[0]?.id ?? null);
@@ -137,6 +169,7 @@ function PlanPage({
   const quote = memberships.useQuote(
     plan.id,
     price ? { id: price.id, once: price.unit === "once" } : null,
+    child?.personId,
   );
   const comes = quote.data && quote.data.priceId === price?.id ? quote.data : null;
   const rows = comes ? paymentRows(comes) : [];
@@ -150,6 +183,7 @@ function PlanPage({
         line={[plan.summary ?? allowsWords(plan), plan.ages].filter(Boolean).join(" · ")}
       />
       {plan.description ? <Text>{plan.description}</Text> : null}
+      {who}
       {price ? (
         <>
           <List>
@@ -210,7 +244,13 @@ function PlanPage({
             <Button
               size="large"
               label={t("gym.memberships.plans.joinOnWebsite")}
-              onPress={() => onJoin({ planId: plan.id, priceId: price.id })}
+              onPress={() =>
+                onJoin({
+                  planId: plan.id,
+                  priceId: price.id,
+                  ...(child ? { personId: child.personId } : {}),
+                })
+              }
             />
           ) : (
             <Text tone="muted">{t("gym.memberships.plans.joinOnWebsiteSays")}</Text>

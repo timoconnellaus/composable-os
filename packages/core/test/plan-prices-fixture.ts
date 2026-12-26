@@ -21,11 +21,12 @@ const PAY_NAMES = { day: "payDay", weekday: "payWeekday", date: "payDate", first
 
 /**
  * `prices: false`: the plan as it was before, with one price of its own a month. `fees`: joining
- * fees of their own records, on a plan or one of its prices (stage 160).
+ * fees of their own records, on a plan or one of its prices (stage 160). `point`: where the business
+ * asks for its documents when a plan is started.
  */
 export function planPricesFixture(
   id: string,
-  { prices = true, fees = false } = {},
+  { prices = true, fees = false, point }: { prices?: boolean; fees?: boolean; point?: string } = {},
 ): ExtensionManifest {
   return manifest(id, {
     ...(prices ? { settings: PAY_DAY } : {}),
@@ -41,8 +42,16 @@ export function planPricesFixture(
           status: select("Status", ["draft", "on_sale", "retired"]),
           ...ageFields(),
           ...(prices ? PAY_DAY : {}),
+          ...(prices
+            ? {
+                tooOld: select("When someone is too old for it", ["move", "end", "ask"]),
+                tooOldPlan: { type: "relation" as const, label: "Move to", to: `${id}.plan` },
+                tooOldPrice: { type: "relation" as const, label: "At", to: `${id}.price` },
+              }
+            : {}),
         },
         ages: AGES,
+        ...(point ? { agreements: { point, label: "Starting a plan" } } : {}),
         public: { read: ["title", "uses"], when: { field: "status", in: ["on_sale"] } },
         sellable: {
           price: "price",
@@ -64,6 +73,7 @@ export function planPricesFixture(
                     saleWindow: { from: "saleFrom", until: "saleTo" },
                   },
                   payDay: { settings: PAY_NAMES, plan: PAY_NAMES },
+                  tooOld: { what: "tooOld", plan: "tooOldPlan", price: "tooOldPrice" },
                 }
               : {}),
             ...(fees
@@ -191,7 +201,12 @@ export function planPricesFixture(
             { from: [...RUNNING], to: "ended", by: ["host" as const], final: true },
           ],
         },
-        customer: { field: "person", read: ["title", "uses", "status"], write: [] },
+        customer: {
+          field: "person",
+          read: ["title", "uses", "status"],
+          write: [],
+          guardians: {},
+        },
       },
     },
   });

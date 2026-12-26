@@ -1989,7 +1989,8 @@ As built (stage 22; ADRs [0410](adr/0410-the-seams-first-door-as-built.md),
   `me.email.change`, `me.email.confirm`, `me.deleteAccount`, `me.attention` (stage 48, ADR 0711),
   `me.portal` (stage 48, ADR 0710), `my.list`, `my.get`, and for tools only `my.create`,
   `my.update`, and `my.delete` (the Trash, only for an object whose `customer.delete` says so: a
-  logged set).
+  logged set). A customer's family is `me.family.*`, and `signing.view` and `signing.sign` are the
+  public page a parent signs on (stage 163).
 - **A recent sign-in** (stage 48, [ADR 0712](adr/0712-changing-the-sign-in-address-and-a-recent-sign-in.md)):
   asking for or confirming an address change and deleting the account (its preview
   too) need a sign-in within 15 minutes, read
@@ -2938,6 +2939,19 @@ answers the caller's own links. The database refuses a two-way link. A merge re-
 (ending one that would be a duplicate or two-way) and, when either Person has a live link, waits
 for a person's approval from any other actor; an erase deletes them and says which children have
 no guardian left.
+
+**Parents and children** (stage 163, ADRs [2230](adr/2230-a-parent-adds-their-own-child.md) to
+[2234](adr/2234-turning-18-ends-a-parents-access.md), `packages/core/src/family/`, migration 2430,
+breaking). A parent adds a child, takes them off and gives them a sign-in with `me.family.*`; what
+staff must look at first is a `core_family_request`, answered with `family.*`. `family/held-by.ts`
+decides whose a purchase may be, and the batch carries the link's guard. `family/signed.ts` is the one
+check that a parent has signed (`core_guardian_signing`, off by default), after ages and before
+agreements. A link gives nothing from the dependant's 18th birthday unless `kept_at` is set: the seam
+and the write guard read the day itself (`core_person_link_open`), so no job has to run on time. The
+minute step (`family/sweep.ts`) tells families before a child is too old for a plan or turns 18, sets
+up what `core_age_step` says was told, and sends the emails in `core_family_mail`. The settings are
+`family_parents_add`, `family_parent_signs`, `family_too_old`, `family_tell_weeks` and
+`family_sign_in_from`, in `ages/settings.ts`.
 
 **A person's code** ([ADR 0783](adr/0783-a-persons-code-the-rotating-app-code-cards-and-the-pin.md),
 `packages/core/src/people-codes/`, migration 1135). What identifies a Person at a check-in tablet
@@ -3946,8 +3960,8 @@ agent's waits on a person; the record changes only when the provider's event say
 it only for the host's own call. Staff ending or keeping going someone else's need
 `subscriptions:manage`. A subscription keeps its
 payer and its holder apart: billing follows the payer, what it grants the holder; staff may start
-one held by another Person (`holderPersonId`, a parent paying for a child; a customer may not until
-stage 31's family link). A plan whose `recurring` declares `grants` gets one record of the granted
+one held by another Person (`holderPersonId`, a parent paying for a child), and a customer one held by a child
+linked to them now (ADR 2231). A plan whose `recurring` declares `grants` gets one record of the granted
 object for the holder, made by the host in the verified event's batch that first reports the
 subscription running and moved with every later read, its `until` the moment it stops giving
 (`subscriptions/grants.ts`, `core_subscription_grant`, migration 0580, ADR 0510). One free trial

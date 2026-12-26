@@ -274,6 +274,7 @@ export function weeklyWord(reason: string): { message: string; why?: string } | 
         kept_taken: "full",
         closed: "full",
         agreements_due: "agreement",
+        guardian_signs: "signs",
       }[reason] ?? "other");
   return { message: "notBooked", why };
 }

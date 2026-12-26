@@ -90,7 +90,8 @@ too. Where they sit is the client's preset's (the gym's Members), each place a f
 2. **Sell a plan or a pass.** The plan page shows each price, how often it is paid, the contract, what
    is paid today and what follows. A member buys on the web (`plans`, `passTypes`, `buy`); a verified
    payment grants the membership or the pass. Where one has ages, a parent sees the plans that fit
-   each child, and someone told a plan is not for them sees the ones that are.
+   each child, and someone told a plan is not for them sees the ones that are. "Who is it for?" is
+   themselves or a linked child: the parent pays and the child holds it.
 3. **Spend it.** Booking a class, or staff booking a one-to-one session for a client, spends a
    use from the holder whose use would lapse first; a cancel in time gives it back.
 4. **See what is left.** A member reads their own and a linked child's (`mine`); staff read a
@@ -102,11 +103,13 @@ too. Where they sit is the client's preset's (the gym's Members), each place a f
 6. **Change, pause or cool off a membership.** A member upgrades or downgrades, or moves to another
    price (one paid at another time starts when what is paid runs out); staff pause it for
    a set time; a new member ends it within the cooling-off days for a refund a person approves.
-7. **Look after the ones that need someone.** The memberships screen (`queue`, placed with the
+7. **Say what happens when someone gets too old.** A plan with ages moves its holder to another plan
+   and price on that birthday, ends, or asks the family, who are told some weeks before (`tooOld`).
+8. **Look after the ones that need someone.** The memberships screen (`queue`, placed with the
    people) lists the memberships whose payment is failing, whose first payment is not made, that
    are set to end (when the period ends, or on a date set at the payment provider) or are paused,
    grouped, each with its holder, plan and price.
-8. **Read the dashboard.** Its months are the business's months and its weeks the weeks of the
+9. **Read the dashboard.** Its months are the business's months and its weeks the weeks of the
    classes' own local dates, whatever the time zone (ADR 0871).
 
 ## What is built

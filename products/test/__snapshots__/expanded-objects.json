@@ -14163,6 +14163,35 @@
         ],
         "type": "select"
       },
+      "tooOld": {
+        "description": "Empty: as Settings, Ages and families, says.",
+        "label": "When someone is too old for it",
+        "options": [
+          {
+            "label": "Move them to another plan",
+            "value": "move"
+          },
+          {
+            "label": "End it",
+            "value": "end"
+          },
+          {
+            "label": "Ask the family",
+            "value": "ask"
+          }
+        ],
+        "type": "select"
+      },
+      "tooOldPlan": {
+        "label": "The plan they move to",
+        "to": "memberships.plan",
+        "type": "relation"
+      },
+      "tooOldPrice": {
+        "label": "At this price",
+        "to": "memberships.price",
+        "type": "relation"
+      },
       "showAs": {
         "defaultSetting": "showAs",
         "label": "Show its prices as",
@@ -14323,6 +14352,11 @@
           },
           "shown": "shown",
           "unit": "unit"
+        },
+        "tooOld": {
+          "plan": "tooOldPlan",
+          "price": "tooOldPrice",
+          "what": "tooOld"
         },
         "trialDays": "trialDays"
       },

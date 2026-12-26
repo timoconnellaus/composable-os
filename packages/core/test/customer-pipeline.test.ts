@@ -153,6 +153,18 @@ describe("default closed (criterion 1)", () => {
       "me.email.confirm",
       // Stage 31a step 6 (ADR 0540): their own family, the children staff linked to them.
       "me.family",
+      // Stage 163 (ADRs 2230 to 2234): a parent's own children, a child's own ask, a grown child's
+      // own choice; each person named is a live dependant of the caller, or not found.
+      "me.family.add",
+      "me.family.askToSign",
+      "me.family.keepParent",
+      "me.family.remove",
+      "me.family.sign",
+      "me.family.signIn",
+      "me.family.statement",
+      "me.family.tooOldAnswer",
+      "me.family.tooOldOptions",
+      "me.family.view",
       "me.get",
       // Getting in (stage 169, ADRs 2291 and 2292): may they come in now, and the door code.
       "me.getIn",
@@ -224,6 +236,9 @@ describe("default closed (criterion 1)", () => {
       "settings.memberApp",
       // Stage 100 (ADR 0402, amended 2026-12-22): the organisation's time zone alone, its day.
       "settings.timezone",
+      // Stage 163 (ADR 2232): a parent reads and signs by the link a child had emailed to them.
+      "signing.sign",
+      "signing.view",
       // Stage 37 step 1 (ADR 0680): whether a thing in stock can be bought, by its `show`.
       "stock.get",
       // Stage 32a (ADR 0485): a payer starts, reads, cancels and resumes their own
@@ -298,6 +313,9 @@ describe("default closed (criterion 1)", () => {
       "quote.decline",
       // Stage 35 step 8 (ADR 1640): the quote read by its link, without an account.
       "quote.view",
+      // Stage 163 (ADR 2232): a parent signs by an emailed link, without an account.
+      "signing.sign",
+      "signing.view",
       "stock.get",
       // Stage 32a (ADR 0485): a guest subscribes on the provider's page.
       "subscription.quote",
@@ -670,6 +688,17 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 48 (ADR 0712): the account's address change, its sessions and the Person's emails.
       "me.email.change",
       "me.email.confirm",
+      // Stage 163: requests, signatures and birthdays are core tables: the caller's own family only.
+      "me.family.add",
+      "me.family.askToSign",
+      "me.family.keepParent",
+      "me.family.remove",
+      "me.family.sign",
+      "me.family.signIn",
+      "me.family.statement",
+      "me.family.tooOldAnswer",
+      "me.family.tooOldOptions",
+      "me.family.view",
       // Getting in (stage 169, ADR 2291): the caller's own holds, plans, documents and debts, from
       // core tables, and the door's code, which only this operation opens.
       "me.getIn",
@@ -752,6 +781,9 @@ describe("the closed handler context (ADR 0413)", () => {
       "settings.memberApp",
       // Stage 100 (ADR 0402, amended 2026-12-22): one row of core_settings, the time zone.
       "settings.timezone",
+      // Stage 163 (ADR 2232): the signing its link opened, and the documents due for that child.
+      "signing.sign",
+      "signing.view",
       // Stage 49 step 4 (ADR 0763): free times read open hours, time off and the time and room
       // claims, core tables, and answer only when someone is free.
       "staffing.free",

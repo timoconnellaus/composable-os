@@ -12,6 +12,7 @@ import {
   createRegistry,
   defineOperation,
   invoke,
+  newId,
   requireExtensionObject,
   runRepeatsDue,
   updateRecordAsHost,
@@ -187,6 +188,7 @@ const fixture = (id: string) =>
           waitlist: { state: "waiting", promote: "booked", until: "klass.startsAt" },
         },
         unique: [{ fields: ["person", "klass"], states: ["booked", "waiting"] }],
+        personRules: { person: "person", enter: ["booked"], at: "klass.startsAt" },
         limits: {
           person: "person",
           states: ["booked", "waiting"],
@@ -549,6 +551,33 @@ describe("booking a repeat as booking opens", () => {
     await tick(sooner(TUE_10, 10));
     expect((await bookingsOn(second)).map((r) => r.person)).toEqual([b.id]);
     expect(await row(mine)).toMatchObject({ lastReason: "limit_at_once" });
+  });
+
+  it("waits for a parent or guardian to sign for a child, and says so", async () => {
+    const k = await kind();
+    await klass(k, TUE_10);
+    const second = await klass(k, TUE_17);
+    const child = await member();
+    const personId = child.id;
+    await invoke("person.birthDate.set", { personId, birthDate: "2016-05-01" }, context(admin));
+    await invoke("ages.updateSettings", { parentSigns: true }, context(admin));
+    try {
+      const id = await repeat(personId, k);
+      await tick(OPENS_10);
+      expect(await row(id)).toMatchObject({ lastReason: "guardian_signs" });
+      await rawSql.run(
+        `INSERT INTO core_guardian_signing (id, person_id, state, by, signer_name, relationship, statement, signed_at, created_at)
+         VALUES (?, ?, 'signed', 'guardian', 'Fixture Parent', 'mother', 'I agree', ?, ?)`,
+        newId("guardianSigning"),
+        personId,
+        NOW,
+        NOW,
+      );
+      await tick(sooner(TUE_10, 10));
+      expect((await bookingsOn(second)).map((r) => r.person)).toEqual([personId]);
+    } finally {
+      await invoke("ages.updateSettings", { parentSigns: false }, context(admin));
+    }
   });
 
   it("leaves a booking someone made or cancelled themselves alone", async () => {

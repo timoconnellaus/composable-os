@@ -22,7 +22,8 @@
 // A plan may be for some ages (stage 144; agreed mock-up: .kim/mockups/gym/ages/member.html): it says
 // so, and the host goes by the age of the person who will hold it. A member with no date of birth is
 // asked for it here, once. One it is not for is told why and shown the plans that are, and a parent
-// sees the plans for each child linked to them, which staff start for the child.
+// sees the plans for each child linked to them, joins the child and pays: the child holds it (stage
+// 163, ADR 2231). Where a parent signs first (ADR 2232), they sign here and the join goes on.
 import {
   type AgeRefusal,
   type AgreeInput,
@@ -35,7 +36,11 @@ import {
   priceWords,
   purchaseErrorWords,
   type RefusedDocument,
+  type SigningHooks,
+  type SigningRefusal,
   say,
+  signingHooksOf,
+  signingRefusal,
   withAgreements,
 } from "@composable-os/client";
 import type {
@@ -61,7 +66,7 @@ import {
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { ChevronRightIcon } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { Alert, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
@@ -71,15 +76,10 @@ import { Input } from "../ui-input/input.tsx";
 import { PageBack, PageBackMark } from "../ui-page-layout/page-layout.tsx";
 import { Pressable } from "../ui-pressable/pressable.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../ui-select/select.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
+import { SignStep } from "../web-family/sign-step.tsx";
+import { WhoFor } from "../web-family/who-for.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
 export type PlansAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "useGuestVersions">;
@@ -112,7 +112,7 @@ function noTrialWords(reason: NoTrial): string {
 
 /** `useFamily` and `useGiveBirthDate` are a signed-in customer's: a visitor's client has neither. */
 type Hooks = Pick<MembershipsHooks, "usePlans" | "useQuote" | "useSubscribe" | "useBuyPlan"> &
-  Partial<Pick<MembershipsHooks, "useFamily" | "useGiveBirthDate">>;
+  Partial<Pick<MembershipsHooks, "useFamily" | "useGiveBirthDate"> & SigningHooks>;
 
 export interface PlansProps {
   memberships: Hooks;
@@ -126,6 +126,8 @@ export interface PlansProps {
   signIn?: PlansSignIn;
   /** The plan open first: a link to one plan's page. */
   planId?: string;
+  /** The child it is for first: a link from the app, where a parent chose them. */
+  forPersonId?: string;
   /** Where "Contact us" goes, for a plan whose price is not shown. Left out, only the words. */
   contactUrl?: string;
 }
@@ -141,16 +143,33 @@ function grouped(plans: readonly Plan[]): { group: string | null; plans: Plan[] 
   return out;
 }
 
-export function Plans({ planId, ...props }: PlansProps) {
+export function Plans({ planId, forPersonId, ...props }: PlansProps) {
   // Whose ages the plans go by: the member's own unless they pick a child.
-  const [childId, setChildId] = useState<string | null>(null);
+  const [childId, setChildId] = useState<string | null>(forPersonId ?? null);
   // The host's refusal of a plan that is not for their age.
   const [age, setAge] = useState<AgeRefusal | null>(null);
   const { data, isPending, error, refetch } = props.memberships.usePlans(
     childId ? { personId: childId } : {},
   );
   const [open, setOpen] = useState<string | null>(planId ?? null);
-  if (isPending) return <p aria-busy="true">Loading the memberships…</p>;
+  const who = props.memberships.useFamily ? (
+    <WhoForFamily
+      useFamily={props.memberships.useFamily}
+      value={childId}
+      onChange={(id) => {
+        setChildId(id);
+        setAge(null);
+      }}
+    />
+  ) : null;
+  if (isPending) {
+    return (
+      <section className="grid gap-6" aria-label="Memberships">
+        {childId ? who : null}
+        <p aria-busy="true">Loading the memberships…</p>
+      </section>
+    );
+  }
   if (error || !data) return <FieldError>We could not load the memberships.</FieldError>;
   if (!data.plans.length) return <EmptyState title="No memberships are on sale yet." />;
   // Once someone is told a plan is not for them, only those that are stay; a child's list starts so.
@@ -164,7 +183,8 @@ export function Plans({ planId, ...props }: PlansProps) {
         key={plan.id}
         plan={plan}
         currency={data.currency}
-        forChild={forChild?.name ?? null}
+        forChild={forChild}
+        who={who}
         onBack={() => setOpen(null)}
         onNotForAge={(refusal) => {
           setAge(refusal);
@@ -178,17 +198,7 @@ export function Plans({ planId, ...props }: PlansProps) {
   }
   return (
     <section className="grid gap-6" aria-label="Memberships">
-      {/* Whose they are matters once one of them is for some ages only. */}
-      {props.memberships.useFamily && data.plans.some((p) => p.ages !== null) ? (
-        <WhoFor
-          useFamily={props.memberships.useFamily}
-          value={childId}
-          onChange={(id) => {
-            setChildId(id);
-            setAge(null);
-          }}
-        />
-      ) : null}
+      {who}
       {age ? (
         <Alert variant="warning" data-age={age.rule}>
           <AlertTitle className="line-clamp-none">{age.message}</AlertTitle>
@@ -244,8 +254,8 @@ export function Plans({ planId, ...props }: PlansProps) {
 const linesOf = (plan: Plan) =>
   [plan.summary ?? allowsWords(plan), plan.ages].filter(Boolean).join(" · ");
 
-/** Whose plans are shown: the member's, or a child's linked to them. Nothing with no children. */
-function WhoFor({
+/** Whose plans are shown, and who holds the one joined: the member, or a child linked to them. */
+function WhoForFamily({
   useFamily,
   value,
   onChange,
@@ -253,27 +263,8 @@ function WhoFor({
   value: string | null;
   onChange: (childId: string | null) => void;
 }) {
-  const id = useId();
   const family = useFamily();
-  const children = family.data?.dependants ?? [];
-  if (!children.length) return null;
-  return (
-    <Field className="max-w-sm gap-1.5">
-      <FieldLabel htmlFor={id}>Who is it for?</FieldLabel>
-      <Select value={value ?? ""} onValueChange={(next) => onChange(next || null)} none="Me">
-        <SelectTrigger id={id}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {children.map((child) => (
-            <SelectItem key={child.personId} value={child.personId}>
-              {child.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </Field>
-  );
+  return <WhoFor people={family.data?.dependants ?? []} value={value} onChange={onChange} />;
 }
 
 /** A line of the plan's page: what it is, and its value. */
@@ -330,13 +321,16 @@ function PlanPage({
   plan,
   currency,
   forChild,
+  who,
   onBack,
   onNotForAge,
 }: Omit<PlansProps, "planId"> & {
   plan: Plan;
   currency: string | null;
-  /** The child it is looked at for, whom staff start it for; null: the reader. */
-  forChild: string | null;
+  /** The child who will hold it, while the reader joins them and pays; null: the reader. */
+  forChild: { personId: string; name: string | null } | null;
+  /** "Who is it for?", for someone with children. */
+  who: ReactNode;
   onBack: () => void;
   onNotForAge: (refusal: AgeRefusal) => void;
 }) {
@@ -345,7 +339,11 @@ function PlanPage({
   const [priceId, setPriceId] = useState<string | null>(plan.prices[0]?.id ?? null);
   const price = plan.prices.find((p) => p.id === priceId) ?? null;
   const once = price?.unit === "once";
-  const quote = memberships.useQuote(plan.id, price ? { id: price.id, once } : null);
+  const quote = memberships.useQuote(
+    plan.id,
+    price ? { id: price.id, once } : null,
+    forChild?.personId,
+  );
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [noTrial, setNoTrial] = useState<StartedSubscription | null>(null);
@@ -357,6 +355,9 @@ function PlanPage({
   const [due, setDue] = useState<{ customer: boolean; documents: RefusedDocument[] } | null>(null);
   // The date of birth the host asks for first.
   const [needs, setNeeds] = useState<(AgeRefusal & { personId: string }) | null>(null);
+  // A parent or guardian signs first (ADR 2232).
+  const [signs, setSigns] = useState<SigningRefusal | null>(null);
+  const signing = signingHooksOf(memberships);
   // A visitor's agreements for this plan: this component's state only, kept if the membership does
   // not start (nothing typed twice), forgotten once it starts and when they leave the page.
   const [agreed, setAgreed] = useState<AgreeInput[] | null>(null);
@@ -383,6 +384,7 @@ function PlanPage({
               order: await forgetAfter(buyPlan.start, {
                 planId: plan.id,
                 priceId: price.id,
+                ...(forChild ? { forPersonId: forChild.personId } : {}),
                 ...who,
               }),
             }
@@ -391,6 +393,7 @@ function PlanPage({
                 plan: { object: PLAN, id: plan.id },
                 priceId: price.id,
                 returnUrl,
+                ...(forChild ? { holderPersonId: forChild.personId } : {}),
                 ...who,
               }),
             };
@@ -431,6 +434,11 @@ function PlanPage({
       }
       if (age?.rule === "ages") {
         onNotForAge(age);
+        return;
+      }
+      const sign = signingRefusal(e);
+      if (sign && signing) {
+        setSigns(sign);
         return;
       }
       const refusal = agreementRefusal(e);
@@ -483,6 +491,20 @@ function PlanPage({
         onCancel={() => setNeeds(null)}
         onGiven={() => {
           setNeeds(null);
+          void onJoin();
+        }}
+      />
+    );
+  }
+
+  if (signs && signing) {
+    return (
+      <SignStep
+        asked={signs}
+        hooks={signing}
+        onCancel={() => setSigns(null)}
+        onSigned={() => {
+          setSigns(null);
           void onJoin();
         }}
       />
@@ -577,6 +599,7 @@ function PlanPage({
         <p className="text-muted-foreground">{linesOf(plan)}</p>
       </div>
       {plan.description ? <p className="whitespace-pre-line">{plan.description}</p> : null}
+      {who}
       {price ? (
         <Form
           className="grid gap-4"
@@ -680,16 +703,14 @@ function PlanPage({
                 </>
               ) : null}
             </div>
-            {forChild ? (
-              <p>{say(`Ask the {term:business} to start this one for ${forChild}.`)}</p>
-            ) : (
-              <Button type="submit" size="touch" disabled={pending || Boolean(quote.error)}>
-                {asCustomer && trial && (!comes || comes.trialDays)
-                  ? `Start your ${trial}-day free trial`
+            <Button type="submit" size="touch" disabled={pending || Boolean(quote.error)}>
+              {asCustomer && trial && (!comes || comes.trialDays)
+                ? `Start ${forChild?.name ? `${forChild.name}'s` : "your"} ${trial}-day free trial`
+                : forChild?.name
+                  ? `Join ${forChild.name}`
                   : "Join"}
-              </Button>
-            )}
-            {!forChild && asCustomer && trial && (!comes || comes.trialDays) ? (
+            </Button>
+            {asCustomer && trial && (!comes || comes.trialDays) ? (
               <p className="text-sm">
                 {comes?.fees.length
                   ? t("gym.memberships.plans.trialWithFee")

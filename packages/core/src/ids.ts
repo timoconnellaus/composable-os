@@ -107,6 +107,11 @@ export const ID_PREFIXES = {
   /** A hold on a Person, and one email of it (stage 146, ADR 2060). */
   personStop: "pst",
   personStopMail: "psm",
+  /** What a parent asked of their family, a parent's signing, a birthday too old for a plan, and one email about them (stage 163). */
+  familyRequest: "fmr",
+  guardianSigning: "gsg",
+  ageStep: "ags",
+  familyMail: "fml",
   /** An amount for someone's next payment, a payment that failed, and an email about it (stage 160). */
   pendingCharge: "pch",
   owedPayment: "owp",

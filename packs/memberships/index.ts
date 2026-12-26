@@ -86,6 +86,13 @@ const PAY_NAMES = {
   first: "payFirst",
 };
 
+/** What happens to a plan someone is getting too old for (stage 163, ADR 2233). */
+const TOO_OLD = [
+  { value: "move", label: "Move them to another plan" },
+  { value: "end", label: "End it" },
+  { value: "ask", label: "Ask the family" },
+];
+
 /** How a price is shown to members: by the week, or as it is paid. */
 const SHOW_AS = [
   { value: "weeks", label: "A week's worth, when paid every 2 to 4 weeks" },
@@ -445,6 +452,15 @@ export default defineExtension({
           step: 1,
         },
         payFirst: { type: "select", label: "The first payment is", options: PAY_FIRST_OPTIONS },
+        // When someone on it gets too old for it (ADR 2233): empty, as Ages and families says.
+        tooOld: {
+          type: "select",
+          label: "When someone is too old for it",
+          options: TOO_OLD,
+          description: "Empty: as Settings, Ages and families, says.",
+        },
+        tooOldPlan: { type: "relation", label: "The plan they move to", to: "memberships.plan" },
+        tooOldPrice: { type: "relation", label: "At this price", to: "memberships.price" },
         showAs: {
           type: "select",
           label: "Show its prices as",
@@ -500,6 +516,7 @@ export default defineExtension({
             saleWindow: { from: "saleFrom", until: "saleTo" },
           },
           payDay: { settings: PAY_NAMES, plan: PAY_NAMES },
+          tooOld: { what: "tooOld", plan: "tooOldPlan", price: "tooOldPrice" },
           // Taken once with the first payment, each as its own line (stage 160, ADR 2200).
           joiningFees: {
             object: "fee",

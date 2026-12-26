@@ -31,6 +31,7 @@
         "kind": "settings",
         "hash": "mpqrksda2bmkh4t9"
       },
+      "core:parents-add": { "kind": "call", "hash": "kvf2a89thgg202bq" },
       "core:owing-hold": {
         "kind": "call",
         "hash": "3c8stfg9d2h6c574"

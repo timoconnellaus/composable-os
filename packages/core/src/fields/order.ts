@@ -90,6 +90,7 @@ export const orderObject = defineObject({
       "periodStart",
       "periodEnd",
       "discount",
+      "forPersonId",
     ],
     write: [],
   },
@@ -190,6 +191,14 @@ export const orderObject = defineObject({
     },
     // Adjustments (stage 34, ADR 0690): money off, already taken out of the total.
     { ...amount, name: "discount", label: "Discount", column: "discount" },
+    {
+      ...id,
+      name: "forPersonId",
+      label: "Bought for",
+      column: "for_person_id",
+      fieldType: "relation",
+      options: { to: "person" },
+    },
   ],
 });
 

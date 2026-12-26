@@ -20,6 +20,9 @@
 // A class for some ages needs a date of birth (stage 144): with none held, it is asked for on its
 // own screen, once, and the booking goes on.
 //
+// A child may need a parent's signature before their first booking (stage 163, ADR 2232): the parent
+// signs on a screen of its own and the booking goes on; a child booking alone gives a parent's email.
+//
 // "Every Tuesday" on a class's page (stage 166; .kim/mockups/gym/classes/, "class-rep") books it each
 // week from then on: pressed before booking, the foot books both at once; on a class of theirs it
 // is set at the press, and turning it off asks what becomes of those already booked. "Book the next
@@ -28,7 +31,6 @@
 // What is filtered is the host's to answer, over every class in the days shown. The filter is kept
 // on the phone. An online class's link is asked for only by whoever is booked, once it is open.
 //
-// Not designed yet, so the old screen's way stays: booking for a child.
 // Not built: a class the membership does not cover (the host says so only when a booking is
 // refused) and classes kept while there is no signal.
 import {
@@ -44,6 +46,10 @@ import {
   namesInWords,
   purchaseErrorWords,
   type RefusedDocument,
+  type SigningHooks,
+  type SigningRefusal,
+  signingHooksOf,
+  signingRefusal,
   withAgreements,
 } from "@composable-os/client";
 import type {
@@ -81,10 +87,10 @@ import { useEffect, useRef, useState } from "react";
 import { AppState, View } from "react-native";
 import { AgreementStep } from "../native-agree/agreement-step.tsx";
 import type { AskHooks, AskWords } from "../native-agree/ask-guardian.tsx";
-import { Button } from "../native-base/button.tsx";
-import { Text } from "../native-base/text.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
 import { BirthDateStep } from "../native-birth-date/birth-date-step.tsx";
+import { SignStep } from "../native-family/sign-step.tsx";
+import { WhoFor } from "../native-family/who-for.tsx";
 import { useClassLink, useClock, withLink } from "./class-link.tsx";
 import { ClassView, type ClassViewAction, type ClassViewProps } from "./class-view.tsx";
 import { FilterSheet } from "./filter-sheet.tsx";
@@ -111,7 +117,8 @@ type Hooks = Pick<
   | "useRepeatStop"
   | "useRepeatFollow"
   | "useBookDates"
->;
+> &
+  Partial<SigningHooks>;
 
 /** The agreements hooks the inline step uses; with the ask ones, a child can ask a parent. */
 export type TimetableAgreements = Pick<AgreementsHooks, "useDue" | "useAccept"> & Partial<AskHooks>;
@@ -300,6 +307,14 @@ export function TimetableScreen({
     press: Press;
     who: Who;
   } | null>(null);
+  // Who a parent or guardian has to sign for first (ADR 2232), for which class.
+  const [signs, setSigns] = useState<{
+    klass: TimetableClass;
+    asked: SigningRefusal;
+    press: Press;
+    who: Who;
+  } | null>(null);
+  const signing = signingHooksOf(bookings);
   const forPerson: Who = chosen ? { id: chosen.personId, name: chosen.name } : null;
   const [toast, setToast] = useState<string | null>(null);
   // The class whose "Every Tuesday" was switched on before it is booked: the foot books both.
@@ -409,14 +424,31 @@ export function TimetableScreen({
       );
     } catch (error) {
       setNeeds(null);
+      const sign = signingRefusal(error);
+      if (
+        sign &&
+        signing &&
+        shown.current.openId === from &&
+        shown.current.personId === (who?.id ?? null)
+      ) {
+        // Asked from its row: the way back is the class.
+        setOpenId(klass.id);
+        setDue(null);
+        setSigns({ klass, asked: sign, press, who });
+        return;
+      }
+      setSigns(null);
       await refused(
-        purchaseErrorWords(error) ?? "We could not book that just now. Try again soon.",
+        sign?.message ||
+          purchaseErrorWords(error) ||
+          "We could not book that just now. Try again soon.",
         false,
       );
       return;
     }
     // Whatever the answer, a date of birth given a moment ago is behind them.
     setNeeds(null);
+    setSigns(null);
     if (outcome.kind === "due") {
       // Only while the class is still open, for the same person: a late answer never takes over
       // what the member has moved on to.
@@ -644,7 +676,7 @@ export function TimetableScreen({
   useEffect(() => {
     if (passed && now) void fresh.current().catch(() => undefined);
   }, [passed, now]);
-  useWholeScreen(Boolean(opened || due || needs));
+  useWholeScreen(Boolean(opened || due || needs || signs));
 
   /** "Cancel booking", which asks the host what it costs first. */
   const cancelIt = (klass: TimetableClass, bookingId: string): ClassViewAction => ({
@@ -858,24 +890,18 @@ export function TimetableScreen({
     };
   }
 
-  // Who is booked for: the member, or a child linked to them. Not designed yet (ADR 0540).
-  const chooser =
-    people.length > 1 ? (
-      <View>
-        <Text>Booking for</Text>
-        {people.map((person) => (
-          <Button
-            key={person.personId}
-            label={person.self ? "Me" : person.name}
-            quiet={(chosen?.personId ?? null) !== (person.self ? null : person.personId)}
-            onPress={() => {
-              setPersonId(person.self ? null : person.personId);
-              clear();
-            }}
-          />
-        ))}
-      </View>
-    ) : null;
+  // Who is booked for: the member, or a child linked to them (ADR 0540).
+  const children = people.filter((p) => !p.self);
+  const chooser = children.length ? (
+    <WhoFor
+      people={children}
+      value={chosen?.personId ?? null}
+      onChange={(id) => {
+        setPersonId(id);
+        clear();
+      }}
+    />
+  ) : null;
 
   if (needs)
     return (
@@ -886,6 +912,18 @@ export function TimetableScreen({
         back={needs.klass.title ?? "Class"}
         onBack={() => setNeeds(null)}
         onGiven={() => bookIt(needs.klass, needs.press, needs.who)}
+      />
+    );
+
+  if (signs && signing)
+    return (
+      <SignStep
+        key={`${signs.klass.id}:${signs.asked.personId}`}
+        asked={signs.asked}
+        hooks={signing}
+        back={signs.klass.title ?? "Class"}
+        onBack={() => setSigns(null)}
+        onSigned={() => bookIt(signs.klass, signs.press, signs.who)}
       />
     );
 

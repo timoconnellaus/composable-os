@@ -47,6 +47,7 @@ import { enforcePurchase, guestAcceptancesSchema, pointsOfObjects } from "../agr
 import { sameEmailPeople } from "../customers/accounts.ts";
 import { CODE_MAX_LENGTH, type Deal } from "../discounts/deal.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import { heldBy, wouldHold } from "../family/held-by.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import { ORDER_STATES } from "../fields/order.ts";
 import type { ObjectDefinition, StockDefinition } from "../fields/types.ts";
@@ -485,6 +486,15 @@ export const orderStartInput = z.object({
       "The buyer's email address. Required when the caller is not a signed-in customer; a " +
         "signed-in customer's order uses their account's address and must not pass one.",
     ),
+  forPersonId: z
+    .string()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe(
+      "Who holds what it gives, when not the buyer: a child linked to the signed-in parent " +
+        "buying it, or anyone staff name. The buyer pays",
+    ),
   agreements: guestAcceptancesSchema.optional(),
   anyway: anywaySchema.optional(),
   code: codeSchema.optional(),
@@ -583,6 +593,7 @@ export const orderStart = defineOperation({
       placedAs: placedAs(caller),
       pay: input.pay,
       accessHash: token ? await hashOrderToken(token) : null,
+      forPersonId: await heldBy(ctx, personId, input.forPersonId, "forPersonId"),
       agreements: input.agreements,
       agesPast: letPast(ctx, input.anyway, AGE_RULES),
       leaveOutFees: input.leaveOutFees,
@@ -642,6 +653,7 @@ export const orderQuote = defineOperation({
           "the option posts there). Left out, the quote says one is needed when there are goods.",
       ),
     code: codeSchema.optional(),
+    forPersonId: orderStartInput.shape.forPersonId,
   }),
   output: z.object({
     currency: z.string(),
@@ -722,6 +734,12 @@ export const orderQuote = defineOperation({
           caller.kind === "customer"
             ? { personId: caller.personId, placedAs: "customer" }
             : { personId: null, placedAs: caller.kind === "staff" ? "staff" : "public" },
+        forPersonId: await wouldHold(
+          ctx,
+          caller.kind === "customer" ? caller.personId : null,
+          input.forPersonId,
+          "forPersonId",
+        ),
       },
     );
     const deliveryLine = outcome.delivery?.line;
