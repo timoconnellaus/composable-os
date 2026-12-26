@@ -114,9 +114,10 @@ members are not moved).
 
   What differs from the plan. Staff are not limited to their own locations: that is stage 64 step
   5, which changes who may read what and is a step of its own, so every member of the staff still
-  sees every location. "Different at a location" is not under joining fees, notice or an offer,
-  because those settings are not built yet (their pieces add the line), nor under the wording, nor
-  under the limits on how much one person books, which count their classes at every location. Who
+  sees every location. A limit on where somebody works (ADR 2461) holds for what they change.
+  "Different at a location" is under joining fees; it is not under notice, which is not built yet,
+  nor under an offer, which comes off each location's own price, nor under the wording, nor under
+  the limits on how much one person books, which count their classes at every location. Who
   looks after what is not built. Emails do not name the location. The mock-up's "opens on" date and
   telling members about a new location are not built. The books and bookkeeping periods stay the
   whole business's.

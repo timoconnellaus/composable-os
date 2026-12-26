@@ -54,3 +54,10 @@ limits on how much one person books (ADR 2131) are the same at every location, b
 person's classes at all of them. A page of classes is judged with one cache, which keeps a class
 type and the settings once for each location. Class settings and a class type's own rules draw
 `DifferentAt` under each sentence (ADR 2132), saved as it is picked.
+
+## Note (2026-12-26): numbers in a business's own words
+
+A house rule or a line that states a setting ({free cancel time},
+[ADR 2392](2392-numbers-in-the-businesss-own-words.md)) states the number of the location of the
+class, booking or room it is shown for. An agreement is signed once for the whole business, so it
+keeps the usual number.

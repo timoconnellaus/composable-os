@@ -141,6 +141,7 @@ export const SIDE_SETTINGS_PAGE: CorePageId = "settings";
 export const SIDE_SETTINGS: readonly string[] = [
   "general",
   "openingHours",
+  "locations",
   "gettingIn",
   "routineEmail",
   "agreements",

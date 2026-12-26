@@ -440,8 +440,8 @@ Masters Weightlifting.
 
 ## Known gaps
 
-My page and My certificates are on the web only: the staff app has neither. A coach's page has no
-location line until stage 168 is on main. Nothing checks a certificate's number with a register.
+My page and My certificates are on the web only: the staff app has neither. A coach's page
+doesn't say which locations they work at. Nothing checks a certificate's number with a register.
 
 A gym still shows some things made for a business that sells to companies, which ADR 1440 leaves
 to the owner: Settings → Assignment rules (its card speaks of leads and deals), a person's job

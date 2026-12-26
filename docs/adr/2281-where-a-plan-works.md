@@ -35,3 +35,11 @@ pass.
 
 - A plan made before this has neither field and works everywhere, as it did.
 - A limit on how often a member goes to another location is not here.
+
+## Note (2026-12-26): weekly bookings and rooms
+
+A booking the host makes from a weekly one is a use like any other, so it is asked the same thing
+each week (ADR 2260). A room is at a location, and its booking keeps a copy of which. A plan that
+pays for rooms pays only for those where it works, and anyone else is told the room's price
+([ADR 2182](2182-a-plan-counts-room-bookings-apart.md)). With two or more locations, setting up a
+room asks which it is at.

@@ -41,3 +41,9 @@ A paper written with the number typed by hand is not known to state it, and nobo
 - **Filling signed papers when they are read.** Somebody would be held to words they never signed.
 - **Publishing a new version when a setting changes.** A setting changed twice in a morning would ask
   every member to sign twice.
+
+## Note (2026-12-26): at a location (stage 168)
+
+`wording.numbers` takes `at`, the record the words are shown for, and fills in the number that holds
+at its location ([ADR 2280](2280-a-value-of-its-own-at-a-location.md)). Without it, and in
+agreements, the usual one.

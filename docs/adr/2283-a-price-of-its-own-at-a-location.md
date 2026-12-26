@@ -39,3 +39,10 @@ it as one. The dispute is about when a price changes, which can be said.
 - A price changed at one location does not change what its members pay, as ADR 2111 says for any
   price.
 - Not run against the real payment provider. The runbook's part 9 covers the move it uses.
+
+## Note (2026-12-26): joining fees and offers
+
+A joining fee may differ at a location, and it is the home location's that is asked, as the price is.
+An offer, or a price for some people, comes off the location's own price wherever it is quoted or
+charged. When a member moves home, an offer that is running goes on, off the new location's price;
+one on the first payments keeps the price it was agreed on.

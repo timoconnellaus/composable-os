@@ -48,3 +48,8 @@ empty. An object may so hold two kinds of record, each unique in its own way: a 
 one per person and pipeline, except a card kept for one record, which is one per that record
 ([ADR 1370](1370-pipelines-follow-ups-and-campaigns.md)). The index gains `AND <field> IS NULL`;
 the check before the write and the check on install ask the same.
+
+## Amended 2026-12-26 (stage 168): up to five fields
+
+A rule may name five fields. A class every week is one per person, class type, weekday, time and
+location ([ADR 2281](2281-where-a-plan-works.md)).
