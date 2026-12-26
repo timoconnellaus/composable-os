@@ -40,6 +40,7 @@ import { PersonCreditCard } from "#/components/credit/person-credit-card";
 import { PersonGettingIn } from "#/components/door/person-getting-in";
 import { EmptyState } from "#/components/empty-state";
 import { ExtensionFieldsCards } from "#/components/fields/fields-card";
+import { PersonHealth } from "#/components/health/person-health";
 import { useInboxAccess } from "#/components/inbox/access";
 import { PersonConversations } from "#/components/inbox/person-conversations";
 import { useMergeAction } from "#/components/merge/merge-action";
@@ -323,7 +324,14 @@ function PersonRecord({
     },
     agreements: {
       content: (
-        <PersonAgreements personId={person.id} personName={person.displayName} readOnly={deleted} />
+        <div className="grid gap-4">
+          {deleted ? null : <PersonHealth personId={person.id} />}
+          <PersonAgreements
+            personId={person.id}
+            personName={person.displayName}
+            readOnly={deleted}
+          />
+        </div>
       ),
     },
     history: {

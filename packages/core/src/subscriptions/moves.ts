@@ -40,6 +40,7 @@ import {
   WAITING_LIFE_MS,
 } from "./changes.ts";
 import type { SubscriptionRow } from "./events.ts";
+import { waitsOpen } from "./health-wait.ts";
 import { addPeriods, lastPart } from "./terms.ts";
 
 const HOUR = 3_600_000;
@@ -338,12 +339,12 @@ export interface PlanPriceSweepOptions {
 
 /**
  * The cron's step for plan prices, every 5 minutes: moves that are due, and plans paid upfront
- * that are over. Nothing when nothing is due: an indexed read or two, no operation, no audit row.
+ * that are over, and first payments that waited for a health answer. Nothing when nothing is due: an indexed read or two, no operation, no audit row.
  */
 export async function runPlanPriceSweep(
   crm: CrmDb,
   { integrations, floor, events, clock }: PlanPriceSweepOptions = {},
-): Promise<{ asked: number; ended: number }> {
+): Promise<{ asked: number; ended: number; started: number }> {
   const now = (clock?.() ?? new Date()).toISOString();
   const host = {
     actor: "automation" as const,
@@ -355,16 +356,16 @@ export async function runPlanPriceSweep(
     ...(events ? { events } : {}),
     ...(clock ? { clock } : {}),
   };
-  const out = { asked: 0, ended: 0 };
-  // One read, of two small indexes, answers for a business with neither.
+  const out = { asked: 0, ended: 0, started: 0 };
+  // One read, of three small indexes, answers for a business with none of them.
   const granted = grantedObjects();
   const upfrontDue = granted.length
     ? sql`EXISTS (SELECT 1 FROM core_order_grant WHERE ends_at IS NOT NULL AND ends_at <= ${now}
         AND object_type IN (${sql.join(granted)}))`
     : sql`FALSE`;
-  const found = await sql<{ moves: boolean; upfront: boolean }>`SELECT
+  const found = await sql<{ moves: boolean; upfront: boolean; waits: boolean }>`SELECT
     EXISTS (SELECT 1 FROM core_subscription WHERE moves_at IS NOT NULL) AS moves,
-    ${upfrontDue} AS upfront`
+    ${upfrontDue} AS upfront, ${waitsOpen} AS waits`
     .execute(crm.query)
     .then((r) => r.rows[0]);
   if (found?.moves && (await dueAsks(crm.query, now)).length) {
@@ -374,6 +375,11 @@ export async function runPlanPriceSweep(
   }
   if (found?.upfront) {
     out.ended = ((await invokeByName("order.upfrontSweep", {}, host)) as { ended: number }).ended;
+  }
+  if (found?.waits) {
+    out.started = (
+      (await invokeByName("health.paymentSweep", {}, host)) as { started: number }
+    ).started;
   }
   return out;
 }

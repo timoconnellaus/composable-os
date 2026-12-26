@@ -27,6 +27,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 import { NotFoundError, OperationError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
+import { HEALTH_LETTER } from "../health/people.ts";
 import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { defineOperation, type HandlerContext, type RecordChange } from "../operation.ts";
@@ -451,7 +452,13 @@ export const photoOpen = defineOperation({
     const items: z.infer<typeof pictureOut>[] = [];
     for (const id of new Set(input.ids)) {
       const row = await memberFile(ctx.db, id);
-      if (row && (await mayOpen(ctx, row))) items.push(await signed(ctx, row));
+      if (!row) continue;
+      if (await mayOpen(ctx, row)) items.push(await signed(ctx, row));
+      // Someone on the staff who may not read health answers tried a doctor's letter: kept on
+      // record, though they are told no more than anyone.
+      else if (row.object_type === HEALTH_LETTER && ctx.principal.kind === "staff") {
+        ctx.auditRead?.({ refused: [row.id] });
+      }
     }
     return { items };
   },

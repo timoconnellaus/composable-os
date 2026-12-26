@@ -7,6 +7,9 @@
 // the object's own windows and the agreements), then the limit on what this one person can book.
 // The batch carries `unchangedGuard`, so a hold set between the read and the commit fails it.
 //
+// A health check (stage 177, ADR 2371) stands apart in one way: nobody is booked past it, by anyone.
+// Somebody who may read health answers says the person is OK, and that is on record.
+//
 // A person on the staff may book anyway (ADR 2041, records/anyway.ts: the shape every such rule
 // shares), and these two rules need a reason. Nobody else may: not a customer, an AI, an
 // automation, or a tool run a person only approved.
@@ -15,24 +18,28 @@ import { ValidationError } from "../errors.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import type { LoggedRefusal } from "../pipeline/audit.ts";
-import { holdsPermission } from "../principals.ts";
 import {
   anywayCleared,
   assertPersonLetsPast,
   isStaffPersonsCall,
   rulesIn,
 } from "../records/anyway.ts";
-import { callerOf } from "../records/transitions.ts";
 import { type PathReader, pathReader, pathTarget, UNREADABLE } from "../records/windows.ts";
 import { isTimezone, loadTimezone } from "../settings.ts";
 import { localParts, parseLocalTime } from "../time/local.ts";
 import { orgReader } from "../visibility/index.ts";
+import { hearsOf } from "./hears.ts";
 import {
+  type Hears,
+  heldThingWords,
   heldWordsNow,
+  holdingThese,
   LIMITED_WORDS,
   type PersonLimit,
   type PersonMay,
   personMay,
+  type StopReason,
+  toldOf,
   unchangedGuard,
 } from "./may.ts";
 import "./computed.ts";
@@ -79,12 +86,6 @@ function bookedPerson(
     if (!was && from !== null && claims?.held.includes(from)) return null;
   }
   return personId;
-}
-
-/** Whether the caller may read why: the person (or their guardian), or staff with `people:hold`. */
-function seesWhy(ctx: HandlerContext): boolean {
-  if (callerOf(ctx).kind === "customer") return true;
-  return isStaffPersonsCall(ctx) && holdsPermission(ctx.user, ctx.permissionGrants, "people:hold");
 }
 
 /** Whether what staff said on the record, when they booked it anyway, was about `personId`. */
@@ -156,29 +157,57 @@ export async function enforceHold(
   const personId = bookedPerson(object, before, after);
   if (!personId) return null;
   const may = await personMay(ctx.db, personId, ctx.now);
-  if (!may.book && !past.has(HELD_RULE)) {
-    const why = seesWhy(ctx);
-    const message = await heldWordsNow(ctx.db, may, ctx.now, why);
-    // The audit is read by more people than may know why, and by an AI: its row says they are on
-    // hold and until when, as anyone else is told, and not the steps, which say what kind it is.
-    const logged: LoggedRefusal | null = why
-      ? {
-          message: await heldWordsNow(ctx.db, may, ctx.now, false),
-          details: { rule: HELD_RULE, until: may.bookFrom },
-        }
-      : null;
-    throw new ValidationError(message, {
-      rule: HELD_RULE,
-      until: may.bookFrom,
-      steps: why
-        ? [...new Set(may.reasons.filter((r) => r.covers !== "door").map((r) => r.step))]
-        : [],
-      anyway: mayAskAnyway(ctx, object, before),
-      ...(logged ? { logged } : {}),
-    });
+  const health = may.reasons.some((r) => r.private && r.covers !== "door");
+  if (!may.book && (health || !past.has(HELD_RULE))) {
+    const hears = await hearsOf(ctx, personId);
+    throw refusal(
+      may.reasons.filter((r) => r.covers !== "door"),
+      hears,
+      {
+        message: await heldWordsNow(ctx.db, may, ctx.now, hears),
+        // The audit is read by more people than may know why, and by an AI: its row says they are
+        // on hold and until when, as anyone else is told, and not the steps, which say what kind.
+        logged: await heldWordsNow(ctx.db, may, ctx.now, { why: false }),
+        until: may.bookFrom,
+        anyway: !health && mayAskAnyway(ctx, object, before),
+      },
+    );
+  }
+  if (may.some.length) {
+    const held = holdingThese(may, (await bookedThing(ctx, object, after)).what);
+    if (held.length) {
+      const hears = await hearsOf(ctx, personId);
+      const plain = heldThingWords(held, { why: false });
+      throw refusal(held, hears, {
+        message: heldThingWords(held, hears),
+        logged: plain,
+        until: null,
+        anyway: false,
+      });
+    }
   }
   ctx.write(unchangedGuard(ctx.db, personId, may.mark));
   return { personId, may, past };
+}
+
+/** The refusal of a hold: its words for this caller, and plainer ones for its audit row. */
+function refusal(
+  reasons: readonly StopReason[],
+  hears: Required<Hears>,
+  said: { message: string; logged: string; until: string | null; anyway: boolean },
+): ValidationError {
+  const { until } = said;
+  const logged: LoggedRefusal | null =
+    said.message === said.logged
+      ? null
+      : { message: said.logged, details: { rule: HELD_RULE, until } };
+  return new ValidationError(said.message, {
+    rule: HELD_RULE,
+    until,
+    steps: [...new Set(toldOf(reasons, hears).map((r) => r.step))],
+    anyway: said.anyway,
+    ...(logged ? { logged } : {}),
+  });
 }
 
 /** Whether `limit` lets one thing be booked: what it is, and when it starts. */

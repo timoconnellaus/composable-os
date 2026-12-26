@@ -16,6 +16,8 @@ import { todayScreenRefs, useMyPlaces } from "#/lib/places";
 import { useOp } from "#/lib/query";
 import { AwaitingReview, useAwaitingReview } from "../approvals/awaiting-review.tsx";
 import { EmptyState, ErrorState } from "../empty-state.tsx";
+import { useReadsHealth } from "../health/health-access.ts";
+import { HealthWaiting, useHealthWaiting } from "../health/health-waiting.tsx";
 import { PageLayout } from "../layout/page-layout.tsx";
 import { FixedRoleHome } from "../screens/fixed-role-shell.tsx";
 import {
@@ -101,6 +103,7 @@ export function TodayPage({
           )}
         </TodaySection>
         {!fixedRole && <TodayTasks />}
+        <HealthToRead />
         {!fixedRole && <Waiting isAdmin={isAdmin} />}
         {screens
           .filter((screen) => !leads(screen))
@@ -110,6 +113,17 @@ export function TodayPage({
           ))}
       </div>
     </PageLayout>
+  );
+}
+
+/** Health forms and doctors' letters, for the people who read them; nothing for anyone else. */
+function HealthToRead() {
+  const items = useHealthWaiting(useReadsHealth()).data?.items ?? [];
+  if (!items.length) return null;
+  return (
+    <TodaySection id="health-to-read" title="Health forms to read" count={`${items.length}`}>
+      <HealthWaiting items={items} />
+    </TodaySection>
   );
 }
 

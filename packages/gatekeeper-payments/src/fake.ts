@@ -953,7 +953,11 @@ export class FakePaymentsLedger {
   ): Promise<{ ok: true; deliveries: FakeWebhookBody[] } | { ok: false; reason: string }> {
     const sub = await this.getSubscription(input.subscriptionRef);
     if (!sub) return { ok: false, reason: "no subscription has that reference" };
-    if (sub.status !== "active") return { ok: false, reason: `the subscription is ${sub.status}` };
+    // One on trial takes a moment to start (Stripe's `trial_end`, moved); nothing else.
+    const starts = sub.status === "trialing" && Boolean(input.startsAt);
+    if (sub.status !== "active" && !starts) {
+      return { ok: false, reason: `the subscription is ${sub.status}` };
+    }
     // As Stripe's host-made schedule with a pause still to come refuses it (review of 32b).
     if (sub.pauseAt) return { ok: false, reason: "a pause is scheduled" };
     if (input.currency !== sub.currency) {
@@ -970,7 +974,12 @@ export class FakePaymentsLedger {
       sub.interval = input.interval;
       sub.intervalCount = count;
       // The schedule starts again at `startsAt`: the period paid for ends there, nothing charged.
-      if (input.startsAt) sub.currentPeriodEnd = input.startsAt;
+      // A read calls it active from then on (stripe.ts, `cos_starts`).
+      if (input.startsAt) {
+        sub.currentPeriodEnd = input.startsAt;
+        sub.status = "active";
+        sub.trialEnd = null;
+      }
       sub.pendingAmount = null;
       this.#putSubscription(sub);
       return { ok: true, deliveries: [this.#delivery("updated", sub)] };

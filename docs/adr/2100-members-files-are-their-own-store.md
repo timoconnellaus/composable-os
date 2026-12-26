@@ -69,3 +69,9 @@ of the promises ADR 0834 makes.
   pictures.
 - Adding the table is the only change to the database. An older host runs beside it.
 - The screen that lists what to check is the Community piece's (09); the operations are here.
+
+## Note, 2026-12-25: a letter to staff (stage 177)
+
+[ADR 2372](2372-a-doctors-letter-is-a-private-file-of-the-check.md) keeps a private file on a health
+check rather than on a pack's record. It has its own three readers, is not taken back once sent, and
+may be kept without a person after an erase.

@@ -1263,7 +1263,8 @@ answer.
    - (b) No: they wait until a person on the staff marks the form as reviewed.
    **Recommended: (a).** (b) blocks a first booking on staff being quick, and the business decides
    with its insurer what a "yes" needs (a doctor's clearance is a business process, not the app's).
-   **Answer: (a)** (decision 19).
+   **Answer: (a)** (decision 19). *Amended 2026-12-25 (stage 177): (a) is where every question
+   starts. A business can choose that a yes holds instead, question by question.*
 
 6. **A child with their own account (a teenager): who agrees for them?**
    - (a) Only a linked guardian, or paper.

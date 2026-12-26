@@ -37,6 +37,7 @@ import { creditNoteObject, invoiceObject } from "../fields/invoice.ts";
 import { type OrderState, orderObject } from "../fields/order.ts";
 import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
 import type { Guesses } from "../guesses.ts";
+import { enforceHealthPurchase } from "../health/purchase.ts";
 import { newId } from "../ids.ts";
 import { mulDivHalfUp } from "../invoices/tax.ts";
 import { type HandlerContext, recordHostChange } from "../operation.ts";
@@ -818,6 +819,13 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
 
   const id = input.id ?? newId("order");
   const participant = input.participantId === undefined ? input.personId : input.participantId;
+  // Nobody pays for what a health answer keeps them from (stage 177, ADR 2373): first, as a hold is
+  // wherever someone books.
+  await enforceHealthPurchase(
+    ctx,
+    lines.map((line) => ({ object: line.object, id: line.recordId })),
+    { guest: input.placedAs === "public", personId: participant, agreements: input.agreements },
+  );
   // Nobody buys what is not for their age (stage 144, ADR 2041), before anything they must agree
   // to. A visitor is nobody the host knows, whoever the address matches: they sign in first.
   await enforceAgesPurchase(

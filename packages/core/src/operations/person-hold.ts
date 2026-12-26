@@ -30,6 +30,7 @@ import {
 } from "../owing/hold-settings.ts";
 // Money owed as a reason, wherever the question is asked.
 import "../person-stops/computed.ts";
+import { hearsOf } from "../person-stops/hears.ts";
 import {
   queueStopMail,
   queueStopOver,
@@ -37,6 +38,8 @@ import {
   stopRecipients,
 } from "../person-stops/mail.ts";
 import {
+  type Hears,
+  heldThingWords,
   heldWords,
   heldWordsNow,
   LIMITED_WORDS,
@@ -45,10 +48,11 @@ import {
   personMay,
   STOP_COVERS,
   STOP_KINDS,
+  STOP_STEPS,
+  toldOf,
   untilDay,
 } from "../person-stops/may.ts";
 import { cancelBookings, upcomingBookings } from "../person-stops/upcoming.ts";
-import { holdsPermission } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { pathTarget } from "../records/windows.ts";
 import { loadTimezone } from "../settings.ts";
@@ -104,7 +108,7 @@ const mayOut = z.object({
     .describe("What stops them from booking, in a sentence; null when nothing does"),
 });
 
-function toMay(id: string, may: PersonMay, now: string, zone: string, why: boolean) {
+function toMay(id: string, may: PersonMay, now: string, zone: string, hears: Hears) {
   return {
     personId: id,
     book: may.book,
@@ -112,7 +116,7 @@ function toMay(id: string, may: PersonMay, now: string, zone: string, why: boole
     bookFrom: may.bookFrom,
     comeInFrom: may.comeInFrom,
     limited: may.limit !== null,
-    message: may.book ? null : heldWords(may, { now, zone, why }),
+    message: may.book ? null : heldWords(may, { ...hears, now, zone }),
   };
 }
 
@@ -142,10 +146,13 @@ export const personMayOperation = defineOperation({
         ctx.now,
       ),
     ]);
-    const why = ctx.actor === "human" && holdsPermission(ctx.user, ctx.permissionGrants, RIGHT);
-    return {
-      items: [...answers].map(([id, may]) => toMay(id, may, ctx.now, timezone, why)),
-    };
+    const items = [];
+    for (const [id, may] of answers) {
+      // Pack code hears that someone is on hold, whoever called it.
+      const hears = ctx.extension ? { why: false } : await hearsOf(ctx, id);
+      items.push(toMay(id, may, ctx.now, timezone, hears));
+    }
+    return { items };
   },
 });
 
@@ -160,8 +167,12 @@ export const meMay = defineOperation({
   }),
   output: mayOut.omit({ personId: true }).extend({
     doorMessage: z.string().nullable().describe("What stops them from coming in, in a sentence"),
-    steps: z.array(z.enum(["message", "pay"])).describe("What to do about it"),
+    steps: z.array(z.enum(STOP_STEPS)).describe("What to do about it"),
     limitMessage: z.string().nullable().describe("Said of what a limit keeps from them"),
+    someMessage: z
+      .string()
+      .nullable()
+      .describe("Said of what a health answer keeps from them, when it is only some things"),
   }),
   permission: "records:read",
   risk: "read",
@@ -179,12 +190,14 @@ export const meMay = defineOperation({
     }
     const may = await personMay(ctx.db, id, ctx.now);
     const { timezone } = await loadTimezone(ctx.db);
-    const { personId: _id, ...answer } = toMay(id, may, ctx.now, timezone, true);
+    const hears = await hearsOf(ctx, id);
+    const { personId: _id, ...answer } = toMay(id, may, ctx.now, timezone, hears);
     return {
       ...answer,
-      doorMessage: may.comeIn ? null : await heldWordsNow(ctx.db, may, ctx.now, true, "door"),
-      steps: [...new Set(may.reasons.map((r) => r.step))],
+      doorMessage: may.comeIn ? null : await heldWordsNow(ctx.db, may, ctx.now, hears, "door"),
+      steps: [...new Set(toldOf([...may.reasons, ...may.some], hears).map((r) => r.step))],
       limitMessage: may.limit ? LIMITED_WORDS : null,
+      someMessage: may.some.length ? heldThingWords(may.some, hears) : null,
     };
   },
 });
@@ -436,7 +449,10 @@ export const personHoldList = defineOperation({
       .sort((a, b) => Number(b.live) - Number(a.live));
     const may = await personMay(ctx.db, input.personId, ctx.now);
     const { timezone } = await loadTimezone(ctx.db);
-    return { items, may: toMay(input.personId, may, ctx.now, timezone, true) };
+    return {
+      items,
+      may: toMay(input.personId, may, ctx.now, timezone, await hearsOf(ctx, input.personId)),
+    };
   },
 });
 
@@ -465,7 +481,7 @@ function limitObjects() {
   return [...names].flatMap((name) => getObject(name) ?? []);
 }
 
-async function limitChoices(ctx: HandlerContext) {
+export async function limitChoices(ctx: HandlerContext) {
   const out: { object: string; label: string; items: { id: string; title: string }[] }[] = [];
   // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
   const db = ctx.db as Kysely<any>;

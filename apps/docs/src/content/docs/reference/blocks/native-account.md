@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | the base layer |
 | Add it | `cos add native-account` |
 | Files | `account-screen.tsx`, `LICENSE` |
-| Depends on | [native-calendar](/reference/blocks/native-calendar/), [native-account-attention](/reference/blocks/native-account-attention/), [native-account-contact](/reference/blocks/native-account-contact/), [native-account-credit](/reference/blocks/native-account-credit/), [native-account-delete](/reference/blocks/native-account-delete/), [native-account-details](/reference/blocks/native-account-details/), [native-account-devices](/reference/blocks/native-account-devices/), [native-account-family](/reference/blocks/native-account-family/), [native-account-orders](/reference/blocks/native-account-orders/), [native-account-payment](/reference/blocks/native-account-payment/), [native-base](/reference/blocks/native-base/), [native-my-agreements](/reference/blocks/native-my-agreements/) |
+| Depends on | [native-calendar](/reference/blocks/native-calendar/), [native-account-attention](/reference/blocks/native-account-attention/), [native-account-contact](/reference/blocks/native-account-contact/), [native-account-credit](/reference/blocks/native-account-credit/), [native-account-delete](/reference/blocks/native-account-delete/), [native-account-details](/reference/blocks/native-account-details/), [native-account-devices](/reference/blocks/native-account-devices/), [native-account-family](/reference/blocks/native-account-family/), [native-account-orders](/reference/blocks/native-account-orders/), [native-account-payment](/reference/blocks/native-account-payment/), [native-base](/reference/blocks/native-base/), [native-health](/reference/blocks/native-health/), [native-my-agreements](/reference/blocks/native-my-agreements/) |
 | Packages | `@composable-os/client` |
 
 ## Operations it calls
@@ -44,6 +44,8 @@ Through its hooks; the host decides what each caller may do.
 - [`me.calendarFeed.status`](/reference/operations/me/#mecalendarfeedstatus)
 - [`me.calendarFeed.rotate`](/reference/operations/me/#mecalendarfeedrotate)
 - [`me.calendarFeed.revoke`](/reference/operations/me/#mecalendarfeedrevoke)
+- [`me.health`](/reference/operations/me/#mehealth)
+- [`me.health.send`](/reference/operations/me/#mehealthsend)
 - [`credit.mine`](/reference/operations/credit/#creditmine)
 - [`giftCard.add`](/reference/operations/giftcard/#giftcardadd)
 

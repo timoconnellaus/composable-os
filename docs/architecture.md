@@ -2293,6 +2293,18 @@ kept on the record. `person.hold.*` and `person.limit.*` need `people:hold` and 
 `person.may` answers other staff, packs and an AI without why; `me.may` answers a customer. The
 runner's minute step sends the emails of a hold, and nothing else waits for it.
 
+**Health answers that hold** ([ADRs 2370](adr/2370-a-yes-on-a-health-form-opens-a-check.md) to 2374,
+`packages/core/src/health/`; stage 177, migration 2570; off until a human admin turns it on). What a
+yes does sits beside the question (`core_health_question`). When a form with such a yes is accepted, the
+same batch opens a check (`core_health_check`) with the rule copied onto it. An open check is one more
+reason in `personMay`: the engine, the door, checkout and the waitlists ask nothing new. Only the
+person and a child's parent hear why; everyone else gets the words of any hold, and "Book anyway" does
+not pass it. A letter is a private member file whose readers are the holders of `agreements:health`,
+and every opening is audited. `health.decide` closes a check, and starts what waited: a subscription
+begun by a held person has a far trial end, which the decision brings to now, with a cron behind it
+(`subscriptions/health-wait.ts`). `person.erase` keeps only what a decision was read from, without the
+name, until its `keep_until` date.
+
 **Timed moves** ([ADR 0550](adr/0550-timed-moves-and-a-cancel-that-races-a-booking.md),
 `packages/core/src/operations/timed-moves.ts`). `states.after: [{ from, to, at, minutesAfter?,
 ifAnyIn? }]`: once `at` (a datetime of the record or one relation away) plus `minutesAfter` has

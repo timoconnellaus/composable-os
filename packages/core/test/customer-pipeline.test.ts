@@ -157,6 +157,11 @@ describe("default closed (criterion 1)", () => {
       // Getting in (stage 169, ADRs 2291 and 2292): may they come in now, and the door code.
       "me.getIn",
       "me.getIn.code",
+      // Stage 177 (ADR 2372): what a health form asks of the caller, or of a child they answer for,
+      // and the letter they send. It never reads back what was answered.
+      "me.health",
+      "me.health.letterForm",
+      "me.health.send",
       // On hold (stage 146, ADR 2060): may they, or a live dependant, book now, from core tables.
       "me.may",
       // Stage 30 step 3 (ADR 0673): checking one of their own numbers by a code sent to it.
@@ -666,6 +671,11 @@ describe("the closed handler context (ADR 0413)", () => {
       // core tables, and the door's code, which only this operation opens.
       "me.getIn",
       "me.getIn.code",
+      // Stage 177 (ADR 2372): the checks have no records behind them for the seam to filter, so each
+      // reads by whom the caller acts for (health/checks.ts).
+      "me.health",
+      "me.health.letterForm",
+      "me.health.send",
       // On hold (stage 146, ADR 2060): may they, or a live dependant, book now, from core tables.
       "me.may",
       // Stage 30 step 3 (ADR 0673): the check's own rows, and the code sent after the commit.

@@ -224,3 +224,9 @@ of a copy that was waiting for a person.
 
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands.
+
+## Amended 2026-12-25: what a decision was read from is kept (stage 177, [ADR 2374](2374-what-a-health-decision-was-read-from-is-kept.md))
+
+Health answers still go at once when a person is erased, except those staff decided by. Those are kept
+without the person until their own date, with the letters and the decision, and
+`agreement.erasePreview` says so (`healthKept`).

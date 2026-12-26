@@ -908,6 +908,30 @@
         ]
       },
       {
+        "label": "Health answers that hold",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/health-holds"
+          },
+          {
+            "slug": "capabilities/health-holds/operations"
+          },
+          {
+            "slug": "capabilities/health-holds/permissions"
+          },
+          {
+            "slug": "capabilities/health-holds/behaviours"
+          },
+          {
+            "slug": "capabilities/health-holds/screens"
+          },
+          {
+            "slug": "capabilities/health-holds/decisions"
+          }
+        ]
+      },
+      {
         "label": "Invoices",
         "collapsed": true,
         "items": [
@@ -1333,6 +1357,9 @@
           },
           {
             "slug": "reference/operations/handover"
+          },
+          {
+            "slug": "reference/operations/health"
           },
           {
             "slug": "reference/operations/import"

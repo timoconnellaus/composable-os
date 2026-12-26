@@ -49,7 +49,7 @@ export function PersonSubscriptionsCard({
             >
               {s.planTitle}
             </Link>
-            <SubscriptionStateBadge state={s.state} />
+            <SubscriptionStateBadge subscription={s} />
             <span className="text-muted-foreground">
               {`${formatMoney(s.amount, s.currency)} ${paidEvery(s.interval, s.intervalCount)}`}
             </span>

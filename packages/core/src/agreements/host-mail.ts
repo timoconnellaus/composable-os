@@ -22,6 +22,8 @@ export interface HostMailWaiting {
   asks: boolean;
   /** An email about a hold is due. */
   holds: boolean;
+  /** An email about a health check is due. */
+  health: boolean;
   /** An email about money owed is due, or an amount waits to be given to the provider (ADR 2201). */
   owing: boolean;
 }
@@ -41,6 +43,9 @@ export async function hostMailWaiting(
     EXISTS (SELECT 1 FROM core_person_stop_mail
       WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
       AS holds,
+    EXISTS (SELECT 1 FROM core_health_mail
+      WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
+      AS health,
     (EXISTS (SELECT 1 FROM core_owing_mail
         WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
       OR EXISTS (SELECT 1 FROM core_pending_charge
@@ -49,6 +54,7 @@ export async function hostMailWaiting(
   return {
     asks: Boolean(rows[0]?.asks),
     holds: Boolean(rows[0]?.holds),
+    health: Boolean(rows[0]?.health),
     owing: Boolean(rows[0]?.owing),
   };
 }

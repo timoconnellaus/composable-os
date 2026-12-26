@@ -1,4 +1,4 @@
-// One queue of the host's own emails, sent as each falls due (ADRs 2062 and 2202): each row is
+// One queue of the host's own emails, sent as each falls due (ADRs 2062, 2202 and 2371): each row is
 // claimed by one sender, keeps one idempotency key, and is never tried again when the outcome is
 // unknown (host-mail.ts). What a row says is made when it is sent, so one with nothing left to say
 // is dropped.
@@ -16,7 +16,7 @@ import {
 import { type HostMailSettled, tryHostMail } from "./host-mail.ts";
 
 /** The tables that are such a queue: the same columns for a row's address, state and key. */
-export type MailQueueTable = "core_person_stop_mail" | "core_owing_mail";
+export type MailQueueTable = "core_person_stop_mail" | "core_owing_mail" | "core_health_mail";
 
 export interface MailQueue {
   table: MailQueueTable;

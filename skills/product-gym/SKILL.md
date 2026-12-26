@@ -191,6 +191,20 @@ later rule that stops a member (health, suspension, missed classes, the door) ad
 same answer, never its own refusal. Money owed stops bookings after the days set in Settings → Orders.
 Say "on hold", never blocked, stopped or suspended.
 
+**Health answers that hold** (stage 177, ADRs 2370 to 2374; off in every gym until a lawyer has looked,
+issue #1155): Settings → Health and waivers says what a yes on each health question does: tells the
+people who read answers (as before), holds until they have read it, holds until a doctor's letter, or
+holds for a number of days; and what it holds, everything or only some kinds of class, one to ones and
+rooms. The page opens with a warning to have a lawyer look, and stays that way. A member always
+finishes joining; their first payment waits for the day they can train. They send the letter from
+Account, Your health, in the phone app, and only they (or a child's parent) read why they can't book:
+everyone else hears "On hold". The people the gym names read answers and letters, and every opening is
+recorded. They press OK to train, OK with limits (a line coaches read under the name on a class list,
+beside **Health note**) or Ask for more. What waits is on Today under Health forms to read, oldest first, and one that waits
+more than a day goes to the owner. Staff start the same thing for somebody hurt at the gym from the
+person's page. Nobody books past a health hold. The demo gym has a health form to look at, not published,
+with holding off. Never put a health answer in a message, a report or an example.
+
 **Joining fees and late payments** (stage 160, ADRs 2200 to 2203): a plan has joining fees
 (`memberships.fee`, in the plan editor under Joining), taken with the first payment and never again on a
 move without a break. Staff add an amount to someone's next payment from their Payments tab; a pack's rule

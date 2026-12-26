@@ -795,6 +795,9 @@ const paidEvery = (sub: { interval: PaidEvery["interval"]; intervalCount: number
   count: sub.intervalCount,
 });
 
+/** A subscription whose first payment waits until its holder can train (ADR 2373). */
+export const NOT_STARTED_WORDS = "Not started yet: nothing is charged until training can start";
+
 /**
  * What a subscription's state means to its payer, in words, from what the host reports. Display
  * only: whether it gives access is the host's (the seam), never worked out from this.
@@ -804,6 +807,8 @@ export function subscriptionStatus(sub: AccountSubscription, locale?: string): s
   const ends = sub.cancelAtPeriodEnd ? sub.currentPeriodEnd : sub.cancelAt;
   switch (sub.state) {
     case "trialing":
+      // Waiting for staff to say they can train (stage 177): the host gives it no date yet.
+      if (!(ends ?? sub.trialEnd ?? sub.currentPeriodEnd)) return NOT_STARTED_WORDS;
       return ends
         ? `Free, ending on ${day(ends)}: nothing will be charged`
         : `Free until ${day(sub.trialEnd ?? sub.currentPeriodEnd)}, then charged ${eachWords(paidEvery(sub))}`;

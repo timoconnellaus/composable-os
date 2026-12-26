@@ -48,6 +48,9 @@ function AgreementsPage() {
         <Link to="/settings/agreements/health">Health forms</Link>
       </Button>
       <Button asChild variant="outline" className="w-fit">
+        <Link to="/settings/health">What a yes on a health question does</Link>
+      </Button>
+      <Button asChild variant="outline" className="w-fit">
         <Link to="/settings/agreements/kept">Kept after erase</Link>
       </Button>
       <NewDocument />

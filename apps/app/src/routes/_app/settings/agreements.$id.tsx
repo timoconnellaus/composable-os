@@ -344,6 +344,49 @@ function Choice({
 
 const CHILD_HELP = `${CHILD_NAME} is the child's first name.`;
 
+/** Questions to start from, in plain words (stage 177): added as they are, then yours to change. */
+function ReadyQuestions({
+  taken,
+  disabled,
+  onAdd,
+}: {
+  taken: string[];
+  disabled: boolean;
+  onAdd: (question: Question) => void;
+}) {
+  const ready = useOp("health.questions.get", {}).data?.ready ?? [];
+  const left = ready.filter((q) => !taken.includes(q.key));
+  if (!left.length) return null;
+  return (
+    <div className="grid gap-1 pt-2">
+      <p className="text-sm font-medium">Questions to start from</p>
+      <ul className="divide-y">
+        {left.map((q) => (
+          <li key={q.key} className="flex items-center gap-3 py-1.5 text-sm">
+            <span className="min-w-0 flex-1">{q.text}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              className="max-md:h-11"
+              disabled={disabled}
+              aria-label={`Add: ${q.text}`}
+              onClick={() =>
+                onAdd({ key: q.key, text: q.text, childText: q.childText, noteOnYes: q.noteOnYes })
+              }
+            >
+              Add
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <p className="text-muted-foreground text-xs">
+        Have a lawyer look at them before you publish. What a yes does is in Settings, Health and
+        waivers.
+      </p>
+    </div>
+  );
+}
+
 function Questions({
   questions,
   onChange,
@@ -411,6 +454,11 @@ function Questions({
       >
         <PlusIcon className="size-4" /> Add a question
       </Button>
+      <ReadyQuestions
+        taken={questions.map((q) => q.key)}
+        disabled={questions.length >= 40}
+        onAdd={(question) => onChange([...questions, question])}
+      />
       <Field className="grid gap-1 pt-2">
         <FieldLabel htmlFor="draft-ask-again">Ask again after (months; empty for never)</FieldLabel>
         <Input

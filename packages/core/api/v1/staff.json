@@ -11753,6 +11753,36 @@
             "type": "number",
             "description": "Health forms whose answers are deleted at once"
           },
+          "healthKept": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "answers": {
+                    "type": "number",
+                    "description": "Health forms whose answers are kept, without their name"
+                  },
+                  "letters": {
+                    "type": "number",
+                    "description": "Doctors' letters kept"
+                  },
+                  "until": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "answers",
+                  "letters",
+                  "until"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kept because staff decided by them whether this person could train: evidence for the business, deleted on that day. Null: nothing is"
+          },
           "buyerDeleted": {
             "type": "number",
             "description": "A buyer's acceptances on an unpaid order or unconfirmed checkout: deleted"
@@ -11762,6 +11792,7 @@
           "kept",
           "until",
           "healthAnswers",
+          "healthKept",
           "buyerDeleted"
         ],
         "additionalProperties": false
@@ -12612,7 +12643,7 @@
     },
     {
       "name": "agreement.listHealthNotes",
-      "description": "For a list a pack declares (healthNotes on its object: a class's bookings): the host reads the People on the records of that list's own record (value, the class) and says which answered yes on their current health form (a mark only). Pack code inside a tool a person called themselves only; every call is audited. Read-only.",
+      "description": "For a list a pack declares (healthNotes on its object: a class's bookings): the host reads the People on the records of that list's own record (value, the class) and says which answered yes on their current health form (a mark only), with the line staff who read health answers wrote for the rest when there is one, never an answer. Pack code inside a tool a person called themselves only; every call is audited. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -12652,11 +12683,19 @@
                 },
                 "healthNote": {
                   "type": "boolean"
+                },
+                "line": {
+                  "description": "What other staff are told, such as \"No jumping until 1 May\"; null: nothing",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
                 "personId",
-                "healthNote"
+                "healthNote",
+                "line"
               ],
               "additionalProperties": false
             }
@@ -44232,7 +44271,8 @@
                       "birth_date",
                       "book",
                       "plans",
-                      "wait"
+                      "wait",
+                      "health"
                     ],
                     "description": "What puts it right"
                   },
@@ -44242,6 +44282,10 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "final": {
+                    "type": "boolean",
+                    "description": "Nobody can let them past it; always false for an AI"
                   }
                 },
                 "required": [
@@ -44249,7 +44293,8 @@
                   "label",
                   "words",
                   "step",
-                  "from"
+                  "from",
+                  "final"
                 ],
                 "additionalProperties": false
               },
@@ -52660,6 +52705,1556 @@
         "giftCard.forSale",
         "giftCard.list"
       ]
+    },
+    {
+      "name": "health.check.get",
+      "description": "One health check in full, for a person on the staff with agreements:health: every answer on the form they said yes on, what they sent since (a letter opens with photo.open), what staff have said before, and what it holds. Health information: every read is audited (whose, never what), and no AI ever reads one. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The health check (hck_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "rev": {
+            "type": "number",
+            "description": "Send it back with health.decide"
+          },
+          "personId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "child": {
+            "type": "boolean",
+            "description": "A parent or guardian answers for them"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "form",
+              "hurt"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "ok"
+            ]
+          },
+          "held": {
+            "type": "boolean"
+          },
+          "everything": {
+            "type": "boolean"
+          },
+          "only": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "title"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "need": {
+            "type": "string",
+            "enum": [
+              "read",
+              "letter",
+              "form",
+              "days"
+            ]
+          },
+          "waitingSince": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openedAt": {
+            "type": "string"
+          },
+          "openedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "description": "What staff wrote when they started it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "form": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "acceptanceId": {
+                    "type": "string"
+                  },
+                  "acceptedAt": {
+                    "type": "string"
+                  },
+                  "answers": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        },
+                        "yes": {
+                          "type": "boolean"
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "text",
+                        "yes",
+                        "note"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "acceptanceId",
+                  "acceptedAt",
+                  "answers"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sent": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "fileId": {
+                  "description": "The letter (mfl_…), for photo.open",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "type": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "image/jpeg",
+                        "application/pdf"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "words": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sentAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "fileId",
+                "type",
+                "words",
+                "sentAt"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The newest first"
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "what": {
+                  "type": "string",
+                  "enum": [
+                    "ok",
+                    "limits",
+                    "more"
+                  ]
+                },
+                "by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string"
+                },
+                "goodUntil": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "coachLine": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "asked": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "what",
+                "by",
+                "at",
+                "goodUntil",
+                "coachLine",
+                "asked"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The newest first"
+          },
+          "suggestedUntil": {
+            "type": "string",
+            "description": "The day we suggest it is good until, YYYY-MM-DD"
+          },
+          "paymentWaits": {
+            "type": "boolean",
+            "description": "Their first payment starts when they can train"
+          }
+        },
+        "required": [
+          "id",
+          "rev",
+          "personId",
+          "name",
+          "child",
+          "source",
+          "state",
+          "held",
+          "everything",
+          "only",
+          "need",
+          "waitingSince",
+          "openedAt",
+          "openedBy",
+          "until",
+          "note",
+          "form",
+          "sent",
+          "decisions",
+          "suggestedUntil",
+          "paymentWaits"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "health.check.list",
+      "description": "One person's health checks, those waiting first, then the newest: what each waits for or that it is settled, and until when. Nothing of the answers. A person on the staff with agreements:health only; every read is audited. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "what": {
+                  "type": "string",
+                  "enum": [
+                    "letter",
+                    "words",
+                    "answers"
+                  ],
+                  "description": "What there is to read: a letter, their own words, or the form"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "form",
+                    "hurt"
+                  ]
+                },
+                "since": {
+                  "description": "Since when it has waited; null: nothing to read yet",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "held": {
+                  "type": "boolean",
+                  "description": "They can't book (what it holds) until it is read"
+                },
+                "everything": {
+                  "type": "boolean",
+                  "description": "It holds everything, the door too"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "ok"
+                  ]
+                },
+                "wants": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "letter",
+                        "words",
+                        "staff",
+                        "days"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "goodUntil": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "until": {
+                  "description": "Days off: when they are over",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "coachLine": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "personId",
+                "name",
+                "what",
+                "source",
+                "since",
+                "held",
+                "everything",
+                "state",
+                "wants",
+                "goodUntil",
+                "until",
+                "coachLine"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "on"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "health.decide",
+      "description": "Say what comes of a health form or a letter: `ok` (they can train), `limits` (they can train, with a line other staff and the person read, such as \"No jumping until 1 May\") or `more` (not yet: what you still need, in words the person reads). OK lifts the hold at once, starts a first payment that waited, and tells them by email that their form was read, never what was said. `goodUntil`: held again from that day unless it is read again; a letter's is 12 months unless you say. A person on the staff with agreements:health only. Kept, and audited without the words.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The health check (hck_…)"
+          },
+          "rev": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "health.check.get's `rev`: refused if it changed since"
+          },
+          "what": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "limits",
+              "more"
+            ]
+          },
+          "goodUntil": {
+            "description": "The day it is good until; null: no end; left out: the setting's for a letter",
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coachLine": {
+            "description": "With `limits`: what other staff read beside their name. The person reads it too",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 140
+          },
+          "ask": {
+            "description": "With `more`: what you need",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "wants": {
+            "description": "With `more`: a doctor's letter, or an answer in their own words",
+            "type": "string",
+            "enum": [
+              "letter",
+              "words"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "rev",
+          "what"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "ok"
+            ]
+          },
+          "goodUntil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "canBook": {
+            "type": "boolean",
+            "description": "Nothing on their health form holds them from everything now"
+          },
+          "paymentStarted": {
+            "type": "boolean",
+            "description": "A first payment that waited was started"
+          },
+          "told": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Who is emailed that it was read"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "goodUntil",
+          "canBook",
+          "paymentStarted",
+          "told"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "health.check.get",
+        "health.check.list",
+        "health.hurt.choices",
+        "health.opened",
+        "health.questions.get",
+        "health.settings.get",
+        "health.waiting"
+      ]
+    },
+    {
+      "name": "health.hurt.choices",
+      "description": "What a hold for somebody hurt can be on, when it is not on everything, and whether health holds are on here at all. No customer is named. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "object",
+                "label",
+                "items"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "on",
+          "choices"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "health.hurt.start",
+      "description": "Somebody was hurt or fell ill here: hold their bookings and the door, or only some things, until staff read a doctor's `letter` or their own `words` that they are better, or for a number of `days`. They read why under Your health, never your note. Their bookings stay; put them on hold instead to cancel them. A person on the staff with people:hold only. Audited, without the note.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "wants": {
+            "type": "string",
+            "enum": [
+              "letter",
+              "words",
+              "days"
+            ]
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "only": {
+            "default": [],
+            "description": "What it holds; empty: everything",
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "object",
+                "id"
+              ]
+            }
+          },
+          "note": {
+            "description": "What happened: for staff who read health answers only",
+            "type": "string",
+            "maxLength": 2000
+          },
+          "tell": {
+            "default": true,
+            "description": "Email them that there is something to do",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "personId",
+          "wants"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "told": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "until",
+          "told"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "health.check.get",
+        "health.check.list",
+        "health.hurt.choices",
+        "health.opened",
+        "health.questions.get",
+        "health.settings.get",
+        "health.waiting"
+      ]
+    },
+    {
+      "name": "health.opened",
+      "description": "Who opened health answers and doctors' letters lately, the newest first (at most 50), and who tried a letter they may not read. Names whose, never what was in it. Admins only. Audited. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "what": {
+                  "type": "string",
+                  "enum": [
+                    "answers",
+                    "letter",
+                    "tried"
+                  ]
+                },
+                "personId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "at",
+                "by",
+                "what",
+                "personId",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "health.paymentSweep",
+      "description": "The host's step for memberships whose first payment waited until their holder could train: asks the payment provider to start those that can now, and closes those that ended. Bounded; nothing when nothing waits. The host's own cron only.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "started": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "started"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "health.check.get",
+        "health.check.list",
+        "health.hurt.choices",
+        "health.opened",
+        "health.questions.get",
+        "health.settings.get",
+        "health.waiting"
+      ]
+    },
+    {
+      "name": "health.purgeKept",
+      "description": "Platform use only: delete the health answers, letters and decisions kept after an erase whose date has come, at most a bounded number per call. The database refuses any before its date. No input names one.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "purged": {
+            "type": "number"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "purged",
+          "more"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "health.check.get",
+        "health.check.list",
+        "health.hurt.choices",
+        "health.opened",
+        "health.questions.get",
+        "health.settings.get",
+        "health.waiting"
+      ]
+    },
+    {
+      "name": "health.questions.get",
+      "description": "Each health form's questions with what a yes does: `tell` (staff who read answers are told, nothing is held), `read` (held until they have read it), `letter` (held until they have read a doctor's letter) or `days` (held for that many days); and what it holds: everything, the door too, or only the things named. With what there is to choose from, and questions to start from. No customer is here. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "forms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "documentId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "live": {
+                  "type": "boolean"
+                },
+                "askAgainMonths": {
+                  "description": "Asked again every this many months",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "questions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      },
+                      "does": {
+                        "type": "string",
+                        "enum": [
+                          "tell",
+                          "read",
+                          "letter",
+                          "days"
+                        ]
+                      },
+                      "days": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "only": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "object": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "title": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "object",
+                            "id",
+                            "title"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "What it holds; empty: everything"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "text",
+                      "does",
+                      "days",
+                      "only"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "documentId",
+                "title",
+                "live",
+                "askAgainMonths",
+                "questions"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "object",
+                "label",
+                "items"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What a question can hold, when not everything"
+          },
+          "ready": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "childText": {
+                  "type": "string"
+                },
+                "noteOnYes": {
+                  "type": "boolean"
+                },
+                "does": {
+                  "type": "string",
+                  "enum": [
+                    "tell",
+                    "read",
+                    "letter",
+                    "days"
+                  ],
+                  "description": "What we suggest a yes does"
+                },
+                "days": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "text",
+                "childText",
+                "noteOnYes",
+                "does",
+                "days"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "forms",
+          "choices",
+          "ready"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "health.questions.set",
+      "description": "Set what a yes on one health question does, and what it holds: everything (bookings and the door), or only the kinds of class, one to one or room named in `only`. It counts for answers given from now on: an old answer never starts holding someone, and a hold already on stays until staff read it. Admins only, and only a human can call it.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The health form (agd_…)"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The question's key"
+          },
+          "does": {
+            "type": "string",
+            "enum": [
+              "tell",
+              "read",
+              "letter",
+              "days"
+            ]
+          },
+          "days": {
+            "description": "With `days`: how many days off",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "only": {
+            "default": [],
+            "description": "What it holds; empty: everything",
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "object",
+                "id"
+              ]
+            }
+          }
+        },
+        "required": [
+          "documentId",
+          "key",
+          "does"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "does": {
+            "type": "string",
+            "enum": [
+              "tell",
+              "read",
+              "letter",
+              "days"
+            ]
+          }
+        },
+        "required": [
+          "documentId",
+          "key",
+          "does"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "health.check.get",
+        "health.check.list",
+        "health.hurt.choices",
+        "health.opened",
+        "health.questions.get",
+        "health.settings.get",
+        "health.waiting"
+      ]
+    },
+    {
+      "name": "health.settings.get",
+      "description": "Whether a yes on a health form can hold bookings and the door, how long a doctor's letter is good for, what the letter should say, how long answers and letters are kept after someone is erased, and who on the staff reads them. No answer is here. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "default": false,
+            "description": "Whether a yes can hold anybody, and any hold counts",
+            "type": "boolean"
+          },
+          "letterMonths": {
+            "default": 12,
+            "description": "How long a doctor's letter is good for, unless staff say another date",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60
+          },
+          "keepYears": {
+            "default": 7,
+            "description": "How long answers and letters are kept after someone is erased",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "childrenUntil": {
+            "default": 25,
+            "description": "A child's are kept until they are this old, when that is later",
+            "type": "integer",
+            "minimum": 18,
+            "maximum": 40
+          },
+          "letterWords": {
+            "default": "It should say you're OK to train, and anything to avoid.",
+            "description": "What a doctor's letter should say, as the person reads it",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "readers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "admin": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "admin"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Who reads answers and letters: every admin, and those given agreements:health"
+          }
+        },
+        "required": [
+          "on",
+          "letterMonths",
+          "keepYears",
+          "childrenUntil",
+          "letterWords",
+          "readers"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "health.settings.set",
+      "description": "Change the health settings; what is left out stays. Ask a lawyer before turning it on: what a business may turn someone away for, what it must offer instead and how long answers are kept is the law's to say. Turned off, nobody is held by a health answer. How long things are kept applies to whoever is erased from now on. Admins only, and only a human can call it.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "default": false,
+            "description": "Whether a yes can hold anybody, and any hold counts",
+            "type": "boolean"
+          },
+          "letterMonths": {
+            "default": 12,
+            "description": "How long a doctor's letter is good for, unless staff say another date",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60
+          },
+          "keepYears": {
+            "default": 7,
+            "description": "How long answers and letters are kept after someone is erased",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "childrenUntil": {
+            "default": 25,
+            "description": "A child's are kept until they are this old, when that is later",
+            "type": "integer",
+            "minimum": 18,
+            "maximum": 40
+          },
+          "letterWords": {
+            "default": "It should say you're OK to train, and anything to avoid.",
+            "description": "What a doctor's letter should say, as the person reads it",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "default": false,
+            "description": "Whether a yes can hold anybody, and any hold counts",
+            "type": "boolean"
+          },
+          "letterMonths": {
+            "default": 12,
+            "description": "How long a doctor's letter is good for, unless staff say another date",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60
+          },
+          "keepYears": {
+            "default": 7,
+            "description": "How long answers and letters are kept after someone is erased",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "childrenUntil": {
+            "default": 25,
+            "description": "A child's are kept until they are this old, when that is later",
+            "type": "integer",
+            "minimum": 18,
+            "maximum": 40
+          },
+          "letterWords": {
+            "default": "It should say you're OK to train, and anything to avoid.",
+            "description": "What a doctor's letter should say, as the person reads it",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "readers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "admin": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "admin"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Who reads answers and letters: every admin, and those given agreements:health"
+          }
+        },
+        "required": [
+          "on",
+          "letterMonths",
+          "keepYears",
+          "childrenUntil",
+          "letterWords",
+          "readers"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "health.check.get",
+        "health.check.list",
+        "health.hurt.choices",
+        "health.opened",
+        "health.questions.get",
+        "health.settings.get",
+        "health.waiting"
+      ]
+    },
+    {
+      "name": "health.sweep",
+      "description": "The host's minute step for health forms: tells admins of one that has waited more than a day to be read (once, naming nobody), and emails a person two weeks before what was read runs out. Nothing when nothing is due. The host's own cron only.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "told": {
+            "type": "number"
+          },
+          "reminded": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "told",
+          "reminded"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "health.check.get",
+        "health.check.list",
+        "health.hurt.choices",
+        "health.opened",
+        "health.questions.get",
+        "health.settings.get",
+        "health.waiting"
+      ]
+    },
+    {
+      "name": "health.waiting",
+      "description": "Health forms and doctors' letters waiting to be read, the one that has waited longest first (at most 100): whose, what there is to read, since when, and whether they can't book until it is. Nothing of what they say. A person on the staff with agreements:health only; every read is audited. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "what": {
+                  "type": "string",
+                  "enum": [
+                    "letter",
+                    "words",
+                    "answers"
+                  ],
+                  "description": "What there is to read: a letter, their own words, or the form"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "form",
+                    "hurt"
+                  ]
+                },
+                "since": {
+                  "description": "Since when it has waited; null: nothing to read yet",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "held": {
+                  "type": "boolean",
+                  "description": "They can't book (what it holds) until it is read"
+                },
+                "everything": {
+                  "type": "boolean",
+                  "description": "It holds everything, the door too"
+                }
+              },
+              "required": [
+                "id",
+                "personId",
+                "name",
+                "what",
+                "source",
+                "since",
+                "held",
+                "everything"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "on"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "import.csv.commit",
@@ -120427,6 +122022,10 @@
             ],
             "description": "Why the plan's trial was not given: sign_in (a guest: only a signed-in customer gets a trial), used (one trial per person per plan, had already), permission (staff without subscriptions:manage), held (another page with the trial is open for this person), unconfirmed (the payment provider could not say whether an earlier page was completed; try again later for the trial), continuation (this person has an open continuation offer on this plan, or a subscription from one still running: no trial on top of it). Null otherwise"
           },
+          "waits": {
+            "type": "boolean",
+            "description": "Nothing is charged yet: their bookings are on hold, and the first payment starts once that is over"
+          },
           "expiresAt": {
             "type": [
               "string",
@@ -120447,6 +122046,7 @@
           "trialDays",
           "freeUntil",
           "noTrial",
+          "waits",
           "expiresAt"
         ],
         "additionalProperties": false
@@ -134450,7 +136050,8 @@
                       "birth_date",
                       "book",
                       "plans",
-                      "wait"
+                      "wait",
+                      "health"
                     ],
                     "description": "What puts it right"
                   },
@@ -134460,6 +136061,10 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "final": {
+                    "type": "boolean",
+                    "description": "Nobody can let them past it; always false for an AI"
                   }
                 },
                 "required": [
@@ -134467,7 +136072,8 @@
                   "label",
                   "words",
                   "step",
-                  "from"
+                  "from",
+                  "final"
                 ],
                 "additionalProperties": false
               },
@@ -139086,6 +140692,13 @@
                     "null"
                   ]
                 },
+                "healthLine": {
+                  "description": "What the staff who read health answers wrote for a staff member (stage 177), such as \"No jumping until 1 May\". Null when there is none or it is not shown.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "onHold": {
                   "description": "They are on hold: a mark only, never why. Null when not shown.",
                   "type": [
@@ -139115,6 +140728,7 @@
                 "promotedAt",
                 "cancelBy",
                 "healthNote",
+                "healthLine",
                 "onHold",
                 "passedOver",
                 "online"
@@ -147584,6 +149198,13 @@
                     "null"
                   ]
                 },
+                "healthLine": {
+                  "description": "What the staff who read health answers wrote for a staff member (stage 177), such as \"No jumping until 1 May\". Null when there is none or it is not shown.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "online": {
                   "type": "boolean",
                   "description": "They join online, and take no place in the room"
@@ -147604,6 +149225,7 @@
                 "markedBy",
                 "promotedAt",
                 "healthNote",
+                "healthLine",
                 "online",
                 "onHold"
               ],

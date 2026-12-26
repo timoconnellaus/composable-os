@@ -518,6 +518,24 @@
       "hostInternal": true
     },
     {
+      "name": "me.health",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.health.letterForm",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.health.send",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "me.may",
       "audiences": ["customer"],
       "risk": "read",

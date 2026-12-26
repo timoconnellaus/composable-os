@@ -52,3 +52,8 @@ week left, and $50 on day 50 and every 2 weeks from there.
 
 Stripe's subscription schedules for prices. They stay in use for pauses only
 ([ADR 0531](0531-staff-pause-a-membership-for-a-set-time.md)).
+
+## Note, 2026-12-25: the first payment may wait (stage 177)
+
+[ADR 2373](2373-the-first-payment-waits-for-the-day-they-can-train.md) uses the same ask to start a
+membership whose holder could not train when they joined, and counts everything agreed from that day.

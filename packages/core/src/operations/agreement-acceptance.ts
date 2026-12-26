@@ -51,6 +51,7 @@ import {
 } from "../agreements/due.ts";
 import { healthListOf } from "../agreements/health-list.ts";
 import { ForbiddenError, NotFoundError, OperationError, ValidationError } from "../errors.ts";
+import { coachLines } from "../health/checks.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { type CustomerPrincipal, holdsPermission } from "../principals.ts";
 import { jsonList } from "../records/common.ts";
@@ -1137,8 +1138,9 @@ export const agreementListHealthNotes = defineOperation({
   description:
     "For a list a pack declares (healthNotes on its object: a class's bookings): the host reads " +
     "the People on the records of that list's own record (value, the class) and says which " +
-    "answered yes on their current health form (a mark only). Pack code inside a tool a person " +
-    "called themselves only; every call is audited. Read-only.",
+    "answered yes on their current health form (a mark only), with the line staff who read " +
+    "health answers wrote for the rest when there is one, never an answer. Pack code inside a " +
+    "tool a person called themselves only; every call is audited. Read-only.",
   input: z.object({
     // Not `object`: a pack role's today limits read that key as a record operation's (ADR 0553);
     // `value` is held to them as a record of the list's own object (pack-role-today.ts).
@@ -1149,7 +1151,18 @@ export const agreementListHealthNotes = defineOperation({
       .describe("The calling pack's object that declares healthNotes (bookings.booking)"),
     value: z.string().min(1).max(64).describe("The list's own record (the class's id)"),
   }),
-  output: notesOut,
+  output: z.object({
+    notes: z.array(
+      z.object({
+        personId: z.string(),
+        healthNote: z.boolean(),
+        line: z
+          .string()
+          .nullable()
+          .describe('What other staff are told, such as "No jumping until 1 May"; null: nothing'),
+      }),
+    ),
+  }),
   permission: "records:read",
   risk: "read",
   actors: ["extension"],
@@ -1187,8 +1200,14 @@ export const agreementListHealthNotes = defineOperation({
       ctx.db,
     );
     const ids = rows.map((r) => r.p).filter((p): p is string => typeof p === "string" && !!p);
-    const yes = await healthYes(ctx, ids);
-    return { notes: ids.map((personId) => ({ personId, healthNote: yes.has(personId) })) };
+    const [yes, lines] = await Promise.all([healthYes(ctx, ids), coachLines(ctx.db, ids, ctx.now)]);
+    return {
+      notes: ids.map((personId) => ({
+        personId,
+        healthNote: yes.has(personId) || lines.has(personId),
+        line: lines.get(personId) ?? null,
+      })),
+    };
   },
 });
 
@@ -1348,6 +1367,47 @@ export const agreementAcceptanceGet = defineOperation({
   },
 });
 
+/** One health form's answers, worded as whoever gave them was asked. The caller checks who reads. */
+export async function readAnswers(ctx: HandlerContext, acceptanceId: string) {
+  const row = await ctx.db
+    .selectFrom("core_agreement_answer as n")
+    .innerJoin("core_agreement_acceptance as a", "a.id", "n.acceptance_id")
+    .innerJoin("core_agreement_version as v", "v.id", "a.version_id")
+    .select([
+      "n.answers",
+      "n.entered_by",
+      "a.id",
+      "a.person_id",
+      "a.by",
+      "a.accepted_at",
+      "v.questions",
+    ])
+    .where("n.acceptance_id", "=", acceptanceId)
+    .executeTakeFirst();
+  if (!row) throw new NotFoundError("health answers", acceptanceId);
+  const questions = (row.questions ? jsonColumn(row.questions) : []) as Question[];
+  // A guardian was asked about the child by name (ADR 1900): the questions as they read them.
+  const asked =
+    row.by === "guardian" && row.person_id
+      ? wordedForChild({ tickLabel: "", questions }, await firstNameOf(ctx.db, row.person_id))
+          .questions
+      : questions;
+  const text = new Map(asked.map((q) => [q.key, q.text]));
+  const answers = jsonColumn(row.answers) as { key: string; yes: boolean; note?: string }[];
+  return {
+    acceptanceId: row.id,
+    personId: row.person_id,
+    acceptedAt: row.accepted_at,
+    enteredByStaff: row.entered_by !== null,
+    answers: answers.map((a) => ({
+      key: a.key,
+      text: text.get(a.key) ?? a.key,
+      yes: a.yes,
+      note: a.note ?? null,
+    })),
+  };
+}
+
 export const agreementAnswersGet = defineOperation({
   name: "agreement.answers.get",
   description:
@@ -1378,43 +1438,7 @@ export const agreementAnswersGet = defineOperation({
   auditSummary: (output) => ({ acceptanceId: output.acceptanceId, personId: output.personId }),
   redactResult: ["answers"],
   async handler(input, ctx) {
-    const row = await ctx.db
-      .selectFrom("core_agreement_answer as n")
-      .innerJoin("core_agreement_acceptance as a", "a.id", "n.acceptance_id")
-      .innerJoin("core_agreement_version as v", "v.id", "a.version_id")
-      .select([
-        "n.answers",
-        "n.entered_by",
-        "a.id",
-        "a.person_id",
-        "a.by",
-        "a.accepted_at",
-        "v.questions",
-      ])
-      .where("n.acceptance_id", "=", input.acceptanceId)
-      .executeTakeFirst();
-    if (!row) throw new NotFoundError("health answers", input.acceptanceId);
-    const questions = (row.questions ? jsonColumn(row.questions) : []) as Question[];
-    // A guardian was asked about the child by name (ADR 1900): the questions as they read them.
-    const asked =
-      row.by === "guardian" && row.person_id
-        ? wordedForChild({ tickLabel: "", questions }, await firstNameOf(ctx.db, row.person_id))
-            .questions
-        : questions;
-    const text = new Map(asked.map((q) => [q.key, q.text]));
-    const answers = jsonColumn(row.answers) as { key: string; yes: boolean; note?: string }[];
-    return {
-      acceptanceId: row.id,
-      personId: row.person_id,
-      acceptedAt: row.accepted_at,
-      enteredByStaff: row.entered_by !== null,
-      answers: answers.map((a) => ({
-        key: a.key,
-        text: text.get(a.key) ?? a.key,
-        yes: a.yes,
-        note: a.note ?? null,
-      })),
-    };
+    return readAnswers(ctx, input.acceptanceId);
   },
 });
 

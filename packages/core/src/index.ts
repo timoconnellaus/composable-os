@@ -212,6 +212,8 @@ export { PAYOUT_CALLS_PER_RUN } from "./finance/payout-sync.ts";
 export * from "./follow-ups/index.ts";
 export * from "./gate.ts";
 export * from "./guesses.ts";
+export { sendHealthMail } from "./health/mail.ts";
+export { runHealthRetention, runHealthSweep } from "./health/sweep.ts";
 export * from "./http/index.ts";
 export * from "./ids.ts";
 // The shared inbox's writers (stage 36, ADR 0740): the host's own code writes conversations and

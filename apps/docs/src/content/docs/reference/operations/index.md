@@ -63,6 +63,7 @@ Every operation in the core registry, grouped by the first part of its name. Any
 - [`followUp`](/reference/operations/followup/)
 - [`giftCard`](/reference/operations/giftcard/)
 - [`handover`](/reference/operations/handover/)
+- [`health`](/reference/operations/health/)
 - [`import`](/reference/operations/import/)
 - [`inbox`](/reference/operations/inbox/)
 - [`intake`](/reference/operations/intake/)

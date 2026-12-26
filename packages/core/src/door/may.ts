@@ -22,7 +22,7 @@ import { hoursOf, type Place } from "../opening/load.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadOwingHold } from "../owing/hold-settings.ts";
 import { overdueOf } from "../person-stops/computed.ts";
-import { heldWordsNow, personMay } from "../person-stops/may.ts";
+import { type Hears, heldWordsNow, personMay } from "../person-stops/may.ts";
 import { inProductWords } from "../product.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
@@ -61,7 +61,7 @@ export const DOOR_REASONS = [
 ] as const;
 export type DoorReasonCode = (typeof DOOR_REASONS)[number];
 
-/** What puts a reason right. `wait`: nothing but the time. */
+/** What puts a reason right. `wait`: nothing but the time. `health`: Your health, in the account. */
 export const DOOR_STEPS = [
   "message",
   "pay",
@@ -70,6 +70,7 @@ export const DOOR_STEPS = [
   "book",
   "plans",
   "wait",
+  "health",
 ] as const;
 export type DoorStep = (typeof DOOR_STEPS)[number];
 
@@ -80,6 +81,8 @@ export interface DoorReason {
   step: DoorStep;
   /** When it ends by itself, when that is known. */
   from: string | null;
+  /** Nobody can let them past it: a health check, which only a reader of answers clears. */
+  final?: true;
   /** For `sign`: what is due, by document. */
   documentIds?: string[];
 }
@@ -211,27 +214,27 @@ const says = (
   code: DoorReasonCode,
   step: DoorStep,
   words: string,
-  more: { from?: string | null; documentIds?: string[] } = {},
+  more: Partial<Pick<DoorReason, "from" | "documentIds" | "final">> = {},
 ): DoorReason => ({ code, step, words: inProductWords(words), from: null, ...more });
 
 /**
  * Whether `personId` may come in at `here` now. `asked: "code"` is the code on their own phone, for
- * a door nobody watches; `"desk"` the tablet or staff, where someone looks. `why`: whether the
- * reader may know why they are on hold. `past`: reasons staff were shown and let them past; any
+ * a door nobody watches; `"desk"` the tablet or staff, where someone looks. `why`: what the
+ * reader may be told of a hold. `past`: reasons staff were shown and let them past; any
  * other still stops them.
  */
 export async function mayComeIn(
   ctx: HandlerContext,
   personId: string,
   here: PlaceNow,
-  options: { asked: "code" | "desk"; why: boolean; past?: readonly DoorReasonCode[] },
+  options: { asked: "code" | "desk"; why: Hears; past?: readonly DoorReasonCode[] },
 ): Promise<MayComeIn> {
   const upcoming = await bookedBetween(ctx, personId, ctx.now, later(ctx.now, NEXT_BOOKING_MS));
   const opens = later(ctx.now, here.door.opensBefore * 60_000);
   const booked = upcoming.filter((b) => b.startsAt <= opens);
   const passed: DoorReasonCode[] = [];
   for await (const reason of reasonsFor(ctx, personId, here, options, upcoming, booked)) {
-    if (!options.past?.includes(reason.code)) return { reason, passed, booked };
+    if (reason.final || !options.past?.includes(reason.code)) return { reason, passed, booked };
     passed.push(reason.code);
   }
   return { reason: null, passed, booked };
@@ -244,7 +247,7 @@ async function* reasonsFor(
   ctx: HandlerContext,
   personId: string,
   here: PlaceNow,
-  options: { asked: "code" | "desk"; why: boolean },
+  options: { asked: "code" | "desk"; why: Hears },
   upcoming: readonly BookedNow[],
   booked: readonly BookedNow[],
 ): AsyncGenerator<DoorReason> {
@@ -253,11 +256,19 @@ async function* reasonsFor(
   const from = (at: string) => fromWords(at, now, zone);
   const may = await personMay(ctx.db, personId, now);
   if (!may.comeIn) {
+    const holds = may.reasons.filter((r) => r.covers !== "bookings");
+    const health = holds.some((r) => r.private);
     yield says(
       "on_hold",
-      may.reasons.some((r) => r.covers !== "bookings" && r.step === "message") ? "message" : "pay",
+      health
+        ? options.why.health
+          ? "health"
+          : "message"
+        : holds.some((r) => r.step === "message")
+          ? "message"
+          : "pay",
       await heldWordsNow(ctx.db, may, now, options.why, "door"),
-      { from: may.comeInFrom },
+      { from: may.comeInFrom, ...(health ? { final: true } : {}) },
     );
   }
 

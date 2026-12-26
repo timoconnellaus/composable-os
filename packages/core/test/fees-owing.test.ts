@@ -573,7 +573,7 @@ describe("a payment that fails", () => {
     now = plusDays(now, 2);
     const held = await may(priya);
     expect(held).toMatchObject({ book: false, comeIn: false });
-    expect(await heldWordsNow(db.query, held, now, true)).toBe(
+    expect(await heldWordsNow(db.query, held, now, { why: true })).toBe(
       "Bookings are on hold. $64.00 is owed. Pay it in your account and you can book again.",
     );
     // What they owe, and paying it, stays open.

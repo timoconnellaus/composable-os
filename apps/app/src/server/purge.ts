@@ -29,6 +29,7 @@ import {
   remindDoorCodes,
   runAgreementRetention,
   runAuditPurge,
+  runHealthRetention,
   runOrderNotices,
   runTrashPurge,
   sweepOAuthStore,
@@ -185,6 +186,14 @@ export async function runScheduledMaintenance(env: PurgeEnv, clock?: () => Date)
       ...(clock ? { clock } : {}),
     }),
   );
+  // Health answers and letters kept after an erase, past their own date (stage 177, ADR 2374).
+  const health = await step("kept health answers", () =>
+    runHealthRetention(db, {
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      ...(clock ? { clock } : {}),
+    }),
+  );
+  if (health?.purged) console.log(`health answers: ${health.purged} kept check(s) purged`);
   if (agreements?.purged) console.log(`agreements: ${agreements.purged} kept acceptance(s) purged`);
   return {
     purge,

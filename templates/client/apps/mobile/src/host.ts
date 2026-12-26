@@ -14,6 +14,7 @@
 // a local host.
 import {
   ApiError,
+  createPhotoUpload,
   type FetchLike,
   startBrowserSignIn,
   type TokenStore,
@@ -80,8 +81,14 @@ export function hostSession(options: HostOptions) {
     randomKey: () => hex(random.bytes(16)),
   });
 
+  const headers = () => session.headers();
+
   return {
     api,
+    /** The session's headers, for a file the app fetches or sends itself. */
+    headers,
+    /** Sends one photo or private file (createPhotoUpload). */
+    sendPhoto: createPhotoUpload(api, { baseUrl: base, headers }),
     /** Asks the host to email a sign-in code. The answer is the same whoever the address is. */
     async requestCode(email: string): Promise<boolean> {
       await session.requestCode(email, "customer");
