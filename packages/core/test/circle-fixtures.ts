@@ -16,6 +16,8 @@ export const CLUB_BLOCK = `${CLUB}.block`;
 export const CLUB_PROFILE = `${CLUB}.profile`;
 export const CLUB_GROUP = `${CLUB}.group`;
 export const CLUB_MEMBER = `${CLUB}.member`;
+export const CLUB_MESSAGE = `${CLUB}.message`;
+export const CLUB_CHEER = `${CLUB}.cheer`;
 
 const choices = (label: string, values: readonly string[], initial?: string) => ({
   type: "select" as const,
@@ -51,6 +53,8 @@ export function clubObjects(id = CLUB): NonNullable<ExtensionManifest["objects"]
           people: choices("Who is in it", ["everyone", "rule", "join"], "join"),
           state: choices("State", ["active", "archived"], "active"),
           posts: { type: "boolean", label: "Members post", default: true },
+          chat: { type: "boolean", label: "Chat", default: true },
+          writing: { type: "boolean", label: "Members write", default: true },
           staffNote: text("Staff note"),
         },
         circle: {
@@ -60,6 +64,7 @@ export function clubObjects(id = CLUB): NonNullable<ExtensionManifest["objects"]
           everyone: { field: "people", in: ["everyone"] },
           open: { field: "people", in: ["join"] },
           posting: "posts",
+          chat: { on: "chat", writing: "writing" },
         },
       },
       member: {
@@ -69,11 +74,61 @@ export function clubObjects(id = CLUB): NonNullable<ExtensionManifest["objects"]
         fields: {
           group: to("Group", own("group")),
           person: person("Person"),
+          forChild: person("There for"),
           state: choices("State", ["in", "left"], "in"),
         },
         unique: [{ fields: ["group", "person"] }],
         customer: { field: "person", read: ["group", "state"], write: ["group", "state"] },
-        circle: { role: "member", of: "group", in: { field: "state", in: ["in"] } },
+        circle: {
+          role: "member",
+          of: "group",
+          in: { field: "state", in: ["in"] },
+          for: "forChild",
+        },
+      },
+      message: {
+        label: "Message",
+        plural: "Messages",
+        titleField: "words",
+        fields: {
+          words: text("Words"),
+          group: to("Group", own("group")),
+          author: person("Author", true),
+          shownName: text("Shown name", true),
+          answers: to("Answers", own("message")),
+          kind: choices("Kind", ["member", "staff"], "member"),
+          state: choices("State", ["shown", "gone", "removed"], "shown"),
+          staffNote: text("Staff note"),
+        },
+        customer: {
+          field: "author",
+          read: ["words", "group", "author", "shownName", "answers", "kind", "state", "createdAt"],
+          write: ["words", "group", "answers", "state"],
+        },
+        circle: {
+          role: "message",
+          to: "group",
+          read: ["words", "group", "shownName", "answers", "kind", "state", "createdAt"],
+          name: "shownName",
+          when: { field: "state", in: ["shown", "gone"] },
+          gone: { field: "state", in: ["gone"] },
+          always: { field: "kind", in: ["staff"] },
+          on: "chats",
+          answers: "answers",
+        },
+      },
+      cheer: {
+        label: "Cheer",
+        plural: "Cheers",
+        titleField: "mark",
+        fields: {
+          mark: text("Mark"),
+          message: to("Message", own("message")),
+          person: person("Person"),
+        },
+        unique: [{ fields: ["message", "person"] }],
+        customer: { field: "person", read: ["message"], write: ["message"], delete: true },
+        circle: { role: "reply", to: "message", on: "replies" },
       },
       post: {
         label: "Post",
@@ -158,18 +213,19 @@ export function clubObjects(id = CLUB): NonNullable<ExtensionManifest["objects"]
           why: text("Why"),
           post: to("Post", own("post")),
           comment: to("Comment", own("comment")),
+          message: to("Message", own("message")),
           person: person("Person"),
           who: person("Made by", true),
           state: choices("State", ["open", "kept"], "open"),
         },
         customer: {
           field: "person",
-          read: ["why", "post", "comment"],
-          write: ["why", "post", "comment"],
+          read: ["why", "post", "comment", "message"],
+          write: ["why", "post", "comment", "message"],
         },
         circle: {
           role: "report",
-          of: ["post", "comment"],
+          of: ["post", "comment", "message"],
           who: "who",
           open: { field: "state", in: ["open"] },
         },
@@ -184,15 +240,16 @@ export function clubObjects(id = CLUB): NonNullable<ExtensionManifest["objects"]
           shownName: text("Shown name", true),
           post: to("Post", own("post")),
           report: to("Report", own("report")),
+          message: to("Message", own("message")),
         },
         unique: [{ fields: ["person", "who"] }],
         customer: {
           field: "person",
-          read: ["shownName", "post", "report"],
-          write: ["post", "report"],
+          read: ["shownName", "post", "report", "message"],
+          write: ["post", "report", "message"],
           delete: true,
         },
-        circle: { role: "block", of: ["post", "report"], who: "who", name: "shownName" },
+        circle: { role: "block", of: ["post", "report", "message"], who: "who", name: "shownName" },
       },
       profile: {
         label: "Profile",
@@ -215,6 +272,7 @@ export const clubSettings: ExtensionManifest["settings"] = {
   on: { type: "boolean", label: "On", default: true },
   replies: { type: "boolean", label: "Like and comment", default: true },
   toEveryone: { type: "boolean", label: "Post to everyone", default: true },
+  chats: { type: "boolean", label: "Chats", default: true },
   holders: { type: "boolean", label: "Only people with a plan", default: true },
   hideAfter: { type: "number", label: "Hide after", default: 2 },
   houseRules: { type: "text", label: "House rules", default: "Be kind." },
@@ -270,6 +328,9 @@ export async function giveClub(admin: ActingUser, customer: Customer): Promise<v
   await make(CLUB_MEMBER, { group, person });
   const post = await make(CLUB_POST, { words: secret("Hidden post"), group });
   await own(CLUB_POST, "author", post);
+  const said = await make(CLUB_MESSAGE, { words: secret("Said in the chat"), group });
+  await own(CLUB_MESSAGE, "author", said);
+  await make(CLUB_CHEER, { mark: secret("Cheer"), message: said, person });
   const removed = await make(CLUB_POST, { words: secret("Removed post"), state: "removed" });
   await own(CLUB_POST, "author", removed);
   await make(CLUB_COMMENT, { words: secret("Comment"), post, author: person });

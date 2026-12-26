@@ -31,6 +31,7 @@ import {
   warningsOf,
 } from "../staffing/index.ts";
 import { stockCounterInsert } from "../stock/index.ts";
+import { assertNoChildJoins } from "../visibility/circle.ts";
 import { applyDefaults, declaredDefaults, settingDefaults, titleOf } from "./record-defaults.ts";
 import type { ReferenceCache } from "./record-references.ts";
 import { loadRecord } from "./record-shape.ts";
@@ -171,6 +172,8 @@ export async function createRecord(
   prepared = withHostValues(prepared, withValues(outcome, spent.values), object);
   // One live record per declared key (ADR 0502); the database's index refuses a race.
   await assertUnique(ctx, object, id, valuesOf(prepared));
+  // A child is never put in a group whose people chat (ADR 2190), whoever adds them.
+  await assertNoChildJoins(ctx.db, object, valuesOf(prepared));
   // Not at a closed location; two paths that agree name one location (ADR 0911). The database's
   // triggers refuse a race.
   await assertLocationRules(ctx, object, id, null, valuesOf(prepared));

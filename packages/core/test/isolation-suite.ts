@@ -31,7 +31,9 @@ import {
   CLUB_COMMENT,
   CLUB_GROUP,
   CLUB_LIKE,
+  CLUB_CHEER,
   CLUB_MEMBER,
+  CLUB_MESSAGE,
   CLUB_POST,
   CLUB_PROFILE,
   CLUB_REPORT,
@@ -191,6 +193,8 @@ export function isolationSuite(how: string, call: CallFn): void {
     CLUB_PROFILE,
     CLUB_GROUP,
     CLUB_MEMBER,
+    CLUB_MESSAGE,
+    CLUB_CHEER,
     // A child's grade, read by their guardian only in some bands, and its badge (ADR 2072).
     GRADE,
     BADGE,

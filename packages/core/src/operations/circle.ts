@@ -2,10 +2,21 @@
 // ADR 2090): whether the caller takes part, and how many replies a post has. The seam answers
 // both (visibility/circle.ts); nothing here says who made or answered anything.
 import { z } from "zod";
+import { keepChatAlerts } from "../chat/alerts.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { defineOperation } from "../operation.ts";
-import { countReplies, readyCircle } from "../visibility/circle.ts";
+import { sendReadyPushes } from "../routine-mail/pushes.ts";
+import {
+  chatAlertFor,
+  chatStates,
+  chatsOn,
+  countReplies,
+  mayChat,
+  readsMessage,
+  readyCircle,
+  whoJoins,
+} from "../visibility/circle.ts";
 import { unknownObject } from "../visibility/customer.ts";
 
 const postObject = z
@@ -20,13 +31,26 @@ function posts(name: string): ObjectDefinition {
   return object;
 }
 
+const messageObject = z
+  .string()
+  .min(1)
+  .max(81)
+  .describe("The object whose records are said in the circle's chats, e.g. `community.message`");
+
+function messages(name: string): ObjectDefinition {
+  const object = getObject(name);
+  if (object?.circle?.role !== "message") throw unknownObject(name);
+  return object;
+}
+
 export const circleStanding = defineOperation({
   name: "circle.standing",
   description:
     "From a tool called by a customer: whether they take part in a circle (posts people make for " +
     "each other) now. `on` is the business's switch; `refusal` is why this person reads and " +
     "makes nothing (`age`, `no_plan`) or null; `pausedUntil` is when staff's pause ends. " +
-    "`everyone` says whether a post may be for everyone, `replies` which kinds of reply are on, " +
+    "`everyone` says whether a post may be for everyone, `chats` whether they may be in a chat " +
+    "(chats are on, and they take part or a child of theirs does), `replies` which kinds of reply are on, " +
     "`settings` the settings the pack asks to be told. Read-only.",
   input: z.object({ object: postObject }),
   output: z.object({
@@ -34,6 +58,7 @@ export const circleStanding = defineOperation({
     refusal: z.enum(["age", "no_plan"]).nullable(),
     pausedUntil: z.string().nullable(),
     everyone: z.boolean(),
+    chats: z.boolean(),
     replies: z.record(z.string(), z.boolean()),
     settings: z.record(z.string(), z.unknown()),
   }),
@@ -53,6 +78,7 @@ export const circleStanding = defineOperation({
       on: standing.on,
       refusal: standing.refusal,
       pausedUntil: standing.pausedUntil,
+      chats: chatsOn(standing) && mayChat(standing),
       everyone: !group?.everyone || standing.setting(group.everyone),
       replies: Object.fromEntries(
         standing.circle.replies.map(({ object: reply, part }) => [
@@ -68,12 +94,17 @@ export const circleStanding = defineOperation({
 export const circleReplies = defineOperation({
   name: "circle.replies",
   description:
-    "From a tool: how many replies of each kind (comments, likes) these posts of a circle have, " +
+    "From a tool: how many replies of each kind (comments, likes) these posts of a circle, or " +
+    "messages in its chats, have, " +
     "and whether one is the caller's own. A customer is told of the posts they may read, " +
     "counting only what they could read; staff of every live one. Who replied is never said. " +
     "Read-only.",
   input: z.object({
-    object: postObject,
+    object: z
+      .string()
+      .min(1)
+      .max(81)
+      .describe("The posts' object, or the messages', e.g. `community.post`"),
     ids: z.array(z.string().min(1).max(64)).min(1).max(100),
   }),
   output: z.object({
@@ -92,7 +123,8 @@ export const circleReplies = defineOperation({
   hostInternal: true,
   mcp: { expose: false },
   async handler(input, ctx) {
-    const object = posts(input.object);
+    const role = getObject(input.object)?.circle?.role;
+    const object = role === "message" ? messages(input.object) : posts(input.object);
     const principal = ctx.onBehalfOf ?? ctx.principal;
     const counts = await countReplies({ db: ctx.db, principal }, object, input.ids);
     return {
@@ -104,4 +136,124 @@ export const circleReplies = defineOperation({
   },
 });
 
-export const circleOperations = [circleStanding, circleReplies] as const;
+export const circleChats = defineOperation({
+  name: "circle.chats",
+  description:
+    "From a tool called by a customer: the chats they are in, each with how many people its " +
+    "group has (null: everyone's), how many of others' messages are new since the moment given " +
+    "for it, and the id of the newest message they read. Empty for someone in none. Never who " +
+    "is in one. Read-only.",
+  input: z.object({
+    object: messageObject,
+    since: z
+      .array(z.object({ group: z.string().min(1).max(64), at: z.string().datetime() }))
+      .max(100)
+      .default([])
+      .describe("When they last read each chat"),
+  }),
+  output: z.object({
+    chats: z.array(
+      z.object({
+        group: z.string(),
+        people: z.number().int().nullable(),
+        unread: z.number().int(),
+        last: z.string().nullable(),
+      }),
+    ),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["customer"],
+  toolOnly: true,
+  // It counts others' messages and places.
+  hostInternal: true,
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    const since = new Map(input.since.map(({ group, at }) => [group, at]));
+    const reader = { db: ctx.db, principal: ctx.principal };
+    return { chats: await chatStates(reader, messages(input.object), since) };
+  },
+});
+
+export const circleWhoJoins = defineOperation({
+  name: "circle.whoJoins",
+  description:
+    "From a pack's own code: who to put in a group for each of these people. Themselves or, for " +
+    "a child, their live parents and guardians and never the child. Someone who is gone, or a " +
+    "child with no parent on record, gives nobody. Read-only.",
+  input: z.object({ people: z.array(z.string().min(1).max(64)).min(1).max(50) }),
+  output: z.object({
+    people: z.array(
+      z.object({ person: z.string(), child: z.boolean(), join: z.array(z.string()) }),
+    ),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["staff"],
+  toolOnly: true,
+  mcp: { expose: false },
+  handler: async (input, ctx) => ({ people: await whoJoins(ctx.db, input.people) }),
+});
+
+/** The most people one message is told to: a chat for a busy class type. */
+const TOLD_MAX = 500;
+
+export const circleTell = defineOperation({
+  name: "circle.tell",
+  description:
+    "From a pack's own code: alerts on the app that something new was said in a chat. The host " +
+    "picks who, asking for each person what their own app would ask: whoever may read this " +
+    "message now, never the person who wrote it, anyone they blocked or were blocked by, or the " +
+    "people named in `except`. It says the chat's name and who wrote, never what. Quiet hours " +
+    "hold it. Telling twice sends once.",
+  input: z.object({
+    object: messageObject,
+    id: z.string().min(1).max(64),
+    except: z
+      .array(z.string().min(1).max(64))
+      .max(5000)
+      .default([])
+      .describe("People who asked for no alert from this chat, or only for replies to them"),
+  }),
+  output: z.object({ told: z.number().int() }),
+  permission: "records:write",
+  risk: "write",
+  audiences: ["staff"],
+  toolOnly: true,
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    const object = messages(input.object);
+    const alert = await chatAlertFor(ctx.db, object, input.id);
+    if (!alert) return { told: 0 };
+    const skip = new Set(input.except);
+    const candidates = alert.candidates.filter((id) => !skip.has(id)).slice(0, TOLD_MAX);
+    const people: string[] = [];
+    for (let i = 0; i < candidates.length; i += 8) {
+      const some = candidates.slice(i, i + 8);
+      const reads = await Promise.all(
+        some.map((person) => readsMessage(ctx.db, person, object, input.id)),
+      );
+      people.push(...some.filter((_, at) => reads[at]));
+    }
+    const ready = await keepChatAlerts(ctx.db, {
+      message: input.id,
+      about: alert.about,
+      title: alert.title,
+      body: `New message from ${alert.from}`,
+      people,
+      now: ctx.now,
+    });
+    if (ready.length) {
+      await sendReadyPushes({ db: ctx.db, integrations: ctx.integrations }, { ids: ready });
+    }
+    return { told: people.length };
+  },
+});
+
+export const circleOperations = [
+  circleStanding,
+  circleReplies,
+  circleChats,
+  circleWhoJoins,
+  circleTell,
+] as const;

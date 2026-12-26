@@ -49,6 +49,7 @@ import {
   staffedWritten,
   warningsOf,
 } from "../staffing/index.ts";
+import { assertNoChildJoins } from "../visibility/circle.ts";
 import { titleOf } from "./record-defaults.ts";
 import { loadRecord, snapshot } from "./record-shape.ts";
 import {
@@ -261,6 +262,7 @@ export async function updateRecord(
   // One live record per declared key (ADR 0502); the database's index refuses a race.
   if (object.unique)
     await assertUnique(ctx, object, id, { ...before.values, ...valuesOf(prepared) });
+  await assertNoChildJoins(ctx.db, object, valuesOf(prepared));
   // Not moved to a closed location; paths that agree still name one location; a room a live
   // record agrees with keeps its location (ADR 0911). The database's triggers refuse a race.
   await assertLocationRules(ctx, object, id, before.values, {

@@ -8,10 +8,12 @@
 //     reported it, either of the two blocked the other, or the business's number of open reports
 //     was reached;
 //   - a reply to a post they read, by the same rules;
+//   - a message in the chat of a group they are in, by the same rules (ADR 2190);
 //   - a group they are in, or can join.
 // And only while they take part: the business has the circle on (the business's own posts are read
 // whatever that says), they hold a live plan or pass where it asks for one, and they are not a
-// child (`isMinor`, the host's one answer). Nothing says who made a record: the maker's column is
+// child (`isMinor`, the host's one answer). A parent added to a group for their child reads its
+// chat on the child's plan, never on a child's own account. Nothing says who made a record: the maker's column is
 // null on every row but the caller's own.
 //
 // Taking part needs reads (settings, plans, the child mark), and a scope is worked out without
@@ -30,6 +32,7 @@ import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
 import { extensionSettingValues } from "../records/windows.ts";
 import { localParts } from "../time/local.ts";
+import { dependantsSql, GUARDIAN_LINK } from "./guardians.ts";
 
 type Role = CircleManifest["role"];
 type Part<R extends Role> = Extract<CircleManifest, { role: R }>;
@@ -45,6 +48,7 @@ interface Member<R extends Role> {
 export interface Circle {
   readonly extension: string;
   readonly post: Member<"post">;
+  readonly message?: Member<"message"> | undefined;
   readonly replies: readonly Member<"reply">[];
   readonly report?: Member<"report"> | undefined;
   readonly block?: Member<"block"> | undefined;
@@ -64,6 +68,8 @@ export interface CircleStanding {
   readonly on: boolean;
   /** Null: they take part. */
   readonly refusal: CircleRefusal | null;
+  /** Their live dependants who hold a plan (or none is asked): whom they may be in a chat for. */
+  readonly forPeople: readonly string[];
   /** Until then they read, and make nothing but reports and blocks. */
   readonly pausedUntil: string | null;
   readonly hideAfter: number;
@@ -88,6 +94,7 @@ export function circleOf(given: ObjectDefinition): Circle | null {
   return {
     extension,
     post,
+    message: find("message"),
     replies: parts
       .filter((o) => o.circle?.role === "reply")
       .map((o) => ({ object: o, part: o.circle as Part<"reply"> })),
@@ -146,10 +153,17 @@ export function standingOf(reader: object, object: ObjectDefinition): CircleStan
 
 async function loadStanding(db: Db, circle: Circle, personId: string): Promise<CircleStanding> {
   const { rules } = circle.post.part;
-  const [settings, facts, pausedUntil] = await Promise.all([
+  const [settings, facts, pausedUntil, dependants] = await Promise.all([
     extensionSettingValues(db, circle.extension),
     personFacts(db, personId),
     pausedUntilOf(db, circle, personId),
+    circle.message && circle.member?.part.for
+      ? sql<{
+          id: string;
+        }>`SELECT p.id FROM core_person p WHERE p.id IN (${dependantsSql(personId)})`
+          .execute(db)
+          .then(({ rows }) => rows.map((row) => row.id))
+      : [],
   ]);
   const setting = (name: string) => settings[name] === true;
   let refusal: CircleRefusal | null = null;
@@ -159,12 +173,20 @@ async function loadStanding(db: Db, circle: Circle, personId: string): Promise<C
   else if (settings[rules.holders] !== false && !(await holdsPlan(db, personId))) {
     refusal = "no_plan";
   }
+  const forPeople: string[] = [];
+  // A child, or someone in the Trash, stands in for nobody.
+  if (refusal !== "age" && facts.exists && !facts.inTrash) {
+    for (const id of dependants) {
+      if (settings[rules.holders] === false || (await holdsPlan(db, id))) forPeople.push(id);
+    }
+  }
   const count = Number(settings[rules.hideAfter]);
   return {
     circle,
     personId,
     on: setting(rules.on),
     refusal,
+    forPeople,
     pausedUntil,
     hideAfter: Number.isFinite(count) && count >= 1 ? Math.floor(count) : 1,
     setting,
@@ -270,15 +292,57 @@ const all = (parts: readonly (RawBuilder<unknown> | null)[]) => {
   return said.length ? sql`(${sql.join(said, sql` AND `)})` : sql`1 = 1`;
 };
 
+/**
+ * The caller's live places in groups: their own while they take part themselves, and those they
+ * hold for a child while the child's plan and the family link last (ADR 2190).
+ */
+function placesOf(s: CircleStanding): RawBuilder<unknown> {
+  const { member } = s.circle;
+  if (!member) return NOTHING;
+  const own = s.refusal ? NOTHING : sql`1 = 1`;
+  if (!member.part.for) return own;
+  const child = col(member.object, member.part.for);
+  const forChild = s.forPeople.length ? sql`${child} IN ${jsonList(s.forPeople)}` : NOTHING;
+  return sql`((${child} IS NULL AND ${own}) OR ${forChild})`;
+}
+
 /** The groups the caller is in: everyone's, and those they are a live member of. */
 function inGroup(s: CircleStanding): RawBuilder<unknown> {
   const { group, member } = s.circle;
   if (!group) return NOTHING;
-  const everyone = holds(group.object, group.part.everyone);
+  const everyone = s.refusal ? NOTHING : holds(group.object, group.part.everyone);
   const joined = member
-    ? sql`${idOf(group.object)} IN (SELECT ${col(member.object, member.part.of)} FROM ${table(member.object)} WHERE ${mine(member.object, s.personId)} AND ${holds(member.object, member.part.in)})`
+    ? sql`${idOf(group.object)} IN (SELECT ${col(member.object, member.part.of)} FROM ${table(member.object)} WHERE ${mine(member.object, s.personId)} AND ${holds(member.object, member.part.in)} AND ${placesOf(s)})`
     : NOTHING;
   return sql`${holds(group.object, group.part.when)} AND (${everyone} OR ${joined})`;
+}
+
+/** Whether the caller may be in a chat at all: they take part, or a child of theirs does. */
+export const mayChat = (s: CircleStanding): boolean =>
+  s.refusal === null || (s.refusal === "no_plan" && s.forPeople.length > 0);
+
+/** Whether the circle has chats and the business has them switched on. */
+export const chatsOn = (s: CircleStanding): boolean =>
+  s.circle.message !== undefined && s.setting(s.circle.message.part.on);
+
+/** The groups whose chat the caller is in, as a predicate on the groups' view. */
+function chatsWhere(s: CircleStanding): RawBuilder<unknown> {
+  const { group } = s.circle;
+  if (!group?.part.chat || !chatsOn(s) || !mayChat(s)) return NOTHING;
+  return sql`${col(group.object, group.part.chat.on)} AND ${inGroup(s)}`;
+}
+
+/** The messages of others the caller reads, as a predicate on the messages' view. */
+function messagesWhere(s: CircleStanding): RawBuilder<unknown> {
+  const { message, group } = s.circle;
+  if (!message || !group) return NOTHING;
+  const { object, part } = message;
+  return all([
+    holds(object, part.when),
+    sql`${col(object, part.to)} IN (SELECT ${idOf(group.object)} FROM ${table(group.object)} WHERE ${chatsWhere(s)})`,
+    notReported(s, object, part.always ? holds(object, part.always) : undefined),
+    notBlocked(s, object),
+  ]);
 }
 
 /** The posts of others the caller reads, as a predicate on the posts' own view. */
@@ -301,17 +365,25 @@ function postsWhere(s: CircleStanding): RawBuilder<unknown> {
   ]);
 }
 
+/** What a reply answers: the circle's posts, or the messages in its chats. */
+function answeredBy(circle: Circle, { object, part }: Member<"reply">) {
+  const { message, post } = circle;
+  const inChat = message !== undefined && pointsAt(object, [part.to], message.object) !== undefined;
+  return { target: inChat ? message.object : post.object, inChat };
+}
+
 /**
  * The replies of others that count and, where the object lists what others read, are read: on a
  * post the caller reads or made.
  */
 function repliesWhere(s: CircleStanding, reply: Member<"reply">): RawBuilder<unknown> {
   const { object, part } = reply;
-  if (!s.on || (part.on && !s.setting(part.on))) return NOTHING;
-  const post = s.circle.post.object;
+  if (part.on && !s.setting(part.on)) return NOTHING;
+  const { target, inChat } = answeredBy(s.circle, reply);
+  if (inChat ? !mayChat(s) : !s.on || s.refusal) return NOTHING;
   return all([
     part.when ? holds(object, part.when) : null,
-    sql`${col(object, part.to)} IN (SELECT ${idOf(post)} FROM ${table(post)} WHERE ${mine(post, s.personId)} OR ${postsWhere(s)})`,
+    sql`${col(object, part.to)} IN (SELECT ${idOf(target)} FROM ${table(target)} WHERE ${mine(target, s.personId)} OR ${inChat ? messagesWhere(s) : postsWhere(s)})`,
     notReported(s, object),
     notBlocked(s, object),
   ]);
@@ -329,13 +401,17 @@ export function circleWhere(
   // The registry's own: what a caller may see of it (visibleObject) carries no circle.
   const object = getObject(given.name) ?? given;
   const part = object.circle;
-  if (!standing || standing.refusal || !part) return NOTHING;
+  if (!standing || !part) return NOTHING;
   switch (part.role) {
     case "post":
-      return postsWhere(standing);
+      return standing.refusal ? NOTHING : postsWhere(standing);
+    case "message":
+      return messagesWhere(standing);
     case "reply":
       return part.read ? repliesWhere(standing, { object, part }) : NOTHING;
     case "group":
+      // Someone in a chat for their child alone reads that group and no other.
+      if (standing.refusal) return sql`(${chatsWhere(standing)})`;
       return sql`(${sql`${holds(object, part.when)} AND ${holds(object, part.open)}`} OR (${inGroup(standing)}))`;
     default:
       return NOTHING;
@@ -366,23 +442,26 @@ export interface ReplyCount {
 }
 
 /**
- * For each of `ids` (posts the caller reads, or their own), how many of each kind of reply it has
+ * For each of `ids` (posts or messages the caller reads, or their own), how many of each kind of reply it has
  * and whether one is the caller's; staff count every live reply. A post they do not read is left
  * out, as a record that is not there.
  */
 export async function countReplies(
   reader: CircleReader,
-  object: ObjectDefinition,
+  given: ObjectDefinition,
   ids: readonly string[],
 ): Promise<Map<string, Record<string, ReplyCount>>> {
+  const object = getObject(given.name) ?? given;
   const circle = circleOf(object);
   const out = new Map<string, Record<string, ReplyCount>>();
-  if (!circle || object.name !== circle.post.object.name || !ids.length) return out;
+  const role = object.circle?.role;
+  if (!circle || (role !== "post" && role !== "message") || !ids.length) return out;
+  const replies = circle.replies.filter((r) => answeredBy(circle, r).target.name === object.name);
   const standing = await readyCircle(reader, object);
   const staff = reader.principal.kind === "staff";
   if (!staff && !standing) return out;
   const me = standing?.personId ?? "";
-  const post = circle.post.object;
+  const post = object;
   const reads = staff ? sql`1 = 1` : sql`(${mine(post, me)} OR ${circleWhere(post, standing)})`;
   const seen = await sql<{
     id: string;
@@ -391,21 +470,14 @@ export async function countReplies(
   );
   const visible = seen.rows.map((row) => row.id);
   for (const id of visible) {
-    out.set(
-      id,
-      Object.fromEntries(circle.replies.map((r) => [r.object.name, { count: 0, mine: false }])),
-    );
+    out.set(id, Object.fromEntries(replies.map((r) => [r.object.name, { count: 0, mine: false }])));
   }
   if (!visible.length) return out;
-  for (const reply of circle.replies) {
+  for (const reply of replies) {
     const to = col(reply.object, reply.part.to);
     const own = staff ? sql`false` : mine(reply.object, me);
     // A child or someone whose plan ended still sees their own posts, never how others answered.
-    const counted = staff
-      ? sql`1 = 1`
-      : standing && !standing.refusal
-        ? repliesWhere(standing, reply)
-        : NOTHING;
+    const counted = staff ? sql`1 = 1` : standing ? repliesWhere(standing, reply) : NOTHING;
     const { rows } = await sql<{
       id: string;
       n: number | string;
@@ -419,6 +491,174 @@ export async function countReplies(
     }
   }
   return out;
+}
+
+/** One chat the caller is in. */
+export interface ChatState {
+  group: string;
+  /** How many places are held in its group; null for a group everyone is in. */
+  people: number | null;
+  /** Others' messages since the moment asked about. */
+  unread: number;
+  /** The newest message they read, their own included. */
+  last: string | null;
+}
+
+/**
+ * The chats the caller is in, with what is new in each since `since` (by group; none: all of it).
+ * Empty for someone in none, or when chats are off.
+ */
+export async function chatStates(
+  reader: CircleReader,
+  object: ObjectDefinition,
+  since: ReadonlyMap<string, string>,
+): Promise<ChatState[]> {
+  const s = await readyCircle(reader, object);
+  const { message, group, member } = s?.circle ?? {};
+  if (!s || !message || !group || !chatsOn(s) || !mayChat(s)) return [];
+  const groups = await sql<{
+    id: string;
+    everyone: boolean;
+  }>`SELECT ${idOf(group.object)} AS id, ${holds(group.object, group.part.everyone)} AS everyone FROM ${table(group.object)} WHERE ${chatsWhere(s)} LIMIT 100`.execute(
+    reader.db,
+  );
+  if (!groups.rows.length) return [];
+  const ids = groups.rows.map((row) => row.id);
+  const to = col(message.object, message.part.to);
+  const at = sql`${sql.ref(`${message.object.source}.created_at`)}`;
+  const own = mine(message.object, s.personId);
+  const seen = JSON.stringify(Object.fromEntries(since));
+  const [said, places] = await Promise.all([
+    sql<{
+      id: string;
+      last: string | null;
+      unread: number | string;
+    }>`SELECT ${to} AS id, (array_agg(${idOf(message.object)} ORDER BY ${at} DESC, ${idOf(message.object)} DESC))[1] AS last, count(*) FILTER (WHERE NOT ${holds(message.object, message.part.gone)} AND (${own}) IS NOT TRUE AND ${at} > coalesce(CAST(CAST(${seen} AS jsonb) ->> ${to} AS timestamptz), '-infinity')) AS unread FROM ${table(message.object)} WHERE ${to} IN ${jsonList(ids)} AND ((${own} AND ${holds(message.object, message.part.when)}) OR ${messagesWhere(s)}) GROUP BY ${to}`.execute(
+      reader.db,
+    ),
+    member
+      ? sql<{
+          id: string;
+          n: number | string;
+        }>`SELECT ${col(member.object, member.part.of)} AS id, count(*) AS n FROM ${table(member.object)} WHERE ${col(member.object, member.part.of)} IN ${jsonList(ids)} AND ${holds(member.object, member.part.in)} GROUP BY 1`.execute(
+          reader.db,
+        )
+      : { rows: [] },
+  ]);
+  const inChat = new Map(said.rows.map((row) => [row.id, row]));
+  const people = new Map(places.rows.map((row) => [row.id, Number(row.n)]));
+  return groups.rows.map(({ id, everyone }) => ({
+    group: id,
+    people: everyone ? null : (people.get(id) ?? 0),
+    unread: Number(inChat.get(id)?.unread ?? 0),
+    last: inChat.get(id)?.last ?? null,
+  }));
+}
+
+/** Whether `person` reads this message now, asked exactly as their own app would ask. */
+export async function readsMessage(
+  db: Db,
+  personId: string,
+  object: ObjectDefinition,
+  id: string,
+): Promise<boolean> {
+  const reader = { db, principal: { kind: "customer", personId, customerId: "" } as Principal };
+  const s = await readyCircle(reader, object);
+  if (!s || object.circle?.role !== "message") return false;
+  const { rows } =
+    await sql`SELECT 1 FROM ${table(object)} WHERE ${idOf(object)} = ${id} AND ${messagesWhere(s)}`.execute(
+      db,
+    );
+  return rows.length > 0;
+}
+
+/**
+ * What an alert of a new message says and who it may go to: the people of its group with the app on
+ * a phone, but whoever wrote it. Which of them may read it is `readsMessage`'s to say.
+ */
+export async function chatAlertFor(
+  db: Db,
+  object: ObjectDefinition,
+  id: string,
+): Promise<{
+  title: string;
+  from: string;
+  about: { object: string; id: string };
+  candidates: string[];
+} | null> {
+  const { message, group, member } = circleOf(object) ?? {};
+  if (!message || !group) return null;
+  const { rows } = await sql<{
+    from: string | null;
+    by: string | null;
+    chat: string;
+    title: string | null;
+    everyone: boolean;
+  }>`SELECT ${col(object, message.part.name)} AS from, ${ownerOf(object)} AS by, ${idOf(group.object)} AS chat, ${col(group.object, group.object.titleField ?? "name")} AS title, ${holds(group.object, group.part.everyone)} AS everyone FROM ${table(object)} JOIN ${table(group.object)} ON ${idOf(group.object)} = ${col(object, message.part.to)} WHERE ${idOf(object)} = ${id}`.execute(
+    db,
+  );
+  const said = rows[0];
+  if (!said) return null;
+  const places = member
+    ? sql`SELECT ${ownerOf(member.object)} FROM ${table(member.object)} WHERE ${col(member.object, member.part.of)} = ${said.chat} AND ${holds(member.object, member.part.in)}`
+    : sql`SELECT NULL`;
+  const people = await sql<{
+    id: string;
+  }>`SELECT DISTINCT c.person_id AS id FROM core_push_device d JOIN core_device_session s ON s.id = d.session_id JOIN core_customer c ON c.id = s.customer_id AND c.status = 'active' WHERE c.person_id IS NOT NULL AND (${said.everyone} OR c.person_id IN (${places})) ORDER BY 1`.execute(
+    db,
+  );
+  return {
+    title: said.title ?? "Chat",
+    from: said.from ?? NO_NAME,
+    about: { object: group.object.name, id: said.chat },
+    candidates: people.rows.map((row) => row.id).filter((person) => person !== said.by),
+  };
+}
+
+/**
+ * Who to put in a group for each person: themselves or, for a child, their parents and guardians
+ * (never the child, and nobody who is a child too).
+ */
+export async function whoJoins(
+  db: Db,
+  people: readonly string[],
+): Promise<{ person: string; child: boolean; join: string[] }[]> {
+  const out: { person: string; child: boolean; join: string[] }[] = [];
+  for (const person of new Set(people)) {
+    const facts = await personFacts(db, person);
+    if (!facts.exists || facts.inTrash) continue;
+    if (!isMinor(facts)) {
+      out.push({ person, child: false, join: [person] });
+      continue;
+    }
+    const { rows } = await sql<{
+      id: string;
+    }>`SELECT l.guardian_id AS id FROM core_person_link l JOIN core_person g ON g.id = l.guardian_id AND g.deleted_at IS NULL WHERE l.dependant_id = ${person} AND l.kind = ${GUARDIAN_LINK} AND l.ended_at IS NULL ORDER BY l.guardian_id`.execute(
+      db,
+    );
+    const join: string[] = [];
+    for (const { id } of rows) if (!isMinor(await personFacts(db, id))) join.push(id);
+    out.push({ person, child: true, join });
+  }
+  return out;
+}
+
+/** Refuses a child as a group's member, whoever puts them there: its chat is never theirs. */
+export async function assertNoChildJoins(
+  db: Db,
+  object: ObjectDefinition,
+  values: Record<string, unknown>,
+): Promise<void> {
+  if (object.circle?.role !== "member") return;
+  const field = object.customer?.field as string;
+  const person = values[field];
+  if (typeof person !== "string" || !person) return;
+  if (isMinor(await personFacts(db, person))) {
+    throw new ValidationError("Children aren't in groups. Add their parent or guardian instead.", {
+      field,
+      reason: "child",
+    });
+  }
 }
 
 // --- Writes --------------------------------------------------------------------------------------
@@ -455,6 +695,19 @@ function assertTakesPart(s: CircleStanding, object: ObjectDefinition, whilePause
   }
 }
 
+/** As `assertTakesPart`, for a chat: its own switch, and a parent there for their child. */
+function assertChats(s: CircleStanding, object: ObjectDefinition, whilePaused: boolean): void {
+  if (s.refusal && !mayChat(s)) throw refused(object, REFUSED[s.refusal], s.refusal);
+  if (!chatsOn(s)) throw refused(object, "Chats are switched off", "chats_off");
+  if (s.pausedUntil && !whilePaused) {
+    throw new ForbiddenError("You can't write for now", {
+      object: object.name,
+      reason: "paused",
+      until: s.pausedUntil,
+    });
+  }
+}
+
 /**
  * Judges a customer's new record of a circle, and gives what the host writes on it beside their
  * own values. The records it points to were already read as the caller (writes.ts), so a post they
@@ -478,17 +731,26 @@ export async function circleCreate(
       }
       return { [part.name]: await shownName(reader.db, s.personId) };
     }
+    case "message": {
+      assertChats(s, object, false);
+      const chat = String(values[part.to] ?? "");
+      await assertWritesIn(reader, s, chat);
+      const answers = part.answers ? values[part.answers] : undefined;
+      if (answers) await assertSameChat(reader, object, part, String(answers), chat);
+      return { [part.name]: await shownName(reader.db, s.personId) };
+    }
     case "reply":
-      assertTakesPart(s, object, false);
+      if (answeredBy(s.circle, { object, part }).inChat) assertChats(s, object, false);
+      else assertTakesPart(s, object, false);
       if (part.on && !s.setting(part.on)) throw refused(object, "This is switched off", "off");
       return part.name ? { [part.name]: await shownName(reader.db, s.personId) } : {};
     case "member":
-      assertTakesPart(s, object, true);
+      if (!chatsOn(s) || s.refusal) assertTakesPart(s, object, true);
       await assertJoins(reader, s, String(values[part.of] ?? ""));
       return {};
     case "report":
     case "block": {
-      if (s.refusal) throw refused(object, REFUSED[s.refusal], s.refusal);
+      if (s.refusal && !mayChat(s)) throw refused(object, REFUSED[s.refusal], s.refusal);
       const named = part.of.filter((name) => values[name] !== null && values[name] !== undefined);
       const field = named[0];
       if (named.length !== 1 || !field) {
@@ -527,10 +789,10 @@ export async function circleUpdate(
   const fixed =
     part.role === "post"
       ? part.group && [part.group.field]
-      : part.role === "reply"
-        ? [part.to]
+      : part.role === "reply" || part.role === "message"
+        ? [part.to, ...(part.role === "message" && part.answers ? [part.answers] : [])]
         : part.role === "report" || part.role === "block" || part.role === "member"
-          ? [part.of].flat()
+          ? [part.of, part.role === "member" && part.for ? part.for : []].flat()
           : undefined;
   const moved = fixed?.find((name) => Object.hasOwn(values, name));
   if (moved) {
@@ -541,7 +803,7 @@ export async function circleUpdate(
   if (part.role === "member" && part.in.in.includes(String(values[part.in.field] ?? ""))) {
     const s = await readyCircle(reader, object);
     if (!s) return;
-    assertTakesPart(s, object, true);
+    if (!chatsOn(s) || s.refusal) assertTakesPart(s, object, true);
     const { rows } = await sql<{
       to: string;
     }>`SELECT ${col(object, part.of)} AS to FROM ${table(object)} WHERE ${idOf(object)} = ${id}`.execute(
@@ -550,10 +812,13 @@ export async function circleUpdate(
     return assertJoins(reader, s, rows[0]?.to ?? "");
   }
   if (!("read" in part) || !part.read) return;
+  // Taking back their own message is theirs whether or not they are still in the chat.
+  if (part.role === "message" && part.gone.in.includes(String(values[part.gone.field] ?? "")))
+    return;
   const read = new Set<string>(part.read);
   if (!Object.keys(values).some((name) => read.has(name))) return;
   const s = await readyCircle(reader, object);
-  if (s) assertTakesPart(s, object, false);
+  if (s) (part.role === "message" ? assertChats : assertTakesPart)(s, object, false);
 }
 
 async function assertPostsIn(reader: CircleReader, s: CircleStanding, id: string): Promise<void> {
@@ -570,6 +835,36 @@ async function assertPostsIn(reader: CircleReader, s: CircleStanding, id: string
   if (row.posting !== true) {
     throw refused(group.object, "Only the business posts in this group", "posts_off");
   }
+}
+
+/** The chat is one they are in, and its people write in it. */
+async function assertWritesIn(reader: CircleReader, s: CircleStanding, id: string): Promise<void> {
+  const { group } = s.circle;
+  if (!group?.part.chat) throw new NotFoundError("group", id);
+  const { rows } = await sql<{
+    writing: boolean | null;
+  }>`SELECT ${col(group.object, group.part.chat.writing)} AS writing FROM ${table(group.object)} WHERE ${idOf(group.object)} = ${id} AND ${chatsWhere(s)}`.execute(
+    reader.db,
+  );
+  if (!rows[0]) throw new NotFoundError(group.object.name, id);
+  if (rows[0].writing !== true) {
+    throw refused(group.object, "Only the business writes in this chat", "writing_off");
+  }
+}
+
+/** What a message answers was said in the same chat: read by the caller already (writes.ts). */
+async function assertSameChat(
+  reader: CircleReader,
+  object: ObjectDefinition,
+  part: Part<"message">,
+  id: string,
+  chat: string,
+): Promise<void> {
+  const { rows } =
+    await sql`SELECT 1 FROM ${table(object)} WHERE ${idOf(object)} = ${id} AND ${col(object, part.to)} = ${chat}`.execute(
+      reader.db,
+    );
+  if (!rows.length) throw new NotFoundError(object.name, id);
 }
 
 async function assertJoins(reader: CircleReader, s: CircleStanding, id: string): Promise<void> {

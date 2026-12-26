@@ -15,7 +15,8 @@ export interface CircleWhen {
 /**
  * One object's part in its extension's circle (ADR 2090). Every part but a group is a record its
  * maker owns (`customer`); a circle has one `post`, any number of `reply` objects and at most one of
- * each other part.
+ * each other part. A group's people may also chat (`message`, ADR 2190): the same rules hold for a
+ * message as for a post in that group.
  *
  * What the host holds for every caller outside the business, on every read (a list, a count, a
  * record by its id, a tool, an AI) and every write:
@@ -62,8 +63,26 @@ export type CircleSpec =
       };
     }
   | {
+      role: "message";
+      /** The relation to the group whose chat it is in. */
+      to: string;
+      read: readonly string[];
+      /** As a post's: the host writes the maker's first name and last initial. */
+      name: string;
+      /** Others read it only while this holds. */
+      when: CircleWhen;
+      /** Taken back by its maker: a change to one of these is theirs to make at any time. */
+      gone: CircleWhen;
+      /** Said by the business's own people: never hidden by a count of reports. */
+      always?: CircleWhen;
+      /** A boolean setting: off, every chat is closed and nothing is said in one. */
+      on: string;
+      /** A relation to the message it answers, which must be in the same chat. */
+      answers?: string;
+    }
+  | {
       role: "reply";
-      /** The relation to the post. */
+      /** The relation to the post, or to the message in a chat. */
       to: string;
       /** Left out, nobody reads another's (a like): it is counted, never listed. */
       read?: readonly string[];
@@ -108,6 +127,11 @@ export type CircleSpec =
       open: CircleWhen;
       /** A boolean field: members may post in it. */
       posting: string;
+      /**
+       * Its people chat (ADR 2190). Two boolean fields: whether it has a chat, and whether its
+       * people write in it (off: only the business does).
+       */
+      chat?: { on: string; writing: string };
     }
   | {
       role: "member";
@@ -115,6 +139,12 @@ export type CircleSpec =
       of: string;
       /** In the group while this holds. */
       in: CircleWhen;
+      /**
+       * A relation to a person: the child this member is there for (ADR 2190). Such a place counts
+       * only while the child is a live dependant of theirs and, where the business asks for a plan,
+       * the child holds one; the member needs none of their own to read the chat.
+       */
+      for?: string;
     };
 
 export type CircleRole = CircleSpec["role"];
@@ -145,6 +175,19 @@ export const circleManifestSchema = z.discriminatedUnion("role", [
     .strict(),
   z
     .object({
+      role: z.literal("message"),
+      to: name,
+      read: names.min(1),
+      name,
+      when: whenSchema,
+      gone: whenSchema,
+      always: whenSchema.optional(),
+      on: name,
+      answers: name.optional(),
+    })
+    .strict(),
+  z
+    .object({
       role: z.literal("reply"),
       to: name,
       read: names.min(1).optional(),
@@ -171,9 +214,10 @@ export const circleManifestSchema = z.discriminatedUnion("role", [
       everyone: whenSchema,
       open: whenSchema,
       posting: name,
+      chat: z.object({ on: name, writing: name }).strict().optional(),
     })
     .strict(),
-  z.object({ role: z.literal("member"), of: name, in: whenSchema }).strict(),
+  z.object({ role: z.literal("member"), of: name, in: whenSchema, for: name.optional() }).strict(),
 ]);
 export type CircleManifest = z.infer<typeof circleManifestSchema>;
 
@@ -306,8 +350,21 @@ export function checkObjectCircle(
         if (circle.group.everyone) checkSetting("group.everyone", circle.group.everyone, "boolean");
       }
       break;
+    case "message":
+      checkRelation("to", circle.to, ["group"]);
+      if (!Object.values(m.objects).some((o) => o.circle?.role === "group" && o.circle.chat)) {
+        contract(`${at}.to`, "Its group declares no chat");
+      }
+      checkRead(circle.read);
+      checkHostField("name", circle.name, "text");
+      checkWhen("when", circle.when);
+      checkWhen("gone", circle.gone);
+      if (circle.always) checkWhen("always", circle.always);
+      checkSetting("on", circle.on, "boolean");
+      if (circle.answers) checkRelation("answers", circle.answers, ["message"]);
+      break;
     case "reply":
-      checkRelation("to", circle.to, ["post"]);
+      checkRelation("to", circle.to, ["post", "message"]);
       if (circle.read) {
         checkRead(circle.read);
         if (!circle.name) contract(`${at}.name`, "A reply others read names who made it");
@@ -317,12 +374,12 @@ export function checkObjectCircle(
       if (circle.on) checkSetting("on", circle.on, "boolean");
       break;
     case "report":
-      for (const key of circle.of) checkRelation("of", key, ["post", "reply"]);
+      for (const key of circle.of) checkRelation("of", key, ["post", "reply", "message"]);
       checkHostField("who", circle.who, "person");
       checkWhen("open", circle.open);
       break;
     case "block":
-      for (const key of circle.of) checkRelation("of", key, ["post", "reply", "report"]);
+      for (const key of circle.of) checkRelation("of", key, ["post", "reply", "message", "report"]);
       checkHostField("who", circle.who, "person");
       checkHostField("name", circle.name, "text");
       break;
@@ -342,10 +399,24 @@ export function checkObjectCircle(
       if (field(circle.posting)?.type !== "boolean") {
         contract(`${at}.posting`, `"${circle.posting}" must be a boolean field of ${objectName}`);
       }
+      for (const [key, value] of Object.entries(circle.chat ?? {})) {
+        if (field(value)?.type !== "boolean") {
+          contract(`${at}.chat.${key}`, `"${value}" must be a boolean field of ${objectName}`);
+        }
+      }
       break;
     case "member":
       checkRelation("of", circle.of, ["group"]);
       checkWhen("in", circle.in);
+      if (circle.for) {
+        const child = field(circle.for);
+        if (child?.type !== "relation" || child.to !== "person" || child.many) {
+          contract(`${at}.for`, `"${circle.for}" must be a relation to one person`);
+        }
+        if (object.customer?.write.includes(circle.for)) {
+          contract(`${at}.for`, `The business says who someone is there for: not customer.write`);
+        }
+      }
       break;
   }
 }

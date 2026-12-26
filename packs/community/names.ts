@@ -7,6 +7,13 @@ export const LIKE = "community.like";
 export const REPORT = "community.report";
 export const BLOCK = "community.block";
 export const PROFILE = "community.profile";
+/** What was said in a group's chat, a like of it, and what one person read and chose there. */
+export const MESSAGE = "community.message";
+export const MESSAGE_LIKE = "community.messagelike";
+export const CHAT_MARK = "community.chatmark";
+
+/** Which of a chat's messages alert someone on their phone. */
+export const ALERTS = ["all", "replies", "none"] as const;
 
 /** Looking at what was reported: restricted, so admins hold it and whoever they choose. */
 export const CHECK = "community:check";
