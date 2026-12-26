@@ -158,9 +158,9 @@ test("a guest signs from their link before they arrive, and the desk sees it", {
       await guest.getByRole("button", { name: /^(Sign|Agree and continue)$/ }).click();
     }
     await expect(guest.getByRole("heading", { name: "You're signed" })).toBeVisible({
-      timeout: 2_000,
+      timeout: 500,
     });
-  }).toPass({ timeout: 60_000 });
+  }).toPass({ timeout: 60_000, intervals: [100] });
   await context.close();
 
   await page.reload();
