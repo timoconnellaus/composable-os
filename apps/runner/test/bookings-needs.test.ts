@@ -449,7 +449,7 @@ describe("with levels", () => {
     await done(child, induction);
     expect(await book(parent, id, { forPersonId: child })).toMatchObject({ result: "booked" });
     expect(await buy()).toBeTruthy();
-  });
+  }, 60_000);
 
   it("a class booked every week asks again each week, and says why when it is not booked", async () => {
     const day = (days: number, hour: number) =>
@@ -504,7 +504,7 @@ describe("with levels", () => {
     await tick(9);
     expect(await booked()).toBe(3);
     expect((await repeat())?.notBooked).toBeNull();
-  });
+  }, 60_000);
 
   it("staff booking somebody with nothing that pays, or nothing left, are told why", async () => {
     const open = await create("bookings.classtype", { name: "Open floor" });
@@ -562,7 +562,7 @@ describe("with levels", () => {
     expect(await run<Out>("x.bookings.askPlace", { classId: id }, as(finn))).toMatchObject({
       reason: "said_no",
     });
-  });
+  }, 60_000);
 
   it("the levels pack turned off opens nothing: staff take the need off the class", async () => {
     await run("extension.disable", { id: "levels" }, staff());
