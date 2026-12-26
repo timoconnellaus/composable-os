@@ -42,6 +42,7 @@ import { EmptyState } from "#/components/empty-state";
 import { ExtensionFieldsCards } from "#/components/fields/fields-card";
 import { useInboxAccess } from "#/components/inbox/access";
 import { PersonConversations } from "#/components/inbox/person-conversations";
+import { PersonPrivateChats, usePrivateChatAccess } from "#/components/inbox/private-chats";
 import { useMergeAction } from "#/components/merge/merge-action";
 import { PersonOwingCard } from "#/components/owing/person-owing-card";
 import { BookingRules } from "#/components/people/booking-rules";
@@ -164,6 +165,7 @@ function PersonRecord({
   // customer.list is admins only: other users never see the customer account card.
   const { isAdmin } = Route.useRouteContext();
   const inbox = useInboxAccess();
+  const chats = usePrivateChatAccess();
   const { holds } = useHoldAccess();
   const firstName = person.givenName || person.displayName;
   // What there is to book here: nothing where no pack takes bookings, and the section is not shown.
@@ -302,7 +304,17 @@ function PersonRecord({
       : { content: <PersonGettingIn personId={person.id} name={firstName} /> },
     timeline: { content: timelinePanel() },
     // The inbox's section, for an account that reads the inbox.
-    conversations: inbox.reads ? { content: <PersonConversations personId={person.id} /> } : null,
+    conversations:
+      inbox.reads || chats.own
+        ? {
+            content: (
+              <div className="grid gap-6">
+                {inbox.reads ? <PersonConversations personId={person.id} /> : null}
+                <PersonPrivateChats personId={person.id} name={person.displayName} />
+              </div>
+            ),
+          }
+        : null,
     subscriptions: {
       titled: true,
       content: (

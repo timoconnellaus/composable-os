@@ -54,6 +54,8 @@ export type UseQuery = <T>(options: {
   queryFn: () => Promise<T>;
   enabled?: boolean;
   gcTime?: number;
+  /** Asks again after this many milliseconds while the screen is open. */
+  refetchInterval?: number | false;
 }) => { data: T | undefined; isPending: boolean; error: unknown; refetch?: () => unknown };
 
 /** The app's `useMutation` (TanStack Query's), as far as a pack's hooks use it. */

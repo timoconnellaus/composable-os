@@ -44,7 +44,9 @@ export function PersonConversations({ personId }: { personId: string }) {
                 className="flex min-w-0 items-center gap-2 px-3 py-2 text-sm hover:bg-accent/50"
               >
                 <ChannelIcon channel={c.channel} />
-                <span className="min-w-0 flex-1 truncate">{c.subject ?? "(no subject)"}</span>
+                <span className="min-w-0 flex-1 truncate">
+                  {c.subject ?? (c.app ? "Chat from the app" : "(no subject)")}
+                </span>
                 <ConversationMarks conversation={c} />
                 <StatusBadge status={c.status} />
                 <time

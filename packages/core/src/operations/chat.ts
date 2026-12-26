@@ -521,7 +521,7 @@ export const chatReport = defineOperation({
         to: [{ role: "admin" }],
         type: "system.message",
         title: "Someone reported a private message",
-        body: "It's under Private chats in Conversations.",
+        body: "It's at the top of the Inbox.",
         dedupeKey: `chat.report:${id}`,
         humanOnly: true,
         source: { actor: "system" },

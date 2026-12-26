@@ -5,7 +5,13 @@
 // It holds no rules: who may write to whom, that a child has no chat and what is kept are the
 // host's. The words of a chat are the person's: never put them in a log or an alert.
 import { ApiError, NetworkError } from "./errors.ts";
-import { type ClientHolding, type PackClient, packHooks, type UseMutation } from "./hooks.ts";
+import {
+  type ClientHolding,
+  type PackClient,
+  packHooks,
+  type UseMutation,
+  type UseQuery,
+} from "./hooks.ts";
 import { createOutbox, type Outbox, type OutboxStorage } from "./outbox.ts";
 
 /** How often an open chat, and the list of them, is read again. */
@@ -89,14 +95,6 @@ export type ChatsOperations = {
 };
 export type ChatsClient = PackClient<ChatsOperations>;
 
-/** The app's `useQuery`, as far as a chat uses it: read again on a clock while it is shown. */
-export type ChatsUseQuery = <T>(options: {
-  queryKey: readonly unknown[];
-  queryFn: () => Promise<T>;
-  enabled?: boolean;
-  refetchInterval?: number | false;
-}) => { data: T | undefined; isPending: boolean; error: unknown; refetch?: () => unknown };
-
 /** Which operations each hook calls. */
 export const CHATS_HOOKS_CALL = {
   useMyChats: ["chat.mine"],
@@ -109,14 +107,15 @@ export const CHATS_HOOKS_CALL = {
 
 /** `createChatsHooks({ useQuery, useMutation }, api)`: the hooks the client can back. */
 export function createChatsHooks<C extends ClientHolding>(
-  react: { useQuery: ChatsUseQuery; useMutation: UseMutation },
+  react: { useQuery: UseQuery; useMutation: UseMutation },
   client: C,
 ) {
-  return packHooks(client, CHATS_HOOKS_CALL, (api: ChatsClient) => allChatsHooks(react, api));
+  return packHooks(client, CHATS_HOOKS_CALL, (api: ChatsClient) => chatsHooksOver(react, api));
 }
 
-function allChatsHooks(
-  { useQuery, useMutation }: { useQuery: ChatsUseQuery; useMutation: UseMutation },
+/** The same over a client already known to hold them: a pack's hooks give a few beside its own. */
+export function chatsHooksOver(
+  { useQuery, useMutation }: { useQuery: UseQuery; useMutation: UseMutation },
   api: ChatsClient,
 ) {
   return {
@@ -139,7 +138,7 @@ function allChatsHooks(
     useReportChat: () => useMutation(api.mutation("chat.report")),
   };
 }
-export type ChatsHooks = ReturnType<typeof allChatsHooks>;
+export type ChatsHooks = ReturnType<typeof chatsHooksOver>;
 
 // --- Messages kept until they are sent -----------------------------------------------------------
 

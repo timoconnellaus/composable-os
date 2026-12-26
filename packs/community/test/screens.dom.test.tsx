@@ -359,7 +359,7 @@ describe("the settings", () => {
     expect(made).toEqual([]);
     await press("Turn on");
     expect(made).toEqual([["useSaveSettings", { extension: "community", values: { on: true } }]]);
-    expect(words()).not.toContain("Have a lawyer look");
+    expect(words()).not.toContain("who answers for what people post");
   });
 
   it("turns children's photos on beside the host's warning, for whoever may set it", async () => {

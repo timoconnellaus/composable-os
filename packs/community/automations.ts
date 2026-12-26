@@ -19,6 +19,7 @@ import {
   POST,
   REPORT,
 } from "./names.ts";
+import { joinsFor } from "./people.ts";
 import { atOf, codeOf, text } from "./tools.ts";
 
 const BOOKING = "bookings.booking";
@@ -268,15 +269,6 @@ export const clearOld = defineAutomation({
     });
   },
 });
-
-interface Joins {
-  person: string;
-  child: boolean;
-  join: string[];
-}
-/** Who joins for each person who booked: themselves or, for a child, their parents. */
-const joinsFor = async (ctx: ExtensionContext, people: string[]) =>
-  (await ctx.ops.call<{ people: Joins[] }>("circle.whoJoins", { people })).people;
 
 /**
  * Says the group is a children's class's once a child has booked it, so its chat says so too. A

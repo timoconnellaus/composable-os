@@ -54,7 +54,8 @@ import {
   starterWords,
   toCheck,
 } from "./check.ts";
-import { CHECK, COMMENT, GROUP, MESSAGE, POST, REASONS, REPORT } from "./names.ts";
+import { CHATS, CHECK, COMMENT, GROUP, MESSAGE, POST, REASONS, REPORT } from "./names.ts";
+import { addPerson, findPeople, groupPeople, takeOut } from "./people.ts";
 import {
   askAgain,
   block,
@@ -138,6 +139,7 @@ export default defineExtension({
       "extensionSettings.list",
       "me.family",
       "notification.send",
+      "person.find",
       "settings.get",
     ],
     modules: ["ops"],
@@ -327,7 +329,7 @@ export default defineExtension({
       plural: "People in groups",
       icon: "user",
       titleField: "state",
-      byHand: { label: "Add someone", fields: ["group", "person"] },
+      // Added on the group's own page (People), which never offers a child.
       description:
         "One person's place in one group, kept when they leave so nothing adds them back.",
       fields: {
@@ -768,6 +770,10 @@ export default defineExtension({
     staffChats,
     staffChatOpen,
     staffSay,
+    groupPeople,
+    findPeople,
+    addPerson,
+    takeOut,
     gymPost,
     toCheck,
     checkItem,
@@ -776,6 +782,16 @@ export default defineExtension({
     removeAndPause,
     endPause,
     starterWords,
+  },
+  roles: {
+    staffmember: {
+      label: "{Term:staffmember}",
+      description:
+        "Community: reads the group chats, a children's {term:class} chat too, and writes in " +
+        "them under their first name, marked Staff; no reports, posts or settings.",
+      permissions: [CHATS],
+      read: [],
+    },
   },
   automations: {
     tellOfReport,
@@ -797,7 +813,23 @@ export default defineExtension({
       place: { key: "community", order: 10 },
       opens: ["toCheck", "putBack"],
     },
-    // The same, on Today: only for those who look at reports, and only when something waits.
+    chats: {
+      label: "Chats",
+      block: "community-chats",
+      export: "GroupChats",
+      width: "wide",
+      place: { key: "community", order: 20 },
+      opens: ["staffChats", "staffChatOpen", "staffSay"],
+    },
+    people: {
+      label: "People in it",
+      block: "community-people",
+      export: "GroupPeople",
+      width: "standard",
+      record: { object: GROUP, as: "groupId", tab: "overview" },
+      opens: ["groupPeople", "findPeople", "addPerson", "takeOut"],
+    },
+    // The same as To check, on Today: only for those who look at reports, and only when something waits.
     today: {
       label: "To check in Community",
       block: "community-check",

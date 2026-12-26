@@ -1,0 +1,17 @@
+{
+  "name": "community-people",
+  "pack": "community",
+  "skin": "web",
+  "operations": [
+    "x.community.groupPeople",
+    "x.community.findPeople",
+    "x.community.addPerson",
+    "x.community.takeOut"
+  ],
+  "files": ["group-people.tsx", "LICENSE"],
+  "dependsOn": ["ui-button", "ui-dialog", "ui-empty-state", "ui-field", "ui-input", "ui-item"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-community": "*"
+  }
+}

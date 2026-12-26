@@ -1,8 +1,8 @@
 // Community's settings (stage 149): whether people post at all, what they can do, and how it is
 // kept friendly, with a small phone showing what they see. Drawn to match
 // .kim/mockups/gym/community/gym-screens.html (Community, in Settings). The switch for children's
-// photos is the host's own and covers every place a photo is shared, not only here. Group chats
-// and the age rule are later pieces. It holds no data: settings-screen.tsx gives it.
+// photos is the host's own and covers every place a photo is shared, not only here. The age rule
+// is a later piece. It holds no data: settings-screen.tsx gives it.
 import { t } from "@composable-os/pack-community/messages";
 import type { ReactNode } from "react";
 import { Alert, AlertDescription, AlertTitle } from "../ui-alert/alert.tsx";
@@ -37,6 +37,15 @@ export interface SettingsViewProps {
   /** Whether children share photos, with the host's warning; null for someone who may not set it. */
   childPhotos: { on: boolean; warning: string } | null;
   onChildPhotos: (on: boolean) => void;
+  /** Chat in groups, photos in a children's class's chat, and deleting what is old (stage 159). */
+  chats: { on: boolean; childrenPhotos: boolean; clear: boolean; months: number };
+  onChats: (on: boolean) => void;
+  onChildrenChatPhotos: (on: boolean) => void;
+  onClear: (on: boolean) => void;
+  onMonths: (months: number) => void;
+  onGroups?: (() => void) | undefined;
+  /** Message the business, and private chats: core's, in Settings, Inbox. */
+  onMessages?: (() => void) | undefined;
   refused?: string | null;
   onOn: (on: boolean) => void;
   onSwitch: (name: SwitchName, on: boolean) => void;
@@ -74,6 +83,97 @@ function Row({
         {action}
       </Button>
     </div>
+  );
+}
+
+function Warning({ title, line }: { title?: string; line: string }) {
+  return (
+    <Alert variant="warning" role="note">
+      {title ? <AlertTitle className="line-clamp-none">{title}</AlertTitle> : null}
+      <AlertDescription className="text-current">{line}</AlertDescription>
+    </Alert>
+  );
+}
+
+const MONTHS = [3, 6, 12, 24, 36, 60];
+
+/** Group chats: on or off here, and turned on in each group that should have one. */
+function ChatSettings({
+  chats,
+  onChats,
+  onClear,
+  onMonths,
+  onGroups,
+  onMessages,
+}: Pick<
+  SettingsViewProps,
+  "chats" | "onChats" | "onClear" | "onMonths" | "onGroups" | "onMessages"
+>) {
+  const months = (count: number) =>
+    count === 1 ? t("community.settings.month") : t("community.settings.months", { count });
+  const offered = MONTHS.includes(chats.months)
+    ? MONTHS
+    : [...MONTHS, chats.months].sort((a, b) => a - b);
+  return (
+    <>
+      <SettingSentence
+        className="self-stretch"
+        control="switch"
+        before={t("community.settings.chatInGroups")}
+        hasSays
+        says={t("community.settings.chatInGroupsSays")}
+        switchProps={{ checked: chats.on, onCheckedChange: onChats }}
+      />
+      {chats.on ? null : (
+        <Warning
+          title={t("community.settings.chatWarning")}
+          line={t("community.settings.chatWarningLine")}
+        />
+      )}
+      {chats.on && onGroups ? (
+        <Row
+          title={t("community.settings.groups")}
+          line={t("community.settings.groupsSays")}
+          action={t("community.settings.open")}
+          onAction={onGroups}
+        />
+      ) : null}
+      <SettingSentence
+        className="self-stretch"
+        control="switch"
+        before={t("community.settings.clear")}
+        hasSays
+        says={t("community.settings.clearSays")}
+        switchProps={{ checked: chats.clear, onCheckedChange: onClear }}
+      />
+      {chats.clear ? (
+        <SettingSentence
+          className="self-stretch"
+          before={t("community.settings.clearAfter")}
+          hasAfter={false}
+          value={months(chats.months)}
+          selectTriggerProps={{
+            value: String(chats.months),
+            onValueChange: (value: string) => onMonths(Number(value)),
+          }}
+          selectTriggerChildren={offered.map((count) => (
+            <SelectItem key={count} value={String(count)}>
+              {months(count)}
+            </SelectItem>
+          ))}
+        />
+      ) : (
+        <Warning line={t("community.settings.clearWarning")} />
+      )}
+      {onMessages ? (
+        <Row
+          title={t("community.settings.messages")}
+          line={t("community.settings.messagesSays")}
+          action={t("community.settings.open")}
+          onAction={onMessages}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -173,6 +273,10 @@ export function CommunitySettingsView(props: SettingsViewProps) {
             ))}
           />
           <RecordSection
+            label={t("community.settings.chats")}
+            content={<ChatSettings {...props} />}
+          />
+          <RecordSection
             label={t("community.settings.friendly")}
             content={
               <>
@@ -227,6 +331,18 @@ export function CommunitySettingsView(props: SettingsViewProps) {
             content={
               <>
                 <p className="text-sm">{t("community.settings.childrenSays")}</p>
+                <SettingSentence
+                  className="self-stretch"
+                  control="switch"
+                  before={t("community.settings.childrenChatPhotos")}
+                  hasSays
+                  says={t("community.settings.childrenChatPhotosSays")}
+                  switchProps={{
+                    checked: props.chats.childrenPhotos,
+                    onCheckedChange: props.onChildrenChatPhotos,
+                  }}
+                />
+                <Warning line={t("community.settings.childrenChatPhotosWarning")} />
                 {props.childPhotos ? (
                   <>
                     <SettingSentence
@@ -321,6 +437,39 @@ export function TurnOnBox(props: BoxProps) {
           {t("community.settings.warningLine")}
         </AlertDescription>
       </Alert>
+    </Box>
+  );
+}
+
+/** Before chats are switched on, or off again. */
+export function ChatsBox({ on, ...props }: BoxProps & { on: boolean }) {
+  return (
+    <Box
+      title={t(on ? "community.settings.chatsOn" : "community.settings.chatsOff")}
+      line={t(on ? "community.settings.chatsOnLine" : "community.settings.chatsOffLine")}
+      save={t(on ? "community.settings.turnOnButton" : "community.settings.turnOffButton")}
+      {...props}
+    >
+      {on ? (
+        <Warning
+          title={t("community.settings.chatWarning")}
+          line={t("community.settings.chatWarningLine")}
+        />
+      ) : null}
+    </Box>
+  );
+}
+
+/** Before old messages are deleted for good. */
+export function ClearBox({ months, ...props }: BoxProps & { months: number }) {
+  return (
+    <Box
+      title={t("community.settings.clearOn")}
+      line={t("community.settings.clearOnLine", { count: months })}
+      save={t("community.settings.clearButton")}
+      {...props}
+    >
+      <Warning line={t("community.settings.clearWarning")} />
     </Box>
   );
 }

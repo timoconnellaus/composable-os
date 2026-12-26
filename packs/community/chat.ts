@@ -8,6 +8,7 @@ import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-
 import {
   ALERTS,
   CHAT_MARK,
+  CHATS,
   GROUP,
   type HostRecord,
   MAX_WORDS,
@@ -485,6 +486,7 @@ async function asStaff(ctx: ExtensionContext, group: HostRecord) {
 }
 
 export const staffChats = defineTool({
+  permission: CHATS,
   description:
     "The group chats the {term:business} has open, each with how many people are in it and its " +
     "last message. Anyone on the staff may read a group chat; the house rules say so. Read-only.",
@@ -505,6 +507,7 @@ export const staffChats = defineTool({
 });
 
 export const staffChatOpen = defineTool({
+  permission: CHATS,
   description:
     "One group chat for the {term:business}'s own people, with a page of its messages, newest " +
     "first. Read-only.",
@@ -537,6 +540,7 @@ export const staffChatOpen = defineTool({
 });
 
 export const staffSay = defineTool({
+  permission: CHATS,
   description:
     "Says something in a group chat as one of the {term:business}'s people, under their first " +
     "name and marked Staff. Everyone in the chat reads it at once and is alerted as they chose. " +

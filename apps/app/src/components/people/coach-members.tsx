@@ -29,6 +29,7 @@ import { SearchIcon, UsersIcon } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import { useOp } from "#/lib/query";
 import { EmptyState, ErrorState } from "../empty-state.tsx";
+import { PersonPrivateChats } from "../inbox/private-chats.tsx";
 import { useMyScreens } from "../screens/screens.tsx";
 import { PersonOnHoldLine } from "./person-hold.tsx";
 
@@ -159,6 +160,10 @@ export function CoachPersonBasics({ id }: { id: string }) {
           until={person.onHold.until}
           zone={person.onHold.timezone}
         />
+      ) : null}
+
+      {person.looksAfter ? (
+        <PersonPrivateChats personId={person.id} name={person.name ?? "them"} />
       ) : null}
 
       <section className="grid gap-2" aria-labelledby="basics-holds">

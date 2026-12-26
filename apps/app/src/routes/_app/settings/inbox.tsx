@@ -1,11 +1,14 @@
 // Settings → Inbox (stage 36 step 3, ADR 0749): the shared inbox's settings, a human admin's
 // (inbox.settings.get and .update, audited). This step keeps the categories conversations are
-// filed under. The inbox's addresses, the reopen window and the auto-acknowledgement (step 2),
+// filed under, and who people message from the app (stage 159). The inbox's addresses, the reopen window and the auto-acknowledgement (step 2),
 // chat on or off (step 4), and reply targets with opening hours (step 5) join this page with them.
+import { say } from "@composable-os/client";
+import type { CoreOutput } from "@composable-os/core";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { SettingSentence } from "@composable-os/ui/components/setting-sentence";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from "lucide-react";
@@ -45,9 +48,58 @@ function InboxSettingsPage() {
           onRetry={() => void settings.refetch()}
         />
       ) : (
-        <CategoriesCard saved={settings.data.categories} />
+        <div className="grid gap-6">
+          <AppChatsCard saved={settings.data} />
+          <CategoriesCard saved={settings.data.categories} />
+        </div>
       )}
     </PageLayout>
+  );
+}
+
+/** Saved as each is pressed. Off keeps what was said, and the app says that it is closed. */
+function AppChatsCard({ saved }: { saved: CoreOutput<"inbox.settings.get"> }) {
+  const update = useOpMutation("inbox.settings.update");
+  const [now, setNow] = useState({ messageUs: saved.messageUs, coachChats: saved.coachChats });
+  async function change(next: Partial<typeof now>) {
+    const before = now;
+    setNow({ ...now, ...next });
+    try {
+      const out = await update.mutateAsync(next);
+      setNow({ messageUs: out.messageUs, coachChats: out.coachChats });
+    } catch (error) {
+      setNow(before);
+      toast.error(errorMessage(error));
+    }
+  }
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Messages from your app</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-2">
+        <SettingSentence
+          control="switch"
+          before={say("Message the {term:business}")}
+          hasSays
+          says="People write from the app and it comes here. Anyone on your team can answer."
+          switchProps={{
+            checked: now.messageUs,
+            onCheckedChange: (messageUs: boolean) => void change({ messageUs }),
+          }}
+        />
+        <SettingSentence
+          control="switch"
+          before={say("Private chats with their {term:staffmember}")}
+          hasSays
+          says="Between two people. An admin can open one for a reason, and both are told. People under 18 have none."
+          switchProps={{
+            checked: now.coachChats,
+            onCheckedChange: (coachChats: boolean) => void change({ coachChats }),
+          }}
+        />
+      </CardContent>
+    </Card>
   );
 }
 

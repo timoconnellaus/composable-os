@@ -82,7 +82,8 @@ const item = z.object({
 type Item = z.infer<typeof item>;
 
 /** Names by id: of people, or of groups. */
-async function namesOf(
+/** The names of people or groups, by id: someone in the Trash has none. */
+export async function namesOf(
   ctx: ExtensionContext,
   of: "person" | typeof GROUP,
   ids: readonly (string | null)[],

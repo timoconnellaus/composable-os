@@ -112,6 +112,9 @@ export function recordHref(object: string, id: string): string {
       return `/subscriptions/${id}`;
     case "conversation":
       return `/inbox/${id}`;
+    // A private chat is on the page of the person it is with (stage 159).
+    case "chat":
+      return `/people/${id}`;
     default:
       return `/x/${object}/${id}`;
   }

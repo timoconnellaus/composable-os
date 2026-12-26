@@ -15,6 +15,8 @@ export const CHAT_MARK = "community.chatmark";
 /** Which of a chat's messages alert someone on their phone. */
 export const ALERTS = ["all", "replies", "none"] as const;
 
+/** Reading the group chats and writing in them: any member of staff, a {term:staffmember} too. */
+export const CHATS = "community:chats";
 /** Looking at what was reported: restricted, so admins hold it and whoever they choose. */
 export const CHECK = "community:check";
 
