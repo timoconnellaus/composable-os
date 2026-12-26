@@ -1,0 +1,46 @@
+{
+  "name": "Getting around",
+  "description": "The owner opens Members, looks inside Money without leaving the page, then goes to Overdue and the roster.",
+  "size": "1280x800",
+  "url": "http://localhost:5290/sign-in",
+  "before": [
+    {
+      "click": "css:[data-testid=dev-quick-sign-in] button"
+    },
+    {
+      "wait": "css:[data-testid=side-areas]"
+    },
+    {
+      "wait": 3000
+    }
+  ],
+  "steps": [
+    {
+      "wait": 1500
+    },
+    {
+      "click": "css:[data-testid=side-area-members]",
+      "pause": 2500
+    },
+    {
+      "click": "css:[data-testid=side-toggle-money]",
+      "pause": 2000
+    },
+    {
+      "click": "css:[data-testid=side-page-overdue]",
+      "pause": 2500
+    },
+    {
+      "click": "css:[data-testid=side-area-team]",
+      "pause": 2500
+    }
+  ],
+  "video": {
+    "seconds": 16.9,
+    "w": 1728,
+    "h": 1080,
+    "recordedAt": "2026-12-26T11:27:09.914Z",
+    "flow": "839ae29c951fbb59b315849842388d68d23c662392d66029fc9e8d8bc749e8f7",
+    "files": {}
+  }
+}

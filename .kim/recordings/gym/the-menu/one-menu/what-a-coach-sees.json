@@ -1,0 +1,43 @@
+{
+  "name": "What a coach sees",
+  "description": "A coach's phone: five areas along the foot, and no Settings, Money or Team.",
+  "size": "phone",
+  "url": "http://localhost:5290/sign-in",
+  "before": [
+    {
+      "click": "css:[data-testid=dev-quick-sign-in] button",
+      "nth": 2
+    },
+    {
+      "wait": "css:[data-testid=foot-bar]"
+    },
+    {
+      "wait": 3000
+    }
+  ],
+  "steps": [
+    {
+      "wait": 1500
+    },
+    {
+      "click": "css:[data-testid=foot-classes]",
+      "pause": 2500
+    },
+    {
+      "click": "css:[data-testid=foot-programs]",
+      "pause": 2500
+    },
+    {
+      "click": "css:[data-testid=foot-myShifts]",
+      "pause": 2500
+    }
+  ],
+  "video": {
+    "seconds": 14,
+    "w": 500,
+    "h": 1080,
+    "recordedAt": "2026-12-26T11:28:26.259Z",
+    "flow": "bcac8f59346ac9f38997e38022c11786705e4da2ec754076ea014c7afb028d7b",
+    "files": {}
+  }
+}

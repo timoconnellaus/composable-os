@@ -1,0 +1,50 @@
+{
+  "name": "The menu on a phone",
+  "description": "The owner's phone: the bar along the foot, the row of pages, and Menu with everything in it.",
+  "size": "phone",
+  "url": "http://localhost:5290/sign-in",
+  "before": [
+    {
+      "click": "css:[data-testid=dev-quick-sign-in] button"
+    },
+    {
+      "wait": "css:[data-testid=foot-bar]"
+    },
+    {
+      "wait": 3000
+    }
+  ],
+  "steps": [
+    {
+      "wait": 1200
+    },
+    {
+      "click": "css:[data-testid=foot-classes]",
+      "pause": 2500
+    },
+    {
+      "click": "css:[data-testid=row-page-rooms]",
+      "pause": 2200
+    },
+    {
+      "click": "css:[data-testid=foot-menu]",
+      "pause": 2500
+    },
+    {
+      "click": "css:[data-testid=menu-page-everyone]",
+      "pause": 2500
+    },
+    {
+      "click": "css:[data-testid=side-add]",
+      "pause": 2500
+    }
+  ],
+  "video": {
+    "seconds": 20.7,
+    "w": 500,
+    "h": 1080,
+    "recordedAt": "2026-12-26T11:28:05.186Z",
+    "flow": "ce818331f08b14b9d436338de0ec9024b77fa8801573a93be7631ead489737e2",
+    "files": {}
+  }
+}
