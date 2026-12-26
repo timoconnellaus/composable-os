@@ -306,6 +306,45 @@ test("a class for 16 and over asks a member their date of birth once, and the de
   ]);
 });
 
+// Stage 167: a child under a class's age is asked who comes with them, at the desk as everywhere.
+test("staff book a child into a class with the adult who stays, and the class's list names both", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await setUp(page);
+  const klass = await oneOff(page, 48 * HOUR, { adultUnder: 13 });
+  const leo = unique("Leo");
+  const child = await op<{ id: string }>(page.request, "person.create", { givenName: leo });
+  const born = new Date();
+  born.setUTCFullYear(born.getUTCFullYear() - 9);
+  born.setUTCDate(1);
+  await op(page.request, "person.birthDate.set", {
+    personId: child.id,
+    birthDate: born.toISOString().slice(0, 10),
+  });
+  await open(page, "/s/bookings/desk");
+  const zone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  await page
+    .getByLabel("Day", { exact: true })
+    .fill(new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(klass.startsAt)));
+  const desk = page.getByRole("region", { name: "Front desk" });
+  const form = desk.getByRole("form", { name: "Book someone in" });
+  await choose(form.getByLabel("Class"), new RegExp(klass.name));
+  await form.getByLabel("Find someone on file").fill(leo);
+  await form.getByRole("radio", { name: new RegExp(leo) }).click();
+  await form.getByRole("button", { name: "Book them in" }).click();
+  const asked = desk.getByRole("region", { name: `Who is staying with ${leo}?` });
+  await asked.getByRole("radio", { name: "Someone else" }).click();
+  await asked.getByLabel("Their name").fill("Priya");
+  await asked.getByRole("button", { name: "Book them in" }).click();
+  await expect(form.getByRole("status")).toHaveText("Booked in.");
+  await open(page, `/x/bookings.class/${klass.id}`);
+  await page.getByRole("tab", { name: "Bookings" }).click();
+  await expect(page.getByRole("region", { name: "Class list" })).toContainText(
+    `${leo}, with Priya`,
+  );
+});
+
 // Stage 47: the desk in the admin, opened from its navigation (no `/blocks`); and the class's list
 // as a tab on the class's own page.
 test("the owner sees today's classes still to run on Today", async ({ page }) => {

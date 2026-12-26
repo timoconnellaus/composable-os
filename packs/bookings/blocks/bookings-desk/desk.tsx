@@ -15,6 +15,7 @@ import {
   type AdultAnswer,
   type AdultRefused,
   adultAsk,
+  adultRule,
   agedLabel,
   classTime,
   todayIn,
@@ -179,7 +180,7 @@ export function Desk({
       setMatches(done.people ?? []);
       const aged =
         done.reason === "ages" || done.reason === "birth_date_needed" ? done.reason : null;
-      const rule = done.anyway ?? aged;
+      const rule = done.anyway ?? aged ?? adultRule(done);
       if (rule) {
         setAged({
           message: done.message,

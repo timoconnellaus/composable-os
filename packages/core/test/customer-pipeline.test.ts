@@ -88,6 +88,9 @@ describe("default closed (criterion 1)", () => {
       // customer types an address. Nothing of the business is read.
       "address.pick",
       "address.suggest",
+      // Stage 167 (ADR 2270): what a class type or a room asks of an adult with a child, as the
+      // business published it; who may be named only for the caller or their child.
+      "ages.adults",
       // Stage 44 step 5 (ADR 0644 amended): the words of what a visitor is asked, no Person read.
       "agreement.guestVersions",
       // Stage 32b (ADR 0493): a customer's own pass or membership, its uses spent and left.
@@ -269,6 +272,9 @@ describe("default closed (criterion 1)", () => {
       // ADR 1690: the same two for a visitor, on a public form or the shop checkout.
       "address.pick",
       "address.suggest",
+      // Stage 167 (ADR 2270): what a class type or a room asks of an adult with a child, as the
+      // business published it. A visitor may name nobody and is told no names.
+      "ages.adults",
       // Stage 44 step 5 (ADR 0644 amended): the words of what a visitor is asked to agree to.
       "agreement.guestVersions",
       // Stage 153 (ADR 2130): when a place may be taken by someone holding nothing.
@@ -594,6 +600,9 @@ describe("the closed handler context (ADR 0413)", () => {
       // ADR 1690: the day's count of lookups, in the business's own core table.
       "address.pick",
       "address.suggest",
+      // Stage 167 (ADR 2270): the business's age settings and a child's linked adults, first names
+      // only, once the caller is the child, their parent or staff who see them.
+      "ages.adults",
       // Stage 44 step 5 (ADR 0644 amended): the versions a guest may be asked, from core tables.
       "agreement.guestVersions",
       // Stage 32b (ADR 0493): it reads a holder's counters once the seam shows the holder.

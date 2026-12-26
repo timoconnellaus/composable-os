@@ -32,6 +32,7 @@ import {
   type AdultAnswer,
   type AdultRefused,
   adultAsk,
+  adultRule,
   classTime,
   ordinal,
   streamHex,
@@ -609,7 +610,7 @@ function WeekWithSheet({
     try {
       const out = await answer;
       const refusal = ageRefusal(out);
-      const one = refusal?.rule ?? out.anyway;
+      const one = refusal?.rule ?? out.anyway ?? adultRule(out);
       // One rule that refused, or the gym's own rules the host says this passes (stage 153).
       const shown = out.result === "confirm" ? (out.rules ?? []) : [];
       const rules = one ? [one] : shown.map((rule) => rule.code);

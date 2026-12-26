@@ -86,6 +86,16 @@ export function adultAsk(answer: {
 }
 
 /**
+ * The rule about an adult staff may book past ("Book anyway", ADR 2270), as the refusal names it: the
+ * code goes in `anyway.rules`. Null when refused for another, or for a child named as the adult, which
+ * nobody passes.
+ */
+export function adultRule(answer: { reason?: string }) {
+  const rule = ASKS.find((one) => one === answer.reason);
+  return rule && rule !== "adult_is_child" ? rule : null;
+}
+
+/**
  * The same question asked before a booking is tried (several dates at once), or to change who comes
  * with one made already: what is still to be answered, or null.
  */

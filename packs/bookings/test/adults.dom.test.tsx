@@ -313,9 +313,7 @@ describe("staff", () => {
 
   it("say who is coming at the desk, or book anyway", async () => {
     const [person] = foundPeople.people;
-    const { sent, answer } = host([
-      needed({ message: "Ann is 9. An adult must be with Ann.", anyway: "adult_needed" }),
-    ]);
+    const { sent, answer } = host([needed({ message: "Ann is 9. An adult must be with Ann." })]);
     await show(
       <FrontDesk
         bookings={hooks({

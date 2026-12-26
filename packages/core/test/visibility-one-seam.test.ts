@@ -178,7 +178,8 @@ const WHY = {
   /**
    * Ages (stage 144, ADRs 2040 and 2041): the first name of the Person a refusal is about (the
    * caller, someone they act for, or one staff are booking), and the birthday of the Person whose
-   * date of birth is being set, after the operation settled who may.
+   * date of birth is being set, after the operation settled who may. With a child (stage 167, ADR
+   * 2270): the first names of the adults linked to them, once the child is settled.
    */
   ages: "ages: the name a refusal says, and the birthday a date of birth sets, of one settled Person",
   /**
@@ -206,6 +207,7 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "accounting/documents.ts": [5, WHY.accounting],
   "accounting/readback.ts": [1, WHY.accounting],
   // Stage 32b (ADR 0493): a spend checks its Person is not in the Trash, in the write's own path.
+  "ages/adults.ts": [2, WHY.ages],
   "ages/enforce.ts": [1, WHY.ages],
   "agreements/due.ts": [2, WHY.agreements],
   // Stage 44 step 4 (ADR 0645): the signed PDF names whom it is for, and a paper copy goes to
