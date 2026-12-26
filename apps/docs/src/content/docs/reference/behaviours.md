@@ -22,7 +22,7 @@ Declared as `capacity: CapacitySpec` on an object. Declared by: [`bookings.class
 
 Something that can be bought, and what a paid line grants (see SellableSpec, ADR 0435).
 
-Declared as `sellable: SellableSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/), [`courses.course`](/packs/courses/data-model/), [`courses.bundle`](/packs/courses/data-model/), [`courses.plan`](/packs/courses/data-model/), [`memberships.plan`](/packs/memberships/data-model/), [`memberships.passtype`](/packs/memberships/data-model/), [`shop.variant`](/packs/shop/data-model/), [`shop.delivery`](/packs/shop/data-model/), [`ticketing.tickettype`](/packs/ticketing/data-model/).
+Declared as `sellable: SellableSpec` on an object. Declared by: [`bookings.roombooking`](/packs/bookings/data-model/), [`bookings.booking`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/), [`courses.course`](/packs/courses/data-model/), [`courses.bundle`](/packs/courses/data-model/), [`courses.plan`](/packs/courses/data-model/), [`memberships.plan`](/packs/memberships/data-model/), [`memberships.passtype`](/packs/memberships/data-model/), [`shop.variant`](/packs/shop/data-model/), [`shop.delivery`](/packs/shop/data-model/), [`ticketing.tickettype`](/packs/ticketing/data-model/).
 
 ## stock
 

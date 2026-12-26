@@ -1,0 +1,9 @@
+{
+  "name": "native-pay-online",
+  "pack": "courses",
+  "skin": "native",
+  "operations": ["order.startInApp", "subscription.startInApp"],
+  "files": ["pay-online-screen.tsx"],
+  "dependsOn": [],
+  "noPurchase": true
+}

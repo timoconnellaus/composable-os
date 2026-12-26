@@ -37,6 +37,7 @@ const offersFixture = (id: string): Partial<ExtensionManifest["objects"]> => ({
     public: { read: ["title", "price"] },
     sellable: {
       price: "price",
+      usedIn: "in_person",
       grants: {
         object: "pass",
         set: { person: "order.person", title: "line.title", order: "order", uses: "item.uses" },
@@ -170,6 +171,7 @@ export function planPricesFixture(
         public: { read: ["title", "uses"], when: { field: "status", in: ["on_sale"] } },
         sellable: {
           price: "price",
+          usedIn: "in_person",
           recurring: {
             interval: "month",
             ...(prices

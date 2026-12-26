@@ -113,19 +113,19 @@ function kept(
 
 /**
  * What a place held while it is paid for adds to its price (`orders/moves.ts`), and the values kept
- * on it: the gear is paid with the booking, on its one order. `mustAnswer` is false for staff.
+ * on it: the gear is paid with the booking, on its one order. `mustBeSaid` refuses a must-have with
+ * no answer: called last, since what they need first and must agree to is said before it.
  */
 export async function gearForHeld(
   ctx: HandlerContext,
   object: ObjectDefinition,
   values: Values,
-  mustAnswer: boolean,
-): Promise<{ values: Values; due: number; names: string[] }> {
+): Promise<{ values: Values; due: number; names: string[]; mustBeSaid: () => void }> {
   const spec = object.bringOf;
-  if (!spec) return { values: NOTHING, due: 0, names: [] };
+  if (!spec) return { values: NOTHING, due: 0, names: [], mustBeSaid: () => {} };
   const asked = await gearAsked(ctx, object, values);
   const said = saidIn(values[spec.choices]);
-  judge(asked, said, mustAnswer);
+  judge(asked, said, false);
   const choices = asked.map((a) => choiceOf(a, said.get(a.id) ?? null));
   const due = dueOf(choices);
   return {
@@ -133,6 +133,7 @@ export async function gearForHeld(
     due,
     // What the order's line says was paid for with it.
     names: choices.filter((c) => c.price > 0).map((c) => inSentence(c.name)),
+    mustBeSaid: () => judge(asked, said, true),
   };
 }
 

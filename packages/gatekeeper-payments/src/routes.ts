@@ -3,6 +3,7 @@
 // is):
 //
 //   POST {base}/in/stripe       Stripe webhook
+//   GET  {base}/back            where a payment made from a phone app ends (stage 171)
 //   POST {base}/in/fake         fake provider webhook (fake only)
 //   GET  {base}/fake/pay/:ref   the fake hosted page (fake only)
 //   POST {base}/fake/pay/:ref   pay or cancel on the fake page (fake only)
@@ -135,6 +136,19 @@ export async function handleRequest(
     const merchant = await deps.merchant("stripe");
     return merchant ? handleInbound(request, merchant, "stripe") : notFound();
   }
+  if (path === BACK_TO_APP_PATH) {
+    if (request.method !== "GET") return methodNotAllowed("GET");
+    return {
+      status: 200,
+      body: BACK_TO_APP_PAGE,
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "x-frame-options": "DENY",
+        "content-security-policy":
+          "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+      },
+    };
+  }
   if (!fakeEnabled(settings)) return notFound();
   if (path === "/in/fake") {
     const merchant = await deps.merchant("fake");
@@ -176,6 +190,33 @@ export async function handleRequest(
   }
   return notFound();
 }
+
+/** Where a payment page opened from a phone app sends the buyer when it is done with (stage 171). */
+const BACK_TO_APP_PATH = "/back";
+
+/** The address of that page. It knows nothing of the payment: only the host says what became of it. */
+export function backToAppUrl(settings: PaymentsSettings): string {
+  return `${baseUrl(settings)}${BACK_TO_APP_PATH}`;
+}
+
+const BACK_TO_APP_PAGE = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Go back to the app</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 4rem 1.5rem; text-align: center; line-height: 1.5; }
+  h1 { font-size: 1.4rem; margin: 0 0 0.5rem; }
+  p { max-width: 24rem; margin: 0 auto; }
+</style>
+</head>
+<body>
+<h1>Go back to the app</h1>
+<p>Close this page. The app shows whether your payment went through.</p>
+</body>
+</html>`;
 
 const FAKE_PORTAL_PAGE = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Fake customer portal</title></head>
