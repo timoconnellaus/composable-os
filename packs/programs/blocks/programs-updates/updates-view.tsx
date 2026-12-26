@@ -39,24 +39,25 @@ export interface UpdateRow {
   action?: { label: string; name: string; busy: boolean; onPress: () => void };
 }
 
+const RowWords = ({ row }: { row: UpdateRow }) => (
+  <ItemContent className="min-w-0">
+    <ItemTitle className="break-words">{row.title}</ItemTitle>
+    <ItemDescription>{row.line}</ItemDescription>
+  </ItemContent>
+);
+
 export function UpdateRows({ rows }: { rows: UpdateRow[] }) {
   return (
     <div className="grid w-full gap-2">
-      {rows.map((row) => {
-        const words = (
-          <ItemContent className="min-w-0">
-            <ItemTitle className="break-words">{row.title}</ItemTitle>
-            <ItemDescription>{row.line}</ItemDescription>
-          </ItemContent>
-        );
-        return row.onPress ? (
+      {rows.map((row) =>
+        row.onPress ? (
           <ItemButton key={row.id} onClick={row.onPress}>
-            {words}
+            <RowWords row={row} />
             <ChevronRightIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
           </ItemButton>
         ) : (
           <Item key={row.id} variant="outline">
-            {words}
+            <RowWords row={row} />
             {row.action ? (
               <ItemActions>
                 <Button
@@ -71,8 +72,8 @@ export function UpdateRows({ rows }: { rows: UpdateRow[] }) {
               </ItemActions>
             ) : null}
           </Item>
-        );
-      })}
+        ),
+      )}
     </div>
   );
 }
@@ -221,7 +222,7 @@ export function UpdateReadView(props: UpdateReadViewProps) {
                 <TableHead>{t("gym.updates.thisTime")}</TableHead>
                 {props.beforeDay ? (
                   <TableHead className="whitespace-normal">
-                    {`${t("gym.updates.lastTime")}, ${props.beforeDay}`}
+                    {t("gym.updates.lastTime", { day: props.beforeDay })}
                   </TableHead>
                 ) : null}
               </TableRow>

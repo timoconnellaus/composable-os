@@ -70,8 +70,8 @@ export function AnswerUpdate({
   const [wrong, setWrong] = useState(false);
   const going = useRef(false);
   const sendingPhoto = useRef(false);
-  const total = due.questions.length;
-  const at = Math.min(draft.at, total - 1);
+  const lastAt = due.questions.length - 1;
+  const at = Math.min(draft.at, lastAt);
   const question = due.questions[at];
   if (!question) return null;
   const typed = draft.typed[question.id] ?? {};
@@ -119,14 +119,14 @@ export function AnswerUpdate({
   };
   const next = () => {
     if (bad) setWrong(true);
-    else if (at === total - 1) void go();
+    else if (at === lastAt) void go();
     else onDraft((d) => ({ ...d, at: at + 1 }));
   };
   return (
     <UpdateQuestionView
       question={question}
       n={at + 1}
-      total={total}
+      total={due.questions.length}
       coach={coachWord(due.coach)}
       typed={typed}
       error={wrong && bad ? t("gym.updates.notANumber") : undefined}
@@ -139,7 +139,7 @@ export function AnswerUpdate({
       onPick={(value) => {
         type(value);
         // The last one is sent by its own button, never by a press on an answer.
-        if (at < total - 1) onDraft((d) => ({ ...d, at: at + 1 }));
+        if (at < lastAt) onDraft((d) => ({ ...d, at: at + 1 }));
       }}
       onNext={next}
       photo={

@@ -1307,7 +1307,7 @@ export const WORDS: Record<string, string> = {
   "gym.updates.undo": "Undo",
   "gym.updates.question": "Question",
   "gym.updates.thisTime": "This time",
-  "gym.updates.lastTime": "Last time",
+  "gym.updates.lastTime": "Last time, {day}",
   "gym.updates.photoOf": "The photo {name} sent",
   "gym.updates.photoFailed": "The photo didn’t load.",
   "gym.updates.photoReload": "Load it again",

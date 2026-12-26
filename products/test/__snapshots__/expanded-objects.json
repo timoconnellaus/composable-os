@@ -22530,6 +22530,644 @@
       }
     ]
   },
+  "programs.update": {
+    "description": "The questions a coach asks a client every day, week, 2 weeks or month, and the day and hour the answers are due.",
+    "fields": {
+      "label": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "to": "person",
+        "type": "relation"
+      },
+      "every": {
+        "label": "How often",
+        "options": [
+          {
+            "label": "Every day",
+            "value": "day"
+          },
+          {
+            "label": "Every week",
+            "value": "week"
+          },
+          {
+            "label": "Every 2 weeks",
+            "value": "fortnight"
+          },
+          {
+            "label": "Every month",
+            "value": "month"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "day": {
+        "label": "Due on",
+        "options": [
+          {
+            "label": "Monday",
+            "value": "mon"
+          },
+          {
+            "label": "Tuesday",
+            "value": "tue"
+          },
+          {
+            "label": "Wednesday",
+            "value": "wed"
+          },
+          {
+            "label": "Thursday",
+            "value": "thu"
+          },
+          {
+            "label": "Friday",
+            "value": "fri"
+          },
+          {
+            "label": "Saturday",
+            "value": "sat"
+          },
+          {
+            "label": "Sunday",
+            "value": "sun"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "hour": {
+        "description": "The hour of the business's day: 18 is 6:00 pm.",
+        "label": "Due by (hour)",
+        "max": 22,
+        "min": 9,
+        "required": true,
+        "step": 1,
+        "type": "number"
+      },
+      "from": {
+        "description": "Which weeks one asked for every 2 weeks falls on is counted from here.",
+        "internal": true,
+        "label": "Set on",
+        "type": "date"
+      },
+      "questions": {
+        "description": "What is asked, in order: 1 to 5, a number, yes or no, words, a photo.",
+        "label": "Questions",
+        "maxBytes": 16384,
+        "schema": {
+          "root": {
+            "fields": {
+              "all": {
+                "max": 10,
+                "min": 1,
+                "of": {
+                  "fields": {
+                    "id": {
+                      "max": 40,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "kind": {
+                      "options": [
+                        "rating",
+                        "number",
+                        "yesno",
+                        "words",
+                        "photo",
+                        "body"
+                      ],
+                      "type": "choice"
+                    },
+                    "words": {
+                      "max": 120,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "low": {
+                      "max": 30,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "high": {
+                      "max": 30,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "unit": {
+                      "max": 12,
+                      "optional": true,
+                      "type": "text"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array",
+                "unique": "id"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
+      "on": {
+        "label": "On",
+        "type": "boolean"
+      }
+    },
+    "icon": "message-circle-question",
+    "indexes": [
+      [
+        "person"
+      ],
+      [
+        "on"
+      ]
+    ],
+    "label": "Update asked for",
+    "navigation": "none",
+    "plural": "Updates asked for",
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "label"
+  },
+  "programs.updatedue": {
+    "customer": {
+      "field": "person",
+      "read": [
+        "title",
+        "update",
+        "coach",
+        "coachName",
+        "every",
+        "day",
+        "opensAt",
+        "dueAt",
+        "timezone",
+        "questions",
+        "state",
+        "sentAt",
+        "repliedAt",
+        "note",
+        "noteAt",
+        "notice",
+        "noticeAt"
+      ],
+      "write": []
+    },
+    "description": "An update a client was asked for on a day: sent, missed or excused. Never what they answered.",
+    "fields": {
+      "title": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "update": {
+        "label": "Asked for by",
+        "readOnly": true,
+        "to": "programs.update",
+        "type": "relation"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "personName": {
+        "label": "Person's name",
+        "readOnly": true,
+        "snapshotOf": "person",
+        "type": "text"
+      },
+      "coach": {
+        "label": "Coach",
+        "readOnly": true,
+        "type": "user"
+      },
+      "coachName": {
+        "label": "Coach's name",
+        "readOnly": true,
+        "snapshotOf": "coach",
+        "type": "text"
+      },
+      "every": {
+        "label": "How often",
+        "options": [
+          {
+            "label": "Every day",
+            "value": "day"
+          },
+          {
+            "label": "Every week",
+            "value": "week"
+          },
+          {
+            "label": "Every 2 weeks",
+            "value": "fortnight"
+          },
+          {
+            "label": "Every month",
+            "value": "month"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "day": {
+        "label": "Day",
+        "required": true,
+        "type": "date"
+      },
+      "opensAt": {
+        "label": "Asked at",
+        "readOnly": true,
+        "type": "datetime",
+        "zoneField": "timezone"
+      },
+      "dueAt": {
+        "label": "Due",
+        "readOnly": true,
+        "type": "datetime",
+        "zoneField": "timezone"
+      },
+      "timezone": {
+        "label": "Time zone",
+        "readOnly": true,
+        "type": "timezone"
+      },
+      "questions": {
+        "description": "What is asked, in order: 1 to 5, a number, yes or no, words, a photo.",
+        "label": "Questions",
+        "maxBytes": 16384,
+        "readOnly": true,
+        "schema": {
+          "root": {
+            "fields": {
+              "all": {
+                "max": 10,
+                "min": 1,
+                "of": {
+                  "fields": {
+                    "id": {
+                      "max": 40,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "kind": {
+                      "options": [
+                        "rating",
+                        "number",
+                        "yesno",
+                        "words",
+                        "photo",
+                        "body"
+                      ],
+                      "type": "choice"
+                    },
+                    "words": {
+                      "max": 120,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "low": {
+                      "max": 30,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "high": {
+                      "max": 30,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "unit": {
+                      "max": 12,
+                      "optional": true,
+                      "type": "text"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array",
+                "unique": "id"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Not sent yet",
+            "value": "waiting"
+          },
+          {
+            "label": "Sent",
+            "value": "sent"
+          },
+          {
+            "label": "Missed",
+            "value": "missed"
+          },
+          {
+            "label": "Excused",
+            "value": "excused"
+          }
+        ],
+        "type": "select"
+      },
+      "sentAt": {
+        "label": "Sent at",
+        "type": "datetime",
+        "zoneField": "timezone"
+      },
+      "repliedAt": {
+        "label": "Replied at",
+        "readOnly": true,
+        "type": "datetime",
+        "zoneField": "timezone"
+      },
+      "note": {
+        "description": "What the coach wrote after several were missed.",
+        "label": "Coach's message",
+        "type": "text"
+      },
+      "noteAt": {
+        "label": "Message sent at",
+        "type": "datetime",
+        "zoneField": "timezone"
+      },
+      "notice": {
+        "description": "The business's own words, sent after several were missed.",
+        "label": "Notice",
+        "type": "text"
+      },
+      "noticeAt": {
+        "label": "Notice sent at",
+        "type": "datetime",
+        "zoneField": "timezone"
+      }
+    },
+    "icon": "calendar-clock",
+    "indexes": [
+      [
+        "person",
+        "dueAt"
+      ],
+      [
+        "coach",
+        "dueAt"
+      ],
+      [
+        "update",
+        "dueAt"
+      ],
+      [
+        "opensAt"
+      ],
+      [
+        "dueAt"
+      ]
+    ],
+    "label": "Update due",
+    "navigation": "none",
+    "plural": "Updates due",
+    "states": {
+      "field": "state",
+      "initial": "waiting",
+      "moves": [
+        {
+          "by": [
+            "customer"
+          ],
+          "final": true,
+          "from": [
+            "waiting",
+            "missed",
+            "excused"
+          ],
+          "to": "sent"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": [
+            "waiting",
+            "excused"
+          ],
+          "to": "missed"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": [
+            "waiting",
+            "missed"
+          ],
+          "to": "excused"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "excused",
+          "to": "waiting"
+        }
+      ]
+    },
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "update",
+          "person",
+          "day"
+        ]
+      }
+    ]
+  },
+  "programs.updateanswer": {
+    "customer": {
+      "carers": {
+        "named": [
+          "coach",
+          "shownTo"
+        ],
+        "write": [
+          "reply",
+          "repliedAt"
+        ]
+      },
+      "field": "person",
+      "private": true,
+      "read": [
+        "label",
+        "due",
+        "day",
+        "coach",
+        "shownTo",
+        "answers",
+        "photo",
+        "reply",
+        "repliedAt"
+      ],
+      "write": []
+    },
+    "description": "What a client answered their coach, with the reply. Read by the two of them alone.",
+    "fields": {
+      "label": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "due": {
+        "label": "Update due",
+        "required": true,
+        "to": "programs.updatedue",
+        "type": "relation"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "day": {
+        "label": "Day",
+        "type": "date"
+      },
+      "coach": {
+        "label": "Sent to",
+        "type": "user"
+      },
+      "shownTo": {
+        "description": "A later coach the client chose to show it to.",
+        "label": "Also shown to",
+        "type": "user"
+      },
+      "answers": {
+        "description": "Each question as it was asked, with its answer.",
+        "label": "Answers",
+        "maxBytes": 65536,
+        "schema": {
+          "root": {
+            "fields": {
+              "all": {
+                "max": 10,
+                "of": {
+                  "description": "A question as it was asked, and what was answered.",
+                  "fields": {
+                    "id": {
+                      "max": 40,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "kind": {
+                      "options": [
+                        "rating",
+                        "number",
+                        "yesno",
+                        "words",
+                        "photo",
+                        "body"
+                      ],
+                      "type": "choice"
+                    },
+                    "words": {
+                      "max": 120,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "low": {
+                      "max": 30,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "high": {
+                      "max": 30,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "unit": {
+                      "max": 12,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "number": {
+                      "max": 100000,
+                      "min": -100000,
+                      "optional": true,
+                      "type": "number"
+                    },
+                    "yes": {
+                      "optional": true,
+                      "type": "boolean"
+                    },
+                    "text": {
+                      "max": 2000,
+                      "multiline": true,
+                      "optional": true,
+                      "type": "text"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array",
+                "unique": "id"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
+      "photo": {
+        "label": "Photo",
+        "members": "private",
+        "type": "file"
+      },
+      "reply": {
+        "label": "Reply",
+        "type": "text"
+      },
+      "repliedAt": {
+        "label": "Replied at",
+        "type": "datetime"
+      }
+    },
+    "icon": "message-circle",
+    "indexes": [
+      [
+        "person"
+      ],
+      [
+        "due"
+      ]
+    ],
+    "label": "Update",
+    "navigation": "none",
+    "plural": "Updates",
+    "titleField": "label",
+    "unique": [
+      {
+        "fields": [
+          "due"
+        ]
+      }
+    ]
+  },
   "reviews.ask": {
     "description": "An invitation to one Person to review the business, with the moment it was made for. Made by the ask tool or an automation, never by hand.",
     "fields": {
