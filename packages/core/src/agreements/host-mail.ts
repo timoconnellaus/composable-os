@@ -28,6 +28,8 @@ export interface HostMailWaiting {
   family: boolean;
   /** An email about money owed is due, or an amount waits to be given to the provider (ADR 2201). */
   owing: boolean;
+  /** A notice is due, someone is still to be told, or a change it told of starts (ADR 2480). */
+  notices: boolean;
 }
 
 /**
@@ -55,13 +57,25 @@ export async function hostMailWaiting(
         WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
       OR EXISTS (SELECT 1 FROM core_pending_charge
         WHERE state = 'waiting' AND subscription_id IS NOT NULL AND provider_ref IS NULL))
-      AS owing`.execute(db);
+      AS owing,
+    (EXISTS (SELECT 1 FROM core_notice
+        WHERE state = 'scheduled' AND send_at <= CAST(${at} AS timestamptz))
+      OR EXISTS (SELECT 1 FROM core_notice_mail
+        WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
+      OR EXISTS (SELECT 1 FROM core_notice_person
+        WHERE next_at IS NOT NULL AND next_at <= CAST(${at} AS timestamptz))
+      OR EXISTS (SELECT 1 FROM core_price_rise
+        WHERE applied_at IS NULL AND starts_at <= CAST(${at} AS timestamptz))
+      OR EXISTS (SELECT 1 FROM core_rule_change WHERE applied_at IS NULL
+        AND stopped_at IS NULL AND starts_at <= CAST(${at} AS timestamptz)))
+      AS notices`.execute(db);
   return {
     asks: Boolean(rows[0]?.asks),
     holds: Boolean(rows[0]?.holds),
     family: Boolean(rows[0]?.family),
     owing: Boolean(rows[0]?.owing),
     prices: Boolean(rows[0]?.prices),
+    notices: Boolean(rows[0]?.notices),
   };
 }
 

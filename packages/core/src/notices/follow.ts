@@ -1,0 +1,229 @@
+// What came of a notice (stage 188, ADRs 2480 and 2481), each minute: who was told, the new price
+// written on a membership once its payer has been, people whose wait is over, and a plan's own
+// price on the day it changes.
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
+import type { Kysely } from "kysely";
+import { getObject } from "../fields/index.ts";
+import { writeValueAt } from "../locations/values.ts";
+import type { HandlerContext } from "../operation.ts";
+import { updateRecordAsHost } from "../operations/record.ts";
+import { currencyDecimals } from "../orders/settings.ts";
+import { loadTimezone } from "../settings.ts";
+import { moveUnderWay, writeMove } from "../subscriptions/plan-move.ts";
+import { priceAt, pricesOf } from "../subscriptions/prices.ts";
+import { judgeRiders, type RiseFacts, type RiseRow } from "./rise.ts";
+import { NOTICE_MINUTE } from "./send.ts";
+import { loadNoticeSettings } from "./settings.ts";
+import { channelsOf, loadRise, type NoticePersonRow, queueSends, rowOf } from "./start.ts";
+
+const MINUTE = 60_000;
+const DAY = 86_400_000;
+const plus = (iso: string, ms: number) => new Date(Date.parse(iso) + ms).toISOString();
+
+const readSub = (ctx: HandlerContext, id: string) =>
+  ctx.db.selectFrom("core_subscription").selectAll().where("id", "=", id).executeTakeFirst();
+
+/**
+ * Writes the price a payer was told of, for the payment they were told. False when the membership
+ * is not as it was when they were told: it is left alone, and staff see it.
+ */
+async function writeRise(ctx: HandlerContext, rise: RiseRow, row: NoticePersonRow) {
+  const sub = row.subscription_id ? await readSub(ctx, row.subscription_id) : undefined;
+  const facts = jsonColumn(row.facts) as RiseFacts;
+  if (
+    !sub ||
+    sub.ended_at ||
+    Number(sub.amount) !== facts.from ||
+    sub.moves_at !== null ||
+    sub.price_id !== rise.price_id
+  ) {
+    return false;
+  }
+  const open = await moveUnderWay(ctx, sub.id, { message: "", rule: "notice_change_open" }).catch(
+    () => "other" as const,
+  );
+  if (open === "other") return false;
+  writeMove(
+    ctx,
+    {
+      subscriptionId: sub.id,
+      was: facts.from,
+      amount: facts.to,
+      from: facts.on,
+      priceId: rise.price_id,
+      every: facts.every,
+    },
+    open,
+    "new_price",
+  );
+  return true;
+}
+
+/** Whether somebody's sends are all settled, and whether any reached them. */
+function outcome(row: NoticePersonRow, mails: readonly string[]) {
+  const states = [row.app_state, row.text_state, ...mails].filter((s) => s !== null);
+  return {
+    reached: states.includes("sent"),
+    open: states.some((s) => s === "queued" || s === "sending" || s === "waiting"),
+  };
+}
+
+/** Those on their way: told once one channel took it, not told once every one has failed. */
+async function followQueued(ctx: HandlerContext, rows: readonly NoticePersonRow[]) {
+  if (!rows.length) return 0;
+  const mails = await ctx.db
+    .selectFrom("core_notice_mail")
+    .select(["recipient_id", "state"])
+    .where(
+      "recipient_id",
+      "in",
+      rows.map((r) => r.id),
+    )
+    .execute();
+  const rises = new Map<string, RiseRow | null>();
+  let told = 0;
+  for (const row of rows) {
+    const { reached, open } = outcome(
+      row,
+      mails.flatMap((m) => (m.recipient_id === row.id ? [m.state] : [])),
+    );
+    const set = (
+      values: Partial<Pick<NoticePersonRow, "state" | "told_at" | "reason" | "next_at">>,
+    ) =>
+      ctx.write(
+        ctx.db
+          .updateTable("core_notice_person")
+          .set(values)
+          .where("id", "=", row.id)
+          .where("state", "=", row.state),
+      );
+    // Others of their channels still to go keep it looked at.
+    const next_at = open ? plus(ctx.now, MINUTE) : null;
+    if (row.state !== "queued") {
+      set({ next_at });
+      continue;
+    }
+    if (!reached) {
+      set(open ? { next_at } : { state: "not_told", reason: "no_way", next_at: null });
+      continue;
+    }
+    if (!rises.has(row.notice_id)) rises.set(row.notice_id, await loadRise(ctx.db, row.notice_id));
+    const rise = rises.get(row.notice_id);
+    const kept = rise && row.facts !== null ? await writeRise(ctx, rise, row) : true;
+    set({ state: "told", told_at: ctx.now, reason: kept ? null : "changed_since", next_at });
+    told += 1;
+  }
+  return told;
+}
+
+/** Those told later, looked at again: told now with the whole notice, or still waiting. */
+async function followWaiting(ctx: HandlerContext, rows: readonly NoticePersonRow[]) {
+  if (!rows.length) return;
+  const [{ timezone }, { riseOn }] = await Promise.all([
+    loadTimezone(ctx.db),
+    loadNoticeSettings(ctx.db),
+  ]);
+  for (const row of rows) {
+    const save = (values: object) =>
+      ctx.write(
+        ctx.db
+          .updateTable("core_notice_person")
+          // biome-ignore lint/suspicious/noExplicitAny: a row's own columns, from `rowOf`.
+          .set(values as any)
+          .where("id", "=", row.id)
+          .where("state", "=", "waiting"),
+      );
+    const rise = await loadRise(ctx.db, row.notice_id);
+    const sub = row.subscription_id ? await readSub(ctx, row.subscription_id) : undefined;
+    if (!rise || !sub || sub.ended_at) {
+      save({ state: "left_out", reason: "leaving", next_at: null });
+      continue;
+    }
+    // Switched off since: nobody else is told until it is on again.
+    if (!riseOn) {
+      save({ next_at: plus(ctx.now, DAY) });
+      continue;
+    }
+    // Joined lately was judged when it was sent.
+    const answer = (
+      await judgeRiders(ctx.db, { ...rise, joined_months: 0 }, [sub], ctx.now, timezone)
+    ).get(sub.id);
+    if (!answer) continue;
+    const notice = await ctx.db
+      .selectFrom("core_notice")
+      .selectAll()
+      .where("id", "=", row.notice_id)
+      .executeTakeFirstOrThrow();
+    const channels = channelsOf(notice);
+    save(rowOf(answer, channels, ctx.now));
+    if (answer.tell === "now") {
+      await queueSends(ctx, channels, { id: row.id, personId: row.person_id, sends: 1 });
+    }
+  }
+}
+
+/** A plan's own price becomes the new one on its day, for whoever joins from then. */
+async function applyRises(ctx: HandlerContext): Promise<void> {
+  const due = await ctx.db
+    .selectFrom("core_price_rise as r")
+    .innerJoin("core_notice as n", "n.id", "r.notice_id")
+    .selectAll("r")
+    .select("n.state as notice_state")
+    .where("r.applied_at", "is", null)
+    .where("r.starts_at", "<=", ctx.now)
+    .limit(20)
+    .execute();
+  for (const rise of due) {
+    const plan = getObject(rise.plan_object);
+    const prices = plan ? pricesOf(plan) : null;
+    if (plan && prices && rise.notice_state === "sent") {
+      const now = await priceAt(ctx.db, plan, rise.plan_id, rise.price_id, {
+        currency: rise.currency,
+        location: rise.location_id,
+      });
+      // Somebody changed it by hand since: what they set stays.
+      if (now?.amount === Number(rise.from_amount)) {
+        const amount = Number(rise.to_amount) / 10 ** currencyDecimals(rise.currency);
+        const { object, declared } = prices;
+        if (rise.location_id) {
+          writeValueAt(
+            ctx,
+            { owner: object.name, record: rise.price_id },
+            declared.amount,
+            rise.location_id,
+            amount,
+          );
+        } else {
+          await updateRecordAsHost(ctx, object.name, rise.price_id, { [declared.amount]: amount });
+        }
+      }
+    }
+    ctx.write(
+      ctx.db
+        .updateTable("core_price_rise")
+        .set({ applied_at: ctx.now })
+        .where("notice_id", "=", rise.notice_id),
+    );
+  }
+}
+
+/** The host step after the sends (`notice.follow`). */
+export async function followNotices(ctx: HandlerContext): Promise<{ told: number }> {
+  const rows = await (ctx.db as Kysely<CoreDatabase>)
+    .selectFrom("core_notice_person")
+    .selectAll()
+    .where("next_at", "<=", ctx.now)
+    .orderBy("next_at")
+    .limit(NOTICE_MINUTE)
+    .execute();
+  await followWaiting(
+    ctx,
+    rows.filter((r) => r.state === "waiting"),
+  );
+  const told = await followQueued(
+    ctx,
+    rows.filter((r) => r.state !== "waiting"),
+  );
+  await applyRises(ctx);
+  return { told };
+}

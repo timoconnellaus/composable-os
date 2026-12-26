@@ -90,6 +90,7 @@ import { meAttentionOperations } from "./me-attention.ts";
 import { meCalendarOperations } from "./me-calendar.ts";
 import { meCalendarFeedOperations } from "./me-calendar-feed.ts";
 import { meDocumentsOperations } from "./me-documents.ts";
+import { meNoticesOperations } from "./me-notices.ts";
 import { mePhoneOperations } from "./me-phone.ts";
 import { mePortalOperations } from "./me-portal.ts";
 import { mediaOperations } from "./media.ts";
@@ -100,6 +101,7 @@ import { myWriteOperations } from "./my-write.ts";
 import { needsOperations } from "./needs.ts";
 import { noteOperations } from "./note.ts";
 import { noteKindOperations } from "./note-kind.ts";
+import { noticeOperations } from "./notice.ts";
 import { notificationOperations } from "./notification.ts";
 import { notificationDeliveryOperations } from "./notification-delivery.ts";
 import { openingHoursOperations } from "./opening-hours.ts";
@@ -289,6 +291,8 @@ export const coreOperations = [
   ...personLinkOperations,
   ...familyOperations,
   ...owingOperations,
+  ...noticeOperations,
+  ...meNoticesOperations,
   ...personHoldOperations,
   ...proofOperations,
   ...doorOperations,

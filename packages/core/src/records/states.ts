@@ -157,7 +157,7 @@ export function statesLifecycle(object: ObjectDefinition, states: StatesDefiniti
       const to = position(toId);
       const base = { fromId, from, to, group: () => null };
       // One reader for every rule below, so each record they read through is read once.
-      const reader = pathReader(write.ctx, o, after);
+      const reader = pathReader(write.ctx, o, after, undefined, before ? write.id : null);
       // Closed to everyone but the host (ADR 0507): no booking into a class that was cancelled
       // or is over, by staff either. Judged on create, and when a write changes what it reads.
       const closedPaths = states.create?.closed;
@@ -489,6 +489,8 @@ export async function resolveStateRequest(
   before: Record<string, unknown> | null,
   values: Record<string, unknown>,
   by: Mover,
+  /** The record's id, when it is stored: a rule changed since it was made is as it was then. */
+  id: string | null = null,
 ): Promise<Record<string, unknown>> {
   const states = object.states;
   const field = states?.field;
@@ -512,7 +514,7 @@ export async function resolveStateRequest(
     if (by === "customer" || (by === "staff" && (!isPerson(ctx) || move.bindsStaff))) {
       const refusal = await customerRefusal(
         ctx,
-        pathReader(ctx, object, { ...after, [field]: to }),
+        pathReader(ctx, object, { ...after, [field]: to }, undefined, id),
         by === "customer" ? asCustomer(move) : move,
         `Moving ${object.label.toLowerCase()} to ${title(to)}`,
       );

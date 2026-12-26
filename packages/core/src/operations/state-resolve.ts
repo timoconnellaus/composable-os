@@ -68,11 +68,12 @@ export const stateResolve = defineOperation({
         record.values,
         { [field]: input.request },
         callerMover(ctx),
+        input.id,
       );
       const state = String(resolved[field]);
       return {
         ...describe(object, field, state, record.values[field]),
-        until: await windowEnd(ctx, object, field, record.values, state),
+        until: await windowEnd(ctx, object, field, record.values, state, input.id),
       };
     }
     // A customer: only their own record; another's (or none) is a record that is not there.
@@ -98,11 +99,12 @@ export const stateResolve = defineOperation({
       record.values,
       { [field]: input.request },
       callerMover(host),
+      input.id,
     );
     const state = String(resolved[field]);
     return {
       ...describe(object, field, state, record.values[field]),
-      until: await windowEnd(host, object, field, record.values, state, true),
+      until: await windowEnd(host, object, field, record.values, state, input.id, true),
     };
   },
 });
@@ -117,6 +119,7 @@ async function windowEnd(
   field: string,
   values: Record<string, unknown>,
   to: string,
+  id: string,
   customer = false,
 ): Promise<string | null> {
   const states = object.states;
@@ -129,7 +132,7 @@ async function windowEnd(
   if (!window?.until) return null;
   const moment = await boundMoment(
     ctx,
-    pathReader(ctx, object, { ...values, [field]: to }),
+    pathReader(ctx, object, { ...values, [field]: to }, undefined, id),
     window.until,
   );
   return moment === null ? null : new Date(moment).toISOString();

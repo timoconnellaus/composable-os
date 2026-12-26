@@ -34,6 +34,7 @@ import {
   runChecklistDue,
   runDuplicateCron,
   runFollowUpsDue,
+  runNoticesDue,
   runOutsideListsDue,
   runOwingDue,
   runPayoutsDue,
@@ -603,6 +604,7 @@ export async function minuteTick(env: Env, at: Date) {
       offerMail: null,
       familyMail: null,
       owing: null,
+      notices: null,
       quotes: null,
       customerSignup: null,
       deferredRuns: null,
@@ -768,6 +770,19 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.owing },
     ),
   );
+  // Telling people about a change (stage 188, ADRs 2480 to 2482): the emails, alerts and texts, and
+  // a price or a rule on its day.
+  const notices = await minuteStep("notices", () =>
+    runNoticesDue(
+      {
+        crm: env.DB,
+        integrations: integrationRuntime(env),
+        floor: parseFloor(env.APPROVAL_FLOOR),
+        clock: () => at,
+      },
+      { waiting: hostMail?.notices },
+    ),
+  );
   // Quotes (stage 35 step 6, ADR 0736): sent quotes past their valid-until expire. A quiet minute
   // is one indexed read.
   const quotes = await minuteStep("quotes", () =>
@@ -847,6 +862,7 @@ export async function minuteTick(env: Env, at: Date) {
     offerMail,
     familyMail,
     owing,
+    notices,
     quotes,
     customerSignup,
 

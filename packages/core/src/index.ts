@@ -277,6 +277,7 @@ export * from "./log.ts";
 export * from "./mcp-oauth-store.ts";
 export * from "./models.ts";
 export * from "./needs/index.ts";
+export { runNoticesDue } from "./notices/send.ts";
 export * from "./notifications/channels.ts";
 export * from "./notifications/delivery.ts";
 export * from "./notifications/digest.ts";

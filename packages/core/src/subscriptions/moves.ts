@@ -237,7 +237,7 @@ async function tellStaff(ctx: HandlerContext, row: SubscriptionRow): Promise<voi
       type: "system.message",
       title: "A membership's price could not move as agreed",
       body:
-        `Subscription ${row.id} (${row.plan_title}) was agreed to move to another price on ` +
+        `Subscription ${row.id} (${row.plan_title}) was due to move to another price on ` +
         `${row.moves_at?.slice(0, 10)}, and the payment provider refused it. It is asked again ` +
         "every hour. Check the subscription with the provider if this does not clear by itself.",
       link: { kind: "record", object: "subscription", id: row.id },
@@ -285,7 +285,7 @@ export async function sweepMoves(ctx: HandlerContext): Promise<AfterCommit<{ ask
 
 /** Why it moves, for staff and the provider: never anything about the person. */
 const movesFor = (row: SubscriptionRow) =>
-  row.then_plan_id ? "Too old for the plan they had" : "The price agreed when they joined";
+  row.then_plan_id ? "Too old for the plan they had" : "The price they were due to move to";
 
 function moveChange(ctx: HandlerContext, row: Moving, id: string, step: MoveStep): ChangeRow {
   const starts = step.do === "move" ? (step.startsAt ?? row.current_period_end) : row.moves_at;

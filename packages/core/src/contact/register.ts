@@ -24,8 +24,12 @@ export type ContactChannel = (typeof CONTACT_CHANNELS)[number];
 /**
  * What a message is for, as far as consent goes (a fixed core vocabulary): about something the
  * person has or did; an automatic message that is neither that nor an offer; or promotional.
+ *
+ * `service` (ADR 2480) is what a business tells its own people about what they already have: new
+ * hours, a rule, their price. A person writes it and it sells nothing, so it needs no yes to news
+ * and offers, and no choice of theirs turns it off; a STOP still does, on the number or address.
  */
-export const CONTACT_PURPOSES = ["account", "follow_up", "news_and_offers"] as const;
+export const CONTACT_PURPOSES = ["account", "service", "follow_up", "news_and_offers"] as const;
 export type ContactPurpose = (typeof CONTACT_PURPOSES)[number];
 
 /** The purposes that are scopes of their own on the register. */

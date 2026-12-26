@@ -545,7 +545,7 @@ export async function withdrawPlanChange(
   }
   if (change.kind === "move") {
     throw new ConflictError(
-      "This is the price agreed when they joined, starting on its date: it cannot be withdrawn. " +
+      "This is a price they agreed to or were told of, starting on its date: it cannot be withdrawn here. " +
         "Change them to another price once it has started",
       { subscription: row.id, change: change.id, rule: "agreed_move" },
     );

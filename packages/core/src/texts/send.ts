@@ -182,8 +182,11 @@ export async function textStanding(
   db: Db,
   personId: string,
   now: string,
-  /** `news_and_offers` for a text written once for many people: it needs the person's yes. */
-  purpose: "follow_up" | "news_and_offers" = "follow_up",
+  /**
+   * `news_and_offers` for a text written once for many people: it needs the person's yes.
+   * `service` for a notice about what they have (ADR 2480): it does not.
+   */
+  purpose: "follow_up" | "news_and_offers" | "service" = "follow_up",
 ): Promise<TextStanding> {
   const settings = await loadRoutineMailSettings(db);
   const price = settings.textSegmentPriceMinor;
@@ -282,8 +285,9 @@ export async function deliverText(
     segments: number;
     /** The row is there already (a scheduled text): it is moved on, not written. */
     existing: boolean;
-    source?: "staff" | "follow_up" | "campaign";
-    /** The follow-up or campaign it came from, and the name the chat shows under it. */
+    /** `program`: a notice to the business's own people (ADR 2480). */
+    source?: "staff" | "follow_up" | "campaign" | "program";
+    /** The follow-up, campaign or notice it came from, and the name the chat shows under it. */
     sourceRef?: string | null;
     sourceLabel?: string | null;
   },
