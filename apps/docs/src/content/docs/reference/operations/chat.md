@@ -286,7 +286,7 @@ A page of a private chat you opened (chat.open), newest first, until your openin
 
 ## chat.report
 
-Sends the business one message of a private chat the caller is in, with up to ten before it if they choose, and a note. Admins read those words and no more of the chat. The other person is not told.
+Sends the business one message of a private chat the caller is in, with up to ten before it if they choose, and a note. Admins read those words and no more of the chat, but never one about themselves. The other person is not told. `readers` is how many admins can read it: 0 where the only one is in the chat, and then it waits for another.
 
 |  |  |
 | --- | --- |
@@ -310,6 +310,7 @@ Sends the business one message of a private chat the caller is in, with up to te
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `reportId` | string | yes |   |   |
+| `readers` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 
 ## chat.reports
 

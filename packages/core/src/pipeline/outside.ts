@@ -100,7 +100,7 @@ import type {
   DeviceInvocationContext,
   OutsideInvocationContext,
 } from "./context.ts";
-import { isPrivateChange, PRIVATE_DIFF } from "./private-changes.ts";
+import { auditedDiff, isPrivateChange, PRIVATE_DIFF } from "./private-changes.ts";
 
 /** The plain members of a host context, without its throwing getters. */
 function pick(host: HandlerContext) {
@@ -940,7 +940,8 @@ export async function invokeOutside<O extends AnyOperation>(
     const diff = change.diff ?? diffRecords(change.before, change.after);
     const timeline = timelineActivity(op.name, change, diff);
     if (timeline) host.postActivity(timeline);
-    changeRows.push({ o: change.object, r: change.id, a: change.action, d: JSON.stringify(diff) });
+    const d = JSON.stringify(auditedDiff(change.object, diff));
+    changeRows.push({ o: change.object, r: change.id, a: change.action, d });
     marked.push(markedChange(change, diff));
   }
   // A customer's own writes are theirs; the public's, an unauthenticated buyer's (ADR 0590). A

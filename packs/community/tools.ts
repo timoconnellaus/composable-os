@@ -28,6 +28,21 @@ export const text = (value: unknown) => (typeof value === "string" && value ? va
 export const atOf = (record: HostRecord) =>
   text(record.values.createdAt) ?? record.createdAt ?? null;
 export const codeOf = (error: unknown) => (error instanceof OpsCallError ? error.code : null);
+/** Refused because the same record is there already, and by no other conflict. */
+export const isThere = (error: unknown): boolean =>
+  error instanceof OpsCallError &&
+  error.code === "conflict" &&
+  (error.details as { rule?: unknown } | undefined)?.rule === "unique";
+/** The children a place in a group is held for; null for one's own. */
+export const childrenOf = (place: HostRecord | undefined): string[] | null => {
+  const given = place?.values.forChild;
+  return Array.isArray(given)
+    ? given.filter((one): one is string => typeof one === "string")
+    : null;
+};
+/** Names as a person says them: "Leo and Mia". */
+export const together = (names: readonly string[]): string | null =>
+  names.length ? new Intl.ListFormat("en-GB").format(names) : null;
 
 export const id = z.string().min(1).max(64);
 /** What can be reported, checked and asked about: a post, a comment, a message in a chat. */

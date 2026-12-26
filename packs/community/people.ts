@@ -4,7 +4,7 @@
 import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
 import { namesOf } from "./check.ts";
 import { GROUP, type HostRecord, MEMBER, type Page } from "./names.ts";
-import { codeOf, id, text } from "./tools.ts";
+import { childrenOf, codeOf, id, text, together } from "./tools.ts";
 
 const is = (field: string, value: unknown) => ({ field, op: "eq", value });
 const PAGE = 100;
@@ -23,7 +23,7 @@ export const joinsFor = async (ctx: ExtensionContext, people: string[]): Promise
 export const groupPeople = defineTool({
   description:
     "Who is in a group now, a page at a time: each person's name and, for a children's class, the " +
-    "child they are there for. Read-only.",
+    "children they are there for. Read-only.",
   input: z.object({ groupId: id, cursor: z.string().max(1000).optional() }),
   output: z.object({
     everyone: z.boolean().describe("Everyone is in it, so nobody is listed"),
@@ -33,7 +33,7 @@ export const groupPeople = defineTool({
         personId: z.string(),
         name: z.string(),
         forChild: z.string().nullable(),
-        childId: z.string().nullable(),
+        childIds: z.array(z.string()),
       }),
     ),
     nextCursor: z.string().nullable(),
@@ -55,7 +55,7 @@ export const groupPeople = defineTool({
     const names = await namesOf(
       ctx,
       "person",
-      page.items.flatMap((one) => [text(one.values.person), text(one.values.forChild)]),
+      page.items.flatMap((one) => [text(one.values.person), ...(childrenOf(one) ?? [])]),
     );
     return {
       everyone: false,
@@ -63,14 +63,14 @@ export const groupPeople = defineTool({
         const person = text(one.values.person);
         // Someone in the Trash is in no chat, and has no name to show.
         if (!person || !names.has(person)) return [];
-        const child = text(one.values.forChild);
+        const childIds = childrenOf(one) ?? [];
         return [
           {
             memberId: one.id,
             personId: person,
             name: names.get(person) ?? "Someone",
-            forChild: child ? (names.get(child) ?? null) : null,
-            childId: child,
+            forChild: together(childIds.flatMap((child) => names.get(child) ?? [])),
+            childIds,
           },
         ];
       }),
@@ -130,10 +130,16 @@ export const findPeople = defineTool({
         limit: PAGE,
       }),
     ]);
-    const inIt = new Set(there.items.map((one) => text(one.values.person)));
+    const placeOf = new Map(there.items.map((one) => [text(one.values.person), one]));
+    /** In it already: for themselves, or for this child. A second child is one more to be there for. */
+    const isIn = (person: string, child: string | null) => {
+      const place = placeOf.get(person);
+      const children = childrenOf(place);
+      return place !== undefined && (!children || !child || children.includes(child));
+    };
     return {
       people: offered
-        .filter((one) => !inIt.has(one.person))
+        .filter((one) => !isIn(one.person, one.child))
         .map((one) => ({
           personId: one.person,
           name: names.get(one.person) ?? parents.get(one.person) ?? "Someone",
@@ -146,31 +152,57 @@ export const findPeople = defineTool({
   },
 });
 
+/**
+ * One more child for a parent already in a group for another. A place of their own is left as it
+ * is. Whether it changed.
+ */
+export async function alsoFor(
+  ctx: ExtensionContext,
+  place: HostRecord,
+  children: readonly string[],
+): Promise<boolean> {
+  const before = childrenOf(place);
+  if (!before) return false;
+  const forChild = [...new Set([...before, ...children])];
+  if (forChild.length === before.length) return false;
+  await ctx.ops.call("record.update", { object: MEMBER, id: place.id, values: { forChild } });
+  return true;
+}
+
 export const addPerson = defineTool({
   description:
-    "Puts someone in a group, back in it if they had left. With `childId` they are there for that " +
-    "child, who must be theirs. A child is refused: only a parent or guardian is in a group for " +
-    "one.",
-  input: z.object({ groupId: id, personId: id, childId: id.optional() }),
+    "Puts someone in a group, back in it if they had left. With `childIds` they are there for those " +
+    "children, who must be theirs, beside any they are there for already. A child is refused: only " +
+    "a parent or guardian is in a group for one.",
+  input: z.object({
+    groupId: id,
+    personId: id,
+    childIds: z.array(id).min(1).max(20).optional(),
+  }),
   output: z.object({ added: z.boolean() }),
   risk: "write",
   async handler(input, ctx) {
-    const [joins] = await joinsFor(ctx, [input.childId ?? input.personId]);
-    if (!joins?.join.includes(input.personId) || joins.child !== Boolean(input.childId)) {
+    const asked = [...new Set(input.childIds ?? [input.personId])];
+    const joins = await joinsFor(ctx, asked);
+    const theirs = joins.filter(
+      (one) => one.join.includes(input.personId) && one.child === Boolean(input.childIds),
+    );
+    if (theirs.length !== asked.length) {
       throw new OpsCallError(
         "invalid_input",
         "They can't be in this group. For a child, add their parent or guardian.",
         { rule: "child" },
       );
     }
-    const values = { state: "in", ...(input.childId ? { forChild: input.childId } : {}) };
+    // Written whole: back for themselves, they are not still there for a child they came with.
+    const values = { state: "in", forChild: input.childIds ? asked : null };
     const { items } = await ctx.ops.call<Page>("record.list", {
       object: MEMBER,
       filter: { and: [is("group", input.groupId), is("person", input.personId)] },
       limit: 1,
     });
     const before = items[0];
-    if (before?.values.state === "in") return { added: false };
+    if (before?.values.state === "in") return { added: await alsoFor(ctx, before, asked) };
     if (before) {
       await ctx.ops.call("record.update", { object: MEMBER, id: before.id, values });
       return { added: true };

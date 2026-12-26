@@ -79,6 +79,11 @@ export type CircleSpec =
       on: string;
       /** A relation to the message it answers, which must be in the same chat. */
       answers?: string;
+      /**
+       * The fields that hold what was said. No audit row keeps one: a message taken back, or
+       * deleted after its time, is in no log either.
+       */
+      said: readonly string[];
     }
   | {
       role: "reply";
@@ -99,6 +104,8 @@ export type CircleSpec =
       who: string;
       /** The report still counts towards hiding while this holds. */
       open: CircleWhen;
+      /** Fields that copy what was reported: as a message's `said`, no audit row keeps one. */
+      said?: readonly string[];
     }
   | {
       role: "block";
@@ -140,9 +147,9 @@ export type CircleSpec =
       /** In the group while this holds. */
       in: CircleWhen;
       /**
-       * A relation to a person: the child this member is there for (ADR 2190). Such a place counts
-       * only while the child is a live dependant of theirs and, where the business asks for a plan,
-       * the child holds one; the member needs none of their own to read the chat.
+       * A relation to many people: the children this member is there for (ADR 2191). Such a place
+       * counts only while one of them is a live dependant of theirs and, where the business asks for
+       * a plan, holds one; the member needs none of their own to read the chat. Empty: themselves.
        */
       for?: string;
     };
@@ -184,6 +191,7 @@ export const circleManifestSchema = z.discriminatedUnion("role", [
       always: whenSchema.optional(),
       on: name,
       answers: name.optional(),
+      said: names.min(1),
     })
     .strict(),
   z
@@ -202,6 +210,7 @@ export const circleManifestSchema = z.discriminatedUnion("role", [
       of: z.array(name).min(1).max(4),
       who: name,
       open: whenSchema,
+      said: names.optional(),
     })
     .strict(),
   z.object({ role: z.literal("block"), of: z.array(name).min(1).max(4), who: name, name }).strict(),
@@ -301,6 +310,11 @@ export function checkObjectCircle(
       contract(`${at}.${key}`, `"${value}" names another person: customer.read may not list it`);
     }
   };
+  const checkSaid = (said: readonly string[]) => {
+    for (const key of said) {
+      if (!field(key)) contract(`${at}.said`, `"${key}" is not a field of ${objectName}`);
+    }
+  };
   const checkRelation = (key: string, value: string, roles: readonly CircleRole[]) => {
     const f = field(value);
     const role = f?.type === "relation" && !f.many ? partOf(f.to)?.role : undefined;
@@ -362,6 +376,7 @@ export function checkObjectCircle(
       if (circle.always) checkWhen("always", circle.always);
       checkSetting("on", circle.on, "boolean");
       if (circle.answers) checkRelation("answers", circle.answers, ["message"]);
+      checkSaid(circle.said);
       break;
     case "reply":
       checkRelation("to", circle.to, ["post", "message"]);
@@ -377,6 +392,7 @@ export function checkObjectCircle(
       for (const key of circle.of) checkRelation("of", key, ["post", "reply", "message"]);
       checkHostField("who", circle.who, "person");
       checkWhen("open", circle.open);
+      checkSaid(circle.said ?? []);
       break;
     case "block":
       for (const key of circle.of) checkRelation("of", key, ["post", "reply", "message", "report"]);
@@ -410,8 +426,8 @@ export function checkObjectCircle(
       checkWhen("in", circle.in);
       if (circle.for) {
         const child = field(circle.for);
-        if (child?.type !== "relation" || child.to !== "person" || child.many) {
-          contract(`${at}.for`, `"${circle.for}" must be a relation to one person`);
+        if (child?.type !== "relation" || child.to !== "person" || !child.many) {
+          contract(`${at}.for`, `"${circle.for}" must be a relation to many people`);
         }
         if (object.customer?.write.includes(circle.for)) {
           contract(`${at}.for`, `The business says who someone is there for: not customer.write`);

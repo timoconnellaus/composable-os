@@ -242,7 +242,7 @@ describe("for staff", () => {
             personId: "per_tom",
             name: "Tom Ferreira",
             forChild: null,
-            childId: null,
+            childIds: [],
           },
         ],
         nextCursor: null,
@@ -272,7 +272,7 @@ describe("for staff", () => {
     await press("Add Dana Whitlock");
     expect(made.at(-1)).toEqual([
       "useAddPerson",
-      { groupId: "grp_kids", personId: "per_dana", childId: "kid_leo" },
+      { groupId: "grp_kids", personId: "per_dana", childIds: ["kid_leo"] },
     ]);
   });
 });

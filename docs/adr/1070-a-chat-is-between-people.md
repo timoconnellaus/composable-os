@@ -69,7 +69,8 @@ chat, and nothing needs to close.
    except by an opening.
 8. **A report is the reporter's own disclosure.** Either person may report a message to the
    business. The report copies that message, and the messages before it that the reporter chose to
-   include (up to 10), into a report only admins read. The other person is not told.
+   include (up to 10), into a report only admins read. The other person is not told, an admin
+   included (ADR 2194, decision 5).
 9. **Coaches may answer the business's chat.** A new core permission, `inbox:chat`, reads and
    answers the chat conversations of the shared inbox and nothing else of it. It is grantable to a
    pack-role account (beside `people:cards` and `agreements:desk`). The gym product gives it, and

@@ -11,6 +11,7 @@ import {
   invoke,
   type Principal,
 } from "../src/index.ts";
+import { auditedDiff } from "../src/pipeline/private-changes.ts";
 import {
   chatAlertFor,
   chatStates,
@@ -93,6 +94,8 @@ const message = () => {
 };
 const chats = (who: Principal, since: Record<string, string> = {}) =>
   chatStates({ db: db.query, principal: who }, message(), new Map(Object.entries(since)));
+const chatIn = async (who: Principal, id: string) =>
+  (await chats(who)).find((chat) => chat.group === id);
 const say = (who: CustomerPrincipal, words = "Low tide at 6:10", to = group) =>
   made(who, CLUB_MESSAGE, { words, group: to });
 const refusal = (reason: string) => ({
@@ -230,7 +233,7 @@ describe("children", () => {
     await staffMake(CLUB_MEMBER, {
       group: juniors,
       person: priya.personId,
-      forChild: leo.personId,
+      forChild: [leo.personId],
     });
     const id = await staffMake(CLUB_MESSAGE, { words: "Beam day", kind: "staff", group: juniors });
     expect(await reads(priya, id)).toBe(true);
@@ -256,9 +259,83 @@ describe("children", () => {
     );
     expect(await chats(priya)).toEqual([]);
   });
+
+  it("a parent of two is there while either child's plan lasts, and the chat is a children's", async () => {
+    const priya = await customer("Priya", "Nair", false);
+    const leo = await child("Leo", priya);
+    const ivy = await child("Ivy", priya);
+    const juniors = await staffMake(CLUB_GROUP, { name: "Junior Gymnastics", people: "rule" });
+    const both = [leo.personId, ivy.personId];
+    const place = await staffMake(CLUB_MEMBER, {
+      group: juniors,
+      person: priya.personId,
+      forChild: both,
+    });
+    expect(await chatIn(priya, juniors)).toMatchObject({ children: true });
+    expect(await chatIn(tom, group)).toMatchObject({ children: false });
+    await endPlan(ivy.personId);
+    expect(await chatIn(priya, juniors)).toBeDefined();
+    await endPlan(leo.personId);
+    expect(await chatIn(priya, juniors)).toBeUndefined();
+
+    // One child erased leaves the place to the other; the last one takes the place with them.
+    const left = () =>
+      rawSql.all<{ children: unknown }>(
+        `SELECT for_child AS children FROM x_${CLUB}_member WHERE id = ?`,
+        place,
+      );
+    const erase = async (id: string) => {
+      await invoke("person.delete", { id }, context(admin));
+      await invoke("person.erase", { id }, context(admin));
+    };
+    await erase(ivy.personId);
+    expect(await left()).toEqual([{ children: [leo.personId] }]);
+    await erase(leo.personId);
+    expect(await left()).toEqual([]);
+  });
+
+  it("who comes back themselves is there for themselves, not for the child they came with", async () => {
+    const priya = await customer("Priya", "Nair");
+    const leo = await child("Leo", priya);
+    const place = await staffMake(CLUB_MEMBER, {
+      group,
+      person: priya.personId,
+      forChild: [leo.personId],
+    });
+    expect((await change(priya, CLUB_MEMBER, place, { state: "left" })).ok).toBe(true);
+    expect((await change(priya, CLUB_MEMBER, place, { state: "in" })).ok).toBe(true);
+    expect(await chatIn(priya, group)).toMatchObject({ children: false });
+    await endPlan(leo.personId);
+    expect(await chatIn(priya, group)).toBeDefined();
+  });
 });
 
 describe("what is said", () => {
+  it("is in no audit row: said, changed, taken back or copied to a report", async () => {
+    const words = `Private ${unique("words")}`;
+    const id = await say(tom, words);
+    expect((await change(tom, CLUB_MESSAGE, id, { state: "gone" })).ok).toBe(true);
+    const kept = await rawSql.all<{ n: number }>(
+      "SELECT (SELECT count(*) FROM core_audit WHERE input::text LIKE ?)::int + (SELECT count(*) FROM core_audit_changes WHERE diff::text LIKE ?)::int AS n",
+      `%${words}%`,
+      `%${words}%`,
+    );
+    expect(kept).toEqual([{ n: 0 }]);
+    const [made] = await rawSql.all<{ diff: Record<string, unknown> }>(
+      "SELECT diff FROM core_audit_changes WHERE record_id = ? AND action = 'create'",
+      id,
+    );
+    expect(made?.diff.words).toEqual({ before: null, after: "[not kept]" });
+    const copied = {
+      said: { before: words, after: null },
+      state: { before: "open", after: "kept" },
+    };
+    expect(auditedDiff(CLUB_REPORT, copied)).toEqual({
+      ...copied,
+      said: { before: "[not kept]", after: null },
+    });
+  });
+
   it("an answer names a message of the same chat", async () => {
     const other = await staffMake(CLUB_GROUP, { name: "Lifters" });
     await made(tom, CLUB_MEMBER, { group: other });
@@ -326,7 +403,7 @@ describe("what is said", () => {
     await change(tom, CLUB_MESSAGE, gone, { state: "gone", words: null });
     const chat = async (since?: string) =>
       (await chats(mei, since ? { [group]: since } : {})).find((c) => c.group === group);
-    expect(await chat()).toEqual({ group, people: 2, unread: 1, last: gone });
+    expect(await chat()).toEqual({ group, people: 2, children: false, unread: 1, last: gone });
     expect(await chat(new Date(Date.now() + 1000).toISOString())).toMatchObject({ unread: 0 });
     await made(mei, CLUB_CHEER, { message: first });
     const counted = await countReplies({ db: db.query, principal: tom }, message(), [first]);

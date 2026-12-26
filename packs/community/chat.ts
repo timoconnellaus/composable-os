@@ -17,7 +17,17 @@ import {
   MESSAGE_LIKE,
   type Page,
 } from "./names.ts";
-import { codeOf, id, mayWrite, profileOf, standingOf, text } from "./tools.ts";
+import {
+  childrenOf,
+  codeOf,
+  id,
+  isThere,
+  mayWrite,
+  profileOf,
+  standingOf,
+  text,
+  together,
+} from "./tools.ts";
 
 const customer = ["customer"] as const;
 const is = (field: string, value: unknown) => ({ field, op: "eq", value });
@@ -68,6 +78,8 @@ const says = (record: HostRecord): z.infer<typeof said> => {
 interface ChatState {
   group: string;
   people: number | null;
+  /** Somebody is in it for a child. */
+  children: boolean;
   unread: number;
   last: string | null;
 }
@@ -81,7 +93,26 @@ async function settingsOf(ctx: ExtensionContext): Promise<Record<string, unknown
   return items[0]?.values ?? {};
 }
 
-/** A photo in a children's class's chat waits for the business to say so (the settings page). */
+/**
+ * A children's chat (ADR 2191): the business says the group is a children's class's, or somebody is
+ * in it for a child. It says so at the top, and photos wait in it.
+ */
+const forChildren = (group: HostRecord, anyThere: boolean): boolean =>
+  group.values.children === true || anyThere;
+
+/** The same, for the business's side, which the host's `circle.chats` does not answer. */
+async function isChildrens(ctx: ExtensionContext, group: HostRecord): Promise<boolean> {
+  if (forChildren(group, false)) return true;
+  const { items } = await all(ctx, MEMBER, {
+    filter: {
+      and: [is("group", group.id), is("state", "in"), { field: "forChild", op: "is_not_null" }],
+    },
+    limit: 1,
+  });
+  return items.length > 0;
+}
+
+/** A photo in a children's chat waits for the business to say so (the settings page). */
 const mayAddPhotos = (parents: boolean, settings: Record<string, unknown>): boolean =>
   !parents || settings.childrenPhotos === true;
 
@@ -105,7 +136,7 @@ async function chatsOf(ctx: ExtensionContext, settings: Record<string, unknown>)
   ]);
   const markOf = new Map(marks.items.map((mark) => [String(mark.values.group), mark]));
   const placeOf = new Map(places.items.map((place) => [String(place.values.group), place]));
-  const there = places.items.some((place) => text(place.values.forChild));
+  const there = places.items.some((place) => childrenOf(place)?.length);
   const family = there
     ? (await ctx.ops.call<{ dependants: { personId: string; name: string }[] }>("me.family", {}))
         .dependants
@@ -114,19 +145,21 @@ async function chatsOf(ctx: ExtensionContext, settings: Record<string, unknown>)
     const chat = chats.find((one) => one.group === group.id);
     if (!chat) return [];
     const v = group.values;
-    const child = text(placeOf.get(group.id)?.values.forChild);
-    const forName = child ? (family.find((f) => f.personId === child)?.name ?? null) : null;
+    const mine = childrenOf(placeOf.get(group.id)) ?? [];
+    const parents = forChildren(group, chat.children);
     return [
       {
         id: group.id,
         name: text(v.name) ?? "Group",
         lead: text(v.lead),
         people: chat.people,
-        /** The first name: the parent knows the rest. */
-        forChild: forName?.split(/\s+/)[0] ?? null,
-        parents: v.children === true,
+        /** First names: the parent knows the rest. */
+        forChild: together(
+          family.flatMap((f) => (mine.includes(f.personId) ? [f.name.split(/\s+/)[0] ?? ""] : [])),
+        ),
+        parents,
         youWrite: v.chatOpen === true,
-        photos: mayAddPhotos(v.children === true || Boolean(child), settings),
+        photos: mayAddPhotos(parents, settings),
         youMayLeave: placeOf.has(group.id),
         alerts: (text(markOf.get(group.id)?.values.alerts) ?? "all") as Alerts,
         unread: chat.unread,
@@ -141,7 +174,7 @@ const about = z.object({
   name: z.string(),
   lead: z.string().nullable().describe("Who runs it"),
   people: z.number().nullable().describe("How many are in it; null: everyone"),
-  forChild: z.string().nullable().describe("The child you are here for, by first name"),
+  forChild: z.string().nullable().describe("The children you are here for, by first name"),
   parents: z
     .boolean()
     .describe("A children's class: parents and staff members, never the children"),
@@ -308,14 +341,18 @@ export const say = defineTool({
   output: z.object({ sent: z.boolean() }),
   risk: "write",
   audiences: customer,
+  redact: ["words", "photo"],
   customerFields: { [MESSAGE]: ["words", "photo", "group", "answers", "key"] },
   async handler(input, ctx) {
     const standing = await mayWrite(ctx, input.words ?? "", "Change this before you send it");
     if (input.photo) {
+      const { chats } = await ctx.ops.call<{ chats: ChatState[] }>("circle.chats", {
+        object: MESSAGE,
+      });
+      const open = chats.find((one) => one.group === input.chatId);
+      if (!open) throw new OpsCallError("not_found", "You're not in this chat");
       const group = await ctx.ops.call<HostRecord>("my.get", { object: GROUP, id: input.chatId });
-      const places = await mine(ctx, MEMBER, { filter: is("group", input.chatId), limit: 1 });
-      const parents = group.values.children === true || Boolean(places.items[0]?.values.forChild);
-      assertPhoto(input.photo, parents, standing.settings);
+      assertPhoto(input.photo, forChildren(group, open.children), standing.settings);
     }
     try {
       await ctx.ops.call("my.create", {
@@ -330,7 +367,7 @@ export const say = defineTool({
       });
     } catch (error) {
       // Sent before, and the answer never reached the phone: it is there once.
-      if (codeOf(error) !== "conflict") throw error;
+      if (!isThere(error)) throw error;
     }
     return { sent: true };
   },
@@ -373,7 +410,7 @@ export const likeMessage = defineTool({
           values: { message: input.messageId },
         });
       } catch (error) {
-        if (codeOf(error) !== "conflict") throw error;
+        if (!isThere(error)) throw error;
       }
       return { on: true };
     }
@@ -466,8 +503,9 @@ async function countIn(ctx: ExtensionContext, group: string): Promise<number> {
 async function asStaff(ctx: ExtensionContext, group: HostRecord) {
   const v = group.values;
   const everyone = v.people === "everyone";
-  const [people, last] = await Promise.all([
+  const [people, parents, last] = await Promise.all([
     everyone ? null : countIn(ctx, group.id),
+    isChildrens(ctx, group),
     all(ctx, MESSAGE, {
       filter: {
         and: [is("group", group.id), { field: "state", op: "in", value: ["shown", "gone"] }],
@@ -481,7 +519,7 @@ async function asStaff(ctx: ExtensionContext, group: HostRecord) {
     name: text(v.name) ?? "Group",
     lead: text(v.lead),
     people,
-    parents: v.children === true,
+    parents,
     peopleWrite: v.chatOpen === true,
     last: last.items[0] ? { ...says(last.items[0]), yours: false } : null,
   };
@@ -559,6 +597,7 @@ export const staffSay = defineTool({
   output: z.object({ sent: z.boolean() }),
   risk: "write",
   personApproves: true,
+  redact: ["words", "photo"],
   async handler(input, ctx) {
     const [group, settings] = await Promise.all([
       ctx.ops.call<HostRecord>("record.get", { object: GROUP, id: input.chatId }),
@@ -569,7 +608,7 @@ export const staffSay = defineTool({
         rule: "chat_off",
       });
     }
-    assertPhoto(input.photo, group.values.children === true, settings);
+    if (input.photo) assertPhoto(input.photo, await isChildrens(ctx, group), settings);
     if (input.answers) {
       const to = await ctx.ops.call<HostRecord>("record.get", {
         object: MESSAGE,
@@ -596,7 +635,7 @@ export const staffSay = defineTool({
         },
       });
     } catch (error) {
-      if (codeOf(error) !== "conflict") throw error;
+      if (!isThere(error)) throw error;
     }
     return { sent: true };
   },

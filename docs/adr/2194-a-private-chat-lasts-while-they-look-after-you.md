@@ -24,7 +24,9 @@ account is active, and let staff start a private chat with anyone they can find.
 5. **The rest of ADR 1070 stands:** its messages are private to that account and left out of
    search, summaries, the assistant, MCP and automations; an admin opens one for a stated reason,
    for a day, at most 10 a day, and both people see who and why; a report sends the words the
-   reporter chose. An admin never sees a report about themselves.
+   reporter chose. An admin never sees a report about themselves, and is not told there is one.
+   Where they are the only admin, nobody else can read it: the report is kept until there is another
+   admin, and the reporter is told that nobody has seen it (`readers` is 0).
 6. **Who has it:** a staff account with `chat:private` (admins and members), and a pack role that is
    limited to the people its holder looks after and may read their texts (a gym's coach). The
    business can turn it off (Settings, Inbox).

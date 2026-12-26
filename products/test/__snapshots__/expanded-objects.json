@@ -4334,8 +4334,9 @@
         "type": "relation"
       },
       "forChild": {
-        "description": "The child they are in the group for. The child is never in it.",
+        "description": "The children they are in the group for. Empty: themselves. A child is never in it.",
         "label": "Here for",
+        "many": true,
         "readOnly": true,
         "to": "person",
         "type": "relation"
@@ -4722,6 +4723,10 @@
         "createdAt"
       ],
       "role": "message",
+      "said": [
+        "words",
+        "photo"
+      ],
       "to": "group",
       "when": {
         "field": "state",
@@ -5016,6 +5021,9 @@
         ]
       },
       "role": "report",
+      "said": [
+        "said"
+      ],
       "who": "who"
     },
     "customer": {

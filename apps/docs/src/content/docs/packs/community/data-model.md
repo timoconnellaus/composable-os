@@ -111,14 +111,14 @@ One person's place in one group, kept when they leave so nothing adds them back.
 | --- | --- | --- | --- | --- | --- |
 | `group` | `relation` | Group | yes | to `community.group` |   |
 | `person` | `relation` | Person | yes | to `person` |   |
-| `forChild` | `relation` | Here for |   | to `person`; read-only | The child they are in the group for. The child is never in it. |
+| `forChild` | `relation` | Here for |   | to `person`, many; read-only | The children they are in the group for. Empty: themselves. A child is never in it. |
 | `state` | `select` | State |   | one of `in`, `left`; default `"in"` |   |
 
 ### Relations
 
 - `group` → `community.group`
 - `person` → `person`
-- `forChild` → `person`
+- `forChild` → `person` (many)
 
 ### Behaviour declarations
 
@@ -493,7 +493,11 @@ What someone said in a group's chat.
       ]
     },
     "on": "chats",
-    "answers": "answers"
+    "answers": "answers",
+    "said": [
+      "words",
+      "photo"
+    ]
   }
 }
 ```
@@ -696,7 +700,10 @@ One person's report of a post, a comment or a message, open until someone answer
       "in": [
         "open"
       ]
-    }
+    },
+    "said": [
+      "said"
+    ]
   }
 }
 ```

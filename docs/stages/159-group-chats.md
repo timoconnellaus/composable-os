@@ -33,7 +33,8 @@ turns the same thing on for a strata committee.
 5. **Report, block, blocked words, a pause and the age rule** are stage 149's, the same code. A
    reported message goes to To check with five messages around it.
 6. **A children's class's chat** holds parents and coaches, and says so at the top. A child is never
-   in a group, in the search staff add people with, or in any chat.
+   in a group, in the search staff add people with, or in any chat. Any chat a parent is in for a
+   child is one, so an adults' class one child books has no photos until the business allows them.
 7. **Alerts** for each chat: every message, only replies to you, or none. Quiet hours hold them. A
    muted chat still counts what is new. An alert never carries the words.
 8. **No signal:** a message shows at once with "Waiting to send", is kept on the phone, and is sent
@@ -58,8 +59,8 @@ turns the same thing on for a strata committee.
 ## Must wait for a lawyer
 
 The age people can chat from, how long messages are kept, and photos of children. So chats, deleting
-old messages, and photos in a children's chat start switched off for every business, each with the
-warning beside its switch.
+old messages (a reported one waits for its answer), and photos in a children's chat start switched
+off for every business, each with the warning beside its switch.
 
 ## Not here
 

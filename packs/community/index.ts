@@ -181,8 +181,9 @@ export default defineExtension({
       type: "boolean",
       label: "Delete old chat messages",
       description:
-        "Deletes what was said in a group chat after the number of months below. It can't be " +
-        "undone. Before you turn it on, have a lawyer look at how long you must keep messages.",
+        "Deletes what was said in a group chat after the number of months below. A reported " +
+        "message stays until you answer the report. It can't be undone. Before you turn it on, " +
+        "have a lawyer look at how long you must keep messages.",
       default: false,
       personApproves: true,
     },
@@ -339,8 +340,10 @@ export default defineExtension({
           type: "relation",
           label: "Here for",
           to: "person",
+          many: true,
           readOnly: true,
-          description: "The child they are in the group for. The child is never in it.",
+          description:
+            "The children they are in the group for. Empty: themselves. A child is never in it.",
         },
         state: {
           type: "select",
@@ -547,6 +550,7 @@ export default defineExtension({
         always: { field: "kind", in: ["staff"] },
         on: "chats",
         answers: "answers",
+        said: ["words", "photo"],
       },
       indexes: [["group"], ["author"], ["state"]],
     },
@@ -644,6 +648,7 @@ export default defineExtension({
         of: ["post", "comment", "message"],
         who: "who",
         open: { field: "state", in: ["open"] },
+        said: ["said"],
       },
       indexes: [["state"], ["post"], ["comment"], ["message"], ["person"]],
     },

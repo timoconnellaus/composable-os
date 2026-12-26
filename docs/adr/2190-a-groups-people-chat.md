@@ -26,6 +26,8 @@ write in it alone.
    and its words and photo go with that move. It is the one change after a message is made: an
    update that does anything else to one is refused, and so is a second one. `takenBack` is set by
    the seam and by nothing a caller sends.
+   No log keeps what was said (`said` in the circle): an audit row says that the words changed, and
+   never the words. A report holds the one copy, for whoever checks it.
 5. **The business's own people are never hidden by a count of reports,** and nobody blocks them. A
    report on what they said still reaches To check.
 6. **A message is said once.** The phone names it before it is sent. The name is unique, so the
@@ -40,6 +42,9 @@ write in it alone.
 - An open chat costs one small read every few seconds for each phone that has it open.
 - Any business may use it. A trades business can have a chat for its strata committee as a gym has
   one for its run club.
+- **Deleting old messages** takes the words, the photo and the name, and the copy in an answered
+  report. A message with a report nobody has answered waits until it is. The queue that sends alerts
+  holds a message's record for up to 30 days, which nobody reads; the shortest time to keep is a month.
 - Staff read every group chat. The house rules say so.
 
 ## Considered

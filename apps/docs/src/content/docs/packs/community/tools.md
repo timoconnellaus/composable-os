@@ -402,7 +402,7 @@ No fields.
 | `chats[].name` | string | yes |   |   |
 | `chats[].lead` | string or null | yes |   | Who runs it |
 | `chats[].people` | number or null | yes |   | How many are in it; null: everyone |
-| `chats[].forChild` | string or null | yes |   | The child you are here for, by first name |
+| `chats[].forChild` | string or null | yes |   | The children you are here for, by first name |
 | `chats[].parents` | boolean | yes |   | A children's class: parents and staff members, never the children |
 | `chats[].youWrite` | boolean | yes |   | Its people write in it; off, only the business does |
 | `chats[].photos` | boolean | yes |   | A photo may be sent in it |
@@ -449,7 +449,7 @@ For the signed-in customer: one group chat they are in, with a page of its messa
 | `chat.name` | string | yes |   |   |
 | `chat.lead` | string or null | yes |   | Who runs it |
 | `chat.people` | number or null | yes |   | How many are in it; null: everyone |
-| `chat.forChild` | string or null | yes |   | The child you are here for, by first name |
+| `chat.forChild` | string or null | yes |   | The children you are here for, by first name |
 | `chat.parents` | boolean | yes |   | A children's class: parents and staff members, never the children |
 | `chat.youWrite` | boolean | yes |   | Its people write in it; off, only the business does |
 | `chat.photos` | boolean | yes |   | A photo may be sent in it |
@@ -484,6 +484,7 @@ Says something in a group chat as the signed-in customer: words, a photo they ad
 | --- | --- |
 | Risk | `write` |
 | Audiences | `customer` |
+| Kept from the audit log | `words`, `photo` |
 
 #### Input
 
@@ -688,6 +689,7 @@ Says something in a group chat as one of the business's people, under their firs
 | Audiences | `staff` |
 | Permission | `community:chats` |
 | Approval | a person approves anyone else's call (`personApproves`) |
+| Kept from the audit log | `words`, `photo` |
 
 #### Input
 
@@ -707,7 +709,7 @@ Says something in a group chat as one of the business's people, under their firs
 
 ### groupPeople
 
-Who is in a group now, a page at a time: each person's name and, for a children's class, the child they are there for. Read-only.
+Who is in a group now, a page at a time: each person's name and, for a children's class, the children they are there for. Read-only.
 
 |  |  |
 | --- | --- |
@@ -731,7 +733,7 @@ Who is in a group now, a page at a time: each person's name and, for a children'
 | `people[].personId` | string | yes |   |   |
 | `people[].name` | string | yes |   |   |
 | `people[].forChild` | string or null | yes |   |   |
-| `people[].childId` | string or null | yes |   |   |
+| `people[].childIds` | array of string | yes |   |   |
 | `nextCursor` | string or null | yes |   |   |
 
 ### findPeople
@@ -764,7 +766,7 @@ People to add to a group, by name or email. A child is never offered: their pare
 
 ### addPerson
 
-Puts someone in a group, back in it if they had left. With `childId` they are there for that child, who must be theirs. A child is refused: only a parent or guardian is in a group for one.
+Puts someone in a group, back in it if they had left. With `childIds` they are there for those children, who must be theirs, beside any they are there for already. A child is refused: only a parent or guardian is in a group for one.
 
 |  |  |
 | --- | --- |
@@ -777,7 +779,7 @@ Puts someone in a group, back in it if they had left. With `childId` they are th
 | --- | --- | --- | --- | --- |
 | `groupId` | string | yes | min length 1, max length 64 |   |
 | `personId` | string | yes | min length 1, max length 64 |   |
-| `childId` | string |   | min length 1, max length 64 |   |
+| `childIds` | array of string |   | at least 1, at most 20 |   |
 
 #### Output
 
@@ -1107,7 +1109,7 @@ No fields.
 
 ### clearOld
 
-**Delete old chat messages.** Each night, where Delete old chat messages is on, deletes what was said in group chats longer ago than the months kept. One with an open report stays until it is answered.
+**Delete old chat messages.** Each night, where Delete old chat messages is on, deletes what was said in group chats longer ago than the months kept, and the copies kept with answered reports. One with an open report stays until it is answered.
 
 |  |  |
 | --- | --- |

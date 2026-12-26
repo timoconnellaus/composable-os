@@ -140,7 +140,7 @@ export const circleChats = defineOperation({
   name: "circle.chats",
   description:
     "From a tool called by a customer: the chats they are in, each with how many people its " +
-    "group has (null: everyone's), how many of others' messages are new since the moment given " +
+    "group has (null: everyone's), whether anyone is in it for a child, how many of others' messages are new since the moment given " +
     "for it, and the id of the newest message they read. Empty for someone in none. Never who " +
     "is in one. Read-only.",
   input: z.object({
@@ -156,6 +156,7 @@ export const circleChats = defineOperation({
       z.object({
         group: z.string(),
         people: z.number().int().nullable(),
+        children: z.boolean(),
         unread: z.number().int(),
         last: z.string().nullable(),
       }),

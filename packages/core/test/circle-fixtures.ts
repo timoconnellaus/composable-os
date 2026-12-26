@@ -74,7 +74,7 @@ export function clubObjects(id = CLUB): NonNullable<ExtensionManifest["objects"]
         fields: {
           group: to("Group", own("group")),
           person: person("Person"),
-          forChild: person("There for"),
+          forChild: { ...person("There for"), many: true },
           state: choices("State", ["in", "left"], "in"),
         },
         unique: [{ fields: ["group", "person"] }],
@@ -115,6 +115,7 @@ export function clubObjects(id = CLUB): NonNullable<ExtensionManifest["objects"]
           always: { field: "kind", in: ["staff"] },
           on: "chats",
           answers: "answers",
+          said: ["words"],
         },
       },
       cheer: {
@@ -216,6 +217,7 @@ export function clubObjects(id = CLUB): NonNullable<ExtensionManifest["objects"]
           message: to("Message", own("message")),
           person: person("Person"),
           who: person("Made by", true),
+          said: text("What it said", true),
           state: choices("State", ["open", "kept"], "open"),
         },
         customer: {
@@ -228,6 +230,7 @@ export function clubObjects(id = CLUB): NonNullable<ExtensionManifest["objects"]
           of: ["post", "comment", "message"],
           who: "who",
           open: { field: "state", in: ["open"] },
+          said: ["said"],
         },
       },
       block: {

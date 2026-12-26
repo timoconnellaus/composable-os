@@ -10,7 +10,7 @@ import type { AnyOperation, RecordChange } from "../operation.ts";
 import { type Actor, originSchema } from "../principals.ts";
 import { restrictedInputKeys } from "../records/restricted.ts";
 import type { InvocationContext } from "./context.ts";
-import { privateInputKeys } from "./private-changes.ts";
+import { privateInputKeys, saidInputKeys } from "./private-changes.ts";
 
 export type AuditOutcome = "ok" | "forbidden" | "denied" | "review" | "error";
 
@@ -56,6 +56,8 @@ export function auditRedactions(op: AnyOperation, input: unknown): readonly stri
     ...restrictedInputKeys(input),
     // A private record's words (ADR 2030).
     ...privateInputKeys(input),
+    // What was said in a chat (ADR 2190).
+    ...saidInputKeys(input),
   ];
   return extra.length ? [...(op.redact ?? []), ...extra] : (op.redact ?? []);
 }

@@ -118,6 +118,7 @@ import {
   simulateWrite,
 } from "./pipeline/dry-run.ts";
 import { invokeOutside, isOutside } from "./pipeline/outside.ts";
+import { auditedDiff } from "./pipeline/private-changes.ts";
 import { ACTORS, staffPrincipal } from "./principals.ts";
 import { BUILD_OFF_MESSAGE, productHasBuild } from "./product.ts";
 import { touchesPersonApproves } from "./records/person-approves.ts";
@@ -1042,7 +1043,8 @@ async function invokeOnce<O extends AnyOperation>(
     if (assigned && change.assignment) assigned.assignedBy = change.assignment.rule;
     const timeline = timelineActivity(op.name, change, diff);
     if (timeline) handlerCtx.postActivity(timeline);
-    changeRows.push({ o: change.object, r: change.id, a: change.action, d: JSON.stringify(diff) });
+    const d = JSON.stringify(auditedDiff(change.object, diff));
+    changeRows.push({ o: change.object, r: change.id, a: change.action, d });
     marked.push(markedChange(change, diff));
   }
   // Who stands behind each value written (ADR 0590), in this batch: what routine mail reads.

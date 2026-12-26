@@ -69,16 +69,24 @@ function gym(over: Record<string, Row[]> = {}, settings: Values = {}) {
 }
 
 /** One member's side: the host's answers for `chats`, `chat` and their own acts. */
-function app(standing: Values = {}, clash?: string) {
+function app(standing: Values = {}, clash?: string, chat: Values = {}) {
   const calls: [string, Values][] = [];
   const act = (name: string) => (input: unknown) => {
     calls.push([name, input as Values]);
-    if (clash && name === "create") throw new OpsCallError(clash, "Already there");
+    if (clash === "stale" && name === "create") {
+      throw new OpsCallError("conflict", "Changed since", { reason: "stale" });
+    }
+    if (clash && name === "create") {
+      throw new OpsCallError(clash, "Already there", { rule: "unique" });
+    }
     return { id: "new_1", values: {} };
   };
   const rows: Record<string, Row[]> = {
-    [GROUP]: [{ id: "grp_kids", name: "Junior Gymnastics", children: true, chatOpen: true }],
-    [MEMBER]: [{ id: "mem_1", group: "grp_kids", state: "in", forChild: "per_leo" }],
+    [GROUP]: [
+      { id: "grp_kids", name: "Junior Gymnastics", children: true, chatOpen: true },
+      { id: "grp_open", name: "Open gym", chatOpen: true },
+    ],
+    [MEMBER]: [{ id: "mem_1", group: "grp_kids", state: "in", forChild: ["per_leo", "per_ivy"] }],
     [MESSAGE]: [
       {
         id: "msg_1",
@@ -119,7 +127,9 @@ function app(standing: Values = {}, clash?: string) {
         ...standing,
       }),
       "circle.chats": () => ({
-        chats: [{ group: "grp_kids", people: 8, unread: 2, last: "msg_2" }],
+        chats: [
+          { group: "grp_kids", people: 8, children: true, unread: 2, last: "msg_2", ...chat },
+        ],
       }),
       "circle.replies": (input) => ({
         posts: (input.ids as string[]).map((id) => ({
@@ -129,7 +139,10 @@ function app(standing: Values = {}, clash?: string) {
       }),
       "me.family": () => ({
         self: "per_priya",
-        dependants: [{ personId: "per_leo", name: "Leo Nair" }],
+        dependants: [
+          { personId: "per_leo", name: "Leo Nair" },
+          { personId: "per_ivy", name: "Ivy Nair" },
+        ],
         guardians: [],
       }),
       "my.list": (input) => page(input.object),
@@ -158,7 +171,13 @@ it("chats: off in every business until someone turns them on, with a word about 
 it("chats says who a parent is there for by first name, and the last thing said", async () => {
   const { chats } = await app().run<{ chats: Values[] }>("chats");
   expect(chats).toMatchObject([
-    { name: "Junior Gymnastics", forChild: "Leo", parents: true, unread: 2, youMayLeave: true },
+    {
+      name: "Junior Gymnastics",
+      forChild: "Leo and Ivy",
+      parents: true,
+      unread: 2,
+      youMayLeave: true,
+    },
   ]);
   expect(chats[0]?.last).toMatchObject({ gone: true, name: "Priya N", words: null });
 });
@@ -187,9 +206,16 @@ it("say: sent twice is sent once, and a photo waits in a children's class's chat
     ],
   ]);
   expect(await app({}, "conflict").run("say", words)).toEqual({ sent: true });
+  // Any other clash did not keep it: the phone must know.
+  await expect(app({}, "stale").run("say", words)).rejects.toThrow("Changed since");
   await expect(app({}, "forbidden").run("say", words)).rejects.toThrow();
   await expect(run("say", { ...words, words: undefined })).rejects.toThrow();
   await expect(run("say", { ...words, photo: "fil_1" })).rejects.toThrow("Photos are off");
+  // One the business never said is a children's, with another member's child in it, is one too.
+  const other = (children: boolean) => app({}, undefined, { group: "grp_open", children });
+  const photo = { ...words, chatId: "grp_open", photo: "fil_1" };
+  await expect(other(true).run("say", photo)).rejects.toThrow("Photos are off");
+  expect(await other(false).run("say", photo)).toEqual({ sent: true });
   const allowed = app({ settings: { childrenPhotos: true } });
   expect(await allowed.run("say", { ...words, photo: "fil_1" })).toEqual({ sent: true });
   await expect(run("say", { ...words, words: "what a wh0re" })).rejects.toThrow(
@@ -233,6 +259,22 @@ it("staffChats, staffChatOpen and staffSay: under a first name, marked staff, an
   );
 });
 
+it("staffSay: a photo waits where anyone is there for a child, whatever the group says", async () => {
+  const caller = { kind: "staff", userId: "usr_1", name: "Tess Walker" } as never;
+  const photo = { chatId: "grp_run", key: "screen-key-2", photo: "fil_1" };
+  const place = (state: string, forChild: string[] | null) => ({
+    [MEMBER]: [{ id: "mem_1", group: "grp_run", person: "per_priya", state, forChild }],
+  });
+  const { host } = gym(place("in", ["kid_leo"]));
+  await expect(host.runTool("staffSay", photo, { caller })).rejects.toThrow("Photos are off");
+  expect(await host.runTool("staffChats", {})).toMatchObject({ chats: [{ parents: true }] });
+  for (const over of [place("left", ["kid_leo"]), place("in", null)]) {
+    const open = gym(over).host;
+    const own = { ...photo, photo: open.upload({ by: "usr_1", members: "shared" }) };
+    expect(await open.runTool("staffSay", own, { caller })).toEqual({ sent: true });
+  }
+});
+
 it("tellChat leaves out whoever asked for none, or for answers to them alone", async () => {
   const mark = (id: string, person: string, alerts: string) => ({
     id,
@@ -274,10 +316,15 @@ it("clearOld deletes nothing until it is on, and keeps what someone reported", a
     state: "shown",
     createdAt: "2020-01-01T00:00:00.000Z",
   });
+  const at = "2020-01-02T00:00:00.000Z";
   const recent = { ...old("msg_new"), createdAt: new Date().toISOString() };
   const over = {
     [MESSAGE]: [old("msg_1"), old("msg_2"), recent],
-    "community.report": [{ id: "rep_1", message: "msg_2", state: "open" }],
+    "community.report": [
+      { id: "rep_1", message: "msg_2", state: "open", said: "Old news", createdAt: at },
+      { id: "rep_2", message: "msg_1", state: "kept", said: "Old news", createdAt: at },
+      { id: "rep_3", message: "msg_deleted", state: "removed", said: "Older", createdAt: at },
+    ],
   };
   const off = gym(over);
   await off.host.runAutomation("clearOld", {} as never);
@@ -289,6 +336,31 @@ it("clearOld deletes nothing until it is on, and keeps what someone reported", a
     ["msg_2", "shown", "Old news"],
     ["msg_new", "shown", "Old news"],
   ]);
+  const copies = on.rows("community.report").map((row) => row.said ?? null);
+  expect(copies).toEqual(["Old news", null, null]);
+});
+
+it("clearOld reads past a page of messages whose reports are all open", async () => {
+  const many = Array.from({ length: 130 }, (_, i) => ({
+    id: `msg_${String(i).padStart(3, "0")}`,
+    group: "grp_run",
+    words: "Old",
+    state: "shown",
+    createdAt: new Date(Date.UTC(2020, 0, 1, 0, i)).toISOString(),
+  }));
+  const reports = many.slice(0, 120).map((one, i) => ({
+    id: `rep_${i}`,
+    message: one.id,
+    state: "open",
+    createdAt: one.createdAt,
+  }));
+  const { host, rows } = gym(
+    { [MESSAGE]: many, "community.report": reports },
+    { clearOldChats: true },
+  );
+  await host.runAutomation("clearOld", {} as never);
+  const cleared = rows(MESSAGE).flatMap((row) => (row.state === "cleared" ? [row.id] : []));
+  expect(cleared).toEqual(many.slice(120).map((one) => one.id));
 });
 
 it("messageAskedAgain tells who checks, and messageDeleted closes its reports", async () => {
@@ -303,7 +375,7 @@ it("messageAskedAgain tells who checks, and messageDeleted closes its reports", 
   expect(rows("community.report")[0]?.state).toBe("removed");
 });
 
-it("a child who books brings a parent in, never the child, and says the group is a children's", async () => {
+it("a child who books brings a parent in, never the child, and for each child of theirs", async () => {
   const booking = (id: string, classType: string, person: string) => ({
     id,
     classType,
@@ -329,12 +401,10 @@ it("a child who books brings a parent in, never the child, and says the group is
   }
   const people = () => rows(MEMBER).map((row) => [row.group, row.person, row.forChild ?? null]);
   expect(people()).toEqual([
-    ["grp_kids", "per_priya", "kid_ava"],
+    ["grp_kids", "per_priya", ["kid_leo", "kid_ava"]],
     ["grp_open", "per_tom", null],
-    ["grp_open", "per_priya", "kid_leo"],
+    ["grp_open", "per_priya", ["kid_leo"]],
   ]);
-  // A class adults book for themselves too is not a children's.
-  expect(rows(GROUP).map((row) => row.children === true)).toEqual([true, false]);
 
   const later = gym({
     [GROUP]: [{ id: "grp_new", name: "Juniors", classType: "typ_kids", ...group }],
@@ -344,6 +414,5 @@ it("a child who books brings a parent in, never the child, and says the group is
   await later.host.runAutomation("fillGroup", {
     record: { object: GROUP, id: "grp_new" },
   } as never);
-  expect(later.rows(MEMBER)).toMatchObject([{ person: "per_priya", forChild: "kid_leo" }]);
-  expect(later.rows(GROUP)[0]?.children).toBe(true);
+  expect(later.rows(MEMBER)).toMatchObject([{ person: "per_priya", forChild: ["kid_leo"] }]);
 });

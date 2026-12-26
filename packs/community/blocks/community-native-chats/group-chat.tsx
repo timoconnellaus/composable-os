@@ -550,9 +550,7 @@ export function GroupChatScreen({
           </Text>
         ) : (
           <>
-            {data.chat.parents || data.chat.forChild ? (
-              <ChatLine>{t("community.chat.parentsLine")}</ChatLine>
-            ) : null}
+            {data.chat.parents ? <ChatLine>{t("community.chat.parentsLine")}</ChatLine> : null}
             {data.nextCursor ? (
               <Earlier chats={chats} id={id} cursor={data.nextCursor} draw={draw} />
             ) : null}

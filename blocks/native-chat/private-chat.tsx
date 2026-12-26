@@ -178,9 +178,15 @@ export function PrivateChatScreen({
   const sendReport = async (include: number) => {
     if (!on || !chatId) return;
     try {
-      await report.mutateAsync({ chatId, messageId: on.id, include });
+      const { readers } = await report.mutateAsync({ chatId, messageId: on.id, include });
       closeSheet();
-      setSaid(say("Sent to the {term:business}. They won't be told it was you."));
+      setSaid(
+        readers
+          ? say(`Sent to the {term:business}. ${title} isn't told.`)
+          : say(
+              `Your report is kept. But ${title} is the only person who reads reports here, so nobody else has seen it.`,
+            ),
+      );
     } catch {
       setProblem(say("It wasn't sent. Try again."));
     }

@@ -19,7 +19,7 @@ import {
   POST,
   REPORT,
 } from "./names.ts";
-import { joinsFor } from "./people.ts";
+import { alsoFor, joinsFor } from "./people.ts";
 import { atOf, codeOf, text } from "./tools.ts";
 
 const BOOKING = "bookings.booking";
@@ -209,18 +209,44 @@ export const tellChat = defineAutomation({
 /** The most messages cleared in one night; the rest go the next. */
 const CLEARED = 2000;
 
+/** Every report of these messages, answered or not. */
+async function reportsOf(ctx: ExtensionContext, messages: string[]): Promise<HostRecord[]> {
+  const out: HostRecord[] = [];
+  let cursor: string | null = null;
+  if (!messages.length) return out;
+  do {
+    const page: Page = await ctx.ops.call("record.list", {
+      object: REPORT,
+      filter: { field: "message", op: "in", value: messages },
+      limit: 100,
+      ...(cursor ? { cursor } : {}),
+    });
+    out.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor);
+  return out;
+}
+
+/** A report without its copy of what was said: that it was made, and answered, stays. */
+const forget = (ctx: ExtensionContext, report: HostRecord) =>
+  ctx.ops.call("record.update", { object: REPORT, id: report.id, values: { said: null } });
+
 export const clearOld = defineAutomation({
   label: "Delete old chat messages",
   description:
     "Each night, where Delete old chat messages is on, deletes what was said in group chats longer " +
-    "ago than the months kept. One with an open report stays until it is answered.",
+    "ago than the months kept, and the copies kept with answered reports. One with an open report " +
+    "stays until it is answered.",
   trigger: { type: "schedule", cron: "30 3 * * *" },
   steps: [
     {
       name: "clear",
       label: "Delete what is past its time",
       reads: [MESSAGE, REPORT],
-      writes: [{ object: MESSAGE, action: "update", count: CLEARED }],
+      writes: [
+        { object: MESSAGE, action: "update", count: CLEARED },
+        { object: REPORT, action: "update", count: CLEARED },
+      ],
       calls: ["extensionSettings.list"],
     },
   ],
@@ -235,65 +261,65 @@ export const clearOld = defineAutomation({
       if (settings.clearOldChats !== true || !(months >= 1)) return { cleared: 0 };
       const before = new Date();
       before.setUTCMonth(before.getUTCMonth() - months);
-      const open = await ctx.ops.call<Page>("record.list", {
-        object: REPORT,
-        filter: { and: [is("state", "open"), { field: "message", op: "is_not_null" }] },
-        limit: 100,
-      });
-      const kept = open.items.map((report) => text(report.values.message)).filter(Boolean);
       let cleared = 0;
-      while (cleared < CLEARED) {
-        const { items } = await ctx.ops.call<Page>("record.list", {
+      let cursor: string | null = null;
+      // Oldest first, a page at a time: what someone reported and nobody answered is passed over.
+      do {
+        const page: Page = await ctx.ops.call("record.list", {
           object: MESSAGE,
           filter: {
             and: [
               { field: "state", op: "neq", value: "cleared" },
               { field: "createdAt", op: "lt", value: before.toISOString() },
-              ...(kept.length ? [{ field: "id", op: "not_in", value: kept }] : []),
             ],
           },
           sort: { field: "createdAt", direction: "asc" },
           limit: 100,
+          ...(cursor ? { cursor } : {}),
         });
-        for (const message of items) {
+        const reports = await reportsOf(
+          ctx,
+          page.items.map((message) => message.id),
+        );
+        const waiting = new Set(
+          reports.filter((r) => r.values.state === "open").map((r) => text(r.values.message)),
+        );
+        for (const message of page.items) {
+          if (waiting.has(message.id)) continue;
           await ctx.ops.call("record.update", {
             object: MESSAGE,
             id: message.id,
             values: { state: "cleared", words: null, photo: null, shownName: null, author: null },
           });
+          cleared++;
         }
-        cleared += items.length;
-        if (items.length < 100) break;
-      }
+        for (const report of reports) {
+          if (waiting.has(text(report.values.message)) || !text(report.values.said)) continue;
+          await forget(ctx, report);
+        }
+        cursor = page.nextCursor;
+      } while (cursor && cleared < CLEARED);
+      // A copy whose message was deleted another way goes once the report itself is past the time.
+      const { items: left } = await ctx.ops.call<Page>("record.list", {
+        object: REPORT,
+        filter: {
+          and: [
+            { field: "state", op: "neq", value: "open" },
+            { field: "said", op: "is_not_null" },
+            { field: "createdAt", op: "lt", value: before.toISOString() },
+          ],
+        },
+        limit: 100,
+      });
+      for (const report of left) await forget(ctx, report);
       return { cleared };
     });
   },
 });
 
 /**
- * Says the group is a children's class's once a child has booked it, so its chat says so too. A
- * class adults book for themselves as well is not one.
- */
-async function forChildren(ctx: ExtensionContext, group: HostRecord): Promise<void> {
-  if (group.values.children === true) return;
-  const { items } = await ctx.ops.call<Page>("record.list", {
-    object: MEMBER,
-    filter: {
-      and: [is("group", group.id), is("state", "in"), { field: "forChild", op: "is_null" }],
-    },
-    limit: 1,
-  });
-  if (items.length) return;
-  await ctx.ops.call("record.update", {
-    object: GROUP,
-    id: group.id,
-    values: { children: true },
-  });
-}
-
-/**
  * Puts a person in a group once: whoever is in it, or left it, is left as they are. A parent
- * already there for one child is there for the one who booked last.
+ * already there for one child is there for the other who books as well.
  */
 async function add(
   ctx: ExtensionContext,
@@ -308,20 +334,13 @@ async function add(
   });
   const before = items[0];
   if (before) {
-    const was = text(before.values.forChild);
-    if (child && was && was !== child && before.values.state === "in") {
-      await ctx.ops.call("record.update", {
-        object: MEMBER,
-        id: before.id,
-        values: { forChild: child },
-      });
-    }
+    if (child && before.values.state === "in") await alsoFor(ctx, before, [child]);
     return false;
   }
   try {
     await ctx.ops.call("record.create", {
       object: MEMBER,
-      values: { group, person, state: "in", ...(child ? { forChild: child } : {}) },
+      values: { group, person, state: "in", ...(child ? { forChild: [child] } : {}) },
     });
     return true;
   } catch (error) {
@@ -348,7 +367,6 @@ export const addBooked = defineAutomation({
       writes: [
         { object: MEMBER, action: "create", count: 40 },
         { object: MEMBER, action: "update", count: 40 },
-        { object: GROUP, action: "update", count: 10 },
       ],
       calls: ["circle.whoJoins"],
     },
@@ -369,7 +387,6 @@ export const addBooked = defineAutomation({
       if (!joins) return { added: 0 };
       let added = 0;
       for (const group of items) {
-        if (joins.child) await forChildren(ctx, group);
         for (const one of joins.join) {
           if (await add(ctx, group.id, one, joins.child ? person : null)) added++;
         }
@@ -391,7 +408,6 @@ export const fillGroup = defineAutomation({
       writes: [
         { object: MEMBER, action: "create", count: FILL * 2 },
         { object: MEMBER, action: "update", count: FILL },
-        { object: GROUP, action: "update", count: 1 },
       ],
       calls: ["circle.whoJoins"],
     },
@@ -423,17 +439,12 @@ export const fillGroup = defineAutomation({
       }
       let added = 0;
       const everyone = [...people];
-      let children = false;
       for (let i = 0; i < everyone.length; i += 50) {
         for (const joins of await joinsFor(ctx, everyone.slice(i, i + 50))) {
-          children ||= joins.child;
           for (const one of joins.join) {
             if (await add(ctx, group, one, joins.child ? joins.person : null)) added++;
           }
         }
-      }
-      if (children) {
-        await forChildren(ctx, { id: group, values: event.record?.data ?? {} });
       }
       return { added };
     });

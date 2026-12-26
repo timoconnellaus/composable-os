@@ -90,7 +90,7 @@ export type ChatsOperations = {
   "chat.report": {
     kind: "mutation";
     input: { chatId: string; messageId: string; include?: number; note?: string };
-    output: { reportId: string };
+    output: { reportId: string; readers: number };
   };
 };
 export type ChatsClient = PackClient<ChatsOperations>;

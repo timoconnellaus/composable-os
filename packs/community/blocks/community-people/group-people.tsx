@@ -87,7 +87,7 @@ export function GroupPeople({
                   add.mutateAsync({
                     groupId,
                     personId: out.personId,
-                    ...(out.childId ? { childId: out.childId } : {}),
+                    ...(out.childIds.length ? { childIds: out.childIds } : {}),
                   }),
                   null,
                 )
@@ -266,7 +266,7 @@ function AddBox({
                           .mutateAsync({
                             groupId,
                             personId: person.personId,
-                            ...(person.child ? { childId: person.child.id } : {}),
+                            ...(person.child ? { childIds: [person.child.id] } : {}),
                           })
                           .then(
                             () => {

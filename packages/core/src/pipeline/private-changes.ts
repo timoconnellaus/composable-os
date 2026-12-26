@@ -3,7 +3,9 @@
 // it. No automation event, live topic, embedding, journey signal, tally, value mark or timeline
 // post, and no field's name or value in the audit row, whose readers (audit.ts) leave it out.
 import { type RawBuilder, type SqlBool, sql } from "kysely";
+import type { FieldDiff } from "../diff.ts";
 import { getObject, listObjects } from "../fields/index.ts";
+import type { ObjectDefinition } from "../fields/types.ts";
 import type { RecordChange } from "../operation.ts";
 import { isPrivateRecord, keepsPrivate } from "../visibility/index.ts";
 
@@ -32,6 +34,40 @@ export function privateInputKeys(input: unknown): string[] {
   const name = (input as { object?: unknown } | null)?.object;
   const object = typeof name === "string" ? getObject(name) : undefined;
   return object && keepsPrivate(object) ? ["values", "records"] : [];
+}
+
+/** The fields of a circle's record that hold what someone said in a chat (ADR 2190). */
+function saidFields(object: ObjectDefinition | undefined): readonly string[] {
+  const part = object?.circle;
+  return (part?.role === "message" || part?.role === "report" ? part.said : null) ?? [];
+}
+
+/**
+ * Input keys an audit row never keeps of a write naming an object that holds what was said in a
+ * chat. A pack's own tool lists its own (`redact`).
+ */
+export function saidInputKeys(input: unknown): readonly string[] {
+  const name = (input as { object?: unknown } | null)?.object;
+  return typeof name === "string" ? saidFields(getObject(name)) : [];
+}
+
+const NOT_KEPT = "[not kept]";
+
+/** A change's diff as its audit row keeps it: that what was said changed, and never the words. */
+export function auditedDiff(object: string, diff: FieldDiff): FieldDiff {
+  const said = saidFields(getObject(object)).filter((name) => Object.hasOwn(diff, name));
+  if (!said.length) return diff;
+  const hidden = (value: unknown) =>
+    value === null || value === undefined ? (value ?? null) : NOT_KEPT;
+  return {
+    ...diff,
+    ...Object.fromEntries(
+      said.map((name) => [
+        name,
+        { ...diff[name], before: hidden(diff[name]?.before), after: hidden(diff[name]?.after) },
+      ]),
+    ),
+  };
 }
 
 /** Whether any installed object keeps records private: nothing to leave out otherwise. */

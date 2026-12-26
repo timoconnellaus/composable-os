@@ -8,7 +8,7 @@ editUrl: false
 
 ## circle.chats
 
-From a tool called by a customer: the chats they are in, each with how many people its group has (null: everyone's), how many of others' messages are new since the moment given for it, and the id of the newest message they read. Empty for someone in none. Never who is in one. Read-only.
+From a tool called by a customer: the chats they are in, each with how many people its group has (null: everyone's), whether anyone is in it for a child, how many of others' messages are new since the moment given for it, and the id of the newest message they read. Empty for someone in none. Never who is in one. Read-only.
 
 |  |  |
 | --- | --- |
@@ -33,6 +33,7 @@ From a tool called by a customer: the chats they are in, each with how many peop
 | `chats` | array of object | yes |   |   |
 | `chats[].group` | string | yes |   |   |
 | `chats[].people` | integer or null | yes |   |   |
+| `chats[].children` | boolean | yes |   |   |
 | `chats[].unread` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `chats[].last` | string or null | yes |   |   |
 

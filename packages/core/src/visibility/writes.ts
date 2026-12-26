@@ -175,7 +175,12 @@ export interface RecordWriter {
     object: ObjectDefinition,
     id: string,
     values: Record<string, unknown>,
-    options?: { from?: string | undefined; toolSet?: ReadonlySet<string>; takenBack?: boolean },
+    options?: {
+      from?: string | undefined;
+      seamSet?: ReadonlySet<string>;
+      toolSet?: ReadonlySet<string>;
+      takenBack?: boolean;
+    },
   ): Promise<boolean>;
   /** Moves a record to Trash with every rule `record.delete` holds. */
   delete(ctx: HandlerContext, object: ObjectDefinition, id: string): Promise<void>;
@@ -433,7 +438,7 @@ export async function updateVisible(
     .where("id", "=", id)
     .executeTakeFirst()) as AnyRow | undefined;
   if (!row) throw new NotFoundError(object.name, id);
-  const takenBack = await circleUpdate(writer.reader, object, id, values);
+  const byCircle = await circleUpdate(writer.reader, object, id, values);
   // A restricted field (ADR 0811): its author's own record only, kept by the store, not the record.
   const { plain, restricted } = splitRestricted(object, values);
   assertAuthor(object, restricted, String(row.owner) === scope.personId);
@@ -471,7 +476,18 @@ export async function updateVisible(
   const widened = writer.widened?.get(object.name);
   const toolSet = new Set(Object.keys(plain).filter((field) => widened?.has(field)));
   await recording(writer, (host) =>
-    update(host, object, id, plain, { ...from, toolSet, takenBack }),
+    update(
+      host,
+      object,
+      id,
+      { ...plain, ...byCircle.host },
+      {
+        ...from,
+        seamSet: new Set(Object.keys(byCircle.host)),
+        toolSet,
+        takenBack: byCircle.takenBack,
+      },
+    ),
   );
 }
 

@@ -417,6 +417,62 @@ describe("an admin", () => {
     );
     expect(again.messages.map((m: Any) => m.words)).toEqual([SECRET, "Something unkind"]);
   });
+
+  it("never tells the admin a report is about, and says so where nobody else could read it", async () => {
+    const boss = await createUser("admin");
+    const priya = await customer("Priya Nair");
+    await looksAfter(boss, priya);
+    const sent = await asStaff(boss, "chat.send", {
+      to: priya.personId,
+      key: key(),
+      words: "Something unkind",
+    });
+    const told = async () =>
+      (
+        await rawSql.all<{ user_id: string }>(
+          "SELECT user_id FROM core_notifications WHERE dedupe_key LIKE 'chat.report:%' ORDER BY created_at",
+        )
+      ).map((row) => row.user_id);
+    const before = (await told()).filter((id) => id === boss.id).length;
+    const report = (on = sent) =>
+      asPerson(priya, "chat.report", { chatId: on.chatId, messageId: on.id });
+    const { reportId, readers } = await report();
+    expect(readers).toBeGreaterThan(0);
+    expect((await told()).filter((id) => id === boss.id)).toHaveLength(before);
+    expect(await told()).toContain(admin.id);
+    const seenBy = async (who: ActingUser) =>
+      (await asStaff(who, "chat.reports")).reports.some((r: Any) => r.id === reportId);
+    expect([await seenBy(boss), await seenBy(admin)]).toEqual([false, true]);
+
+    // Everyone else who could read it is away: it is kept, and nobody is told.
+    const others = await rawSql.all<{ id: string }>(
+      "UPDATE core_user SET deactivated_at = now() WHERE role = 'admin' AND id <> ? AND deactivated_at IS NULL RETURNING id",
+      boss.id,
+    );
+    const count = (await told()).length;
+    const alone = await report().finally(() =>
+      rawSql.run(
+        "UPDATE core_user SET deactivated_at = NULL WHERE id IN (SELECT jsonb_array_elements_text(?::jsonb))",
+        JSON.stringify(others.map((one) => one.id)),
+      ),
+    );
+    expect(alone.readers).toBe(0);
+    expect(await told()).toHaveLength(count);
+  });
+
+  it("reading a chat is not a change to it", async () => {
+    const { tess, chatId } = await pair();
+    const version = async () =>
+      (
+        await rawSql.all<{ version: number }>(
+          "SELECT version FROM core_conversation WHERE id = ?",
+          chatId,
+        )
+      )[0]?.version;
+    const before = await version();
+    await asStaff(tess, "chat.markRead", { chatId });
+    expect(await version()).toBe(before);
+  });
 });
 
 describe("the database", () => {

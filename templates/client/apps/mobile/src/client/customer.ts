@@ -85,12 +85,12 @@ export type Operations = {
     output: { refusal: ("age") | (null); business: ({ chatId: (string) | (null); name: string; canWrite: boolean; unread: number; last: ({ words: string; at: string; yours: boolean }) | (null) }) | (null); people: ({ chatId: (string) | (null); userId: string; name: string; canWrite: boolean; unread: number; last: ({ words: string; at: string; yours: boolean }) | (null) })[] };
   };
   /**
-   * Sends the business one message of a private chat the caller is in, with up to ten before it if they choose, and a note. Admins read those words and no more of the chat. The other person is not told.
+   * Sends the business one message of a private chat the caller is in, with up to ten before it if they choose, and a note. Admins read those words and no more of the chat, but never one about themselves. The other person is not told. `readers` is how many admins can read it: 0 where the only one is in the chat, and then it waits for another.
    */
   "chat.report": {
     kind: "mutation";
     input: { chatId: string; messageId: string; include?: number; note?: string };
-    output: { reportId: string };
+    output: { reportId: string; readers: number };
   };
   /**
    * Says something in a private chat, or to the business. A customer names `to`: `business`, or the member of staff who looks after them. A member of staff names the person they look after. The first message makes the chat. Sent again with the same `key`, it is kept once. The other side is told that there is a message, never what it says.

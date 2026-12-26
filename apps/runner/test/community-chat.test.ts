@@ -325,6 +325,11 @@ describe("something reported in a chat", () => {
       author: { name: "Tom Ferreira" },
     });
     await tool(tom, "unsend", { messageId: id });
+    // The report holds the one copy: no log of what anyone did keeps the words.
+    const logged = await rawSql.all<{ n: number }>(
+      "SELECT ((SELECT count(*) FROM core_audit WHERE input::text LIKE '%Slow ones should%') + (SELECT count(*) FROM core_audit_changes WHERE diff::text LIKE '%Slow ones should%'))::int AS n",
+    );
+    expect(logged).toEqual([{ n: 0 }]);
     const looked = await run<{ item: unknown; around: { words: string; this: boolean }[] }>(
       "x.community.checkItem",
       { kind: "message", id },
@@ -386,6 +391,34 @@ describe("a children's class", () => {
     expect((await chats(priya)).find((c) => c.id === juniors)).toMatchObject({ parents: true });
     const photo = { chatId: juniors, key: unique("key-of-phone"), photo: "fil_none" };
     expect(await why(tool(priya, "say", photo))).toMatchObject({ rule: "children_photos" });
+  });
+
+  it("is any chat a parent is in for a child, and closes to photos for everyone there", async () => {
+    const ava = await child("Ava", mei);
+    const ivy = await child("Ivy", mei);
+    const mixed = await make("group", { name: "Open gym", chat: true });
+    await tool(tom, "join", { groupId: mixed });
+    const parents = async () => (await chats(tom)).find((c) => c.id === mixed)?.parents;
+    expect(await parents()).toBe(false);
+    const add = (childId: string) =>
+      run(
+        "x.community.addPerson",
+        { groupId: mixed, personId: mei.personId, childIds: [childId] },
+        staff(admin),
+      );
+    expect(await add(ava.personId)).toEqual({ added: true });
+    expect(await add(ivy.personId)).toEqual({ added: true });
+    expect((await chats(mei)).find((c) => c.id === mixed)?.forChild).toBe("Ava and Ivy");
+    expect(await parents()).toBe(true);
+    const photo = () => ({ chatId: mixed, key: unique("key-of-phone"), photo: "fil_none" });
+    expect(await why(tool(tom, "say", photo()))).toMatchObject({ rule: "children_photos" });
+    expect(await why(run("x.community.staffSay", photo(), staff(admin)))).toMatchObject({
+      rule: "children_photos",
+    });
+    // Back as themselves, they are there for no child, and it is an ordinary chat again.
+    await tool(mei, "leave", { groupId: mixed });
+    await tool(mei, "join", { groupId: mixed });
+    expect(await parents()).toBe(false);
   });
 });
 

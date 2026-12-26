@@ -152,6 +152,8 @@ export async function updateRecord(
     // private record (`ownPrivate`, ADR 2030).
     toolSet?: ReadonlySet<string>;
     takenBack?: boolean;
+    /** Fields the visibility seam sets itself, as on a create: never what a caller sent. */
+    seamSet?: ReadonlySet<string>;
   } = {},
 ): Promise<boolean> {
   const before = await loadRecord(ctx, object, id);

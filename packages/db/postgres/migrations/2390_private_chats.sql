@@ -68,6 +68,17 @@ CREATE TRIGGER core_conversation_direct_fixed BEFORE UPDATE OF kind, with_user_i
   FOR EACH ROW WHEN (NEW.kind <> OLD.kind OR NEW.with_user_id IS DISTINCT FROM OLD.with_user_id)
   EXECUTE FUNCTION core_conversation_direct_fixed();
 
+-- Reading a chat is not a change to it: only its two read marks may move and leave the version,
+-- which is what a reply, a Close or an Assign was read at.
+DROP TRIGGER core_conversation_stale ON core_conversation;
+CREATE TRIGGER core_conversation_stale BEFORE UPDATE ON core_conversation
+  FOR EACH ROW WHEN (
+    NEW.version <> OLD.version + 1
+    AND to_jsonb(NEW) - ARRAY['person_read_at', 'staff_read_at']
+      IS DISTINCT FROM to_jsonb(OLD) - ARRAY['person_read_at', 'staff_read_at']
+  )
+  EXECUTE FUNCTION core_conversation_stale();
+
 CREATE TABLE core_chat_opening (
   id text COLLATE "C" PRIMARY KEY,
   conversation_id text COLLATE "C" NOT NULL REFERENCES core_conversation (id) ON DELETE CASCADE,

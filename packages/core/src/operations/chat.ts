@@ -16,7 +16,6 @@
 //   chat.answerReport admins           done with one
 //   message.send      staff            answer someone in the inbox's chat
 import { jsonColumn } from "@composable-os/db";
-import { sql } from "kysely";
 import { z } from "zod";
 import { keepChatAlerts } from "../chat/alerts.ts";
 import {
@@ -48,6 +47,7 @@ import { loadInboxSettings } from "../inbox/settings.ts";
 import { decodeCursor, encodeCursor } from "../list.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { defineOperation, type HandlerContext, type RecordChange } from "../operation.ts";
+import { roleHasPermission } from "../principals.ts";
 import { sendReadyPushes } from "../routine-mail/pushes.ts";
 import { requireConversation } from "./inbox.ts";
 
@@ -454,26 +454,43 @@ export const chatMarkRead = defineOperation({
     ctx.write(
       ctx.db
         .updateTable("core_conversation")
-        .set({ [mark]: ctx.now, version: sql<number>`version + 1` })
+        // Not a change to the conversation: its version is what a reply or a Close was read at.
+        .set({ [mark]: ctx.now })
         .where("id", "=", row.id),
     );
     return { read: true };
   },
 });
 
+/** The admins who can read a report of a chat with `account` (chat.reports), itself never one. */
+async function reportReaders(ctx: HandlerContext, account: string): Promise<string[]> {
+  const rows = await ctx.db
+    .selectFrom("core_user")
+    .select(["id", "role"])
+    .where("kind", "=", "human")
+    .where("pack_role", "is", null)
+    .where("support_grant_id", "is", null)
+    .where("deactivated_at", "is", null)
+    .where("id", "<>", account)
+    .orderBy("id")
+    .execute();
+  return rows.filter((user) => roleHasPermission(user.role, "chat:open")).map((user) => user.id);
+}
+
 export const chatReport = defineOperation({
   name: "chat.report",
   description:
     "Sends the business one message of a private chat the caller is in, with up to ten before it " +
-    "if they choose, and a note. Admins read those words and no more of the chat. The other " +
-    "person is not told.",
+    "if they choose, and a note. Admins read those words and no more of the chat, but never one " +
+    "about themselves. The other person is not told. `readers` is how many admins can read it: " +
+    "0 where the only one is in the chat, and then it waits for another.",
   input: z.object({
     chatId,
     messageId: z.string().startsWith("act_").max(64),
     include: z.number().int().min(0).max(REPORT_BEFORE).default(0),
     note: z.string().trim().max(1000).optional(),
   }),
-  output: z.object({ reportId: z.string() }),
+  output: z.object({ reportId: z.string(), readers: z.number().int() }),
   permission: "chat:private",
   risk: "write",
   audiences: ["staff", "customer"],
@@ -515,10 +532,12 @@ export const chatReport = defineOperation({
       staff: firstName(await accountName(ctx, row.with_user_id)),
     };
     const id = newId("chatReport");
+    // Never the account the chat is with, an admin or not: they are not told of it (ADR 2194).
+    const readers = await reportReaders(ctx, row.with_user_id as string);
     const plan = await notifyStatements(
       ctx.db,
       {
-        to: [{ role: "admin" }],
+        to: readers.map((userId) => ({ userId })),
         type: "system.message",
         title: "Someone reported a private message",
         body: "It's at the top of the Inbox.",
@@ -549,7 +568,7 @@ export const chatReport = defineOperation({
       ...plan.statements,
     );
     record(ctx, { object: "chat", id: row.id, action: "update", after: { report: id } });
-    return { reportId: id };
+    return { reportId: id, readers: readers.length };
   },
 });
 

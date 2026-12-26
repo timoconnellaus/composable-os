@@ -1373,7 +1373,7 @@
     },
     {
       "name": "chat.report",
-      "description": "Sends the business one message of a private chat the caller is in, with up to ten before it if they choose, and a note. Admins read those words and no more of the chat. The other person is not told.",
+      "description": "Sends the business one message of a private chat the caller is in, with up to ten before it if they choose, and a note. Admins read those words and no more of the chat, but never one about themselves. The other person is not told. `readers` is how many admins can read it: 0 where the only one is in the chat, and then it waits for another.",
       "risk": "write",
       "audiences": [
         "customer"
@@ -1416,10 +1416,16 @@
         "properties": {
           "reportId": {
             "type": "string"
+          },
+          "readers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           }
         },
         "required": [
-          "reportId"
+          "reportId",
+          "readers"
         ],
         "additionalProperties": false
       },
@@ -23611,7 +23617,7 @@
                 ]
               },
               "forChild": {
-                "description": "The child you are here for, by first name",
+                "description": "The children you are here for, by first name",
                 "type": [
                   "string",
                   "null"
@@ -23968,7 +23974,7 @@
                   ]
                 },
                 "forChild": {
-                  "description": "The child you are here for, by first name",
+                  "description": "The children you are here for, by first name",
                   "type": [
                     "string",
                     "null"

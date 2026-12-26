@@ -301,9 +301,12 @@ function placesOf(s: CircleStanding): RawBuilder<unknown> {
   if (!member) return NOTHING;
   const own = s.refusal ? NOTHING : sql`1 = 1`;
   if (!member.part.for) return own;
-  const child = col(member.object, member.part.for);
-  const forChild = s.forPeople.length ? sql`${child} IN ${jsonList(s.forPeople)}` : NOTHING;
-  return sql`((${child} IS NULL AND ${own}) OR ${forChild})`;
+  const children = col(member.object, member.part.for);
+  // Any one of the children it names is enough: another's plan ending takes nobody out for them.
+  const forChild = s.forPeople.length
+    ? sql`EXISTS (SELECT 1 FROM jsonb_array_elements_text(${children}) AS child(id) WHERE child.id IN ${jsonList(s.forPeople)})`
+    : NOTHING;
+  return sql`((${children} IS NULL AND ${own}) OR ${forChild})`;
 }
 
 /** The groups the caller is in: everyone's, and those they are a live member of. */
@@ -498,6 +501,8 @@ export interface ChatState {
   group: string;
   /** How many places are held in its group; null for a group everyone is in. */
   people: number | null;
+  /** Whether anyone in its group is there for a child: a children's chat (ADR 2191). */
+  children: boolean;
   /** Others' messages since the moment asked about. */
   unread: number;
   /** The newest message they read, their own included. */
@@ -540,16 +545,18 @@ export async function chatStates(
       ? sql<{
           id: string;
           n: number | string;
-        }>`SELECT ${col(member.object, member.part.of)} AS id, count(*) AS n FROM ${table(member.object)} WHERE ${col(member.object, member.part.of)} IN ${jsonList(ids)} AND ${holds(member.object, member.part.in)} GROUP BY 1`.execute(
+          children: boolean | null;
+        }>`SELECT ${col(member.object, member.part.of)} AS id, count(*) AS n, ${member.part.for ? sql`bool_or(${col(member.object, member.part.for)} IS NOT NULL)` : sql`false`} AS children FROM ${table(member.object)} WHERE ${col(member.object, member.part.of)} IN ${jsonList(ids)} AND ${holds(member.object, member.part.in)} GROUP BY 1`.execute(
           reader.db,
         )
       : { rows: [] },
   ]);
   const inChat = new Map(said.rows.map((row) => [row.id, row]));
-  const people = new Map(places.rows.map((row) => [row.id, Number(row.n)]));
+  const inGroups = new Map(places.rows.map((row) => [row.id, row]));
   return groups.rows.map(({ id, everyone }) => ({
     group: id,
-    people: everyone ? null : (people.get(id) ?? 0),
+    people: everyone ? null : Number(inGroups.get(id)?.n ?? 0),
+    children: inGroups.get(id)?.children === true,
     unread: Number(inChat.get(id)?.unread ?? 0),
     last: inChat.get(id)?.last ?? null,
   }));
@@ -776,17 +783,19 @@ export async function circleCreate(
  * A change to what others read of a record needs what making it does: a person who was paused, or
  * whose plan ended, does not change the words others see. What it answers, or the group it is in,
  * never changes. Going back into a group is joining it again. Anything else on their own record
- * (asking again about one that was removed) is theirs. True when it takes their own message back:
- * the one change a customer's tool makes to read-only fields, and it only empties them.
+ * (asking again about one that was removed) is theirs. `takenBack` when it takes their own message
+ * back: the one change a customer's tool makes to read-only fields, and it only empties them.
+ * `host` is what the host writes beside it.
  */
 export async function circleUpdate(
   reader: CircleReader,
   object: ObjectDefinition,
   id: string,
   values: Record<string, unknown>,
-): Promise<boolean> {
+): Promise<{ takenBack: boolean; host: Record<string, unknown> }> {
+  const plain = { takenBack: false, host: {} };
   const part = object.circle;
-  if (!part) return false;
+  if (!part) return plain;
   const fixed =
     part.role === "post"
       ? part.group && [part.group.field]
@@ -803,7 +812,7 @@ export async function circleUpdate(
   }
   if (part.role === "member" && part.in.in.includes(String(values[part.in.field] ?? ""))) {
     const s = await readyCircle(reader, object);
-    if (!s) return false;
+    if (!s) return plain;
     if (!chatsOn(s) || s.refusal) assertTakesPart(s, object, true);
     const { rows } = await sql<{
       to: string;
@@ -811,19 +820,20 @@ export async function circleUpdate(
       reader.db,
     );
     await assertJoins(reader, s, rows[0]?.to ?? "");
-    return false;
+    // Whoever joins again themselves is there for themselves, not for a child they came with before.
+    return { takenBack: false, host: part.for ? { [part.for]: null } : {} };
   }
-  if (!("read" in part) || !part.read) return false;
+  if (!("read" in part) || !part.read) return plain;
   // Taking back their own message is theirs whether or not they are still in the chat.
   if (part.role === "message" && part.gone.in.includes(String(values[part.gone.field] ?? ""))) {
     await assertTakesBack(reader, object, part, id, values);
-    return true;
+    return { takenBack: true, host: {} };
   }
   const read = new Set<string>(part.read);
-  if (!Object.keys(values).some((name) => read.has(name))) return false;
+  if (!Object.keys(values).some((name) => read.has(name))) return plain;
   const s = await readyCircle(reader, object);
   if (s) (part.role === "message" ? assertChats : assertTakesPart)(s, object, false);
-  return false;
+  return plain;
 }
 
 /** Taking a message back empties it, and only one others still read: not one that was removed. */

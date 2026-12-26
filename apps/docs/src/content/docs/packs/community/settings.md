@@ -13,7 +13,7 @@ Settings are typed, edited in Settings → Extensions. They are about the place 
 | `on` | `boolean` | Customers' posts | `false` | a person's to change | People post, comment and like. Off, only the business's news shows. Before you turn it on, have a lawyer look at your age rule and at who answers for what people post. |
 | `chats` | `boolean` | Chat in groups | `false` | a person's to change | You make the groups. Turn a chat on in each group that should have one. Off, every chat is closed, and nothing in them is deleted. Before you turn it on, have a lawyer look at your age rule. |
 | `childrenPhotos` | `boolean` | Photos in children's chats | `false` | a person's to change | Parents and staff members can send photos in the chat of a children's class. Before you turn it on, have a lawyer look at photos of children. |
-| `clearOldChats` | `boolean` | Delete old chat messages | `false` | a person's to change | Deletes what was said in a group chat after the number of months below. It can't be undone. Before you turn it on, have a lawyer look at how long you must keep messages. |
+| `clearOldChats` | `boolean` | Delete old chat messages | `false` | a person's to change | Deletes what was said in a group chat after the number of months below. A reported message stays until you answer the report. It can't be undone. Before you turn it on, have a lawyer look at how long you must keep messages. |
 | `keepChatsMonths` | `number` | Keep chat messages for this many months | `24` | min 1; max 120; a person's to change |   |
 | `likeAndComment` | `boolean` | Like and comment | `true` |   | People like and comment on posts. |
 | `postToHome` | `boolean` | Post to everyone | `true` |   | People post to everyone. Off, they post in their groups only. |
