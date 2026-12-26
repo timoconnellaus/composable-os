@@ -53,7 +53,7 @@ export function eventSteps(o: DemoOptions): DemoStep[] {
             description: "Bring the family. We cook, you bring something to drink.",
             status: "on_sale",
             places: 60,
-            goodToKnow: "Bring a chair and something to drink.",
+            goodToKnow: { lines: [{ text: "Bring a chair and something to drink." }] },
           },
         },
         {

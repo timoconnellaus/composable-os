@@ -334,8 +334,9 @@ async function runStep(
     if (step.tolerate?.includes(out.result)) return;
   }
   // Paid through the pretend provider, as its page's Pay does: its verified events then make
-  // what a payment makes (the membership, the shipment, the tickets).
-  if (step.pay && typeof out.url === "string") {
+  // what a payment makes (the membership, the shipment, the tickets). An order with nothing to pay is
+  // booked by its checkout (ADR 2431), whose address is then the way back, not a page to pay on.
+  if (step.pay && typeof out.url === "string" && !out.url.startsWith(DEMO_RETURN_ORIGIN)) {
     const ref = /\/fake\/pay\/([^/?#]+)/.exec(out.url)?.[1];
     if (!ref || !(await payPretendCheckout(ctx.integrations, await paymentsTarget(ctx.db), ref))) {
       throw new ValidationError("The pretend payment provider did not take the payment");
