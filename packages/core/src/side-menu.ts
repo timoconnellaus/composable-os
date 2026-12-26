@@ -17,6 +17,7 @@ import {
   type PlaceItem,
   type PlaceTab as ProductTab,
   SIDE_BAR_MAX,
+  SIDE_ROW_PAGES,
   SIDE_SETTINGS_PAGE,
   type SideCreate,
   type SideMenu,
@@ -47,8 +48,10 @@ export interface MySideView {
   count: boolean;
   /** The records it lists: what is counted, and what the page's mixed list reads. Null: a core page's. */
   reads: { object: string; filter: ViewFilter | null } | null;
-  /** Its lines in the page's mixed list; null, none. */
-  row: { kind: string; name: string | null; cells: Record<string, string> } | null;
+  /** The core page the mixed list reads its lines from, where it is one. */
+  core: "owing" | "inbox" | null;
+  /** Its lines in the page's mixed list; null, none. `at`: the field they stand in order of. */
+  row: { kind: string; name: string | null; cells: Record<string, string>; at: string } | null;
 }
 
 export interface MySideTab extends PlaceTab {
@@ -66,6 +69,8 @@ export interface MySidePage extends MyPlace {
   columns: { key: string; label: string }[] | null;
   /** The words of the mixed list's button for making one of them. */
   add: string | null;
+  /** The mixed list is oldest first. */
+  oldest: boolean;
 }
 
 /** The address of a page's mixed list. */
@@ -190,6 +195,10 @@ export function buildSideMenu(input: BuildSideInput): MySideMenu {
             }
           : null;
     const readable = reads !== null || part?.kind === "core";
+    const core =
+      part?.kind === "core" && !packRole && Object.hasOwn(SIDE_ROW_PAGES, part.ref)
+        ? (part.ref as MySideView["core"])
+        : null;
     const { row } = said;
     return {
       ...tab,
@@ -197,8 +206,16 @@ export function buildSideMenu(input: BuildSideInput): MySideMenu {
         shown: said.shown === "any" && !readable ? "always" : (said.shown ?? "always"),
         count: readable && (said.count ?? false),
         reads,
+        core,
         row:
-          row && reads ? { kind: row.kind, name: row.name ?? null, cells: { ...row.cells } } : null,
+          row && (reads || core)
+            ? {
+                kind: row.kind,
+                name: row.name ?? null,
+                cells: { ...row.cells },
+                at: row.at ?? "createdAt",
+              }
+            : null,
       },
     };
   };
@@ -214,7 +231,7 @@ export function buildSideMenu(input: BuildSideInput): MySideMenu {
       label: page.all.label,
       route: mixedRoute(page.key),
     };
-    const view: MySideView = { shown: "always", count: false, reads: null, row: null };
+    const view: MySideView = { shown: "always", count: false, reads: null, core: null, row: null };
     return [{ ...tabOf([part], page.all.label), view }, ...views];
   };
 
@@ -280,6 +297,7 @@ export function buildSideMenu(input: BuildSideInput): MySideMenu {
                 .map((c) => ({ ...c }))
             : null,
         add: mixed ? (page.all?.add ?? null) : null,
+        oldest: mixed && (page.all?.oldest ?? false),
       });
     }
     if (!pages.length) continue;
@@ -368,6 +386,7 @@ function addExtras(
           views: false,
           columns: null,
           add: null,
+          oldest: false,
         });
       }
       continue;
@@ -391,6 +410,7 @@ function addExtras(
           views: false,
           columns: null,
           add: null,
+          oldest: false,
         },
       ],
       settings: null,

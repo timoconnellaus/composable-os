@@ -22,12 +22,12 @@ import {
   ACCESS_PAGES,
   SIDE_AREAS_MAX,
   SIDE_BAR_MAX,
-  SIDE_CELL_KIND,
-  SIDE_CELL_RECORD,
   SIDE_COUNT_PAGES,
   SIDE_CREATES,
+  SIDE_LIST_CELLS,
   SIDE_MANAGER,
   SIDE_PAGES_MAX,
+  SIDE_ROW_PAGES,
   SIDE_SETTINGS,
   SIDE_SETTINGS_PAGE,
   type SideArea,
@@ -287,20 +287,23 @@ function checkViews(
     if (!tab.row) continue;
     if (!page.all) issue(at, `${name} has lines in a mixed list the page does not have (all)`);
     if (!words(tab.row.kind)) issue(at, `${name} says what one of it is (row.kind)`);
-    if (!list) {
-      issue(at, `${name} has no lines for a mixed list`);
-    }
+    // What its lines can say that is no field: a list's, or the few of a core page that has lines.
+    const says = list ? SIDE_LIST_CELLS : core ? SIDE_ROW_PAGES[core] : undefined;
+    if (!says) issue(at, `${name} has no lines for a mixed list`);
     for (const key of Object.keys(tab.row.cells ?? {})) {
       if (!columns.has(key)) issue(at, `${name} fills "${key}", which is no column`);
       if (key === page.all?.columns[0]?.key) {
         issue(at, `${name} fills "${key}", the first column, which is its name (row.name)`);
       }
     }
-    if (!list) continue;
-    const named = Object.values(tab.row.cells ?? {}).filter(
-      (field) => field !== SIDE_CELL_KIND && field !== SIDE_CELL_RECORD,
-    );
-    for (const field of [...(tab.row.name ? [tab.row.name] : []), ...named]) {
+    if (!says) continue;
+    const named = Object.values(tab.row.cells ?? {}).filter((field) => !says.includes(field));
+    for (const field of [tab.row.name, tab.row.at, ...named]) {
+      if (field === undefined) continue;
+      if (!list || field.startsWith("#")) {
+        issue(at, `${name} has no "${field}" to show in a mixed list`);
+        continue;
+      }
       const why = facts?.missingField(list, field);
       if (why) issue(at, why);
     }

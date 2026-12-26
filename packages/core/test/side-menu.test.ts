@@ -193,13 +193,18 @@ describe.each(["fixture", "gym"] as const)("the %s's side menu", (product) => {
     // them a list they open.
     const pathOf = (route: string) => route.split("?")[0] ?? route;
     for (const page of pagesOf(answer)) {
-      const own = page.tabs.flatMap((t) =>
-        t.view?.row && t.view.reads ? [t.view.reads.object] : [],
-      );
+      const own = page.tabs.flatMap((t) => {
+        if (!t.view?.row) return [];
+        const [part] = t.parts;
+        // A list's records each open under it; a screen's lines, and a core page's, open there.
+        return part?.kind === "list" && t.view.reads
+          ? [`/x/${t.view.reads.object}`]
+          : [part?.route ?? "none"];
+      });
       for (const route of routes([page])) {
         if (page.columns && route === `/page/${page.key}`) {
           expect(own.length).toBeGreaterThan(0);
-          for (const object of own) expect(open).toContain(`/x/${object}`);
+          for (const at of own) expect(open).toContain(at);
         } else
           expect(open, route).toContain(page.views && !open.has(route) ? pathOf(route) : route);
       }
@@ -349,6 +354,48 @@ describe("the gym's menu, by role", () => {
       more: true,
       settings: { route: "/settings", back: "Back to the gym" },
     });
+  });
+});
+
+describe("the gym's Inbox and Overdue", () => {
+  beforeAll(() => install(packsOf("gym")));
+
+  const onPage = (answer: MyPlaces, key: string) => pagesOf(answer).find((p) => p.key === key);
+  const lists = (answer: MyPlaces, key: string) =>
+    (onPage(answer, key)?.tabs ?? []).flatMap((t) =>
+      t.view?.row ? [t.view.core ?? t.view.reads?.object ?? "none"] : [],
+    );
+  const columns = (answer: MyPlaces, key: string) =>
+    onPage(answer, key)?.columns?.map((c) => c.key);
+
+  it("lists what is written in and what is owed with a pack's records, the oldest owed first", async () => {
+    await use("gym", "on");
+    const answer = await mine(owner);
+    expect(lists(answer, "inboxPage")).toEqual(["inbox", "forms.submission", "community.report"]);
+    expect(onPage(answer, "inboxPage")?.oldest).toBe(false);
+    expect(lists(answer, "overdue")).toEqual([
+      "owing",
+      "bookings.roombooking",
+      "bookings.appointment",
+    ]);
+    expect(onPage(answer, "overdue")?.oldest).toBe(true);
+    expect(columns(answer, "overdue")).toEqual(["name", "owes", "why", "date"]);
+  });
+
+  it.each(ROLES)("lists for a $name only what they may open", async (who) => {
+    await use("gym", "on");
+    const answer = await mine(await account(who));
+    const open = new Set(routes(answer.places));
+    for (const page of pagesOf(answer)) {
+      for (const tab of page.tabs) {
+        if (tab.view?.core) for (const part of tab.parts) expect(open).toContain(part.route);
+      }
+      // A pack's role has none of the app's own lists, so none of its mixed ones.
+      if ("pack" in who) expect(page.columns, page.key).toBeNull();
+      // A column has a list to fill it, or it is not drawn.
+      const filled = new Set(page.tabs.flatMap((t) => Object.keys(t.view?.row?.cells ?? {})));
+      for (const { key } of page.columns?.slice(1) ?? []) expect(filled).toContain(key);
+    }
   });
 });
 

@@ -1,7 +1,7 @@
 // The gym's side menu (ADR 2700): the areas and pages the owner agreed on 2026-12-26, for a gym
 // whose switch is on. It arranges what `menu.places` holds and opens nothing more. A page with
 // `views` is one page made of several of today's, a button for each under its name; one that only
-// holds several (Overdue, Timetable) shows them as its tabs.
+// holds several (Timetable) shows them as its tabs.
 //
 // Events is a page of Classes, and Courses a page of Programs. Each is one entry below, so moving
 // one is moving its lines to another area.
@@ -24,7 +24,6 @@ export const sideMenu: SideMenu = {
             { screen: "core/door" },
             { screen: "core/desk" },
           ],
-          words: ["approvals"],
         },
       ],
     },
@@ -36,8 +35,47 @@ export const sideMenu: SideMenu = {
         {
           key: "inboxPage",
           label: "Inbox",
-          holds: [{ core: "inbox" }],
-          words: ["texts", "messages", "email"],
+          views: true,
+          all: {
+            label: "Everything",
+            columns: [
+              { key: "name", label: "From" },
+              { key: "kind", label: "Kind" },
+              { key: "about", label: "About" },
+              { key: "when", label: "When" },
+            ],
+          },
+          holds: [
+            {
+              core: "inbox",
+              label: "Messages",
+              row: { kind: "Message", cells: { kind: "#kind", about: "#about", when: "#when" } },
+            },
+            {
+              list: "forms.submission",
+              view: "newAnswers",
+              label: "Form answers",
+              count: true,
+              row: {
+                kind: "Form answer",
+                name: "person",
+                cells: { kind: "#kind", about: "form", when: "#when" },
+              },
+            },
+            // No number: its screen has one line for a post however many people reported it.
+            {
+              screen: "community/check",
+              label: "Reported posts",
+              shown: "any",
+              reads: { list: "community.report", where: { field: "state", is: "open" } },
+              row: {
+                kind: "Reported post",
+                name: "who",
+                cells: { kind: "#kind", about: "reason", when: "#when" },
+              },
+            },
+          ],
+          words: ["texts", "messages", "email", "answers", "to check"],
         },
       ],
     },
@@ -131,7 +169,6 @@ export const sideMenu: SideMenu = {
           key: "community",
           label: "Community",
           holds: [
-            { screen: "community/check" },
             { list: "community.post", label: "Posts" },
             { list: "community.group", label: "Groups" },
             { screen: "community/settings", label: "Settings" },
@@ -215,11 +252,50 @@ export const sideMenu: SideMenu = {
         {
           key: "overdue",
           label: "Overdue",
+          views: true,
+          all: {
+            label: "Owed",
+            columns: [
+              { key: "name", label: "Member" },
+              { key: "owes", label: "Owes" },
+              { key: "why", label: "Why" },
+              { key: "date", label: "Date" },
+            ],
+            oldest: true,
+          },
+          // Everyone who owes, for whatever: each list on its own is found by search.
           holds: [
-            { core: "owing" },
+            {
+              core: "owing",
+              shown: "search",
+              row: {
+                kind: "Payment",
+                cells: { owes: "#amount", why: "#about", date: "#when" },
+              },
+            },
             { screen: "memberships/queue" },
-            { list: "bookings.roombooking", view: "roomsToPay" },
-            { list: "bookings.appointment", view: "appointmentsToPay" },
+            {
+              list: "bookings.roombooking",
+              view: "roomsToPay",
+              shown: "search",
+              row: {
+                kind: "Room booking",
+                name: "person",
+                at: "startsAt",
+                cells: { owes: "amount", why: "#kind", date: "#when" },
+              },
+            },
+            {
+              list: "bookings.appointment",
+              view: "appointmentsToPay",
+              shown: "search",
+              row: {
+                kind: "One to one",
+                name: "person",
+                at: "startsAt",
+                cells: { owes: "amount", why: "#kind", date: "#when" },
+              },
+            },
           ],
           words: ["owes money", "to sort", "failed payments", "debts"],
         },
@@ -335,9 +411,8 @@ export const sideMenu: SideMenu = {
               label: "Help pages",
               row: { kind: "Help page", cells: { kind: "#kind", state: "publishState" } },
             },
-            { list: "forms.submission", label: "Answers" },
           ],
-          words: ["posts", "help pages", "forms", "answers"],
+          words: ["posts", "help pages", "forms"],
         },
         { key: "campaigns", label: "Campaigns", holds: [{ screen: "pipelines/campaigns" }] },
         {
