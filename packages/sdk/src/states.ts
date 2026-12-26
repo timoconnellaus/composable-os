@@ -125,6 +125,10 @@ export interface WindowNumberFrom {
  * for `{ at }`. When any of them has no value the window cannot be worked out, and a customer's
  * move is refused. Every field a path passes through is this extension's own: a field of its
  * objects, or one it adds to another extension's object (`fields: { "deals.deal": … }`).
+ *
+ * `orLater` (stage 165, ADR 2253) is a datetime field, named as `at` is: when it has a value later
+ * than the moment worked out, it is the moment. Somebody moved in from a waitlist close to a class
+ * is given until then to cancel for free. Empty, it changes nothing.
  */
 export interface WindowBound {
   at: string;
@@ -132,6 +136,7 @@ export interface WindowBound {
   atMinute?: WindowNumber;
   minutesBefore?: WindowNumber;
   zone?: string;
+  orLater?: string;
 }
 
 /** A window on a move or a create (ADR 0503). */
@@ -220,7 +225,7 @@ export interface StatesSpec {
 const fieldName = z.string().max(40);
 const stateValue = z.string().min(1).max(100);
 const fieldPath = z.string().min(1).max(122);
-const windowNumber = (number: z.ZodNumber) =>
+export const windowNumber = (number: z.ZodNumber) =>
   z.union([
     number,
     fieldPath,
@@ -243,6 +248,7 @@ export const windowBoundSchema = z.union([
       atMinute: windowNumber(z.number().int().min(0).max(1439)).optional(),
       minutesBefore: windowNumber(z.number().int().min(-527_040).max(527_040)).optional(),
       zone: fieldPath.optional(),
+      orLater: fieldPath.optional(),
     })
     .strict(),
 ]);
@@ -720,6 +726,7 @@ export function windowChecks(
       contract(`${path}.atMinute.held`, "What a person holds gives days and minutes, not a time");
     }
     if (b.zone !== undefined) checkPath(b.zone, `${path}.zone`, "timezone");
+    if (b.orLater !== undefined) checkPath(b.orLater, `${path}.orLater`, "datetime");
   };
   const checkWindow = (window: MoveWindow | undefined, path: string) => {
     for (const end of ["from", "until"] as const) {

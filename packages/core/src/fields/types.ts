@@ -979,6 +979,8 @@ export type WindowBoundDefinition =
       atMinute?: WindowNumberDefinition | undefined;
       minutesBefore?: WindowNumberDefinition | undefined;
       zone?: string | undefined;
+      /** A datetime that is the moment when it is later than the one worked out (ADR 2253). */
+      orLater?: string | undefined;
     };
 
 /** When a customer may make a move or a create (the SDK's MoveWindow). */
@@ -1009,6 +1011,29 @@ export interface WaitlistDefinition {
   promotedAt?: string | undefined;
   passedOverAt?: string | undefined;
   passedOverReason?: string | undefined;
+  /** The datetime that says who is next where it is set, else when each was made (ADR 2252). */
+  order?: string | undefined;
+  /** The most who may wait, by a customer's own join; no number, no limit (ADR 2252). */
+  most?: WindowNumberDefinition | undefined;
+  drop?:
+    | { until: string; minutes: WindowNumberDefinition; late: WindowBoundDefinition }
+    | undefined;
+  offers?: WaitlistOffersDefinition | undefined;
+}
+
+/** The SDK's WaitlistOffers, with registry names. */
+export interface WaitlistOffersDefinition {
+  way: { field?: string | undefined; setting: string };
+  minutes: WindowNumberDefinition;
+  quiet?: { from: string; until: string; zone?: string | undefined } | undefined;
+  askedAt: string;
+  answerBy: string;
+  answer: string;
+  answeredAt: string;
+  toldAt: string;
+  watch?:
+    | { object: string; on: string; person: string; active: string; toldAt: string }
+    | undefined;
 }
 
 /** The limits behaviour as the host enforces it (the SDK's LimitsSpec, validated, ADR 2131). */

@@ -1134,6 +1134,28 @@ function claimsDefinition(
               promotedAt: named(waitlist.promotedAt),
               passedOverAt: named(waitlist.passedOverAt),
               passedOverReason: named(waitlist.passedOverReason),
+              order: named(waitlist.order),
+              most: waitlist.most,
+              drop: waitlist.drop
+                ? { ...waitlist.drop, until: named(waitlist.drop.until) as string }
+                : undefined,
+              offers: waitlist.offers
+                ? {
+                    ...waitlist.offers,
+                    askedAt: named(waitlist.offers.askedAt) as string,
+                    answerBy: named(waitlist.offers.answerBy) as string,
+                    answer: named(waitlist.offers.answer) as string,
+                    answeredAt: named(waitlist.offers.answeredAt) as string,
+                    toldAt: named(waitlist.offers.toldAt) as string,
+                    // An object of the same extension: its own fields keep their names.
+                    watch: waitlist.offers.watch
+                      ? {
+                          ...waitlist.offers.watch,
+                          object: `${object.extensionId}.${waitlist.offers.watch.object}`,
+                        }
+                      : undefined,
+                  }
+                : undefined,
             },
           }
         : {}),

@@ -1072,6 +1072,12 @@
       "hostInternal": true
     },
     {
+      "name": "waitlist.answer",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "waitlist.position",
       "audiences": ["staff", "customer"],
       "risk": "read",
