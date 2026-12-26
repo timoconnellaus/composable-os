@@ -134,8 +134,9 @@ export function SideSearch({
   });
   const known = useMemo(() => {
     const menu = side ? sideResults(side, olderNames) : [];
+    // Some have no page: Add's own forms, the keyboard shortcuts.
     const routes = new Set(menu.map((r) => r.route));
-    return [...menu, ...others.filter((r) => !routes.has(r.route))];
+    return [...menu, ...others.filter((r) => !r.route || !routes.has(r.route))];
   }, [side, others]);
   const order: Record<SideResult["kind"], number> = { page: 0, settings: 1, add: 2, other: 3 };
   const pages = findResults(known, typed).sort((a, b) => order[a.kind] - order[b.kind]);

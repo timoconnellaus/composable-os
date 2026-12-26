@@ -307,3 +307,18 @@ describe("the menu's parts", () => {
     expect(html).toContain("<button");
   });
 });
+
+describe("what was opened lately", () => {
+  it("is one person's: forgotten when someone else signs in, or their role changes", async () => {
+    const { keepFor, openedLately, remember } = await import("../src/lib/back-trail.ts");
+    keepFor("u1 admin");
+    remember({ href: "/people/per_1", label: "Sam Okafor" });
+    keepFor("u1 admin");
+    expect(openedLately().map((s) => s.label)).toEqual(["Sam Okafor"]);
+    keepFor("u2 admin");
+    expect(openedLately()).toEqual([]);
+    remember({ href: "/people/per_1", label: "Sam Okafor" });
+    keepFor("u2 viewer");
+    expect(openedLately()).toEqual([]);
+  });
+});

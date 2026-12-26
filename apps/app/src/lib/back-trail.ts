@@ -4,8 +4,10 @@
 // The way back is kept per history entry (as the scroll positions are, scroll-memory.ts), in this
 // page only: nothing is written to the browser, so nobody finds the last person's trail on a
 // computer several people sign in to. After a reload a record names its own list again. The same
-// moves fill search's "Opened lately", kept and forgotten the same way.
-import { useMatches, useRouter, useRouterState } from "@tanstack/react-router";
+// moves fill search's "Opened lately", kept and forgotten the same way. Both are one person's: a
+// tab left open is asked again who is signed in, and someone else signing in from another tab (or
+// the same person's role changing) forgets them.
+import { useMatches, useRouteContext, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useSide } from "./places.ts";
 import {
@@ -32,6 +34,16 @@ interface Entry {
 
 const trails = new Map<string, Entry>();
 const opened: Step[] = [];
+/** Whose they are: the person and the role they have. */
+let whose = "";
+
+/** Forgets what was kept for anybody but `who`. Told before the frame draws any of it. */
+export function keepFor(who: string): void {
+  if (who === whose) return;
+  whose = who;
+  trails.clear();
+  opened.length = 0;
+}
 
 /** What a link or a move carries in the history entry's state (never in its address). */
 export interface MoveState {
@@ -58,7 +70,7 @@ function stepFrom(side: MySide, href: string): Step | null {
   return words ? { href, label: short(words) } : null;
 }
 
-function remember(step: Step): void {
+export function remember(step: Step): void {
   const path = (href: string) => {
     const at = locationOf(href);
     return `${at.pathname}?${at.record ?? ""}`;
@@ -75,6 +87,10 @@ export const openedLately = (): readonly Step[] => opened;
 /** Keeps the way back as the person moves: once, in the one side menu's frame. */
 export function useKeepTrail(side: MySide | null): void {
   const router = useRouter();
+  const { user, packRole } = useRouteContext({ from: "/_app" });
+  // While drawing, so the page under the frame never has the last person's; nothing is kept on the
+  // server, which draws for everybody.
+  if (typeof document !== "undefined") keepFor(`${user.id} ${packRole?.name ?? user.role}`);
   useEffect(() => {
     if (!side) return;
     const { history } = router;
@@ -111,12 +127,14 @@ export function useKeepTrail(side: MySide | null): void {
 export function useTrail(): readonly Step[] {
   const pathname = useMatches({ select: (matches) => matches.at(-1)?.pathname });
   const key = useRouterState({ select: (s) => keyOf(s.location.state, s.location.href) });
-  const kept = useRef<readonly Step[]>([]);
+  const kept = useRef<{ whose: string; steps: readonly Step[] }>({ whose, steps: [] });
   const entry = trails.get(key);
   const same = (a: string, b: string) => a.replace(/\/$/, "") === b.replace(/\/$/, "");
   // The address changes before the page does: the page that is leaving keeps the way back it had.
-  if (entry && pathname && same(entry.pathname, pathname)) kept.current = entry.steps;
-  return kept.current;
+  if (entry && pathname && same(entry.pathname, pathname)) {
+    kept.current = { whose, steps: entry.steps };
+  }
+  return kept.current.whose === whose ? kept.current.steps : [];
 }
 
 /**
