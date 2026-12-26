@@ -79,6 +79,12 @@ describe("core registry", () => {
           "inbox.settings.get": "inbox:manage",
           // Who a campaign's text would go to is read by whoever may send it (ADR 1370).
           "campaign.check": "texts:send",
+          // A private chat is read by its two people, or by an admin who opened it (ADR 2194).
+          "chat.get": "chat:private",
+          "chat.list": "chat:private",
+          "chat.between": "chat:open",
+          "chat.readOpened": "chat:open",
+          "chat.reports": "chat:open",
         };
         if (op.risk === "read" && readsByName[op.name]) {
           expect(op.permission).toBe(readsByName[op.name]);

@@ -65,6 +65,7 @@ export function AddPhoto({
   onAdded,
   onRemoved,
   onSending,
+  asks = false,
 }: {
   use: PhotoUse;
   /** Whose it is, when it is not the person's own: a child linked to them. */
@@ -79,9 +80,11 @@ export function AddPhoto({
   onRemoved?: ((photo: SentPhoto) => void) | undefined;
   /** One is on its way, or no longer: a screen says so when its own button is pressed too soon. */
   onSending?: ((sending: boolean) => void) | undefined;
+  /** Asks where from as soon as it is drawn: the screen's own button brought it here. */
+  asks?: boolean;
 }) {
   const [state, setState] = useState<State>({ at: "none" });
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(asks);
   const [opening, setOpening] = useState(false);
   /** The one on its way: leaving the screen, or taking it off, stops it. */
   const going = useRef<{ stop: () => void } | null>(null);

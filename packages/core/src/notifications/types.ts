@@ -29,6 +29,10 @@ export const NOTIFICATION_TYPES = {
   "inbox.assigned": { label: "Conversations given to you", category: "inbox" },
   /** Someone replied on a conversation you have. */
   "inbox.reply": { label: "Replies on your conversations", category: "inbox" },
+  /** Someone messaged the business from the app and nobody has the conversation. */
+  "inbox.new": { label: "New messages nobody has", category: "inbox" },
+  /** Someone you look after wrote to you, or an admin opened that chat. */
+  "chat.message": { label: "Private messages", category: "inbox" },
   /** A staff note on a conversation mentions you. */
   "inbox.mention": { label: "Mentions in notes", category: "inbox" },
   /** A reply target is near on a conversation you have (or nobody has it: the admins). */

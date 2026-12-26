@@ -22,6 +22,7 @@ import { type Kysely, type RawBuilder, type SqlBool, sql } from "kysely";
 import { ForbiddenError, NotFoundError } from "./errors.ts";
 import { getObject } from "./fields/index.ts";
 import {
+  PACK_ROLE_CHATS,
   PACK_ROLE_CORE_READS,
   PACK_ROLE_OWN,
   PACK_ROLE_PEOPLE,
@@ -57,6 +58,7 @@ const LIMIT_PASSES: ReadonlySet<string> = new Set([
   ...PACK_ROLE_PEOPLE,
   // Their texts (stage 98): `text.thread` holds the limit itself, as `person.basics` does.
   ...PACK_ROLE_TEXTS,
+  ...PACK_ROLE_CHATS,
   // A waiting upload of the account's own (ADR 0834): it names no record, and never a note.
   ...PACK_ROLE_UPLOADS,
 ]);

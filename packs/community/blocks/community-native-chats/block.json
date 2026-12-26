@@ -1,0 +1,26 @@
+{
+  "name": "community-native-chats",
+  "pack": "community",
+  "skin": "native",
+  "operations": [
+    "x.community.chats",
+    "x.community.chat",
+    "x.community.say",
+    "x.community.unsend",
+    "x.community.likeMessage",
+    "x.community.readChat",
+    "x.community.chatAlerts",
+    "x.community.report",
+    "x.community.block",
+    "x.community.leave",
+    "x.community.rulesRead"
+  ],
+  "files": ["chats-button.tsx", "chats-screen.tsx", "group-chat.tsx", "LICENSE"],
+  "dependsOn": ["native-base", "native-chat", "native-photos", "community-native-feed"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-community": "*",
+    "lucide-react-native": "1.67.0"
+  },
+  "noPurchase": true
+}

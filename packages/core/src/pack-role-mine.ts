@@ -33,6 +33,7 @@ import type { ObjectDefinition } from "./fields/types.ts";
 import type { ExtensionCaller } from "./operation.ts";
 import {
   fitObjectOf,
+  PACK_ROLE_CHATS,
   PACK_ROLE_CORE_READS,
   PACK_ROLE_FIT,
   PACK_ROLE_OWN,
@@ -79,6 +80,7 @@ const LIMIT_PASSES: ReadonlySet<string> = new Set([
   ...PACK_ROLE_PEOPLE,
   // Their texts (stage 98): `text.thread` holds the looks-after limit itself.
   ...PACK_ROLE_TEXTS,
+  ...PACK_ROLE_CHATS,
   // A waiting upload of the account's own (ADR 0834): it names no record, and never a note.
   ...PACK_ROLE_UPLOADS,
 ]);

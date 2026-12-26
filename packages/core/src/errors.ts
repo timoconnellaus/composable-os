@@ -416,6 +416,14 @@ const REFUSALS: Refusal[] = [
         reason: "conversation_changed",
       }),
   },
+  // A private chat's message (migration 2390) that is not private to its account, or on a record.
+  {
+    rules: ["core_activity_direct"],
+    refuse: () =>
+      new ConflictError("A private chat's messages stay between its two people", {
+        reason: "chat_private",
+      }),
+  },
   {
     rules: ["core_saved_reply_stale"],
     refuse: () =>

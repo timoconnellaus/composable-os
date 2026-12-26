@@ -1546,6 +1546,46 @@ export interface CoreConversationTable {
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   version: ColumnType<number, number | undefined, number>;
+  kind: ColumnType<
+    "inbox" | "app" | "direct",
+    "inbox" | "app" | "direct" | undefined,
+    "inbox" | "app" | "direct"
+  >;
+  with_user_id: ColumnType<string | null, string | null | undefined, string | null>;
+  person_read_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  staff_read_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+}
+
+export interface CoreChatOpeningTable {
+  id: string;
+  conversation_id: string;
+  admin_id: string;
+  admin_name: string;
+  reason: string;
+  opened_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  ends_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  ended_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+export interface CoreChatReportTable {
+  id: string;
+  conversation_id: string;
+  person_id: string;
+  user_id: string;
+  reported_by: "person" | "staff";
+  note: ColumnType<string | null, string | null | undefined, string | null>;
+  messages: ColumnType<JsonValue, JsonInput, JsonInput>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  answered_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  answered_by: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface CoreCreditNoteTable {
@@ -5453,6 +5493,8 @@ export interface PostgresCoreDatabase {
   core_contact_suppression: CoreContactSuppressionTable;
   core_content_generation: CoreContentGenerationTable;
   core_conversation: CoreConversationTable;
+  core_chat_opening: CoreChatOpeningTable;
+  core_chat_report: CoreChatReportTable;
   core_credit_note: CoreCreditNoteTable;
   core_credit_note_line: CoreCreditNoteLineTable;
   core_credit_note_refund: CoreCreditNoteRefundTable;

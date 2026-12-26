@@ -1,9 +1,9 @@
 // A conversation's reply box (stage 36 step 3): "Reply" (the words for the person, with saved
 // replies whose slots the host fills) and "Note" (staff only, never sent, with mentions).
 //
-// Sending a reply is `message.send`, which comes with email in and out (step 2) and chat for
-// customers (step 4): until then the Reply tab holds the words and says sending is not on yet,
-// and nothing here sends or records a reply. "Draft with AI" is step 6's.
+// A chat from the app is answered with `message.send` (stage 159): sent again, a reply that failed
+// keeps its key, so it is kept once. Sending email comes with step 2's second half: until then
+// that Reply tab holds the words and says sending is not on yet. "Draft with AI" is step 6's.
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -39,10 +39,13 @@ export interface StaffOption {
 export function Composer({
   conversationId,
   channel,
+  app,
   staff,
 }: {
   conversationId: string;
   channel: ConversationChannel;
+  /** Their chat from the app, which is answered here. */
+  app: boolean;
   /** Staff who read the inbox: who a note may mention (the host checks each). */
   staff: StaffOption[];
 }) {
@@ -51,6 +54,8 @@ export function Composer({
   const [note, setNote] = useState("");
   const [mentions, setMentions] = useState<string[]>([]);
   const [missing, setMissing] = useState<string[]>([]);
+  const [replyKey, setReplyKey] = useState(() => crypto.randomUUID());
+  const send = useOpMutation("message.send", { invalidates: ["conversation.", "inbox."] });
   const writeNote = useOpMutation("message.note", { invalidates: ["conversation.", "inbox."] });
 
   async function insertSaved(id: string) {
@@ -60,6 +65,18 @@ export function Composer({
         text.trim() ? `${text.replace(/\s+$/, "")}\n\n${filled.body}` : filled.body,
       );
       setMissing(filled.missing);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
+
+  async function onSend() {
+    if (!reply.trim()) return;
+    try {
+      await send.mutateAsync({ id: conversationId, key: replyKey, words: reply });
+      setReply("");
+      setMissing([]);
+      setReplyKey(crypto.randomUUID());
     } catch (error) {
       toast.error(errorMessage(error));
     }
@@ -106,13 +123,25 @@ export function Composer({
         )}
         <div className="flex flex-wrap items-center gap-2">
           <SavedReplyMenu channel={channel} onPick={(id) => void insertSaved(id)} />
-          <Button type="button" className="ml-auto" disabled aria-describedby="send-off">
+          <Button
+            type="button"
+            className="ml-auto"
+            disabled={!app || !reply.trim() || send.isPending}
+            aria-describedby="send-hint"
+            onClick={() => void onSend()}
+          >
             Send
           </Button>
         </div>
-        <p id="send-off" className="text-xs text-muted-foreground" data-testid="send-off">
-          Sending from the inbox is not switched on yet. Keep the team in the loop with a note.
-        </p>
+        {app ? (
+          <p id="send-hint" className="text-xs text-muted-foreground">
+            They read it in the app, under your first name.
+          </p>
+        ) : (
+          <p id="send-hint" className="text-xs text-muted-foreground" data-testid="send-off">
+            Sending from the inbox is not switched on yet. Keep the team in the loop with a note.
+          </p>
+        )}
       </TabsContent>
       <TabsContent value="note">
         <form className="grid gap-2" onSubmit={(e) => void onNote(e)}>

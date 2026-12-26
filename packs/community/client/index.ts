@@ -206,6 +206,8 @@ const REFUSALS = [
   "business",
   "blocked_word",
   "house_rules",
+  "children_photos",
+  "chat_off",
 ] as const;
 export type RefusalKind =
   | (typeof REFUSALS)[number]
@@ -344,3 +346,5 @@ function allHooks(
 }
 
 export type CommunityHooks = ReturnType<typeof allHooks>;
+
+export * from "./chats.ts";

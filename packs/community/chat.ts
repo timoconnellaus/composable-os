@@ -80,8 +80,12 @@ async function settingsOf(ctx: ExtensionContext): Promise<Record<string, unknown
   return items[0]?.values ?? {};
 }
 
+/** A photo in a children's class's chat waits for the business to say so (the settings page). */
+const mayAddPhotos = (parents: boolean, settings: Record<string, unknown>): boolean =>
+  !parents || settings.childrenPhotos === true;
+
 /** The caller's chats as the host counts them, with what each is and what they chose for it. */
-async function chatsOf(ctx: ExtensionContext) {
+async function chatsOf(ctx: ExtensionContext, settings: Record<string, unknown>) {
   const marks = await mine(ctx, CHAT_MARK, { limit: 100 });
   const { chats } = await ctx.ops.call<{ chats: ChatState[] }>("circle.chats", {
     object: MESSAGE,
@@ -121,6 +125,7 @@ async function chatsOf(ctx: ExtensionContext) {
         forChild: forName?.split(/\s+/)[0] ?? null,
         parents: v.children === true,
         youWrite: v.chatOpen === true,
+        photos: mayAddPhotos(v.children === true || Boolean(child), settings),
         youMayLeave: placeOf.has(group.id),
         alerts: (text(markOf.get(group.id)?.values.alerts) ?? "all") as Alerts,
         unread: chat.unread,
@@ -138,6 +143,7 @@ const about = z.object({
   forChild: z.string().nullable().describe("The child you are here for, by first name"),
   parents: z.boolean().describe("A children's class: parents and coaches, never the children"),
   youWrite: z.boolean().describe("Its people write in it; off, only the {term:business} does"),
+  photos: z.boolean().describe("A photo may be sent in it"),
   youMayLeave: z.boolean(),
   alerts: alerts.describe("all, replies (only to you) or none"),
   unread: z.number(),
@@ -150,8 +156,10 @@ const you = z.object({
   contact: z.string().nullable(),
 });
 
-async function youOf(ctx: ExtensionContext): Promise<z.infer<typeof you>> {
-  const standing = await standingOf(ctx);
+async function youOf(
+  ctx: ExtensionContext,
+  standing: Awaited<ReturnType<typeof standingOf>>,
+): Promise<z.infer<typeof you>> {
   const profile = standing.chats ? await profileOf(ctx) : null;
   return {
     on: standing.chats,
@@ -172,7 +180,8 @@ export const chats = defineTool({
   risk: "read",
   audiences: customer,
   async handler(_input, ctx) {
-    const [who, found] = await Promise.all([youOf(ctx), chatsOf(ctx)]);
+    const standing = await standingOf(ctx);
+    const [who, found] = await Promise.all([youOf(ctx, standing), chatsOf(ctx, standing.settings)]);
     const newest = found.flatMap((chat) => (chat.last ? [chat.last] : []));
     const last = newest.length
       ? await mine(ctx, MESSAGE, {
@@ -243,7 +252,8 @@ export const chat = defineTool({
   risk: "read",
   audiences: customer,
   async handler(input, ctx) {
-    const [who, found] = await Promise.all([youOf(ctx), chatsOf(ctx)]);
+    const standing = await standingOf(ctx);
+    const [who, found] = await Promise.all([youOf(ctx, standing), chatsOf(ctx, standing.settings)]);
     const open = found.find((one) => one.id === input.chatId);
     if (!open) throw new OpsCallError("not_found", "You're not in this chat");
     const page = await mine(ctx, MESSAGE, {
@@ -264,9 +274,12 @@ export const chat = defineTool({
   },
 });
 
-/** A photo in a children's class's chat waits for the business to say so (the settings page). */
-function assertPhoto(given: string | undefined, parents: boolean, on: unknown): void {
-  if (given && parents && on !== true) {
+function assertPhoto(
+  given: string | undefined,
+  parents: boolean,
+  settings: Record<string, unknown>,
+): void {
+  if (given && !mayAddPhotos(parents, settings)) {
     throw new OpsCallError("invalid_input", "Photos are off in this chat. Send words instead.", {
       rule: "children_photos",
     });
@@ -299,7 +312,7 @@ export const say = defineTool({
       const group = await ctx.ops.call<HostRecord>("my.get", { object: GROUP, id: input.chatId });
       const places = await mine(ctx, MEMBER, { filter: is("group", input.chatId), limit: 1 });
       const parents = group.values.children === true || Boolean(places.items[0]?.values.forChild);
-      assertPhoto(input.photo, parents, standing.settings.childrenPhotos);
+      assertPhoto(input.photo, parents, standing.settings);
     }
     try {
       await ctx.ops.call("my.create", {
@@ -550,7 +563,7 @@ export const staffSay = defineTool({
         rule: "chat_off",
       });
     }
-    assertPhoto(input.photo, group.values.children === true, settings.childrenPhotos);
+    assertPhoto(input.photo, group.values.children === true, settings);
     if (input.answers) {
       const to = await ctx.ops.call<HostRecord>("record.get", {
         object: MESSAGE,

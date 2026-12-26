@@ -31,7 +31,8 @@ export const inboxSettingsGet = defineOperation({
   name: "inbox.settings.get",
   description:
     "Read the shared inbox's settings: the categories conversations are filed under, in the " +
-    "order they are offered. A human admin in the app only.",
+    "order they are offered, and whether people message the business and the staff who look after " +
+    "them from the app. A human admin in the app only.",
   input: z.object({}),
   output: settingsOutput,
   permission: "inbox:manage",
@@ -53,6 +54,11 @@ export const inboxSettingsUpdate = defineOperation({
     "automations and extensions are refused.",
   input: z.object({
     categories: z.array(categorySchema).max(MAX_CATEGORIES).optional(),
+    messageUs: z.boolean().optional().describe("People message the business from the app"),
+    coachChats: z
+      .boolean()
+      .optional()
+      .describe("People and the staff who look after them have private chats in the app"),
   }),
   output: settingsOutput.extend({ previous: settingsOutput }),
   permission: "inbox:manage",
@@ -61,11 +67,13 @@ export const inboxSettingsUpdate = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     if (Object.values(input).every((value) => value === undefined)) {
-      throw new ValidationError("Pass what to change: categories");
+      throw new ValidationError("Pass what to change: categories, messageUs or coachChats");
     }
     const previous = await loadInboxSettings(ctx.db);
     const next = {
       ...previous,
+      ...(input.messageUs === undefined ? {} : { messageUs: input.messageUs }),
+      ...(input.coachChats === undefined ? {} : { coachChats: input.coachChats }),
       ...(input.categories ? { categories: distinctCategories(input.categories) } : {}),
     };
     const value = JSON.stringify(next);

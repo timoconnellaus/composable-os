@@ -3209,6 +3209,40 @@ export interface CoreConversationTable {
   created_at: Timestamp;
   updated_at: Timestamp;
   version: Defaulted<number>;
+  /**
+   * Migration 2390 (ADR 2193): `app` is a person's one chat with the business, `direct` a private
+   * chat with one staff account (`with_user_id`), left out of every read but the chat's own.
+   */
+  kind: Defaulted<"inbox" | "app" | "direct">;
+  with_user_id: Defaulted<string | null>;
+  person_read_at: Defaulted<Timestamp | null>;
+  staff_read_at: Defaulted<Timestamp | null>;
+}
+
+/** Migration 2390 (ADR 1070): an admin opened one private chat to read it, and why. */
+export interface CoreChatOpeningTable {
+  id: string;
+  conversation_id: string;
+  admin_id: string;
+  admin_name: string;
+  reason: string;
+  opened_at: Timestamp;
+  ends_at: Timestamp;
+  ended_at: Defaulted<Timestamp | null>;
+}
+
+/** Migration 2390 (ADR 1070): words from a private chat that one of its two sent the business. */
+export interface CoreChatReportTable {
+  id: string;
+  conversation_id: string;
+  person_id: string;
+  user_id: string;
+  reported_by: "person" | "staff";
+  note: Defaulted<string | null>;
+  messages: JsonText;
+  created_at: Timestamp;
+  answered_at: Defaulted<Timestamp | null>;
+  answered_by: Defaulted<string | null>;
 }
 
 /**
@@ -6277,6 +6311,8 @@ export interface CoreDatabase {
   core_identify_lockout: CoreIdentifyLockoutTable;
   core_checklist: CoreChecklistTable;
   core_conversation: CoreConversationTable;
+  core_chat_opening: CoreChatOpeningTable;
+  core_chat_report: CoreChatReportTable;
   core_saved_reply: CoreSavedReplyTable;
   core_checklist_step: CoreChecklistStepTable;
   core_checklist_run: CoreChecklistRunTable;

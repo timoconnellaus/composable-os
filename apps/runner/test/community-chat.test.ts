@@ -299,6 +299,7 @@ describe("a group's chat", () => {
       expect(JSON.stringify(rows)).not.toContain("Do not repeat");
       return [...new Set(rows.map((row) => row.recipient_person_id))].sort();
     };
+    await told(); // What was said before this is told first.
     expect(await told()).toEqual([mei.personId]);
     expect(await told(tomsOwn)).toEqual([mei.personId, tom.personId].sort());
   });
