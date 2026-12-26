@@ -74,3 +74,13 @@ export async function expectReadable(page: Page, selector: string): Promise<void
     selector,
   ).toEqual([]);
 }
+
+/** A record made through the host, as the signed-in owner. */
+export async function made(page: Page, object: string, values: Record<string, unknown>) {
+  const response = await page.request.post("/api/v1/op/record.create", {
+    data: { object, values },
+    headers: { "idempotency-key": crypto.randomUUID() },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+  return ((await response.json()) as { data: { id: string } }).data;
+}

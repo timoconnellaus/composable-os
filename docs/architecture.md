@@ -716,7 +716,9 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   (`sideMenu`: areas, each with pages; [ADR 2700](adr/2700-one-side-menu-behind-a-switch.md)), which
   `places.mine` adds as `side` for a client whose `COS_SIDE_MENU` is on (`sideMenuOn`,
   `packages/core/src/side-menu.ts`); it rearranges the places and opens nothing more, and the app draws
-  it in place of the slices (`apps/app/src/components/frame/side-frame.tsx`, chosen in `useSide`). `gym` (an owner's 19 places in eight
+  it in place of the slices (`apps/app/src/components/frame/side-frame.tsx`, chosen in `useSide`). A
+  page may join several lists in one, which the app reads and draws at `/page/<page>`
+  (`apps/app/src/components/places/mixed-list.tsx`). `gym` (an owner's 19 places in eight
   slices, a coach's 6) and `crm` (no slices) ship; [the products
   guide](guides/products.md) says how one is written and chosen. `checkProduct` holds a product to
   every pack the release carries: its menu names only packs it lists, every listed pack's

@@ -502,7 +502,9 @@ A "New event" form of every field breaks it.
 **Rule:** the staff app has one menu down the side, the same on every page. It has areas, and an
 area has pages: two levels, never a third. Pressing an area opens its first page and shows its
 pages in place; the arrow at its end shows them and goes nowhere. An area with one page has no
-arrow. Tabs over a page are only views of the same thing. A role sees only what it uses, and an
+arrow. Tabs over a page are only views of the same thing. Where several lists are one thing to the
+person using them, they are one page with a button for each view under its name, and its first view
+may be all of them in one list. A role sees only what it uses, and an
 area with nothing for it is left out.
 
 **Why:** when the menu changes with where you are, finding a page means knowing where it is first.

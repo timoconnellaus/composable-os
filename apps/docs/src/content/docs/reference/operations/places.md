@@ -88,7 +88,17 @@ No fields.
 | `side.areas[].pages[].tabs[].parts[].label` | string | yes |   |   |
 | `side.areas[].pages[].tabs[].parts[].route` | string | yes |   |   |
 | `side.areas[].pages[].tabs[].keywords` | array of string | yes |   |   |
+| `side.areas[].pages[].tabs[].view` | object or null | yes |   |   |
+| `side.areas[].pages[].tabs[].view.shown` | `"always"`, `"any"`, `"search"` | yes |   |   |
+| `side.areas[].pages[].tabs[].view.count` | boolean | yes |   |   |
+| `side.areas[].pages[].tabs[].view.reads` | object or null | yes |   |   |
+| `side.areas[].pages[].tabs[].view.row` | object or null | yes |   |   |
 | `side.areas[].pages[].words` | array of string | yes |   |   |
+| `side.areas[].pages[].views` | boolean | yes |   |   |
+| `side.areas[].pages[].columns` | array of object or null | yes |   |   |
+| `side.areas[].pages[].columns.key` | string | yes |   |   |
+| `side.areas[].pages[].columns.label` | string | yes |   |   |
+| `side.areas[].pages[].add` | string or null | yes |   |   |
 | `side.areas[].settings` | object or null | yes |   |   |
 | `side.areas[].settings.label` | string | yes |   |   |
 | `side.areas[].settings.route` | string | yes |   |   |

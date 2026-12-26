@@ -58,6 +58,7 @@ import { PageFrameContext as BlockPageFrameContext } from "../../../../../blocks
 import { HrefLink } from "../href-link.tsx";
 import { useProductName } from "../product-name.ts";
 import { MenuLink } from "./menu-link.tsx";
+import { PageViews } from "./page-views.tsx";
 import type { Badge } from "./slice-frame.tsx";
 
 const MENU_ID = "phone-menu";
@@ -74,8 +75,9 @@ export function useSideWhere(side: MySide | null): SideWhere | null {
   // A screen on a record is where the screens beside it are (a class's levels, ADR 2071).
   const area = side.areas.find((a) => a.pages.some((p) => p.key === beside?.place.key));
   const page = area?.pages.find((p) => p.key === beside?.place.key);
-  if (beside && !beside.exact && area && page) {
-    return { kind: "area", area, page, tab: beside.tab, exact: false };
+  const tab = page?.tabs.find((t) => t.key === beside?.tab.key);
+  if (beside && !beside.exact && area && page && tab) {
+    return { kind: "area", area, page, tab, exact: false };
   }
   for (const step of [...trail].reverse()) {
     const from = areaAt(side, locationOf(step.href));
@@ -461,16 +463,20 @@ function PageFrame({ where, children }: { where: SideWhere | null; children: Rea
   const at = useRouterState({ select: (s) => s.location.href });
   const drawn = useMatches({ select: (matches) => matches.at(-1)?.pathname });
   const next = useMemo(
-    () => (page && tab ? pageName(page, tab, locationOf(at), olderNames) : null),
+    () => ({
+      name: page && tab ? pageName(page, tab, locationOf(at), olderNames) : null,
+      views: page?.views && tab ? <PageViews page={page} open={tab} at={locationOf(at)} /> : null,
+    }),
     [at, page, tab],
   );
-  // The address changes before the page does: the page that is leaving keeps its name.
+  // The address changes before the page does: the page that is leaving keeps its name and views.
   const kept = useRef(next);
   if (drawn && sameAddress(drawn, locationOf(at).pathname)) kept.current = next;
-  const name = kept.current;
+  const { name, views } = kept.current;
   const value = useMemo(
     () => ({
       ...(name ? { name } : {}),
+      ...(views ? { views } : {}),
       ...(route && words
         ? {
             settings: (
@@ -497,7 +503,7 @@ function PageFrame({ where, children }: { where: SideWhere | null; children: Rea
           }
         : {}),
     }),
-    [href, label, name, route, words],
+    [href, label, name, route, views, words],
   );
   return (
     <PageFrameContext.Provider value={value}>
