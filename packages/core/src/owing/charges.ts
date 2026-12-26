@@ -70,6 +70,18 @@ async function comingPayment(
     .executeTakeFirst();
 }
 
+/** Whether a payment is coming that an amount could go on, or their plan is only on a break. */
+export async function hasPaymentComing(db: Kysely<CoreDatabase>, personId: string) {
+  const found = await db
+    .selectFrom("core_subscription")
+    .select("id")
+    .where("payer_person_id", "=", personId)
+    .where("state", "in", [...COMING, "paused"])
+    .limit(1)
+    .executeTakeFirst();
+  return found !== undefined;
+}
+
 /** The order a charge is when no payment is coming: owed from now, paid like any other. */
 async function orderFor(
   ctx: HandlerContext,

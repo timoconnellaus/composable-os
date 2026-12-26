@@ -38,7 +38,7 @@ import type { MovesDefinition, ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { assertThingBookable } from "../occupies/open.ts";
-import { type HandlerContext, type RecordChange, recordHostChange } from "../operation.ts";
+import type { HandlerContext } from "../operation.ts";
 import { createRecord, updateRecord } from "../operations/record.ts";
 import { enforceHold } from "../person-stops/enforce.ts";
 import { personMay } from "../person-stops/may.ts";
@@ -50,6 +50,7 @@ import { boundMoment, type PathReader, pathReader, UNREADABLE } from "../records
 import { guardStatement } from "../recurring/bookkeeping.ts";
 import { erasedAddresses } from "../sync/ingest.ts";
 import { isLiveDependant, linkGuardStatement } from "../visibility/guardians.ts";
+import { hostView } from "../visibility/host-view.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 import { paymentsTarget } from "./gateway.ts";
 import { hashOrderToken, newOrderToken, resolveBuyer } from "./guests.ts";
@@ -251,30 +252,7 @@ export async function priceInApp(
   return minor !== null && minor > 0 ? minor : null;
 }
 
-/**
- * A view of the context the host writes the record with: org-wide reads (a class type the public
- * cannot read is still the host's to read for the rules), its change recorded as the host's own
- * (ADR 0428), and an author for the row. Not a spread: on a guest's call the context has members
- * that throw when read.
- */
-export function hostView(ctx: HandlerContext): HandlerContext {
-  if (ctx.principal.kind === "staff") return ctx;
-  const caller = ctx.principal;
-  return Object.create(ctx, {
-    principal: { value: orgReader(ctx.db).principal },
-    onBehalfOf: { value: caller },
-    actor: { value: "automation" },
-    user: {
-      value: {
-        id: caller.kind === "customer" ? caller.customerId : "public",
-        email: "",
-        name: caller.kind,
-        role: "viewer",
-      },
-    },
-    recordChange: { value: (change: RecordChange) => recordHostChange(ctx, change) },
-  }) as HandlerContext;
-}
+export { hostView } from "../visibility/host-view.ts";
 
 /** The least and the most minutes `moves.hold` may say, and what it is while it says nothing. */
 const HOLD_MINUTES = { least: 5, most: 60, unset: 10 } as const;

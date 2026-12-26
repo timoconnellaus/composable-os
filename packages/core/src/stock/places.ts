@@ -78,3 +78,36 @@ export async function onHandAt(
   const row = rows[0];
   return Number(row?.places ?? 0) ? Number(row?.n ?? 0) : null;
 }
+
+/**
+ * Where one more or less of a sold thing is written: its own count, or the record it is counted as,
+ * at the place its sales come off, the one at `location` first. Null when nobody counts it.
+ */
+export async function stockHeldAt(
+  db: Kysely<CoreDatabase>,
+  object: string,
+  id: string,
+  location: string | null,
+): Promise<{ object: string; record: string; place?: string } | null> {
+  const row = await db
+    .selectFrom("core_capacity")
+    .select(["places", "pool_object_type", "pool_record_id", "sold_from"])
+    .where("object_type", "=", object)
+    .where("record_id", "=", id)
+    .executeTakeFirst();
+  if (!row) return null;
+  if (!row.sold_from || !row.pool_object_type || !row.pool_record_id) {
+    return row.places === null ? null : { object, record: id };
+  }
+  const as = { object: row.pool_object_type, record: row.pool_record_id };
+  const at = placesOf(getObject(as.object));
+  const { rows } =
+    at && location
+      ? await sql<{ id: string }>`
+        SELECT p.id FROM ${sql.table(at.source)} p JOIN core_stock_level h
+          ON h.place = p.id AND h.object_type = ${as.object} AND h.record_id = ${as.record} AND h.on_hand > 0
+        WHERE p.${sql.id(at.column)} = ${location}
+        ORDER BY p.id = ${row.sold_from} DESC, h.on_hand DESC, p.id LIMIT 1`.execute(db)
+      : { rows: [] };
+  return { ...as, place: rows[0]?.id ?? row.sold_from };
+}

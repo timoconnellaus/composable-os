@@ -375,6 +375,13 @@
       }
     },
     {
+      "name": "lend.options",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
       "name": "location.page",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",

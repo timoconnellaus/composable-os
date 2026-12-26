@@ -32,6 +32,7 @@ import {
   isRestrictedField,
   type JoinedManifest,
   type KeepsHoursManifest,
+  type LendsManifest,
   type LimitsManifest,
   type LocatedManifest,
   type NeededManifest,
@@ -144,6 +145,7 @@ export interface ObjectDefinitionJson {
   gear?: GearManifest;
   bring?: BringManifest;
   bringOf?: BringOfManifest;
+  lends?: LendsManifest;
   /** Who can have it, and records that mean someone has been here (stage 170, ADR 2300). */
   whoCan?: WhoCanManifest;
   joined?: JoinedManifest;
@@ -1916,6 +1918,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.gear ? { gear: object.definition.gear } : {}),
       ...(object.definition.bring ? { bring: object.definition.bring } : {}),
       ...(object.definition.bringOf ? { bringOf: object.definition.bringOf } : {}),
+      ...(object.definition.lends ? { lends: object.definition.lends } : {}),
       ...(object.definition.whoCan ? { whoCan: object.definition.whoCan } : {}),
       ...(object.definition.joined ? { joined: object.definition.joined } : {}),
       ...(object.definition.needs ? { needs: object.definition.needs } : {}),

@@ -68217,6 +68217,53 @@
       ]
     },
     {
+      "name": "lend.renew",
+      "description": "Platform use only (the minute cron, as the host): the next week or month of something kept until it is given up, once the one before has ended. It is charged on the person's next payment, once for each. With no payment coming any more it is due back instead.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "object",
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "ended": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "ended"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "location.close",
       "description": "Close a location: it takes no new classes, appointments or shifts. Classes already made there are not cancelled (cancel them with the closure or cancel tools, which tell customers). The last open location cannot be closed. A person only, never an AI. Returns the location.",
       "risk": "destructive",
@@ -81752,7 +81799,7 @@
     },
     {
       "name": "order.prices",
-      "description": "What things on sale cost, for a list of them: what everybody pays, what members pay, and what the person asked about would pay for one now. A visitor pays what everybody pays. A signed-in customer asks for themselves or someone they act for; staff name a person. Before any offer (discount.onSale); what a purchase comes to is order.quote's. Plans are not answered. Amounts are in the currency's minor unit; 0 is free. Read-only.",
+      "description": "What things on sale cost, for a list of them: what everybody pays, what people on a plan pay, and what the person asked about would pay for one now. A visitor pays what everybody pays. A signed-in customer asks for themselves or someone they act for; staff name a person. Before any offer (discount.onSale); what a purchase comes to is order.quote's. Plans are not answered. Amounts are in the currency's minor unit; 0 is free. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -81836,11 +81883,11 @@
                       "type": "null"
                     }
                   ],
-                  "description": "What members pay; null: the same as everybody"
+                  "description": "What people on a plan pay; null: the same as everybody"
                 },
                 "somePlans": {
                   "type": "boolean",
-                  "description": "The member price is only for people on some plans"
+                  "description": "Only some plans get the lower price"
                 },
                 "yours": {
                   "anyOf": [

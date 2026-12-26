@@ -10,6 +10,8 @@ import { waitlistMove } from "../capacity/waitlist.ts";
 import { ForbiddenError, ValidationError } from "../errors.ts";
 import { enforceSignedEntry } from "../family/signed.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { keepForBooking, moveKept } from "../lends/booked.ts";
+import { settleLoan } from "../lends/index.ts";
 import { enforceNeedsEntry } from "../needs/enforce.ts";
 import { assertThingBookable } from "../occupies/open.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -252,6 +254,15 @@ export async function applyTransition(
         { id, written, imported: options.imported === true },
       ),
     );
+    // What it lends, and what that costs (ADR 2453); what a booking borrows or buys (ADR 2454).
+    const settled = () => ({ ...(before ?? {}), ...written, ...outcome.values });
+    Object.assign(
+      outcome.values,
+      await settleLoan(ctx, object, id, before, settled(), options.by, options.imported === true),
+    );
+    if (object.bringOf && !options.imported)
+      await keepForBooking(ctx, object, id, before, settled());
+    if (before) await moveKept(ctx, object, id, before, settled());
     // How much one Person may hold (ADR 2131): a customer's own write, never staff's or the host's.
     if (options.by === "customer") {
       await assertLimits(ctx, object, id, before, {

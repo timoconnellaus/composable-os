@@ -165,13 +165,13 @@ export async function settleGear(
     if (options.imported) return NOTHING;
     // Held with its order: priced a moment ago, by the same call (`gearForHeld`).
     if (by === "host" && Object.hasOwn(written, spec.due)) return NOTHING;
-    const asked = await gearAsked(ctx, object, after);
-    if (!asked.length) {
-      return Object.hasOwn(written, spec.choices) ? kept(object, [], null) : NOTHING;
-    }
     const link =
       object.allowance?.kind === "spender" ? object.allowance.movedFrom?.field : undefined;
     const oldId = link ? idIn(after[link]) : null;
+    const asked = await gearAsked(ctx, object, after, undefined, { ids: [oldId] });
+    if (!asked.length) {
+      return Object.hasOwn(written, spec.choices) ? kept(object, [], null) : NOTHING;
+    }
     const old = oldId ? await loadRecord(orgReader(ctx.db), object, oldId) : null;
     const carried = new Map(
       gearChoicesOf(documentIn(old?.values[spec.choices])).map((c) => [c.item, c]),
@@ -229,7 +229,10 @@ export async function settleGear(
       }
     }
   }
-  const asked = await gearAsked(ctx, object, after);
+  const asked = await gearAsked(ctx, object, after, undefined, {
+    ids: [options.id],
+    said: saidIn(before[spec.choices]),
+  });
   const was = new Map(gearChoicesOf(documentIn(before[spec.choices])).map((c) => [c.item, c]));
   const said = saidIn(after[spec.choices]);
   judge(asked, rewritten ? said : new Map(), false);

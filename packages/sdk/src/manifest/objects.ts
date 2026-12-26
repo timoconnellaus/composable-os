@@ -21,6 +21,7 @@ import { discountManifestSchema } from "../discount.ts";
 import { givesManifestSchema } from "../gives.ts";
 import { intakeManifestSchema } from "../intake.ts";
 import { keepsHoursManifestSchema } from "../keeps-hours.ts";
+import { lendsManifestSchema } from "../lends.ts";
 import { limitsManifestSchema } from "../limits.ts";
 import { agreeManifestSchema, locatedManifestSchema } from "../located.ts";
 import { neededManifestSchema, needsManifestSchema } from "../needs.ts";
@@ -217,6 +218,8 @@ export const objectManifestSchema = z.object({
   quoted: quotedManifestSchema.optional(),
   team: teamManifestSchema.optional(),
   occupies: occupiesManifestSchema.optional(),
+  /** A record that lends something brought back (stage 185, ADR 2453). */
+  lends: lendsManifestSchema.optional(),
   keepsHours: keepsHoursManifestSchema.optional(),
   located: locatedManifestSchema.optional(),
   worksAt: worksAtManifestSchema.optional(),

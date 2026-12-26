@@ -157,11 +157,17 @@ function idStem(kind: Parameters<typeof newId>[0]): string {
  * a pack role is told only when the role reads `object` without a limit. Without
  * `notify`, the admins.
  */
-export async function stockKeepers(
+export const stockKeepers = (
   db: Kysely<CoreDatabase>,
   object: ObjectDefinition,
+): Promise<string[]> => toldOf(db, object, object.stock?.notify);
+
+/** The same, for any permission a declaration on `object` names (`lends.notify`). */
+export async function toldOf(
+  db: Kysely<CoreDatabase>,
+  object: ObjectDefinition,
+  permission: string | undefined,
 ): Promise<string[]> {
-  const permission = object.stock?.notify;
   const users = await db
     .selectFrom("core_user")
     .select(["id", "role", "pack_role", "granted_permissions"])

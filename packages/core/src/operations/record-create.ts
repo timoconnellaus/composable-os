@@ -9,6 +9,7 @@ import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import { assertFormQuestions, assertSubmissionByHost } from "../intake/declared.ts";
+import { loanValues } from "../lends/index.ts";
 import { assertLocationRules } from "../locations/index.ts";
 import { assertNeeds } from "../needs/write.ts";
 import { type HandlerContext, personsTool } from "../operation.ts";
@@ -100,7 +101,13 @@ export async function createRecord(
   const handed =
     options.by !== "host" && personsTool(ctx, object.extension) !== null && isGranted(object)
       ? await (await import("../orders/grants.ts")).handGrantValues(ctx, object, asked)
-      : asked;
+      : await loanValues(
+          ctx,
+          object,
+          asked,
+          options.by ?? callerMover(ctx),
+          options.imported === true,
+        );
   // A slug left empty is made from the title; one given must be free (ADR 0442).
   const withDefaults = await slugsForCreate(
     ctx,

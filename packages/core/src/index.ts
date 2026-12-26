@@ -321,6 +321,7 @@ export * from "./operations/import.ts";
 export { coreOperations } from "./operations/index.ts";
 export * from "./operations/integration.ts";
 export * from "./operations/judge.ts";
+export { runLendsDue } from "./operations/lends.ts";
 export * from "./operations/me.ts";
 export * from "./operations/me-attention.ts";
 export * from "./operations/me-portal.ts";

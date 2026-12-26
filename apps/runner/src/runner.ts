@@ -34,6 +34,7 @@ import {
   runChecklistDue,
   runDuplicateCron,
   runFollowUpsDue,
+  runLendsDue,
   runOutsideListsDue,
   runOwingDue,
   runPayoutsDue,
@@ -595,6 +596,7 @@ export async function minuteTick(env: Env, at: Date) {
       waitlist: null,
       repeats: null,
       timedMoves: null,
+      lends: null,
       acknowledgements: null,
       agreements: null,
       agreementCopies: null,
@@ -680,6 +682,14 @@ export async function minuteTick(env: Env, at: Date) {
   // host (a booking still booked after its class, on a class whose list was taken, a no-show).
   const timedMoves = await minuteStep("timed moves", () =>
     runTimedMovesDue(env.DB, {
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      events: jobsEventSink(jobScopeOf(env)),
+    }),
+  );
+  // Things kept until they are given up (stage 185, ADR 2453): the next week or month of a locker,
+  // on its person's next payment. With nothing lent it reads nothing.
+  const lends = await minuteStep("lends", () =>
+    runLendsDue(env.DB, {
       floor: parseFloor(env.APPROVAL_FLOOR),
       events: jobsEventSink(jobScopeOf(env)),
     }),
@@ -836,6 +846,7 @@ export async function minuteTick(env: Env, at: Date) {
     waitlist,
     repeats,
     timedMoves,
+    lends,
     staffing,
     checklists,
     bookingSystemLists,
