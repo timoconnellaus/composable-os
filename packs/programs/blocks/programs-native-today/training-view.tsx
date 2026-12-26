@@ -6,6 +6,7 @@
 // ADR 1770). It holds
 // no state: today-screen.tsx gives it its data and what each press does.
 import { t } from "@composable-os/pack-programs/messages";
+import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { EmptyState } from "../native-base/empty-state.tsx";
@@ -79,6 +80,10 @@ export interface TrainingViewOwn {
 }
 
 export interface TrainingViewProps {
+  /** Over the rest: an update to send, or a reply to one (stage 176). */
+  top?: ReactNode;
+  /** The way to the updates they sent; none where they sent none. */
+  updates?: { detail: string; onPress: () => void } | null | undefined;
   own?: TrainingViewOwn | undefined;
   empty?: boolean;
   /** Whether a session of today's is still to do; the kicker, name and line are that one's. */
@@ -101,6 +106,8 @@ export interface TrainingViewProps {
 export function TrainingView({
   empty = false,
   own,
+  top,
+  updates,
   hasHero,
   kicker,
   line,
@@ -119,17 +126,24 @@ export function TrainingView({
     return (
       <View style={{ flex: 1 }}>
         <Screen title={t("gym.app.titleTraining")}>
+          {top}
           <EmptyState
             title={t("gym.training.noSessionsThisWeek")}
             line={t("gym.training.noProgram", { coachName })}
           />
           <TabParts />
+          {updates ? (
+            <List>
+              <UpdatesRow {...updates} divider={false} />
+            </List>
+          ) : null}
         </Screen>
       </View>
     );
   return (
     <View style={{ flex: 1 }}>
       <Screen title={t("gym.app.titleTraining")}>
+        {top}
         {hasHero ? (
           <Hero
             image="none"
@@ -242,6 +256,7 @@ export function TrainingView({
             divider
             {...(progressPress ? { onPress: progressPress } : {})}
           />
+          {updates ? <UpdatesRow {...updates} divider /> : null}
         </List>
       </Screen>
       {own?.said ? (
@@ -250,6 +265,27 @@ export function TrainingView({
         </View>
       ) : null}
     </View>
+  );
+}
+
+function UpdatesRow({
+  detail,
+  onPress,
+  divider,
+}: {
+  detail: string;
+  onPress: () => void;
+  divider: boolean;
+}) {
+  return (
+    <ItemRow
+      title={t("gym.updates.yours")}
+      hasAttention={false}
+      detail={detail}
+      hasStatus={false}
+      divider={divider}
+      onPress={onPress}
+    />
   );
 }
 

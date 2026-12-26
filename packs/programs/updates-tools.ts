@@ -24,6 +24,7 @@ import {
   type DueState,
   EVERY,
   type Every,
+  hourInZone,
   missedInARow,
   NOTE_MAX,
   nextDue,
@@ -73,6 +74,7 @@ const dueOut = z.object({
   every,
   day: z.string().describe("The gym's day it is due"),
   dueAt: z.string(),
+  hour: z.number().describe("The hour of that day it is due by"),
   state,
   coach: z.string().nullable(),
   questions: z.array(question),
@@ -83,6 +85,7 @@ const sentOut = z.object({
   every,
   day: z.string(),
   dueAt: z.string(),
+  hour: z.number(),
   sentAt: z.string().nullable(),
   late: z.boolean(),
   coach: z.string().nullable(),
@@ -144,11 +147,15 @@ const isLate = (r: RecordShape) => {
   return sent !== null && due !== null && Date.parse(sent) > Date.parse(due);
 };
 
+const hourOf = (r: RecordShape) =>
+  hourInZone(text(r.values.dueAt) ?? "", text(r.values.timezone) ?? "UTC");
+
 const dueShape = (r: RecordShape): z.infer<typeof dueOut> => ({
   id: r.id,
   every: everyOf(r),
   day: text(r.values.day) ?? "",
   dueAt: text(r.values.dueAt) ?? "",
+  hour: hourOf(r),
   state: oneOf(state.options, r.values.state, "waiting"),
   coach: text(r.values.coachName),
   questions: questionsOf(r),
@@ -159,6 +166,7 @@ const sentShape = (due: RecordShape, given: RecordShape): z.infer<typeof sentOut
   every: everyOf(due),
   day: text(due.values.day) ?? "",
   dueAt: text(due.values.dueAt) ?? "",
+  hour: hourOf(due),
   sentAt: text(due.values.sentAt),
   late: isLate(due),
   coach: text(due.values.coachName),

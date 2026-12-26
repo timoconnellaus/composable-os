@@ -82,6 +82,8 @@ export function hostSession(options: HostOptions) {
 
   return {
     api,
+    /** This device's sign-in, for a photo sent to the host or shown from it. */
+    headers: () => session.headers(),
     /** Asks the host to email a sign-in code. The answer is the same whoever the address is. */
     async requestCode(email: string): Promise<boolean> {
       await session.requestCode(email, "customer");

@@ -11,6 +11,7 @@
     "programs-native-history",
     "programs-native-progress",
     "programs-native-own",
+    "programs-native-updates",
     "native-base"
   ],
   "packages": {

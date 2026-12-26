@@ -221,9 +221,12 @@ async function appConfig(env: Record<string, string>) {
   Object.assign(process.env, env);
   try {
     const module = (await import(pathToFileURL(out).href)) as {
-      default: (c: { config: Record<string, unknown> }) => Record<string, unknown>;
+      default: (c: {
+        config: Record<string, unknown>;
+        projectRoot: string;
+      }) => Record<string, unknown>;
     };
-    return module.default({ config: {} });
+    return module.default({ config: {}, projectRoot: join(dir, "apps/mobile") });
   } finally {
     for (const key of Object.keys(env)) {
       if (saved[key] === undefined) delete process.env[key];
@@ -289,6 +292,8 @@ describe("the app's identity from product.ts (criteria 1 and 10)", () => {
     // Alerts on the phone only for an app that asks for them (ADR 2080), whose build needs Apple's
     // ability and Google's file.
     expect(JSON.stringify(live)).not.toContain("expo-notifications");
+    // Nor the camera, in an app with no screen that takes a photo.
+    expect(JSON.stringify(live)).not.toContain("expo-image-picker");
     expect(live.extra).toMatchObject({ alerts: false });
     const before = read("product.ts");
     const asked = before.replace(
@@ -402,6 +407,9 @@ function typeErrors(): string[] {
       "@composable-os/pack-*/messages": source("packs/*/messages/en.ts"),
       "lucide-react-native": source("blocks/node_modules/lucide-react-native"),
       "react-native-svg": source("blocks/node_modules/react-native-svg"),
+      "expo-document-picker": source("blocks/node_modules/expo-document-picker"),
+      "expo-image-picker": source("blocks/node_modules/expo-image-picker"),
+      "expo-media-library": source("blocks/node_modules/expo-media-library"),
     },
   });
   return ts
@@ -447,6 +455,10 @@ describe("the app's tabs (stage 141)", () => {
     expect(read("blocks.lock.json")).toContain('"levels-native-mine"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-one-to-ones"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-rooms"');
+    // A coach's update may ask for a photo: the phone is told why.
+    expect(read("blocks.lock.json")).toContain('"native-photos"');
+    const config = await appConfig({ COS_ENV: "live", COS_APP_BUILD: "9" });
+    expect(JSON.stringify(config.plugins)).toContain("To take a photo you want to add.");
     expect((await cos(["client", "generate"])).code).toBe(0);
     expect(typeErrors()).toEqual([]);
   }, 120_000);

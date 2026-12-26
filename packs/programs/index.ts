@@ -1615,6 +1615,7 @@ export default defineExtension({
           "day",
           "opensAt",
           "dueAt",
+          "timezone",
           "questions",
           "state",
           "sentAt",

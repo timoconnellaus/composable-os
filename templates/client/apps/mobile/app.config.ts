@@ -9,6 +9,8 @@
 //   COS_HOST_URL       local development only: a host other than the environment's own
 //                      (http://localhost:8787). A store build never sets it; `cos app check`
 //                      refuses an environment with no hostname in product.ts.
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { appBuild } from "@composable-os/product";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 import { product } from "../../product.ts";
@@ -24,6 +26,19 @@ const INTER = [
 ] as const;
 const interPath = (file: string) => `./node_modules/@expo-google-fonts/inter/${file}`;
 
+/** What the phone says when a photo is first taken, chosen or saved (the native-photos block). */
+const PHOTOS: NonNullable<ExpoConfig["plugins"]> = [
+  [
+    "expo-image-picker",
+    {
+      cameraPermission: "To take a photo you want to add.",
+      photosPermission: "To choose a photo you want to add.",
+      microphonePermission: false,
+    },
+  ],
+  ["expo-media-library", { savePhotosPermission: "To save a photo to your phone." }],
+];
+
 /** A path from the root of the repo, as this folder sees it. */
 function fromApp(path: string): string {
   const dir = product.mobile?.dir ?? "apps/mobile";
@@ -31,7 +46,7 @@ function fromApp(path: string): string {
   return `${"../".repeat(dir.split("/").length)}${path}`;
 }
 
-export default ({ config }: ConfigContext): ExpoConfig => {
+export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
   const build = appBuild(product, process.env.COS_ENV || undefined);
   const number = Number(process.env.COS_APP_BUILD || "1");
   if (!Number.isInteger(number) || number < 1) {
@@ -68,6 +83,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ],
       // The phone's own alerts, only in an app product.ts says takes them (`mobile.app.alerts`).
       ...(store?.alerts ? ["expo-notifications"] : []),
+      // The camera and the phone's photos, asked for only in an app with a screen that takes one.
+      ...(existsSync(join(projectRoot, "src/blocks/native-photos")) ? PHOTOS : []),
     ],
     ...(store
       ? {

@@ -1,0 +1,18 @@
+{
+  "name": "programs-native-updates",
+  "pack": "programs",
+  "skin": "native",
+  "operations": ["x.programs.updatesMine", "x.programs.updateSend", "x.programs.updatesShare"],
+  "files": [
+    "update-flow.tsx",
+    "update-question-view.tsx",
+    "update-sent-view.tsx",
+    "updates-top.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": ["native-base", "native-photos"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-programs": "*"
+  }
+}

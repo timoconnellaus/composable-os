@@ -10,7 +10,8 @@
 // The app gives what only a phone has: `DemoVideo` plays an exercise's video in place (for
 // example expo-video), `onRestDone` and `onHoldDone` buzz (for example expo-haptics), and `kept`
 // is where the member's own workouts are kept on the phone (AsyncStorage, with a key for the
-// signed-in person): with it, closing the app part-way loses nothing.
+// signed-in person): with it, closing the app part-way loses nothing. `photos` is the camera and
+// how a photo is sent and shown, for an update that asks for one (stage 176).
 
 import { plural } from "@composable-os/client";
 import {
@@ -20,6 +21,7 @@ import {
   type OwnShown,
   ownDay,
   type ProgramsHooks,
+  type UpdatesMine,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
 import { type ComponentProps, useEffect, useRef, useState } from "react";
@@ -38,6 +40,15 @@ import { ProgressScreen } from "../programs-native-progress/progress-screen.tsx"
 import { SessionScreen } from "../programs-native-session/session-screen.tsx";
 import { TodayScreen } from "../programs-native-today/today-screen.tsx";
 import type { TrainingViewOwn } from "../programs-native-today/training-view.tsx";
+import {
+  EMPTY_DRAFT,
+  type UpdateDraft,
+  type UpdatePhotos,
+  type UpdatesAt,
+  type UpdatesHooks,
+  UpdatesScreen,
+} from "../programs-native-updates/update-flow.tsx";
+import { UpdatesTop } from "../programs-native-updates/updates-top.tsx";
 
 type SessionProps = ComponentProps<typeof SessionScreen>;
 
@@ -47,7 +58,9 @@ export type TrainingHooks = ComponentProps<typeof TodayScreen>["programs"] &
   ComponentProps<typeof HistoryScreen>["programs"] &
   ComponentProps<typeof ProgressScreen>["programs"] &
   // With this, the member's own workouts: an app built before them goes on without.
-  Partial<Pick<ProgramsHooks, "useOwnWorkouts">>;
+  Partial<Pick<ProgramsHooks, "useOwnWorkouts">> &
+  // With these, the updates their coach asks for.
+  Partial<UpdatesHooks>;
 
 type At =
   | { on: "today" }
@@ -55,9 +68,10 @@ type At =
   | { on: "history" }
   | { on: "progress" }
   | { on: "workout"; picking: boolean }
-  | { on: "saved"; workout: OwnShown; kept: boolean };
+  | { on: "saved"; workout: OwnShown; kept: boolean }
+  | { on: "updates"; at: UpdatesAt };
 
-type Props = { programs: TrainingHooks; kept?: OwnKept } & Pick<
+type Props = { programs: TrainingHooks; kept?: OwnKept; photos?: UpdatePhotos } & Pick<
   SessionProps,
   "DemoVideo" | "onRestDone" | "onHoldDone" | "defaultRest"
 >;
@@ -65,7 +79,44 @@ type Props = { programs: TrainingHooks; kept?: OwnKept } & Pick<
 export function TrainingTab(props: Props) {
   const useOwn = props.programs.useOwnWorkouts;
   // An app's hooks are fixed for its life, so which of the two is drawn never changes.
-  return useOwn ? <WithOwn {...props} useOwn={useOwn} /> : <Tab {...props} own={null} />;
+  return useOwn ? <WithOwn {...props} useOwn={useOwn} /> : <WithUpdates {...props} own={null} />;
+}
+
+/** Their updates, where the app has them; until they are read, and with no signal, nothing. */
+interface Updates {
+  hooks: UpdatesHooks;
+  mine: UpdatesMine | undefined;
+  photos: UpdatePhotos | undefined;
+}
+
+function WithUpdates({ photos, ...props }: Props & { own: Own | null }) {
+  const { useUpdatesMine, useSendUpdate, useShareUpdates } = props.programs;
+  return useUpdatesMine && useSendUpdate ? (
+    <ReadUpdates
+      {...props}
+      photos={photos}
+      hooks={{
+        useUpdatesMine,
+        useSendUpdate,
+        ...(useShareUpdates ? { useShareUpdates } : {}),
+      }}
+    />
+  ) : (
+    <Tab {...props} updates={null} />
+  );
+}
+
+function ReadUpdates({
+  hooks,
+  photos,
+  ...props
+}: Omit<Props, "photos"> & {
+  own: Own | null;
+  hooks: UpdatesHooks;
+  photos: UpdatePhotos | undefined;
+}) {
+  const mine = hooks.useUpdatesMine();
+  return <Tab {...props} updates={{ hooks, mine: mine.data, photos }} />;
 }
 
 function WithOwn({
@@ -80,10 +131,16 @@ function WithOwn({
     const sub = AppState.addEventListener("change", () => void flush().catch(() => undefined));
     return () => sub.remove();
   }, [flush]);
-  return <Tab {...props} own={own} />;
+  return <WithUpdates {...props} own={own} />;
 }
 
-function Tab({ programs, own, kept: _, ...device }: Props & { own: Own | null }) {
+function Tab({
+  programs,
+  own,
+  updates,
+  kept: _,
+  ...device
+}: Omit<Props, "photos"> & { own: Own | null; updates: Updates | null }) {
   const [at, setAt] = useState<At>({ on: "today" });
   const [sheet, setSheet] = useState<"start" | "goal" | null>(null);
   const gymToday = programs.useGymToday();
@@ -100,6 +157,11 @@ function Tab({ programs, own, kept: _, ...device }: Props & { own: Own | null })
     if (draft?.mode === "now" && draft.items.length)
       setAt((now) => (now.on === "today" ? { on: "workout", picking: false } : now));
   }, [ready, draft]);
+
+  const mine = updates?.mine;
+  const [drafts, setDrafts] = useState<Record<string, UpdateDraft>>({});
+  const toUpdates = (to: UpdatesAt | null) =>
+    setAt(to ? { on: "updates", at: to } : { on: "today" });
 
   useBack(at.on === "today" ? null : toToday);
   useWholeScreen(at.on !== "today" && !(at.on === "workout" && !draft));
@@ -126,6 +188,20 @@ function Tab({ programs, own, kept: _, ...device }: Props & { own: Own | null })
         today={today}
         onOpened={() => setAt({ on: "workout", picking: false })}
         onLeave={toToday}
+      />
+    );
+  if (updates && mine && at.on === "updates")
+    return (
+      <UpdatesScreen
+        updates={updates.hooks}
+        mine={mine}
+        photos={updates.photos}
+        drafts={drafts}
+        onDraft={(id, change) =>
+          setDrafts((all) => ({ ...all, [id]: change(all[id] ?? EMPTY_DRAFT) }))
+        }
+        at={at.at}
+        go={toUpdates}
       />
     );
   switch (at.on) {
@@ -159,6 +235,20 @@ function Tab({ programs, own, kept: _, ...device }: Props & { own: Own | null })
             onHistory={() => setAt({ on: "history" })}
             onProgress={() => setAt({ on: "progress" })}
             fallbackDay={own?.offline ? today : null}
+            top={
+              mine ? (
+                <UpdatesTop
+                  mine={mine}
+                  onAnswer={(due) => toUpdates({ on: "answer", id: due.id })}
+                  onOpen={(sent) => toUpdates({ on: "read", id: sent.id, from: "training" })}
+                />
+              ) : null
+            }
+            updates={
+              mine?.sent.length
+                ? { detail: sentCount(mine.sent.length), onPress: () => toUpdates({ on: "list" }) }
+                : null
+            }
             {...(own
               ? {
                   own: trainingOwn(own, today, {
@@ -207,6 +297,9 @@ function Tab({ programs, own, kept: _, ...device }: Props & { own: Own | null })
       );
   }
 }
+
+const sentCount = (count: number) =>
+  count === 1 ? t("gym.updates.countOne") : t("gym.updates.count", { count });
 
 const tomorrow = (today: string) =>
   new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);

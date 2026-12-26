@@ -7,7 +7,12 @@
 // react-native-qrcode-svg), and TrainingTab's `DemoVideo`, `onRestDone` and `onHoldDone` play an
 // exercise's video and buzz. `storage` (getItem and setItem, for example AsyncStorage) keeps what a
 // member filters classes by; without it the filter lasts while the app is open.
-import { createDoorHooks, createOpeningHoursHooks } from "@composable-os/client";
+import {
+  createDoorHooks,
+  createOpeningHoursHooks,
+  createPhotosHooks,
+  createPhotoUpload,
+} from "@composable-os/client";
 import { createBookingsHooks } from "@composable-os/pack-bookings/client";
 import { createContentHooks } from "@composable-os/pack-content/client";
 import { createLevelsHooks } from "@composable-os/pack-levels/client";
@@ -25,6 +30,7 @@ import { useRoomsPart } from "./blocks/bookings-native-rooms/rooms-part.tsx";
 import { newsPart } from "./blocks/content-native-news/news-part.tsx";
 import { levelsPart } from "./blocks/levels-native-mine/my-levels.tsx";
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
+import { photoDevice } from "./blocks/native-photos/device.ts";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
 import { addToPhone } from "./calendar.ts";
 
@@ -37,7 +43,7 @@ export const TAB_KEYS: readonly TabKey[] = ["home", "book", "calendar", "trainin
 const react = { useQuery, useMutation, useState, useEffect };
 
 export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabKey>[]] {
-  const { session, mediaUrl } = app;
+  const { session, mediaUrl, hostUrl } = app;
   const account = useAccount(app);
   const hooks = useMemo(
     () => ({
@@ -50,6 +56,14 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     }),
     [session],
   );
+  const photos = useMemo(() => {
+    const host = { baseUrl: hostUrl, headers: session.headers };
+    return {
+      device: photoDevice,
+      upload: createPhotoUpload(session.api, host),
+      hooks: createPhotosHooks(react, session.api, host),
+    };
+  }, [session, hostUrl]);
   // What a member books with one coach: beside the classes under Book, once the business offers one.
   const oneToOnes = useOneToOnesPart({
     bookings: hooks.bookings,
@@ -80,7 +94,8 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
           openers: { ...oneToOneOpener(hooks.bookings), ...roomOpener(hooks.bookings) },
           addToPhone,
         }),
-        training: <TrainingTab programs={hooks.programs} />,
+        // `photos`: a coach's update may ask for one, which only the two of them see.
+        training: <TrainingTab programs={hooks.programs} photos={photos} />,
         // Their level and what is left for the next, and a parent's children's.
         trainingParts: [levelsPart(hooks.levels)],
         bookings: hooks.bookings,
@@ -89,6 +104,6 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},
       }),
-    [account, hooks, mediaUrl, oneToOnes, rooms],
+    [account, hooks, mediaUrl, oneToOnes, photos, rooms],
   );
 }

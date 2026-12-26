@@ -7,6 +7,7 @@ import { TrainingTab } from "../../../packs/programs/blocks/programs-native-trai
 import { fakeClient, react } from "../src/fake.ts";
 import { ownBank, ownTraining } from "./data/own-workouts.ts";
 import { listRead, progress, today } from "./data/programs.ts";
+import { noUpdates } from "./data/updates.ts";
 
 const programs = createProgramsHooks(
   react,
@@ -18,6 +19,7 @@ const programs = createProgramsHooks(
     "x.programs.progress": { ...progress, assignments: [], own: 14 },
     "x.programs.ownTraining": ownTraining,
     "x.programs.ownBank": ownBank,
+    "x.programs.updatesMine": noUpdates,
     "my.list": listRead,
   }),
 );
