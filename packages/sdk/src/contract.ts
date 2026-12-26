@@ -1102,6 +1102,26 @@ export interface ExtensionContext {
    * personId)`). Anywhere else the host refuses the call's answer.
    */
   live: LiveModule;
+  /**
+   * Saves several things as one unit (ADR 2601): everything called through the `ops` it gives is
+   * kept when `work` finishes, and none of it when `work` throws or any save in it fails.
+   *
+   *   const order = await ctx.together(async (ops) => {
+   *     const made = await ops.call<{ id: string }>("record.create", { object, values });
+   *     await ops.call("record.update", { object: stock, id, values: { left } });
+   *     return made.id;
+   *   });
+   *
+   * Each call is checked, and recorded, as `ctx.ops.call` is, and a read in it sees the saves
+   * before it. The business's other saves wait while it runs, so work out what to save first: at
+   * most 20 calls and 5 seconds, of the record, task and activity operations only. A call that
+   * would wait for a person's approval undoes it all. While it is open, `ctx.ops`, `ctx.storage`
+   * and the rest are refused.
+   *
+   * Only for a pack this release runs in the host process, and not in a tool a customer called;
+   * anywhere else it throws and saves nothing.
+   */
+  together<T>(work: (ops: OpsModule) => Promise<T>): Promise<T>;
 }
 
 /** `ctx.live` (ADR 1030). */

@@ -71,6 +71,9 @@ Rules worth knowing before the first check:
 
 - **TypeScript is checked strictly** against this package's types (ES2022, no DOM). `ctx.ops.call`
   returns `unknown` unless you type it: `ctx.ops.call<{ name: string }>("organisation.get", { id })`.
+- **Each call is saved on its own.** A shipped pack running in the host process may save several
+  together, all or none: `ctx.together(async (ops) => …)` (ADR 2601). In the sandbox, where every
+  extension you install runs, it throws and saves nothing.
   `catch (error)` binds `unknown`: narrow it (`const e = error as { code?: string }`). There is no
   `fetch`, `Buffer` or Node API.
 - **Ids and names**: the extension id is 2–30 lowercase letters or digits (`projects`, not
