@@ -112,6 +112,10 @@ export const ID_PREFIXES = {
   guardianSigning: "gsg",
   ageStep: "ags",
   familyMail: "fml",
+  /** A guest's link to sign, an email about a waiver, and an answer about photos (stage 178). */
+  agreementLink: "agl",
+  waiverMail: "wml",
+  photoConsent: "phc",
   /** An amount for someone's next payment, a payment that failed, and an email about it (stage 160). */
   pendingCharge: "pch",
   owedPayment: "owp",

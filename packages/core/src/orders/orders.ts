@@ -934,6 +934,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
       guest: input.placedAs === "public",
       participant,
       payer: input.personId,
+      location: input.location,
     },
     input.agreements,
   );

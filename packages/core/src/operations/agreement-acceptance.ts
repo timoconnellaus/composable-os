@@ -61,7 +61,7 @@ const id = (what: string) => z.string().min(1).max(64).describe(what);
 const BY = ["self", "guardian", "guest", "paper"] as const;
 const HOW = ["typed", "drawn", "paper"] as const;
 const CHANNEL = ["web", "app", "paper", "desk", "link"] as const;
-const REASONS = ["never", "agree_again", "ask_again", "guardian"] as const;
+const REASONS = ["never", "agree_again", "ask_again", "guardian", "ended", "witness"] as const;
 
 const questionOut = z.object({
   key: z.string(),

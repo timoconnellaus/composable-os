@@ -17,6 +17,7 @@ import type { Kysely } from "kysely";
 import { savedName } from "../ages/enforce.ts";
 import { businessDayAt, personAgeOn } from "../ages/store.ts";
 import { agreementsDue } from "../agreements/due.ts";
+import { ALONE_POINT, DOOR_POINT } from "../agreements/rules.ts";
 import { worksThere } from "../allowance/records.ts";
 import { NotFoundError } from "../errors.ts";
 import { homeOf, mainLocation } from "../locations/home.ts";
@@ -45,9 +46,7 @@ import {
 } from "./settings.ts";
 import { fromWords } from "./words.ts";
 
-/** The two moments a business may ask for a document at the door (ADR 0641's points). */
-export const DOOR_POINT = "door";
-export const ALONE_POINT = "door_alone";
+export { ALONE_POINT, DOOR_POINT };
 
 export const DOOR_REASONS = [
   "on_hold",
@@ -335,16 +334,28 @@ async function* reasonsFor(
       participant: personId,
       payer: personId,
       now,
+      location: here.place.id,
     });
-    const first = due[0];
-    if (!first) continue;
+    const first = due.find((d) => d.reason !== "witness");
+    if (!first) {
+      const [waiting] = due;
+      if (!waiting) continue;
+      // Signed, and staff have still to sign as the witness (ADR 2380): nothing more to sign here.
+      yield says(
+        point === ALONE_POINT ? "sign_alone" : "sign",
+        "message",
+        `Ask staff to witness your signature on ${waiting.title} first.${staffLine}`,
+        { from: staffFrom },
+      );
+      continue;
+    }
     yield says(
       point === ALONE_POINT ? "sign_alone" : "sign",
       "sign",
       point === ALONE_POINT
         ? `Read and sign ${first.title} to get in when nobody is on.`
         : `Read and sign ${first.title} first.`,
-      { documentIds: due.map((d) => d.documentId) },
+      { documentIds: due.filter((d) => d.reason !== "witness").map((d) => d.documentId) },
     );
   }
   if (here.door.owingDays !== null) {

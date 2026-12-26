@@ -8,17 +8,20 @@
 // An acceptance of document D counts for D while (spec 44, "When an acceptance is current"):
 //   1. its version has taken effect and its number is at least D's agree_from;
 //   2. for a health document with "ask again after" set, it was made less than that many months ago;
+//      for any other, the day it ends has not passed (`ends_on`, ADR 2380);
 //   3. it is for that Person, and for a minor (a live dependant, or a Person staff marked) it was
 //      made by a guardian (with a live link at the time: the insert trigger checks it) or on paper;
 //   4. its Person is not in the Trash.
 // A newer counting acceptance replaces an older one for every purpose; both are kept.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { ValidationError } from "../errors.ts";
 import { listObjects } from "../fields/index.ts";
+import { mainLocation } from "../locations/home.ts";
 import { jsonList } from "../records/common.ts";
 import { dependantsSql, GUARDIAN_LINK } from "../visibility/guardians.ts";
 import { readRev } from "./documents.ts";
+import { ALONE_POINT, type AskedOf, DOOR_POINT, loadRules } from "./rules.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -29,8 +32,11 @@ export interface DueVersion {
   effectiveFrom: string;
 }
 
-/** Why a document is due: never agreed, agreed to a version before "agree again", or too long ago. */
-export type DueReason = "never" | "agree_again" | "ask_again" | "guardian";
+/**
+ * Why a document is due: never agreed, agreed to a version before "agree again", answered too long
+ * ago, only by themselves as a child, run out (ADR 2380), or, to get in, not witnessed yet.
+ */
+export type DueReason = "never" | "agree_again" | "ask_again" | "guardian" | "ended" | "witness";
 
 export interface DueDocument {
   documentId: string;
@@ -46,7 +52,7 @@ export interface DueDocument {
 }
 
 /** One live document attached somewhere, with what its current version says. */
-interface Attached {
+export interface Attached {
   id: string;
   kind: string;
   title: string;
@@ -57,6 +63,16 @@ interface Attached {
   current: DueVersion;
   scheduled: DueVersion | null;
   points: string[];
+  /** Who is asked (ADR 2380); null is everyone. */
+  asks: readonly AskedOf[] | null;
+  /** How many months a signature lasts; null is for ever. */
+  lastsMonths: number | null;
+  /** Staff witness a signature before it lets anyone in. */
+  witness: boolean;
+  /** The document it is signed with. */
+  partOf: string | null;
+  /** The locations it is asked at; none is all of them. */
+  places: ReadonlySet<string>;
   /** Number and effective moment of every version, by id. */
   versions: Map<string, { number: number; effectiveFrom: string }>;
 }
@@ -73,9 +89,13 @@ export const PER_DOCUMENT_POINTS: readonly string[] = Object.freeze(["quote"]);
  * `PER_DOCUMENT_POINTS` and the points asked for a record), with what is in effect.
  */
 export async function attachedDocuments(db: Db, point: string | null): Promise<Attached[]> {
+  // A part is asked wherever the document it belongs to is (ADR 2380).
   let query = db
-    .selectFrom("core_agreement_point as p")
-    .innerJoin("core_agreement_document as d", "d.id", "p.document_id")
+    .selectFrom("core_agreement_document as d")
+    .leftJoin("core_agreement_rule as r", "r.document_id", "d.id")
+    .innerJoin("core_agreement_point as p", (join) =>
+      join.on(sql<boolean>`p.document_id = coalesce(r.part_of, d.id)`),
+    )
     .select(["d.id", "d.kind", "d.agree_from", "d.current_version_id", "p.point"])
     .where("d.state", "=", "live")
     .where("d.current_version_id", "is not", null);
@@ -105,6 +125,7 @@ export async function attachedDocuments(db: Db, point: string | null): Promise<A
     .where("document_id", "in", jsonList(ids))
     .orderBy("number")
     .execute();
+  const rules = await loadRules(db, ids);
   const out = new Map<string, Attached>();
   for (const row of rows) {
     const had = out.get(row.id);
@@ -129,12 +150,17 @@ export async function attachedDocuments(db: Db, point: string | null): Promise<A
         ? { id: later.id, number: later.number, effectiveFrom: later.effective_from }
         : null,
       points: [row.point],
+      ...rules(row.id),
       versions: new Map(
         own.map((v) => [v.id, { number: v.number, effectiveFrom: v.effective_from }]),
       ),
     });
   }
-  return [...out.values()];
+  // Each part straight after the document it belongs to, which is how they are read and signed.
+  const all = [...out.values()];
+  return all
+    .filter((d) => !d.partOf || !out.has(d.partOf))
+    .flatMap((d) => [d, ...all.filter((part) => part.partOf === d.id)]);
 }
 
 /** What the host knows about a Person that changes what counts for them. */
@@ -151,6 +177,12 @@ export interface PersonFacts {
    * `core_person_child`, which its triggers read too.
    */
   child: boolean;
+  /** What they are to the business, for who a document asks (ADR 2380). */
+  as: AskedOf;
+  /** The location they call home, for a document asked at some locations only. */
+  home: string | null;
+  /** The business's own day at the moment asked about, YYYY-MM-DD. */
+  today: string;
 }
 
 /** Whether a parent or guardian agrees for them: staff marked them, or they are a child. */
@@ -182,6 +214,9 @@ export const NO_PERSON: PersonFacts = {
   marked: false,
   dependant: false,
   child: false,
+  as: "visitors",
+  home: null,
+  today: "",
 };
 
 /** `personFacts` for many People in one statement, their ids bound as one parameter. */
@@ -197,13 +232,26 @@ export async function peopleFacts(
     marked: number;
     dependant: number;
     child: number;
+    member: boolean;
+    link_as: "guest" | "watching" | null;
+    home: string | null;
+    today: string;
   }>`SELECT p.id, p.deleted_at,
       EXISTS (SELECT 1 FROM core_agreement_minor m WHERE m.person_id = p.id) AS marked,
       EXISTS (SELECT 1 FROM core_person_link l
         JOIN core_person g ON g.id = l.guardian_id AND g.deleted_at IS NULL
         WHERE l.dependant_id = p.id AND l.kind = ${GUARDIAN_LINK} AND l.ended_at IS NULL
           AND p.deleted_at IS NULL) AS dependant,
-      core_person_child(p.id, CAST(${now} AS timestamptz)) AS child
+      core_person_child(p.id, CAST(${now} AS timestamptz)) AS child,
+      (EXISTS (SELECT 1 FROM core_subscription s WHERE s.holder_person_id = p.id
+          AND s.state IN ('trialing', 'active', 'past_due', 'paused'))
+        OR EXISTS (SELECT 1 FROM core_allowance a WHERE a.person_id = p.id
+          AND a.per <> 'total' AND a.live AND NOT a.trashed)) AS member,
+      (SELECT l."as" FROM core_agreement_link l WHERE l.person_id = p.id
+        AND l.state <> 'cancelled' ORDER BY l.created_at DESC, l.id DESC LIMIT 1) AS link_as,
+      coalesce((SELECT h.location_id FROM core_person_location h WHERE h.person_id = p.id),
+        (SELECT id FROM core_location WHERE main)) AS home,
+      CAST(core_business_day(CAST(${now} AS timestamptz)) AS text) AS today
     FROM core_person p WHERE p.id IN ${jsonList(personIds)}`.execute(db);
   const out = new Map<string, PersonFacts>();
   for (const row of rows) {
@@ -213,6 +261,15 @@ export async function peopleFacts(
       marked: Boolean(row.marked),
       dependant: Boolean(row.dependant),
       child: Boolean(row.child),
+      as: flag(row.member)
+        ? "members"
+        : row.link_as === "guest"
+          ? "guests"
+          : row.link_as === "watching"
+            ? "watchers"
+            : "visitors",
+      home: row.home,
+      today: row.today,
     });
   }
   return out;
@@ -233,6 +290,10 @@ export interface AcceptanceFact {
   /** A guest's: what it was taken with (its order or subscription checkout). */
   orderId?: string | null;
   subscriptionCheckout?: string | null;
+  /** The last day it counts (ADR 2380); null is for ever. */
+  endsOn: string | null;
+  /** Staff signed as its witness. */
+  witnessed: boolean;
 }
 
 /**
@@ -286,10 +347,30 @@ export function countingAcceptance(
       if (reason !== "agree_again") reason = "ask_again";
       continue;
     }
+    if (a.endsOn && a.endsOn < facts.today) {
+      if (reason !== "agree_again") reason = "ended";
+      continue;
+    }
     return { acceptance: a, reason: "never" };
   }
   return { acceptance: null, reason };
 }
+
+/** What a document is asked for, where it changes who is asked (ADR 2380). */
+export interface AskedFor {
+  /** Where: the class's location, or the door's. Left out: the person's home. */
+  location?: string | null | undefined;
+  /** They are buying a plan, so they are asked what members are. */
+  joining?: boolean | undefined;
+}
+
+/** Whether a document asks somebody who is this to the business. */
+const asksFor = (doc: Attached, as: AskedOf, joining = false) =>
+  !doc.asks || doc.asks.includes(joining ? "members" : as);
+
+/** Whether a document is asked at a location. */
+const askedAt = (doc: Attached, location: string | null | undefined) =>
+  !doc.places.size || (location != null && doc.places.has(location));
 
 /**
  * Whether a document applies (one rule for every caller): a `dependants` document only when the
@@ -301,8 +382,12 @@ export const appliesTo = (
   doc: Attached,
   participant: PersonFacts,
   person: PersonFacts = participant,
+  at: AskedFor = {},
 ) =>
-  (doc.forWhom === "everyone" || isMinor(participant)) && (doc.who !== "payer" || !isMinor(person));
+  (doc.forWhom === "everyone" || isMinor(participant)) &&
+  (doc.who !== "payer" || !isMinor(person)) &&
+  asksFor(doc, participant.as, at.joining) &&
+  askedAt(doc, at.location ?? participant.home);
 
 const ACCEPTANCE_COLUMNS = [
   "id",
@@ -314,7 +399,12 @@ const ACCEPTANCE_COLUMNS = [
   "signed_on",
   "order_id",
   "subscription_checkout",
+  "ends_on",
 ] as const;
+
+/** Whether staff witnessed an acceptance, read beside it. */
+const witnessed = sql<boolean>`EXISTS (SELECT 1 FROM core_agreement_witness w
+  WHERE w.acceptance_id = core_agreement_acceptance.id)`.as("witnessed");
 
 type AcceptanceRow = {
   id: string;
@@ -326,6 +416,8 @@ type AcceptanceRow = {
   signed_on: string | null;
   order_id: string | null;
   subscription_checkout: string | null;
+  ends_on: string | null;
+  witnessed: boolean;
 };
 
 /** Acceptance rows keyed by Person and document, as the question reads them. */
@@ -343,6 +435,8 @@ function byPersonAndDocument(rows: readonly AcceptanceRow[]): Map<string, Accept
       countsFrom: row.signed_on ? `${row.signed_on}T00:00:00.000Z` : row.accepted_at,
       orderId: row.order_id,
       subscriptionCheckout: row.subscription_checkout,
+      endsOn: row.ends_on,
+      witnessed: flag(row.witnessed),
     });
     out.set(key, list);
   }
@@ -358,7 +452,7 @@ export async function acceptancesOf(
   if (!personIds.length || !documentIds.length) return new Map();
   const rows = await db
     .selectFrom("core_agreement_acceptance")
-    .select([...ACCEPTANCE_COLUMNS])
+    .select([...ACCEPTANCE_COLUMNS, witnessed])
     .where("person_id", "in", jsonList(personIds))
     // An erased acceptance (its Person's, or the guardian's who made it) no longer counts.
     .where("erased_at", "is", null)
@@ -378,7 +472,7 @@ export async function familyAcceptances(
 ): Promise<Map<string, AcceptanceFact[]>> {
   const rows = await db
     .selectFrom("core_agreement_acceptance")
-    .select([...ACCEPTANCE_COLUMNS])
+    .select([...ACCEPTANCE_COLUMNS, witnessed])
     .where((eb) =>
       eb.or([
         eb("person_id", "=", guardianId),
@@ -393,7 +487,7 @@ export async function familyAcceptances(
 export const acceptanceKey = (personId: string, documentId: string) =>
   `${personId}\u0000${documentId}`;
 
-export interface DueQuery {
+export interface DueQuery extends AskedFor {
   /** The agreement point; null asks about every point (a customer's "before you go on"). */
   point: string | null;
   /** The Person it is for. */
@@ -428,14 +522,20 @@ export async function agreementsDue(
     const personId = doc.who === "payer" ? query.payer : query.participant;
     if (!personId) continue;
     const personFact = facts.get(personId) as PersonFacts;
-    if (!appliesTo(doc, participantFacts ?? personFact, personFact)) continue;
+    if (!appliesTo(doc, participantFacts ?? personFact, personFact, query)) continue;
     const { acceptance, reason } = countingAcceptance(
       doc,
       personFact,
       accepted.get(acceptanceKey(personId, doc.id)) ?? [],
       query.now,
     );
-    if (acceptance) continue;
+    // Nobody gets in on a signature that still waits for its witness; they may book on it.
+    const waits =
+      acceptance !== null &&
+      doc.witness &&
+      !acceptance.witnessed &&
+      (query.point === DOOR_POINT || query.point === ALONE_POINT);
+    if (acceptance && !waits) continue;
     due.push({
       documentId: doc.id,
       kind: doc.kind,
@@ -444,7 +544,7 @@ export async function agreementsDue(
       who: doc.who,
       version: doc.current,
       scheduled: doc.scheduled,
-      reason,
+      reason: waits ? "witness" : reason,
     });
   }
   return { rev, due };
@@ -521,6 +621,7 @@ export interface GuestDueDocument {
 export async function guestDue(
   db: Db,
   points: readonly string[],
+  at: AskedFor = {},
 ): Promise<{ rev: number; due: GuestDueDocument[] }> {
   const rev = await readRev(db);
   const seen = new Set<string>();
@@ -528,6 +629,8 @@ export async function guestDue(
   for (const point of new Set(points)) {
     for (const doc of await attachedDocuments(db, point)) {
       if (seen.has(doc.id) || doc.forWhom !== "everyone") continue;
+      if (!asksFor(doc, "visitors", at.joining)) continue;
+      if (doc.places.size && !askedAt(doc, at.location ?? (await mainLocation(db)))) continue;
       seen.add(doc.id);
       due.push({
         documentId: doc.id,

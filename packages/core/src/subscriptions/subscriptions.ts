@@ -245,7 +245,12 @@ export async function startSubscription(
   const agreed = await enforcePurchase(
     ctx,
     pointsOfObjects([plan.object]),
-    { guest: caller.kind === "public", participant: holderPersonId, payer: personId },
+    {
+      guest: caller.kind === "public",
+      participant: holderPersonId,
+      payer: personId,
+      location: home,
+    },
     input.agreements,
   );
   const guestRows = await agreed.guestRows({ subscriptionCheckout: id, email });

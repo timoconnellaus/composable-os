@@ -1470,6 +1470,22 @@ const REFUSALS: Refusal[] = [
         rule: "signing_moved",
       }),
   },
+  {
+    rules: ["core_photo_consent_immutable"],
+    refuse: () =>
+      new ForbiddenError("An answer about photos is never changed: give a new one.", {
+        rule: "photo_consent_immutable",
+      }),
+  },
+  // Two links for one guest at once, or one replaced as it was used (migration 2580).
+  {
+    rules: ["core_agreement_link_not_open"],
+    unique: ["core_agreement_link"],
+    refuse: () =>
+      new ConflictError("Someone else signed or sent a link at the same moment. Look again.", {
+        rule: "signing_moved",
+      }),
+  },
   // A link whose other way round is live (migration 0650): never a two-way link.
   {
     rules: ["core_person_link_reverse"],
