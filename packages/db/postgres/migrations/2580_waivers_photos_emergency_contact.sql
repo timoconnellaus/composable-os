@@ -16,7 +16,8 @@ CREATE TABLE core_agreement_rule (
   lasts_months bigint CHECK (lasts_months BETWEEN 1 AND 120),
   -- Who is asked: any of members, visitors, guests, watchers.
   asks jsonb NOT NULL CHECK (jsonb_typeof(asks) = 'array'),
-  witness boolean NOT NULL DEFAULT false,
+  -- Staff witness what is signed from this moment on. Null: nobody does.
+  witness_from timestamptz,
   -- The document this one is signed with.
   part_of text COLLATE "C" REFERENCES core_agreement_document (id),
   updated_at timestamptz NOT NULL,

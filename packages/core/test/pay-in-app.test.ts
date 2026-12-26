@@ -389,6 +389,28 @@ describe("what the app may sell (ADR 2310)", () => {
   });
 });
 
+describe("whom to call in an emergency (ADR 2383)", () => {
+  it("is asked of a member paying for a place too, where the business needs it", async () => {
+    const priya = await createBuyer(admin, "priya");
+    const id = await klass();
+    await run("care.updateSettings", { emergency: "needed" }, staff());
+    try {
+      expect(await refusal(hold(priya, id))).toMatchObject({
+        details: { rule: "emergency_contact_needed", self: true },
+      });
+      expect(await places(id)).toEqual({ held: 0, taken: 0 });
+      await run(
+        "me.care.update",
+        { contact: { firstName: "Dev", relation: "Brother", phone: "0400 000 000" } },
+        as(priya),
+      );
+      expect((await hold(priya, id)).state).toBe("pending");
+    } finally {
+      await run("care.updateSettings", { emergency: "off" }, staff());
+    }
+  });
+});
+
 describe("the price (ADR 0560)", () => {
   it("is the host's: a tool sends one only where its object lets it", async () => {
     const priya = await createBuyer(admin, "priya");

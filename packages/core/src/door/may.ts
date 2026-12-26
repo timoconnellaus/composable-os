@@ -335,6 +335,7 @@ async function* reasonsFor(
       payer: personId,
       now,
       location: here.place.id,
+      takingPart: true,
     });
     const first = due.find((d) => d.reason !== "witness");
     if (!first) {

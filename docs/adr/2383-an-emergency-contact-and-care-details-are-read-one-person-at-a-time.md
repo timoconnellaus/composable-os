@@ -16,12 +16,14 @@ person who wrote it should be able to find out who looked.
    and another answers for somebody on a list a pack declares (`person.careOnList`), which the host
    checks the person is on. Both are for a human's own call, and both are recorded: who read
    whose, never what it said. A coach's account
-   opens it on the day of the class only.
+   opens it on the day of the class only, for somebody who has a place on it. Away from a class's
+   list a child's care details need `agreements:health`, as health answers do, to read and to write
+   down; whom to call does not.
 3. **A list says only that there is something to read**, never what.
 4. **The parent writes a child's care details in their own words.** Care details are for children only.
    An adult's health is the health form's (ADR 0643).
-5. **"Needed" is asked where people act for themselves**: a member's own booking or purchase is refused
-   with `emergency_contact_needed` and says where to add it. Staff and the host's own moves are not
+5. **"Needed" is asked where people act for themselves**: a member's own booking (one they pay for
+   included) or purchase is refused with `emergency_contact_needed` and says where to add it. Staff and the host's own moves are not
    refused.
 6. **An accident is written with the note kinds of stage 56.** The setting names the kind; a new gym
    starts with "Accident or near miss", kept as evidence. The host adds no second incident record.

@@ -70,7 +70,8 @@ which a pack cannot hook.
   held against every writer.
 - **How long, and who**: beside a document, not in its versions, the business says how many months a
   signature lasts, who signs (members, visitors, guests, people who only watch) and whether staff
-  witness it. An acceptance keeps the day it ends. A signature made before a change keeps its own day.
+  witness it. An acceptance keeps the day it ends. A signature made before a change keeps its own day
+  and never waits for a witness.
 - **Part**: a document signed together with another, for one location's extra words. Each keeps its own
   version. Locations and parts are off until the business turns them on.
 - **Guest link**: an emailed link, open for two weeks, that lets an adult with no account read and
@@ -139,7 +140,8 @@ which a pack cannot hook.
 13. **Sign from a link.** Staff send it (`agreement.link.send`); the guest reads and signs
     (`agreement.link.view`, `agreement.link.sign`), and the desk sees it on the person.
 14. **Witness.** Staff witness a signature (`agreement.witness`). Until then the person can book but not
-    get in.
+    get in. Whoever signed before the business asked for a witness needs none, and nobody witnesses
+    their own.
 15. **Keep and purge.** After erase, acceptances are kept for the retention period
     (`agreement.retention`, `agreement.setRetention`), held when needed (`agreement.kept.hold`)
     and purged after it (`agreement.purgeKept`).

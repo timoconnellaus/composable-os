@@ -4,7 +4,8 @@
 //   care.settings              staff (records:read): what the business asks
 //   care.updateSettings        admins, a person only
 //   me.care.view, .update      a signed-in customer's own, and each child's they act for
-//   person.care                staff (records:read), a person only, recorded: one person's
+//   person.care                staff (records:read), a person only, recorded: one person's; a
+//                              child's care details with agreements:health only
 //   person.care.update         staff (records:write), a person only: write down what they were told
 //   care.listMarks             pack code a person started: marks for a list the pack declares
 //   person.careOnList          the same, recorded: one person on that list, in full
@@ -42,10 +43,12 @@ import {
   queuePhotos,
 } from "../care/store.ts";
 import { ForbiddenError, NotFoundError, OperationError, ValidationError } from "../errors.ts";
+import type { ObjectDefinition } from "../fields/types.ts";
 import { locationOfRecord } from "../locations/index.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { holdsPermission } from "../principals.ts";
+import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
 import { rowUserId } from "../users.ts";
 import { ownOrDependant, requireSeen } from "./ages.ts";
@@ -225,7 +228,7 @@ async function mine(ctx: HandlerContext, personId: string, self: boolean, facts:
   const child = isMinor(facts);
   const [firstName, photos, contact, details] = await Promise.all([
     firstNameOf(ctx.db, personId),
-    photosOf(ctx.db, [personId]),
+    photosOf(ctx.db, [personId], ctx.now),
     contactOf(ctx.db, personId),
     child ? detailsOf(ctx.db, personId) : null,
   ]);
@@ -346,17 +349,26 @@ const heldSchema = z.object({
     )
     .describe("Every answer about photos, newest first"),
   contact: contactOut.nullable(),
-  details: detailsOut.nullable(),
+  details: detailsOut
+    .nullable()
+    .describe("A child's; null when none are given or seesDetails is false"),
+  seesDetails: z
+    .boolean()
+    .describe("You may read and write down a child's care details (agreements:health)"),
   mayChange: z.boolean(),
 });
+
+/** Care details are health information, so away from a class's list they are read as it is. */
+const seesDetails = (ctx: HandlerContext) =>
+  holdsPermission(ctx.user, ctx.permissionGrants, "agreements:health");
 
 async function held(ctx: HandlerContext, personId: string): Promise<z.infer<typeof heldSchema>> {
   const [facts, settings, photos, contact, details, history] = await Promise.all([
     personFacts(ctx.db, personId, ctx.now),
     loadCareSettings(ctx.db),
-    photosOf(ctx.db, [personId]),
+    photosOf(ctx.db, [personId], ctx.now),
     contactOf(ctx.db, personId),
-    detailsOf(ctx.db, personId),
+    seesDetails(ctx) ? detailsOf(ctx.db, personId) : null,
     ctx.db
       .selectFrom("core_photo_consent as c")
       .leftJoin("core_person as p", "p.id", "c.by_person_id")
@@ -384,6 +396,7 @@ async function held(ctx: HandlerContext, personId: string): Promise<z.infer<type
     contact,
     // Somebody who has turned 18 since says themselves what staff may know (ADR 2383).
     details: child ? details : null,
+    seesDetails: seesDetails(ctx),
     mayChange: holdsPermission(ctx.user, ctx.permissionGrants, "records:write"),
   };
 }
@@ -394,8 +407,8 @@ export const personCare = defineOperation({
   name: "person.care",
   description:
     "Whom to call for a person in an emergency, what they answered about photos and when, and a " +
-    "child's allergies, medicine and who can collect them. Only for a person on the staff who may " +
-    "see them, in the app: never the assistant, an MCP client, an automation or code. Every read " +
+    "child's allergies, medicine and who can collect them (only with agreements:health). Only for a " +
+    "person on the staff who may see them, in the app: never the assistant, an MCP client, an automation or code. Every read " +
     "is recorded: whose, never what. Read-only.",
   input: z.object({ personId: person }),
   output: heldSchema,
@@ -416,7 +429,8 @@ export const personCareUpdate = defineOperation({
   name: "person.care.update",
   description:
     "Write down what a person, or a child's parent, told you: a photo answer, whom to call, or a " +
-    "child's care details. Kept as written by you. Only a person on the staff: never the " +
+    "child's care details (only with agreements:health). Kept as written by you. Only a person on " +
+    "the staff: never the " +
     "assistant, an MCP client, an automation or code.",
   input: z.object({ personId: person, ...changes }).strict(),
   output: heldSchema,
@@ -429,6 +443,12 @@ export const personCareUpdate = defineOperation({
   auditSummary: (output, input) => ({ personId: output.personId, changed: changed(input) }),
   async handler(input, ctx) {
     await requireSeen(ctx, input.personId);
+    // Written over what is there, so only by somebody who can read it.
+    if (input.details && !seesDetails(ctx)) {
+      throw new ForbiddenError("Only staff who can read health answers write these down.", {
+        rule: "care_details_health",
+      });
+    }
     await queueChanges(ctx, input.personId, input, { by: "staff", userId: ctx.user.id });
     return ctx.afterCommit(() => held(ctx, input.personId));
   },
@@ -447,9 +467,14 @@ const onList = {
 
 /**
  * The People on a list the calling pack declares (`healthNotes`, ADR 0643), read by the host from
- * the list's own record, and where it is. For a tool a person called themselves only.
+ * the list's own record, and where it is. For a tool a person called themselves only. `there` leaves
+ * out who cancelled or waits for a place.
  */
-async function peopleOnList(ctx: HandlerContext, input: { records: string; value: string }) {
+async function peopleOnList(
+  ctx: HandlerContext,
+  input: { records: string; value: string },
+  only: "all" | "there" = "all",
+) {
   const caller = ctx.extension;
   if (!caller?.tool?.startedBy || caller.tool.startedByApproval) {
     throw new ForbiddenError("This is for a person on the staff to see");
@@ -464,11 +489,21 @@ async function peopleOnList(ctx: HandlerContext, input: { records: string; value
   if (!record) throw new NotFoundError(target.parent.name, input.value);
   const { rows } = await sql<{ p: string | null }>`SELECT DISTINCT
       ${sql.ref(target.personColumn)} AS p FROM ${sql.table(target.object.source)}
-    WHERE ${sql.ref(target.listColumn)} = ${input.value} LIMIT 500`.execute(ctx.db);
+    WHERE ${sql.ref(target.listColumn)} = ${input.value}
+      ${only === "there" ? stateIsThere(target.object) : sql``} LIMIT 500`.execute(ctx.db);
   return {
     ids: rows.flatMap((r) => (typeof r.p === "string" && r.p ? [r.p] : [])),
     location: await locationOfRecord(ctx, target.parent, record),
   };
+}
+
+/** The states that put somebody on the list: those that hold a place, or else that book them. */
+function stateIsThere(object: ObjectDefinition) {
+  const states = object.states;
+  const field = states && object.fields.find((f) => f.name === states.field);
+  const column = field ? viewColumnOf(field) : null;
+  const there = object.claims?.confirmed ?? object.personRules?.enter;
+  return column && there ? sql`AND ${sql.ref(column)} IN ${jsonList(there)}` : sql``;
 }
 
 const notPack = {
@@ -509,7 +544,7 @@ export const careListMarks = defineOperation({
     const [settings, facts, photos, contacts, details] = await Promise.all([
       loadCareSettings(ctx.db),
       peopleFacts(ctx.db, ids, ctx.now),
-      photosOf(ctx.db, ids),
+      photosOf(ctx.db, ids, ctx.now),
       ctx.db
         .selectFrom("core_emergency_contact")
         .select("person_id")
@@ -521,7 +556,7 @@ export const careListMarks = defineOperation({
         .where("person_id", "in", wanted)
         .execute(),
     ]);
-    const stands = await standings(ctx, facts, { location });
+    const stands = await standings(ctx, facts, { location, takingPart: true });
     return {
       marks: ids.map((personId) => {
         const documents = stands.get(personId)?.documents ?? [];
@@ -560,7 +595,7 @@ export const personCareOnList = defineOperation({
   auditSummary: (_output, input) => ({ ...input }),
   redactResult: ["contact", "details"],
   async handler(input, ctx) {
-    const { ids } = await peopleOnList(ctx, input);
+    const { ids } = await peopleOnList(ctx, input, "there");
     if (!ids.includes(input.personId)) throw new NotFoundError("person", input.personId);
     const [facts, contact, details] = await Promise.all([
       personFacts(ctx.db, input.personId, ctx.now),

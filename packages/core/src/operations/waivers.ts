@@ -9,12 +9,13 @@
 //
 // How long, who and where are policy, and signing is identity: no AI, automation or code calls any
 // of them but the first.
+import { sql } from "kysely";
 import { z } from "zod";
 import { planAcceptance } from "../agreements/accept.ts";
 import { answersSchema, signatureSchema, typedNameSchema } from "../agreements/capture.ts";
 import { businessName, firstNameOf, sendCopiesNow } from "../agreements/copy.ts";
 import { bumpRev } from "../agreements/documents.ts";
-import { isMinor, personFacts } from "../agreements/due.ts";
+import { isMinor, personFacts, waitsForWitness } from "../agreements/due.ts";
 import { dueToSign, linkFor, sendLink } from "../agreements/links.ts";
 import { ASKED_OF, type DocumentRule, loadRules, placesOn } from "../agreements/rules.ts";
 import { sendWaiverMailNow } from "../agreements/waiver-mail.ts";
@@ -34,7 +35,11 @@ const ruleSchema = z.object({
   points: z.array(z.string()).describe("Where it is asked (agreement.points)"),
   lastsMonths: z.number().nullable().describe("How long a signature lasts; null for ever"),
   asks: z.array(z.enum(ASKED_OF)).describe("Who signs. A parent signs for a child"),
-  witness: z.boolean().describe("Staff sign as the witness before it lets anyone in"),
+  witness: z
+    .boolean()
+    .describe(
+      "Staff sign as the witness of what is signed since it was turned on, before it lets anyone in",
+    ),
   partOf: z.string().nullable().describe("The document it is signed with (agd_…)"),
   places: z.array(z.string()).describe("The locations it is asked at; empty: all of them"),
 });
@@ -50,7 +55,7 @@ const out = (
   points: doc.points,
   lastsMonths: rule.lastsMonths,
   asks: [...(rule.asks ?? ASKED_OF)],
-  witness: rule.witness,
+  witness: rule.witnessFrom !== null,
   partOf: rule.partOf,
   places: [...rule.places],
 });
@@ -112,8 +117,8 @@ export const agreementRules = defineOperation({
 export const agreementRulesSave = defineOperation({
   name: "agreement.rules.save",
   description:
-    "Change the rules beside an agreement document, those named only. How long it lasts holds for " +
-    "signatures from now on; what was signed keeps its day. A document signed with another " +
+    "Change the rules beside an agreement document, those named only. How long it lasts and the " +
+    "witness hold for signatures from now on; what was signed keeps its day and waits for nobody. A document signed with another " +
     "(partOf) follows that one's rules and adds only its locations. Only a person on the staff " +
     "with agreements:manage.",
   input: z
@@ -182,7 +187,8 @@ export const agreementRulesSave = defineOperation({
     const values = {
       lasts_months: after.lastsMonths,
       asks: JSON.stringify(after.asks),
-      witness: after.witness,
+      // From now on: what was signed before never waits for one.
+      ...(after.witness === before.witness ? {} : { witness_from: after.witness ? ctx.now : null }),
       part_of: after.partOf,
       updated_at: ctx.now,
       updated_by: rowUserId(ctx.user) ?? ctx.user.id,
@@ -222,6 +228,18 @@ export const agreementRulesSave = defineOperation({
   },
 });
 
+/** Whether a Person is the signed-in member of staff, who is a customer too: by their address. */
+async function isTheirs(ctx: HandlerContext, personId: string): Promise<boolean> {
+  const { rows } = await sql<{ one: number }>`SELECT 1 AS one
+    WHERE EXISTS (SELECT 1 FROM core_person_emails e
+        WHERE e.person_id = ${personId} AND lower(e.email) = lower(${ctx.user.email}))
+      OR EXISTS (SELECT 1 FROM core_customer c
+        WHERE c.person_id = ${personId} AND lower(c.email) = lower(${ctx.user.email}))`.execute(
+    ctx.db,
+  );
+  return rows.length > 0;
+}
+
 export const agreementWitness = defineOperation({
   name: "agreement.witness",
   description:
@@ -240,7 +258,15 @@ export const agreementWitness = defineOperation({
     const row = await ctx.db
       .selectFrom("core_agreement_acceptance as a")
       .leftJoin("core_agreement_witness as w", "w.acceptance_id", "a.id")
-      .select(["a.id", "a.document_id", "a.person_id", "a.erased_at", "w.typed_name"])
+      .select([
+        "a.id",
+        "a.document_id",
+        "a.person_id",
+        "a.agent_person_id",
+        "a.accepted_at",
+        "a.erased_at",
+        "w.typed_name",
+      ])
       .where("a.id", "=", input.acceptanceId)
       .executeTakeFirst();
     if (!row?.person_id || row.erased_at) throw new NotFoundError("acceptance", input.acceptanceId);
@@ -250,8 +276,17 @@ export const agreementWitness = defineOperation({
         rule: "agreement_witnessed",
       });
     }
-    if (!(await loadRules(ctx.db, [row.document_id]))(row.document_id).witness) {
+    const rule = (await loadRules(ctx.db, [row.document_id]))(row.document_id);
+    if (!waitsForWitness(rule, { acceptedAt: row.accepted_at, witnessed: false })) {
       throw new ValidationError("This one needs no witness.", { rule: "agreement_no_witness" });
+    }
+    if (await isTheirs(ctx, row.agent_person_id ?? row.person_id)) {
+      throw new ForbiddenError(
+        "This is your own signature. Someone else on the staff witnesses it.",
+        {
+          rule: "agreement_own_witness",
+        },
+      );
     }
     ctx.write(
       ctx.db.insertInto("core_agreement_witness").values({

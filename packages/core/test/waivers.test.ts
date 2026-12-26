@@ -413,6 +413,17 @@ describe("who signs, and where", () => {
     });
     await sign(who, doc.versionId);
     await book(who, NOON, { class: there });
+    // Signed there, so it is said to run out though that is not their home.
+    const near = "2029-02-20T12:00:00.000Z";
+    expect((await due(who, near)).soon).toMatchObject([{ documentId: doc.id }]);
+    const items = (await own(who, "me.attention", {}, near)).items as Any[];
+    expect(items.find((i) => i.record.id === doc.id)?.kind).toBe("agree_soon");
+    await sendWaiverMail({ db: db.query, integrations, clock: () => new Date(near) });
+    expect(mail.delivered.filter((m) => m.to.includes(who.email)).map((m) => m.subject)).toContain(
+      "Your waiver runs out on 1 Mar 2029",
+    );
+    // Not asked of them once it has: their home is elsewhere.
+    expect((await due(who, "2029-03-02T12:00:00.000Z")).due).toEqual([]);
     await retire(doc.id);
     await staff("care.updateSettings", { places: false });
     expect(main).toBeTruthy();
@@ -421,23 +432,60 @@ describe("who signs, and where", () => {
   it("gives a witness once, by staff who may, and only where one is asked for", async () => {
     const doc = await waiver();
     const who = await buyer();
+    const early = await buyer("early");
+    const witnessed = (acceptanceId: string, user = admin) =>
+      staff("agreement.witness", { acceptanceId, typedName: "Priya Nair" }, NOON, user);
+    const before = await sign(early, doc.versionId, later(NOON, -1));
+    expect(await refusal(witnessed(before.id))).toMatchObject({
+      details: { rule: "agreement_no_witness" },
+    });
+    await staff("agreement.rules.save", { documentId: doc.id, witness: true });
     const { id } = await sign(who, doc.versionId);
-    const witness = (user = admin) =>
-      staff("agreement.witness", { acceptanceId: id, typedName: "Priya Nair" }, NOON, user);
-    expect(await refusal(witness())).toMatchObject({ details: { rule: "agreement_no_witness" } });
-    await rules(doc.id, { witness: true });
+    const witness = (user = admin) => witnessed(id, user);
     expect((await refusal(witness(await createUser("member")))).code).toBe("forbidden");
     await onClass(personOf(who));
-    const mark = async () =>
+    await onClass(personOf(early));
+    const mark = async (of = who) =>
       (await packTool("care.listMarks", { records: VISIT, value: klass })).marks.find(
-        (m: Any) => m.personId === personOf(who),
+        (m: Any) => m.personId === personOf(of),
       ).sign;
     expect(await mark()).toBe("witness");
+    // Whoever signed before it was turned on is as they were, whatever else is changed since.
+    await rules(doc.id, { witness: true, lastsMonths: 6 });
+    expect([await mark(early), await mark()]).toEqual([null, "witness"]);
+    expect(await refusal(witnessed(before.id))).toMatchObject({
+      details: { rule: "agreement_no_witness" },
+    });
     await witness();
     expect(await mark()).toBe(null);
     expect(await refusal(witness())).toMatchObject({ details: { rule: "agreement_witnessed" } });
     const seen = await staff("agreement.person", { personId: personOf(who) });
     expect(seen.acceptances[0].witness).toEqual({ name: "Priya Nair", at: NOON });
+    await retire(doc.id);
+  });
+});
+
+describe("a witness to your own signature", () => {
+  it("is somebody else, for your own and for a child you signed for", async () => {
+    const doc = await waiver();
+    await rules(doc.id, { witness: true });
+    const { mum, leo } = await parentAndChild();
+    // The parent works here too, with the same address.
+    const coach = await createUser("admin");
+    await rawSql.run("UPDATE core_user SET email = ? WHERE id = ?", mum.email, coach.id);
+    const self = { ...coach, email: mum.email };
+    const ids = [
+      (await sign(mum, doc.versionId)).id,
+      (await sign(mum, doc.versionId, NOON, { forPersonId: leo })).id,
+    ];
+    for (const acceptanceId of ids) {
+      const witness = (user: ActingUser) =>
+        staff("agreement.witness", { acceptanceId, typedName: "A Name" }, NOON, user);
+      expect(await refusal(witness(self))).toMatchObject({
+        details: { rule: "agreement_own_witness" },
+      });
+      await witness(admin);
+    }
     await retire(doc.id);
   });
 });
@@ -535,6 +583,30 @@ describe("a guest's link", () => {
     await retire(doc.id);
   });
 
+  it("asks somebody who was sent a link to watch for the waiver once they book, that day and later", async () => {
+    const doc = await waiver();
+    const other = await waiver([POINT], "terms");
+    await rules(other.id, { asks: ["watchers"] });
+    const who = await buyer("watcher");
+    await staff("agreement.link.send", { personId: personOf(who), as: "watching" });
+    // While they only watch, what watchers sign is all there is.
+    expect((await due(who)).due.map((d: Any) => d.documentId)).toEqual([other.id]);
+    for (const now of [NOON, later(NOON, 400)]) {
+      expect(await refusal(book(who, now))).toMatchObject({
+        details: { rule: "agreements_due", documents: [{ documentId: doc.id }] },
+      });
+    }
+    // The link says what they are only while it is good.
+    expect((await due(who, later(NOON, 15))).due.map((d: Any) => d.documentId)).toEqual([doc.id]);
+    await onClass(personOf(who));
+    const { marks } = await packTool("care.listMarks", { records: VISIT, value: klass });
+    expect(marks.find((m: Any) => m.personId === personOf(who)).sign).toBe("due");
+    await sign(who, doc.versionId);
+    await book(who);
+    await retire(doc.id);
+    await retire(other.id);
+  });
+
   it("is never for a child, nor for somebody with no address", async () => {
     const doc = await waiver();
     const { leo } = await parentAndChild();
@@ -612,6 +684,22 @@ describe("photos", () => {
     expect(
       (await refusal(own(other, "me.care.update", { personId: leo, photos: { app: true } }))).code,
     ).toBe("not_found");
+  });
+
+  it("asks a child again for themselves once they are grown up, whatever their parent said yes to", async () => {
+    const { mum, leo } = await parentAndChild();
+    await own(mum, "me.care.update", { personId: leo, photos: { app: true, ads: false } });
+    const seen = async (now: string) => (await staff("person.care", { personId: leo }, now)).photos;
+    expect(await seen("2036-05-03T12:00:00.000Z")).toEqual({ app: true, ads: false });
+    const grown = "2036-05-05T12:00:00.000Z";
+    expect(await seen(grown)).toEqual({ app: null, ads: false });
+    // Their no still sends staff to look: photos may be up on the yes their parent gave.
+    await staff("person.care.update", { personId: leo, photos: { app: false } }, grown);
+    expect(await seen(grown)).toEqual({ app: false, ads: false });
+    const notes = (await staff("notification.list", { limit: 50 })).items as Any[];
+    expect(notes.filter((n) => n.link?.id === leo).map((n) => n.title)).toEqual([
+      "Leo said no to photos in the app",
+    ]);
   });
 
   it("asks nothing and marks nobody while it is off, and keeps what was answered", async () => {
@@ -704,6 +792,40 @@ describe("whom to call, and a child's care details", () => {
     for (const secret of ["Peanuts", "0400 000 000", "Priya"]) {
       expect(audit.some((a) => a.row.includes(secret))).toBe(false);
     }
+  });
+
+  it("keeps a child's allergies and medicine from staff who may not read health answers", async () => {
+    const { mum, leo } = await parentAndChild();
+    await own(mum, "me.care.update", { personId: leo, contact, details });
+    const front = await createUser("member");
+    const as = (name: string, input: object) =>
+      staff(name, { personId: leo, ...input }, NOON, front);
+    expect(await as("person.care", {})).toMatchObject({
+      contact,
+      details: null,
+      seesDetails: false,
+    });
+    expect(await as("person.care.update", { photos: { ads: false } })).toMatchObject({
+      details: null,
+    });
+    // Nor written over by somebody who cannot see what is there.
+    expect(await refusal(as("person.care.update", { details }))).toMatchObject({
+      details: { rule: "care_details_health" },
+    });
+    expect(await staff("person.care", { personId: leo })).toMatchObject({
+      details: { allergies: "Peanuts" },
+      seesDetails: true,
+    });
+  });
+
+  it("opens nobody who cancelled their place on the list", async () => {
+    const who = await buyer("cancels");
+    await own(who, "me.care.update", { contact });
+    const visit = await book(who);
+    const ask = { records: VISIT, value: klass, personId: personOf(who) };
+    expect(await packTool("person.careOnList", ask)).toMatchObject({ contact });
+    await staff("record.update", { object: VISIT, id: visit.id, values: { state: "cancelled" } });
+    expect((await refusal(packTool("person.careOnList", ask))).code).toBe("not_found");
   });
 
   it("is refused to an AI, an MCP client and an automation", async () => {

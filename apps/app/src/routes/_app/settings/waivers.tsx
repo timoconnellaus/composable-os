@@ -269,7 +269,7 @@ function DocumentRules({
                 before="Staff sign as the witness"
                 hasAfter={false}
                 hasSays
-                says="Nobody gets in on it until one of your staff has signed too, on the person's page."
+                says="Whoever signs from now on gets in once one of your staff has signed too, on the person's page."
                 checked={doc.witness}
                 switchProps={{
                   checked: doc.witness,

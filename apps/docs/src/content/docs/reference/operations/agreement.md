@@ -1693,14 +1693,14 @@ No fields.
 | `items[].points` | array of string | yes |   | Where it is asked (agreement.points) |
 | `items[].lastsMonths` | number or null | yes |   | How long a signature lasts; null for ever |
 | `items[].asks` | array of `"members"`, `"visitors"`, `"guests"`, `"watchers"` | yes |   | Who signs. A parent signs for a child |
-| `items[].witness` | boolean | yes |   | Staff sign as the witness before it lets anyone in |
+| `items[].witness` | boolean | yes |   | Staff sign as the witness of what is signed since it was turned on, before it lets anyone in |
 | `items[].partOf` | string or null | yes |   | The document it is signed with (agd_…) |
 | `items[].places` | array of string | yes |   | The locations it is asked at; empty: all of them |
 | `placesOn` | boolean | yes |   | Extra words by location are turned on (care.updateSettings) |
 
 ## agreement.rules.save
 
-Change the rules beside an agreement document, those named only. How long it lasts holds for signatures from now on; what was signed keeps its day. A document signed with another (partOf) follows that one's rules and adds only its locations. Only a person on the staff with agreements:manage.
+Change the rules beside an agreement document, those named only. How long it lasts and the witness hold for signatures from now on; what was signed keeps its day and waits for nobody. A document signed with another (partOf) follows that one's rules and adds only its locations. Only a person on the staff with agreements:manage.
 
 |  |  |
 | --- | --- |
@@ -1732,7 +1732,7 @@ Change the rules beside an agreement document, those named only. How long it las
 | `points` | array of string | yes |   | Where it is asked (agreement.points) |
 | `lastsMonths` | number or null | yes |   | How long a signature lasts; null for ever |
 | `asks` | array of `"members"`, `"visitors"`, `"guests"`, `"watchers"` | yes |   | Who signs. A parent signs for a child |
-| `witness` | boolean | yes |   | Staff sign as the witness before it lets anyone in |
+| `witness` | boolean | yes |   | Staff sign as the witness of what is signed since it was turned on, before it lets anyone in |
 | `partOf` | string or null | yes |   | The document it is signed with (agd_…) |
 | `places` | array of string | yes |   | The locations it is asked at; empty: all of them |
 

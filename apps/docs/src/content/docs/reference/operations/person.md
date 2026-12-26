@@ -174,7 +174,7 @@ Record or change a person's date of birth (null removes it). It decides their ag
 
 ## person.care
 
-Whom to call for a person in an emergency, what they answered about photos and when, and a child's allergies, medicine and who can collect them. Only for a person on the staff who may see them, in the app: never the assistant, an MCP client, an automation or code. Every read is recorded: whose, never what. Read-only.
+Whom to call for a person in an emergency, what they answered about photos and when, and a child's allergies, medicine and who can collect them (only with agreements:health). Only for a person on the staff who may see them, in the app: never the assistant, an MCP client, an automation or code. Every read is recorded: whose, never what. Read-only.
 
 |  |  |
 | --- | --- |
@@ -213,15 +213,16 @@ Whom to call for a person in an emergency, what they answered about photos and w
 | `contact.lastName` | string | yes |   |   |
 | `contact.relation` | string | yes |   |   |
 | `contact.phone` | string | yes |   |   |
-| `details` | object or null | yes |   |   |
+| `details` | object or null | yes |   | A child's; null when none are given or seesDetails is false |
 | `details.allergies` | string or null | yes |   |   |
 | `details.medicine` | string or null | yes |   |   |
 | `details.collect` | string or null | yes |   | Who can collect them |
+| `seesDetails` | boolean | yes |   | You may read and write down a child's care details (agreements:health) |
 | `mayChange` | boolean | yes |   |   |
 
 ## person.care.update
 
-Write down what a person, or a child's parent, told you: a photo answer, whom to call, or a child's care details. Kept as written by you. Only a person on the staff: never the assistant, an MCP client, an automation or code.
+Write down what a person, or a child's parent, told you: a photo answer, whom to call, or a child's care details (only with agreements:health). Kept as written by you. Only a person on the staff: never the assistant, an MCP client, an automation or code.
 
 |  |  |
 | --- | --- |
@@ -272,10 +273,11 @@ Write down what a person, or a child's parent, told you: a photo answer, whom to
 | `contact.lastName` | string | yes |   |   |
 | `contact.relation` | string | yes |   |   |
 | `contact.phone` | string | yes |   |   |
-| `details` | object or null | yes |   |   |
+| `details` | object or null | yes |   | A child's; null when none are given or seesDetails is false |
 | `details.allergies` | string or null | yes |   |   |
 | `details.medicine` | string or null | yes |   |   |
 | `details.collect` | string or null | yes |   | Who can collect them |
+| `seesDetails` | boolean | yes |   | You may read and write down a child's care details (agreements:health) |
 | `mayChange` | boolean | yes |   |   |
 
 ## person.careOnList

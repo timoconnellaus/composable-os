@@ -24,7 +24,8 @@ call in an emergency, and what a coach needs to know about a child in their clas
    sees it on the person and on the class list.
 4. **Add words for a location** to a waiver, signed together with it, each with its own version. A
    document of its own can also be for some locations only.
-5. **Ask for a witness**: staff sign as the witness, and nobody gets in on that waiver before they do.
+5. **Ask for a witness**: staff sign as the witness, and nobody who signs from then on gets in before
+   they do.
 6. **Ask about photos**: "Photos in the gym's app" and "Photos in ads and social media", each yes or
    no, never part of the waiver.
 7. **Ask for an emergency contact**: needed, asked or off.
@@ -110,7 +111,9 @@ lawyer first) and a parent signing for a child (stage 163's switch, which stays 
 
 - The witness signs on their own signed-in screen, not on the tablet: the tablet knows only who is
   signing (ADR 2380).
-- A coach's account opens a contact or care details on the day of the class only.
+- A coach's account opens a contact or care details on the day of the class only. On the person's page a
+  child's care details need `agreements:health`; whom to call does not.
+- Asking for a witness holds for signatures from then on.
 - With a contact needed, booking says to add it in Account. The booking screens have no form for it.
 - An accident is written down in the staff screens on the web, not in the coach's phone app.
 - The demo gym has no waiver: its words are the gym's to write, and only a person publishes them.

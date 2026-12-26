@@ -11,7 +11,8 @@ import { contactOf } from "./store.ts";
 
 export const CONTACT_RULE = "emergency_contact_needed";
 
-async function requireContact(ctx: HandlerContext, personId: string | null): Promise<void> {
+/** Asked as it is, not through a record: a paid place is made as the host (orders/moves.ts). */
+export async function requireContact(ctx: HandlerContext, personId: string | null): Promise<void> {
   // Inside a member's own write the principal is the host's; the caller is who asked.
   const caller = callerOf(ctx);
   if (!personId || caller.kind !== "customer") return;

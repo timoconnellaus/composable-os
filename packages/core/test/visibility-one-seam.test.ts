@@ -235,6 +235,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Stage 178 (ADR 2381): that the Person a signing link was sent to is not in the Trash. The
   // caller proved the link's token; nothing of the Person is read here.
   "agreements/links.ts": [1, WHY.agreements],
+  // Whether a signature is the witness's own: by their address.
+  "operations/waivers.ts": [1, WHY.agreements],
   // Its own two tables, by name, when one Person is merged into another.
   "care/store.ts": [2, WHY.care],
   "operations/care.ts": [5, WHY.care],

@@ -194,7 +194,8 @@ export async function attentionOf(
       // A dependant old enough by their date of birth agrees for themselves (ADR 2040).
       if (!person.self && !isMinor(theirs)) continue;
       for (const doc of docs) {
-        if (!appliesTo(doc, theirs)) continue;
+        // What they signed runs out wherever it was for; what is still to sign is their home's.
+        if (!appliesTo(doc, theirs, theirs, { anywhere: true })) continue;
         const { acceptance } = countingAcceptance(
           doc,
           theirs,
@@ -203,8 +204,9 @@ export async function attentionOf(
         );
         // The same two weeks as me.agreements.due and the email.
         const soon = theirs.today ? dayAfter(theirs.today, ENDS_SOON_DAYS) : "";
-        if (!acceptance) due.push({ person, doc });
-        else if (acceptance.endsOn && acceptance.endsOn <= soon) {
+        if (!acceptance) {
+          if (appliesTo(doc, theirs)) due.push({ person, doc });
+        } else if (acceptance.endsOn && acceptance.endsOn <= soon) {
           due.push({ person, doc, endsOn: acceptance.endsOn });
         }
       }

@@ -108,7 +108,7 @@ function Opened({
   const [editing, setEditing] = useState(false);
   if (read.isPending) return <Skeleton className="h-24 w-full" />;
   if (read.isError) return <FieldError>{errorMessage(read.error)}</FieldError>;
-  const { asks, photos, history, contact, details, child, mayChange } = read.data;
+  const { asks, photos, history, contact, details, child, seesDetails, mayChange } = read.data;
   return (
     <div className="grid gap-4">
       {asks.photos || history.length ? (
@@ -173,6 +173,12 @@ function Opened({
               ))
             : null}
         </DetailList>
+      ) : null}
+      {child && !seesDetails && asks.emergency !== "off" ? (
+        <p className="text-muted-foreground text-sm">
+          Staff who can read health answers see their allergies, their medicine and who can collect
+          them.
+        </p>
       ) : null}
       {mayChange && !readOnly ? (
         <Button variant="outline" className="w-fit max-md:h-11" onClick={() => setEditing(true)}>
@@ -241,6 +247,7 @@ function WriteDown({
       contact.phone.trim(),
   );
   const asksContact = held.asks.emergency !== "off";
+  const asksDetails = child && held.seesDetails;
   async function submit(event: FormEvent) {
     event.preventDefault();
     const change: Omit<CoreInput<"person.care.update">, "personId"> = {};
@@ -267,7 +274,10 @@ function WriteDown({
     } else if (before) {
       change.contact = null;
     }
-    if (child && DETAILS.some((d) => details[d.key].trim() !== (held.details?.[d.key] ?? ""))) {
+    if (
+      asksDetails &&
+      DETAILS.some((d) => details[d.key].trim() !== (held.details?.[d.key] ?? ""))
+    ) {
       change.details = details;
     }
     if (!Object.keys(change).length) {
@@ -375,7 +385,7 @@ function WriteDown({
               </Field>
             </fieldset>
           ) : null}
-          {child && asksContact
+          {asksDetails && asksContact
             ? DETAILS.map((d) => (
                 <Field key={d.key} need="optional" className="grid gap-1">
                   <FieldLabel htmlFor={`${id}-${d.key}`}>{d.label}</FieldLabel>

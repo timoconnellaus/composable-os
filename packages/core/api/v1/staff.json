@@ -15773,7 +15773,7 @@
                 },
                 "witness": {
                   "type": "boolean",
-                  "description": "Staff sign as the witness before it lets anyone in"
+                  "description": "Staff sign as the witness of what is signed since it was turned on, before it lets anyone in"
                 },
                 "partOf": {
                   "description": "The document it is signed with (agd_…)",
@@ -15820,7 +15820,7 @@
     },
     {
       "name": "agreement.rules.save",
-      "description": "Change the rules beside an agreement document, those named only. How long it lasts holds for signatures from now on; what was signed keeps its day. A document signed with another (partOf) follows that one's rules and adds only its locations. Only a person on the staff with agreements:manage.",
+      "description": "Change the rules beside an agreement document, those named only. How long it lasts and the witness hold for signatures from now on; what was signed keeps its day and waits for nobody. A document signed with another (partOf) follows that one's rules and adds only its locations. Only a person on the staff with agreements:manage.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -15941,7 +15941,7 @@
           },
           "witness": {
             "type": "boolean",
-            "description": "Staff sign as the witness before it lets anyone in"
+            "description": "Staff sign as the witness of what is signed since it was turned on, before it lets anyone in"
           },
           "partOf": {
             "description": "The document it is signed with (agd_…)",
@@ -93796,7 +93796,7 @@
     },
     {
       "name": "person.care",
-      "description": "Whom to call for a person in an emergency, what they answered about photos and when, and a child's allergies, medicine and who can collect them. Only for a person on the staff who may see them, in the app: never the assistant, an MCP client, an automation or code. Every read is recorded: whose, never what. Read-only.",
+      "description": "Whom to call for a person in an emergency, what they answered about photos and when, and a child's allergies, medicine and who can collect them (only with agreements:health). Only for a person on the staff who may see them, in the app: never the assistant, an MCP client, an automation or code. Every read is recorded: whose, never what. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -93983,7 +93983,12 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "A child's; null when none are given or seesDetails is false"
+          },
+          "seesDetails": {
+            "type": "boolean",
+            "description": "You may read and write down a child's care details (agreements:health)"
           },
           "mayChange": {
             "type": "boolean"
@@ -93997,6 +94002,7 @@
           "history",
           "contact",
           "details",
+          "seesDetails",
           "mayChange"
         ],
         "additionalProperties": false
@@ -94005,7 +94011,7 @@
     },
     {
       "name": "person.care.update",
-      "description": "Write down what a person, or a child's parent, told you: a photo answer, whom to call, or a child's care details. Kept as written by you. Only a person on the staff: never the assistant, an MCP client, an automation or code.",
+      "description": "Write down what a person, or a child's parent, told you: a photo answer, whom to call, or a child's care details (only with agreements:health). Kept as written by you. Only a person on the staff: never the assistant, an MCP client, an automation or code.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -94295,7 +94301,12 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "A child's; null when none are given or seesDetails is false"
+          },
+          "seesDetails": {
+            "type": "boolean",
+            "description": "You may read and write down a child's care details (agreements:health)"
           },
           "mayChange": {
             "type": "boolean"
@@ -94309,6 +94320,7 @@
           "history",
           "contact",
           "details",
+          "seesDetails",
           "mayChange"
         ],
         "additionalProperties": false

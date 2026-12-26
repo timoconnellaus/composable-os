@@ -153,7 +153,7 @@ export async function enforcePurchase(
     }
     return NOTHING;
   }
-  const at = { location: parties.location, joining: joiningAt(points) };
+  const at = { location: parties.location, joining: joiningAt(points), takingPart: true };
   if (!parties.guest) {
     if (!parties.participant || !parties.payer) {
       // The address matched several People: nobody's standing can be read until staff merge them.
@@ -292,6 +292,7 @@ export async function enforceEntry(
     payer: null,
     now: ctx.now,
     location: await locationOfRecord(ctx, object, after),
+    takingPart: true,
   });
   if (due.length) throw dueRefusal(due);
   ctx.write(agreementsGuard(rev));

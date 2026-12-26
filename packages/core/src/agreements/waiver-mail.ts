@@ -110,7 +110,7 @@ async function queueEnding(db: Db, now: string): Promise<void> {
       doc !== undefined &&
       who.exists &&
       !who.inTrash &&
-      appliesTo(doc, who) &&
+      appliesTo(doc, who, who, { anywhere: true }) &&
       countingAcceptance(
         doc,
         who,

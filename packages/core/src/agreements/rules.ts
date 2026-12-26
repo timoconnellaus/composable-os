@@ -31,7 +31,8 @@ export const ENDS_SOON_DAYS = 14;
 export interface DocumentRule {
   lastsMonths: number | null;
   asks: readonly AskedOf[] | null;
-  witness: boolean;
+  /** Staff witness what is signed from this moment on; null: nobody does. */
+  witnessFrom: string | null;
   partOf: string | null;
   places: ReadonlySet<string>;
 }
@@ -39,7 +40,7 @@ export interface DocumentRule {
 const NO_RULE: DocumentRule = {
   lastsMonths: null,
   asks: null,
-  witness: false,
+  witnessFrom: null,
   partOf: null,
   places: new Set(),
 };
@@ -57,7 +58,7 @@ export async function loadRules(
   const [rows, places] = await Promise.all([
     db
       .selectFrom("core_agreement_rule")
-      .select(["document_id", "lasts_months", "asks", "witness", "part_of"])
+      .select(["document_id", "lasts_months", "asks", "witness_from", "part_of"])
       .where((eb) =>
         eb.or([
           eb("document_id", "in", wanted),
@@ -87,7 +88,7 @@ export async function loadRules(
     return {
       lastsMonths: from?.lasts_months == null ? null : Number(from.lasts_months),
       asks: from ? (jsonColumn(from.asks) as AskedOf[]) : null,
-      witness: from ? flag(from.witness) : false,
+      witnessFrom: from?.witness_from ?? null,
       partOf: own?.part_of ?? null,
       places: new Set(places.filter((p) => p.document_id === id).map((p) => p.location_id)),
     };

@@ -14,7 +14,8 @@ mind has nowhere to go.
 2. **`core_photo_consent` only grows.** Each answer is a row with who gave it and when; the newest
    counts. The database refuses a change to one.
 3. **The person answers for themselves, a parent for a child**, and a child with a sign-in of their own only
-   reads it. Staff may write down an answer given to them; the row says so.
+   reads it. Staff may write down an answer given to them; the row says so. A parent's yes stops
+   counting when the child grows up, who is then asked for themselves; a parent's no stays until they answer.
 4. **A no after a yes tells staff** to look for what shows them and take it down. The host cannot see who is in a
    picture, so it names the person and which of the two it is, and does not claim that anything was removed.
 5. **The class list shows a crossed-out camera for a no**, read live for each request and never kept with a

@@ -47,18 +47,35 @@ export type CareDetails = z.infer<typeof detailsSchema>;
 export type PhotoAnswers = Record<PhotoUse, boolean | null>;
 export const NOT_ASKED: PhotoAnswers = { app: null, ads: null };
 
-/** The newest answers of these People. Who is not in the map has given none. */
+/**
+ * The newest answers of these People. Who is not in the map has given none. A parent's yes for a
+ * child ends when they grow up, who is then asked for themselves (ADR 2382); `given` keeps it.
+ */
 export async function photosOf(
   db: Db,
   personIds: readonly string[],
+  now: string,
+  given = false,
 ): Promise<Map<string, PhotoAnswers>> {
   const out = new Map<string, PhotoAnswers>();
   if (!personIds.length) return out;
-  const { rows } = await sql<{ person_id: string; use: PhotoUse; answer: boolean }>`
-    SELECT DISTINCT ON (person_id, use) person_id, use, answer FROM core_photo_consent
+  const { rows } = await sql<{
+    person_id: string;
+    use: PhotoUse;
+    answer: boolean;
+    outgrown: boolean;
+  }>`
+    SELECT DISTINCT ON (person_id, use) person_id, use, answer,
+      answer AND "by" <> 'self'
+        AND ("by" = 'guardian' OR core_person_child(person_id, answered_at))
+        AND NOT core_person_child(person_id, CAST(${now} AS timestamptz))
+        AND NOT EXISTS (SELECT 1 FROM core_agreement_minor m
+          WHERE m.person_id = core_photo_consent.person_id) AS outgrown
+    FROM core_photo_consent
     WHERE person_id IN ${jsonList(personIds)}
     ORDER BY person_id, use, answered_at DESC, id DESC`.execute(db);
   for (const row of rows) {
+    if (!given && flag(row.outgrown)) continue;
     out.set(row.person_id, {
       ...(out.get(row.person_id) ?? NOT_ASKED),
       [row.use]: flag(row.answer),
@@ -94,12 +111,17 @@ export async function queuePhotos(
   answers: { [Use in PhotoUse]?: boolean | undefined },
   who: { by: "self" | "guardian" | "staff"; personId?: string | null; userId?: string | null },
 ): Promise<PhotoUse[]> {
-  const before = (await photosOf(ctx.db, [personId])).get(personId) ?? NOT_ASKED;
+  const [counts, given] = await Promise.all([
+    photosOf(ctx.db, [personId], ctx.now),
+    photosOf(ctx.db, [personId], ctx.now, true),
+  ]);
+  const before = counts.get(personId) ?? NOT_ASKED;
   const withdrawn: PhotoUse[] = [];
   for (const use of PHOTO_USES) {
     const answer = answers[use];
     if (answer === undefined || answer === before[use]) continue;
-    if (before[use] === true) withdrawn.push(use);
+    // Photos may be up on a yes that a parent gave and no longer counts.
+    if (!answer && given.get(personId)?.[use] === true) withdrawn.push(use);
     ctx.write(
       ctx.db.insertInto("core_photo_consent").values({
         id: newId("photoConsent"),

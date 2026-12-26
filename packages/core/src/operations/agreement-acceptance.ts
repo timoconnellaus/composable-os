@@ -49,6 +49,7 @@ import {
   type PersonFacts,
   peopleFacts,
   personFacts,
+  waitsForWitness,
 } from "../agreements/due.ts";
 import { healthListOf } from "../agreements/health-list.ts";
 import { newestLink } from "../agreements/links.ts";
@@ -293,7 +294,7 @@ export async function standings(
           acceptanceId: acceptance?.id ?? null,
           acceptedAt: acceptance?.acceptedAt ?? null,
           endsOn: acceptance?.endsOn ?? null,
-          toWitness: acceptance !== null && doc.witness && !acceptance.witnessed,
+          toWitness: acceptance !== null && waitsForWitness(doc, acceptance),
           partOf: doc.partOf,
         };
       });
@@ -460,7 +461,9 @@ export const meAgreementsDue = defineOperation({
         : asked;
       const due = documents.filter((d) => d.status === "due");
       const soonFrom = facts.today ? dayAfter(facts.today, ENDS_SOON_DAYS) : "";
-      const soon = documents.filter((d) => d.endsOn !== null && d.endsOn <= soonFrom);
+      // What they signed runs out, whichever location it was for.
+      const signed = await standing(ctx, person.personId, facts, { anywhere: true });
+      const soon = signed.documents.filter((d) => d.endsOn !== null && d.endsOn <= soonFrom);
       const versions = await versionsById(
         ctx,
         [...due, ...soon].map((d) => d.versionId),

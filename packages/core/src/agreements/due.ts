@@ -67,8 +67,8 @@ export interface Attached {
   asks: readonly AskedOf[] | null;
   /** How many months a signature lasts; null is for ever. */
   lastsMonths: number | null;
-  /** Staff witness a signature before it lets anyone in. */
-  witness: boolean;
+  /** Staff witness what is signed from this moment on, before it lets anyone in; null: nobody. */
+  witnessFrom: string | null;
   /** The document it is signed with. */
   partOf: string | null;
   /** The locations it is asked at; none is all of them. */
@@ -248,7 +248,7 @@ export async function peopleFacts(
         OR EXISTS (SELECT 1 FROM core_allowance a WHERE a.person_id = p.id
           AND a.per <> 'total' AND a.live AND NOT a.trashed)) AS member,
       (SELECT l."as" FROM core_agreement_link l WHERE l.person_id = p.id
-        AND l.state <> 'cancelled' ORDER BY l.created_at DESC, l.id DESC LIMIT 1) AS link_as,
+        AND l.state <> 'cancelled' AND l.expires_at > CAST(${now} AS timestamptz) ORDER BY l.created_at DESC, l.id DESC LIMIT 1) AS link_as,
       coalesce((SELECT h.location_id FROM core_person_location h WHERE h.person_id = p.id),
         (SELECT id FROM core_location WHERE main)) AS home,
       CAST(core_business_day(CAST(${now} AS timestamptz)) AS text) AS today
@@ -356,19 +356,30 @@ export function countingAcceptance(
   return { acceptance: null, reason };
 }
 
+/** Whether a signature waits for its witness: only one made since the business asked for that. */
+export const waitsForWitness = (
+  doc: { witnessFrom: string | null },
+  a: { acceptedAt: string; witnessed: boolean },
+) => doc.witnessFrom !== null && !a.witnessed && a.acceptedAt >= doc.witnessFrom;
+
 /** What a document is asked for, where it changes who is asked (ADR 2380). */
 export interface AskedFor {
   /** Where: the class's location, or the door's. Left out: the person's home. */
   location?: string | null | undefined;
   /** They are buying a plan, so they are asked what members are. */
   joining?: boolean | undefined;
+  /** They book, buy or come in: never somebody who only watches, whatever link they were sent. */
+  takingPart?: boolean | undefined;
+  /** Whatever location it is for: what they signed there still runs out. */
+  anywhere?: boolean | undefined;
   /** Whoever is asked it and wherever: may they agree to it at all. */
   anyone?: boolean | undefined;
 }
 
 /** Whether a document asks somebody who is this to the business. */
-const asksFor = (doc: Attached, as: AskedOf, joining = false) =>
-  !doc.asks || doc.asks.includes(joining ? "members" : as);
+const asksFor = (doc: Attached, as: AskedOf, at: AskedFor) =>
+  !doc.asks ||
+  doc.asks.includes(at.joining ? "members" : at.takingPart && as === "watchers" ? "visitors" : as);
 
 /** Whether a document is asked at a location. */
 const askedAt = (doc: Attached, location: string | null | undefined) =>
@@ -389,7 +400,8 @@ export const appliesTo = (
   (doc.forWhom === "everyone" || isMinor(participant)) &&
   (doc.who !== "payer" || !isMinor(person)) &&
   (at.anyone === true ||
-    (asksFor(doc, participant.as, at.joining) && askedAt(doc, at.location ?? participant.home)));
+    (asksFor(doc, participant.as, at) &&
+      (at.anywhere === true || askedAt(doc, at.location ?? participant.home))));
 
 const ACCEPTANCE_COLUMNS = [
   "id",
@@ -534,8 +546,7 @@ export async function agreementsDue(
     // Nobody gets in on a signature that still waits for its witness; they may book on it.
     const waits =
       acceptance !== null &&
-      doc.witness &&
-      !acceptance.witnessed &&
+      waitsForWitness(doc, acceptance) &&
       (query.point === DOOR_POINT || query.point === ALONE_POINT);
     if (acceptance && !waits) continue;
     due.push({
@@ -631,7 +642,7 @@ export async function guestDue(
   for (const point of new Set(points)) {
     for (const doc of await attachedDocuments(db, point)) {
       if (seen.has(doc.id) || doc.forWhom !== "everyone") continue;
-      if (!asksFor(doc, "visitors", at.joining)) continue;
+      if (!asksFor(doc, "visitors", at)) continue;
       if (doc.places.size && !askedAt(doc, at.location ?? (await mainLocation(db)))) continue;
       seen.add(doc.id);
       due.push({

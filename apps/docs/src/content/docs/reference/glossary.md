@@ -3749,7 +3749,8 @@ accept), sign-off
 
 Rules kept beside a document, changed without a new version (ADR 2380). **Lasts** is how many months a
 signature counts for; the acceptance keeps its last day. A **part** is a document signed together with
-another, for a location's extra words. A **witness** is the staff account that saw somebody sign.
+another, for a location's extra words. A **witness** is the staff account that saw somebody
+else sign; only what is signed after a business asks for one waits for it.
 _Avoid_: expiry (alone), addendum, countersign
 
 ### Guest link
@@ -3773,7 +3774,8 @@ _Avoid_: photo waiver, media release
 and **care details** (stage 178)
 
 Whom to call for a person; and for a child, allergies, medicine and who can collect them, in the
-parent's words. Read one person at a time, each read recorded (ADR 2383).
+parent's words. Read one person at a time, each read recorded; care details by the staff of a class
+the child is on, and by staff with `agreements:health` (ADR 2383).
 _Avoid_: next of kin, medical notes (the health form's answers)
 
 ### Copy

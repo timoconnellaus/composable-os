@@ -3719,7 +3719,7 @@ core_user_invite	locations	-	jsonb	judgment	migration 2660 (ADR 2461): no SQLite
 core_agreement_rule	document_id	-	text	judgment	migration 2580 (ADR 2380): no SQLite column
 core_agreement_rule	lasts_months	-	bigint	judgment	migration 2580 (ADR 2380): no SQLite column
 core_agreement_rule	asks	-	jsonb	judgment	migration 2580 (ADR 2380): no SQLite column
-core_agreement_rule	witness	-	boolean	judgment	migration 2580 (ADR 2380): no SQLite column
+core_agreement_rule	witness_from	-	timestamptz	judgment	migration 2580 (ADR 2380): no SQLite column
 core_agreement_rule	part_of	-	text	judgment	migration 2580 (ADR 2380): no SQLite column
 core_agreement_rule	updated_at	-	timestamptz	judgment	migration 2580 (ADR 2380): no SQLite column
 core_agreement_rule	updated_by	-	text	judgment	migration 2580 (ADR 2380): no SQLite column

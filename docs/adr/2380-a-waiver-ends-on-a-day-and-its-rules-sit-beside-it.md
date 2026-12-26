@@ -22,7 +22,7 @@ about asking everyone again, each time one of them changed.
 2. **An acceptance keeps the day it ends** (`ends_on`), worked out once when it is made: months
    forward from the day it was signed in the business's zone, stopping at the end of a shorter month.
    It counts through that day. A change to the rule holds for later signatures only: what somebody
-   signed is never changed, longer or shorter. A health form keeps its own "ask again".
+   signed is never changed, longer or shorter. They are told it runs out wherever it was asked. A health form keeps its own "ask again".
 3. **A part is a document of its own** (`part_of`), asked wherever the document it belongs to is,
    and signed with it in one step. So it has its own versions, its own hash and its own acceptance,
    and nothing about ADR 0640 changes. `core_agreement_place` says at which locations a document is
@@ -30,11 +30,14 @@ about asking everyone again, each time one of them changed.
 4. **Which location** is the class's when somebody books, the door's when they come in, and their home
    everywhere else.
 5. **Who somebody is** is worked out in one statement with the other facts about a person: a member
-   holds a live plan; else a guest or somebody who watches, by the last link sent to them; else a
-   visitor. Buying a plan asks what members are asked.
+   holds a live plan; else a guest or somebody who watches, by the last link sent to them, while it is
+   still good; else a visitor. Buying a plan asks what members are asked. Somebody who books, buys or
+   comes in is never asked as one who only watches.
 6. **A witness is a row beside the acceptance**, by the staff account that is signed in, on its own
    screen. The signing tablet knows only the person signing, so it cannot say who the witness is. A
-   waiver waiting for its witness counts for booking and not for getting in.
+   waiver waiting for its witness counts for booking and not for getting in. It holds for what is
+   signed after it is turned on (`witness_from`), so nobody who signed before is stopped at the door.
+   Nobody on the staff witnesses their own signature, or one they made for their child.
 7. **Parts and locations are off** (`agreement_places`) until the business turns them on, and the
    switch says to ask a lawyer first.
 

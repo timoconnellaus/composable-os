@@ -2193,7 +2193,7 @@ export interface CoreAgreementRuleTable {
   document_id: string;
   lasts_months: Defaulted<number | null>;
   asks: string;
-  witness: Defaulted<boolean>;
+  witness_from: Defaulted<string | null>;
   part_of: Defaulted<string | null>;
   updated_at: string;
   updated_by: string;
