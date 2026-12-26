@@ -2890,6 +2890,17 @@ customer reads of their own empty on a shared row); alone it opens records to re
 `my.get` read it. A customer changes only their own records (`ownedSource`), and a relation their
 write sets must point at a record they can see. `my.update` takes `from`.
 
+**Private records** ([ADR 2030](adr/2030-records-only-their-customer-and-their-coach-read.md),
+`packages/core/src/visibility/private.ts`). `customer.private` keeps some or all of an object's
+records out of its `rec_x_*` view and in a second one, `own_x_*`, which `query.sql` refuses and only
+the seam reads. So lists, search, dashboards, exports, automations and jobs never have them. Their
+customer reads them, and a staff account that looks after that customer now, by the `team` of a live
+record of the same pack, asked at every read (`looks-after.ts`); an admin has no other way in, and only a person reads them,
+never an assistant or MCP client working for that account (`StaffPrincipal.person`).
+Only their customer writes them, through the pack's tools. The audit log keeps their changes with no
+values and shows them to no staff. Erasing the person deletes them. Merging two people moves them;
+where a uniqueness rule allows one, the survivor's stays (`records/relations.ts`).
+
 **Through their own records** ([ADR 0439](adr/0439-what-a-customer-reads-through-their-own-records.md),
 `packages/core/src/visibility/via.ts`). `customerVia: { from, field, read }` on an object: a
 customer reads the fields in `read` of the records one of their own records of `from` (an object
@@ -3503,6 +3514,14 @@ waited and give the program that follows). An online program is sold as a course
 the course carries the sales page's words and the members' reviews (`courses.review`, its writer's
 record, read by the public as a person published it, ADR 0810), and one shared page
 (`ui-sale-page`) draws a course's and a program's.
+
+A member's **own workouts** (stage 143, [ADR 2032](adr/2032-a-members-own-workouts.md)) are sessions
+and logged sets with `source: own`, private to the member and the coach they are with now. The phone
+holds the whole workout (`packs/programs/client/own.ts`: on the device at every press, sent by the
+outbox) and one call saves it, `ownSave`, which makes the session and its sets match; a save sent
+twice or late changes nothing. `ownTraining`, `ownBank`, `ownDelete`, `workoutSave`, `workoutDelete`
+and `goalSet` are the rest. A tool the member calls reads the pack's settings with
+`extensionSettings.mine` ([ADR 2031](adr/2031-a-packs-settings-in-a-customers-call.md)).
 
 **Bookings** (`packs/bookings`, stage 31a, step 3 the spine, steps 4 and 5 spending and the
 waitlist; [ADRs 0504](adr/0504-the-bookings-pack.md) and [0520](adr/0520-a-waitlist-on-a-claimant.md)):
@@ -4701,7 +4720,7 @@ client's copy of its block exports what the release declares, says which copy is
 | Deals | `stages` | exists |
 | Leads, lifecycle | fields, tools | exists |
 | Ticketing | `states`, `capacity`, `sellable`, `customer`, `public`, `customerVia`, a `timezone` field, a pack role, payments | stage 27: objects, tools, check-in and the door role built |
-| Programs | `document`, `publishable` (no public half), `states`, `customer`, `signedIn`, `unique`, `requires: ["bookings"]` (a domain pack on a general one, stage 78, ADR 0980) | stage 41: steps 1 to 6 built (the spine, the dashboard, views and Person tab, hooks and blocks, the draft), and programs saved and read as data (`programSave`, `programGet`; no text form, 2026-12-09); the first client's app is step 7 |
+| Programs | `document`, `publishable` (no public half), `states`, `customer` (some records `private`), `signedIn`, `unique`, `requires: ["bookings"]` (a domain pack on a general one, stage 78, ADR 0980) | stage 41: steps 1 to 6 built (the spine, the dashboard, views and Person tab, hooks and blocks, the draft), and programs saved and read as data (`programSave`, `programGet`; no text form, 2026-12-09); the first client's app is step 7 |
 | Content | `publishable`, rich text, slugs, media | stage 28: steps 1 to 6 built (rich text, `publishable` completed, public reads, media, the editor, the pack: posts and categories, hooks, web and native renderers); the first client's import and blog routes are its own repository's |
 | Courses | `publishable`, `sellable` (grants and a tax code), `access` and holders' parts, `states`, `customer` with `requireAccess`, `parts` (a training session as a lesson, while Programs is on; it requires no other pack, stage 78 step 6), video media and `media.play` | stage 42: steps 1 to 4, 6, 7 and the draft built ([ADR 0478](adr/0478-the-courses-pack.md)); the import and the first client to come |
 | Bookings | `recurring`, `capacity` and `claims` with a waitlist, `unique`, `staffed` (a class is its coach's shift, stage 45), `occupies` (a class takes a room marked "one booking at a time", stage 49 step 2, [ADR 0765](adr/0765-occupies-the-claim-on-a-thing.md)), `states` with windows, staff-only rules and a requested cancel, `allowance` (spender, `waived`), `public`, `customer` with `guardians`, `customerVia`, `bookings.classtype` its own (it requires no other pack, stage 78, ADR 0980) | stage 31a: steps 1 to 6 built (the behaviours, the pack's spine, [ADR 0504](adr/0504-the-bookings-pack.md); spending with the Memberships pack's memberships and passes, and the waitlist with promotion, [ADR 0520](adr/0520-a-waitlist-on-a-claimant.md); parents booking for their children, [ADR 0540](adr/0540-the-family-link.md)); step 7, attendance, moves and cancelling a class; step 8, drop-ins with `sellable.moves`, [ADR 0560](adr/0560-a-paid-line-moves-a-record-that-exists.md)); step 9, messages, the reminder, the dashboard and the coach's app screen, [ADR 0572](adr/0572-bookings-messages-the-dashboard-and-the-coachs-app-screen.md); step 10 to come. Stage 29 step 5: feedback after a class (`bookings.feedback`, a personal link to a Forms form, [ADR 0724](adr/0724-the-receipt-and-the-form-link-slot.md)) |

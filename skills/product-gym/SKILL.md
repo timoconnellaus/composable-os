@@ -131,7 +131,7 @@ the sidebar with its settings link, then the places across the business. The own
   week, each one's sales page with "Sold on its own" and its price, and the members' reviews
   shown or hidden there), and Progressions (their list until the library screen is drawn;
   each person's levels and level changes are left out of the menu, and so are the gym's phases and
-  saved warm-ups, kept in the class program builder). The builder is "the sheet" (the owner,
+  saved warm-ups, kept in the class program builder). Program settings holds what members may record themselves (stage 143). The builder is "the sheet" (the owner,
   2026-12-12): a block is a letter in the margin with a line down it, an exercise a flat row whose
   sets are a grid of cells typed into, a progression a ladder of levels each with its own sets, a
   week's sessions tabs (a class's by day, one person's numbered). One person's program shows where
@@ -218,7 +218,14 @@ Progress over it) and **Account** (the shared account, with **Check-in code**, i
 out). The tabs are the Bookings pack's `bookings-native-member-app`. Another pack adds a card or a
 screen to a tab by the slots `home`, `book`, `calendar`, `training` and `trainingParts`, which the
 app fills (stage 141 lists them); never edit the shell for one. `cos add bookings-native-member-app`
-writes the app's `src/tabs.tsx` when Programs, Content and Levels are in the product. A class or a session takes the whole phone, with its own button along the foot. Each gym
+writes the app's `src/tabs.tsx` when Programs, Content and Levels are in the product. 
+A member can also record a workout of their own there, with no program and no coach (stage 143,
+ADR 2032): Start a workout, a day set for later, workouts kept to do again, exercises of their own and
+a weekly goal. Only they and the coach they are with now can read one; an admin cannot. The gym turns
+own workouts or own exercises off, and picks the goal members begin with, in Program settings.
+Recording is in the phone app; the website shows them in History and Progress. The demo gym has none,
+because staff cannot make one.
+A class or a session takes the whole phone, with its own button along the foot. Each gym
 publishes its own branded app; the exercise video and the buzz after a rest or a timed set are
 that app's to give. What a member must agree to before a class is asked for on the way from
 "Book class", one document at a time, and the last button books; it is also in Account. A member
@@ -345,6 +352,9 @@ The reasons are written elsewhere; read them, do not copy them here.
   and app (no price or Buy in the app); a review is its writer's and shows once a person at the gym
   publishes it; a member keeps their own date and people start and move on without staff; a block
   from the library says "Library" or "Changed for Nina".
+- [ADR 2030](../../docs/adr/2030-records-only-their-customer-and-their-coach-read.md) and
+  [ADR 2032](../../docs/adr/2032-a-members-own-workouts.md): a member's own workouts, read by them and
+  their coach alone.
 - [ADR 2080](../../docs/adr/2080-alerts-to-the-businesss-own-app.md) and
   [2082](../../docs/adr/2082-the-ways-a-message-goes.md): alerts on members' phones from the gym's own
   app, with the gym's own keys. Settings, Messages ticks App, Email and Text for each kind and sets

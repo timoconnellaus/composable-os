@@ -43,6 +43,7 @@ import { checkObjectOccupies } from "../occupies.ts";
 import { checkObjectParties } from "../parties.ts";
 import { declaredPath, mergeParts, partIssues } from "../parts.ts";
 import { checkObjectPersonRules } from "../person-rules.ts";
+import { checkPrivateRecords } from "../private-records.ts";
 import { checkObjectQuoted } from "../quoted.ts";
 import { checkRecordPage } from "../record-page.ts";
 import { checkObjectRecurring } from "../recurring.ts";
@@ -1272,6 +1273,9 @@ function validateWhole(
       }
     }
   }
+
+  // Records kept to their customer and who looks after them (ADR 2030).
+  checkPrivateRecords(m, contract);
 
   // The family link (ADR 0540): who made a record is a relation to one person the host sets, never
   // one the customer writes.

@@ -4947,6 +4947,16 @@ own, which they still alone change; alone it opens records to read. Never the pu
 `my.list` and `my.get`.
 _Avoid_: members (a gym's word), shared (alone, it says nothing about who)
 
+### Private record
+
+(`customer.private`)
+
+A record only its customer and the staff who look after them now read (ADR 2030): a workout a
+member recorded themselves, or, declared `"alone"`, its customer only. To all other staff, an admin
+included, it is in no list, search, dashboard or export; nor is it to an assistant or MCP client
+working for the staff who do read it. Its customer alone changes it.
+_Avoid_: hidden, secret, restricted (a **restricted** field's words are read with a permission)
+
 ### Document field
 
 A field whose value is one JSON document checked against a schema its object declares, on every
@@ -5682,7 +5692,8 @@ One dated session of an assignment, carrying its plan as the assigned version ha
 items, levels, typed targets) and whether it was done or skipped. A person's **past sessions** are their
 own sessions dated today or before, newest first, each with its sets done of planned. An **imported session** is one
 done before the platform, brought in through the import door (`record.import`): done, with no
-assignment and no plan, `source: import`.
+assignment and no plan, `source: import`. An **own workout** (`source: own`, stage 143) is one a
+member recorded with no program: a **private record**, with a plan made of what they picked.
 _Avoid_: workout, class (a class is the timetable's, stage 31)
 
 ### Log
@@ -5695,6 +5706,22 @@ them). One row per set: the table a gym's training data comes from. A set saved 
 a second device) changes its row; a set **taken back** (un-ticked) goes to the Trash. An imported
 set (`source: import`) is one done before the platform, on an imported session.
 _Avoid_: entry, result
+
+### Weekly goal
+
+(Programs)
+
+How many workouts a week a member means to do, 1 to 7, their own number or the gym's to begin with.
+A finished session of any kind counts. **Weeks in a row** are weeks it was met; the goal keeps the
+number each week had.
+_Avoid_: streak, target (a set's)
+
+### Kept workout
+
+(Programs; `programs.workout`)
+
+A workout a member kept to do again: a name and its exercises with their sets, theirs alone.
+_Avoid_: template, routine
 
 ### Session log
 

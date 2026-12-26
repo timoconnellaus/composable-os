@@ -72,6 +72,7 @@ import {
   TICKET,
   TIER,
   VISIT,
+  WORKOUT,
 } from "./customer-fixtures.ts";
 import { rawSql } from "./database.ts";
 import { extId } from "./extension-helpers.ts";
@@ -177,6 +178,8 @@ export function isolationSuite(how: string, call: CallFn): void {
     ASSIGNMENT,
     SESSION,
     LOG,
+    // A customer's own workout, private to them (stage 143, ADR 2030).
+    WORKOUT,
     // The family link (ADR 0540): a visit a guardian writes for a child, a holding they only
     // read, and a day read through a visit.
     VISIT,
@@ -454,6 +457,7 @@ export function isolationSuite(how: string, call: CallFn): void {
           HOLDING,
           GRADE,
           BADGE,
+          WORKOUT,
         ]) {
           const page = await call("fixture.myList", { object }, outside(customer.principal));
           expect(page.ok, JSON.stringify(page)).toBe(true);

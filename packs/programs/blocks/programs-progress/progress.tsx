@@ -3,6 +3,7 @@
 // Built on the web base layer. The sets and the bests are worked out by the host
 // (`useProgress`, `useHistory`); this lays them out.
 import type { ProgramsHooks } from "@composable-os/pack-programs/client";
+import { t } from "@composable-os/pack-programs/messages";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui-card/card.tsx";
@@ -17,8 +18,14 @@ import {
   TableRow,
 } from "../ui-table/table.tsx";
 
-const best = (b: { load: number | null; reps: number | null; seconds: number | null }) =>
+const best = (b: {
+  load: number | null;
+  reps: number | null;
+  seconds: number | null;
+  metres?: number | null | undefined;
+}) =>
   [
+    typeof b.metres === "number" ? `${b.metres} m` : null,
     b.load !== null ? `${b.load} kg` : null,
     b.reps !== null ? `${b.reps} reps` : null,
     b.seconds !== null ? `${b.seconds} s` : null,
@@ -44,6 +51,11 @@ export function Progress({
           <CardTitle>Programs</CardTitle>
         </CardHeader>
         <CardContent>
+          {progress.data.own ? (
+            <p className="mb-1 text-sm">
+              {t("gym.own.ownWorkoutsDone", { count: progress.data.own })}
+            </p>
+          ) : null}
           {progress.data.assignments.length ? (
             <ul className="grid gap-1 text-sm">
               {progress.data.assignments.map((a) => (
@@ -53,7 +65,7 @@ export function Progress({
                 </li>
               ))}
             </ul>
-          ) : (
+          ) : progress.data.own ? null : (
             <EmptyState title="No program yet." />
           )}
         </CardContent>

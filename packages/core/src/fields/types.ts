@@ -405,6 +405,8 @@ export interface ObjectDefinition {
    * customers. Enforced only at the visibility seam.
    */
   customer?: CustomerDeclaration;
+  /** Who on the staff looks after the Person each record is about (ADR 0831), when it says so. */
+  team?: TeamDeclaration;
   /**
    * What the public may read (ADR 0438): fields, of the records meeting a condition on a state.
    * Left out, the object does not exist for the public. Enforced only at the visibility seam.
@@ -533,13 +535,32 @@ export interface CustomerDeclaration {
   readonly requireAccess?: readonly string[] | undefined;
   /** Fields of `write` a customer sets only on create (ADR 0507). */
   readonly createOnly?: readonly string[] | undefined;
-  /** A customer may put their own records in the Trash through `my.delete` (ADR 0414, amended). */
-  readonly delete?: boolean | undefined;
+  /**
+   * A customer may put their own records in the Trash through `my.delete` (ADR 0414, amended);
+   * `"private"`: only those the object keeps private (ADR 2030).
+   */
+  readonly delete?: boolean | "private" | undefined;
   /**
    * The family link (ADR 0540): a customer's scope on this object is their own Person's records
    * or a live dependant's. Left out, a guardian reads nothing of a dependant's here.
    */
   readonly guardians?: GuardiansDeclaration | undefined;
+  /**
+   * Records only their customer and the staff who look after them now read (ADR 2030): every one
+   * (`true`), every one and for no staff at all (`"alone"`), or those whose select field holds one of the values. visibility/private.ts.
+   */
+  readonly private?:
+    | true
+    | "alone"
+    | { readonly field: string; readonly in: readonly string[] }
+    | undefined;
+}
+
+/** Who on the staff looks after the Person a record is about (`team`, ADR 0831). */
+export interface TeamDeclaration {
+  readonly person: string;
+  readonly staff: readonly string[];
+  readonly live?: { readonly field: string; readonly states: readonly string[] } | undefined;
 }
 
 /** What a guardian may do with a dependant's records of an object (ADR 0540). */

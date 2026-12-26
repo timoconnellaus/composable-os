@@ -8,6 +8,9 @@ Amended 2026-12-22 by [ADR 1680](1680-sessions-run-in-turn-and-targets-as-writte
 item's exercises for everyone, hold up to five exercises (were three), and `programSave` and
 `programGet` carry an exercise's target as the coach wrote it (`rx`).
 
+Amended 2026-12-25 by [ADR 2032](2032-a-members-own-workouts.md): a session is an assignment's, one
+brought in, or the member's own (`source: "own"`), with its plan and sets in the same shapes.
+
 ## Context
 The stage 41 interview settled one layout for every program, real dated sessions from a start
 date, and a log of every set against its target that the gym's data comes from. The coordinator's

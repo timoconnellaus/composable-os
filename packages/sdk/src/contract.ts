@@ -1110,7 +1110,8 @@ export interface ToolSpec<In extends z.ZodType = z.ZodType, Out extends z.ZodTyp
    * Fields this tool may set on a customer's own records beyond the object's `customer.write`,
    * by object: a cancel tool lists `{ "shop.order": ["status"] }`. Never the customer field and
    * never `id`. The host allows exactly these, for calls made by this tool (ADR 0414). A
-   * read-only field listed here the tool sets only when it makes the record, never on a change,
+   * read-only field listed here the tool sets only when it makes the record, never on a change
+   * (but for a record the object keeps private, ADR 2030, which nobody else writes),
    * and never a holder's term or a fact a stage waits on (ADR 0862).
    */
   customerFields?: Readonly<Record<string, readonly string[]>>;
@@ -1630,9 +1631,10 @@ export interface CustomerSpec {
   /**
    * Whether a customer may put one of their own records in the Trash, through a pack tool's
    * `my.delete` (ADR 0414, amended 2026-11-24): a logged set ticked by mistake. Left out, they
-   * cannot. A reviewed change, as `customer` is.
+   * cannot. `"private"`: only one the object keeps private (`private`, below), which nobody else
+   * wrote. A reviewed change, as `customer` is.
    */
-  delete?: boolean;
+  delete?: boolean | "private";
   /**
    * The family link (ADR 0540): a signed-in guardian also reads their live dependants' records of
    * this object (a child's bookings), with the same `read` fields. With `write: true` they also
@@ -1645,6 +1647,18 @@ export interface CustomerSpec {
    * person's own records are never limited by it, and it is not declared beside `write`.
    */
   guardians?: { write?: boolean; madeBy?: string; when?: PublicSpec["when"] };
+  /**
+   * Records only their customer and the staff who look after that customer now read (ADR 2030):
+   * a workout a member recorded themselves. `true`: every record of the object; `"alone"`: every
+   * record, and its customer's alone, not even those staff's (a workout kept to do again);
+   * `{ field, in }`: those whose select field `field` holds one of the values. Who looks after them is what this
+   * extension's `team` declarations say, read at each call. To everyone else on the staff, an
+   * admin included, such a record does not exist: it is in no list, search, dashboard, export,
+   * automation or history. Its customer alone changes it. `field` is set when the record is made
+   * and never after, so list it in `createOnly` or keep it out of `write`. Not beside
+   * `guardians`, `public` or `publishable`.
+   */
+  private?: true | "alone" | { field: string; in: readonly string[] };
 }
 
 /** A tool shown as a button on a record page. */

@@ -71,6 +71,11 @@ export const ASSIGNMENT = `${SHOP}.assignment`;
 export const SESSION = `${SHOP}.session`;
 export const LOG = `${SHOP}.log`;
 /**
+ * Stage 143 (ADR 2030): a customer's own workout, private to them and the staff who look after
+ * them now. Only its customer makes one.
+ */
+export const WORKOUT = `${SHOP}.workout`;
+/**
  * Stage 28 (ADR 0442): a post, publishable, that the public reads by its slug: only its published
  * version, only the declared fields. Its working copy, a draft and an unpublished one are hidden.
  */
@@ -416,6 +421,28 @@ export async function installShop(): Promise<void> {
           signedIn: {
             read: ["name", "kind", "assignment", "plan"],
             when: { via: "assignment", field: "kind", in: ["class"] },
+          },
+        },
+        workout: {
+          label: "Workout",
+          plural: "Workouts",
+          titleField: "label",
+          fields: {
+            label: { type: "text", label: "Label", required: true },
+            person: { type: "relation", label: "Person", to: "person" },
+            minutes: { type: "number", label: "Minutes" },
+            source: {
+              type: "select",
+              label: "Source",
+              options: [{ value: "own", label: "Own" }],
+            },
+          },
+          customer: {
+            field: "person",
+            read: ["label", "minutes", "source"],
+            write: ["label", "minutes", "source"],
+            createOnly: ["source"],
+            private: { field: "source", in: ["own"] },
           },
         },
         log: {
@@ -775,6 +802,17 @@ async function givePrograms(
     reps: secretNumber(),
     coachNote: `LogCoach-${tag}`,
   });
+  // Theirs alone to make, so it is made as they make it (stage 143).
+  const workout = { label: `Workout-${tag}`, minutes: secretNumber(), source: "own" };
+  const made = await invoker.invokeByName(
+    "fixture.myCreate",
+    { object: WORKOUT, values: workout },
+    outside(customer.principal),
+  );
+  const { id } = made as { id: string };
+  customer.records[WORKOUT] = [id];
+  customer.values[WORKOUT] = workout;
+  customer.secrets.push(id, workout.label, String(workout.minutes));
   customer.secrets.push(
     `Assignment-${tag}`,
     `Goal-${tag}`,

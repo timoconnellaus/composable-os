@@ -1,0 +1,169 @@
+// Records only their customer and the staff who look after that customer now read (ADR 2030): a
+// workout a member recorded themselves, an exercise of their own. An object declares them:
+//   customer: { field: "person", …, private: { field: "source", in: ["own"] } }
+//
+// Such a record is left out of the object's `rec_*` view altogether, so everything that reads
+// the view (query.sql, dashboards, exports, summaries, embeddings, automations, the packs'
+// counts) leaves it out without knowing the rule. It is in the object's second view, `own_x_*`
+// (extensions/schema.ts), which only this folder reads, for:
+//   - its customer: their own rows, never what is shared with every member;
+//   - a staff account that looks after them now: a live record of the same extension that declares
+//     a `team` names the account (ADR 0831). Read at every call, so it ends with the coaching. An
+//     admin has no other way in, and only a person reads them: no assistant, MCP client or
+//     automation, whoever it works for;
+//   - the host while it writes for that customer (`orgReaderFor`), and for nobody else's rows.
+// `orgReader` reads none of them. Only their customer changes one (`assertPrivateWriter`), what the
+// pipeline does with the change is in pipeline/private-changes.ts.
+import { type RawBuilder, sql } from "kysely";
+import { ForbiddenError } from "../errors.ts";
+import { fieldStorage, privateViewOf } from "../extensions/schema.ts";
+import { getObject, listObjects } from "../fields/index.ts";
+import type { ObjectDefinition } from "../fields/types.ts";
+import type { HandlerContext } from "../operation.ts";
+import type { Principal } from "../principals.ts";
+import { viewColumnOf } from "../records/columns.ts";
+import { type LooksAfterTeam, looksAfterPeople } from "./looks-after.ts";
+
+/** Whether the object keeps any of its records private. */
+export function keepsPrivate(object: ObjectDefinition): boolean {
+  return object.customer?.private !== undefined;
+}
+
+/** Whether a record of `object` holding `values` is private (values by field name). */
+export function isPrivateRecord(
+  object: ObjectDefinition | undefined,
+  values: Readonly<Record<string, unknown>> | null | undefined,
+): boolean {
+  const kept = object?.customer?.private;
+  if (kept === undefined || !values) return false;
+  return kept === true || kept === "alone" || kept.in.includes(String(values[kept.field] ?? ""));
+}
+
+/** Whether a customer may remove one of their own records of `object` (`customer.delete`). */
+export function customerMayDelete(
+  object: ObjectDefinition,
+  values: Readonly<Record<string, unknown>> | null | undefined,
+): boolean {
+  const may = object.customer?.delete;
+  return may === true || (may === "private" && isPrivateRecord(object, values));
+}
+
+/** The extension's teams, as the registry has them: who looks after whom. */
+function teamsOf(object: ObjectDefinition): LooksAfterTeam[] {
+  return listObjects().flatMap((o) =>
+    o.team && o.extension !== undefined && o.extension === object.extension
+      ? [
+          {
+            object: o.name,
+            person: o.team.person,
+            staff: o.team.staff,
+            ...(o.team.live ? { live: o.team.live } : {}),
+          },
+        ]
+      : [],
+  );
+}
+
+/**
+ * The private rows `principal` reads, as a predicate on the column holding whose they are, or
+ * null for none. Staff callers only: a customer's own scope names them itself.
+ */
+function readerWhere(
+  principal: Principal,
+  object: ObjectDefinition,
+  owner: RawBuilder<unknown>,
+): RawBuilder<unknown> | null {
+  if (principal.kind !== "staff") return null;
+  if (principal.privateOf !== undefined) return sql`${owner} = ${principal.privateOf}`;
+  // Its customer's alone (a workout they saved to do again): not their coach's either.
+  if (object.customer?.private === "alone") return null;
+  // Only a person, as with the notes kept from the whole staff (ADR 0832): not an assistant or an
+  // MCP client working for the coach. A tool of the record's own pack reads for the person who
+  // called it; another pack's, nothing.
+  const { person } = principal;
+  if (!person || (person.extension && person.extension !== object.extension)) return null;
+  const people = looksAfterPeople({ userId: person.account, teams: teamsOf(object) });
+  return people ? sql`${owner} IN (${people})` : null;
+}
+
+const ownerColumnOf = (object: ObjectDefinition): string | null => {
+  const field = object.fields.find((f) => f.name === object.customer?.field);
+  return field ? viewColumnOf(field) : null;
+};
+
+/**
+ * The rows of an object that keeps some private, as a staff caller reads them: every other row,
+ * and the private ones of the People they look after now. Null: the plain view is right.
+ */
+export function privateStaffRows(
+  principal: Principal,
+  given: ObjectDefinition,
+): RawBuilder<unknown> | null {
+  const object = getObject(given.name) ?? given;
+  if (!keepsPrivate(object)) return null;
+  const owner = ownerColumnOf(object);
+  const where = owner ? readerWhere(principal, object, sql.ref(`pr.${owner}`)) : null;
+  if (!where) return null;
+  return sql`SELECT * FROM ${sql.table(object.source)} UNION ALL SELECT * FROM ${sql.table(privateViewOf(object.name))} AS pr WHERE ${where}`;
+}
+
+/**
+ * Every live row of an object, private ones included, as the text after FROM: for the host's own
+ * statement about one record it is already writing (its open history row), never for a read.
+ */
+export function everyLiveRow(object: ObjectDefinition): string {
+  return keepsPrivate(object)
+    ? `(SELECT * FROM ${object.source} UNION ALL SELECT * FROM ${privateViewOf(object.name)}) AS every`
+    : object.source;
+}
+
+/**
+ * The same over the object's table, with its Trash: the predicate its rows meet, aliased `alias`,
+ * or null when the object keeps none private. No staff account reads a private record in the
+ * Trash, one who looks after its customer included, so none restores it.
+ */
+export function privateTableWhere(
+  principal: Principal,
+  object: ObjectDefinition,
+  alias: string,
+): RawBuilder<unknown> | null {
+  const kept = object.customer?.private;
+  if (kept === undefined || !object.customer) return null;
+  const column = (name: string) => fieldStorage(object.name, name)?.column;
+  const owner = column(object.customer.field);
+  const mine = principal.kind === "staff" ? principal.privateOf : undefined;
+  const readable =
+    owner && mine !== undefined ? sql`${sql.ref(`${alias}.${owner}`)} = ${mine}` : sql`false`;
+  if (kept === true || kept === "alone") return sql`(${readable})`;
+  const by = column(kept.field);
+  // A column that is not there says nothing of the row: nothing is read (fail closed).
+  if (!by) return sql`false`;
+  const isPrivate = sql`coalesce(${sql.ref(`${alias}.${by}`)}, '') IN (${sql.join(kept.in.map((v) => sql`${v}`))})`;
+  return sql`(NOT ${isPrivate} OR ${readable})`;
+}
+
+/**
+ * Refuses a staff caller's write of a private record: it is its customer's, and a coach who
+ * reads it does not change it. The host writing for that customer passes.
+ */
+export function assertPrivateWriter(
+  ctx: Pick<HandlerContext, "principal">,
+  object: ObjectDefinition,
+  ...states: (Readonly<Record<string, unknown>> | null | undefined)[]
+): void {
+  if (!states.some((values) => isPrivateRecord(object, values))) return;
+  const { principal } = ctx;
+  const owner = object.customer?.field;
+  if (
+    principal.kind === "staff" &&
+    principal.privateOf !== undefined &&
+    owner !== undefined &&
+    states.every((values) => !values || values[owner] === principal.privateOf)
+  ) {
+    return;
+  }
+  throw new ForbiddenError(
+    `This ${object.label.toLowerCase()} is their own: only they can add or change it`,
+    { rule: "private_record", object: object.name },
+  );
+}

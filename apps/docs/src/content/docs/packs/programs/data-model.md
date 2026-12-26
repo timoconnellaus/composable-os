@@ -20,8 +20,8 @@ One exercise of the bank every program is built from.
 | Title field | `name` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `programs`, position 20 |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`signedIn`](/reference/behaviours/#signedin) |
-| Indexes | `theme`; `measure`; `type` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`customer`](/reference/behaviours/#customer), [`unique`](/reference/behaviours/#unique), [`signedIn`](/reference/behaviours/#signedin) |
+| Indexes | `theme`; `measure`; `type`; `owner` |
 
 ### Fields
 
@@ -40,11 +40,15 @@ One exercise of the bank every program is built from.
 | `measure` | `select` | Measured by | yes | one of `weight_reps`, `reps`, `time`, `hold`, `distance`; default `"reps"` | What one set of it records. |
 | `easier` | `relation` | Easier versions |   | to `programs.exercise`, many |   |
 | `harder` | `relation` | Harder versions |   | to `programs.exercise`, many |   |
+| `owner` | `relation` | Whose own |   | to `person`; read-only | The member who added it for themselves; empty for one of the bank's. |
+| `source` | `select` | Where it came from |   | one of `own`; read-only | Their own: a member added it for their own workouts. It is never in the bank, and only they and the coach they are with now read it. |
+| `ownKey` | `text` | Key |   | read-only | Made on the member's phone: one record per key and member. |
 
 ### Relations
 
 - `easier` → `programs.exercise` (many)
 - `harder` → `programs.exercise` (many)
+- `owner` → `person`
 
 ### Behaviour declarations
 
@@ -61,6 +65,41 @@ One exercise of the bank every program is built from.
       "measure"
     ]
   },
+  "customer": {
+    "field": "owner",
+    "read": [
+      "name",
+      "video",
+      "cues",
+      "theme",
+      "level",
+      "equipment",
+      "type",
+      "secondType",
+      "area",
+      "joints",
+      "measure",
+      "easier",
+      "harder",
+      "source",
+      "ownKey"
+    ],
+    "write": [],
+    "private": {
+      "field": "source",
+      "in": [
+        "own"
+      ]
+    }
+  },
+  "unique": [
+    {
+      "fields": [
+        "owner",
+        "ownKey"
+      ]
+    }
+  ],
   "signedIn": {
     "read": [
       "name",
@@ -427,14 +466,14 @@ A published version of a program given to a person or to a class type from a sta
 
 ## Session (`programs.session`)
 
-One dated session of an assignment: its plan as the assigned version had it, and whether it was done. Or one done before the platform, brought in by an import.
+One dated session of an assignment: its plan as the assigned version had it, and whether it was done. Or one done before the platform, brought in by an import, or a workout the member made themselves.
 
 |  |  |
 | --- | --- |
 | Plural | Sessions |
 | Title field | `name` |
 | Listed in | no menu: reached by links and search |
-| Behaviours | [`states`](/reference/behaviours/#states), [`customer`](/reference/behaviours/#customer), [`signedIn`](/reference/behaviours/#signedin) |
+| Behaviours | [`states`](/reference/behaviours/#states), [`customer`](/reference/behaviours/#customer), [`unique`](/reference/behaviours/#unique), [`signedIn`](/reference/behaviours/#signedin) |
 | Indexes | `person, date`; `kind, date`; `classType, date`; `assignment, week`; `key` |
 
 ### Fields
@@ -442,7 +481,7 @@ One dated session of an assignment: its plan as the assigned version had it, and
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
 | `name` | `text` | Name | yes |   |   |
-| `assignment` | `relation` | Assignment |   | to `programs.assignment` | Every session but an imported one is an assignment's. |
+| `assignment` | `relation` | Assignment |   | to `programs.assignment` | Every session but an imported one and a member's own is an assignment's. |
 | `program` | `relation` | Program |   | to `programs.program` |   |
 | `programVersion` | `number` | Version |   | read-only |   |
 | `kind` | `select` | For |   | one of `personal`, `class`; read-only | A person's own, or a class type's (read by every signed-in member). |
@@ -463,7 +502,12 @@ One dated session of an assignment: its plan as the assigned version had it, and
 | `completedAt` | `datetime` | Marked at |   |   |   |
 | `completedBy` | `user` | Marked by |   |   |   |
 | `completedByName` | `text` | Marked by |   |   |   |
-| `source` | `select` | Where it came from |   | one of `import` | Imported: brought in from before the platform; it started nothing when it was. |
+| `source` | `select` | Where it came from |   | one of `import`, `own` | Imported: brought in from before the platform; it started nothing when it was. Their own: a workout the member made themselves, read by them and the coach they are with now. |
+| `ownKey` | `text` | Key |   | read-only | Made on the member's phone: one record per key and member. |
+| `changedAt` | `number` | Changed at |   | min 0 | The phone's clock when the member last changed it, in milliseconds. |
+| `startedAt` | `datetime` | Started at |   |   |   |
+| `minutes` | `number` | Minutes |   | min 0; max 1440 |   |
+| `workoutKey` | `text` | Saved workout |   |   | The key of the member's saved workout it was made from. |
 | `imported` | `formula` | Imported |   |   |   |
 
 ### Relations
@@ -535,10 +579,30 @@ One dated session of an assignment: its plan as the assigned version had it, and
       "plan",
       "state",
       "completedAt",
-      "source"
+      "source",
+      "ownKey",
+      "changedAt",
+      "startedAt",
+      "minutes",
+      "workoutKey"
     ],
-    "write": []
+    "write": [],
+    "delete": "private",
+    "private": {
+      "field": "source",
+      "in": [
+        "own"
+      ]
+    }
   },
+  "unique": [
+    {
+      "fields": [
+        "person",
+        "ownKey"
+      ]
+    }
+  ],
   "signedIn": {
     "read": [
       "name",
@@ -927,13 +991,14 @@ One set someone did: the exercise, the target and what was done, how hard it fel
 | `actualReps` | `number` | Reps |   | min 0; max 999 |   |
 | `actualSeconds` | `number` | Seconds |   | min 0; max 7200 |   |
 | `actualLoad` | `number` | Load (kg) |   | min 0; max 1000 |   |
+| `actualDistance` | `number` | Distance (m) |   | min 0; max 1000000 |   |
 | `rpe` | `number` | Effort (RPE) |   | min 1; max 10 | 1 to 10, in halves. |
 | `note` | `text` | Note |   |   |   |
 | `recordedAs` | `select` | Recorded by |   | one of `self`, `staff` |   |
 | `recordedBy` | `user` | Recorded by (coach) |   |   |   |
 | `recordedByName` | `text` | Recorded by (coach) |   |   |   |
 | `setKey` | `text` | Set key |   |   | Session, item, exercise and set number: one row per set and person, however many saves of it arrive. |
-| `source` | `select` | Where it came from |   | one of `import` | Imported: brought in from before the platform; it started nothing when it was. |
+| `source` | `select` | Where it came from |   | one of `import`, `own` | Imported: brought in from before the platform; it started nothing when it was. Their own: a workout the member made themselves, read by them and the coach they are with now. |
 
 ### Relations
 
@@ -978,6 +1043,7 @@ One set someone did: the exercise, the target and what was done, how hard it fel
       "actualReps",
       "actualSeconds",
       "actualLoad",
+      "actualDistance",
       "rpe",
       "note",
       "recordedAs",
@@ -988,10 +1054,136 @@ One set someone did: the exercise, the target and what was done, how hard it fel
       "actualReps",
       "actualSeconds",
       "actualLoad",
+      "actualDistance",
       "rpe",
       "note"
     ],
-    "delete": true
+    "delete": true,
+    "private": {
+      "field": "source",
+      "in": [
+        "own"
+      ]
+    }
+  }
+}
+```
+
+</details>
+
+## Saved workout (`programs.workout`)
+
+A workout a member keeps to do again: its name, its exercises and their sets. Read by them alone.
+
+|  |  |
+| --- | --- |
+| Plural | Saved workouts |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `person` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   |   |
+| `person` | `relation` | Person | yes | to `person` |   |
+| `plan` | `document` | Exercises |   |   | Its exercises and sets, as a session's plan holds them. |
+| `ownKey` | `text` | Key |   | read-only | Made on the member's phone: one record per key and member. |
+| `changedAt` | `number` | Changed at |   | min 0 | The phone's clock when the member last changed it, in milliseconds. |
+
+### Relations
+
+- `person` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "person",
+        "ownKey"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "name",
+      "plan",
+      "ownKey",
+      "changedAt"
+    ],
+    "write": [
+      "name",
+      "plan",
+      "changedAt"
+    ],
+    "delete": true,
+    "private": "alone"
+  }
+}
+```
+
+</details>
+
+## Weekly goal (`programs.goal`)
+
+How many workouts a week a member goes for, by the week each number began.
+
+|  |  |
+| --- | --- |
+| Plural | Weekly goals |
+| Title field | `label` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `person` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `label` | `text` | Name | yes |   |   |
+| `person` | `relation` | Person | yes | to `person` |   |
+| `perWeek` | `number` | Workouts a week | yes | min 1; max 7 |   |
+| `numbers` | `document` | Numbers so far |   |   | Each number and the Monday it began. |
+
+### Relations
+
+- `person` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "person"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "label",
+      "perWeek",
+      "numbers"
+    ],
+    "write": [
+      "perWeek",
+      "numbers"
+    ],
+    "private": "alone"
   }
 }
 ```
