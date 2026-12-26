@@ -102,34 +102,44 @@ export function sideAt(side: MySide, at: SideLocation): SideWhere | null {
   return area;
 }
 
-/**
- * What the open page is called, over it and where a way back names it: the menu's own words for
- * what its line opens (the page's first tab), and another tab's own.
- */
-export function pageWords(page: MySidePage, tab: PlaceTab): string {
+/** The menu's own words for what its line opens (the page's first tab), and another tab's own. */
+function pageWords(page: MySidePage, tab: PlaceTab): string {
   return page.tabs.length > 1 && page.tabs[0]?.key !== tab.key ? tab.label : page.label;
 }
 
+/** The part of a tab that a location is; none where a list the menu opens on one view is open on another. */
+function partAt(tab: PlaceTab, at: SideLocation) {
+  const here = tab.parts.filter((p) => splitRoute(p.route).path === clean(at.pathname));
+  return here.find((p) => [null, at.view ?? null].includes(splitRoute(p.route).view));
+}
+
 /**
- * A page's name for its title, and in lower case the names it had before (`PageFrame`). A tab made
- * of several addresses gives its name to the first and leaves the others theirs. Null where a list
- * the menu opens on one view is open on another: the menu has no name for that.
+ * What the open page is called, over it and where a way back names it. A tab made of several
+ * addresses gives its name to the first and leaves the others theirs. Null: the menu has no name
+ * for it (a list on another view than the menu's).
  */
+export function pageLabel(page: MySidePage, tab: PlaceTab, at: SideLocation): string | null {
+  const part = partAt(tab, at);
+  if (!part) return null;
+  return part === tab.parts[0] ? pageWords(page, tab) : part.label;
+}
+
+/** `pageLabel` for a page's title, and in lower case the names it had before (`PageFrame`). */
 export function pageName(
   page: MySidePage,
   tab: PlaceTab,
   at: SideLocation,
   olderWords: (path: string) => readonly string[],
 ): { label: string; was: string[] } | null {
-  const here = tab.parts.filter((p) => splitRoute(p.route).path === clean(at.pathname));
-  const part = here.find((p) => [null, at.view ?? null].includes(splitRoute(p.route).view));
-  if (!part) return null;
+  const part = partAt(tab, at);
+  const label = pageLabel(page, tab, at);
+  if (!part || label === null) return null;
   const older = olderWords(splitRoute(part.route).path);
   if (part !== tab.parts[0]) {
-    return { label: part.label, was: lower([part.label, ...older]) };
+    return { label, was: lower([label, ...older]) };
   }
   const was = [tab.label, ...tab.keywords, part.label, ...older, ...page.words, page.label];
-  return { label: pageWords(page, tab), was: lower(was) };
+  return { label, was: lower(was) };
 }
 
 const lower = (words: readonly string[]) => [...new Set(words.map((w) => w.toLowerCase()))];
@@ -139,10 +149,10 @@ export function isPage(side: MySide, at: SideLocation): boolean {
   return sideAt(side, at)?.exact ?? false;
 }
 
-/** The way back's words for a location the menu has a page for; null for a record. */
+/** The way back's words for a location the menu has a name for; null for a record. */
 export function wordsAt(side: MySide, at: SideLocation): string | null {
   const where = sideAt(side, at);
-  if (where?.kind === "area" && where.exact) return pageWords(where.page, where.tab);
+  if (where?.kind === "area" && where.exact) return pageLabel(where.page, where.tab, at);
   if (where?.kind === "settings" && where.exact) {
     const entry = side.settings?.groups
       .flatMap((g) => g.entries)

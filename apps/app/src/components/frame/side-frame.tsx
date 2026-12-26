@@ -34,10 +34,10 @@ import {
 } from "@composable-os/ui/components/side-shell";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { COS_ATTRIBUTE, cosName, named } from "@composable-os/ui/lib/cos-name";
-import { useRouterState } from "@tanstack/react-router";
+import { useMatches, useRouterState } from "@tanstack/react-router";
 import { MenuIcon, SearchIcon, SettingsIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { useKeepTrail, useTrail, useWayBack } from "#/lib/back-trail";
+import { sameAddress, useKeepTrail, useTrail, useWayBack } from "#/lib/back-trail";
 import { olderNames } from "#/lib/nav-unplaced";
 import { type Place, placeIcon, useWhere } from "#/lib/places";
 import {
@@ -459,10 +459,15 @@ function PageFrame({ where, children }: { where: SideWhere | null; children: Rea
   const page = where?.kind === "area" && where.exact ? where.page : null;
   const tab = where?.kind === "area" ? where.tab : null;
   const at = useRouterState({ select: (s) => s.location.href });
-  const name = useMemo(
+  const drawn = useMatches({ select: (matches) => matches.at(-1)?.pathname });
+  const next = useMemo(
     () => (page && tab ? pageName(page, tab, locationOf(at), olderNames) : null),
     [at, page, tab],
   );
+  // The address changes before the page does: the page that is leaving keeps its name.
+  const kept = useRef(next);
+  if (drawn && sameAddress(drawn, locationOf(at).pathname)) kept.current = next;
+  const name = kept.current;
   const value = useMemo(
     () => ({
       ...(name ? { name } : {}),

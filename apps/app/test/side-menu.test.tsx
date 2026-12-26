@@ -296,6 +296,13 @@ describe("a page's title", () => {
     expect(pageName(timetable, bookings, mine, none)?.label).toBe("Bookings");
   });
 
+  it("is what a way back says, and no more than that", () => {
+    const toSend = page("toSend", "Orders to send", [["To send", "/x/shop.shipment?view=toPack"]]);
+    const side = { ...SIDE, areas: [area("shop", "Shop", [toSend])] };
+    expect(wordsAt(side, locationOf("/x/shop.shipment?view=toPack"))).toBe("Orders to send");
+    expect(wordsAt(side, locationOf("/x/shop.shipment"))).toBeNull();
+  });
+
   it("leaves a tab's later address its own name", () => {
     const [review] = page("review", "To review", [["Suggested", "/suggestions"]]).tabs;
     const parts = [
