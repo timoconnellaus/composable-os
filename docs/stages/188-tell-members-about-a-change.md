@@ -76,7 +76,7 @@ prices for people who have joined stays off until a lawyer has looked.
 
 ## Status
 
-- **Step 1** — built — PR #1 — Telling members, a new price, a rule on a day and "What's changed"
+- **Step 1** — built — PR #1380 — Telling members, a new price, a rule on a day and "What's changed"
   (issue #1197). Migration 2680 only adds. ADRs 2480 to 2483.
 
 What the build settled or left:
