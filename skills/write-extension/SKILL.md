@@ -676,7 +676,11 @@ extension declares it; it never implements it. Each behaviour the platform has i
   read-only fields it sets. A staff tool of yours reads one with `record.list` and `record.get` as
   the person who called it, and none when an assistant or MCP client did. Never beside `public`,
   `publishable`, `guardians` or a behaviour the host runs for everyone (stock, claims): the check
-  names it. Records of the object that aren't private stay as they were. See Programs:
+  names it. Records of the object that aren't private stay as they were. Two more go beside
+  `private` (ADR 2320): `teamWrites: true` lets the staff who look after the customer add, change and
+  remove one too, through a staff tool that is `humanOnly`; `adults: true` refuses one for a child,
+  and a tool asks `record.adultMayKeep` before it offers the form. A coach's body scan has both
+  (`objects.scan`). See Programs:
   `objects.session`, `objects.log`, `objects.exercise`, `objects.goal`.
 - **`customerVia`** on an object: what a customer reads of a record one of their own records
   points to (ADR 0439), `customerVia: { from: "<id>.<object>", field, read: [fields] }`. `from` is
@@ -734,7 +738,9 @@ extension declares it; it never implements it. Each behaviour the platform has i
   may read the record sees it (ADR 0834). With `members: "shared"` a customer adds a photo from
   their own app and every customer who may read the field sees it. With `members: "private"` it is
   a photo or a PDF for the staff: name in `readers` one of your `restricted` permissions, and only
-  the person, their guardian and the staff who hold it may open it (stage 150, ADR 2100). List the
+  the person, their guardian and the staff who hold it may open it (stage 150, ADR 2100); on an
+  object with `customer.private: true`, name no `readers`: the record's own readers open it, and
+  nobody else (ADR 2320). List the
   field in `customer.read` and `customer.write`, never in `public.read`. Its value is the id the
   app got when it sent the file, written by the person who sent it: your code never sees the bytes.
   In a test, `host.upload({ by: "customer", members: "shared" })` makes one.

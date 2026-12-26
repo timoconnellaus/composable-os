@@ -3995,7 +3995,8 @@ _Avoid_: members (a gym's word), shared (alone, it says nothing about who)
 A record only its customer and the staff who look after them now read (ADR 2030): a workout a
 member recorded themselves, or, declared `"alone"`, its customer only. To all other staff, an admin
 included, it is in no list, search, dashboard or export; nor is it to an assistant or MCP client
-working for the staff who do read it. Its customer alone changes it.
+working for the staff who do read it. Its customer alone changes it, unless its object says the staff
+who look after them may as well (`teamWrites`, ADR 2320): a **body scan**, a goal.
 _Avoid_: hidden, secret, restricted (a **restricted** field's words are read with a permission)
 
 **Document field**
@@ -4549,6 +4550,29 @@ them). One row per set: the table a gym's training data comes from. A set saved 
 a second device) changes its row; a set **taken back** (un-ticked) goes to the Trash. An imported
 set (`source: import`) is one done before the platform, on an imported session.
 _Avoid_: entry, result
+
+**Test** (Programs)
+Something a gym measures people on again and again (2 km row, max pull ups): how it is measured,
+whether higher or lower is better, and how many weeks until the next one (stage 172, ADR 2322).
+_Avoid_: assessment (stage 93's part of a program), benchmark
+
+**Result** (Programs)
+How one person did in a test, or in a whole workout done for time or for rounds: one number, and for a
+workout the weight used and whether it was done "As written" or "Changed". A set is **logged**; a test or
+a workout has a result.
+_Avoid_: score, log
+
+**Body scan** (Programs)
+The numbers a person reads off a body scanner's printout, on a day, perhaps with a picture of it. A
+**private record** of an adult, seen by them and the coach they are with now. Off until a gym turns it on
+(ADR 2321).
+_Avoid_: measurement, assessment
+
+**Goal** (Programs; `programs.target`)
+What a member wants, in words or as a number in an exercise or a test, perhaps by a day: a **private
+record** the member or their coach sets. The **weekly goal** (`programs.goal`) is how many workouts a
+week they mean to do, and is another thing.
+_Avoid_: target (a set's planned reps or weight)
 
 **Weekly goal** (Programs)
 How many workouts a week a member means to do, 1 to 7, their own number or the gym's to begin with.

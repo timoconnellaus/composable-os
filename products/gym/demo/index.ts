@@ -73,12 +73,13 @@ export const gym: DemoDataset = {
   summary:
     "About 180 members with memberships and passes, a weekly timetable with eight weeks of " +
     "classes and attendance and two weeks booked ahead, a parent with two children, children " +
-    "working through their belts, programs, courses, an event, a shop, " +
+    "working through their belts, programs and test results, courses, an event, a shop, " +
     "the team's roster, equipment, procedures, a form and tasks; and memberships, orders and " +
     "tickets paid through a pretend payment provider when no real one is connected.",
   gaps: [
     "The Inbox is empty: it fills from email the business receives.",
     "Community shows the gym's own posts: members' posts are off until you turn them on, and only a member can write one.",
+    "Nobody has a body scan or a goal: scans are off until you turn them on, and both are private to a member and their own coach, who are the only ones who can add one.",
   ],
   paidGap:
     "Members → Memberships, Events → Tickets, Shop → To send, and Payments → Orders and Recurring payments are empty: this business has a real payment provider connected, and the demo pays for nothing for real. Members hold class packs given at the desk instead, and pay for other classes at the desk.",

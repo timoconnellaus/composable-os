@@ -257,7 +257,8 @@ an exercise is added in place.
 - **Moving a person's step from a result.** An assessment measures and records (decision 4); a
   coach or the member moves the step.
 - **Measurements other than reps, time, weight, distance, the step reached and a photo** (body
-  measurements, heart rate, wearables).
+  measurements, heart rate, wearables). (*2026-12-26:* the owner brought body scans in, turned off to
+  start: stage [172](172-tests-scans-and-goals.md).)
 - **Anything worked out from a photo** (pose detection, body measurements, an AI's comment on it),
   **video**, and a photo shared with anyone but a staff account that coaches the member (no link,
   no other member, no export of photos).
