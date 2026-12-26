@@ -40,10 +40,7 @@ function NoticeSettingsPage() {
     });
   const s = settings.data;
   return (
-    <PageLayout
-      title="Telling people"
-      back={{ to: "/settings", label: "Settings" }}
-    >
+    <PageLayout title="Telling people" back={{ to: "/settings", label: "Settings" }}>
       {s ? (
         <Card>
           <CardHeader>

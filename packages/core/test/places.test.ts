@@ -191,6 +191,7 @@ describe("places.mine with the fixture's menu and packs", () => {
       "Sign at the desk",
       "Who's in now",
       "Cards to check",
+      "Tell people",
     ]);
     expect(tabsOf(answer, "sales")).toEqual(["Leads", "Deals"]);
     // The memberships that need someone (stage 96 step 9) come first, by their pack's place.

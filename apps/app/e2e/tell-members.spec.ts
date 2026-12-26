@@ -10,6 +10,7 @@ import {
   connectionId,
   fakeAddress,
   openIntegrations,
+  runMinuteCron,
   sentMail,
 } from "./integration-helpers.ts";
 
@@ -36,8 +37,8 @@ test("staff tell somebody about new hours and see that they were told", async ({
     const last = unique("Nair");
     const to = `priya-${last.toLowerCase()}@example.com`;
     await op(page.request, "person.create", {
-      firstName: "Priya",
-      lastName: last,
+      givenName: "Priya",
+      familyName: last,
       emails: [{ email: to }],
     });
     await open(page, "/tell/new");
@@ -55,9 +56,13 @@ test("staff tell somebody about new hours and see that they were told", async ({
     await expect(page.getByRole("heading", { level: 1, name: "New opening hours" })).toBeVisible();
     await expect(page.locator('[data-cos="row:notice.person"]')).toContainText(last);
     await expect
-      .poll(async () => (await sentMail(page.request, outbox)).some((m) => m.to.includes(to)), {
-        timeout: 150_000,
-      })
+      .poll(
+        async () => {
+          await runMinuteCron(page.request);
+          return (await sentMail(page.request, outbox)).some((m) => m.to.includes(to));
+        },
+        { timeout: 60_000 },
+      )
       .toBe(true);
   } finally {
     await op(page.request, "notification.updateDeliverySettings", {
