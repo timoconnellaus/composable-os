@@ -9,7 +9,13 @@
 import type { ScreenLinks } from "@composable-os/client";
 import { dateIn, formatClock } from "@composable-os/client";
 import type { BookingsHooks, MarkResult } from "@composable-os/pack-bookings/client";
-import { classTime, ordinal, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
+import {
+  classTime,
+  ordinal,
+  todayIn,
+  viewerTimeZone,
+  withAdultLine,
+} from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
@@ -112,7 +118,9 @@ export function classListProps(
   const zone = klass.timeZone;
   const booked = list.bookings.filter((b) => ON_LIST.has(b.state ?? ""));
   const waiting = list.bookings.filter((b) => b.state === "waiting");
-  const name = (b: Roster["bookings"][number]) => b.person?.name ?? "No name";
+  // "Leo, with Priya": the coach sees which adult is there for a child (stage 167).
+  const name = (b: Roster["bookings"][number]) =>
+    withAdultLine(b.person?.name ?? "No name", b.adult);
   const checkIn = dateIn(klass.startsAt, zone) === todayIn(zone) && klass.state !== "cancelled";
   return {
     checkIn,

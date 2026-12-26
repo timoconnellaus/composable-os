@@ -25,7 +25,8 @@
     "me.agreements.askBusiness",
     "me.family.statement",
     "me.family.sign",
-    "me.family.askToSign"
+    "me.family.askToSign",
+    "x.bookings.withAdult"
   ],
   "files": [
     "timetable-screen.tsx",
@@ -39,7 +40,13 @@
     "repeat-parts.tsx",
     "LICENSE"
   ],
-  "dependsOn": ["native-agree", "native-base", "native-birth-date", "native-family"],
+  "dependsOn": [
+    "bookings-native-parts",
+    "native-agree",
+    "native-base",
+    "native-birth-date",
+    "native-family"
+  ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*",

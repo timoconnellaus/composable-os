@@ -16,6 +16,7 @@
   "files": ["room-day.tsx", "book-in.tsx", "block-time.tsx", "one-on-day.tsx", "LICENSE"],
   "dependsOn": [
     "bookings-one-to-one-parts",
+    "bookings-parts",
     "bookings-staff-timetable",
     "ui-alert",
     "ui-button",

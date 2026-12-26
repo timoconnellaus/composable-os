@@ -19,6 +19,9 @@ import type { ExtensionManifest, FieldManifest, ObjectManifest } from "./manifes
  * - `zone` (optional): a text path, the IANA zone the times are read in (`class.timezone`); else
  *   the business's own.
  * - `who` (optional): a text path, who runs it (`class.staffMember.name`), public as a title is.
+ * - `with` and `withPerson` (optional, stage 167): who comes with them, the adult with a child: a
+ *   text field of this object with their first name, and its relation to the person they are, which
+ *   only decides whether that is the customer reading it. In their own list, never in the feed.
  * - `says` (optional): what each state is called in the customer's own list (`me.calendar`, ADR
  *   2020), which also shows what the feed leaves out: a place waited for, a booking to pay, what
  *   they came to or missed, what was cancelled. A live state not named is `booked`; any other
@@ -40,6 +43,8 @@ export interface CalendarEntrySpec {
   live: readonly string[];
   zone?: string;
   who?: string;
+  with?: string;
+  withPerson?: string;
   says?: Readonly<Record<string, CalendarWord>>;
 }
 
@@ -69,6 +74,8 @@ export const calendarEntryManifestSchema = z
     live: z.array(z.string().min(1).max(100)).min(1).max(20),
     zone: path.optional(),
     who: path.optional(),
+    with: path.optional(),
+    withPerson: path.optional(),
     says: z.record(z.string().min(1).max(100), z.enum(CALENDAR_WORDS)).optional(),
   })
   .strict();
@@ -85,12 +92,29 @@ export const CALENDAR_PATH_TYPES = {
   place: ["text", "select"],
   zone: ["text", "timezone"],
   who: ["text", "select"],
+  with: ["text"],
+  withPerson: ["relation"],
 } as const satisfies Record<string, readonly string[]>;
 /** The keys of an entry that are paths. */
-export const CALENDAR_PATH_KEYS = ["starts", "ends", "title", "place", "zone", "who"] as const;
+export const CALENDAR_PATH_KEYS = [
+  "starts",
+  "ends",
+  "title",
+  "place",
+  "zone",
+  "who",
+  "with",
+  "withPerson",
+] as const;
 
 /** The keys whose fields past the first must be public (shown text, never only a time). */
-export const CALENDAR_PUBLIC_ONLY_KEYS: ReadonlySet<string> = new Set(["title", "place", "who"]);
+export const CALENDAR_PUBLIC_ONLY_KEYS: ReadonlySet<string> = new Set([
+  "title",
+  "place",
+  "who",
+  "with",
+  "withPerson",
+]);
 const PUBLIC_ONLY = CALENDAR_PUBLIC_ONLY_KEYS;
 
 /** One field, as the walker needs it. */

@@ -2477,6 +2477,10 @@ const streamClass = z.object({
   id: z.string().describe("The class type"),
   name: z.string().nullable(),
   ages: classAges.nullable().describe("Who it is for; null for everyone"),
+  adultUnder: z
+    .number()
+    .nullable()
+    .describe("Its own: under this age an adult must be with them; 0 nobody, null the usual age"),
   times: z.array(weeklyTime).describe("Its weekly classes that are still on, earliest first"),
   labels: z.array(z.string()).describe("Its labels, by id"),
   online: z.enum(["in_person", "also", "only"]).describe("Whether its classes are joined online"),
@@ -2551,6 +2555,7 @@ export const streams = defineTool({
       id: type.id,
       name: text(type.values.name),
       ages: ageRange(type.values.agesFrom, type.values.agesTo, type.values.agesIn),
+      adultUnder: num(type.values.adultUnder),
       times: timesOf(type.id),
       labels: ids(type.values.labels),
       online: modeOf(type.values.online) ?? ("in_person" as const),
@@ -3920,6 +3925,7 @@ export const roster = defineTool({
         healthNote,
         online: z.boolean().describe("They join online, and take no place in the room"),
         onHold,
+        adult: adultShown,
       }),
     ),
   }),
@@ -3948,6 +3954,7 @@ export const roster = defineTool({
           healthNote: notes && personId ? notes.has(personId) : null,
           online: flag(booking.values.online),
           onHold: held && personId ? held.has(personId) : null,
+          adult: adultOn(booking.values),
         };
       }),
     };

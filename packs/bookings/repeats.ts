@@ -633,11 +633,12 @@ export const repeatSet = defineTool({
     }
     const may = await mayRepeat(ctx, input.classId, person);
     if (!may.may) return refusedRepeat(may.why);
-    const comes = adultValues(input);
-
     const dates: OneDate[] = [];
     const held = await heldIn(ctx, MEMBER, person, of);
-    if (!held.some((one) => one.classId === klass.id)) {
+    // Booked already, and every week from now on: with whoever comes to that one.
+    const booked = held.find((one) => one.classId === klass.id)?.booking;
+    const comes = { ...(booked ? withOf(booked.values) : {}), ...adultValues(input) };
+    if (!booked) {
       try {
         const { waiting } = await bookOrWait(
           ctx,

@@ -402,14 +402,20 @@ describe("who reads a class type (stage 102, the owner 2026-12-22)", () => {
       const open = await read(type, ctx);
       expect(open.values.name).toEqual(expect.any(String));
       expect(Object.keys(open.values).sort()).toEqual([
+        "adultMost",
+        "adultPlace",
+        "adultUnder",
         "agesFrom",
         "agesIn",
         "agesTo",
+        "bookingTick",
         "labels",
         "name",
         "online",
         "order",
         "stream",
+        "watchers",
+        "watchersNote",
       ]);
       // Booked by staff only: not found by its id, in a list or by its name.
       expect(await refusal(read(closed, ctx))).toMatchObject({ code: "not_found" });

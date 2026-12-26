@@ -1596,6 +1596,8 @@ export default defineExtension({
         // booking moved to another class shows as the new one; one left or never paid, as nothing.
         zone: "class.timezone",
         who: "class.staffMember.name",
+        with: "adultName",
+        withPerson: "adult",
         says: {
           waiting: "waiting",
           pending: "to_pay",
@@ -3360,6 +3362,9 @@ export default defineExtension({
           "promotionMinutes",
           "reminderMinutes",
           "dropInPrice",
+          "adultUnder",
+          "adultMost",
+          "adultPlace",
         ],
       },
     },

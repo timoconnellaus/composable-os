@@ -1161,6 +1161,9 @@ export interface CalendarEntryDefinition {
   live: readonly string[];
   zone?: string | undefined;
   who?: string | undefined;
+  /** Who comes with them, the adult with a child, and that person (stage 167). */
+  with?: string | undefined;
+  withPerson?: string | undefined;
   /** What each state is called in the customer's own list (ADR 2020). */
   says?: Readonly<Record<string, CalendarWord>> | undefined;
 }

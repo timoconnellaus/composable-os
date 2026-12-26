@@ -4,6 +4,7 @@
   "skin": "web",
   "operations": [],
   "files": [
+    "adult-step.tsx",
     "class-sheet.tsx",
     "staff-lines.tsx",
     "stop-question.tsx",
@@ -17,10 +18,14 @@
   "dependsOn": [
     "ui-alert",
     "ui-button",
+    "ui-checkbox",
     "ui-dialog",
+    "ui-field",
+    "ui-input",
     "ui-item-sheet",
     "ui-page-layout",
     "ui-queue",
+    "ui-radio-group",
     "ui-record",
     "ui-utils"
   ],

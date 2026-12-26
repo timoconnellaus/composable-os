@@ -8,10 +8,12 @@
 // cancelled what it wrote for its members (stage 154).
 import { CALENDAR_SAYS, type CalendarEntry, entryState, entryWhen } from "@composable-os/client";
 import {
+  adultAnswerOf,
   type BookingsHooks,
   cancelledWords,
   classTime,
   coachOf,
+  comingFact,
   everyDay,
   freeToChangeLabel,
   hasPlace,
@@ -19,6 +21,7 @@ import {
   type MyBooking,
   refusalMessage,
   startsLabel,
+  useAdultChange,
   useWeeklyBooking,
   type WeeklyBooking,
   waitlistPlace,
@@ -27,6 +30,7 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useState } from "react";
+import { AdultStep } from "../bookings-native-parts/adult-step.tsx";
 import { useBookingCancel } from "../bookings-native-timetable/cancel-booking.ts";
 import { useClassLink, useClock, withLink } from "../bookings-native-timetable/class-link.tsx";
 import type { ClassViewAction } from "../bookings-native-timetable/class-view.tsx";
@@ -45,6 +49,9 @@ export type BookingPageHooks = Pick<
   | "useJoinLink"
   | "useChangeOptions"
   | "useChange"
+  | "useWithAdult"
+  | "useSetAdult"
+  | "useFamily"
 > &
   RepeatHooks;
 
@@ -56,11 +63,14 @@ function factsOf(
   booking: MyBooking | undefined,
   repeat: WeeklyBooking | undefined,
   now: number,
+  me: string | undefined,
 ): EntryFact[] {
   const waiting = booking?.state === "waiting";
   const joining = booking?.online?.joining;
+  const coming = booking && comingFact(booking, me);
   const facts: { label: string; value: string | null | undefined }[] = [
     { label: CALENDAR_SAYS.whose, value: entry && (entry.person.name ?? CALENDAR_SAYS.you) },
+    ...(coming ? [coming] : []),
     { label: t("gym.bookings.coach"), value: (booking && coachOf(booking, true)) || entry?.who },
     { label: t("gym.bookings.where"), value: joining ? null : (booking?.room ?? entry?.place) },
     {
@@ -95,6 +105,7 @@ export function BookingPage({
   addToPhone,
 }: OpenedEntry & { bookings: BookingPageHooks }) {
   const child = entry && !entry.person.self ? entry.person.id : null;
+  const me = bookings.useFamily().data?.people.find((p) => p.self)?.personId;
   const mine = bookings.useMyBookings(child ? { personId: child } : {});
   const book = bookings.useBook();
   const phone = useAddToPhone(entry, addToPhone);
@@ -132,6 +143,21 @@ export function BookingPage({
       refresh();
     },
   });
+
+  // Somebody else stays with the child after all (stage 167).
+  const staying = useAdultChange(
+    { useState },
+    bookings,
+    booking,
+    child ? { personId: child, name: entry?.person.name ?? null } : null,
+    {
+      changed: (message) => {
+        say({ message });
+        void mine.refetch?.();
+        refresh();
+      },
+    },
+  );
 
   /** What the foot offers: the cancel being asked about, or what can still be done to it. */
   function footOf(was: MyBooking): { line?: string; actions: ClassViewAction[] } {
@@ -172,6 +198,8 @@ export function BookingPage({
         ...(child ? { forPersonId: child } : {}),
         ...(was.holderId ? { holderId: was.holderId } : {}),
         ...(was.online?.joining ? { online: true } : {}),
+        // With whoever was staying with a child; a tick they gave is theirs again.
+        ...adultAnswerOf(was),
         waitlist: false,
       });
       say({
@@ -211,6 +239,20 @@ export function BookingPage({
     );
   }
 
+  if (staying.asked) {
+    return (
+      <AdultStep
+        key={staying.asked.reason}
+        asked={staying.asked}
+        back={booking?.title ?? "Class"}
+        onBack={staying.stop}
+        submitLabel={t("gym.adult.save")}
+        onAnswer={staying.save}
+      />
+    );
+  }
+
+  const coming = staying.may && !cancelledClass && booking?.state !== "attended";
   return (
     <>
       <EntryPage
@@ -218,10 +260,18 @@ export function BookingPage({
         onBack={onBack}
         title={booking?.title ?? entry?.title ?? "Class"}
         when={entry ? entryWhen(entry) : booking ? classTime(booking) : ""}
-        facts={factsOf(entry, booking, found?.repeat, now)}
+        facts={factsOf(entry, booking, found?.repeat, now, me)}
         rows={[
           ...(found && booking?.changeBy && !cancelledClass
             ? [{ label: CHANGE(), onPress: () => setChanging(true) }]
+            : []),
+          ...(coming
+            ? [
+                {
+                  label: t("gym.adult.change", { name: entry?.person.name ?? "" }),
+                  onPress: staying.start,
+                },
+              ]
             : []),
           ...phone.rows,
         ]}
@@ -229,7 +279,7 @@ export function BookingPage({
         problem={
           booking && cancelledClass
             ? cancelledWords(booking)
-            : ((booking && cancelling.problemOf(booking)) ?? steps.problem)
+            : ((booking && cancelling.problemOf(booking)) ?? steps.problem ?? staying.problem)
         }
         {...(booking && !cancelledClass ? withLink(footOf(booking), link) : {})}
       />

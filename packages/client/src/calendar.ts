@@ -56,6 +56,8 @@ export interface CalendarEntry {
   /** Who runs it: a coach's name. */
   who: string | null;
   person: { id: string; self: boolean; name: string | null };
+  /** Who comes with them, the adult with a child: the customer (`self`) or another, by first name. */
+  with?: { self: boolean; name: string } | null;
   state: CalendarState;
   /** The section of My account its pack shows it in (`bookings.mine`), or null. */
   section: string | null;
@@ -256,6 +258,13 @@ export function monthCells(
 /** Who the second dot is for, under the grid: "Leo and Ava". Null with no children. */
 export function childrenKey(children: CalendarAnswer["children"]): string | null {
   return children.length ? namesInWords(children.map((c) => c.name)) : null;
+}
+
+/** Whose an entry is, on its row: "Ava", or "Ava, with you". Null for the customer's own. */
+export function entryWhose(entry: CalendarEntry): string | null {
+  const { person, with: by } = entry;
+  if (!by) return person.self ? null : person.name;
+  return `${person.name ?? CALENDAR_SAYS.you}, with ${by.self ? "you" : by.name}`;
 }
 
 // --- The list -------------------------------------------------------------------------------------
