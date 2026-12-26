@@ -73,7 +73,8 @@ const settings = (values: Record<string, unknown>) =>
 /** A whole hour `days` days from now. */
 const at = (days: number) =>
   new Date(Math.ceil(Date.now() / HOUR) * HOUR + days * DAY).toISOString();
-const dateAt = (days: number) => at(days).slice(0, 10);
+/** A day from today's, by the clock and not by `at`, which in a day's last hour is already tomorrow. */
+const dateAt = (days: number) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
 
 /** An account that holds the coach's role and no more, as an admin gives it. */
 async function coachAccount(): Promise<ActingUser> {
