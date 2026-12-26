@@ -587,7 +587,17 @@ export async function placeForAdult(
     // Neither is booked, and it is the adult's place that could not be had: said so.
     if (error instanceof OperationError && error.details && typeof error.details === "object") {
       const name = (await firstNames(ctx.db, [adult])).get(adult) ?? "";
-      Object.assign(error.details, { forAdult: { personId: adult, name } });
+      const details = { ...error.details, forAdult: { personId: adult, name } };
+      const { rule, documents } = details as { rule?: unknown; documents?: { title: string }[] };
+      // Whose signature is missing: theirs, not the child's.
+      if (rule === "agreements_due" && documents) {
+        const titles = documents.map((one) => one.title).join(", ");
+        throw new ValidationError(
+          `${name} has something to agree to first: ${titles}. Neither is booked.`,
+          details,
+        );
+      }
+      Object.assign(error.details, details);
     }
     throw error;
   }
@@ -649,6 +659,18 @@ export async function releaseAdult(
   // The child is with them no more, whatever a read still finds.
   leaving(ctx).add(id);
   if (own) await code.update(own.id, { [object.states?.field as string]: spec.release });
+}
+
+/** The adult whose own place goes back when this record leaves, by first name; null for nobody. */
+export async function adultGoesToo(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+  of: Values,
+): Promise<{ personId: string; name: string } | null> {
+  const personId = (await loneAdultOf(ctx, object, id, of))?.person;
+  if (!personId) return null;
+  return { personId, name: (await firstNames(ctx.db, [personId])).get(personId) ?? "" };
 }
 
 /**

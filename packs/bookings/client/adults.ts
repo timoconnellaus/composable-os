@@ -2,6 +2,7 @@
 // or a room asks, the host's refusal until somebody is named or something is ticked, and who a
 // booking says is coming. Who may be named, how many children each brings and the adult's own place
 // are the host's; these only read its answers.
+import { agreementRefusal, hostDetails } from "@composable-os/client";
 import { t } from "../messages/en.ts";
 import type { BookingsHooks, CancelResult, MyBooking } from "./index.ts";
 import { noAnswer, type UseState } from "./one-to-ones.ts";
@@ -93,6 +94,20 @@ export function adultAsk(answer: {
 export function adultRule(answer: { reason?: string }) {
   const rule = ASKS.find((one) => one === answer.reason);
   return rule && rule !== "adult_is_child" ? rule : null;
+}
+
+/**
+ * What staff are told when something must be agreed to first, and by whom when it is the adult who
+ * needs a place (ADR 2271). Null for any other error.
+ */
+export function agreeFirstWords(error: unknown): string | null {
+  const refusal = agreementRefusal(error);
+  if (refusal?.kind !== "due") return null;
+  const what = refusal.documents.map((one) => one.title).join(", ");
+  const adult = hostDetails(error)?.forAdult as { name?: string } | undefined;
+  return adult?.name
+    ? t("gym.adult.agreesFirst", { name: adult.name, what })
+    : t("gym.adult.agreeFirst", { what });
 }
 
 /**

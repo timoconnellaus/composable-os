@@ -696,6 +696,11 @@ export async function invokeOutside<O extends AnyOperation>(
   // What the host itself writes with, on the caller's behalf: the real database and write queue.
   // It is given to the seam's write helpers and to `hostInternal` operations, and to nothing else.
   const checkedBySeam = new Set<RecordChange>();
+  // What a core bookkeeping operation records with `recordHostChange` is the host's own change
+  // (ADR 0428): the seam does not judge it against the caller's scope. What it records with
+  // `recordChange` is still checked in full. Never a tool's: a tool starter gets neither, and
+  // what the tool's code then writes comes back through this path as the caller's.
+  const madeByHost = new Set<RecordChange>();
   const hostReader =
     principal.kind === "customer"
       ? orgReaderFor(ctx.db.query, principal.personId)
@@ -739,7 +744,14 @@ export async function invokeOutside<O extends AnyOperation>(
   };
   const seam: SeamWriter = {
     reader,
-    host,
+    host: Object.create(host, {
+      recordAdultGone: {
+        value: (change: RecordChange) => {
+          madeByHost.add(change);
+          host.recordChange(change);
+        },
+      },
+    }) as HandlerContext,
     widened: tool?.widened,
     mark: (change) => {
       checkedBySeam.add(change);
@@ -771,11 +783,6 @@ export async function invokeOutside<O extends AnyOperation>(
   // back through this same path).
   const hostTool = isHostTool(op);
   const hostInternal = (op.hostInternal === true && !op.name.startsWith("x.")) || hostTool;
-  // What a core bookkeeping operation records with `recordHostChange` is the host's own change
-  // (ADR 0428): the seam does not judge it against the caller's scope. What it records with
-  // `recordChange` is still checked in full. Never a tool's: a tool starter gets neither, and
-  // what the tool's code then writes comes back through this path as the caller's.
-  const madeByHost = new Set<RecordChange>();
   // Live topics (ADR 1030): what a live read names, as on a staff call, and who it names.
   const relayed: string[] = [];
   if (op.live && ctx.live) ctx.live.caller = liveCallerOf(principal, origin.sessionId);

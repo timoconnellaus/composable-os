@@ -17,6 +17,7 @@ import {
   adultAsk,
   adultRule,
   agedLabel,
+  agreeFirstWords,
   classTime,
   todayIn,
   viewerTimeZone,
@@ -195,8 +196,11 @@ export function Desk({
         return;
       }
       setMessage(done.message);
-    } catch {
-      setMessage("That did not work. Try again, or check the class and the person.");
+    } catch (error) {
+      setMessage(
+        agreeFirstWords(error) ??
+          "That did not work. Try again, or check the class and the person.",
+      );
     }
   };
   /** Their date of birth, added here; then the booking is tried again by their age. */

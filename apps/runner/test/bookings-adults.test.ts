@@ -11,6 +11,7 @@ import {
   type InvocationContext,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
+  runRepeatsDue,
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -538,22 +539,235 @@ describe("an adult who needs a place", () => {
   });
 });
 
+/** Leo's other parent, who signs in, and how a class's live places read by who has them. */
+async function otherParent(leo: string) {
+  const sam = await member("sam", bornFor(41));
+  await run("person.update", { id: sam.personId, givenName: "Sam" }, staff());
+  await run("person.link.add", { guardianId: sam.personId, dependantId: leo }, staff());
+  return sam;
+}
+const whoIsOn = async (classId: string) => (await live(classId)).map((b) => b.person).sort();
+
+describe("an adult's place, given back by somebody else", () => {
+  it("goes with the child's when the other parent cancels, who is told whose first", async () => {
+    const { parent, leo } = await family();
+    const sam = await otherParent(leo);
+    const id = await klass(place);
+    const made = await book(parent, id, { forPersonId: leo, adult: { personId: parent.personId } });
+    const cancel = { bookingId: made.bookingId };
+    const asked = await run<Out>("x.bookings.cancel", cancel, as(sam));
+    expect(asked, JSON.stringify(asked)).toMatchObject({ result: "preview", adultToo: true });
+    expect(asked.message).toContain("Priya's place goes too.");
+    expect(
+      await run<Out>("x.bookings.cancel", { ...cancel, confirm: true }, as(sam)),
+    ).toMatchObject({ result: "cancelled", adultToo: true });
+    expect(await live(id)).toEqual([]);
+    // The one whose place it is hears it as theirs.
+    const again = await book(parent, id, {
+      forPersonId: leo,
+      adult: { personId: parent.personId },
+    });
+    expect(
+      (await run<Out>("x.bookings.cancel", { bookingId: again.bookingId }, as(parent))).message,
+    ).toContain("Your place goes too.");
+  });
+
+  it("goes when the child cancels with a sign-in of their own", async () => {
+    const parent = await member("priya", bornFor(40));
+    const leo = await member("leo", bornFor(14));
+    await run(
+      "person.link.add",
+      { guardianId: parent.personId, dependantId: leo.personId },
+      staff(),
+    );
+    const id = await klass(await typeOf({ adultUnder: 16, adultPlace: "place" }));
+    const made = await book(parent, id, {
+      forPersonId: leo.personId,
+      adult: { personId: parent.personId },
+    });
+    expect(await live(id)).toHaveLength(2);
+    expect(
+      await run<Out>("x.bookings.cancel", { bookingId: made.bookingId, confirm: true }, as(leo)),
+    ).toMatchObject({ result: "cancelled" });
+    expect(await live(id)).toEqual([]);
+  });
+
+  it("goes when the other parent comes instead, whose own place is booked", async () => {
+    const { parent, leo } = await family();
+    const sam = await otherParent(leo);
+    const id = await klass(place);
+    const made = await book(parent, id, { forPersonId: leo, adult: { personId: parent.personId } });
+    const taken = await run<Out>(
+      "x.bookings.setAdult",
+      { bookingId: made.bookingId, adult: { personId: sam.personId } },
+      as(sam),
+    );
+    expect(taken, JSON.stringify(taken)).toMatchObject({ result: "changed" });
+    expect(await whoIsOn(id)).toEqual([leo, sam.personId].sort());
+  });
+
+  it("is never one the adult booked for themselves, nor one asked for by itself", async () => {
+    const { parent, leo } = await family();
+    const sam = await otherParent(leo);
+    const id = await klass(place);
+    const own = await book(parent, id);
+    const made = await book(parent, id, { forPersonId: leo, adult: { personId: parent.personId } });
+    const theirs = { bookingId: own.bookingId, confirm: true };
+    expect(await run<Out>("x.bookings.cancel", theirs, as(sam))).toMatchObject({
+      reason: "not_found",
+    });
+    const cancel = { bookingId: made.bookingId };
+    expect(await run<Out>("x.bookings.cancel", cancel, as(sam))).toMatchObject({ adultToo: false });
+    await run<Out>("x.bookings.cancel", { ...cancel, confirm: true }, as(sam));
+    expect(await whoIsOn(id)).toEqual([parent.personId]);
+    // Nor the place made for the adult, asked for on its own.
+    const second = await klass(place, 2);
+    await book(parent, second, { forPersonId: leo, adult: { personId: parent.personId } });
+    const withLeo = (await live(second)).find((b) => b.withChild)?.id;
+    expect(
+      await run<Out>("x.bookings.cancel", { bookingId: withLeo, confirm: true }, as(sam)),
+    ).toMatchObject({ reason: "not_found" });
+    expect(await live(second)).toHaveLength(2);
+  });
+});
+
+/** A waiver everyone signs before booking, for as long as `work` runs. */
+async function withWaiver(work: (sign: (who: string) => Promise<unknown>) => Promise<void>) {
+  const { id } = await run<{ id: string }>(
+    "agreement.create",
+    { title: unique("Fixture waiver"), kind: "waiver" },
+    staff(),
+  );
+  const block = { type: "paragraph", content: [{ type: "text", text: "Fixture text." }] };
+  const saved = await run<{ hash: string; rev: number }>(
+    "agreement.draft.save",
+    { id, body: { blocks: [block] }, tickLabel: "I have read this fixture" },
+    staff(),
+  );
+  const { version } = await run<{ version: { id: string } }>(
+    "agreement.publish",
+    { documentId: id, draftHash: saved.hash, draftRev: saved.rev, number: 1, change: "small" },
+    staff(),
+  );
+  await run("agreement.attach", { documentId: id, points: ["booking"] }, staff());
+  try {
+    await work((who) => signFor(version.id, who));
+  } finally {
+    await run("agreement.retire", { documentId: id }, staff());
+  }
+}
+let signer: CustomerPrincipal;
+const signFor = (versionId: string, who: string) =>
+  run(
+    "me.agreements.accept",
+    {
+      versionId,
+      typedName: "Fixture Name",
+      ...(who === signer.personId ? {} : { forPersonId: who }),
+    },
+    as(signer),
+  );
+
+/** Two classes of a type, a week apart, at 10:00. */
+const everyWeek = (classType: string) =>
+  Promise.all(
+    [2, 9].map((days) => {
+      const startsAt = `${new Date(Date.now() + days * DAY).toISOString().slice(0, 10)}T10:00:00.000Z`;
+      return create("bookings.class", {
+        classType,
+        startsAt,
+        endsAt: startsAt.replace("T10", "T11"),
+        timezone: "UTC",
+        places: 10,
+      });
+    }),
+  ) as Promise<[string, string]>;
+/** The minute cron's step, some days on. */
+const tick = (days: number) =>
+  runRepeatsDue(db, { clock: () => new Date(Date.now() + days * DAY), max: 200 });
+
+describe("what must be agreed to first, by an adult who needs a place", () => {
+  /** Refused for the adult's own signature, by name; neither place is made. */
+  const asksPriya = async (call: Promise<unknown>, classId: string) => {
+    const said = await failure(call);
+    // A tool's refusal carries the host's own inside it.
+    expect(said.details?.details).toMatchObject({
+      rule: "agreements_due",
+      documents: [{ personId: signer.personId }],
+      forAdult: { personId: signer.personId, name: "Priya" },
+    });
+    expect(said.message).toMatch(/Priya has something to agree to first: /);
+    expect(await bookingsOn(classId)).toEqual([]);
+  };
+
+  it("is asked of them with a pass, and at the desk", async () => {
+    const { parent, leo } = await family();
+    signer = parent;
+    const id = await klass(place);
+    const adult = { personId: parent.personId };
+    await withWaiver(async (sign) => {
+      await sign(leo);
+      await asksPriya(book(parent, id, { forPersonId: leo, adult }), id);
+      await asksPriya(bookFor({ classId: id, personId: leo, paidAtDesk: true, adult }), id);
+      await sign(parent.personId);
+      expect(await book(parent, id, { forPersonId: leo, adult })).toMatchObject({
+        result: "booked",
+      });
+      expect(await live(id)).toHaveLength(2);
+    });
+  });
+
+  it("is asked of them when both are paid for on the website", async () => {
+    const parent = (await newCustomer(staff(), "buyer", { domain: "adults.test" })).principal;
+    await run("person.update", { id: parent.personId, givenName: "Priya" }, staff());
+    await setBirth(parent.personId, bornFor(40));
+    const leo = await person("Leo", bornFor(9));
+    await run("person.link.add", { guardianId: parent.personId, dependantId: leo }, staff());
+    signer = parent;
+    const id = await klass(place);
+    const buy = () =>
+      run<Out>(
+        "x.bookings.buy",
+        { classId: id, forPersonId: leo, adult: { personId: parent.personId } },
+        as(parent),
+      );
+    await withWaiver(async (sign) => {
+      await sign(leo);
+      await asksPriya(buy(), id);
+      await sign(parent.personId);
+      expect(await buy()).toMatchObject({ result: "pending", total: 4000 });
+      expect(await live(id)).toHaveLength(2);
+    });
+  });
+
+  it("is asked of them each week, and the week says why it was not booked", async () => {
+    const { parent, leo } = await family();
+    signer = parent;
+    const [first, second] = await everyWeek(
+      await typeOf({ adultUnder: 13, adultPlace: "place", opensDays: 3 }),
+    );
+    const set = await run<Out>(
+      "x.bookings.repeatSet",
+      { classId: first, forPersonId: leo, adult: { personId: parent.personId } },
+      as(parent),
+    );
+    expect(set, JSON.stringify(set)).toMatchObject({ result: "set" });
+    expect(await live(first)).toHaveLength(2);
+    await withWaiver(async (sign) => {
+      await sign(leo);
+      await tick(7);
+      expect(await bookingsOn(second)).toEqual([]);
+      expect(await values("bookings.repeat", set.repeatId as string)).toMatchObject({
+        lastReason: "agreements_due",
+      });
+    });
+  });
+});
+
 describe("every week", () => {
   it("keeps who comes, and is asked for each week as if they pressed Book", async () => {
     const { parent, leo } = await family();
-    const type = await typeOf({ adultUnder: 13 });
-    const [first, second] = await Promise.all(
-      [2, 9].map((days) => {
-        const startsAt = `${new Date(Date.now() + days * DAY).toISOString().slice(0, 10)}T10:00:00.000Z`;
-        return create("bookings.class", {
-          classType: type,
-          startsAt,
-          endsAt: startsAt.replace("T10", "T11"),
-          timezone: "UTC",
-          places: 10,
-        });
-      }),
-    );
+    const [first, second] = await everyWeek(await typeOf({ adultUnder: 13 }));
     const weekly = { classId: first, forPersonId: leo, adult: { name: "Grandma Jo" } };
     const set = await run<Out>("x.bookings.repeatSet", weekly, as(parent));
     expect(set).toMatchObject({ result: "set" });

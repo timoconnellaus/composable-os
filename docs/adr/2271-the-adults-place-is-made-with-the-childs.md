@@ -15,18 +15,24 @@ then the other can stop half way, and leaves a child alone or an adult paying fo
 
 1. **The host makes the adult's booking in the child's batch.** Both are made or neither is. It is
    marked as there with a child (`agesOf.adult.as`), copies how the child's is paid, and is paid from
-   what the adult holds. An adult already booked in keeps the booking they have.
+   what the adult holds. An adult already booked in keeps the booking they have. Whoever has the place
+   agrees to what the class asks for: the host asks for the adult's signature wherever it makes their
+   place, on a paid class and one booked every week too, and says it is theirs that is missing.
 2. **A customer takes a place only for themselves.** Another linked adult books theirs first, since it is
    their pass that pays. Staff may take it for anybody. Somebody not on file can't have one.
 3. **It is given back with the last child's.** A place made for a child goes when no other child there is
    with that adult. A booking the adult made themselves stays. Moving the child brings the place along.
+   The other parent, or the child with a sign-in of their own, may cancel the child's: giving the
+   adult's place back is then the host's own write, for that one booking, and they are told first whose
+   place goes too.
 4. **An adult can't leave a child behind.** Cancelling or moving their own booking is refused while a
    child depends on it (`adult_has_children`, naming them). The screens ask once about both. What the
    business cancels goes through.
 5. **Nobody waits for two places.** A full class with a waiting list takes no child whose adult still
    needs a place: a place may come free for one and not the other.
 6. **On the website it is one order of two lines** at the drop-in price, since that order pays for
-   both.
+   both. An offer is judged on the child for both places: money off for new people comes off both
+   when the child is new, whoever comes with them.
 
 ## Consequences
 
@@ -38,4 +44,5 @@ then the other can stop half way, and leaves a child alone or an adult paying fo
 
 ## Proof
 
-`apps/runner/test/bookings-adults.test.ts` ("an adult who needs a place").
+`apps/runner/test/bookings-adults.test.ts` ("an adult who needs a place", "an adult's
+place, given back by somebody else", "what must be agreed to first").

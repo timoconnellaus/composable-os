@@ -114,52 +114,26 @@ async function childrenWith(
   return items;
 }
 
-/** What a booking takes with it when it is cancelled. */
-export interface Together {
-  /** The children there with the person it is for, whose bookings can't stay without them. */
-  children: Row[];
-  /** The adult's own place, made for this child and given back with theirs. */
-  adult: boolean;
-}
-
-export async function togetherWith(
+/** The children there with the person a booking is for, whose bookings can't stay without theirs. */
+export async function childrenThere(
   ctx: Ctx,
   list: "my.list" | "record.list",
-  booking: Row,
-): Promise<Together> {
-  const { values } = booking;
+  { values }: Row,
+): Promise<Row[]> {
   const classId = text(values.class);
   const person = text(values.person);
-  const adult = text(values.adult);
-  if (!classId || !person) return { children: [], adult: false };
+  if (!classId || !person) return [];
   const children = await childrenWith(ctx, list, classId, person);
-  if (children.length) {
-    const asked = (await adultsAsked(ctx, "bookings.classtype", [text(values.classType)]))(
-      text(values.classType),
-    );
-    if (asked.place) return { children, adult: false };
-  }
-  if (!adult) return { children: [], adult: false };
-  const [own, others] = await Promise.all([
-    ctx.ops.call<{ items: Row[] }>(list, {
-      object: BOOKING,
-      filter: {
-        and: [
-          { field: "class", op: "eq", value: classId },
-          { field: "person", op: "eq", value: adult },
-          { field: "withChild", op: "eq", value: true },
-          { field: "state", op: "in", value: PLACE },
-        ],
-      },
-      limit: 1,
-    }),
-    childrenWith(ctx, list, classId, adult),
-  ]);
-  return {
-    children: [],
-    adult: own.items.length > 0 && others.every((one) => one.id === booking.id),
-  };
+  if (!children.length) return [];
+  const type = text(values.classType);
+  return (await adultsAsked(ctx, "bookings.classtype", [type]))(type).place ? children : [];
 }
+
+/** Said with a cancel: the adult's own place, made for this child, goes back with theirs. */
+export const goesToo = (adult: { name: string; self: boolean }, done: boolean): string => {
+  const whose = adult.self ? "Your" : `${adult.name}'s`;
+  return done ? `${whose} place is cancelled too.` : `${whose} place goes too.`;
+};
 
 /** Cancels the children's bookings before the adult's; one that cannot be stops there. */
 export async function cancelChildren(

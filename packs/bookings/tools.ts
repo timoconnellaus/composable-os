@@ -40,9 +40,10 @@ import {
   adultShown,
   adultsAsked,
   cancelChildren,
+  childrenThere,
+  goesToo,
   namesList,
   pairRefusal,
-  togetherWith,
   withInput,
   withOf,
 } from "./with-adult.ts";
@@ -1511,14 +1512,17 @@ export const cancel = defineTool({
   async handler(input, ctx) {
     // A drop-in (ADR 0560) gets its money back, not a use: read which this booking is.
     let dropIn = false;
-    let adultToo = false;
+    let adultToo: { name: string; self: boolean } | null = null;
     const say = (state: "cancelled" | "late_cancelled", done: boolean) => ({
       result: done ? state : ("preview" as const),
       state,
       late: state === "late_cancelled",
       dropIn,
-      adultToo,
-      message: dropIn
+      adultToo: adultToo !== null,
+      message: `${outcomeWords(state, done)}${adultToo ? ` ${goesToo(adultToo, done)}` : ""}`,
+    });
+    const outcomeWords = (state: "cancelled" | "late_cancelled", done: boolean) =>
+      dropIn
         ? state === "cancelled"
           ? done
             ? "Cancelled. Your payment is refunded to your card once the {term:business} approves it."
@@ -1532,31 +1536,34 @@ export const cancel = defineTool({
             : "Cancelling now is in time: the class goes back on your membership or pass."
           : done
             ? "Cancelled late. The class stays used."
-            : "Cancelling now is late: the class stays used.",
-    });
+            : "Cancelling now is late: the class stays used.";
+    // The host's dry run: the state "cancel" would enter now (ADR 0503), and whose place goes too.
+    const resolve = async () => {
+      const resolved = await ctx.ops.call<{ state: string; adultToo: typeof adultToo }>(
+        "state.resolve",
+        { object: BOOKING, id: input.bookingId, request: "cancel" },
+      );
+      adultToo = resolved.adultToo;
+      return resolved.state === "late_cancelled" ? "late_cancelled" : "cancelled";
+    };
     try {
       const own = await ctx.ops.call<RecordShape>("my.get", {
         object: BOOKING,
         id: input.bookingId,
       });
       dropIn = text(own.values.dropInOrder) !== null;
-      const together = await togetherWith(ctx, "my.list", own);
-      adultToo = together.adult;
-      if (together.children.length && !input.withChildren) {
-        return leavesChildren(ctx, together.children);
-      }
-      if (!input.confirm) {
-        // The host's dry run: the state "cancel" would enter now (ADR 0503).
-        const resolved = await ctx.ops.call<{ state: string }>("state.resolve", {
-          object: BOOKING,
-          id: input.bookingId,
-          request: "cancel",
+      const children = await childrenThere(ctx, "my.list", own);
+      if (children.length && !input.withChildren) return leavesChildren(ctx, children);
+      if (!input.confirm) return say(await resolve(), false);
+      // Read before it is gone; whether it may be cancelled now is the cancel's own to say.
+      if (text(own.values.adult)) {
+        await resolve().catch((error) => {
+          if (!(error instanceof OpsCallError)) throw error;
         });
-        return say(resolved.state === "late_cancelled" ? "late_cancelled" : "cancelled", false);
       }
-      await cancelChildren(ctx, "my.update", together.children, input.expect ?? "cancel");
+      await cancelChildren(ctx, "my.update", children, input.expect ?? "cancel");
       // A place made for a child is given back with the last one's, so theirs may have gone already.
-      if (together.children.length && flag(own.values.withChild)) {
+      if (children.length && flag(own.values.withChild)) {
         const now = await ctx.ops.call<RecordShape>("my.get", { object: BOOKING, id: own.id });
         if (isCancelled(now)) {
           return say(now.values.state === "late_cancelled" ? "late_cancelled" : "cancelled", true);
@@ -2130,7 +2137,7 @@ export const cancelFor = defineTool({
           object: BOOKING,
           id: input.bookingId,
         });
-        const { children } = await togetherWith(ctx, "record.list", own);
+        const children = await childrenThere(ctx, "record.list", own);
         const into = input.keepUse ? "late_cancelled" : "cancel";
         await cancelChildren(ctx, "record.update", children, into);
         if (children.length && flag(own.values.withChild)) {

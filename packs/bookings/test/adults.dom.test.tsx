@@ -29,6 +29,7 @@ import {
   adultMostWords,
   adultStill,
   adultUnderWords,
+  agreeFirstWords,
   BOOKINGS_HOOKS_CALL,
   type BookingsOperations,
   comingFact,
@@ -381,5 +382,25 @@ describe("the words", () => {
     expect(adultStill(ticking, "Leo", { ticked: TICK })).toBeNull();
     // The words changed since it was ticked: asked again.
     expect(adultStill(ticking, "Leo", { ticked: "Can swim" })?.reason).toBe("tick_needed");
+  });
+});
+
+describe("what must be agreed to first, as staff read it", () => {
+  const due = (more: object) => ({
+    details: {
+      code: "invalid_input",
+      details: {
+        rule: "agreements_due",
+        documents: [{ documentId: "d_1", versionId: "v_1", title: "Waiver" }],
+        ...more,
+      },
+    },
+  });
+  it("says whose it is when it is the adult's, and nothing of another error", () => {
+    expect(agreeFirstWords(due({ forAdult: { personId: "p_1", name: "Priya" } }))).toBe(
+      "Priya has something to agree to first: Waiver.",
+    );
+    expect(agreeFirstWords(due({}))).toBe("Something must be agreed to first: Waiver.");
+    expect(agreeFirstWords(new Error("gone"))).toBeNull();
   });
 });

@@ -1,8 +1,10 @@
 // The adult's place with a child's (stage 167, ADR 2271), beside the record code that makes and
 // changes both: ages/adults.ts decides, this writes, in the child's own batch.
+
 import { placeForAdult, releaseAdult } from "../ages/adults.ts";
+import { enforceAdultEntry } from "../agreements/enforce.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
-import type { HandlerContext } from "../operation.ts";
+import type { HandlerContext, RecordChange } from "../operation.ts";
 import type { Mover, TransitionOutcome } from "../records/transitions.ts";
 import { createRecord } from "./record-create.ts";
 import { loadRecord } from "./record-shape.ts";
@@ -11,10 +13,36 @@ import { updateRecord } from "./record-update.ts";
 type Values = Record<string, unknown>;
 
 const codeFor = (ctx: HandlerContext, object: ObjectDefinition, by: Mover) => ({
-  create: (values: Values, seamSet: ReadonlySet<string>) =>
-    createRecord(ctx, object, values, { by, seamSet }),
-  update: (id: string, values: Values) => updateRecord(ctx, object, id, values, { by }),
+  create: async (values: Values, seamSet: ReadonlySet<string>) => {
+    // The host's own records are not asked for agreements; this adult has not been asked yet.
+    const adult = values[object.agesOf?.person as string];
+    if (by === "host") await enforceAdultEntry(ctx, object, String(adult));
+    return createRecord(ctx, object, values, { by, seamSet });
+  },
+  // Used only to give back a place the host made for an adult (releaseAdult).
+  update: (id: string, values: Values) =>
+    updateRecord(givingBack(ctx, object, id), object, id, values, { by }),
 });
+
+/**
+ * The context an adult's place is given back in. Whoever cancels the child's may have no say over the
+ * adult's own records (the child, their other parent), so the change to that one record is written
+ * as the host's (ADR 0428). Any other change is still the caller's.
+ */
+function givingBack(ctx: HandlerContext, object: ObjectDefinition, id: string): HandlerContext {
+  const { recordAdultGone } = ctx;
+  if (!recordAdultGone) return ctx;
+  return Object.create(ctx, {
+    recordChange: {
+      value: (change: RecordChange) => {
+        const theirs =
+          change.object === object.name && change.id === id && change.action === "update";
+        if (theirs) recordAdultGone(change);
+        else ctx.recordChange(change);
+      },
+    },
+  }) as HandlerContext;
+}
 
 /**
  * After a child's new record: the adult's made with it where they need a place, and for a child

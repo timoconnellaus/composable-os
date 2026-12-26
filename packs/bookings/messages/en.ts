@@ -5,6 +5,8 @@ import { packWords } from "@composable-os/sdk/messages";
 
 export const WORDS: Record<string, string> = {
   "gym.adult.adult": "Adult",
+  "gym.adult.agreeFirst": "Something must be agreed to first: {what}.",
+  "gym.adult.agreesFirst": "{name} has something to agree to first: {what}.",
   "gym.adult.andAdd": "Add them",
   "gym.adult.andBook": "Book them in",
   "gym.adult.beforeYouBook": "Before you book",

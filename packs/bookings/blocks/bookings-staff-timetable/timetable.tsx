@@ -33,6 +33,7 @@ import {
   type AdultRefused,
   adultAsk,
   adultRule,
+  agreeFirstWords,
   classTime,
   ordinal,
   streamHex,
@@ -631,8 +632,8 @@ function WeekWithSheet({
       setAged(null);
       setMessage("message" in out && out.message ? out.message : said);
       setSheet({ dialog: null });
-    } catch {
-      setMessage("That did not work. Try again.");
+    } catch (error) {
+      setMessage(agreeFirstWords(error) ?? "That did not work. Try again.");
     }
     await list.refetch?.();
   };
