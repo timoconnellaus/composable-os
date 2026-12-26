@@ -192,3 +192,9 @@ go to Settings → Platform. Home becomes Today (ADR 0874's operations, which no
 
 A product's `menu.settings.<place>` takes `screens` beside `packs` and `lists`: a screen something is
 set up on is a page of those settings and in no menu. The product check holds each to one place.
+
+## Amended 2026-12-26: the menu has areas ([ADR 2700](2700-one-side-menu-behind-a-switch.md))
+
+Decision 8 (a flat menu) is replaced. A product's `menu.sideMenu` puts what its places hold on pages
+in areas, two levels and never a third. A place is still where a pack's screens and lists are put and
+what a role may open; the side menu draws from it. A business has it once its switch is on.
