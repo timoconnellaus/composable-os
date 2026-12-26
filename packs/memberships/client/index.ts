@@ -36,6 +36,7 @@ import type {
   roomPlansSave,
   voidPass,
 } from "../tools.ts";
+import { type PlanChoiceOf, planChoicesRequest } from "./plan-choices.ts";
 import { chargedWords, type SubscriptionEvery, type SubscriptionPrice } from "./plan-prices.ts";
 import { membershipsQueueRequest } from "./queue-filter.ts";
 
@@ -45,6 +46,7 @@ type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
 };
 
 export * from "./needs.ts";
+export * from "./plan-choices.ts";
 export * from "./plan-form.ts";
 export * from "./plan-prices.ts";
 
@@ -922,14 +924,8 @@ function allMembershipsHooks(
       return useMutation(api.mutation("record.update"));
     },
     /** Staff: the class types or the one-to-one services a plan can be limited to, by name. */
-    usePlanChoices(of: "bookings.classtype" | "bookings.service") {
-      return useQuery(
-        api.query("record.list", {
-          object: of,
-          sort: { field: "name", direction: "asc" },
-          limit: 200,
-        }),
-      );
+    usePlanChoices(of: PlanChoiceOf) {
+      return useQuery(api.query("record.list", planChoicesRequest(of)));
     },
     /** Staff: someone's date of birth, added where they had none. */
     useAddBirthDate() {
