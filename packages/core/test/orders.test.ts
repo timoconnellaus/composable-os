@@ -152,7 +152,8 @@ describe("prices are the host's (criterion 3)", () => {
     ]);
     // `priceId` names one of a plan's prices (stage 151, ADR 2110): which one, never how much.
     const line = schema.properties.lines?.items?.properties ?? {};
-    expect(Object.keys(line).sort()).toEqual(["id", "object", "priceId", "quantity"]);
+    // `firstDay` is the first day of a pass that lets its buyer pick one (stage 182, ADR 2420).
+    expect(Object.keys(line).sort()).toEqual(["firstDay", "id", "object", "priceId", "quantity"]);
     expect((line.priceId as { type?: string }).type).toBe("string");
   });
 

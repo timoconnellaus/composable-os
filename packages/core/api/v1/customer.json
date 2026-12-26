@@ -1761,6 +1761,11 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64
+                },
+                "firstDay": {
+                  "description": "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today",
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                 }
               },
               "required": [
@@ -11786,6 +11791,11 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64
+                },
+                "firstDay": {
+                  "description": "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today",
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                 }
               },
               "required": [
@@ -12828,6 +12838,11 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64
+                },
+                "firstDay": {
+                  "description": "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today",
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                 }
               },
               "required": [
@@ -18947,12 +18962,15 @@
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.joinLink",
+        "x.bookings.makeUpClasses",
+        "x.bookings.makeUps",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.payWith",
         "x.bookings.repeatFor",
         "x.bookings.repeats",
         "x.bookings.roomCheck",
@@ -19087,12 +19105,15 @@
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.joinLink",
+        "x.bookings.makeUpClasses",
+        "x.bookings.makeUps",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.payWith",
         "x.bookings.repeatFor",
         "x.bookings.repeats",
         "x.bookings.roomCheck",
@@ -19415,12 +19436,15 @@
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.joinLink",
+        "x.bookings.makeUpClasses",
+        "x.bookings.makeUps",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.payWith",
         "x.bookings.repeatFor",
         "x.bookings.repeats",
         "x.bookings.roomCheck",
@@ -19757,12 +19781,15 @@
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.joinLink",
+        "x.bookings.makeUpClasses",
+        "x.bookings.makeUps",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.payWith",
         "x.bookings.repeatFor",
         "x.bookings.repeats",
         "x.bookings.roomCheck",
@@ -20091,12 +20118,15 @@
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.joinLink",
+        "x.bookings.makeUpClasses",
+        "x.bookings.makeUps",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.payWith",
         "x.bookings.repeatFor",
         "x.bookings.repeats",
         "x.bookings.roomCheck",
@@ -20168,6 +20198,36 @@
                 "type": "boolean",
                 "description": "Paid for on its own: in time, the money goes back once staff approve it"
               },
+              "makeUp": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "until": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "until"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The make-up class it gives in place of the class (its id once it is given, and the end of its last day; null until: no last day). Null: none."
+              },
               "message": {
                 "type": "string"
               }
@@ -20177,6 +20237,7 @@
               "state",
               "late",
               "dropIn",
+              "makeUp",
               "message"
             ],
             "additionalProperties": false
@@ -20398,12 +20459,15 @@
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.joinLink",
+        "x.bookings.makeUpClasses",
+        "x.bookings.makeUps",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.payWith",
         "x.bookings.repeatFor",
         "x.bookings.repeats",
         "x.bookings.roomCheck",
@@ -20665,12 +20729,15 @@
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.joinLink",
+        "x.bookings.makeUpClasses",
+        "x.bookings.makeUps",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.payWith",
         "x.bookings.repeatFor",
         "x.bookings.repeats",
         "x.bookings.roomCheck",
@@ -20918,12 +20985,15 @@
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.joinLink",
+        "x.bookings.makeUpClasses",
+        "x.bookings.makeUps",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.payWith",
         "x.bookings.repeatFor",
         "x.bookings.repeats",
         "x.bookings.roomCheck",
@@ -21375,12 +21445,15 @@
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.joinLink",
+        "x.bookings.makeUpClasses",
+        "x.bookings.makeUps",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.payWith",
         "x.bookings.repeatFor",
         "x.bookings.repeats",
         "x.bookings.roomCheck",
@@ -23240,12 +23313,15 @@
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.joinLink",
+        "x.bookings.makeUpClasses",
+        "x.bookings.makeUps",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.payWith",
         "x.bookings.repeatFor",
         "x.bookings.repeats",
         "x.bookings.roomCheck",
@@ -23253,6 +23329,623 @@
         "x.bookings.rooms",
         "x.bookings.timetable"
       ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.makeUpClasses",
+      "description": "The classes that take one of the signed-in customer's make-ups (or a child's): of its class types, with room, up to its last day, soonest first. `takesFrom` is when each can be booked with it, where that is only shortly before. Booking one is `book` with the make-up as holderId; the host decides. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "makeUpId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "makeUpId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "classes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "description": "The class's name (its class type's, unless renamed)",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "classType": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "stream": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "colour": {
+                          "description": "The stream's colour, by its key (teal, orange)",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "icon": {
+                          "description": "The stream's icon, by its key (dumbbell, flame)",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "colour",
+                        "icon"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The stream the class's class type is in; null when it is in none"
+                },
+                "startsAt": {
+                  "description": "When it starts (ISO 8601, UTC)",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endsAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "timeZone": {
+                  "description": "The class's IANA time zone: show its times in this zone.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "room": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "staffMember": {
+                  "anyOf": [
+                    {
+                      "allOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "photo": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "notes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "places": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "available",
+                        "low",
+                        "sold_out"
+                      ]
+                    },
+                    "available": {
+                      "description": "Places left; null when unlimited",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "places": {
+                      "description": "How many places the class has; null when unlimited",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "additionalProperties": false
+                },
+                "waitlist": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "waiting": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "How many wait for a place (never who)"
+                        },
+                        "closesAt": {
+                          "description": "When the waitlist stops moving people in (ISO 8601); null when not known",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "waiting",
+                        "closesAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The class's waitlist, as the host tells anyone; null when the host gave none"
+                },
+                "ages": {
+                  "description": "Who it is for by age: \"Ages 6 to 12\", \"16 and over\"; null when for everyone",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "cancelBy": {
+                  "description": "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "scheduled",
+                    "cancelled"
+                  ],
+                  "description": "Cancelled: it is off, and is not booked"
+                },
+                "running": {
+                  "type": "boolean",
+                  "description": "It has started and not ended: it can no longer be booked"
+                },
+                "cancelled": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "reason": {
+                          "description": "What the business wrote for customers",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "next": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "startsAt": {
+                                  "type": "string"
+                                },
+                                "timeZone": {
+                                  "description": "The class's IANA time zone: show its times in this zone.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "startsAt",
+                                "timeZone"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The next class of its kind after it; null when none is on the timetable"
+                        }
+                      },
+                      "required": [
+                        "reason",
+                        "next"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Only of a cancelled class"
+                },
+                "standsInFor": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Who usually takes it, when its staff member is standing in"
+                },
+                "labels": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "The business's words"
+                },
+                "online": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "only": {
+                          "type": "boolean",
+                          "description": "Online only; otherwise in the room or online"
+                        },
+                        "opensAt": {
+                          "description": "From when whoever is booked is given the link",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "closesAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "only",
+                        "opensAt",
+                        "closesAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Joined online; the link itself is joinLink's, for whoever is booked"
+                },
+                "wetPlace": {
+                  "description": "Where it moves in wet weather",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "opensAt": {
+                  "description": "When booking opens for the person asking, by the class's rules and the plan or pass they hold (ISO 8601); in the past once it is open, null when not known.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "takesFrom": {
+                  "description": "When it can be booked with a make-up; null: once booking is open",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "classType",
+                "stream",
+                "startsAt",
+                "endsAt",
+                "timeZone",
+                "room",
+                "staffMember",
+                "notes",
+                "places",
+                "waitlist",
+                "ages",
+                "cancelBy",
+                "state",
+                "running",
+                "cancelled",
+                "standsInFor",
+                "labels",
+                "online",
+                "wetPlace",
+                "opensAt",
+                "takesFrom"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "classes"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.makeUps",
+      "description": "The make-up classes the signed-in customer, and each child linked to them, still has to use: whose each is, its last day, the class types it can be used in, and the class it was for missing. A make-up is used by booking a class it is for (`book`, naming it as holderId, or left to the host), and only for the person whose it is, never a brother or sister. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "self": {
+                  "type": "boolean"
+                },
+                "makeUps": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "until": {
+                        "description": "The end of its last day; null: no last day",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "lastDay": {
+                        "description": "Its last day, YYYY-MM-DD where the business is",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "withinHours": {
+                        "description": "A class can be booked with it only this many hours before; null: at any time",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "classTypes": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "missed": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "startsAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "title",
+                              "startsAt"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The class it is for missing; null when staff added it"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "until",
+                      "lastDay",
+                      "withinHours",
+                      "classTypes",
+                      "missed"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "personId",
+                "name",
+                "self",
+                "makeUps"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Only those with one still to use"
+          }
+        },
+        "required": [
+          "people"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "bookings"
     },
     {
@@ -23830,12 +24523,15 @@
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.joinLink",
+        "x.bookings.makeUpClasses",
+        "x.bookings.makeUps",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.payWith",
         "x.bookings.repeatFor",
         "x.bookings.repeats",
         "x.bookings.roomCheck",
@@ -24146,12 +24842,15 @@
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.joinLink",
+        "x.bookings.makeUpClasses",
+        "x.bookings.makeUps",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.payWith",
         "x.bookings.repeatFor",
         "x.bookings.repeats",
         "x.bookings.roomCheck",
@@ -25239,6 +25938,84 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.payWith",
+      "description": "What the signed-in customer, or a child linked to them, holds that can pay for a class: the one the host would use first, then the others, each with the classes left on it and when it ends. Pass the one they pick to `book` as holderId. Empty when nothing they hold pays for it: booking it says why. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "classId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "forPersonId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A child linked to them"
+          }
+        },
+        "required": [
+          "classId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "left": {
+                  "description": "Classes left on it; null is unlimited",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "until": {
+                  "description": "When it ends; null: it goes on",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "left",
+                "until"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "options"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.repeatFollow",
       "description": "Follow a class the business moved: a weekly booking that is asking (its class is no longer at its time) goes on at the new time, keeping its place in the order people set theirs. To say no, stop it (repeatStop). (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
@@ -25508,12 +26285,15 @@
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.joinLink",
+        "x.bookings.makeUpClasses",
+        "x.bookings.makeUps",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.payWith",
         "x.bookings.repeatFor",
         "x.bookings.repeats",
         "x.bookings.roomCheck",
@@ -26099,12 +26879,15 @@
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.joinLink",
+        "x.bookings.makeUpClasses",
+        "x.bookings.makeUps",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.payWith",
         "x.bookings.repeatFor",
         "x.bookings.repeats",
         "x.bookings.roomCheck",
@@ -26394,12 +27177,15 @@
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.joinLink",
+        "x.bookings.makeUpClasses",
+        "x.bookings.makeUps",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.payWith",
         "x.bookings.repeatFor",
         "x.bookings.repeats",
         "x.bookings.roomCheck",
@@ -26681,12 +27467,15 @@
         "x.bookings.classGet",
         "x.bookings.family",
         "x.bookings.joinLink",
+        "x.bookings.makeUpClasses",
+        "x.bookings.makeUps",
         "x.bookings.mine",
         "x.bookings.myOneToOnes",
         "x.bookings.myRooms",
         "x.bookings.oneToOneCheck",
         "x.bookings.oneToOneTimes",
         "x.bookings.oneToOnes",
+        "x.bookings.payWith",
         "x.bookings.repeatFor",
         "x.bookings.repeats",
         "x.bookings.roomCheck",
@@ -32294,6 +33083,11 @@
             "minLength": 1,
             "maxLength": 64
           },
+          "firstDay": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Its first day, where they pick it (YYYY-MM-DD); left out: today"
+          },
           "code": {
             "type": "string",
             "minLength": 1,
@@ -32620,7 +33414,51 @@
                   ]
                 },
                 "until": {
-                  "description": "When it stops or expires",
+                  "description": "When it stops or expires; null until its days start",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "covers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "classes, sessions, rooms; empty: classes"
+                },
+                "sessionUses": {
+                  "description": "How many of its classes a one to one takes",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "days": {
+                  "description": "A pass: how many days in a row it lasts, when it has any",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "waits": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "booking",
+                        "visit",
+                        "staff"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Its days have not started: what starts them; null once they have"
+                },
+                "startBy": {
+                  "description": "The last day they can start, while they wait",
                   "type": [
                     "string",
                     "null"
@@ -32684,6 +33522,11 @@
                 "per",
                 "from",
                 "until",
+                "covers",
+                "sessionUses",
+                "days",
+                "waits",
+                "startBy",
                 "live",
                 "period"
               ],
@@ -32701,7 +33544,7 @@
     },
     {
       "name": "x.memberships.passTypes",
-      "description": "The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for from the day it is bought (null: it does not expire), the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId, who else it is for (`who`) and the offer on it. Read-only. (Extension tool from Memberships 0.1.0.)",
+      "description": "The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for (null: it does not expire) and when they start, the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId, who else it is for (`who`) and the offer on it. Read-only. (Extension tool from Memberships 0.1.0.)",
       "risk": "read",
       "audiences": [
         "customer"
@@ -32782,13 +33625,59 @@
                     "null"
                   ]
                 },
+                "covers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "classes, sessions, rooms; empty: classes"
+                },
                 "uses": {
+                  "description": "Null: as many as they like, for its days",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "sessionUses": {
+                  "description": "How many of them a one to one takes",
                   "type": [
                     "number",
                     "null"
                   ]
                 },
                 "validDays": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "starts": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "bought",
+                        "booking",
+                        "visit",
+                        "staff"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What starts its days: bought (or the first day they pick), their first booking, their first visit, or staff; null: the minute it is bought"
+                },
+                "startWithinMonths": {
+                  "description": "It must start by then; null: no limit",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "firstDayAhead": {
+                  "description": "They pick the first day, up to so many days ahead; null: they do not",
                   "type": [
                     "number",
                     "null"
@@ -32928,8 +33817,13 @@
                 "summary",
                 "description",
                 "price",
+                "covers",
                 "uses",
+                "sessionUses",
                 "validDays",
+                "starts",
+                "startWithinMonths",
+                "firstDayAhead",
                 "onePerPerson",
                 "ages",
                 "fits",
