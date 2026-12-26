@@ -8,7 +8,8 @@
 //   shared    whoever may read the record it is on, now, through the visibility seam, while its
 //             field still holds it and nobody in it has asked for it to be taken down
 //   private   the person it belongs to or their live guardian, while the record is live; and staff
-//             who may read the record and hold the permission the field names
+//             who may read the record and hold the permission the field names. On an object whose
+//             every record is private (ADR 2320), who may read the record: it names nobody
 //   profile   the person, their live guardian, and staff who may read the person. Nobody else, until
 //             a person can say what others see of them
 import type { CoreDatabase } from "@composable-os/db";
@@ -23,7 +24,7 @@ import { loadRecord } from "../operations/record-shape.ts";
 import { jsonList } from "../records/common.ts";
 import { FILE_PURGE_BATCH, FILE_PURGE_ROUNDS, STAGED_FILE_HOURS } from "../records/files.ts";
 import { isLiveDependant } from "../visibility/guardians.ts";
-import { orgReader, readyCircle } from "../visibility/index.ts";
+import { orgReader, orgReaderFor, readyCircle } from "../visibility/index.ts";
 
 export const MEMBER_FILE_USES = ["shared", "private", "profile"] as const;
 export type MemberFileUse = (typeof MEMBER_FILE_USES)[number];
@@ -123,8 +124,15 @@ export async function mayOpen(
   }
   if (caller.kind === "customer") {
     if (!row.person_id || !(await actsFor(ctx, row.person_id))) return false;
-    // Theirs whatever else they may read, as long as its record is live and still holds it.
-    return holds(await loadRecord(orgReader(ctx.db), at.object, row.record_id));
+    // Theirs whatever else they may read, as long as its record is live and still holds it. One on a
+    // private record (ADR 2030) is its person's alone, not their guardian's.
+    const reader =
+      row.person_id === caller.personId ? orgReaderFor(ctx.db, row.person_id) : orgReader(ctx.db);
+    return holds(await loadRecord(reader, at.object, row.record_id));
+  }
+  // Every record private (ADR 2320): who the seam gives the record is who opens its file.
+  if (at.object.customer?.private === true) {
+    return holds(await loadRecord(ctx, at.object, row.record_id));
   }
   // A restricted permission of the pack (ADR 0625): an admin's, or one an admin granted.
   const readers = at.field.options?.readers;
@@ -275,6 +283,17 @@ export async function attachMemberFile(
 //
 // Every delete of a row queues both its stored sizes (migration 2300, by trigger), drained after
 // the commit and by the 10-minute cron.
+
+/** Deletes the members' files on one record, with the write that removes it. */
+export function deleteMemberFilesOf(ctx: HandlerContext, object: ObjectDefinition, id: string) {
+  if (!object.fields.some((f) => f.options?.members)) return;
+  ctx.write(
+    ctx.db
+      .deleteFrom("core_member_file")
+      .where("object_type", "=", object.name)
+      .where("record_id", "=", id),
+  );
+}
 
 /** The statements an erase adds: the People's own files, and their name off what they asked down. */
 export function eraseMemberFiles(ctx: HandlerContext, personIds: readonly string[]): void {

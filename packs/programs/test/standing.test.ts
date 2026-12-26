@@ -48,6 +48,7 @@ function hostWith(sets: Logged[], person = "per_sam", timezone = "UTC") {
       "person.get": (input) => ({ id: input.id, displayName: "Sam Lee" }),
       // The organisation's time zone, which the gym's day is read in (dates here are UTC's).
       "settings.timezone": () => ({ timezone, chosen: true }),
+      "extensionSettings.mine": () => ({ values: { plateStep: "2.5" } }),
     },
   });
 }

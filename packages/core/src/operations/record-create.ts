@@ -1,9 +1,11 @@
 import { CompiledQuery } from "kysely";
+import { isMinor, personFacts } from "../agreements/due.ts";
 import { sortedJson } from "../ai/sorted-json.ts";
 import { assertHolderCreatable, holderWrite, spenderWrite } from "../allowance/records.ts";
 import { assignOwner, recordAssignment } from "../assignment/index.ts";
 import { counterWrite } from "../capacity/records.ts";
 import { foldCodeWords } from "../discounts/words.ts";
+import { ForbiddenError } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
@@ -179,8 +181,9 @@ export async function createRecord(
   await assertRosterWrite(ctx, object, null, valuesOf(prepared), by);
   // A shift: never one person on two at once, refused naming the other; its warnings (ADR 0621).
   await staffedWritten(ctx, object, id, null, valuesOf(prepared), { by });
-  // A private record is its customer's to make (ADR 2030).
-  assertPrivateWriter(ctx, object, valuesOf(prepared));
+  // A private record is its customer's to make (ADR 2030), or who looks after them's (ADR 2320).
+  await assertPrivateWriter(ctx, object, valuesOf(prepared));
+  await assertAdult(ctx, object, valuesOf(prepared));
   const own = prepared.filter((p) => p.own);
   const columns = ["id", "created_at", "updated_at", "created_by", ...own.map((p) => p.column)];
   ctx.write(
@@ -306,6 +309,18 @@ async function createMarks(
   );
   const derived = await openShiftSources(ctx, object, after, by);
   return { copied, derived, hostFilled, defaulted };
+}
+
+/** No private record of an object for adults (`customer.adults`, ADR 2320) is made for a child. */
+async function assertAdult(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  values: Readonly<Record<string, unknown>>,
+): Promise<void> {
+  if (!object.customer?.adults || !isPrivateRecord(object, values)) return;
+  const owner = values[object.customer.field];
+  if (typeof owner === "string" && !isMinor(await personFacts(ctx.db, owner, ctx.now))) return;
+  throw new ForbiddenError(`${object.plural} are for adults only`, { rule: "adults_only" });
 }
 
 /** Whether an object is what some sellable object's paid line grants (ADR 0435). */

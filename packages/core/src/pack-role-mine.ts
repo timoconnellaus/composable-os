@@ -37,6 +37,7 @@ import {
   PACK_ROLE_FIT,
   PACK_ROLE_OWN,
   PACK_ROLE_PEOPLE,
+  PACK_ROLE_PRIVATE_FILES,
   PACK_ROLE_STAFF_READS,
   PACK_ROLE_TEXTS,
   PACK_ROLE_TODAY,
@@ -81,6 +82,8 @@ const LIMIT_PASSES: ReadonlySet<string> = new Set([
   ...PACK_ROLE_TEXTS,
   // A waiting upload of the account's own (ADR 0834): it names no record, and never a note.
   ...PACK_ROLE_UPLOADS,
+  // Private files (ADR 2320): the looks-after limit, without which no role reaches them, holds them.
+  ...PACK_ROLE_PRIVATE_FILES,
 ]);
 
 const DAY_MS = 86_400_000;

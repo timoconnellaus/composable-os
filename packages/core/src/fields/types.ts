@@ -554,6 +554,10 @@ export interface CustomerDeclaration {
     | "alone"
     | { readonly field: string; readonly in: readonly string[] }
     | undefined;
+  /** Beside `private`: a person who looks after the customer now writes them too (ADR 2320). */
+  readonly teamWrites?: boolean | undefined;
+  /** Beside `private`: none is made for a child (ADR 2320). */
+  readonly adults?: boolean | undefined;
 }
 
 /** Who on the staff looks after the Person a record is about (`team`, ADR 0831). */

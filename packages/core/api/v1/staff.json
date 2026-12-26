@@ -171388,9 +171388,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -171632,9 +171636,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -171788,9 +171796,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -172163,9 +172175,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -172415,6 +172431,26 @@
                           "additionalProperties": false
                         },
                         "description": "The sets of the last time this person did it, before this session"
+                      },
+                      "loads": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "percent": {
+                              "type": "number"
+                            },
+                            "kg": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "percent",
+                            "kg"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "Each percentage the session's sets name, in kilograms of the person's best one-rep max before it, to the nearest weight the gym's plates make; left out with no best to work from"
                       }
                     },
                     "required": [
@@ -172592,9 +172628,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -172982,9 +173022,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -173065,9 +173109,348 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.clientScanAdd",
+      "description": "A coach adds a body scan of someone they coach now: the numbers read off it by a person, for the ones the gym uses, and optionally a picture or PDF of it. Seen only by the person and the coach they are with now. Refused while the gym has body scans off, and for anyone under 18. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "description": "Made by the screen and kept by it: a save sent twice makes one record"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The day of the scan; left out, today"
+          },
+          "numbers": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "value": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100000
+                }
+              },
+              "required": [
+                "id",
+                "value"
+              ],
+              "additionalProperties": {}
+            },
+            "description": "Each number read off the scan, by the id `scans` gives it"
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A picture or PDF of it, uploaded with photo.upload"
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person, someone you coach now"
+          }
+        },
+        "required": [
+          "key",
+          "numbers",
+          "personId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.onlineList",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.scans",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.clientScanRemove",
+      "description": "A coach deletes a body scan of someone they coach now, such as one added by mistake, with the file kept with it. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "scanId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "scanId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.onlineList",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.scans",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.clientTargetRemove",
+      "description": "A coach deletes a goal of someone they coach now, such as one set by mistake. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "goalId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "goalId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.onlineList",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.scans",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.clientTargetSave",
+      "description": "A coach sets or changes a goal of someone they coach now: in words, or a number to reach in an exercise (its heaviest weight, most reps, longest time or furthest) or in one of the gym's tests, perhaps by a day. Never a body number. Give goalId to change one's words, number or day, or to say a goal in words is done. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "goalId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A goal to change; left out, a new one"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "description": "A new goal's: a save sent twice makes one"
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "A goal in words"
+          },
+          "exerciseId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "testId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "target": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000,
+            "description": "The number to reach, in the exercise's or test's unit, as results are kept"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day to reach it by"
+          },
+          "done": {
+            "type": "boolean",
+            "description": "A goal in words: reached, or not after all"
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person, someone you coach now"
+          }
+        },
+        "required": [
+          "personId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.onlineList",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.scans",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -173175,9 +173558,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -173617,9 +174004,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -173834,9 +174225,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -174185,9 +174580,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -174441,9 +174840,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -174545,9 +174948,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -174654,9 +175061,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -175176,9 +175587,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -175449,9 +175864,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -175541,9 +175960,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -175781,9 +176204,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -176092,9 +176519,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -176183,9 +176614,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -176320,9 +176755,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -180105,9 +180544,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -180404,10 +180847,390 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.resultRemove",
+      "description": "Take back a result of a test or a workout: to the Trash, where staff can restore it. A member takes back their own, staff a person's. For staff the approval policy may hold it for a person: `waiting` says so. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "resultId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "resultId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          },
+          "waiting": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "removed",
+          "waiting"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.onlineList",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.scans",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.resultSave",
+      "description": "Save a person's result: of one of the gym's tests (testId), or of a whole session's workout done for time or for rounds (sessionId; on a class session staff name the person). Give `value` in the measure's unit (kilograms, reps, seconds, metres, a score), or rounds and reps. One result a test a day and one a session: saving again changes it. A member saves their own, and not in a test only coaches add to. A result of the past is dated. Returns it. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "testId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Staff: the person. A member is always themselves."
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The day it was done; left out, today or the session's day"
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "rounds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999
+          },
+          "reps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999,
+            "description": "Reps past the last whole round"
+          },
+          "weightUsed": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "As they say it: 43 kg"
+          },
+          "scaling": {
+            "type": "string",
+            "enum": [
+              "written",
+              "changed"
+            ],
+            "description": "Done as written, or changed"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "measure": {
+            "type": "string",
+            "enum": [
+              "weight",
+              "reps",
+              "time",
+              "distance",
+              "rounds",
+              "score"
+            ]
+          },
+          "value": {
+            "type": "number",
+            "description": "Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps"
+          },
+          "text": {
+            "type": "string",
+            "description": "As a person reads it: 8:42"
+          },
+          "weightUsed": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scaling": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "written",
+                  "changed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recordedAs": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recordedByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "measure",
+          "value",
+          "text",
+          "weightUsed",
+          "scaling",
+          "note",
+          "recordedAs",
+          "recordedByName"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.onlineList",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.scans",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.scans",
+      "description": "A person's body scans, oldest first: each with its day, its numbers, who added it and the file kept with it. `state` is on; off while the gym has not turned body scans on; child for someone under 18; closed for staff who do not coach the person now. Only the person and the coach they are with now ever read one: an assistant or an automation gets none. `numbers` are the ones the gym uses. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Staff: the person. A member is always themselves."
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off",
+              "child",
+              "closed"
+            ]
+          },
+          "mayAdd": {
+            "type": "boolean"
+          },
+          "numbers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "unit"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "scans": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "numbers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "file": {
+                  "description": "The file kept with it, opened with photo.open",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "addedAs": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "addedByName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "date",
+                "numbers",
+                "file",
+                "addedAs",
+                "addedByName"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "state",
+          "mayAdd",
+          "numbers",
+          "scans"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "programs"
     },
     {
@@ -180602,9 +181425,13 @@
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
+        "x.programs.scans",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.targets",
+        "x.programs.tests",
+        "x.programs.today",
+        "x.programs.workoutResult"
       ],
       "pack": "programs"
     },
@@ -180863,6 +181690,26 @@
                     "additionalProperties": false
                   },
                   "description": "The sets of the last time this person did it, before this session"
+                },
+                "loads": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "percent": {
+                        "type": "number"
+                      },
+                      "kg": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "percent",
+                      "kg"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Each percentage the session's sets name, in kilograms of the person's best one-rep max before it, to the nearest weight the gym's plates make; left out with no best to work from"
                 }
               },
               "required": [
@@ -181051,7 +181898,7 @@
     },
     {
       "name": "x.programs.standing",
-      "description": "Where one person stands on each exercise named, from the sets they logged in the last 90 days: the measure (an estimated one-rep max in kilograms for a loaded exercise, worked out from each set by Epley's formula and taken as lifted when the set was one rep; else the most reps in a set, or the longest hold or time in seconds), the latest day's figure with its date, how far it has moved since the first day of the window, the figures day by day for a trend, and the latest days as history with the best marked; and the person's name. Give percents for an exercise to get each as kilograms of the person's one-rep max, to the nearest 2.5 kg. An exercise with no sets in the window has no measure. What the program builder shows beside each exercise of one person's program. Read-only. Staff, and a coach for a client they look after; never a member. (Extension tool from Programs 0.1.0.)",
+      "description": "Where one person stands on each exercise named, from the sets they logged in the last 90 days: the measure (an estimated one-rep max in kilograms for a loaded exercise, worked out from each set by Epley's formula and taken as lifted when the set was one rep; else the most reps in a set, or the longest hold or time in seconds), the latest day's figure with its date, how far it has moved since the first day of the window, the figures day by day for a trend, and the latest days as history with the best marked; and the person's name. Give percents for an exercise to get each as kilograms of the person's best one-rep max of those 90 days (of any time when they logged none in them), to the nearest weight the gym's plates make, as their session shows it. An exercise with no sets in the window has no measure. What the program builder shows beside each exercise of one person's program. Read-only. Staff, and a coach for a client they look after; never a member. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -181350,6 +182197,805 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.targets",
+      "description": "A person's goals, the newest first: in words, or a number to reach in an exercise or a test, perhaps by a day; for a number, how far along they are and the day they reached it. A goal reached stays in the list. A member reads their own; a coach those of someone they coach now; an assistant or an automation gets none. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Staff: the person. A member is always themselves."
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "goals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string",
+                  "description": "The goal as it reads: Deadlift 100 kg"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "words",
+                    "number"
+                  ]
+                },
+                "by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "exerciseId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "testId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "measure": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "weight",
+                        "reps",
+                        "time",
+                        "distance",
+                        "rounds",
+                        "score"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "target": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "start": {
+                  "description": "Their best when it was set",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "now": {
+                  "description": "Their best now",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "nowText": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "percent": {
+                  "description": "How far along, 0 to 100; null for words alone",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "reachedOn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "setAs": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "setByName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "setOn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "words",
+                "kind",
+                "by",
+                "exerciseId",
+                "testId",
+                "measure",
+                "target",
+                "start",
+                "now",
+                "nowText",
+                "percent",
+                "reachedOn",
+                "setAs",
+                "setByName",
+                "setOn"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "goals"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.tests",
+      "description": "The gym's tests with a person's results in each: their best (the lowest where lower is better, such as a time), their latest, every result oldest first, and the week it is due again. And `workouts`: whole workouts they have a result for (a time, or rounds and reps), the latest first. A member reads their own; staff name the person. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Staff: the person. A member is always themselves."
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "tests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "measure": {
+                  "type": "string",
+                  "enum": [
+                    "weight",
+                    "reps",
+                    "time",
+                    "distance",
+                    "rounds",
+                    "score"
+                  ]
+                },
+                "better": {
+                  "type": "string",
+                  "enum": [
+                    "higher",
+                    "lower"
+                  ]
+                },
+                "againEvery": {
+                  "description": "Weeks until it is done again",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "coachesOnly": {
+                  "type": "boolean",
+                  "description": "Only a coach adds its results"
+                },
+                "mayAdd": {
+                  "type": "boolean"
+                },
+                "best": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "date": {
+                          "type": "string"
+                        },
+                        "measure": {
+                          "type": "string",
+                          "enum": [
+                            "weight",
+                            "reps",
+                            "time",
+                            "distance",
+                            "rounds",
+                            "score"
+                          ]
+                        },
+                        "value": {
+                          "type": "number",
+                          "description": "Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps"
+                        },
+                        "text": {
+                          "type": "string",
+                          "description": "As a person reads it: 8:42"
+                        },
+                        "weightUsed": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "scaling": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "written",
+                                "changed"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "recordedAs": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "recordedByName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "date",
+                        "measure",
+                        "value",
+                        "text",
+                        "weightUsed",
+                        "scaling",
+                        "note",
+                        "recordedAs",
+                        "recordedByName"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "latest": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "date": {
+                          "type": "string"
+                        },
+                        "measure": {
+                          "type": "string",
+                          "enum": [
+                            "weight",
+                            "reps",
+                            "time",
+                            "distance",
+                            "rounds",
+                            "score"
+                          ]
+                        },
+                        "value": {
+                          "type": "number",
+                          "description": "Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps"
+                        },
+                        "text": {
+                          "type": "string",
+                          "description": "As a person reads it: 8:42"
+                        },
+                        "weightUsed": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "scaling": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "written",
+                                "changed"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "recordedAs": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "recordedByName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "date",
+                        "measure",
+                        "value",
+                        "text",
+                        "weightUsed",
+                        "scaling",
+                        "note",
+                        "recordedAs",
+                        "recordedByName"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "next": {
+                  "description": "The Monday of the week it is due again",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "results": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "date": {
+                        "type": "string"
+                      },
+                      "measure": {
+                        "type": "string",
+                        "enum": [
+                          "weight",
+                          "reps",
+                          "time",
+                          "distance",
+                          "rounds",
+                          "score"
+                        ]
+                      },
+                      "value": {
+                        "type": "number",
+                        "description": "Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps"
+                      },
+                      "text": {
+                        "type": "string",
+                        "description": "As a person reads it: 8:42"
+                      },
+                      "weightUsed": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "scaling": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "written",
+                              "changed"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "note": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "recordedAs": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "recordedByName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "date",
+                      "measure",
+                      "value",
+                      "text",
+                      "weightUsed",
+                      "scaling",
+                      "note",
+                      "recordedAs",
+                      "recordedByName"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Oldest first"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "measure",
+                "better",
+                "againEvery",
+                "coachesOnly",
+                "mayAdd",
+                "best",
+                "latest",
+                "next",
+                "results"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "workouts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "best": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "measure": {
+                      "type": "string",
+                      "enum": [
+                        "weight",
+                        "reps",
+                        "time",
+                        "distance",
+                        "rounds",
+                        "score"
+                      ]
+                    },
+                    "value": {
+                      "type": "number",
+                      "description": "Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps"
+                    },
+                    "text": {
+                      "type": "string",
+                      "description": "As a person reads it: 8:42"
+                    },
+                    "weightUsed": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "scaling": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "written",
+                            "changed"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "recordedAs": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "recordedByName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "date",
+                    "measure",
+                    "value",
+                    "text",
+                    "weightUsed",
+                    "scaling",
+                    "note",
+                    "recordedAs",
+                    "recordedByName"
+                  ],
+                  "additionalProperties": false
+                },
+                "latest": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "measure": {
+                      "type": "string",
+                      "enum": [
+                        "weight",
+                        "reps",
+                        "time",
+                        "distance",
+                        "rounds",
+                        "score"
+                      ]
+                    },
+                    "value": {
+                      "type": "number",
+                      "description": "Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps"
+                    },
+                    "text": {
+                      "type": "string",
+                      "description": "As a person reads it: 8:42"
+                    },
+                    "weightUsed": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "scaling": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "written",
+                            "changed"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "recordedAs": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "recordedByName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "date",
+                    "measure",
+                    "value",
+                    "text",
+                    "weightUsed",
+                    "scaling",
+                    "note",
+                    "recordedAs",
+                    "recordedByName"
+                  ],
+                  "additionalProperties": false
+                },
+                "results": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "date": {
+                        "type": "string"
+                      },
+                      "measure": {
+                        "type": "string",
+                        "enum": [
+                          "weight",
+                          "reps",
+                          "time",
+                          "distance",
+                          "rounds",
+                          "score"
+                        ]
+                      },
+                      "value": {
+                        "type": "number",
+                        "description": "Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps"
+                      },
+                      "text": {
+                        "type": "string",
+                        "description": "As a person reads it: 8:42"
+                      },
+                      "weightUsed": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "scaling": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "written",
+                              "changed"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "note": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "recordedAs": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "recordedByName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "date",
+                      "measure",
+                      "value",
+                      "text",
+                      "weightUsed",
+                      "scaling",
+                      "note",
+                      "recordedAs",
+                      "recordedByName"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "key",
+                "name",
+                "best",
+                "latest",
+                "results"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "capped": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "tests",
+          "workouts",
+          "capped"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.today",
       "description": "A person's own sessions on a date (default today, the gym's day); for an online program, done in order on any day, its next session not yet done and any done that day. A workout of their own is not here (ownTraining). Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
@@ -181581,6 +183227,26 @@
                           "additionalProperties": false
                         },
                         "description": "The sets of the last time this person did it, before this session"
+                      },
+                      "loads": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "percent": {
+                              "type": "number"
+                            },
+                            "kg": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "percent",
+                            "kg"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "Each percentage the session's sets name, in kilograms of the person's best one-rep max before it, to the nearest weight the gym's plates make; left out with no best to work from"
                       }
                     },
                     "required": [
@@ -181622,6 +183288,244 @@
         "required": [
           "date",
           "sessions"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.workoutResult",
+      "description": "Whether a session's workout has one result (its last part done for time or for as many rounds as possible), the person's result on it, and `last`: theirs the last time they did the same workout, on any session. A member reads their own; staff name the person on a class session. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Staff: the person. A member is always themselves."
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "A queued class session (weekly): the class's date"
+          }
+        },
+        "required": [
+          "sessionId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "measure": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "time",
+                  "rounds"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when it has no one result"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "date": {
+                    "type": "string"
+                  },
+                  "measure": {
+                    "type": "string",
+                    "enum": [
+                      "weight",
+                      "reps",
+                      "time",
+                      "distance",
+                      "rounds",
+                      "score"
+                    ]
+                  },
+                  "value": {
+                    "type": "number",
+                    "description": "Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps"
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "As a person reads it: 8:42"
+                  },
+                  "weightUsed": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "scaling": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "written",
+                          "changed"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "recordedAs": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "recordedByName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "date",
+                  "measure",
+                  "value",
+                  "text",
+                  "weightUsed",
+                  "scaling",
+                  "note",
+                  "recordedAs",
+                  "recordedByName"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "date": {
+                    "type": "string"
+                  },
+                  "measure": {
+                    "type": "string",
+                    "enum": [
+                      "weight",
+                      "reps",
+                      "time",
+                      "distance",
+                      "rounds",
+                      "score"
+                    ]
+                  },
+                  "value": {
+                    "type": "number",
+                    "description": "Kilograms, reps, seconds or metres; rounds and reps as rounds × 1000 + reps"
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "As a person reads it: 8:42"
+                  },
+                  "weightUsed": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "scaling": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "written",
+                          "changed"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "recordedAs": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "recordedByName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "date",
+                  "measure",
+                  "value",
+                  "text",
+                  "weightUsed",
+                  "scaling",
+                  "note",
+                  "recordedAs",
+                  "recordedByName"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "measure",
+          "result",
+          "last"
         ],
         "additionalProperties": false
       },
