@@ -263,6 +263,7 @@ export const MODULE_STATE = {
     "client",
     "keyed by the client's staff auth secret the ticket key is derived from",
   ],
+  "packages/core/src/misses/enforce.ts#undo": ["independent", CODE],
   "packages/core/src/build/preview.ts#keys": [
     "client",
     "keyed by the client's staff auth secret the preview ticket key is derived from",

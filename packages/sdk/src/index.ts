@@ -17,6 +17,7 @@ export * from "./billable.ts";
 export * from "./business-day.ts";
 export * from "./by-hand.ts";
 export * from "./calendar-entry.ts";
+export * from "./cancel-rule.ts";
 export * from "./capacity.ts";
 export * from "./checklists.ts";
 export * from "./circle.ts";

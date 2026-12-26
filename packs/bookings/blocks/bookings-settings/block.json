@@ -11,6 +11,7 @@
     "settings.get"
   ],
   "files": [
+    "cancel-rules.tsx",
     "class-settings.tsx",
     "class-type-rules.tsx",
     "rule-choice.tsx",

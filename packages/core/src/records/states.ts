@@ -15,6 +15,7 @@
 import { moveOrigins } from "@composable-os/sdk";
 import { assertChecklistDoneFor } from "../checklists/index.ts";
 import type { ObjectDefinition, StatesDefinition, WindowDefinition } from "../fields/types.ts";
+import { cancelRefusal } from "../misses/enforce.ts";
 import { type HandlerContext, personsTool } from "../operation.ts";
 import { guardStatement } from "../recurring/bookkeeping.ts";
 import { assertOnFreeTime } from "../staffing/free.ts";
@@ -420,6 +421,10 @@ function ruleSources(rules: RuleSet): string[] {
       if (typeof part === "string") paths.push(part);
       else if (typeof part === "object" && part.field) paths.push(part.field);
     }
+    const night = bound.nightBefore;
+    for (const part of [night?.startsBefore.field, night?.at.field, night?.unless]) {
+      if (part) paths.push(part);
+    }
   }
   return [...new Set(paths.map((p) => p.split(".")[0] as string))];
 }
@@ -511,6 +516,14 @@ export async function resolveStateRequest(
       );
       if (refusal) {
         refused ??= refusal;
+        continue;
+      }
+    }
+    // A cancel its rule no longer allows (ADR 2240): the same answer as the write's.
+    if (by === "customer" && object.cancelRule?.late === to) {
+      const closed = await cancelRefusal(ctx, object, after);
+      if (closed) {
+        refused = { rule: "state_window_closed", ...closed };
         continue;
       }
     }

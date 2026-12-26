@@ -25,6 +25,7 @@ Through its hooks; the host decides what each caller may do.
 
 - [`x.bookings.timetable`](/packs/bookings/tools/#timetable)
 - [`x.bookings.mine`](/packs/bookings/tools/#mine)
+- [`x.bookings.myMisses`](/packs/bookings/tools/#mymisses)
 - [`me.family`](/reference/operations/me/#mefamily)
 - [`x.bookings.book`](/packs/bookings/tools/#book)
 - [`x.bookings.joinLink`](/packs/bookings/tools/#joinlink)

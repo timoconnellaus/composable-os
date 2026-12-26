@@ -479,3 +479,10 @@ not that length is whoever wrote it's, and an AI's stays an AI's.
 
 A pack may declare up to 20 kinds of routine mail, up from 12. Bookings adds two: a room booked or
 moved, and one cancelled by the business. The minutes kept free after a booking are never in the email.
+
+## Amended 2026-12-25: what a late cancel cost (stage 164, [ADR 2242](2242-settled-once-and-taken-back-whole.md))
+
+The fee and the credit the host writes on a late cancel or a no-show (`missFee`, `missCredit`) are routine
+in an email about that booking, though the host wrote them. They are worked out from settings only a person
+may change, which the contract check of `cancelRule` now requires, and nobody else can write them. One an
+AI's cancel led to is still held.

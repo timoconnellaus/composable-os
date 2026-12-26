@@ -17,6 +17,7 @@ import { type HeldCache, heldCache, heldTerms } from "../allowance/held.ts";
 import { registryFieldName } from "../extensions/naming.ts";
 import { getObject } from "../fields/index.ts";
 import type {
+  NightNumberDefinition,
   ObjectDefinition,
   WindowBoundDefinition,
   WindowDefinition,
@@ -24,7 +25,7 @@ import type {
 } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadGeneralSettings } from "../settings.ts";
-import { localDaysBefore } from "../time/local.ts";
+import { localDaysBefore, localParts } from "../time/local.ts";
 import { type Reader, visibleSource } from "../visibility/index.ts";
 
 /**
@@ -293,7 +294,9 @@ export async function boundFrom(
   // Half a day is twelve hours: with a clock time of its own, only the whole days count.
   const partOfDay = minuteOfDay === null ? (days - whole) * 1440 : 0;
   const less = Math.round((minutes + partOfDay) * 60_000);
-  if (whole === 0 && minuteOfDay === null) return (instant) => instant - less;
+  const night = b.nightBefore ? await nightOf(reader, b.nightBefore) : null;
+  if (night === UNREADABLE) return null;
+  if (whole === 0 && minuteOfDay === null && !night) return (instant) => instant - less;
   const zoneValue = b.zone ? await reader.read(b.zone) : null;
   // An empty zone is the organisation's (ADR 0507); an unreadable one is not known.
   if (zoneValue === UNREADABLE) return null;
@@ -302,6 +305,13 @@ export async function boundFrom(
       ? zoneValue
       : (await loadGeneralSettings(ctx.db)).timezone;
   return (instant) => {
+    if (night) {
+      const local = localParts(instant, zone);
+      if (local.hour * 60 + local.minute < night.startsBefore) {
+        return localDaysBefore(instant, 1, zone, night.at);
+      }
+      if (whole === 0 && minuteOfDay === null) return instant - less;
+    }
     const at = localDaysBefore(instant, whole, zone, minuteOfDay);
     // On the day itself at a time that is after it: the day before, or it would never open.
     if (minuteOfDay !== null && whole >= 0 && at >= instant) {
@@ -309,6 +319,29 @@ export async function boundFrom(
     }
     return at - less;
   };
+}
+
+/**
+ * The clock times of a bound's `nightBefore` (ADR 2241), or null when it does not apply: the
+ * record's own two, else the settings', which give way to a time before the record's kind has of its
+ * own (`unless`).
+ */
+async function nightOf(
+  reader: PathReader,
+  def: NonNullable<Exclude<WindowBoundDefinition, string>["nightBefore"]>,
+): Promise<{ startsBefore: number; at: number } | null | typeof UNREADABLE> {
+  const both = async (read: (n: NightNumberDefinition) => Promise<unknown>) => {
+    const raw = [await read(def.startsBefore), await read(def.at)];
+    if (raw.includes(UNREADABLE)) return UNREADABLE;
+    const [startsBefore = null, at = null] = raw.map(asNumber);
+    return startsBefore === null || at === null ? null : { startsBefore, at };
+  };
+  const own = await both(async (n) => (n.field ? reader.read(n.field) : null));
+  if (own) return own;
+  const unless = def.unless ? await reader.read(def.unless) : null;
+  if (unless === UNREADABLE) return UNREADABLE;
+  if (asNumber(unless) !== null) return null;
+  return both(async (n) => (n.setting ? reader.setting(n.setting) : null));
 }
 
 /** A bound's own time of day, in minutes from midnight; null when it has none (the same time). */

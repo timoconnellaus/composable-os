@@ -52,10 +52,12 @@ export interface MyBookingsViewQuestion {
 export interface MyBookingsViewProps {
   summary: string;
   groups: MyBookingsViewGroup[];
+  /** Under the bookings: the free late cancels they have used (stage 164). */
+  lines?: readonly string[];
   question?: MyBookingsViewQuestion | null;
 }
 
-export function MyBookingsView({ summary, groups, question }: MyBookingsViewProps) {
+export function MyBookingsView({ summary, groups, lines = [], question }: MyBookingsViewProps) {
   return (
     <div className="flex flex-col items-start gap-6 overflow-hidden px-4 pt-5 pb-8 md:px-40 md:pt-8 md:pb-12">
       <PageHeader
@@ -70,6 +72,13 @@ export function MyBookingsView({ summary, groups, question }: MyBookingsViewProp
       <div className="contents md:hidden">
         <Groups groups={groups} touch />
       </div>
+      {lines.length > 0 && (
+        <div className="grid gap-1 text-sm text-muted-foreground">
+          {lines.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      )}
       {question ? (
         <Dialog
           open

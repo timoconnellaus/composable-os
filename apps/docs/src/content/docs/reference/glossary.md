@@ -3323,9 +3323,35 @@ _Avoid_: roll call, register, check-in (Ticketing's word)
 (Bookings)
 
 A booking still booked 30 minutes after its class ends, on a class whose list was taken (someone on
-it ticked or marked as not come): the host moves it to `no_show`. It keeps its place and its use;
-nothing else follows. A class whose list nobody took has no no-shows (stage 31, ADR 0550).
+it ticked or marked as not come): the host moves it to `no_show`. It keeps its place and its use, and
+costs what the business's **cancel rule** says. A class whose list nobody took has no no-shows (stage 31,
+ADR 0550).
 _Avoid_: absence, missed class
+
+### Cancel rule
+
+(stage 164)
+
+What cancelling late, and not turning up, costs for one kind of booking: until when it is free, then the
+visit, a fee, part of the price back, or that it can't be cancelled (`cancelRule`, ADR 2240). The host
+works it out, shows it before anyone confirms, and settles it once.
+_Avoid_: cancellation policy, penalty
+
+### Free one
+
+(stage 164)
+
+A late cancel or no-show that costs nothing because the business gives so many a year. The visit comes
+back. It still counts towards too many.
+_Avoid_: strike, grace, waiver (a document people agree to)
+
+### Let off
+
+(stage 164)
+
+A person on the staff takes back what a late cancel or no-show cost, with a reason: the fee, the visit and
+the count together (ADR 2242). In the pack's states it is **excused**.
+_Avoid_: waive, forgive, refund (money back on a card)
 
 ### Coach
 

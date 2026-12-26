@@ -25,6 +25,7 @@
     "class-link.tsx",
     "bookings-screen.tsx",
     "cancel-booking.ts",
+    "late-cancel-sheet.tsx",
     "classes-view.tsx",
     "class-view.tsx",
     "LICENSE"

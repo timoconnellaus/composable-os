@@ -189,7 +189,7 @@ test("a member books a class from the timetable and cancels it in time", async (
 
     // Cancel: the host says it is in time, then cancels it, and the use is back.
     await timetable.getByRole("button", { name: `Cancel ${klass.name}` }).click();
-    await expect(timetable.getByText("Cancelling now is in time")).toBeVisible();
+    await expect(timetable.getByText("Cancelling now is free")).toBeVisible();
     await timetable.getByRole("button", { name: "Confirm cancel" }).click();
     await expect(timetable.getByRole("status")).toContainText("The class is back");
     await expect.poll(left).toBe(3);

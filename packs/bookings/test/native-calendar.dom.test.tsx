@@ -243,7 +243,7 @@ describe("the member's calendar", () => {
     });
     await press(starting("6:30 pm · Strength"));
     await press(button("Cancel booking"));
-    await press(button("Cancel booking late"));
+    await press(button("Cancel anyway"));
     expect(words()).toContain("Cancelled late. The class stays used.");
     expect(words()).not.toContain("Undo");
   });

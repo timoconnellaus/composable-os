@@ -8,6 +8,7 @@ import type {
   AcknowledgeNotices,
   ArchetypeMark,
   CalendarWord,
+  CancelRuleManifest,
   DocumentRuleSpec,
   FirstChoice,
   GivesManifest,
@@ -322,6 +323,8 @@ export interface ObjectDefinition {
   unique?: readonly UniqueDefinition[];
   /** Limits on how many one Person holds (ADR 2131). */
   limits?: LimitsDefinition;
+  /** What a late cancel and a no-show cost (ADR 2240). */
+  cancelRule?: CancelRuleManifest;
   /** Extension objects: a weekly schedule generating records of another object (ADR 0500). */
   recurring?: RecurringDefinition;
   /** Extension objects: a shift, who works it, when and on what (stage 45, ADR 0621). */
@@ -978,8 +981,21 @@ export type WindowBoundDefinition =
       /** The local time of that day, minutes from midnight; empty, the same time (ADR 2130). */
       atMinute?: WindowNumberDefinition | undefined;
       minutesBefore?: WindowNumberDefinition | undefined;
+      /** Something early in the day has its moment the evening before (ADR 2241). */
+      nightBefore?:
+        | {
+            startsBefore: NightNumberDefinition;
+            at: NightNumberDefinition;
+            unless?: string | undefined;
+          }
+        | undefined;
       zone?: string | undefined;
     };
+
+export interface NightNumberDefinition {
+  field?: string | undefined;
+  setting?: string | undefined;
+}
 
 /** When a customer may make a move or a create (the SDK's MoveWindow). */
 export interface WindowDefinition {

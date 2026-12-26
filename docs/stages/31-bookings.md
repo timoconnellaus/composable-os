@@ -1240,6 +1240,12 @@ A closure (`bookings.closure`) and a special day in Settings → Opening hours a
 person: making either shows in both (ADR 2053). A room says when it is open: the same as the
 business, only when staffed, or its own hours (ADR 2051).
 
+## Note (2026-12-25, stage 164)
+
+Decision 11 is amended: a no-show, and a late cancel, may now cost a fee, use one of the year's free ones,
+and count towards a stop on booking ahead ([stage 164](164-late-cancels-and-no-shows.md), ADRs 2240 to
+2242). All of it is off until a business sets it, and staff can let anyone off.
+
 ## Sources
 Read 2026-11-22, all in this repository: ADRs 0404, 0425, 0430 to 0437, 0449, 0460, 0477 and
 0487; stages 26, 27, 32 (32b and the interview's answers), 41 and 42; `packages/core/src/capacity/`

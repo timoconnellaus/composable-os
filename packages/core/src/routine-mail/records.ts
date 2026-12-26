@@ -11,6 +11,7 @@ import type { Kysely } from "kysely";
 import { ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { loadRecord } from "../operations/record.ts";
+import { loadOrderCurrency, toMinorUnits } from "../orders/settings.ts";
 import { staffPrincipal } from "../principals.ts";
 
 export type Db = Kysely<CoreDatabase>;
@@ -51,6 +52,13 @@ export class Records {
   }
   constructor(db: Db) {
     this.#db = db;
+  }
+
+  #currency: Promise<string | null> | undefined;
+  /** The currency everything is sold in: what a price on a pack's record is in. */
+  currency(): Promise<string | null> {
+    this.#currency ??= loadOrderCurrency(this.#db as Kysely<CoreDatabase>);
+    return this.#currency;
   }
 
   get(object: string, id: string): Promise<Values | null> {
@@ -184,8 +192,13 @@ export async function fieldSlot(
     return;
   }
   if (format === "money") {
-    const currency = slot.currency ? await walk(records, object, record, slot.currency) : null;
-    const value = formatMoney(Number(raw), String(currency ?? ""));
+    const currency = String(
+      (slot.currency
+        ? await walk(records, object, record, slot.currency)
+        : await records.currency()) ?? "",
+    );
+    const amount = slot.currency || !currency ? Number(raw) : toMinorUnits(Number(raw), currency);
+    const value = amount === null ? null : formatMoney(amount, currency);
     fill.values[name] = value;
     if (!value) fill.problems.push({ slot: name, why: `${name} is not an amount` });
     return;

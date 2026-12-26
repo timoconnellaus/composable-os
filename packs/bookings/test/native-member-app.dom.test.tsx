@@ -546,6 +546,29 @@ describe("the gym's phone app", () => {
     says("Check-in code");
   });
 
+  it("Account says how many free late cancels are used, and nothing where there are none", async () => {
+    const mine = { late: null, missed: null, tooMany: null };
+    await open({ "x.bookings.myMisses": mine });
+    await press("Account");
+    says("Check-in code");
+    saysNo("Late cancels");
+    act(() => root.unmount());
+    root = createRoot(el);
+    await open({
+      "x.bookings.myMisses": {
+        late: { allowed: 2, used: 1, year: "2026" },
+        missed: null,
+        tooMany: { most: 3, days: 30, stopDays: 7, count: 1 },
+      },
+    });
+    await press("Account");
+    says("1 of 2 free late cancels");
+    await press("Late cancels");
+    says("30 days");
+    expect(await back()).toBe(true);
+    says("Check-in code");
+  });
+
   it("Account has the member's sections and their check-in code, and a refused PIN says why", async () => {
     await open();
     await press("Account");

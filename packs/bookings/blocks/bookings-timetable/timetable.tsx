@@ -96,7 +96,12 @@ type Hooks = Pick<
 >;
 
 /** A cancel the host has answered "in time" or "late" for, waiting for the member to confirm. */
-type Preview = { classId: string; state: "cancelled" | "late_cancelled"; message: string };
+type Preview = {
+  classId: string;
+  state: "cancelled" | "late_cancelled";
+  message: string;
+  fee: number | null;
+};
 
 /** What pressing a class does. */
 export interface TimetableHandlers {
@@ -162,10 +167,14 @@ export function classRow(
     row.mine = true;
     if (preview) {
       row.actions = [
-        press("confirm", "Confirm cancel", () => on.confirmCancel(klass, booked, preview)),
+        press(
+          "confirm",
+          preview.state === "late_cancelled" ? t("gym.app.booking.cancelAnyway") : "Confirm cancel",
+          () => on.confirmCancel(klass, booked, preview),
+        ),
         press("keep", "Keep it", on.keep),
       ];
-    } else if (!klass.running && booked.state === "booked") {
+    } else if (!klass.running && booked.state === "booked" && !booked.cannotCancel) {
       row.actions = [
         press("cancel", "Cancel", () => on.cancel(klass, booked), {
           said: `Cancel ${name}, ${when}`,
@@ -236,7 +245,7 @@ export function openedClass(
     page.actions = [
       ...(link.action ? [link.action] : []),
       // Asked on the list, where the host's answer is shown.
-      ...(klass.running || booked.state !== "booked"
+      ...(klass.running || booked.state !== "booked" || booked.cannotCancel
         ? []
         : [
             {
@@ -509,7 +518,12 @@ export function Timetable({
       const asked = await cancel.mutateAsync({ bookingId: booking.id });
       if (asked.result === "refused") done(refusalMessage(asked));
       else {
-        setPreview({ classId: klass.id, state: asked.state, message: asked.message });
+        setPreview({
+          classId: klass.id,
+          state: asked.state,
+          message: asked.message,
+          fee: asked.fee ?? null,
+        });
         setMessage(asked.message);
       }
     },
@@ -518,6 +532,7 @@ export function Timetable({
         bookingId: booking.id,
         confirm: true,
         expect: asked.state,
+        expectFee: asked.fee ?? 0,
       });
       setPreview(null);
       done(

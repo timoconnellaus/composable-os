@@ -5,11 +5,12 @@
 // works out every window and limit; nothing here decides either.
 //
 // A section is one entry of SECTIONS: another part of Bookings adds its own there.
-import type { ScreenLinks } from "@composable-os/client";
+import { formatMajor, type ScreenLinks } from "@composable-os/client";
 import {
   type BookingSettings,
   type BookingsHooks,
   choicesOf,
+  freeOnesOf,
   minutesWords,
   numberOf,
   type PlanWindow,
@@ -32,8 +33,17 @@ import {
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { SelectItem } from "../ui-select/select.tsx";
-import { SettingChoice, SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
+import { SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
+import {
+  AfterLine,
+  FeeLines,
+  FreeOnesLine,
+  NightLine,
+  NotTheirsLine,
+  PerClassLine,
+  TooManyLines,
+  WordPick,
+} from "./cancel-rules.tsx";
 import { RulePick } from "./rule-choice.tsx";
 import {
   BeforePick,
@@ -342,7 +352,19 @@ function Limits({ values, save }: Pick<SectionProps, "values" | "save">) {
   );
 }
 
-function Cancelling({ values, save }: SectionProps) {
+function Cancelling({ values, save, currency }: SectionProps) {
+  const early = numberOf(values.nightBeforeMinute);
+  const fees = numberOf(values.lateFee) !== null || numberOf(values.noShowFee) !== null;
+  const free = numberOf(values.freeMisses) !== null || fees;
+  const tooMany = numberOf(values.missedMost) !== null;
+  // Opened on this visit and holding nothing of its own yet.
+  const [opened, setOpened] = useState<readonly string[]>([]);
+  const open = (key: string) => () => setOpened((all) => [...all, key]);
+  const perClass =
+    opened.includes("perClass") ||
+    Boolean(values.payPerClassAfterFree) ||
+    numberOf(values.payPerClassCredit) !== null;
+  const notTheirs = opened.includes("notTheirs") || values.exemptGivesBack === false;
   return (
     <Section label={t("gym.classSettings.section.cancelling")}>
       <CancelLine
@@ -351,7 +373,75 @@ function Cancelling({ values, save }: SectionProps) {
           onPick: (value) => save({ lateMinutes: value }),
         }}
       />
-      <p className="py-1.5 text-sm">{t("gym.classSettings.cancel.uses")}</p>
+      {early !== null && (
+        <NightLine
+          before={{
+            value: early,
+            // Both or neither: one without the other is no rule at all.
+            onPick: (value) =>
+              save({
+                nightBeforeMinute: value,
+                ...(value === null ? { nightCutoffMinute: null } : {}),
+              }),
+          }}
+          at={{
+            value: numberOf(values.nightCutoffMinute),
+            onPick: (value) => save({ nightCutoffMinute: value }),
+          }}
+        />
+      )}
+      <AfterLine
+        value={values.afterFree === "no" ? "no" : "uses"}
+        onPick={(value) => save({ afterFree: value })}
+      />
+      {perClass && <PerClassLine values={values} save={save} />}
+      {fees && <FeeLines values={values} save={save} currency={currency} />}
+      {free && <FreeOnesLine values={values} save={save} />}
+      {notTheirs && <NotTheirsLine values={values} save={save} />}
+      {tooMany && <TooManyLines values={values} save={save} />}
+      <div>
+        <AddRule
+          label={t("gym.classSettings.cancel.add")}
+          rules={[
+            {
+              key: "night",
+              here: early !== null,
+              label: t("gym.classSettings.night.add"),
+              onAdd: () => save({ nightBeforeMinute: 600, nightCutoffMinute: 1260 }),
+            },
+            {
+              key: "fees",
+              here: fees,
+              label: t("gym.classSettings.fee.add"),
+              onAdd: () => save({ lateFee: 10, noShowFee: 20 }),
+            },
+            {
+              key: "free",
+              here: free,
+              label: t("gym.classSettings.free.label"),
+              onAdd: () => save({ freeMisses: 1 }),
+            },
+            {
+              key: "tooMany",
+              here: tooMany,
+              label: t("gym.classSettings.tooMany.add"),
+              onAdd: () => save({ missedMost: 3 }),
+            },
+            {
+              key: "perClass",
+              here: perClass,
+              label: t("gym.classSettings.plan.perClass"),
+              onAdd: open("perClass"),
+            },
+            {
+              key: "notTheirs",
+              here: notTheirs,
+              label: t("gym.classSettings.notTheirs.add"),
+              onAdd: open("notTheirs"),
+            },
+          ].filter((rule) => !rule.here)}
+        />
+      </div>
     </Section>
   );
 }
@@ -380,29 +470,6 @@ function OnTheDay({ values, save }: SectionProps) {
         }}
       />
     </Section>
-  );
-}
-
-/** A choice of words inside a sentence, for a setting that holds one of a few. */
-function WordPick({
-  label,
-  value,
-  choices,
-  onPick,
-}: {
-  label: string;
-  value: string;
-  choices: readonly { value: string; label: string }[];
-  onPick: (value: string) => void;
-}) {
-  return (
-    <SettingChoice aria-label={label} value={value} onValueChange={onPick}>
-      {choices.map((choice) => (
-        <SelectItem key={choice.value} value={choice.value}>
-          {choice.label}
-        </SelectItem>
-      ))}
-    </SettingChoice>
   );
 }
 
@@ -650,11 +717,33 @@ function PreviewLine({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** What a member with a plan reads before a late cancel, on their first one of the year. */
+function lateSays(values: BookingSettings, currency: string | null): string {
+  if (values.afterFree === "no") return t("gym.classSettings.preview.late.no");
+  const fee = numberOf(values.lateFee) ?? 0;
+  const next = fee > 0 ? { fee: formatMajor(fee, currency) } : null;
+  if (freeOnesOf(values) > 0) {
+    return next
+      ? t("gym.classSettings.preview.late.freeFee", next)
+      : t("gym.classSettings.preview.late.free");
+  }
+  return next ? t("gym.classSettings.preview.late.fee", next) : t("gym.classSettings.preview.late");
+}
+
 /** What a member sees of a class with the rules as they are, on their phone. */
-function Preview({ values, title }: { values: BookingSettings; title: string }) {
+function Preview({
+  values,
+  title,
+  currency,
+}: {
+  values: BookingSettings;
+  title: string;
+  currency: string | null;
+}) {
   const seen = previewOf(values, todayIn(viewerTimeZone()));
   const atOnce = numberOf(values.mostAtOnce);
   const inDay = numberOf(values.mostInDay);
+  const late = lateSays(values, currency);
   return (
     <aside
       aria-label={t("gym.classSettings.preview")}
@@ -679,6 +768,7 @@ function Preview({ values, title }: { values: BookingSettings; title: string }) 
           <PreviewLine label={t("gym.classSettings.preview.inDay")} value={classes(inDay)} />
         )}
       </dl>
+      <p className="mt-2 rounded-lg bg-muted px-3 py-2.5 text-sm">{late}</p>
     </aside>
   );
 }
@@ -726,6 +816,7 @@ export function ClassSettings({ bookings }: { bookings: Hooks; links?: ScreenLin
       </div>
       <Preview
         values={current.values}
+        currency={currency.data?.baseCurrency ?? null}
         title={textOf(type.data?.items[0]?.values.name) || t("gym.classSettings.preview.className")}
       />
     </div>

@@ -14,6 +14,7 @@ import {
   isShownBooking,
   lengthAndCoach,
   linkOpen,
+  myMissLines,
   refusalMessage,
   waitlistPlace,
 } from "@composable-os/pack-bookings/client";
@@ -31,12 +32,19 @@ import {
 
 type Hooks = Pick<
   BookingsHooks,
-  "useMyBookings" | "useFamily" | "useCancel" | "useLeaveWaitlist" | "useJoinLink"
+  "useMyBookings" | "useMyMisses" | "useFamily" | "useCancel" | "useLeaveWaitlist" | "useJoinLink"
 >;
 
 /** The question a row's action opened: a cancel the host answered (in time or late), or a leave. */
 export type Asked =
-  | { kind: "cancel"; booking: MyBooking; state: "cancelled" | "late_cancelled"; message: string }
+  | {
+      kind: "cancel";
+      booking: MyBooking;
+      state: "cancelled" | "late_cancelled";
+      message: string;
+      /** The fee it said, which the host holds the yes to. */
+      fee: number | null;
+    }
   | { kind: "leave"; booking: MyBooking };
 
 /** What a row's action and the dialog's buttons do. */
@@ -82,9 +90,9 @@ export function myBookingsProps(
       strong: !cancelled,
       attention: cancelled ? cancelledWords(b) : undefined,
       link: link?.bookingId === b.id ? link.href : undefined,
-      // Once marked as come there is nothing to cancel.
+      // Once marked as come, or too late for this business, there is nothing to cancel.
       action:
-        cancelled || b.state === "attended"
+        cancelled || b.state === "attended" || b.cannotCancel
           ? undefined
           : {
               label,
@@ -128,6 +136,7 @@ function questionOf(
       yes: t("gym.app.class.leaveWaitlist"),
     };
   }
+  const late = asked.state === "late_cancelled";
   return {
     ...presses,
     title: t("gym.bookings.cancelNamed", {
@@ -135,10 +144,8 @@ function questionOf(
       when: isToday ? `today ${formatClock(booking.startsAt, booking.timeZone)}` : whenOf(booking),
     }),
     line: asked.message,
-    keep: t("gym.bookings.keepBooking"),
-    yes: t(
-      asked.state === "late_cancelled" ? "gym.app.booking.cancelLate" : "gym.app.booking.cancel",
-    ),
+    keep: t(late ? "gym.app.booking.keepIt" : "gym.bookings.keepBooking"),
+    yes: t(late ? "gym.app.booking.cancelAnyway" : "gym.app.booking.cancel"),
   };
 }
 
@@ -153,6 +160,7 @@ export function MyBookings({ bookings }: { bookings: Hooks }) {
   // One class at a time has its link open: the one on now or about to start.
   const joining = mine.data?.bookings.find((b) => hasPlace(b) && linkOpen(b.online, now)) ?? null;
   const link = useClassLink(bookings, joining, now);
+  const count = bookings.useMyMisses({});
   const self = family.data?.people.find((p) => p.self);
   const FAILED = "We could not do that just now. Check the connection and try again.";
   const on: MyBookingsActions = {
@@ -167,7 +175,13 @@ export function MyBookings({ bookings }: { bookings: Hooks }) {
         (answer) => {
           if (answer.result === "refused") setMessage(refusalMessage(answer));
           else if (answer.result === "preview") {
-            setAsked({ kind: "cancel", booking, state: answer.state, message: answer.message });
+            setAsked({
+              kind: "cancel",
+              booking,
+              state: answer.state,
+              message: answer.message,
+              fee: answer.fee ?? null,
+            });
           }
         },
         () => setMessage(FAILED),
@@ -185,6 +199,7 @@ export function MyBookings({ bookings }: { bookings: Hooks }) {
                 bookingId: question.booking.id,
                 confirm: true,
                 expect: question.state,
+                expectFee: question.fee ?? 0,
               })
               .then((r) => (r.result === "refused" ? refusalMessage(r) : `${name}: ${r.message}`));
       done.then(setMessage, () => setMessage(FAILED)).finally(() => setAsked(null));
@@ -207,7 +222,7 @@ export function MyBookings({ bookings }: { bookings: Hooks }) {
   );
   return (
     <section className="grid gap-4" aria-label="My bookings">
-      <MyBookingsView {...props} />
+      <MyBookingsView {...props} lines={myMissLines(count.data)} />
       {/* Not designed yet: the host's answer after a press. */}
       {message ? <p role="status">{message}</p> : null}
       {link.line ? <p>{link.line}</p> : null}

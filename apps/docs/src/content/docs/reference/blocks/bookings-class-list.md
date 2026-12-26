@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-class-list` |
 | Files | `class-list.tsx`, `class-list-view.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-badge](/reference/blocks/ui-badge/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-queue](/reference/blocks/ui-queue/) |
+| Depends on | [bookings-misses](/reference/blocks/bookings-misses/), [ui-button](/reference/blocks/ui-button/), [ui-badge](/reference/blocks/ui-badge/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-queue](/reference/blocks/ui-queue/) |
 | Packages | `@composable-os/pack-bookings` |
 
 ## Operations it calls
@@ -27,5 +27,8 @@ Through its hooks; the host decides what each caller may do.
 - [`x.bookings.roster`](/packs/bookings/tools/#roster)
 - [`x.bookings.markAttended`](/packs/bookings/tools/#markattended)
 - [`x.bookings.undoAttended`](/packs/bookings/tools/#undoattended)
+- [`access.mine`](/reference/operations/access/#accessmine)
+- [`x.bookings.missed`](/packs/bookings/tools/#missed)
+- [`x.bookings.letOff`](/packs/bookings/tools/#letoff)
 
 Source: [packs/bookings/blocks/bookings-class-list](https://github.com/timoconnellaus/composable-os/tree/main/packs/bookings/blocks/bookings-class-list).

@@ -33,6 +33,7 @@ import {
   runChecklistDue,
   runDuplicateCron,
   runFollowUpsDue,
+  runMissesDue,
   runOutsideListsDue,
   runOwingDue,
   runPayoutsDue,
@@ -589,6 +590,7 @@ export async function minuteTick(env: Env, at: Date) {
       recurring: null,
       waitlist: null,
       timedMoves: null,
+      misses: null,
       acknowledgements: null,
       agreements: null,
       agreementCopies: null,
@@ -664,6 +666,15 @@ export async function minuteTick(env: Env, at: Date) {
   // host (a booking still booked after its class, on a class whose list was taken, a no-show).
   const timedMoves = await minuteStep("timed moves", () =>
     runTimedMovesDue(env.DB, {
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      events: jobsEventSink(jobScopeOf(env)),
+    }),
+  );
+  // Late cancels and no-shows (stage 164, ADR 2240): each that is due comes to what it costs, once.
+  // After the timed moves, which make the no-shows. A quiet minute is one read for each kind of
+  // booking with a cancel rule.
+  const misses = await minuteStep("misses", () =>
+    runMissesDue(env.DB, {
       floor: parseFloor(env.APPROVAL_FLOOR),
       events: jobsEventSink(jobScopeOf(env)),
     }),
@@ -807,6 +818,7 @@ export async function minuteTick(env: Env, at: Date) {
     recurring,
     waitlist,
     timedMoves,
+    misses,
     staffing,
     checklists,
     bookingSystemLists,

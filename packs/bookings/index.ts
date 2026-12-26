@@ -67,10 +67,13 @@ import {
   ageFields,
   anywayFields,
   archetypes,
+  cancelRuleFields,
   defineExtension,
 } from "@composable-os/sdk";
 import { bookingsAutomations } from "./automations.ts";
+import { cancelSettings, classCancelRule, classTypeCancelFields, lateFrom } from "./cancelling.ts";
 import { bookingsDashboards } from "./dashboards.ts";
+import { missTools } from "./misses.ts";
 import { memberOneToOneTools } from "./one-to-ones.ts";
 import { coachOneToOneTools } from "./one-to-ones-coach.ts";
 import { oneToOneSetupTools } from "./one-to-ones-setup.ts";
@@ -146,6 +149,7 @@ const BOOKING_STATES = [
   { value: "excused", label: "Cancelled, class given back" },
   { value: "attended", label: "Attended" },
   { value: "no_show", label: "No-show" },
+  { value: "no_show_excused", label: "No-show, class given back" },
   { value: "cancelled_by_us", label: "Cancelled by the {term:business}" },
   { value: "moved", label: "Moved" },
   { value: "expired", label: "Expired" },
@@ -180,10 +184,6 @@ const closes = {
     held: "closesMinutes",
     unheld: "payPerClassClosesMinutes",
   },
-};
-const lateFrom = {
-  at: "class.startsAt",
-  minutesBefore: { field: "class.classType.lateMinutes", setting: "lateMinutes" },
 };
 /** A class's list opens for ticking an hour before it starts (guess: people arrive early). */
 const listOpens = { at: "class.startsAt", minutesBefore: 60 };
@@ -417,6 +417,13 @@ export default defineExtension({
       "rooms.passes",
       "rooms.week",
       "rooms.check",
+      // What a late cancel or a no-show costs, the free ones and the misses so far, and letting
+      // someone off, a person's own act (stage 164, ADRs 2240 and 2242).
+      "misses.preview",
+      "misses.mine",
+      "misses.letOff",
+      // The currency those amounts are in.
+      "order.settings.get",
     ],
     modules: ["ops", "routine-mail", "email-send", "storage"],
   },
@@ -526,6 +533,7 @@ export default defineExtension({
           "A cancel this close to the start or closer is late and keeps the class it used. Empty: " +
             "the organisation's setting.",
         ),
+        ...classTypeCancelFields,
         promotionMinutes: minutes(
           "Waitlist stops (minutes before)",
           "Nobody is moved in from the waitlist after this: a place freed later goes to whoever " +
@@ -1230,6 +1238,8 @@ export default defineExtension({
           description:
             "The host's reason (no_uses_left, ended, not_live, not_covered, on_hold…), shown in words.",
         },
+        // What cancelling late or not turning up came to (stage 164, ADR 2240), kept by the host.
+        ...cancelRuleFields(),
       },
       states: {
         field: "state",
@@ -1309,6 +1319,9 @@ export default defineExtension({
             bindsStaff: true,
           },
           { from: "no_show", to: "attended", by: ["staff"] },
+          // One that costs nothing, or that staff let them off: the class comes back (ADR 2242).
+          { from: "late_cancelled", to: "excused", by: ["host"], final: true },
+          { from: "no_show", to: "no_show_excused", by: ["host"], final: true },
           { from: FOLLOW_CANCEL, to: "cancelled_by_us", by: ["host"], final: true },
           // A move to another class: made only by making the new booking (`movedFrom`), in its
           // batch (ADR 0551), and only before the class starts; after it, giving the use back is a
@@ -1379,7 +1392,7 @@ export default defineExtension({
       claims: {
         on: "class",
         held: ["pending"],
-        confirmed: ["booked", "attended", "no_show"],
+        confirmed: ["booked", "attended", "no_show", "no_show_excused"],
         // Somebody joining online takes no place, where the class is here or online (ADR 2142).
         // An online-only class has places as any other, so it is not one of these.
         unless: { field: "online", allowed: { first: ONLINE_MODE, in: ["also"] } },
@@ -1439,7 +1452,7 @@ export default defineExtension({
           held: "pending",
           paid: "booked",
           expired: "expired",
-          refund: ["cancelled", "excused", "cancelled_by_us"],
+          refund: ["cancelled", "excused", "no_show_excused", "cancelled_by_us"],
           price: { field: "class.classType.dropInPrice", setting: "dropInPrice" },
           title: "class.title",
           order: "dropInOrder",
@@ -1465,7 +1478,7 @@ export default defineExtension({
           person: "person",
           holder: "holder",
           spendIn: ["booked"],
-          returnIn: ["cancelled", "excused", "cancelled_by_us", "moved"],
+          returnIn: ["cancelled", "excused", "no_show_excused", "cancelled_by_us", "moved"],
           at: "class.startsAt",
           copy: { classType: "class.classType" },
           local: { weekday: "weekday", minute: "minute", zone: "class.timezone" },
@@ -1495,6 +1508,10 @@ export default defineExtension({
           "dropInPrice",
           "dropInOrder",
           "online",
+          "missOutcome",
+          "missFee",
+          "missCredit",
+          "missWhy",
         ],
         write: ["class", "state", "holder", "online"],
         // Which class, which holder and whether online are chosen when it is made, never after
@@ -1524,12 +1541,16 @@ export default defineExtension({
           pending: "to_pay",
           attended: "came",
           no_show: "missed",
+          no_show_excused: "missed",
           cancelled: "cancelled",
           late_cancelled: "cancelled",
           excused: "cancelled",
           cancelled_by_us: "called_off",
         },
       },
+      // Until when a cancel is free, what a late one and a no-show cost after it, and how many stop
+      // someone booking ahead (stage 164, ADR 2240). The host settles each once.
+      cancelRule: classCancelRule,
       timelineLinks: ["person"],
       indexes: [["class", "state"], ["person", "state"], ["state"]],
     },
@@ -2663,6 +2684,7 @@ export default defineExtension({
       max: 10_080,
       personApproves: true,
     },
+    ...cancelSettings,
     promotionMinutes: {
       type: "number",
       label: "Waitlist stops (minutes before)",
@@ -2903,6 +2925,7 @@ export default defineExtension({
     bookFor,
     cancelFor,
     returnUse,
+    ...missTools,
     day,
     classList,
     roster,
@@ -2966,6 +2989,24 @@ export default defineExtension({
       opens: ["roster", "markAttended"],
       record: { object: "bookings.class", as: "classId", tab: "bookings" },
     },
+    // The late cancels and no-shows of the last days, to let someone off (stage 164).
+    toSort: {
+      label: "Bookings to sort",
+      block: "bookings-misses",
+      export: "BookingsToSort",
+      width: "wide",
+      place: { key: "bookings", order: 22 },
+      opens: ["missed", "letOff"],
+    },
+    // The same of one person, on their page.
+    personMisses: {
+      label: "Missed and late",
+      block: "bookings-misses",
+      export: "PersonMisses",
+      width: "standard",
+      opens: ["missed", "letOff"],
+      record: { object: "person", as: "personId", tab: "bookings", order: 30 },
+    },
     // Today's classes on Today (stage 96 step 7): still to run and done, from the day view. Placed
     // in no menu: it leads Today's page (ADR 1410) for whoever reads the day.
     today: {
@@ -3021,6 +3062,11 @@ export default defineExtension({
           "opensMinute",
           "closesMinutes",
           "lateMinutes",
+          "nightBeforeMinute",
+          "nightCutoffMinute",
+          "afterFree",
+          "lateFee",
+          "noShowFee",
           "promotionMinutes",
           "reminderMinutes",
           "dropInPrice",

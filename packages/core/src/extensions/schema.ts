@@ -10,6 +10,7 @@ import {
   type AllowanceManifest,
   type BillableManifest,
   type CalendarEntryManifest,
+  type CancelRuleManifest,
   type CapacityManifest,
   type ChecklistsManifest,
   type CircleManifest,
@@ -140,6 +141,7 @@ export interface ObjectDefinitionJson {
   claims?: ClaimsManifest;
   unique?: UniqueManifest;
   limits?: LimitsManifest;
+  cancelRule?: CancelRuleManifest;
   recurring?: RecurringScheduleManifest;
   /** A shift (stage 45, ADR 0621), as declared. */
   staffed?: StaffedManifest;
@@ -1797,6 +1799,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...claimsDefinition(object, own),
       ...(object.definition.unique?.length ? { unique: object.definition.unique } : {}),
       ...(object.definition.limits ? { limits: object.definition.limits } : {}),
+      ...(object.definition.cancelRule ? { cancelRule: object.definition.cancelRule } : {}),
       ...recurringDefinition(object),
       ...staffedDefinition(object, own),
       ...workedOnDefinition(object, own),

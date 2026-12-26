@@ -17,6 +17,16 @@ import {
   throughAnyway,
   z,
 } from "@composable-os/sdk";
+import {
+  type CancelCost,
+  cancelCostOut,
+  costIfAny,
+  costOfCancel,
+  lateDone,
+  lateWords,
+  staffLateWords,
+} from "./cancel-cost.ts";
+import { missOf, missOut } from "./misses-read.ts";
 import { refuseOverBooked, sayWhoHas } from "./room-claims.ts";
 import {
   clashes,
@@ -641,6 +651,8 @@ function refusalOf(
     };
   }
   if (rule === "state_window_closed" || rule === "state_window_unknown") {
+    // The business lets nobody cancel this late (ADR 2240): the host says since when.
+    if (details.cancelRule === true) return out("too_late", error.message);
     return what === "book"
       ? out("closed", "Booking for this class has closed.")
       : out("too_late", "The class has started: it can no longer be cancelled.");
@@ -1369,14 +1381,23 @@ export const leaveWaitlist = defineTool({
   },
 });
 
+/** The first name of the child a booking is for, as their parent reads it; null for one's own. */
+async function childOf(ctx: Ctx, booking: RecordShape): Promise<string | null> {
+  const person = text(booking.values.person);
+  const { self, dependants } = await familyOf(ctx);
+  if (!person || person === self.personId) return null;
+  return dependants.find((d) => d.personId === person)?.name.split(" ")[0] || null;
+}
+
 export const cancel = defineTool({
   description:
     "Cancel one of the signed-in customer's bookings. First without `confirm`: the host says " +
     "whether a cancel now is in time (`cancelled`, the class's use given back) or late " +
     "(`late_cancelled`, the use kept), by its clock. Then with `confirm: true` and `expect` set " +
     "to that answer: cancelled as said, or refused if it has become late meanwhile, so a customer " +
-    "never loses a use they were told they would keep. After the class starts it cannot be " +
-    "cancelled.",
+    "never loses a use they were told they would keep. A late cancel may also cost an amount " +
+    "(`cost`, `fee`): send the fee they were told as `expectFee`, and a larger one is refused. " +
+    "After the class starts, or once the business lets nobody cancel, it cannot be cancelled.",
   input: z.object({
     bookingId: z.string().min(1).max(64),
     confirm: z.boolean().default(false),
@@ -1384,6 +1405,12 @@ export const cancel = defineTool({
       .enum(["cancelled", "late_cancelled"])
       .optional()
       .describe("What the preview said; with confirm, cancel only into this state"),
+    expectFee: z
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .describe("The fee the preview said, in minor units; with confirm, never charge more"),
   }),
   output: z.union([
     z.object({
@@ -1394,6 +1421,7 @@ export const cancel = defineTool({
         .boolean()
         .describe("Paid for on its own: in time, the money goes back once staff approve it"),
       message: z.string(),
+      ...cancelCostOut.partial().shape,
     }),
     refused,
   ]),
@@ -1402,41 +1430,60 @@ export const cancel = defineTool({
   async handler(input, ctx) {
     // A drop-in (ADR 0560) gets its money back, not a use: read which this booking is.
     let dropIn = false;
-    const say = (state: "cancelled" | "late_cancelled", done: boolean) => ({
-      result: done ? state : ("preview" as const),
-      state,
-      late: state === "late_cancelled",
-      dropIn,
-      message: dropIn
-        ? state === "cancelled"
+    // A parent cancelling a child's reads the child's name.
+    let child: string | null = null;
+    const inTime = (done: boolean) =>
+      dropIn
+        ? done
+          ? "Cancelled. Your payment is refunded to your card once the {term:business} approves it."
+          : "Cancelling now is free: your payment is refunded to your card once the {term:business} approves it."
+        : done
+          ? "Cancelled. The class is back on your membership or pass."
+          : "Cancelling now is free: the class goes back on your membership or pass.";
+    const say = (late: CancelCost | null, done: boolean, startsAt: string | null) => {
+      const state = late ? ("late_cancelled" as const) : ("cancelled" as const);
+      return {
+        result: done ? state : ("preview" as const),
+        state,
+        late: late !== null,
+        dropIn,
+        message: late
           ? done
-            ? "Cancelled. Your payment is refunded to your card once the {term:business} approves it."
-            : "Cancelling now is in time: your payment is refunded to your card once the {term:business} approves it."
-          : done
-            ? "Cancelled late. The payment is kept."
-            : "Cancelling now is late: the payment is kept."
-        : state === "cancelled"
-          ? done
-            ? "Cancelled. The class is back on your membership or pass."
-            : "Cancelling now is in time: the class goes back on your membership or pass."
-          : done
-            ? "Cancelled late. The class stays used."
-            : "Cancelling now is late: the class stays used.",
-    });
+            ? lateDone(late, child)
+            : lateWords(late, startsAt, Date.now(), child)
+          : inTime(done),
+        ...(late ? { cost: late.cost, fee: late.fee, freeUntil: late.freeUntil } : {}),
+      };
+    };
     try {
       const own = await ctx.ops.call<RecordShape>("my.get", {
         object: BOOKING,
         id: input.bookingId,
       });
       dropIn = text(own.values.dropInOrder) !== null;
-      if (!input.confirm) {
-        // The host's dry run: the state "cancel" would enter now (ADR 0503).
-        const resolved = await ctx.ops.call<{ state: string }>("state.resolve", {
+      // The host's dry run: the state "cancel" would enter now (ADR 0503), and what a late one costs
+      // (ADR 2240).
+      const asked = async () => {
+        const { state } = await ctx.ops.call<{ state: string }>("state.resolve", {
           object: BOOKING,
           id: input.bookingId,
           request: "cancel",
         });
-        return say(resolved.state === "late_cancelled" ? "late_cancelled" : "cancelled", false);
+        return state === "late_cancelled" ? costOfCancel(ctx, input.bookingId) : null;
+      };
+      if (!input.confirm) {
+        const cost = await asked();
+        if (cost) child = await childOf(ctx, own);
+        const classId = text(own.values.class);
+        const klass =
+          cost && classId ? (await byIds(ctx, "my.list", CLASS, [classId])).get(classId) : null;
+        return say(cost, false, text(klass?.startsAt));
+      }
+      const cost = input.expect === "cancelled" ? null : await asked();
+      if (cost) child = await childOf(ctx, own);
+      // Never more than they were told, a setting changed meanwhile included.
+      if (cost?.fee && input.expectFee !== undefined && cost.fee > input.expectFee) {
+        return refuse("changed", "What cancelling costs has just changed. Look again.");
       }
       // From booked, or not at all (ADR 0437); into the state they were told, or the host's pick.
       const after = await ctx.ops.call<RecordShape>("my.update", {
@@ -1445,7 +1492,7 @@ export const cancel = defineTool({
         from: "booked",
         values: { state: input.expect ?? "cancel" },
       });
-      return say(after.values.state === "late_cancelled" ? "late_cancelled" : "cancelled", true);
+      return say(after.values.state === "late_cancelled" ? cost : null, true, null);
     } catch (error) {
       const refusal = refusalOf(error, "cancel", input.expect);
       // Asked for "in time" and it is now late: say so, so they can confirm the late cancel.
@@ -1453,7 +1500,7 @@ export const cancel = defineTool({
         return {
           ...refusal,
           reason: "changed" as const,
-          message: "It is now too late to cancel in time. Cancelling now keeps the class used.",
+          message: "Free cancelling has just ended. Look again to see what it costs now.",
         };
       }
       return refusal;
@@ -1603,6 +1650,13 @@ export const mine = defineTool({
             "While booked: until when a cancel is in time and gives the class back (ISO 8601), as " +
               "the host says; null once a cancel would be late, or when not booked",
           ),
+        freeEnded: z
+          .string()
+          .nullable()
+          .describe("While booked and a cancel would be late: when free cancelling ended"),
+        cannotCancel: z
+          .boolean()
+          .describe("While booked: it can't be cancelled any more; staff may still"),
         dropInOrderId: z
           .string()
           .nullable()
@@ -1664,6 +1718,14 @@ export const mine = defineTool({
       Promise.all(bookedIds.map((id) => cancelInTimeUntil(ctx, id))),
     ]);
     const cancelBy = new Map(bookedIds.map((id, i) => [id, inTimeUntil[i] ?? null]));
+    // The few a cancel would be late for: since when, and whether it can be cancelled at all.
+    const lateNow = new Map(
+      await Promise.all(
+        bookedIds
+          .filter((id) => !cancelBy.get(id))
+          .map(async (id) => [id, await costIfAny(ctx, id)] as const),
+      ),
+    );
     // When each online class's link opens, for the bookings that are given it.
     const linkTimes = new Map<string, LinkTimes>();
     for (const booking of items) {
@@ -1692,6 +1754,8 @@ export const mine = defineTool({
           holderId: text(booking.values.holder),
           bookedAt: text(booking.createdAt),
           cancelBy: cancelBy.get(booking.id) ?? null,
+          freeEnded: lateNow.get(booking.id)?.freeUntil ?? null,
+          cannotCancel: lateNow.get(booking.id)?.cost === "refused",
           dropInOrderId: text(booking.values.dropInOrder),
           classId,
           title: text(klass.title),
@@ -3389,6 +3453,11 @@ export const classList = defineTool({
           .nullable()
           .describe("While waiting: why a free place could not be theirs (what they hold)"),
         online: z.boolean().describe("They join online, and take no place in the room"),
+        miss: missOut,
+        lateSays: z
+          .string()
+          .nullable()
+          .describe("While booked and a cancel would be late: what it costs them, in words"),
       }),
     ),
   }),
@@ -3408,6 +3477,16 @@ export const classList = defineTool({
       Promise.all(booked.map((id) => cancelInTimeUntil(ctx, id))),
     ]);
     const cancelBy = new Map(booked.map((id, i) => [id, inTimeUntil[i] ?? null]));
+    // What cancelling now costs each a cancel would be late for: none once the class has started.
+    const started = klass.startsAt !== null && Date.parse(klass.startsAt) <= Date.now();
+    const lateSays = new Map(
+      await Promise.all(
+        (started ? [] : booked.filter((id) => !cancelBy.get(id))).map(async (id) => {
+          const cost = await costIfAny(ctx, id);
+          return [id, cost && staffLateWords(cost, klass.timeZone)] as const;
+        }),
+      ),
+    );
     return {
       class: klass,
       bookings: bookings.map((booking) => {
@@ -3425,6 +3504,8 @@ export const classList = defineTool({
           cancelBy: cancelBy.get(booking.id) ?? null,
           passedOver: text(booking.values.passedOverReason),
           online: flag(booking.values.online),
+          miss: missOf(booking.values),
+          lateSays: lateSays.get(booking.id) ?? null,
         };
       }),
     };
@@ -3477,6 +3558,7 @@ const STATE_WORDS: Record<string, string> = {
   cancelled: "cancelled",
   late_cancelled: "cancelled late",
   excused: "cancelled with the class given back",
+  no_show_excused: "marked as not come, with the class given back",
   cancelled_by_us: "cancelled by the business",
   moved: "moved to another class",
   left: "off the waitlist",

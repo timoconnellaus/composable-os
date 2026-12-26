@@ -1,3 +1,4 @@
+import { CANCEL_RULE_FIELDS } from "@composable-os/sdk";
 import { CompiledQuery } from "kysely";
 import { holderTerms, hostFilled } from "../allowance/records.ts";
 import { ValidationError } from "../errors.ts";
@@ -106,6 +107,14 @@ export async function prepareValues(
         `${object.name}.${name} is set by the host and cannot be written: it names the invoice holding the line`,
         { field: name, rule: "billable_invoice" },
       );
+    }
+    // What a late cancel or a no-show came to is the host's alone (ADR 2240), whoever writes, the
+    // declaring extension's own tools included: it is money, and a count that stops people booking.
+    if (!hostCode && object.cancelRule && CANCEL_RULE_FIELDS.some((f) => f === name)) {
+      throw new ValidationError(`${object.name}.${name} is set by the host and cannot be written`, {
+        field: name,
+        rule: "cancel_rule_host_only",
+      });
     }
     if (field.options?.numbered || (!hostCode && hostFilled(object).has(name))) {
       throw new ValidationError(`${object.name}.${name} is set by the host and cannot be written`, {

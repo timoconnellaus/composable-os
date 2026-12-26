@@ -19,7 +19,7 @@ const IN_PERIOD =
 const BOOKINGS = `FROM rec_x_bookings_booking b JOIN rec_x_bookings_class c ON c.id = b.class
 WHERE ${IN_PERIOD}`;
 /** A booking that held a place on its class: booked, came, or did not come. */
-const HELD = "b.state IN ('booked', 'attended', 'no_show')";
+const HELD = "b.state IN ('booked', 'attended', 'no_show', 'no_show_excused')";
 /** A booking that ever waited: waiting now, left, moved in or passed over. */
 const WAITED =
   "(b.state IN ('waiting', 'left') OR b.promoted_at IS NOT NULL OR b.passed_over_at IS NOT NULL)";
@@ -48,7 +48,7 @@ export const bookingsOverview: DashboardDeclaration = {
       title: "No-shows",
       description:
         "Bookings marked as not come (by a {term:staffmember}, or after the class by the host).",
-      sql: `SELECT count(*) AS value ${BOOKINGS} AND b.state = 'no_show'`,
+      sql: `SELECT count(*) AS value ${BOOKINGS} AND b.state IN ('no_show', 'no_show_excused')`,
       mapping: { value: "value" },
       options: { compare: true },
       layout: { w: 3, h: 1 },
@@ -121,7 +121,7 @@ GROUP BY co.id, co.name ORDER BY came DESC, coach LIMIT 20`,
       description: "Per month of the class.",
       sql: `SELECT to_char(timezone(:zone, c.starts_at), 'YYYY-MM') AS month,
   sum(CASE WHEN b.state = 'late_cancelled' THEN 1 ELSE 0 END) AS late_cancels,
-  sum(CASE WHEN b.state = 'no_show' THEN 1 ELSE 0 END) AS no_shows
+  sum(CASE WHEN b.state IN ('no_show', 'no_show_excused') THEN 1 ELSE 0 END) AS no_shows
 FROM rec_x_bookings_booking b JOIN rec_x_bookings_class c ON c.id = b.class
 WHERE c.starts_at >= :dates_from AND c.starts_at < :dates_to AND c.state != 'cancelled'
 GROUP BY month ORDER BY month`,
@@ -173,8 +173,8 @@ ORDER BY f.first, p.display_name LIMIT 100`,
         "{Term:customers} with a late cancel or a no-show on a class in the dates, most first.",
       sql: `SELECT p.id AS id, p.display_name AS member,
   sum(CASE WHEN b.state = 'late_cancelled' THEN 1 ELSE 0 END) AS late_cancels,
-  sum(CASE WHEN b.state = 'no_show' THEN 1 ELSE 0 END) AS no_shows
-${BOOKINGS.replace("WHERE", "JOIN rec_person p ON p.id = b.person WHERE")} AND b.state IN ('late_cancelled', 'no_show')
+  sum(CASE WHEN b.state IN ('no_show', 'no_show_excused') THEN 1 ELSE 0 END) AS no_shows
+${BOOKINGS.replace("WHERE", "JOIN rec_person p ON p.id = b.person WHERE")} AND b.state IN ('late_cancelled', 'no_show', 'no_show_excused')
 -- Every row counted is a late cancel or a no-show, so the most first is the most rows first.
 GROUP BY p.id, p.display_name ORDER BY count(*) DESC, member LIMIT 50`,
       mapping: { columns: ["member", "late_cancels", "no_shows"] },

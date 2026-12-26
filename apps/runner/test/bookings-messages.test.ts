@@ -23,6 +23,7 @@ import {
   memoryRateLimit,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
+  runMissesDue,
   runWaitlistDue,
 } from "@composable-os/core";
 import { flag } from "@composable-os/db";
@@ -51,6 +52,7 @@ const AUTOMATIONS = [
   "placeFree",
   "classChanged",
   "classCancelled",
+  "missSettled",
   "classReminder",
   "dropInOrder",
   "oneToOneBooked",
@@ -506,6 +508,73 @@ describe("a change or a cancellation by the gym (criterion 13)", { timeout: 60_0
     const startsAt = Date.parse(String((await get(CLASS, k)).startsAt));
     await runMomentDateRelative(env, new Date(startsAt - 180 * MINUTE + MINUTE));
     expect(await runsFor("classReminder", k)).toEqual([]);
+  });
+});
+
+describe("late cancels and no-shows (stage 164)", () => {
+  const settings = (values: Record<string, unknown>) =>
+    run("extensionSettings.update", { extension: "bookings", values }, staff());
+  /** Books a class starting in half an hour, cancels it late, and has the minute step settle it. */
+  async function late(who: CustomerPrincipal & { email: string }) {
+    const out = await book(who, await klass(type, 30 * MINUTE));
+    await finished("bookingConfirmed", out.bookingId as string);
+    await run(
+      "x.bookings.cancel",
+      { bookingId: out.bookingId, confirm: true, expect: "late_cancelled" },
+      as(who),
+    );
+    // The minute step half an hour on. What it starts is sent now, by this file's own clock.
+    const clock = () => new Date(Date.now() + 31 * MINUTE);
+    const events: EventSink = {
+      ...sink,
+      statements: (to, messages) => sink.statements(to, messages, new Date().toISOString()),
+    };
+    await runMissesDue(db, { clock, events });
+    await runMissesDue(db, { clock, events });
+    await finished("missSettled", out.bookingId as string);
+  }
+
+  it("says what each came to, once: the free one, then the fee", async () => {
+    await run("order.settings.update", { currency: "AUD" }, staff());
+    await settings({ lateMinutes: 60, lateFee: 10, freeMisses: 1 });
+    try {
+      const who = await member("late");
+      await givePass(who.personId);
+      await late(who);
+      await late(who);
+      // Two confirmations, and one email for each late cancel.
+      const mails = (await mailsOnce(who.email, 4)).filter((m) => /^Late cancel: /.test(m.subject));
+      expect(mails).toHaveLength(2);
+      const [free, fee] = mails.map((m) => m.text ?? "");
+      expect(free).toContain("It was a free one for this year");
+      expect(free).not.toContain("$");
+      expect(fee).toContain("$10.00");
+      expect(fee).not.toContain("free one");
+    } finally {
+      await settings({ lateFee: null, freeMisses: null });
+    }
+  });
+
+  it("sends nothing where the business has set no fee and no stop", async () => {
+    const who = await member("plain");
+    await givePass(who.personId);
+    await late(who);
+    expect((await mailTo(who.email)).map((m) => m.subject)).toEqual([
+      expect.stringMatching(/^Booked: /),
+    ]);
+  });
+
+  it("a class the business cancels names the next one like it", async () => {
+    const kind = await create("bookings.classtype", { name: unique("Yoga") });
+    const k = await klass(kind, 2 * DAY);
+    await klass(kind, 3 * DAY);
+    const who = await member("next");
+    await givePass(who.personId);
+    await book(who, k);
+    await mailsOnce(who.email, 1);
+    await run("x.bookings.cancelClass", { classId: k, reason: "Coach away" }, staff());
+    const mails = await mailsOnce(who.email, 2);
+    expect(mails[1]?.text).toMatch(/The next one is .+\. You can book it when you sign in\./);
   });
 });
 

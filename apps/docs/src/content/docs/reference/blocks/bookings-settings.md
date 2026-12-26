@@ -1,12 +1,12 @@
 ---
 title: "bookings-settings"
-description: "Class settings (stage 153, ADR 2132; the mock-up .kim/mockups/gym/classes, `set`): how classes are booked, as sentences in the order they happen: Booking, Cancelling, Waitlist, On the day."
+description: "What cancelling late and not turning up cost, as sentences (stage 164, ADRs 2240 to 2242; the mock-up .kim/mockups/gym/classes, `set`, `set-fee` and `set-stop`)."
 editUrl: false
 ---
 
-Class settings (stage 153, ADR 2132; the mock-up .kim/mockups/gym/classes, `set`): how classes are booked, as sentences in the order they happen: Booking, Cancelling, Waitlist, On the day. A choice is saved as it is picked, and the panel beside them shows what a member sees with the rules as they are. What few businesses use is behind a "+". The host checks every value and works out every window and limit; nothing here decides either. A section is one entry of SECTIONS: another part of Bookings adds its own there.
+What cancelling late and not turning up cost, as sentences (stage 164, ADRs 2240 to 2242; the mock-up .kim/mockups/gym/classes, `set`, `set-fee` and `set-stop`). Fees and stops start off and are behind a "+". The host works out every cost, count and stop; nothing here decides one.
 
-<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="1761" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="2161" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 
@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-settings` |
-| Files | `class-settings.tsx`, `class-type-rules.tsx`, `rule-choice.tsx`, `rule-lines.tsx`, `LICENSE` |
+| Files | `cancel-rules.tsx`, `class-settings.tsx`, `class-type-rules.tsx`, `rule-choice.tsx`, `rule-lines.tsx`, `LICENSE` |
 | Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-dropdown-menu](/reference/blocks/ui-dropdown-menu/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-select](/reference/blocks/ui-select/), [ui-setting-sentence](/reference/blocks/ui-setting-sentence/) |
 | Packages | `@composable-os/pack-bookings` |
 

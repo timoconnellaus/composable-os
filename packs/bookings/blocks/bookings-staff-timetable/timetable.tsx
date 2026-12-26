@@ -247,7 +247,7 @@ export type Sheet =
   | { dialog: "book" }
   | { dialog: "cancelClass" };
 
-const BOOKED = new Set(["booked", "attended", "no_show"]);
+const BOOKED = new Set(["booked", "attended", "no_show", "no_show_excused"]);
 const nameOf = (b: Booking) => b.person?.name ?? "No name";
 const firstName = (name: string) => name.split(" ")[0] ?? name;
 
@@ -319,7 +319,11 @@ export function sheetProps(
     ...(BOOKED.has(b.state ?? "") && press(b) ? { workRowPress: press(b) } : {}),
   });
   const bookedRows = booked.map((b, i) =>
-    row(b, i, b.state === "attended" ? "Came" : b.state === "no_show" ? "Did not come" : ""),
+    row(
+      b,
+      i,
+      b.state === "attended" ? "Came" : b.state?.startsWith("no_show") ? "Did not come" : "",
+    ),
   );
   const waitingRows = waiting.map((b, i) => row(b, i, ordinal(i + 1)));
   const when = klass.startsAt ? classTime({ ...klass, endsAt: null }) : "";
@@ -374,7 +378,7 @@ export function sheetProps(
     summary:
       dialog === "cancelPlace"
         ? late
-          ? `${name} starts ${when}, so this is a late cancel: it still counts against ${firstName(who)}'s week.${gives(firstName(who))}`
+          ? `${name} starts ${when}, so this is a late cancel. ${sheet.booking.lateSays ?? `It still counts against ${firstName(who)}'s week.`}${gives(firstName(who))}`
           : `${firstName(who)} gets the class back.${gives(firstName(who))}`
         : dialog === "move"
           ? `From ${name}, ${when}.${next ? ` The place there goes to ${next}, 1st on the waitlist.` : ""}`

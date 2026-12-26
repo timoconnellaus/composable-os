@@ -267,6 +267,12 @@
 - [Invoices: operations](https://docs.composableos.dev/capabilities/invoices/operations/)
 - [Invoices: permissions](https://docs.composableos.dev/capabilities/invoices/permissions/)
 - [Invoices: screens](https://docs.composableos.dev/capabilities/invoices/screens/)
+- [Late cancels and no-shows: behaviours](https://docs.composableos.dev/capabilities/late-cancels/behaviours/)
+- [Late cancels and no-shows: decisions](https://docs.composableos.dev/capabilities/late-cancels/decisions/)
+- [Late cancels and no-shows](https://docs.composableos.dev/capabilities/late-cancels/): Until when a cancel is free, what it costs after that, how many a year are free, and when too many stop somebody booking ahead.
+- [Late cancels and no-shows: operations](https://docs.composableos.dev/capabilities/late-cancels/operations/)
+- [Late cancels and no-shows: permissions](https://docs.composableos.dev/capabilities/late-cancels/permissions/)
+- [Late cancels and no-shows: screens](https://docs.composableos.dev/capabilities/late-cancels/screens/)
 - [Joining fees and late payments: behaviours](https://docs.composableos.dev/capabilities/late-payments/behaviours/)
 - [Joining fees and late payments: decisions](https://docs.composableos.dev/capabilities/late-payments/decisions/)
 - [Joining fees and late payments](https://docs.composableos.dev/capabilities/late-payments/): Fees taken with the first payment, an amount added to someone's next payment, and what happens when a payment fails.
@@ -330,6 +336,7 @@
 - [bookings-coach-day](https://docs.composableos.dev/reference/blocks/bookings-coach-day/): A coach's own one to ones today, on their phone.
 - [bookings-desk](https://docs.composableos.dev/reference/blocks/bookings-desk/): The front desk, for staff (stage 31a): one day's classes, and booking someone into one, a member on file or a walk-in.
 - [bookings-drop-in](https://docs.composableos.dev/reference/blocks/bookings-drop-in/): Paying for one class on a gym's site (stage 31a step 8, a drop-in): the week's classes for a visitor, each with \"Pay for this class\".
+- [bookings-misses](https://docs.composableos.dev/reference/blocks/bookings-misses/): Bookings to sort (stage 164; the mock-up .kim/mockups/gym/classes, `sort` and `sort-off`): the late cancels and no-shows of the last days with what each cost, and \"Let off\".
 - [bookings-native-calendar](https://docs.composableos.dev/reference/blocks/bookings-native-calendar/): The Calendar tab of a gym's phone app (stage 142): the shared calendar (native-calendar), with class bookings opened on their own page.
 - [bookings-native-check-in](https://docs.composableos.dev/reference/blocks/bookings-native-check-in/): The member's code to check in at the door (stage 96 step 9), opened from Account in the gym's app: the code to scan, its digits to type instead, and the way to the check-in PIN.
 - [bookings-native-class-list](https://docs.composableos.dev/reference/blocks/bookings-native-class-list/): The coach's class list in the gym's app (stage 31a step 9, decision 10): today's classes, and for the one picked, who is booked, ticked, not come and waiting, with a button to tick each name, untick it, or mark them as not come.
@@ -346,7 +353,7 @@
 - [bookings-room-setup](https://docs.composableos.dev/reference/blocks/bookings-room-setup/): Rooms, set up by staff under Class settings: each room there is, what it is for, when it is open and how much it is booked.
 - [bookings-rooms](https://docs.composableos.dev/reference/blocks/bookings-rooms/): The rooms a member can book on a business's website, then their own bookings coming up.
 - [bookings-screen-classes](https://docs.composableos.dev/reference/blocks/bookings-screen-classes/): Today's classes on a wall screen (stage 83 step 5; decision 17): from the booking system's timetable as last loaded from a file (`x.bookings.screenClasses`), not this pack's classes.
-- [bookings-settings](https://docs.composableos.dev/reference/blocks/bookings-settings/): Class settings (stage 153, ADR 2132; the mock-up .kim/mockups/gym/classes, `set`): how classes are booked, as sentences in the order they happen: Booking, Cancelling, Waitlist, On the day.
+- [bookings-settings](https://docs.composableos.dev/reference/blocks/bookings-settings/): What cancelling late and not turning up cost, as sentences (stage 164, ADRs 2240 to 2242; the mock-up .kim/mockups/gym/classes, `set`, `set-fee` and `set-stop`).
 - [bookings-staff-timetable](https://docs.composableos.dev/reference/blocks/bookings-staff-timetable/): The small card beside a class pressed on the desk's week (the owner, 2026-12-17): what is changed most, who coaches that date, without leaving the week.
 - [bookings-timetable](https://docs.composableos.dev/reference/blocks/bookings-timetable/): The timetable for a gym's site (stage 31a; drawn by TimetableView, stage 96 step 8): the week's classes, and for a signed-in member a Book or Cancel button on each.
 - [bookings-today](https://docs.composableos.dev/reference/blocks/bookings-today/): Today's classes on the Today page, still to run and done, for the front desk or the owner.
@@ -680,6 +687,7 @@
 - [memory.* operations](https://docs.composableos.dev/reference/operations/memory/): The core operations named memory.*
 - [message.* operations](https://docs.composableos.dev/reference/operations/message/): The core operations named message.*
 - [messages.* operations](https://docs.composableos.dev/reference/operations/messages/): The core operations named messages.*
+- [misses.* operations](https://docs.composableos.dev/reference/operations/misses/): The core operations named misses.*
 - [my.* operations](https://docs.composableos.dev/reference/operations/my/): The core operations named my.*
 - [note.* operations](https://docs.composableos.dev/reference/operations/note/): The core operations named note.*
 - [notification.* operations](https://docs.composableos.dev/reference/operations/notification/): The core operations named notification.*

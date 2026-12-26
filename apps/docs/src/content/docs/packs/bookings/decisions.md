@@ -60,5 +60,8 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2181](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2181-a-customer-books-a-rooms-free-time.md) | A customer books a room's free time, inside the room's own limits |
 | [ADR 2182](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2182-a-plan-counts-room-bookings-apart.md) | A plan includes chosen rooms, counted apart from its classes |
 | [ADR 2183](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2183-rooms-members-book-in-bookings.md) | One room record serves classes, one to ones, members and hires |
+| [ADR 2240](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2240-what-a-late-cancel-or-a-no-show-costs.md) | What a late cancel or a no-show costs is one rule |
+| [ADR 2241](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2241-a-free-cancel-until-the-night-before.md) | A free cancel until the night before |
+| [ADR 2242](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2242-settled-once-and-taken-back-whole.md) | A miss is settled once, and taken back whole |
 
 The specification is stage 31's, [31-bookings.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/31-bookings.md).

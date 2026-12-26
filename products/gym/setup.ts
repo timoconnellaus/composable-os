@@ -72,6 +72,12 @@ export const setup = [
     key: "bookings:settings:overlap",
     settings: { pack: "bookings", values: { overlapAllowed: false } },
   },
+  // Free to cancel until 4 hours before (stage 164, ADR 2240). New gyms only: a running one keeps
+  // the hour it had. Fees and stops stay off until the gym turns them on.
+  {
+    key: "bookings:settings:cancelling",
+    settings: { pack: "bookings", values: { lateMinutes: 240 } },
+  },
   // Pipelines (stage 103, ADR 1370 as amended 2026-12-22): what a gym's boards start from. Each
   // is an ordinary record the gym changes or removes in Pipeline settings; none is made again.
   // What moves a card by itself, in a gym's words, and the signals of Bookings and Memberships

@@ -87,7 +87,11 @@ export interface RoutineFieldSlot {
   format?: "text" | "datetime" | "time" | "date" | "money" | "count";
   /** For a time: the path to the time zone field it is read in. */
   zone?: string;
-  /** For money: the path to the currency (an order's own `currency`). */
+  /**
+   * For money: the path to the currency (an order's own `currency`), the amount in its minor
+   * units. Left out, the amount is in the major unit of the business's one currency, as a pack's
+   * record holds a price.
+   */
   currency?: string;
   /** For a date or a time: include the year. */
   year?: boolean;
@@ -839,10 +843,8 @@ export function routineFieldSlotIssues(
     else if (zone.type !== "timezone" && zone.type !== "text")
       issues.push({ at: "zone", message: "zone must be a time zone field" });
   }
-  if (format === "money") {
-    const currency = slot.currency
-      ? routinePathType(manifest, from, slot.currency)
-      : { problem: "money needs currency" };
+  if (format === "money" && slot.currency) {
+    const currency = routinePathType(manifest, from, slot.currency);
     if ("problem" in currency) issues.push({ at: "currency", message: currency.problem });
   }
   return issues;

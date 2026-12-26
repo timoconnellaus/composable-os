@@ -111,6 +111,8 @@ export const gym = defineProduct({
         icon: "ticket",
         holds: [
           { list: "bookings.booking" },
+          // Late cancels and no-shows, to let someone off (stage 164).
+          { screen: "bookings/toSort" },
           { list: "bookings.roombooking" },
           { list: "bookings.roombooking", view: "roomsToPay" },
         ],

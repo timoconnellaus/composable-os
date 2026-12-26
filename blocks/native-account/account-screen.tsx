@@ -69,6 +69,8 @@ export interface PackSection extends AccountSection {
 export interface AccountRow {
   key: string;
   label: string;
+  /** A line under the label: what there is to know without opening it. */
+  detail?: string;
   render: (screen: { onBack: () => void }) => ReactNode;
 }
 
@@ -301,7 +303,8 @@ export function AccountScreen({
           <ItemRow
             key={`row:${r.key}`}
             title={r.label}
-            hasDetail={false}
+            hasDetail={Boolean(r.detail)}
+            detail={r.detail}
             hasStatus={false}
             onPress={() => setOpen(`row:${r.key}`)}
           />

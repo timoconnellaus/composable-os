@@ -88,14 +88,55 @@ async function foundAndCalledOff(host: ProductHost, customer: Customer): Promise
 }
 
 /**
+ * Cancelled late, by a customer who is told what it costs first; the desk sees it and lets them off
+ * with a reason (stage 164). With nothing set there is no fee and nobody is stopped.
+ */
+async function lateAndLetOff(
+  host: ProductHost,
+  customer: Customer,
+  classType: string,
+): Promise<void> {
+  // After the first session, and later than a cancel is free until: 4 hours, as a new gym starts.
+  await host.admin.call("extensionSettings.update", {
+    extension: "bookings",
+    values: { lateMinutes: 240 },
+  });
+  const at = Date.now() + 90 * MINUTE;
+  const soon = await create(host.admin, "bookings.class", {
+    classType,
+    startsAt: new Date(at).toISOString(),
+    endsAt: new Date(at + HOUR).toISOString(),
+    timezone: ZONE,
+    places: 6,
+  });
+  const { bookingId } = await host.staff.call<{ bookingId: string }>("x.bookings.bookFor", {
+    classId: soon.id,
+    personId: customer.personId,
+    paidAtDesk: true,
+  });
+  const asked = await customer.call<{ state: string }>("x.bookings.cancel", { bookingId });
+  expect(asked).toMatchObject({ result: "preview", state: "late_cancelled", fee: null });
+  await customer.call("x.bookings.cancel", { bookingId, confirm: true, expect: asked.state });
+  const { items } = await host.staff.call<{ items: { bookingId: string; miss: unknown }[] }>(
+    "x.bookings.missed",
+    { personId: customer.personId },
+  );
+  expect(items.find((item) => item.bookingId === bookingId)?.miss).toMatchObject({ kind: "late" });
+  const off = await host.staff.call("x.bookings.letOff", { bookingId, reason: "Van broke down" });
+  expect(off).toMatchObject({ result: "let_off", fee: null });
+  const after = await get(host.admin, "bookings.booking", bookingId);
+  expect(after.values).toMatchObject({ state: "excused", letOffReason: "Van broke down" });
+}
+
+/**
  * A session goes on the timetable, a customer books it and pays at the desk, and is ticked in. Then
  * their bookings go on hold: refused at the desk, booked anyway with a reason, and free again.
  * On the way in the door's code shows on their phone, and coming is one visit (stage 169).
  * Then a room is open only while someone is on, and a day the business is closed cancels that
  * day's session once the person has been told how many are booked on it (stage 145). And a room
  * opened to customers by the place is shared up to its most, not past it, and the desk sees who has
- * it (stage 158). Last, one is found by its label, joined online and called off (stage
- * 154).
+ * it (stage 158). Then one is found by its label, joined online and called off (stage 154), and one
+ * is cancelled late and let off (stage 164).
  */
 export const bookings: Journey = async (host) => {
   const type = await create(host.admin, "bookings.classtype", { name: "Saturday session" });
@@ -266,4 +307,5 @@ export const bookings: Journey = async (host) => {
   }>("x.bookings.roomDay", { date: dateOf(new Date(slot.startsAt)), roomId: bay.roomId });
   expect(JSON.stringify(desk.rooms)).toContain("booker");
   await foundAndCalledOff(host, customer);
+  await lateAndLetOff(host, customer, type.id);
 };

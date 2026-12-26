@@ -187,18 +187,27 @@ membership yet.
 put them on hold (a page that shows what it does first, with the email they get) or limit what they
 can book. An orange line at the top of their page says until when. The desk, a move and the waitlist
 warn staff and offer "Book anyway" with a reason, and class lists say "On hold" beside a name. Every
-later rule that stops a member (health, suspension, missed classes, the door) adds a reason to the
+later rule that stops a member (health, suspension, the door) adds a reason to the
 same answer, never its own refusal. Money owed stops bookings after the days set in Settings → Orders.
 Say "on hold", never blocked, stopped or suspended.
 
 **Joining fees and late payments** (stage 160, ADRs 2200 to 2203): a plan has joining fees
 (`memberships.fee`, in the plan editor under Joining), taken with the first payment and never again on a
 move without a break. Staff add an amount to someone's next payment from their Payments tab; a pack's rule
-does it with `charge.add` and an occasion (a late cancel's fee should come this way), never by asking the
+does it with `charge.add` and an occasion, never by asking the
 payment provider itself. "Owes money" (`/owing`, a tab of Payments, for `subscriptions:manage`) lists who
 owes, how long and how often the card was tried. A new gym starts with bookings on hold after 7 days and
 staff told after 14 (`setup.ts`), no fee and children not held; all of it is in Settings → Orders. Not run
 against a real Stripe account yet, and the fee for a failed payment waits for a lawyer.
+
+**Late cancels and no-shows** (stage 164, ADRs 2240 to 2242): Settings → Classes, Cancelling, says until
+when a cancel is free (a new gym starts at 4 hours; early classes can have a time the night before), what
+happens after, the fees, the free ones a year and when too many stop somebody booking ahead. Fees and
+stops start off, and **the fees wait for a lawyer: leave them off and keep the warning beside them**.
+Members see the cost before they confirm, and "1 of 2 free late cancels used this year" in Account. Staff
+with the front desk see every miss in **Bookings to sort**, on the class's list and on the member's Bookings
+tab, and **Let off** gives the fee, the visit and the count back. Say "late cancel", "no-show", "free one"
+and "let off", never strike, penalty or policy.
 
 The members' phone app opens on **Home** and has five tabs along the foot, always these (ADR 2010),
 on the platform's app shell (ADR 1790): **Home** (the next booking, pressed to open it, then the
