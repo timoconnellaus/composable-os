@@ -2707,8 +2707,22 @@ The bookings of a full class that are `waiting`: they hold no place and spend no
 joins only while every place is held or taken and before the class type's **cut-off** ("waitlist
 stops", 2 hours before by default). Until the cut-off, a place given back while anyone waits is the
 waitlist's at once, in the same batch: a hold nobody booking directly can take (stage 31,
-ADR 0520). After it, a freed place goes to whoever books first.
+ADR 0520). After it, a freed place goes to whoever books first. A business chooses what happens to a
+place before the cut-off: the next person is booked in (**promotion**), the next person is
+**asked**, or everyone is told and the first yes gets it (ADR 2250).
 _Avoid_: queue, standby
+
+**Asked** (a waitlist)
+A waiter who was offered a place that came free. It is kept for them until a set time, and they are
+still waiting until they say yes. No, or no answer in time, passes it to the next and they keep
+their place in line. Nobody is asked in **quiet hours**; staff may offer a place by hand (stage 165,
+ADRs 2250 and 2251).
+_Avoid_: offer (what a business sells, or a discount), invite
+
+**Bell** (`bookings.placebell`)
+Somebody who only wants to be told when a place opens in a full class. They are not on its
+waitlist, have no place in line and are never booked in (stage 165, ADR 2250).
+_Avoid_: watcher, notify me
 
 **Promotion** (Bookings)
 The host moving the first waiter (by when they joined) into the place the waitlist holds, from a

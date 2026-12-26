@@ -88,14 +88,72 @@ async function foundAndCalledOff(host: ProductHost, customer: Customer): Promise
 }
 
 /**
+ * One place, and two waiting for it: the business asks before it books, staff offer it by hand to
+ * the second, whose yes books them (stage 165). The list takes no more than the business says.
+ */
+async function waitedFor(host: ProductHost, classType: string, holder: Customer): Promise<void> {
+  const settings = (values: Record<string, unknown>) =>
+    host.admin.call("extensionSettings.update", { extension: "bookings", values });
+  const starts = Date.now() + 30 * HOUR;
+  const { id: classId } = await create(host.admin, "bookings.class", {
+    classType,
+    startsAt: new Date(starts).toISOString(),
+    endsAt: new Date(starts + HOUR).toISOString(),
+    timezone: ZONE,
+    places: 1,
+  });
+  const taken = await host.staff.call<{ bookingId: string }>("x.bookings.bookFor", {
+    classId,
+    personId: holder.personId,
+    paidAtDesk: true,
+  });
+  const passType = await create(host.admin, "memberships.passtype", {
+    title: "Ten sessions",
+    price: 100,
+    uses: 10,
+    validDays: 60,
+    status: "on_sale",
+  });
+  await settings({ waitlistWay: "ask", waitlistMost: 2 });
+  const waiting: { who: Customer; bookingId: string }[] = [];
+  const join = async (name: string) => {
+    const who = await host.customer(name);
+    await host.staff.call("x.memberships.givePass", {
+      personId: who.personId,
+      passTypeId: passType.id,
+      reason: "Paid at the desk",
+    });
+    const joined = await who.call<{ result: string; reason?: string; bookingId: string }>(
+      "x.bookings.book",
+      { classId },
+    );
+    if (joined.result === "waiting") waiting.push({ who, bookingId: joined.bookingId });
+    return joined;
+  };
+  expect((await join("waitsfirst")).result).toBe("waiting");
+  expect((await join("waitssecond")).result).toBe("waiting");
+  expect(await join("waitsthird")).toMatchObject({ result: "refused", reason: "waitlist_full" });
+
+  await host.staff.call("x.bookings.cancelFor", { bookingId: taken.bookingId });
+  const second = first(waiting.slice(1), "somebody second in line");
+  expect(
+    await host.staff.call("x.bookings.offerPlace", { bookingId: second.bookingId }),
+  ).toMatchObject({ result: "asked" });
+  expect(
+    await second.who.call("x.bookings.answerPlace", { bookingId: second.bookingId, yes: true }),
+  ).toMatchObject({ result: "booked" });
+  await settings({ waitlistWay: null, waitlistMost: null });
+}
+
+/**
  * A session goes on the timetable, a customer books it and pays at the desk, and is ticked in. Then
  * their bookings go on hold: refused at the desk, booked anyway with a reason, and free again.
  * On the way in the door's code shows on their phone, and coming is one visit (stage 169).
  * Then a room is open only while someone is on, and a day the business is closed cancels that
  * day's session once the person has been told how many are booked on it (stage 145). And a room
  * opened to customers by the place is shared up to its most, not past it, and the desk sees who has
- * it (stage 158). Last, one is found by its label, joined online and called off (stage
- * 154).
+ * it (stage 158). One is found by its label, joined online and called off (stage 154). Last, a
+ * place that comes free is offered to somebody waiting for it (stage 165).
  */
 export const bookings: Journey = async (host) => {
   const type = await create(host.admin, "bookings.classtype", { name: "Saturday session" });
@@ -266,4 +324,5 @@ export const bookings: Journey = async (host) => {
   }>("x.bookings.roomDay", { date: dateOf(new Date(slot.startsAt)), roomId: bay.roomId });
   expect(JSON.stringify(desk.rooms)).toContain("booker");
   await foundAndCalledOff(host, customer);
+  await waitedFor(host, type.id, customer);
 };

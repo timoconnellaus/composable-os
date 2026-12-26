@@ -37,6 +37,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "bookings.servicelength": { none: "set with its service in One to one set-up (oneToOneSave)" },
   "bookings.stream": "New stream | name, colour, icon",
   "bookings.label": "New label | name",
+  "bookings.placebell": { none: "turned on and off by the member, on a full class" },
   "content.category": "New category | name",
   "content.post": "New post | title, category",
   "courses.bundle": "New bundle | title, price",

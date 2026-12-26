@@ -2284,6 +2284,15 @@ claim made, whatever the move spends spent), passes over a waiter whose spend is
 (`hostStep`): from it the gate never queues them. The last waiter leaving gives the holds back in
 its batch; an erase hands on the places it gives back; a waiter cannot change its record, and may
 take a free place itself where its object declares that customer move (never a hold). `waitlist.position` reads a waiter's place (a customer's own only).
+With `claims.waitlist.offers` (ADRs [2250](adr/2250-a-free-place-is-given-asked-about-or-anyones.md) to
+[2253](adr/2253-a-place-that-comes-late-can-be-given-back-free.md), `capacity/waitlist-offers.ts`,
+`operations/waitlist-offers.ts`) a business chooses `next` (the above), `ask` or `all`. An ask is a
+waiter with an `answerBy`, its place kept by the waitlist's hold, never more asks than holds
+(`waitlist.ask`, host only; `waitlist.offer` by staff; `waitlist.answer` by the waiter; no ask in quiet
+hours or past `until`). `all` keeps no place: `waitlist.tell` notes who is told, and a waiter moves
+themselves in. `watch` is an object of the pack for somebody who only wants to be told. `order`
+(`waitlist.moveUp`), `most` (`list_full`) and `drop` (a set time to cancel for free, which the cancel's
+windows read as `orLater`) are the rest of a business's choices.
 
 **`gives`** ([ADR 2141](adr/2141-a-link-only-people-booked-are-given.md),
 `packages/sdk/src/gives.ts`, `packages/core/src/visibility/gives.ts`). A value kept on the record a
@@ -3530,8 +3539,8 @@ desk, [ADR 0506](adr/0506-a-spender-paid-another-way.md); `released: "cancelled_
 bookings ahead when a membership ends by cooling off, ADR 0647). It requires no other pack. Its tools:
 `timetable` (filtered by the host over the whole window, ADR 2145), `classGet` (public), `joinLink`
 (the online link, to someone booked, from the setting's minutes before, ADR 2141), `book` (joins a full class's waitlist unless asked not to),
-`cancel` (with `state.resolve`'s preview), `leaveWaitlist`, `mine` (with a waiter's position)
-(customers), `bookFor`, `cancelFor`, `day`, `classList` (staff). Hooks, web blocks (the timetable,
+`cancel` (with `state.resolve`'s preview), `leaveWaitlist`, `answerPlace`, `tellMeIfPlaceOpens` (stage 165), `mine` (with a waiter's position and any place to answer)
+(customers), `offerPlace`, `moveUpWaitlist`, `bookFor`, `cancelFor`, `day`, `classList` (staff). Hooks, web blocks (the timetable,
 the desk) and a native timetable marked `noPurchase`. The booking declares its waitlist
 (`claims.waitlist`, ADR 0520): joined by a member or staff, promoted by the host. Step 7
 ([ADR 0553](adr/0553-attendance-the-coach-role-moves-and-cancelling-a-class.md)): the coach role

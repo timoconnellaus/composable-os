@@ -39,6 +39,9 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | `closesMinutes` | `number` | Booking closes (minutes before) |   | min 0; max 10080; a person's to change | Customers may book until this many minutes before a class starts (0: until it starts). Empty: the organisation's setting. |
 | `lateMinutes` | `number` | Late cancel from (minutes before) |   | min 0; max 10080; a person's to change | A cancel this close to the start or closer is late and keeps the class it used. Empty: the organisation's setting. |
 | `promotionMinutes` | `number` | Waitlist stops (minutes before) |   | min 0; max 10080; a person's to change | Nobody is moved in from the waitlist after this: a place freed later goes to whoever books first. Empty: the organisation's setting. |
+| `waitlistWay` | `select` | When a place comes free, it |   | one of `next`, `ask`, `all`; a person's to change | Before the waitlist stops. The next person is booked in without being asked; or is asked, and the place is kept for them while they decide; or everyone waiting is told, and the first to say yes has it. Empty: the organisation's setting. |
+| `answerMinutes` | `number` | Time to say yes (minutes) |   | min 5; max 2880; a person's to change | How long someone asked about a place has to say yes, before the next person is asked. It is never longer than the waitlist itself runs. Empty: the organisation's setting. |
+| `waitlistMost` | `number` | Most on the waitlist |   | min 1; max 200; a person's to change | Once this many are waiting for a class, customers cannot join its waitlist. Staff still can add someone. Empty: the organisation's setting. |
 | `reminderMinutes` | `number` | Reminder (minutes before) |   | min 0; max 2880; a person's to change | When customers booked into a class are emailed a reminder, at most two days before. Empty: the organisation's setting. |
 | `dropInPrice` | `number` | Drop-in price |   | min 0; max 100000; a person's to change | What one class costs someone paying for it on the website, in the organisation's currency. Empty: the organisation's setting; empty there too, no drop-ins. |
 | `staffOnly` | `boolean` | Booked by staff only |   | a person's to change | Customers cannot book its classes themselves; staff book them in. |
@@ -1272,6 +1275,13 @@ One person's place in one class.
 | `promotedAt` | `datetime` | Moved in from the waitlist |   | read-only | When the host moved them in from the waitlist. |
 | `passedOverAt` | `datetime` | Passed over |   | read-only | When a place was free but nothing they hold could pay for it: they stay waiting. |
 | `passedOverReason` | `text` | Why passed over |   | read-only | The host's reason (no_uses_left, ended, not_live, not_covered, on_hold…), shown in words. |
+| `queuedAt` | `datetime` | Waiting since |   | read-only | Set when staff move them to the front: their turn. Empty, it is when they joined. |
+| `askedAt` | `datetime` | Asked about a place |   | read-only | When they were asked if they want a place that came free. |
+| `answerBy` | `datetime` | Say yes by |   | read-only | Until when the place is kept for them. |
+| `answer` | `select` | Answer |   | one of `yes`, `no`, `no_answer`; read-only | What they said the last time they were asked. |
+| `answeredAt` | `datetime` | Answered |   | read-only | When they answered, or their time ran out. |
+| `toldAt` | `datetime` | Told of a free place |   | read-only | When they were told a place was free to whoever took it. |
+| `freeUntil` | `datetime` | Cancel for free until |   | read-only | They got their place late, so they may still cancel for free until then. |
 
 ### Relations
 
@@ -1423,7 +1433,8 @@ One person's place in one class.
             "minutesBefore": {
               "field": "class.classType.lateMinutes",
               "setting": "lateMinutes"
-            }
+            },
+            "orLater": "freeUntil"
           }
         },
         "bindsStaff": true
@@ -1441,7 +1452,8 @@ One person's place in one class.
             "minutesBefore": {
               "field": "class.classType.lateMinutes",
               "setting": "lateMinutes"
-            }
+            },
+            "orLater": "freeUntil"
           },
           "until": "class.startsAt"
         }
@@ -1623,7 +1635,52 @@ One person's place in one class.
       },
       "promotedAt": "promotedAt",
       "passedOverAt": "passedOverAt",
-      "passedOverReason": "passedOverReason"
+      "passedOverReason": "passedOverReason",
+      "order": "queuedAt",
+      "most": {
+        "field": "class.classType.waitlistMost",
+        "setting": "waitlistMost"
+      },
+      "drop": {
+        "until": "freeUntil",
+        "minutes": {
+          "setting": "dropFreeMinutes"
+        },
+        "late": {
+          "at": "class.startsAt",
+          "minutesBefore": {
+            "field": "class.classType.lateMinutes",
+            "setting": "lateMinutes"
+          }
+        }
+      },
+      "offers": {
+        "way": {
+          "field": "class.classType.waitlistWay",
+          "setting": "waitlistWay"
+        },
+        "minutes": {
+          "field": "class.classType.answerMinutes",
+          "setting": "answerMinutes"
+        },
+        "quiet": {
+          "from": "askQuietFrom",
+          "until": "askQuietUntil",
+          "zone": "class.timezone"
+        },
+        "askedAt": "askedAt",
+        "answerBy": "answerBy",
+        "answer": "answer",
+        "answeredAt": "answeredAt",
+        "toldAt": "toldAt",
+        "watch": {
+          "object": "placebell",
+          "on": "class",
+          "person": "person",
+          "active": "active",
+          "toldAt": "toldAt"
+        }
+      }
     }
   },
   "unique": [
@@ -1766,6 +1823,12 @@ One person's place in one class.
       "promotedAt",
       "passedOverAt",
       "passedOverReason",
+      "askedAt",
+      "answerBy",
+      "answer",
+      "answeredAt",
+      "toldAt",
+      "freeUntil",
       "paidOtherwise",
       "dropInPrice",
       "dropInOrder",
@@ -1807,6 +1870,72 @@ One person's place in one class.
       "late_cancelled": "cancelled",
       "excused": "cancelled",
       "cancelled_by_us": "called_off"
+    }
+  }
+}
+```
+
+</details>
+
+## Place alert (`bookings.placebell`)
+
+Someone who asked to be told if a place opens in a full class. They are not on its waitlist.
+
+|  |  |
+| --- | --- |
+| Plural | Place alerts |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `class` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `person` | `relation` | Person | yes | to `person` |   |
+| `class` | `relation` | Class | yes | to `bookings.class` |   |
+| `active` | `boolean` | Tell them |   |   | On while they want to be told. |
+| `toldAt` | `datetime` | Told of a free place |   | read-only | When they were last told that a place was free. |
+
+### Relations
+
+- `person` → `person`
+- `class` → `bookings.class`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "person",
+        "class"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "person",
+      "class",
+      "active",
+      "toldAt"
+    ],
+    "write": [
+      "class",
+      "active"
+    ],
+    "createOnly": [
+      "class"
+    ],
+    "guardians": {
+      "write": true
     }
   }
 }

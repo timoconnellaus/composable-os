@@ -509,6 +509,23 @@
               "closesAt": {
                 "description": "When the waitlist stops moving people in (ISO 8601); null when it cannot be worked out",
                 "type": ["string", "null"]
+              },
+              "way": {
+                "description": "What happens to a place that comes free before then: next (the next person is moved in), ask (they are asked, and it is kept while they decide), all (everyone waiting is told, and the first to take it has it)",
+                "type": "string",
+                "enum": ["next", "ask", "all"]
+              },
+              "answerMinutes": {
+                "description": "With ask: how long somebody has to say yes, in minutes",
+                "type": ["number", "null"]
+              },
+              "most": {
+                "description": "The most who may wait; null for no limit",
+                "type": ["number", "null"]
+              },
+              "freeMinutes": {
+                "description": "How long somebody moved in close to the start may still cancel for free, in minutes; null when no longer than anyone",
+                "type": ["number", "null"]
               }
             },
             "required": ["waiting", "closesAt"],
@@ -5880,6 +5897,9 @@
                   "person_exists",
                   "possible_duplicates",
                   "waitlist_closed",
+                  "waitlist_full",
+                  "gone",
+                  "not_waiting",
                   "no_drop_in",
                   "ask_desk",
                   "try_later",
@@ -5894,7 +5914,7 @@
                   "on_hold",
                   "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). waitlist_full: as many wait as may. gone: the place that came free went to someone else; they are still on the waitlist. not_waiting: they are not on its waitlist now. not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -6179,6 +6199,23 @@
                       "closesAt": {
                         "description": "When the waitlist stops moving people in (ISO 8601); null when not known",
                         "type": ["string", "null"]
+                      },
+                      "way": {
+                        "type": "string",
+                        "enum": ["next", "ask", "all"],
+                        "description": "What happens to a place that comes free before then. next: the next person is booked in. ask: they are asked, and it is kept while they decide. all: everyone waiting is told, and the first to say yes has it"
+                      },
+                      "answerMinutes": {
+                        "description": "With ask: how many minutes someone asked has to say yes",
+                        "type": ["number", "null"]
+                      },
+                      "most": {
+                        "description": "The most who may wait; null for no limit",
+                        "type": ["number", "null"]
+                      },
+                      "freeMinutes": {
+                        "description": "Moved in late, for how many minutes they may still cancel for free, if set",
+                        "type": ["number", "null"]
                       }
                     },
                     "required": ["waiting", "closesAt"],
@@ -7237,6 +7274,23 @@
                         "closesAt": {
                           "description": "When the waitlist stops moving people in (ISO 8601); null when not known",
                           "type": ["string", "null"]
+                        },
+                        "way": {
+                          "type": "string",
+                          "enum": ["next", "ask", "all"],
+                          "description": "What happens to a place that comes free before then. next: the next person is booked in. ask: they are asked, and it is kept while they decide. all: everyone waiting is told, and the first to say yes has it"
+                        },
+                        "answerMinutes": {
+                          "description": "With ask: how many minutes someone asked has to say yes",
+                          "type": ["number", "null"]
+                        },
+                        "most": {
+                          "description": "The most who may wait; null for no limit",
+                          "type": ["number", "null"]
+                        },
+                        "freeMinutes": {
+                          "description": "Moved in late, for how many minutes they may still cancel for free, if set",
+                          "type": ["number", "null"]
                         }
                       },
                       "required": ["waiting", "closesAt"],

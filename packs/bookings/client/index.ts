@@ -94,6 +94,12 @@ import type {
   timetable,
   undoAttended,
 } from "../tools.ts";
+import type {
+  answerPlace,
+  moveUpWaitlist,
+  offerPlace,
+  tellMeIfPlaceOpens,
+} from "../waitlist-tools.ts";
 import type { ExtensionSettings, SettingChanges } from "./settings.ts";
 
 export * from "./settings.ts";
@@ -124,6 +130,11 @@ export type BookingsOperations = {
   // Read again each time it is asked for: the link is given only while it is open (stage 154).
   "x.bookings.joinLink": { kind: "query" } & Io<typeof joinLink>;
   "x.bookings.leaveWaitlist": { kind: "mutation" } & Io<typeof leaveWaitlist>;
+  // A place that came free, and a full class's bell (stage 165).
+  "x.bookings.answerPlace": { kind: "mutation" } & Io<typeof answerPlace>;
+  "x.bookings.tellMeIfPlaceOpens": { kind: "mutation" } & Io<typeof tellMeIfPlaceOpens>;
+  "x.bookings.offerPlace": { kind: "mutation" } & Io<typeof offerPlace>;
+  "x.bookings.moveUpWaitlist": { kind: "mutation" } & Io<typeof moveUpWaitlist>;
   "x.bookings.day": { kind: "query" } & Io<typeof day>;
   "x.bookings.classList": { kind: "query" } & Io<typeof classList>;
   "x.bookings.bookFor": { kind: "mutation" } & Io<typeof bookFor>;
@@ -285,6 +296,7 @@ export type Family = Out<"x.bookings.family">;
 export type FamilyPerson = Family["people"][number];
 export type BookResult = Out<"x.bookings.book">;
 export type CancelResult = Out<"x.bookings.cancel">;
+export type AnswerResult = Out<"x.bookings.answerPlace">;
 export type DayView = Out<"x.bookings.day">;
 export type StreamsView = Out<"x.bookings.streams">;
 export type ClassListView = Out<"x.bookings.classList">;
@@ -345,6 +357,7 @@ export * from "./finder.ts";
 export * from "./one-to-ones.ts";
 export * from "./rooms.ts";
 export * from "./timetable.ts";
+export * from "./waitlist.ts";
 
 /** A class's start and end in its own zone ("Tue 3 Mar, 6:00 am–7:00 am"), for display. */
 export function classTime(
@@ -612,11 +625,6 @@ export function ordinal(n: number): string {
   return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 }
 
-/** "2nd on the waitlist". */
-export function waitlistPlace(position: number | null): string {
-  return position === null ? "On the waitlist" : `${ordinal(position)} on the waitlist`;
-}
-
 /**
  * "60 min · Tess Walker": how long a class runs and who coaches it. With the stream it is in
  * (stage 102), that first: "Mobility · 60 min · Tess Walker".
@@ -679,6 +687,8 @@ export const BOOKINGS_HOOKS_CALL = {
   useCancel: ["x.bookings.cancel"],
   useLeaveWaitlist: ["x.bookings.leaveWaitlist"],
   useJoinLink: ["x.bookings.joinLink"],
+  useAnswerPlace: ["x.bookings.answerPlace"],
+  useTellMe: ["x.bookings.tellMeIfPlaceOpens"],
   useDay: ["x.bookings.day"],
   useClassList: ["x.bookings.classList"],
   useBookFor: ["x.bookings.bookFor"],
@@ -693,6 +703,8 @@ export const BOOKINGS_HOOKS_CALL = {
   useMarkNoShow: ["x.bookings.markNoShow"],
   useMarkAll: ["x.bookings.markAll"],
   useMove: ["x.bookings.move"],
+  useOfferPlace: ["x.bookings.offerPlace"],
+  useMoveUp: ["x.bookings.moveUpWaitlist"],
   useCancelClass: ["x.bookings.cancelClass"],
   useCoaches: ["record.list"],
   useChangeClass: ["record.update"],
@@ -818,6 +830,14 @@ function allBookingsHooks(
     useLeaveWaitlist() {
       return useMutation(api.mutation("x.bookings.leaveWaitlist"));
     },
+    /** Says yes or no to a place that came free for a waiter; the host answers whether it is theirs. */
+    useAnswerPlace() {
+      return useMutation(api.mutation("x.bookings.answerPlace"));
+    },
+    /** Turns on or off being told when a place opens in a full class, without joining its waitlist. */
+    useTellMe() {
+      return useMutation(api.mutation("x.bookings.tellMeIfPlaceOpens"));
+    },
     /**
      * The online link of the member's own booking, asked for once the host's times say it is open
      * (`open`). Not kept once the screen is gone: it is given only to whoever is booked.
@@ -891,6 +911,14 @@ function allBookingsHooks(
     /** Staff: move a booking to another class with its use (refused whole when it cannot). */
     useMove() {
       return useMutation(api.mutation("x.bookings.move"));
+    },
+    /** Staff: offer a free place to one person on a waitlist. */
+    useOfferPlace() {
+      return useMutation(api.mutation("x.bookings.offerPlace"));
+    },
+    /** Staff: put one person first on a waitlist. */
+    useMoveUp() {
+      return useMutation(api.mutation("x.bookings.moveUpWaitlist"));
     },
     /** A person on the staff: cancel a class and its bookings (an AI's call waits for one). */
     useCancelClass() {

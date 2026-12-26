@@ -10,6 +10,8 @@
     "x.bookings.book",
     "x.bookings.cancel",
     "x.bookings.leaveWaitlist",
+    "x.bookings.answerPlace",
+    "x.bookings.tellMeIfPlaceOpens",
     "x.bookings.joinLink",
     "me.birthDate.set",
     "me.agreements.due",
@@ -19,6 +21,7 @@
     "me.agreements.askBusiness"
   ],
   "files": [
+    "answer-place.ts",
     "timetable-screen.tsx",
     "timetable-view.tsx",
     "filter-sheet.tsx",

@@ -133,7 +133,7 @@ GROUP BY month ORDER BY month`,
       type: "table",
       title: "Waiting lists",
       description:
-        "Bookings that joined a waiting list, and how many were moved in from it, per class type.",
+        "Bookings that joined a waitlist, and how many were moved in from it, per class type.",
       sql: `SELECT coalesce(t.name, 'No class type') AS type, count(*) AS joined,
   sum(CASE WHEN b.promoted_at IS NOT NULL THEN 1 ELSE 0 END) AS got_in
 ${BOOKINGS.replace("WHERE", "LEFT JOIN rec_x_bookings_classtype t ON t.id = c.class_type WHERE")} AND ${WAITED}

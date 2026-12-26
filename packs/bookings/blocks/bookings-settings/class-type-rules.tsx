@@ -7,6 +7,7 @@ import {
   CLASS_TYPE_RULES,
   type ClassTypeRule,
   numberOf,
+  wayOf,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { PlusIcon } from "lucide-react";
@@ -22,15 +23,18 @@ import {
 import { FieldError } from "../ui-field/field.tsx";
 import { SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
 import {
+  AnswerLine,
   BeforePick,
   beforeWord,
   CancelLine,
+  MostWaitingLine,
   type NumberRule,
   OpensAtPick,
   OpensPick,
   PriceLine,
   ReminderLine,
-  WaitlistLine,
+  StopsPick,
+  WayPick,
 } from "./rule-lines.tsx";
 
 type Hooks = Pick<BookingsHooks, "useClassType" | "useSaveRecord" | "useCurrency">;
@@ -40,7 +44,7 @@ function Rule({
   rule,
   currency,
 }: {
-  name: ClassTypeRule;
+  name: Exclude<ClassTypeRule, "waitlistWay">;
   rule: NumberRule;
   currency: string | null;
 }) {
@@ -75,8 +79,17 @@ function Rule({
       );
     case "lateMinutes":
       return <CancelLine rule={rule} />;
+    case "answerMinutes":
+      return <AnswerLine rule={rule} before={t("gym.classSettings.waitlist.answerAlone")} />;
     case "promotionMinutes":
-      return <WaitlistLine rule={rule} />;
+      return (
+        <SettingLine>
+          <span>{t("gym.classSettings.waitlist.runs")}</span>
+          <StopsPick rule={rule} />
+        </SettingLine>
+      );
+    case "waitlistMost":
+      return <MostWaitingLine rule={rule} />;
     case "reminderMinutes":
       return <ReminderLine rule={rule} />;
     default:
@@ -101,16 +114,16 @@ function Rules({ bookings, classTypeId }: { bookings: Hooks; classTypeId: string
   const save = bookings.useSaveRecord();
   const currency = bookings.useCurrency();
   const [added, setAdded] = useState<readonly ClassTypeRule[]>([]);
-  const [picked, setPicked] = useState<Record<string, number | null>>({});
+  const [picked, setPicked] = useState<Record<string, number | string | null>>({});
   const id = useId();
   if (type.isPending) return <p aria-busy="true">{t("gym.classSettings.loading")}</p>;
   if (!type.data) return <FieldError>{t("gym.classSettings.notRead")}</FieldError>;
   const values: Record<string, unknown> = { ...type.data.values, ...picked };
   const shown = CLASS_TYPE_RULES.filter(
-    (name) => numberOf(values[name]) !== null || added.includes(name),
+    (name) => (values[name] ?? "") !== "" || added.includes(name),
   );
   const left = CLASS_TYPE_RULES.filter((name) => !shown.includes(name));
-  const pick = async (name: ClassTypeRule, value: number | null) => {
+  const pick = async (name: ClassTypeRule, value: number | string | null) => {
     try {
       await save.mutateAsync({
         object: "bookings.classtype",
@@ -131,18 +144,26 @@ function Rules({ bookings, classTypeId }: { bookings: Hooks; classTypeId: string
       {shown.length === 0 && (
         <p className="py-1.5 text-sm text-muted-foreground">{t("gym.classType.usual")}</p>
       )}
-      {shown.map((name) => (
-        <Rule
-          key={name}
-          name={name}
-          currency={currency.data?.baseCurrency ?? null}
-          rule={{
-            value: numberOf(values[name]),
-            none: t("gym.classSettings.asUsual"),
-            onPick: (value) => void pick(name, value),
-          }}
-        />
-      ))}
+      {shown.map((name) => {
+        const none = t("gym.classSettings.asUsual");
+        const onPick = (value: number | string | null) => void pick(name, value);
+        if (name === "waitlistWay") {
+          return (
+            <SettingLine key={name}>
+              <span>{t("gym.classSettings.waitlist.place")}</span>
+              <WayPick rule={{ value: wayOf(values[name]), none, onPick }} />
+            </SettingLine>
+          );
+        }
+        return (
+          <Rule
+            key={name}
+            name={name}
+            currency={currency.data?.baseCurrency ?? null}
+            rule={{ value: numberOf(values[name]), none, onPick }}
+          />
+        );
+      })}
       {save.error ? <FieldError>{t("gym.classSettings.notSaved")}</FieldError> : null}
       {left.length > 0 && (
         <DropdownMenu>

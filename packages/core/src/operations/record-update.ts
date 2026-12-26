@@ -2,7 +2,7 @@ import { CompiledQuery } from "kysely";
 import { sortedJson } from "../ai/sorted-json.ts";
 import { followSpenders, holderWrite, spenderWrite } from "../allowance/records.ts";
 import { counterWrite } from "../capacity/records.ts";
-import { WAITLIST_FOR } from "../capacity/waitlist.ts";
+import { takenPlaceValues, WAITLIST_FOR } from "../capacity/waitlist.ts";
 import { checklistRecordWritten } from "../checklists/writes.ts";
 import { foldCodeWords } from "../discounts/words.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
@@ -247,7 +247,15 @@ export async function updateRecord(
       movedInto: options.movedInto,
     },
   );
-  prepared = withHostValues(prepared, withValues(outcome, spent.values), object);
+  // A waiter who takes a free place themselves, close to the start (ADR 2253).
+  const taken = await takenPlaceValues(
+    ctx,
+    object,
+    before.values,
+    { ...before.values, ...valuesOf(prepared) },
+    by,
+  );
+  prepared = withHostValues(prepared, withValues(outcome, { ...spent.values, ...taken }), object);
   // A record a series made, changed by anyone but the host: the fields changed are its own, or
   // the whole record when its time or state changed (ADRs 0500 and 0620).
   const edited = await generatedRecordEdited(

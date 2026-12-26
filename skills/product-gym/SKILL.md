@@ -104,7 +104,12 @@ the sidebar with its settings link, then the places across the business. The own
   them. Booking opens a number of days before, at the class's time or a time of day; a plan, a pass
   type or people paying per class may have their own days; limits (at once, in a day, at the same
   time, in a row) are off until set. A new gym starts with two classes at the same time not allowed
-  (`products/gym/setup.ts`); one running before stage 153 keeps them allowed. A class type's page
+  (`products/gym/setup.ts`); one running before stage 153 keeps them allowed. **Waitlist** (stage 165,
+  ADRs 2250 to 2253): a free place goes to the next person (the start), is offered to the next person,
+  or goes to the first to say yes; time to say yes (1 hour), quiet hours (9 pm to 7 am), when it stops
+  (2 hours before), the most waiting (a new gym: 10) and extra time to cancel a late place for free (a new
+  gym: 30 minutes). Staff offer a place or move someone to the front from a class's list. Say "2nd in
+  line", "a place came free", "went to someone else"; a bell is "Tell me if a place opens". A class type's page
   shows only the rules that differ. Staff are told what a booking passes and may book anyway.
   **One to ones** (`bookings/oneToOneSetup`, stage 152) is a page of the same settings and sets each one up beside a
   member's phone: lengths and prices, who gives it, cancelling, what pays. A service is no longer a

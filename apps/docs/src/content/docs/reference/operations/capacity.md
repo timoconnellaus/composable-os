@@ -121,5 +121,9 @@ How many places a record of an object with a capacity has left (a ticket type, a
 | `waitlist` | object |   |   | Only on a record something can wait for (a class whose bookings have a waitlist) |
 | `waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
 | `waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when it cannot be worked out |
+| `waitlist.way` | `"next"`, `"ask"`, `"all"` |   |   | What happens to a place that comes free before then: next (the next person is moved in), ask (they are asked, and it is kept while they decide), all (everyone waiting is told, and the first to take it has it) |
+| `waitlist.answerMinutes` | number or null |   |   | With ask: how long somebody has to say yes, in minutes |
+| `waitlist.most` | number or null |   |   | The most who may wait; null for no limit |
+| `waitlist.freeMinutes` | number or null |   |   | How long somebody moved in close to the start may still cancel for free, in minutes; null when no longer than anyone |
 | `requests` | map of string or null |   |   | Only when what takes the places declares requests (a booking's cancel): until when each, made by one holding a place, enters its first state (cancelled in time), ISO 8601; null when that has no end or cannot be worked out |
 | `gives` | map of object |   |   | Only when one holding a place is given something on the day (a class's online link): when it opens and closes (ISO 8601), never what it is (my.given answers whom it is for) |

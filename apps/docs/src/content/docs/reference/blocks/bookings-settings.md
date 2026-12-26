@@ -6,7 +6,7 @@ editUrl: false
 
 Class settings (stage 153, ADR 2132; the mock-up .kim/mockups/gym/classes, `set`): how classes are booked, as sentences in the order they happen: Booking, Cancelling, Waitlist, On the day. A choice is saved as it is picked, and the panel beside them shows what a member sees with the rules as they are. What few businesses use is behind a "+". The host checks every value and works out every window and limit; nothing here decides either. A section is one entry of SECTIONS: another part of Bookings adds its own there.
 
-<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="1761" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="1801" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 

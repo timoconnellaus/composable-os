@@ -16,6 +16,7 @@
 //
 // Promotion itself is a host step from a current read (ADR 0437): operations/waitlist.ts and the
 // minute cron. A hold nobody can take, and every hold from the cut-off on, is given back there.
+// A business may have its places offered instead of given (stage 165): waitlist-offers.ts.
 import { CompiledQuery, type Kysely } from "kysely";
 import { ConflictError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -23,8 +24,9 @@ import type { ClaimsDefinition, ObjectDefinition, WaitlistDefinition } from "../
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
 import { unmovedGuards } from "../records/states.ts";
-import { boundMoment, pathReader, staffOnlySet } from "../records/windows.ts";
+import { boundMoment, pathReader, staffOnlySet, windowNumber } from "../records/windows.ts";
 import { guardStatement } from "../recurring/bookkeeping.ts";
+import { orgReader } from "../visibility/index.ts";
 import { creditSimulatedClaim, readCounter } from "./records.ts";
 
 /** The ids of a claimant record's live (held or confirmed) claims now. */
@@ -75,6 +77,10 @@ export interface WaitlistTarget {
   stateColumn: string;
   /** The column of `passedOverAt`, when declared: which waiters a hold has already tried. */
   passedOverColumn?: string | undefined;
+  /** The column of `order`, when declared: who is next where it is set (ADR 2252). */
+  orderColumn?: string | undefined;
+  /** The columns of an ask, when places may be offered (ADR 2250). */
+  offers?: { answerBy: string; answer: string; toldAt: string } | undefined;
 }
 
 /** The waitlist of a claimant object, or null when it declares none. */
@@ -86,9 +92,13 @@ export function waitlistOf(object: ObjectDefinition): WaitlistTarget | null {
   const onColumn = object.fields.find((f) => f.name === claims.on)?.column;
   const stateColumn = object.fields.find((f) => f.name === stateField)?.column;
   if (!onColumn || !stateColumn) return null;
-  const passedOverColumn = waitlist.passedOverAt
-    ? object.fields.find((f) => f.name === waitlist.passedOverAt)?.column
-    : undefined;
+  const columnOf = (name: string | undefined) =>
+    name === undefined ? undefined : object.fields.find((f) => f.name === name)?.column;
+  const passedOverColumn = columnOf(waitlist.passedOverAt);
+  const orderColumn = columnOf(waitlist.order);
+  const answerBy = columnOf(waitlist.offers?.answerBy);
+  const answer = columnOf(waitlist.offers?.answer);
+  const toldAt = columnOf(waitlist.offers?.toldAt);
   return {
     object,
     claims,
@@ -97,6 +107,8 @@ export function waitlistOf(object: ObjectDefinition): WaitlistTarget | null {
     onColumn,
     stateColumn,
     ...(passedOverColumn ? { passedOverColumn } : {}),
+    ...(orderColumn ? { orderColumn } : {}),
+    ...(answerBy && answer && toldAt ? { offers: { answerBy, answer, toldAt } } : {}),
   };
 }
 
@@ -110,7 +122,23 @@ export function requireWaitlist(objectName: string): WaitlistTarget {
   return target;
 }
 
-const ident = (name: string) => `"${name.replaceAll('"', '""')}"`;
+export const ident = (name: string) => `"${name.replaceAll('"', '""')}"`;
+
+/** SQL: a waiter's place in the queue as a moment, on the table alias `w`; the id breaks a tie. */
+export function orderSql(t: WaitlistTarget): string {
+  return t.orderColumn ? `coalesce(w.${ident(t.orderColumn)}, w.created_at)` : "w.created_at";
+}
+
+/** SQL: `w` has been asked about a place, may still say yes and has not answered (bound: now). */
+export function askedSql(t: WaitlistTarget): string {
+  if (!t.offers) return "(false AND CAST(? AS timestamptz) IS NULL)";
+  return `(w.${ident(t.offers.answer)} IS NULL AND w.${ident(t.offers.answerBy)} > CAST(? AS timestamptz))`;
+}
+
+/** SQL: how many waiters on `on` are being asked (bound: on, waiting state, now). */
+function askedCountSql(t: WaitlistTarget): string {
+  return `(SELECT count(*) FROM ${ident(t.source)} w WHERE w.${ident(t.onColumn)} = ? AND w.${ident(t.stateColumn)} = ? AND ${askedSql(t)})`;
+}
 
 /** SQL: someone other than `except` waits on `on` (bound: on, waiting state, except). */
 function waitersSql(t: WaitlistTarget): string {
@@ -122,11 +150,12 @@ function waitersSql(t: WaitlistTarget): string {
  * when it cannot be worked out (then nobody is promoted and nothing is handed on).
  */
 export async function cutoffOf(
-  ctx: HandlerContext,
+  ctx: Pick<HandlerContext, "db">,
   t: WaitlistTarget,
   values: Record<string, unknown>,
 ): Promise<number | null> {
-  return boundMoment(ctx, pathReader(ctx, t.object, values), t.waitlist.until);
+  const org = orgReader(ctx.db);
+  return boundMoment(org, pathReader(org, t.object, values), t.waitlist.until);
 }
 
 /** Whether `now` is before the cut-off for a claimant record as `values` leave it. */
@@ -249,14 +278,15 @@ export function takeHoldStatements(t: WaitlistTarget, on: string, now: string): 
 /**
  * The statements that give back the waitlist's holds on `on`: those made at or before `before`
  * (the sweep's read), or all of them; only while nobody other than `except` waits, when given.
+ * With `keepAsked`, one is kept for each waiter being asked about a place as the batch commits.
  */
 export function releaseHoldsStatements(
   t: WaitlistTarget,
   on: string,
   now: string,
-  options: { before?: string; unlessWaiting?: { except: string } } = {},
+  options: { before?: string; unlessWaiting?: { except: string }; keepAsked?: boolean } = {},
 ): CompiledQuery[] {
-  const where = [
+  const held = [
     "c.object_type = ?",
     "c.record_id = ?",
     "c.for_type = ?",
@@ -264,13 +294,18 @@ export function releaseHoldsStatements(
     "c.state = 'held'",
     ...(options.before !== undefined ? ["c.created_at <= ?"] : []),
   ].join(" AND ");
-  const params = [
+  const heldParams = [
     t.claims.object,
     on,
     WAITLIST_FOR,
     t.object.name,
     ...(options.before !== undefined ? [options.before] : []),
   ];
+  const keep = options.keepAsked === true && t.offers !== undefined;
+  const where = keep
+    ? `c.id IN (SELECT c.id FROM core_capacity_claim c WHERE ${held} ORDER BY c.created_at, c.id LIMIT greatest(0, (SELECT count(*) FROM core_capacity_claim c WHERE ${held}) - ${askedCountSql(t)}))`
+    : held;
+  const params = keep ? [...heldParams, ...heldParams, on, t.waitlist.state, now] : heldParams;
   const unless = options.unlessWaiting
     ? {
         sql: ` AND NOT ${waitersSql(t)}`,
@@ -329,6 +364,132 @@ export function releaseAllWaitlistHoldsStatements(object: string, now: string): 
 }
 
 /**
+ * The statements that take a free place on `on` into the waitlist's hands (staff offer it by hand,
+ * ADR 2251). The counter refuses it when every place is taken or held.
+ */
+export function makeHoldStatements(
+  t: WaitlistTarget,
+  on: string,
+  id: string,
+  now: string,
+): CompiledQuery[] {
+  return [
+    CompiledQuery.raw(
+      "UPDATE core_capacity SET held = held + 1, updated_at = ? WHERE object_type = ? AND record_id = ?",
+      [now, t.claims.object, on],
+    ),
+    CompiledQuery.raw(
+      "INSERT INTO core_capacity_claim (id, object_type, record_id, pool_object_type, pool_record_id, quantity, state, for_type, for_id, created_at, updated_at) VALUES (?, ?, ?, NULL, NULL, 1, 'held', ?, ?, ?, ?)",
+      [id, t.claims.object, on, WAITLIST_FOR, t.object.name, now, now],
+    ),
+  ];
+}
+
+/** How many wait on `on` now, not counting `except`. */
+async function waitingOn(
+  db: HandlerContext["db"],
+  t: WaitlistTarget,
+  on: string,
+  except: string,
+): Promise<number> {
+  const { rows } = await db.executeQuery<{ n: number | string }>(
+    CompiledQuery.raw(
+      `SELECT count(*) AS n FROM ${ident(t.source)} w WHERE w.${ident(t.onColumn)} = ? AND w.${ident(t.stateColumn)} = ? AND w.id != ?`,
+      [on, t.waitlist.state, except],
+    ),
+  );
+  return Number(rows[0]?.n ?? 0);
+}
+
+/**
+ * The most who may wait (ADR 2252), for a customer's own join: refused with the number from a
+ * read, and counted again as the batch commits, so two joining at once never go past it.
+ */
+async function assertListRoom(
+  ctx: HandlerContext,
+  t: WaitlistTarget,
+  id: string,
+  on: string,
+  after: Record<string, unknown>,
+): Promise<void> {
+  if (t.waitlist.most === undefined) return;
+  const most = await windowNumber(pathReader(ctx, t.object, after), t.waitlist.most, Math.min);
+  if (most === null || most < 1) return;
+  const others = await waitingOn(ctx.db, t, on, id);
+  if (others >= most) {
+    throw new ConflictError(`The waitlist is full: ${most} already wait`, {
+      rule: "waitlist",
+      reason: "list_full",
+      most,
+    });
+  }
+  if (ctx.simulation) return;
+  ctx.write(
+    CompiledQuery.raw(
+      `INSERT INTO core_limit_guard (object_type, record_id, rule, most, others) SELECT ?, ?, 'at_once', CAST(? AS bigint), count(*) FROM ${ident(t.source)} w WHERE w.${ident(t.onColumn)} = ? AND w.${ident(t.stateColumn)} = ? AND w.id != ?`,
+      [t.object.name, id, Math.trunc(most), on, t.waitlist.state, id],
+    ),
+  );
+}
+
+/**
+ * What the host sets on a waiter it moves in at `ctx.now`: when, and, where a late cancel is near
+ * or has begun, until when they may still cancel for free (ADR 2253), never past the start.
+ */
+export async function movedInValues(
+  ctx: HandlerContext,
+  t: WaitlistTarget,
+  values: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const set: Record<string, unknown> = {};
+  if (t.waitlist.promotedAt) set[t.waitlist.promotedAt] = ctx.now;
+  return { ...set, ...(await freeDropValues(ctx, t, values)) };
+}
+
+/**
+ * Until when somebody who gets in from the waitlist at `ctx.now` may still cancel for free, where
+ * that is longer than it is for everyone (ADR 2253); nothing otherwise.
+ */
+async function freeDropValues(
+  ctx: HandlerContext,
+  t: WaitlistTarget,
+  values: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const drop = t.waitlist.drop;
+  if (!drop) return {};
+  // As the host: the choices may be on a record the caller cannot read (a class type).
+  const org = orgReader(ctx.db);
+  const reader = pathReader(org, t.object, values);
+  const minutes = await windowNumber(reader, drop.minutes, Math.max);
+  const late = await boundMoment(org, reader, drop.late);
+  if (minutes === null || minutes <= 0 || late === null) return {};
+  const { until } = t.waitlist;
+  const starts = await reader.read(typeof until === "string" ? until : until.at);
+  const start = typeof starts === "string" ? Date.parse(starts) : Number.NaN;
+  const free = Date.parse(ctx.now) + minutes * 60_000;
+  const capped = Number.isNaN(start) ? free : Math.min(free, start);
+  return capped > late ? { [drop.until]: new Date(capped).toISOString() } : {};
+}
+
+/**
+ * What the host adds to a waiter's own move into a free place: the same time to cancel for free
+ * as one it moves in itself.
+ */
+export async function takenPlaceValues(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+  by: string,
+): Promise<Record<string, unknown>> {
+  const t = by === "customer" ? waitlistOf(object) : undefined;
+  const field = object.states?.field;
+  if (!t || !field) return {};
+  const taken = before[field] === t.waitlist.state && after[field] === t.waitlist.promote;
+  return taken ? freeDropValues(ctx, t, after) : {};
+}
+
+/**
  * A join (a record made, or moved, into the waiting state, or a waiter pointed at another
  * record): refused before the cut-off has passed, and unless every place is held or taken. The
  * guard queued here fails the batch if a place came free before it commits (migration 0610).
@@ -336,8 +497,10 @@ export function releaseAllWaitlistHoldsStatements(object: string, now: string): 
 async function assertJoin(
   ctx: HandlerContext,
   t: WaitlistTarget,
+  id: string,
   on: string,
   after: Record<string, unknown>,
+  by: string,
 ): Promise<void> {
   if (!(await beforeCutoff(ctx, t, after))) {
     throw new ValidationError(
@@ -354,6 +517,7 @@ async function assertJoin(
     });
   }
   if (!ctx.simulation) ctx.write(guardStatement("full", t.claims.object, on, 0));
+  if (by === "customer") await assertListRoom(ctx, t, id, on, after);
 }
 
 /** The kind of place a state holds: held, confirmed, or none (never one that holds no place). */
@@ -434,7 +598,7 @@ export async function waitlistMove(
         rule: "waitlist",
       });
     }
-    await assertJoin(ctx, t, onAfter, after);
+    await assertJoin(ctx, t, id, onAfter, after, by);
   }
   // A waiter leaving (anything but promotion): with nobody else waiting, the holds go back.
   if (was === waiting && is !== waiting && is !== t.waitlist.promote) {
@@ -461,35 +625,24 @@ export async function waitlistPosition(
   t: WaitlistTarget,
   id: string,
 ): Promise<{ position: number; waiting: number } | null> {
-  // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
-  const k = db as Kysely<any>;
-  const mine = (await k
-    .selectFrom(t.source)
-    .select(["id", "created_at", t.onColumn, t.stateColumn])
-    .where("id", "=", id)
-    .executeTakeFirst()) as Record<string, unknown> | undefined;
-  if (!mine || mine[t.stateColumn] !== t.waitlist.state) return null;
-  const on = mine[t.onColumn];
-  const rows = (await k
-    .selectFrom(t.source)
-    .select(["id", "created_at"])
-    .where(t.onColumn, "=", on)
-    .where(t.stateColumn, "=", t.waitlist.state)
-    .execute()) as { id: string; created_at: string }[];
-  const key = (r: { id: string; created_at: string }) => `${r.created_at}|${r.id}`;
-  const own = key({ id, created_at: String(mine.created_at) });
-  return {
-    position: rows.filter((r) => key(r) < own).length + 1,
-    waiting: rows.length,
-  };
+  const [on, state, order] = [ident(t.onColumn), ident(t.stateColumn), orderSql(t)];
+  const { rows } = await db.executeQuery<{ position: number | string; waiting: number | string }>(
+    CompiledQuery.raw(
+      `SELECT position, waiting FROM (SELECT w.id, row_number() OVER (ORDER BY ${order}, w.id) AS position, count(*) OVER () AS waiting FROM ${ident(t.source)} w WHERE w.${state} = ? AND w.${on} = (SELECT m.${on} FROM ${ident(t.source)} m WHERE m.id = ? AND m.${state} = ?)) q WHERE q.id = ?`,
+      [t.waitlist.state, id, t.waitlist.state, id],
+    ),
+  );
+  const row = rows[0];
+  return row ? { position: Number(row.position), waiting: Number(row.waiting) } : null;
 }
 
 /**
- * The waiters on `on`, first first (by when each was made). With `untriedSince` (the newest
- * hold's time) and a declared `passedOverAt`, only those not passed over since then: a waiter
- * passed over since the latest place was handed on is not tried again this round, so the sweep
- * moves down a long queue across ticks instead of giving the place away after the first page;
- * a waiter passed over before it is tried again for it (ADR 0520).
+ * The waiters on `on`, first first (by the order kept, else when each was made), leaving out those
+ * asked about a place who have not answered. With `untriedSince` (the newest hold's time) and a declared
+ * `passedOverAt`, only those not passed over since then: a waiter passed over since the latest
+ * place was handed on is not tried again this round, so the sweep moves down a long queue across
+ * ticks instead of giving the place away after the first page; a waiter passed over before it is
+ * tried again for it (ADR 0520).
  */
 export async function waitersOn(
   db: HandlerContext["db"],
@@ -498,21 +651,31 @@ export async function waitersOn(
   limit: number,
   untriedSince?: string,
 ): Promise<string[]> {
-  // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
-  let query = (db as Kysely<any>)
-    .selectFrom(t.source)
-    .select("id")
-    .where(t.onColumn, "=", on)
-    .where(t.stateColumn, "=", t.waitlist.state);
   const column = t.passedOverColumn;
-  if (untriedSince !== undefined && column) {
-    // biome-ignore lint/suspicious/noExplicitAny: the column is the registry's, typed loosely.
-    query = query.where((eb: any) =>
-      eb.or([eb(column, "is", null), eb(column, "<", untriedSince)]),
-    );
-  }
-  const rows = (await query.orderBy("created_at").orderBy("id").limit(limit).execute()) as {
-    id: string;
-  }[];
+  const untried = untriedSince !== undefined && column !== undefined;
+  // Asked and not answered: theirs to answer, or for the sweep to note as run out, first.
+  const open = t.offers
+    ? ` AND (w.${ident(t.offers.answerBy)} IS NULL OR w.${ident(t.offers.answer)} IS NOT NULL)`
+    : "";
+  const { rows } = await db.executeQuery<{ id: string }>(
+    CompiledQuery.raw(
+      `SELECT w.id FROM ${ident(t.source)} w WHERE w.${ident(t.onColumn)} = ? AND w.${ident(t.stateColumn)} = ?${open}${untried ? ` AND (w.${ident(column)} IS NULL OR w.${ident(column)} < ?)` : ""} ORDER BY ${orderSql(t)}, w.id LIMIT ?`,
+      [on, t.waitlist.state, ...(untried ? [untriedSince] : []), limit],
+    ),
+  );
   return rows.map((r) => String(r.id));
+}
+
+/** How many waiters on `on` are being asked about a place now. */
+export async function askedOn(
+  db: HandlerContext["db"],
+  t: WaitlistTarget,
+  on: string,
+  now: string,
+): Promise<number> {
+  if (!t.offers) return 0;
+  const { rows } = await db.executeQuery<{ n: number | string }>(
+    CompiledQuery.raw(`SELECT ${askedCountSql(t)} AS n`, [on, t.waitlist.state, now]),
+  );
+  return Number(rows[0]?.n ?? 0);
 }

@@ -3,9 +3,12 @@
 // foot. Written by hand from the shared phone parts, to match the drawing the owner agreed
 // (.kim/mockups/gym/one-calendar/). Whether a cancel is in time, and whether a cancelled place can
 // be had back, is the host's answer. A class joined online has its link here once it is open, and
-// one the business cancelled what it wrote for its members (stage 154).
+// one the business cancelled what it wrote for its members (stage 154). While they wait, it says
+// where they are in line, and asks about a place that came free (stage 165,
+// .kim/mockups/gym/classes, "ask").
 import { CALENDAR_SAYS, type CalendarEntry, entryState, entryWhen } from "@composable-os/client";
 import {
+  askFacts,
   type BookingsHooks,
   cancelledWords,
   classTime,
@@ -16,10 +19,11 @@ import {
   type MyBooking,
   refusalMessage,
   startsLabel,
-  waitlistPlace,
+  waitingNotice,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect } from "react";
+import { useAnswerPlace } from "../bookings-native-timetable/answer-place.ts";
 import { useBookingCancel } from "../bookings-native-timetable/cancel-booking.ts";
 import { useClassLink, useClock, withLink } from "../bookings-native-timetable/class-link.tsx";
 import { type OpenedEntry, useAddToPhone } from "../native-calendar/calendar-screen.tsx";
@@ -27,7 +31,7 @@ import { type EntryFact, EntryPage } from "../native-calendar/entry-page.tsx";
 
 export type BookingPageHooks = Pick<
   BookingsHooks,
-  "useMyBookings" | "useBook" | "useCancel" | "useLeaveWaitlist" | "useJoinLink"
+  "useMyBookings" | "useBook" | "useCancel" | "useLeaveWaitlist" | "useAnswerPlace" | "useJoinLink"
 >;
 
 /** What the page says of a booking: whose it is, who coaches it and where, and what is left to do. */
@@ -44,18 +48,15 @@ function factsOf(
     { label: t("gym.bookings.where"), value: joining ? null : (booking?.room ?? entry?.place) },
     {
       label: t("gym.bookings.yourPlace"),
-      value: waiting
-        ? waitlistPlace(booking.position)
-        : joining
-          ? t("gym.classes.joiningOnline")
-          : null,
+      value: joining ? t("gym.classes.joiningOnline") : null,
     },
     {
       label: t("gym.classes.online"),
       value: booking?.online && linkLine(booking.online, booking.timeZone, now),
     },
+    ...(booking ? askFacts(booking) : []),
     { label: t("gym.app.booking.freeToChange"), value: booking && freeToChangeLabel(booking) },
-    // "Came", "Missed", "Cancelled": what the waitlist's place has not said already.
+    // "Came", "Missed", "Cancelled": what being in line has not said already.
     { label: entry?.label ?? "", value: entry && !waiting ? entryState(entry) : null },
   ];
   return facts.filter((fact): fact is EntryFact => Boolean(fact.value));
@@ -100,6 +101,15 @@ export function BookingPage({
     },
   });
 
+  const answering = useAnswerPlace({
+    bookings,
+    onRefused: () => {
+      void mine.refetch?.();
+      refresh();
+    },
+    onDone: (_was, { said }) => done({ message: said }),
+  });
+
   /** Undo: the same class for the same person, from what it was booked with, if it can be had. */
   async function bookBack(was: MyBooking, classId: string) {
     try {
@@ -141,10 +151,17 @@ export function BookingPage({
       facts={factsOf(entry, booking, now)}
       rows={phone.rows}
       toast={phone.said}
+      notice={booking?.state === "waiting" && !cancelledClass ? waitingNotice(booking) : null}
       problem={
-        booking ? (cancelledClass ? cancelledWords(booking) : cancelling.problemOf(booking)) : null
+        booking
+          ? cancelledClass
+            ? cancelledWords(booking)
+            : (answering.problemOf(booking) ?? cancelling.problemOf(booking))
+          : null
       }
-      {...(booking && !cancelledClass ? withLink(cancelling.footOf(booking), link) : {})}
+      {...(booking && !cancelledClass
+        ? withLink(answering.footOf(booking) ?? cancelling.footOf(booking), link)
+        : {})}
     />
   );
 }

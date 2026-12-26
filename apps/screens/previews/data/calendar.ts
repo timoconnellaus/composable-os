@@ -121,6 +121,10 @@ export const familyBookings = ({
       personId: e.person.id,
       state: e.state,
       position: e.state === "waiting" ? 2 : null,
+      place: null,
+      answerBy: null,
+      fromWaitlist: false,
+      freeMinutes: null,
       holderId: "mem_1",
       bookedAt: at("12:00", dayAfter(-3)),
       // Free to cancel until an hour before.
@@ -141,4 +145,5 @@ export const familyBookings = ({
       online: null,
     }),
   ),
+  placeAlerts: [],
 });

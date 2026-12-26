@@ -10,14 +10,18 @@ import {
   type BookingSettings,
   type BookingsHooks,
   choicesOf,
+  DROP_FREE_MINUTES,
   minutesWords,
+  minuteWords,
   numberOf,
+  OPENS_AT,
   type PlanWindow,
   planWindows,
   previewOf,
   type SettingChanges,
   todayIn,
   viewerTimeZone,
+  wayOf,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { PlusIcon } from "lucide-react";
@@ -32,18 +36,20 @@ import {
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { SelectItem } from "../ui-select/select.tsx";
-import { SettingChoice, SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
-import { RulePick } from "./rule-choice.tsx";
+import { SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
+import { RulePick, WordPick } from "./rule-choice.tsx";
 import {
+  AnswerLine,
   BeforePick,
   beforeWord,
   CancelLine,
+  MostWaitingLine,
   OpensAtPick,
   OpensPick,
   PriceLine,
   ReminderLine,
-  WaitlistLine,
+  StopsPick,
+  WayPick,
 } from "./rule-lines.tsx";
 
 type Hooks = Pick<
@@ -94,7 +100,7 @@ function AddRule({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="-ml-3 text-primary max-md:h-11">
+        <Button variant="ghost" className="-ml-3 self-start text-primary max-md:h-11">
           <PlusIcon />
           {label}
         </Button>
@@ -356,15 +362,119 @@ function Cancelling({ values, save }: SectionProps) {
   );
 }
 
+/** The waitlist's rules that few businesses use, each with what it starts at when it is added. */
+const WAITLIST_EXTRAS = [
+  { name: "waitlistMost", label: "gym.classSettings.waitlist.mostLabel", start: 10 },
+  { name: "dropFreeMinutes", label: "gym.classSettings.waitlist.dropLabel", start: 30 },
+] as const;
+
 function Waitlist({ values, save }: SectionProps) {
+  const way = wayOf(values.waitlistWay) ?? "next";
+  const quiet = {
+    from: numberOf(values.askQuietFrom) ?? 0,
+    until: numberOf(values.askQuietUntil) ?? 0,
+  };
+  const hasQuiet = quiet.from !== quiet.until;
+  const dropFree = numberOf(values.dropFreeMinutes);
+  const most = numberOf(values.waitlistMost);
   return (
     <Section label={t("gym.classSettings.section.waitlist")}>
-      <WaitlistLine
-        says={t("gym.classSettings.waitlist.after")}
-        rule={{
-          value: numberOf(values.promotionMinutes) ?? 0,
-          onPick: (value) => save({ promotionMinutes: value }),
-        }}
+      <SettingLine says={t("gym.classSettings.waitlist.after")}>
+        <span>{t("gym.classSettings.waitlist.place")}</span>
+        <WayPick rule={{ value: way, onPick: (value) => save({ waitlistWay: value }) }} />
+        <span>{t("gym.classSettings.waitlist.until")}</span>
+        <StopsPick
+          rule={{
+            value: numberOf(values.promotionMinutes) ?? 0,
+            onPick: (value) => save({ promotionMinutes: value }),
+          }}
+        />
+      </SettingLine>
+      {way === "ask" && (
+        <AnswerLine
+          before={t("gym.classSettings.waitlist.answer")}
+          rule={{
+            value: numberOf(values.answerMinutes) ?? 60,
+            onPick: (value) => save({ answerMinutes: value }),
+          }}
+        />
+      )}
+      {way !== "next" && hasQuiet && (
+        <SettingLine says={t("gym.classSettings.waitlist.quietSays")}>
+          <span>
+            {t(
+              way === "ask"
+                ? "gym.classSettings.waitlist.quietAsk"
+                : "gym.classSettings.waitlist.quietTell",
+            )}
+          </span>
+          <RulePick
+            label={t("gym.classSettings.waitlist.quietFrom")}
+            value={quiet.from}
+            choices={choicesOf(OPENS_AT, quiet.from, minuteWords)}
+            none={t("gym.classSettings.waitlist.quietNone")}
+            noneLast
+            onPick={(value) =>
+              save(value === null ? { askQuietFrom: 0, askQuietUntil: 0 } : { askQuietFrom: value })
+            }
+          />
+          <span>{t("gym.classSettings.waitlist.quietAnd")}</span>
+          <RulePick
+            label={t("gym.classSettings.waitlist.quietUntil")}
+            value={quiet.until}
+            choices={choicesOf(OPENS_AT, quiet.until, minuteWords)}
+            onPick={(value) => save({ askQuietUntil: value })}
+          />
+        </SettingLine>
+      )}
+      {most !== null && (
+        <MostWaitingLine
+          rule={{
+            value: most,
+            none: t("gym.classSettings.waitlist.mostNone"),
+            onPick: (value) => save({ waitlistMost: value }),
+          }}
+        />
+      )}
+      {dropFree !== null && (
+        <SettingLine>
+          <span>{t("gym.classSettings.waitlist.drop")}</span>
+          <RulePick
+            label={t("gym.classSettings.waitlist.dropLabel")}
+            value={dropFree}
+            choices={choicesOf(DROP_FREE_MINUTES, dropFree, minutesWords)}
+            none={t("gym.classSettings.waitlist.dropNone")}
+            noneLast
+            other={{
+              title: t("gym.classSettings.waitlist.dropLabel"),
+              unit: "minutes",
+              min: 1,
+              max: 1440,
+            }}
+            onPick={(value) => save({ dropFreeMinutes: value })}
+          />
+        </SettingLine>
+      )}
+      <AddRule
+        label={t("gym.classSettings.waitlist.add")}
+        rules={[
+          ...WAITLIST_EXTRAS.filter(({ name }) => numberOf(values[name]) === null).map(
+            ({ name, label, start }) => ({
+              key: name,
+              label: t(label),
+              onAdd: () => save({ [name]: start }),
+            }),
+          ),
+          ...(way !== "next" && !hasQuiet
+            ? [
+                {
+                  key: "quiet",
+                  label: t("gym.classSettings.waitlist.quietAdd"),
+                  onAdd: () => save({ askQuietFrom: 21 * 60, askQuietUntil: 7 * 60 }),
+                },
+              ]
+            : []),
+        ]}
       />
     </Section>
   );
@@ -380,29 +490,6 @@ function OnTheDay({ values, save }: SectionProps) {
         }}
       />
     </Section>
-  );
-}
-
-/** A choice of words inside a sentence, for a setting that holds one of a few. */
-function WordPick({
-  label,
-  value,
-  choices,
-  onPick,
-}: {
-  label: string;
-  value: string;
-  choices: readonly { value: string; label: string }[];
-  onPick: (value: string) => void;
-}) {
-  return (
-    <SettingChoice aria-label={label} value={value} onValueChange={onPick}>
-      {choices.map((choice) => (
-        <SelectItem key={choice.value} value={choice.value}>
-          {choice.label}
-        </SelectItem>
-      ))}
-    </SettingChoice>
   );
 }
 
@@ -672,6 +759,10 @@ function Preview({ values, title }: { values: BookingSettings; title: string }) 
           value={seen.closes ?? t("gym.classSettings.preview.whenStarts")}
         />
         <PreviewLine label={t("gym.classSettings.preview.cancel")} value={seen.cancel} />
+        <PreviewLine
+          label={t("gym.classSettings.preview.full")}
+          value={t(`gym.classSettings.preview.full.${wayOf(values.waitlistWay) ?? "next"}`)}
+        />
         {atOnce !== null && (
           <PreviewLine label={t("gym.classSettings.preview.atOnce")} value={classes(atOnce)} />
         )}

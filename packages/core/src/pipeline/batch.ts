@@ -32,6 +32,8 @@ export function operationObject(op: AnyOperation, input: unknown): string | null
     op.name.startsWith("party.") ||
     // recurring.* changes the series, closure or record it names: granted by its object too.
     op.name.startsWith("recurring.") ||
+    // waitlist.* moves, asks and answers for the waiting record it names (ADR 0520).
+    op.name.startsWith("waitlist.") ||
     op.name === "state.resolve"
   ) {
     const object = (input as { object?: unknown } | null)?.object;

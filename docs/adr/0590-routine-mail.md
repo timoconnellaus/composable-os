@@ -479,3 +479,10 @@ not that length is whoever wrote it's, and an AI's stays an AI's.
 
 A pack may declare up to 20 kinds of routine mail, up from 12. Bookings adds two: a room booked or
 moved, and one cancelled by the business. The minutes kept free after a booking are never in the email.
+
+## Amended 2026-12-26: the two times of a waitlist (stage 165, [ADR 2250](2250-a-free-place-is-given-asked-about-or-anyones.md))
+
+Until when a place is kept for somebody asked, and until when they may cancel for free, are worked
+out by the host from lengths of time only a person can set (the contract check refuses others). Read
+from the waiting record itself, they stand in routine mail. Any other value the host wrote is held
+as before.

@@ -22,8 +22,9 @@ import {
   placesOf,
   placesOfLabel,
   type TimetableClass,
-  waitlistPlace,
+  waitlistOpen,
 } from "./index.ts";
+import { askFacts, hasAsk, waitlistFact } from "./waitlist.ts";
 
 type Input = z.input<(typeof timetable)["input"]>;
 type Choices = z.output<(typeof timetable)["output"]>["choices"];
@@ -402,8 +403,8 @@ export interface ClassFact {
 }
 
 /**
- * A class's facts on its own page: who and where, then the member's place (booked, on the
- * waitlist) or the places left, and until when a cancel is free.
+ * A class's facts on its own page: who and where, then that they are booked or the places left,
+ * who waits and until when the waitlist runs, and until when a cancel is free.
  */
 export function classFacts(
   klass: TimetableClass,
@@ -450,13 +451,15 @@ export function classFacts(
   }
   link();
   about();
-  if (waiting) {
-    add(t("gym.bookings.yourPlace"), waitlistPlace(waiting.position));
+  if (waiting && hasAsk(waiting)) {
+    facts.push(...askFacts(waiting));
     return facts;
   }
-  if (klass.places.status === "sold_out") {
+  if (waiting || klass.places.status === "sold_out") {
     const count = klass.waitlist?.waiting ?? 0;
-    if (count > 0) add(t("gym.bookings.waitlist"), t("gym.bookings.waitlistWaiting", { count }));
+    if (count > 0) add(t("gym.waitlist.waiting"), t("gym.waitlist.people", { count }));
+    const does = waitlistFact(klass);
+    if (does && waitlistOpen(klass)) facts.push(does);
     return facts;
   }
   add(t("gym.bookings.cancelForFree"), cancelByOf(klass));

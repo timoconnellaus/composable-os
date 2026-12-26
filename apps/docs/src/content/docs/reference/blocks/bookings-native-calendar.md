@@ -28,6 +28,7 @@ Through its hooks; the host decides what each caller may do.
 - [`x.bookings.book`](/packs/bookings/tools/#book)
 - [`x.bookings.cancel`](/packs/bookings/tools/#cancel)
 - [`x.bookings.leaveWaitlist`](/packs/bookings/tools/#leavewaitlist)
+- [`x.bookings.answerPlace`](/packs/bookings/tools/#answerplace)
 - [`x.bookings.joinLink`](/packs/bookings/tools/#joinlink)
 
 Source: [packs/bookings/blocks/bookings-native-calendar](https://github.com/timoconnellaus/composable-os/tree/main/packs/bookings/blocks/bookings-native-calendar).

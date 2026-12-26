@@ -209,7 +209,7 @@ export async function boundMoment(
  * One of a bound's numbers, or null when it cannot be worked out. `longest` picks the one that gives
  * the longer window, of two (ADR 2130).
  */
-async function windowNumber(
+export async function windowNumber(
   reader: PathReader,
   value: WindowNumberDefinition | undefined,
   longest: (a: number, b: number) => number,
@@ -289,11 +289,16 @@ export async function boundFrom(
   if (days === null || minutes === null) return null;
   const minuteOfDay = b.atMinute === undefined ? null : await dayTime(reader, b.atMinute);
   if (minuteOfDay === UNREADABLE) return null;
+  const later = b.orLater === undefined ? null : await reader.read(b.orLater);
+  if (later === UNREADABLE) return null;
+  const laterMs = typeof later === "string" ? Date.parse(later) : Number.NaN;
+  // A later moment of the record's own stands instead of the one worked out (ADR 2253).
+  const orLater = (moment: number) => (laterMs > moment ? laterMs : moment);
   const whole = Math.trunc(days);
   // Half a day is twelve hours: with a clock time of its own, only the whole days count.
   const partOfDay = minuteOfDay === null ? (days - whole) * 1440 : 0;
   const less = Math.round((minutes + partOfDay) * 60_000);
-  if (whole === 0 && minuteOfDay === null) return (instant) => instant - less;
+  if (whole === 0 && minuteOfDay === null) return (instant) => orLater(instant - less);
   const zoneValue = b.zone ? await reader.read(b.zone) : null;
   // An empty zone is the organisation's (ADR 0507); an unreadable one is not known.
   if (zoneValue === UNREADABLE) return null;
@@ -305,9 +310,9 @@ export async function boundFrom(
     const at = localDaysBefore(instant, whole, zone, minuteOfDay);
     // On the day itself at a time that is after it: the day before, or it would never open.
     if (minuteOfDay !== null && whole >= 0 && at >= instant) {
-      return localDaysBefore(instant, whole + 1, zone, minuteOfDay) - less;
+      return orLater(localDaysBefore(instant, whole + 1, zone, minuteOfDay) - less);
     }
-    return at - less;
+    return orLater(at - less);
   };
 }
 

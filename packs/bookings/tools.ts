@@ -40,20 +40,21 @@ const STREAM = "bookings.stream";
 const SERIES = "bookings.series";
 const CLOSURE = "bookings.closure";
 const LABEL = "bookings.label";
+const PLACE_BELL = "bookings.placebell";
 
-interface RecordShape {
+export interface RecordShape {
   id: string;
   title?: string | null;
   values: Record<string, unknown>;
   createdAt?: string | null;
 }
 
-interface ListShape {
+export interface ListShape {
   items: RecordShape[];
   nextCursor?: string | null;
 }
 
-type Ctx = ExtensionContext;
+export type Ctx = ExtensionContext;
 
 export const text = (value: unknown): string | null =>
   value === null || value === undefined || value === "" ? null : String(value);
@@ -97,6 +98,25 @@ const waitlist = z
       .string()
       .nullable()
       .describe("When the waitlist stops moving people in (ISO 8601); null when not known"),
+    way: z
+      .enum(["next", "ask", "all"])
+      .optional()
+      .describe(
+        "What happens to a place that comes free before then. next: the next person is booked in. " +
+          "ask: they are asked, and it is kept while they decide. all: everyone waiting is told, " +
+          "and the first to say yes has it",
+      ),
+    answerMinutes: z
+      .number()
+      .nullable()
+      .optional()
+      .describe("With ask: how many minutes someone asked has to say yes"),
+    most: z.number().nullable().optional().describe("The most who may wait; null for no limit"),
+    freeMinutes: z
+      .number()
+      .nullable()
+      .optional()
+      .describe("Moved in late, for how many minutes they may still cancel for free, if set"),
   })
   .nullable()
   .describe("The class's waitlist, as the host tells anyone; null when the host gave none");
@@ -241,7 +261,7 @@ async function placesOf(
     status: "available" | "low" | "sold_out";
     available?: number | null;
     places?: number | null;
-    waitlist?: { waiting: number; closesAt: string | null };
+    waitlist?: NonNullable<ClassOut["waitlist"]>;
     requests?: Record<string, string | null>;
     gives?: { onlineLink?: LinkTimes };
   }>("capacity.get", { object: CLASS, id });
@@ -431,6 +451,9 @@ const refusalReason = z
     "person_exists",
     "possible_duplicates",
     "waitlist_closed",
+    "waitlist_full",
+    "gone",
+    "not_waiting",
     "no_drop_in",
     "ask_desk",
     "try_later",
@@ -457,7 +480,9 @@ const refusalReason = z
       "no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address " +
       "given cannot be used. try_later: too many places are held for payment just now. " +
       "waitlist_closed: the class is full and it is too close to the start to wait for a place " +
-      "(nobody is moved in from the waitlist then). " +
+      "(nobody is moved in from the waitlist then). waitlist_full: as many wait as may. gone: " +
+      "the place that came free went to someone else; they are still on the waitlist. " +
+      "not_waiting: they are not on its waitlist now. " +
       "not_open: booking has not opened yet (see opensAt). closed: booking has closed. " +
       "not_online: this class is not joined online. " +
       "not_running: the class was cancelled or is over. person_exists: someone on file has that " +
@@ -469,7 +494,7 @@ const refusalReason = z
       "not_found: no such class or booking of theirs. changed: it changed meanwhile; try again.",
   );
 
-const refused = z.object({
+export const refused = z.object({
   result: z.literal("refused"),
   reason: refusalReason,
   message: z.string(),
@@ -495,7 +520,7 @@ const refused = z.object({
   offer: planOffer.optional(),
   ages: agesRefusal.optional(),
 });
-type Refused = z.infer<typeof refused>;
+export type Refused = z.infer<typeof refused>;
 
 /** What a host refusal says of itself (its rule, reason…); nothing for any other error. */
 export function detailsOf(error: unknown): Record<string, unknown> {
@@ -521,7 +546,7 @@ export function personRuleOf(error: OpsCallError) {
 }
 
 /** A refusal answered with no booking times (a refusal the host gave times for is refusalOf's). */
-const refuse = <R extends string>(reason: R, message: string) => ({
+export const refuse = <R extends string>(reason: R, message: string) => ({
   result: "refused" as const,
   reason,
   message,
@@ -545,7 +570,7 @@ const heldRefusal = (ctx: Ctx, held: HeldNow): Refused => ({
  * the plan they have used up, else what refusalOf says of any refusal. `forPersonId` is who the
  * booking is for when it is not the caller's own; staff are always told of somebody else.
  */
-async function bookingRefusal(
+export async function bookingRefusal(
   ctx: Ctx,
   error: unknown,
   classId: string,
@@ -662,6 +687,9 @@ function refusalOf(
     );
   }
   if (rule === "waitlist") {
+    if (details.reason === "list_full") {
+      return out("waitlist_full", "This class and its waitlist are full. Look for another class.");
+    }
     return details.reason === "closed"
       ? out(
           "waitlist_closed",
@@ -977,7 +1005,7 @@ export const family = defineTool({
   },
 });
 
-const booked = z.object({
+export const booked = z.object({
   result: z.literal("booked"),
   bookingId: z.string(),
   classId: z.string(),
@@ -985,6 +1013,14 @@ const booked = z.object({
     .string()
     .nullable()
     .describe("The membership or pass a use was spent from; null when paid at the desk"),
+  freeUntil: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      "Only for somebody who got their place from the waitlist close to the class: until when " +
+        "they may still cancel for free (ISO 8601). Tell them",
+    ),
 });
 
 const waiting = z.object({
@@ -1059,6 +1095,33 @@ async function bookOrWait(
 }
 
 /**
+ * A waiter takes a place: the one kept for them when they are being asked (ADR 2250), else one
+ * free to anyone, which the host refuses (rule `capacity`) when there is none.
+ */
+export async function sayYes(ctx: Ctx, bookingId: string): Promise<z.infer<typeof booked>> {
+  try {
+    await ctx.ops.call("waitlist.answer", { object: BOOKING, id: bookingId, yes: true });
+  } catch (error) {
+    const { rule, reason } = detailsOf(error);
+    if (rule !== "waitlist" || (reason !== "not_asked" && reason !== "gone")) throw error;
+    await ctx.ops.call("my.update", {
+      object: BOOKING,
+      id: bookingId,
+      from: "waiting",
+      values: { state: "booked" },
+    });
+  }
+  const { values } = await ctx.ops.call<RecordShape>("my.get", { object: BOOKING, id: bookingId });
+  return {
+    result: "booked",
+    bookingId,
+    classId: text(values.class) ?? "",
+    holderId: text(values.holder),
+    freeUntil: text(values.freeUntil),
+  };
+}
+
+/**
  * A member already waiting on the class asked to book it: when a place is free (after the
  * cut-off, after the queue was passed over, or more places), they take it themselves, spending
  * then; a place held for the queue is the host's to give (ADR 0520). Null when they are not
@@ -1083,18 +1146,7 @@ async function takeFreePlace(
   const queued = mine.items[0];
   if (!queued) return null;
   try {
-    const after = await ctx.ops.call<RecordShape>("my.update", {
-      object: BOOKING,
-      id: queued.id,
-      from: "waiting",
-      values: { state: "booked" },
-    });
-    return {
-      result: "booked",
-      bookingId: queued.id,
-      classId,
-      holderId: text(after.values.holder),
-    };
+    return await sayYes(ctx, queued.id);
   } catch (error) {
     if (detailsOf(error).rule !== "capacity") throw error;
     const at = await positionOf(ctx, queued.id);
@@ -1103,15 +1155,15 @@ async function takeFreePlace(
       bookingId: queued.id,
       classId,
       ...at,
-      message: `You are already on this class's waitlist${at.position === null ? "" : `, number ${at.position}`}: no place is free for you yet.`,
+      message: `You are already on this class's waitlist${at.position === null ? "" : `, number ${at.position} in line`}. No place is free for you yet.`,
     };
   }
 }
 
 const waitingMessage = (position: number | null) =>
   position === null
-    ? "The class is full: you are on its waitlist."
-    : `The class is full: you are number ${position} on its waitlist. If a place frees in time, you are moved in and it is paid from your membership or pass then.`;
+    ? "The class is full. You are on its waitlist."
+    : `The class is full. You are number ${position} in line on its waitlist. Nothing is used from your membership or pass unless you get a place.`;
 
 /** What bookOrWait made, as book and bookFor answer it: booked, or waiting with where they stand. */
 async function answerOf(
@@ -1174,8 +1226,9 @@ export const book = defineTool({
     "Book the signed-in customer into a class with what they already hold (a membership or a " +
     "pass): the host spends one use of the one whose use would lapse first, or of `holderId` " +
     "when they name one. No money moves. When the class is full they join its waitlist " +
-    "(unless `waitlist` is false): that spends nothing, and if a place frees before the class " +
-    "type's cut-off the host moves the first waiter in and spends their use then. Asked again " +
+    "(unless `waitlist` is false): that spends nothing until they have a place. What happens to a " +
+    "place that comes free is the class's `waitlist.way` (see timetable): the next person is " +
+    "booked in, or asked (see answerPlace), or everyone waiting is told. Asked again " +
     "by a customer already waiting, it books them if a place is free to them (never one held for " +
     "the queue), else says where they stand. Answers " +
     "booked, waiting (with their position), or refused with the reason the host gave: booking " +
@@ -1559,6 +1612,51 @@ async function myBookings(
   return { items: items.slice(0, input.limit), classes, types };
 }
 
+/**
+ * Where a waiter stands with the last place that came free: asked and still in time, told of one
+ * that is still free, or somebody else has it. null when there was none, or they said no to it.
+ */
+function placeFor(
+  values: Record<string, unknown>,
+  full: boolean,
+): "asked" | "open" | "gone" | null {
+  if (text(values.state) !== "waiting") return null;
+  const answer = text(values.answer);
+  const answerBy = text(values.answerBy);
+  const askedAt = text(values.askedAt) ?? "";
+  if ((text(values.toldAt) ?? "") > askedAt) return full ? "gone" : "open";
+  if (answer === "no_answer") return "gone";
+  if (!answerBy || answer) return null;
+  return Date.parse(answerBy) > Date.now() ? "asked" : "gone";
+}
+
+/** The classes still to come whose places a member asked to be told of (ADR 2250). */
+async function placeAlertsOf(ctx: Ctx, whose: string) {
+  const page = await ctx.ops.call<ListShape>("my.list", {
+    object: PLACE_BELL,
+    filter: {
+      and: [
+        { field: "person", op: "eq", value: whose },
+        { field: "active", op: "eq", value: true },
+      ],
+    },
+    sort: { field: "id", direction: "desc" },
+    limit: 100,
+  });
+  const classes = await byIds(
+    ctx,
+    "public.list",
+    CLASS,
+    page.items.map((bell) => text(bell.values.class)),
+  );
+  return page.items.flatMap(({ id, values }) => {
+    const classId = text(values.class) ?? "";
+    const startsAt = text(classes.get(classId)?.startsAt);
+    if (!startsAt || Date.parse(startsAt) <= Date.now()) return [];
+    return [{ id, classId, startsAt, timeZone: text(classes.get(classId)?.timezone) }];
+  });
+}
+
 export const mine = defineTool({
   description:
     "The signed-in customer's own bookings, soonest class first: each with its state (booked, " +
@@ -1594,6 +1692,19 @@ export const mine = defineTool({
           .number()
           .nullable()
           .describe("While waiting: their place on the waitlist (1 is next); otherwise null"),
+        place: z
+          .enum(["asked", "open", "gone"])
+          .nullable()
+          .describe(
+            "While waiting: asked, a place is kept for them until answerBy and they are asked if " +
+              "they want it; open, they were told a place is free to whoever takes it first. " +
+              "Either way, answer with answerPlace. gone: somebody else has the place they were " +
+              "asked or told about. null when there is nothing to say",
+          ),
+        answerBy: z.string().nullable().describe("With place asked: say yes by (ISO 8601)"),
+        fromWaitlist: z
+          .boolean()
+          .describe("While booked: the place came from the waitlist, without them booking it"),
         holderId: z.string().nullable(),
         bookedAt: z.string().nullable().describe("When the booking was made (ISO 8601)"),
         cancelBy: z
@@ -1601,7 +1712,15 @@ export const mine = defineTool({
           .nullable()
           .describe(
             "While booked: until when a cancel is in time and gives the class back (ISO 8601), as " +
-              "the host says; null once a cancel would be late, or when not booked",
+              "the host says; null once a cancel would be late. With a place to answer, the same " +
+              "for the place if they take it. null for any other",
+          ),
+        freeMinutes: z
+          .number()
+          .nullable()
+          .describe(
+            "With a place to answer that cancelBy is too late for: for how many minutes after " +
+              "saying yes they may still cancel for free. Otherwise null",
           ),
         dropInOrderId: z
           .string()
@@ -1636,6 +1755,12 @@ export const mine = defineTool({
           .describe("While booked into, or marked as come to, a class that is joined online"),
       }),
     ),
+    placeAlerts: z
+      .array(z.object({ id: z.string(), classId: z.string(), startsAt: z.string(), timeZone }))
+      .describe(
+        "The full classes still to come that they asked to be told about if a place opens (see " +
+          "tellMeIfPlaceOpens)",
+      ),
   }),
   risk: "read",
   audiences: ["customer"],
@@ -1646,7 +1771,7 @@ export const mine = defineTool({
     const bookedIds = items.filter((b) => b.values.state === "booked").map((b) => b.id);
     // The stream each class is in, as the timetable shows it (ADR 1350).
     const streams = await streamsOf(ctx, "public.list", types);
-    const [staffMembers, rooms, waitingAt, inTimeUntil] = await Promise.all([
+    const [staffMembers, rooms, waitingAt, placeAlerts, inTimeUntil] = await Promise.all([
       byIds(
         ctx,
         "public.list",
@@ -1660,12 +1785,24 @@ export const mine = defineTool({
         [...classes.values()].map((c) => text(c.room)),
       ),
       Promise.all(waitingIds.map((id) => positionOf(ctx, id))),
+      placeAlertsOf(ctx, whose),
       // Until when a cancel is in time: the host's answer for each booked one (its windows).
       Promise.all(bookedIds.map((id) => cancelInTimeUntil(ctx, id))),
     ]);
     const cancelBy = new Map(bookedIds.map((id, i) => [id, inTimeUntil[i] ?? null]));
     // When each online class's link opens, for the bookings that are given it.
     const linkTimes = new Map<string, LinkTimes>();
+    // The class as it is for somebody taking a place now, for those with one to answer about.
+    const now = Date.now();
+    const offered = new Map<string, Awaited<ReturnType<typeof placesOf>>>();
+    await Promise.all(
+      items
+        .filter((b) => placeFor(b.values, false))
+        .map(async (b) => {
+          const classId = text(b.values.class);
+          if (classId) offered.set(b.id, await placesOf(ctx, classId));
+        }),
+    );
     for (const booking of items) {
       const classId = text(booking.values.class) ?? "";
       const klass = classes.get(classId);
@@ -1684,14 +1821,23 @@ export const mine = defineTool({
         const usual = text(klass.usualStaffMember);
         const link = GIVEN_IN.has(text(booking.values.state)) ? linkTimes.get(classId ?? "") : null;
         const only = onlineMode(klass, types.get(text(klass.classType) ?? "")) === "only";
+        const free = offered.get(booking.id);
+        const place = placeFor(booking.values, free?.places.status === "sold_out");
+        const inTime = free?.cancelBy && Date.parse(free.cancelBy) > now ? free.cancelBy : null;
+        const answering = place === "asked" || place === "open";
         return {
           id: booking.id,
           personId: text(booking.values.person),
           state: text(booking.values.state),
           position: positions.get(booking.id) ?? null,
+          place,
+          answerBy: place === "asked" ? text(booking.values.answerBy) : null,
+          fromWaitlist:
+            text(booking.values.state) === "booked" && text(booking.values.promotedAt) !== null,
           holderId: text(booking.values.holder),
           bookedAt: text(booking.createdAt),
-          cancelBy: cancelBy.get(booking.id) ?? null,
+          cancelBy: answering ? inTime : (cancelBy.get(booking.id) ?? null),
+          freeMinutes: answering && !inTime ? (free?.waitlist?.freeMinutes ?? null) : null,
           dropInOrderId: text(booking.values.dropInOrder),
           classId,
           title: text(klass.title),
@@ -1711,7 +1857,7 @@ export const mine = defineTool({
         };
       })
       .sort((a, b) => (a.startsAt ?? "").localeCompare(b.startsAt ?? ""));
-    return { bookings };
+    return { bookings, placeAlerts };
   },
 });
 
@@ -3355,14 +3501,60 @@ async function onHoldOf(ctx: Ctx, names: Map<string, string | null>) {
   }
 }
 
+/** What a class's list says of somebody the waitlist asked about a place, or told of one. */
+const waitlistFacts = z
+  .object({
+    askedAt: z.string().nullable().describe("When they were last asked if they want a place"),
+    answerBy: z.string().nullable().describe("Until when they may say yes, or could"),
+    answer: z
+      .enum(["yes", "no", "no_answer"])
+      .nullable()
+      .describe("What they said; null while they are being asked"),
+    answeredAt: z.string().nullable(),
+    toldAt: z
+      .string()
+      .nullable()
+      .describe("When they were last told that a place was free to whoever took it first"),
+  })
+  .nullable()
+  .describe("Asked about a place, or told of one; null when neither");
+
+function waitlistOf(values: Record<string, unknown>): z.infer<typeof waitlistFacts> {
+  const askedAt = text(values.askedAt);
+  const toldAt = text(values.toldAt);
+  if (!askedAt && !toldAt) return null;
+  const answer = text(values.answer);
+  return {
+    askedAt,
+    answerBy: text(values.answerBy),
+    answer: answer === "yes" || answer === "no" || answer === "no_answer" ? answer : null,
+    answeredAt: text(values.answeredAt),
+    toldAt,
+  };
+}
+
+/**
+ * What a coach is told of a waiter who was passed over: that they were, and that they are on hold
+ * where the list says so already. What they hold, or lack, is the front desk's to read.
+ */
+const passedOverForCoach = (
+  reason: string | null,
+  onHoldNow: boolean,
+): "on_hold" | "other" | null =>
+  reason === null ? null : reason === "on_hold" && onHoldNow ? "on_hold" : "other";
+
+/** When a waiter's turn is: staff moved them up, else when they joined (ADR 2252). */
+const turnOf = (booking: RecordShape) =>
+  text(booking.values.queuedAt) ?? text(booking.createdAt) ?? "";
+
 export const classList = defineTool({
   description:
     "A class's list for staff: the class (as on the day view) and every booking of " +
     "it with the person's name, its state (booked, waiting, cancelled, cancelled late…), " +
     "whether they paid at the desk, the membership or pass it spent from, who booked it, until " +
     "when a booked one's cancel is in time (cancelBy, as mine gives it), and " +
-    "for the waitlist when they were moved in or why they were passed over. Waiters are in " +
-    "the order they joined. Read-only.",
+    "for the waitlist when they were moved in, whether they were asked about a place and what " +
+    "they said, or why they were passed over. Waiters are last, the next one first. Read-only.",
   input: z.object({ classId: z.string().min(1).max(64) }),
   output: z.object({
     class: staffClass,
@@ -3388,6 +3580,7 @@ export const classList = defineTool({
           .string()
           .nullable()
           .describe("While waiting: why a free place could not be theirs (what they hold)"),
+        waitlist: waitlistFacts,
         online: z.boolean().describe("They join online, and take no place in the room"),
       }),
     ),
@@ -3424,6 +3617,7 @@ export const classList = defineTool({
           promotedAt: text(booking.values.promotedAt),
           cancelBy: cancelBy.get(booking.id) ?? null,
           passedOver: text(booking.values.passedOverReason),
+          waitlist: waitlistOf(booking.values),
           online: flag(booking.values.online),
         };
       }),
@@ -3673,8 +3867,15 @@ async function listOf(ctx: Ctx, classId: string) {
     sort: { field: "createdAt", direction: "asc" },
     limit: 200,
   });
+  // Whoever waits is in the order of the queue, which staff may have changed.
+  const bookings = [
+    ...page.items.filter((b) => text(b.values.state) !== "waiting"),
+    ...page.items
+      .filter((b) => text(b.values.state) === "waiting")
+      .sort((a, b) => turnOf(a).localeCompare(turnOf(b))),
+  ];
   const names = new Map<string, string | null>();
-  for (const id of new Set(page.items.map((b) => text(b.values.person)).filter(Boolean))) {
+  for (const id of new Set(bookings.map((b) => text(b.values.person)).filter(Boolean))) {
     try {
       const person = await ctx.ops.call<{ displayName?: string | null } | null>("person.get", {
         id,
@@ -3685,7 +3886,7 @@ async function listOf(ctx: Ctx, classId: string) {
       names.set(id as string, null);
     }
   }
-  return { klass: klass as z.infer<typeof staffClass>, bookings: page.items, names };
+  return { klass: klass as z.infer<typeof staffClass>, bookings, names };
 }
 
 /**
@@ -3710,8 +3911,10 @@ async function healthNotesOf(ctx: Ctx, classId: string, names: Map<string, strin
 export const roster = defineTool({
   description:
     "A class's list for its staff member: the class (as on the day view) and every booking of it with " +
-    "the person's name and its state (booked, ticked, not come, waiting in the order they " +
-    "joined, cancelled…), who marked it and when. Nothing about what anyone paid with. Read-only.",
+    "the person's name and its state (booked, ticked, not come, waiting with the next one " +
+    "first, cancelled…), whether they were asked about a place and what they said, or that a free " +
+    "place could not be theirs (never why, but for on hold), who marked it and when. Nothing " +
+    "about what anyone paid with or holds. Read-only.",
   input: z.object({ classId: z.string().min(1).max(64) }),
   output: z.object({
     class: staffClass,
@@ -3723,6 +3926,14 @@ export const roster = defineTool({
         markedAt: z.string().nullable(),
         markedBy: z.string().nullable().describe("The name of who marked it"),
         promotedAt: z.string().nullable().describe("When they were moved in from the waitlist"),
+        passedOver: z
+          .enum(["on_hold", "other"])
+          .nullable()
+          .describe(
+            "While waiting: a free place could not be theirs. on_hold as onHold says it; any other " +
+              "reason is the front desk's to read (see classList)",
+          ),
+        waitlist: waitlistFacts,
         healthNote,
         online: z.boolean().describe("They join online, and take no place in the room"),
         onHold,
@@ -3751,6 +3962,11 @@ export const roster = defineTool({
           markedAt: text(booking.values.markedAt),
           markedBy: text(booking.values.markedByName),
           promotedAt: text(booking.values.promotedAt),
+          passedOver: passedOverForCoach(
+            text(booking.values.passedOverReason),
+            Boolean(held && personId && held.has(personId)),
+          ),
+          waitlist: waitlistOf(booking.values),
           healthNote: notes && personId ? notes.has(personId) : null,
           online: flag(booking.values.online),
           onHold: held && personId ? held.has(personId) : null,

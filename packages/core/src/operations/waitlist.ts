@@ -9,6 +9,9 @@
 //   waitlist.release    the host gives back the waitlist's holds nobody took (read at `before`)
 //   waitlist.position   a waiter's place in the queue: staff any, a customer their own
 //
+// Where a business has its places offered (stage 165, ADR 2250), waitlist-offers.ts has the rest:
+// asking a waiter, their answer, telling everyone, and what staff do by hand.
+//
 // The first three are the minute cron's (`runWaitlistDue`), as the host: automation actor only,
 // never on MCP, never a customer's. Nothing a person, an assistant or a pack sends reaches them
 // with another record than one the cron read as waiting.
@@ -17,8 +20,11 @@ import { AGE_RULES } from "@composable-os/sdk";
 import { z } from "zod";
 import type { EventSink } from "../automations/types.ts";
 import {
+  askedOn,
   beforeCutoff,
+  cutoffOf,
   holdsOn,
+  movedInValues,
   releaseGroupStatements,
   releaseHoldsStatements,
   requireWaitlist,
@@ -26,6 +32,17 @@ import {
   waitersOn,
   waitlistPosition,
 } from "../capacity/waitlist.ts";
+import {
+  answerGuard,
+  closedOn,
+  type OfferRules,
+  offeringWaitlists,
+  offerRules,
+  type UntoldRecord,
+  unansweredAsks,
+  untold,
+  untoldRecords,
+} from "../capacity/waitlist-offers.ts";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors.ts";
 import type { GateFloor } from "../gate.ts";
 import { invoke } from "../invoke.ts";
@@ -42,7 +59,7 @@ const recordId = z.string().min(1).max(64);
  * `automation` actor): only a call whose origin the host set as `system` (the minute cron) may
  * move a waitlist. A pack listing these operations still cannot jump a waiter ahead (ADR 0520).
  */
-function assertSystem(ctx: { origin: { surface: string } }, name: string): void {
+export function assertSystem(ctx: { origin: { surface: string } }, name: string): void {
   if (ctx.origin.surface !== "system") {
     throw new ForbiddenError(`${name} is the host's own step: only the platform calls it`, {
       rule: "waitlist",
@@ -50,6 +67,9 @@ function assertSystem(ctx: { origin: { surface: string } }, name: string): void 
     });
   }
 }
+
+/** The host's answer for somebody asked who did not say in time, and why they were passed over. */
+const NO_ANSWER = "no_answer";
 
 export const waitlistPromote = defineOperation({
   name: "waitlist.promote",
@@ -98,7 +118,7 @@ export const waitlistPromote = defineOperation({
       input.id,
       {
         [field]: t.waitlist.promote,
-        ...(t.waitlist.promotedAt ? { [t.waitlist.promotedAt]: ctx.now } : {}),
+        ...(await movedInValues(ctx, t, stored.values)),
       },
       { by: "host", from: t.waitlist.state },
     );
@@ -136,7 +156,29 @@ export const waitlistPassOver = defineOperation({
     }
     const values: Record<string, unknown> = {};
     if (t.waitlist.passedOverAt) values[t.waitlist.passedOverAt] = ctx.now;
-    if (t.waitlist.passedOverReason) values[t.waitlist.passedOverReason] = input.reason;
+    const offers = t.waitlist.offers;
+    if (offers && input.reason === NO_ANSWER) {
+      // Their time to say yes ran out. An answer that commits first stands: this fails, a conflict.
+      const answerBy = stored.values[offers.answerBy];
+      if (
+        typeof answerBy !== "string" ||
+        (stored.values[offers.answer] ?? null) !== null ||
+        Date.parse(answerBy) > Date.parse(ctx.now)
+      ) {
+        throw new ConflictError(`${t.object.label} is not waiting for an answer`, {
+          rule: "waitlist",
+          reason: "moved_meanwhile",
+        });
+      }
+      if (!ctx.simulation) ctx.write(answerGuard(t, input.id, answerBy));
+      values[offers.answer] = NO_ANSWER;
+      // At the cut-off the place is anyone's, theirs too: they are told that, and not both.
+      if (t.waitlist.passedOverReason && (await beforeCutoff(ctx, t, stored.values))) {
+        values[t.waitlist.passedOverReason] = input.reason;
+      }
+    } else if (t.waitlist.passedOverReason) {
+      values[t.waitlist.passedOverReason] = input.reason;
+    }
     if (Object.keys(values).length) {
       await updateRecord(ctx, t.object, input.id, values, { by: "host" });
     }
@@ -149,7 +191,8 @@ export const waitlistRelease = defineOperation({
   description:
     "Platform use only (the minute cron, as the host): give back to everyone the places a " +
     "waitlist holds on one record (a class) that were held at or before `before` and that " +
-    "nobody waiting could take, or that the cut-off has reached.",
+    "nobody waiting could take, or that the cut-off has reached. One is kept for each waiter " +
+    "being asked about a place.",
   input: z.object({
     object: objectName.describe("The claimant object whose waitlist it is"),
     on: recordId.describe("The record whose places are held"),
@@ -164,7 +207,9 @@ export const waitlistRelease = defineOperation({
   async handler(input, ctx) {
     assertSystem(ctx, "waitlist.release");
     const t = requireWaitlist(input.object);
-    ctx.write(...releaseHoldsStatements(t, input.on, ctx.now, { before: input.before }));
+    ctx.write(
+      ...releaseHoldsStatements(t, input.on, ctx.now, { before: input.before, keepAsked: true }),
+    );
     return { on: input.on };
   },
 });
@@ -215,11 +260,16 @@ export interface WaitlistDueOptions {
    * the next ticks; the holds go back only once every waiter has been tried.
    */
   maxWaiters?: number;
+  /** The most people told of a free place in one tick; the rest are told on the next. Default 100. */
+  maxTold?: number;
 }
 
 export interface WaitlistDueResult {
   records: number;
   promoted: number;
+  /** Waiters asked about a place this tick, and those told a place is open to anyone (ADR 2250). */
+  asked: number;
+  told: number;
   passedOver: number;
   released: number;
   failed: number;
@@ -249,21 +299,36 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
  *   - the step stops for this tick, the holds kept: another promotion took the last hold, two
  *     spends raced on the waiter's holder, or a page of untried waiters remains.
  *
- * Its three operations are host steps (`hostStep`): from the system origin the approval gate never
+ * Where the business has its places offered (ADR 2250), a tick first notes whose time to say yes ran
+ * out, then asks the next instead of promoting (never in quiet hours), or gives the holds back when
+ * everyone is told instead; a place kept for somebody being asked is left alone. Last, whoever is
+ * to be told that a place is open to anyone is told once.
+ *
+ * Its operations are host steps (`hostStep`): from the system origin the approval gate never
  * queues them (a deny still applies, and is logged here as a failure each tick).
  * With nothing held it is one indexed read.
  */
 export async function runWaitlistDue(
   db: CrmDb,
-  { floor, clock, events, maxRecords = 50, maxWaiters = 50 }: WaitlistDueOptions = {},
+  {
+    floor,
+    clock,
+    events,
+    maxRecords = 50,
+    maxWaiters = 50,
+    maxTold = 100,
+  }: WaitlistDueOptions = {},
 ): Promise<WaitlistDueResult> {
   const result: WaitlistDueResult = {
     records: 0,
     promoted: 0,
+    asked: 0,
+    told: 0,
     passedOver: 0,
     released: 0,
     failed: 0,
   };
+  const offering = offeringWaitlists();
   const groups = await db.query
     .selectFrom("core_capacity_claim")
     .select(["object_type", "record_id", "for_id"])
@@ -291,11 +356,26 @@ export async function runWaitlistDue(
   };
   const now = () => (clock?.() ?? new Date()).toISOString();
 
+  /** The way a record's business chose, read once a tick. */
+  const chosen = new Map<string, Promise<OfferRules>>();
+  const rulesOf = (t: ReturnType<typeof requireWaitlist>, on: string) => {
+    const key = `${t.object.name}:${on}`;
+    const rules = chosen.get(key) ?? offerRules(db.query, t, on, now());
+    chosen.set(key, rules);
+    return rules;
+  };
+
+  /** Whether a record's waitlist still moves people in. */
+  const beforeCutoffOn = async (t: ReturnType<typeof requireWaitlist>, on: string) => {
+    const cutoff = await cutoffOf({ db: db.query }, t, { [t.claims.on]: on });
+    return cutoff !== null && Date.parse(now()) < cutoff;
+  };
+
   /** Settles one record's holds this tick. */
   const settle = async (row: (typeof due)[number]) => {
     const object = row.for_id;
     const on = row.record_id;
-    const holds = Number(row.holds);
+    const held = Number(row.holds);
     const before = String(row.latest);
     let t: ReturnType<typeof requireWaitlist>;
     try {
@@ -304,19 +384,23 @@ export async function runWaitlistDue(
       // The object no longer declares a waitlist (dropped between the reconciler's read and its
       // write): nobody can be promoted into these holds, so they go back to everyone.
       await db.batch(releaseGroupStatements(row.object_type, on, object, now()));
-      result.released += holds;
+      result.released += held;
       console.error("waitlist: holds of an object with no waitlist were given back", {
         object,
         on,
-        holds,
+        holds: held,
       });
       return;
     }
+    // Those kept for somebody being asked are theirs until they answer.
+    const holds = held - (await askedOn(db.query, t, on, now()));
+    if (holds <= 0) return;
+    const rules = await rulesOf(t, on);
     /** Gives the holds read here back to everyone. */
     const release = async (why: string) => {
       try {
         await invoke("waitlist.release", { object, on, before }, ctx);
-        result.released += holds - promoted;
+        result.released += holds - given;
         console.info("waitlist: holds given back", { object, on, why });
       } catch (error) {
         result.failed += 1;
@@ -328,7 +412,8 @@ export async function runWaitlistDue(
         });
       }
     };
-    let promoted = 0;
+    /** The holds this tick found somebody for: moved in, or asked. */
+    let given = 0;
     /** Notes a waiter as passed over: they stay waiting, and are not tried for these holds. */
     const passOver = async (id: string, reason: string) => {
       result.passedOver += 1;
@@ -344,20 +429,32 @@ export async function runWaitlistDue(
         });
       }
     };
+    if (rules.way === "all") {
+      await release("everyone waiting is told of a free place");
+      return;
+    }
+    const asks = rules.way === "ask";
+    // The place waits until the morning; at the cut-off it is anyone's.
+    if (asks && rules.quiet && (await beforeCutoffOn(t, on))) return;
     // Tried this round: passed over since the newest hold was made (finding 2 of round two).
     const waiters = await waitersOn(db.query, t, on, maxWaiters, before);
     // Untried waiters beyond this page wait for the next tick, when the ones tried are noted.
     const more = waiters.length >= maxWaiters && t.passedOverColumn !== undefined;
     let outcome: "taken" | "release" | "wait" = "release";
     for (const id of waiters) {
-      if (promoted >= holds) {
+      if (given >= holds) {
         outcome = "taken";
         break;
       }
       try {
-        await invoke("waitlist.promote", { object, id, on }, ctx);
-        promoted += 1;
-        result.promoted += 1;
+        if (asks) {
+          await invoke("waitlist.ask", { object, id, on }, ctx);
+          result.asked += 1;
+        } else {
+          await invoke("waitlist.promote", { object, id, on }, ctx);
+          result.promoted += 1;
+        }
+        given += 1;
       } catch (error) {
         const r = refusalOf(error);
         // They left, or were moved in, between the read and the write.
@@ -421,11 +518,38 @@ export async function runWaitlistDue(
         await passOver(id, "unavailable");
       }
     }
-    if (promoted >= holds) return;
+    if (given >= holds) return;
     if (outcome === "wait" || outcome === "taken") return;
     if (more) return;
     await release(waiters.length ? "nobody waiting could take them" : "nobody left to try");
   };
+
+  for (const t of offering) {
+    try {
+      for (const { id, on } of await unansweredAsks(db.query, t, now(), maxTold)) {
+        const object = t.object.name;
+        try {
+          await invoke("waitlist.passOver", { object, id, on, reason: NO_ANSWER }, ctx);
+          result.passedOver += 1;
+        } catch (error) {
+          // They answered as their time ran out, or left.
+          if (refusalOf(error).reason === "moved_meanwhile") continue;
+          result.failed += 1;
+          console.error("waitlist: an ask that ran out could not be noted", {
+            object,
+            id,
+            error: messageOf(error),
+          });
+        }
+      }
+    } catch (error) {
+      result.failed += 1;
+      console.error("waitlist: the asks that ran out could not be read", {
+        object: t.object.name,
+        error: messageOf(error),
+      });
+    }
+  }
 
   for (const row of due) {
     result.records += 1;
@@ -437,6 +561,58 @@ export async function runWaitlistDue(
       console.error("waitlist: a record's holds could not be settled", {
         object: row.for_id,
         on: row.record_id,
+        error: messageOf(error),
+      });
+    }
+  }
+
+  /** Who may be told now of a place open on a record: the business's way, the hour, and closed or not. */
+  const tellable = async (t: ReturnType<typeof requireWaitlist>, on: string) => {
+    if (await closedOn(db.query, t, on)) return [];
+    const rules = await rulesOf(t, on);
+    const kinds: ("waiting" | "watching")[] = [];
+    // A free place before the cut-off is everyone's only where the business says so: where the
+    // next is moved in or asked, one is free because nobody waiting could take it.
+    const open = rules.way === "all" || !(await beforeCutoffOn(t, on));
+    if (open && (rules.way === "next" || !rules.quiet)) kinds.push("waiting");
+    if (!rules.quiet) kinds.push("watching");
+    return kinds;
+  };
+
+  for (const t of offering) {
+    try {
+      let left = maxTold;
+      let after: UntoldRecord | undefined;
+      while (left > 0) {
+        const page = await untoldRecords(db.query, t, now(), { after, limit: maxTold });
+        for (const { on } of page) {
+          if (left <= 0) break;
+          const kinds = await tellable(t, on);
+          if (!kinds.length) continue;
+          for (const one of await untold(db.query, t, now(), { on, kinds, limit: left })) {
+            left -= 1;
+            try {
+              await invoke("waitlist.tell", { object: one.object, id: one.id, on: one.on }, ctx);
+              result.told += 1;
+            } catch (error) {
+              // They left, turned it off, or the class closed, between the read and the write.
+              if (refusalOf(error).rule === "waitlist") continue;
+              result.failed += 1;
+              console.error("waitlist: somebody could not be told of a free place", {
+                object: one.object,
+                id: one.id,
+                error: messageOf(error),
+              });
+            }
+          }
+        }
+        after = page.at(-1);
+        if (page.length < maxTold) break;
+      }
+    } catch (error) {
+      result.failed += 1;
+      console.error("waitlist: who to tell of a free place could not be read", {
+        object: t.object.name,
         error: messageOf(error),
       });
     }

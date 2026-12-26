@@ -17,6 +17,7 @@ import {
   TEXT_SENDER_MAX,
   textSegments,
   unroutineText,
+  waitlistTimes,
   wrapText,
 } from "@composable-os/sdk";
 import type { Insertable, Kysely } from "kysely";
@@ -375,7 +376,12 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
             ? own
               ? sender
               : ["person", "customer", "default", "host"]
-            : ["person", "default"],
+            : // Until when a place is kept for them, and until when they may cancel for free: the
+              // host's own sum, of lengths only a person sets (the contract check of `waitlist`),
+              // written by nobody else (ADR 2250).
+              own && waitlistTimes(definition?.claims).includes(field)
+              ? ["person", "default", "host"]
+              : ["person", "default"],
           `${source.object} ${source.id}'s ${field}`,
         );
       }

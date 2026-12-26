@@ -1,12 +1,12 @@
 ---
 title: "bookings-class-list"
-description: "A class's list, for its coach and the desk (stage 31a step 7; stage 96 step 7): who is booked and who waits, drawn by the generated ClassListView."
+description: "A class's list, for its coach and the desk (stage 31a step 7; stage 96 step 7): who is booked and who waits (and who was asked about a place, and what they said), drawn by the generated ClassListView."
 editUrl: false
 ---
 
-A class's list, for its coach and the desk (stage 31a step 7; stage 96 step 7): who is booked and who waits, drawn by the generated ClassListView. On the class's own day it is the check-in: a box to tick each name, which the host answers (who ticked first when two coaches tick at once, whether the list is open yet). Nothing here shows what anyone paid with. "Health note" marks a yes on someone's current health form (stage 44, decision 18): the host gives the mark only. Not designed yet (stage 96 step 7's Status): choosing one of today's classes when the list is opened from the navigation, the host's answer after a tick, the health note, and the phone's cancel-class question (the button waits for it).
+A class's list, for its coach and the desk (stage 31a step 7; stage 96 step 7): who is booked and who waits (and who was asked about a place, and what they said), drawn by the generated ClassListView. On the class's own day it is the check-in: a box to tick each name, which the host answers (who ticked first when two coaches tick at once, whether the list is open yet). Nothing here shows what anyone paid with. "Health note" marks a yes on someone's current health form (stage 44, decision 18): the host gives the mark only. Not designed yet (stage 96 step 7's Status): choosing one of today's classes when the list is opened from the navigation, the host's answer after a tick, the health note, and the phone's cancel-class question (the button waits for it).
 
-<img class="cos-screen" src="/screens/bookings-class-list.png" alt="bookings-class-list, drawn with dummy data" width="390" height="551" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-class-list.png" alt="bookings-class-list, drawn with dummy data" width="390" height="637" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 

@@ -1,5 +1,5 @@
 // A class's list, for its coach and the desk (stage 31a step 7; stage 96 step 7): who is booked
-// and who waits, drawn by the generated ClassListView. On the class's own day it is the check-in:
+// and who waits (and who was asked about a place, and what they said), drawn by the generated ClassListView. On the class's own day it is the check-in:
 // a box to tick each name, which the host answers (who ticked first when two coaches tick at once,
 // whether the list is open yet). Nothing here shows what anyone paid with. "Health note" marks a
 // yes on someone's current health form (stage 44, decision 18): the host gives the mark only.
@@ -9,7 +9,13 @@
 import type { ScreenLinks } from "@composable-os/client";
 import { dateIn, formatClock } from "@composable-os/client";
 import type { BookingsHooks, MarkResult } from "@composable-os/pack-bookings/client";
-import { classTime, ordinal, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
+import {
+  classTime,
+  ordinal,
+  todayIn,
+  viewerTimeZone,
+  waiterLine,
+} from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
@@ -143,6 +149,7 @@ export function classListProps(
                 id: b.id,
                 title: name(b),
                 fact1: ordinal(i + 1),
+                line: waiterLine(b, zone),
                 divider: i > 0,
                 onHold: b.onHold === true,
               })),

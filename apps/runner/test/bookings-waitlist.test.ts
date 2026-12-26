@@ -383,7 +383,14 @@ describe("the waitlist (step 5)", () => {
     );
     expect(shown.status).toBe("sold_out");
     // The public is told how many wait, never who, and when the waitlist stops (stage 96 step 7).
-    expect(shown.waitlist).toEqual({ waiting: 2, closesAt: expect.any(String) });
+    expect(shown.waitlist).toEqual({
+      waiting: 2,
+      closesAt: expect.any(String),
+      way: "next",
+      answerMinutes: 60,
+      most: null,
+      freeMinutes: null,
+    });
     // Of how many (show: exact), and until when a place taken now is cancelled in time.
     expect(shown).toMatchObject({ places: 1, requests: { cancel: expect.any(String) } });
     // Someone booking now joins the waitlist behind them.

@@ -72,6 +72,12 @@ export const setup = [
     key: "bookings:settings:overlap",
     settings: { pack: "bookings", values: { overlapAllowed: false } },
   },
+  // Ten people at most wait for a class, and someone who gets a place once cancelling is no longer
+  // free has half an hour to give it back (stage 165, ADRs 2252 and 2253). New gyms only, as above.
+  {
+    key: "bookings:settings:waitlist",
+    settings: { pack: "bookings", values: { waitlistMost: 10, dropFreeMinutes: 30 } },
+  },
   // Pipelines (stage 103, ADR 1370 as amended 2026-12-22): what a gym's boards start from. Each
   // is an ordinary record the gym changes or removes in Pipeline settings; none is made again.
   // What moves a card by itself, in a gym's words, and the signals of Bookings and Memberships
