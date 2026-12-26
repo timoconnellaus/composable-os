@@ -19,9 +19,7 @@
     "profile-photo.tsx",
     "LICENSE"
   ],
-  "dependsOn": [
-    "native-base"
-  ],
+  "dependsOn": ["native-base"],
   "packages": {
     "@composable-os/client": "*",
     "expo-document-picker": "58.0.5",

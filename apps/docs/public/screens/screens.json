@@ -51,7 +51,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "61eb5b7658a4dc03"
+    "fingerprint": "7ae7c53d4e6d5b7f"
   },
   "bookings-native-one-to-ones": {
     "skin": "native",
@@ -633,7 +633,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "e59f3db67ab8d59e"
+    "fingerprint": "b11dd69188445393"
   },
   "native-sign-in": {
     "skin": "native",
@@ -675,19 +675,19 @@
     "skin": "web",
     "width": 1280,
     "height": 1340,
-    "fingerprint": "6a6648871196a6f5"
+    "fingerprint": "45d39f9d1ee7b8d2"
   },
   "programs-class-today": {
     "skin": "web",
     "width": 880,
     "height": 1230,
-    "fingerprint": "e187061e10e3c920"
+    "fingerprint": "1a09c4a0b28ac210"
   },
   "programs-coach-client": {
     "skin": "web",
     "width": 880,
     "height": 2351,
-    "fingerprint": "6505f1d06a2202be"
+    "fingerprint": "c47e15c0e7361785"
   },
   "programs-history": {
     "skin": "web",
@@ -717,7 +717,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "b5f8a7909a3b39a4"
+    "fingerprint": "df94fb2a2439bd6d"
   },
   "programs-native-parts": {
     "skin": "native",
@@ -729,7 +729,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "17ca41cfa3d6c1c1"
+    "fingerprint": "fc82d8635ac6df05"
   },
   "programs-native-session": {
     "skin": "native",
@@ -747,7 +747,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "cbcca7105b0b0238"
+    "fingerprint": "7593757caca726e6"
   },
   "programs-parts": {
     "skin": "web",
@@ -759,7 +759,7 @@
     "skin": "web",
     "width": 820,
     "height": 2759,
-    "fingerprint": "da74cf452c14bcad"
+    "fingerprint": "78d8bb5e194704dc"
   },
   "programs-screen-class": {
     "skin": "web",
@@ -771,13 +771,13 @@
     "skin": "web",
     "width": 820,
     "height": 1568,
-    "fingerprint": "344abdf9b7edecd4"
+    "fingerprint": "80cd8e119a27efcf"
   },
   "programs-today": {
     "skin": "web",
     "width": 880,
     "height": 1708,
-    "fingerprint": "5d7e990e09cec34a"
+    "fingerprint": "4b65b852e0e6212b"
   },
   "rostering-away": {
     "skin": "web",

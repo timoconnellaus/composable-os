@@ -155,7 +155,7 @@ function TestsCard({
     ...read.workouts.map((w) => ({ key: w.key, of: w, test: null })),
   ];
   return (
-    <Card data-testid="tests">
+    <Card data-cos="part:programs.tests">
       <CardHeader>
         <CardTitle>{t("gym.results.tests")}</CardTitle>
       </CardHeader>

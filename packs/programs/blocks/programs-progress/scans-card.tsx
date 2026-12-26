@@ -81,7 +81,7 @@ export function ScansCard({
   const picked = shown ? firstMiddleLatest(shown.points) : [];
   const theirs = Boolean(personId);
   return (
-    <Card data-testid="scans">
+    <Card data-cos="part:programs.scans">
       <CardHeader>
         <CardTitle>{t("gym.results.bodyScans")}</CardTitle>
         <CardDescription>

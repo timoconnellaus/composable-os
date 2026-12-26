@@ -74,36 +74,40 @@ export function Progress({ programs, personId }: { programs: ProgressHooks; pers
           <CardTitle>{t("gym.results.bestLifts")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <Table className="w-full text-sm">
-            <TableHeader className="text-left text-xs text-muted-foreground">
-              <TableRow>
-                <TableHead>Exercise</TableHead>
-                <TableHead>Sets</TableHead>
-                <TableHead>Since</TableHead>
-                <TableHead>Best</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {progress.data.exercises.map((e) => (
-                <TableRow key={e.id}>
-                  <TableCell>{e.name}</TableCell>
-                  <TableCell>{e.sets}</TableCell>
-                  <TableCell>{e.first}</TableCell>
-                  <TableCell>{best(e.best)}</TableCell>
-                  <TableCell>
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      onClick={() => setExercise(exercise === e.id ? null : e.id)}
-                    >
-                      History
-                    </Button>
-                  </TableCell>
+          {progress.data.exercises.length ? (
+            <Table className="w-full text-sm">
+              <TableHeader className="text-left text-xs text-muted-foreground">
+                <TableRow>
+                  <TableHead>Exercise</TableHead>
+                  <TableHead>Sets</TableHead>
+                  <TableHead>Since</TableHead>
+                  <TableHead>Best</TableHead>
+                  <TableHead />
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {progress.data.exercises.map((e) => (
+                  <TableRow key={e.id}>
+                    <TableCell>{e.name}</TableCell>
+                    <TableCell>{e.sets}</TableCell>
+                    <TableCell>{e.first}</TableCell>
+                    <TableCell>{best(e.best)}</TableCell>
+                    <TableCell>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => setExercise(exercise === e.id ? null : e.id)}
+                      >
+                        History
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <EmptyState title={t("gym.results.noLifts")} />
+          )}
           {progress.data.capped ? (
             <p className="text-xs">Worked out over the latest sets only.</p>
           ) : null}

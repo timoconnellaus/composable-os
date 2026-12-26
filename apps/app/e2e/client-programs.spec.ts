@@ -204,7 +204,7 @@ test("a coach adds a client, writes their program and lines up the next one", as
 });
 
 // Stage 172: a coach has no Person page, so a client's tests, scans and goals open from the list of
-// clients. A lower time is the best, and a result deleted by mistake comes back.
+// clients. A lower time is the best.
 test("a coach adds a client's test results from the list of clients", async ({ page }) => {
   test.setTimeout(120_000);
   const row = unique("2 km row ");
@@ -225,7 +225,7 @@ test("a coach adds a client's test results from the list of clients", async ({ p
     .click();
 
   const progress = byName(page, "part:programs.client.progress");
-  const tests = progress.getByTestId("tests");
+  const tests = byName(progress, "part:programs.tests");
   const line = tests.getByRole("row").filter({ hasText: row });
   await expect(line).toContainText("No result yet", { timeout: 30_000 });
   const addResult = async (time: string, day: string) => {
@@ -251,9 +251,8 @@ test("a coach adds a client's test results from the list of clients", async ({ p
     .first()
     .click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete result" }).click();
-  await expect(tests.getByRole("status")).toContainText("Result deleted");
-  await expect(results.getByRole("listitem")).toHaveCount(1);
-  await tests.getByRole("button", { name: "Undo" }).click();
+  // Staff deleting a record waits for a yes, as the gym's approvals start out: it stays until then.
+  await expect(tests.getByRole("status")).toContainText("A manager will look at this");
   await expect(results.getByRole("listitem")).toHaveCount(2);
 
   // Body scans are off until a gym turns them on.

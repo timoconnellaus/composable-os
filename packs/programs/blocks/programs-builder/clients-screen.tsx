@@ -160,7 +160,7 @@ export function ClientsScreen({ programs }: { programs: ClientsHooks }) {
             </PageBack>
           }
         />
-        <div className="max-w-4xl px-6 pb-8 phone:px-4">
+        <div className="max-w-4xl px-6 py-6 phone:px-4">
           <Progress programs={progressHooks} personId={progressOf.id} />
         </div>
       </div>

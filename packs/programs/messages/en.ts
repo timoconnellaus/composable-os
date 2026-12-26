@@ -1365,6 +1365,7 @@ export const WORDS: Record<string, string> = {
   "gym.results.noGoals": "No goals yet",
   "gym.results.noGoalsLine": "A lift to reach, a time to beat, or anything in your own words.",
   "gym.results.noGoalsTheirs": "A lift to reach, a time to beat, or anything in words.",
+  "gym.results.noLifts": "Nothing logged yet",
   "gym.results.noResult": "No result yet",
   "gym.results.noResults": "No results yet",
   "gym.results.noScans": "No body scans yet",

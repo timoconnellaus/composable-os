@@ -72,7 +72,7 @@ export function GoalsCard({
     />
   );
   return (
-    <Card data-testid="goals">
+    <Card data-cos="part:programs.goals">
       <CardHeader>
         <CardTitle>{t("gym.results.goals")}</CardTitle>
         <CardDescription>
