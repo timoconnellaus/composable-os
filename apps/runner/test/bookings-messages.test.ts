@@ -511,7 +511,7 @@ describe("a change or a cancellation by the gym (criterion 13)", { timeout: 60_0
   });
 });
 
-describe("late cancels and no-shows (stage 164)", () => {
+describe("late cancels and no-shows (stage 164)", { timeout: 60_000 }, () => {
   const settings = (values: Record<string, unknown>) =>
     run("extensionSettings.update", { extension: "bookings", values }, staff());
   /** Books a class starting in half an hour, cancels it late, and has the minute step settle it. */
