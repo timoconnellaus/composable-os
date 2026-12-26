@@ -89,7 +89,7 @@ export interface BookEventProps {
   /** The confirmation page, on one of the deployment's allowed sites. */
   returnUrl: string;
   /** Given the order, and a visitor's token, before they leave to pay. */
-  onStarted: (order: StartedOrder) => void;
+  onStarted?: ((order: StartedOrder) => void) | undefined;
   /** Where somebody on a plan signs in for their own price. */
   signInUrl?: string | undefined;
   /** Where they write to the business: for more people than the page books. */
@@ -247,7 +247,7 @@ function ToBook({
       }
       const order = outcome.value;
       setAgreed(null);
-      onStarted(order);
+      onStarted?.(order);
       if (credit && order.total > 0) {
         setPaying({ id: order.id, token: order.token });
         return;
