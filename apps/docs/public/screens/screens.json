@@ -153,19 +153,19 @@
     "skin": "web",
     "width": 1024,
     "height": 486,
-    "fingerprint": "3c299e55b00570e2"
+    "fingerprint": "2b74325dd12ccb45"
   },
   "community-native-feed": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "fc587274d6c28b09"
+    "fingerprint": "82d731d20644ecae"
   },
   "community-settings": {
     "skin": "web",
     "width": 768,
     "height": 1017,
-    "fingerprint": "189766cb9fe02c37"
+    "fingerprint": "ad1cb4bab9824ec3"
   },
   "content-native-news": {
     "skin": "native",

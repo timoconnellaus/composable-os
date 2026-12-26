@@ -71,7 +71,7 @@ export interface PhotoToCheck {
   askedAt: string;
   askedByName: string | null;
   /** Null: the business added it. */
-  addedBy: { id: string; name: string } | null;
+  addedBy: { id: string; name: string | null } | null;
   hidden: boolean;
 }
 /** Whether children's accounts may share photos, and what is said beside the switch. */

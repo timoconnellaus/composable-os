@@ -96255,7 +96255,10 @@
                           "type": "string"
                         },
                         "name": {
-                          "type": "string"
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -96268,7 +96271,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "The person who added it; null for one the business added"
+                  "description": "The person who added it, with no name when they are in the Trash; null for one the business added"
                 },
                 "hidden": {
                   "type": "boolean"

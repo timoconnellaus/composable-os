@@ -107,6 +107,7 @@ export const WORDS: Record<string, string> = {
   "community.check.photo": "Photo",
   "community.check.inPhoto": "Someone in this photo wants it down",
   "community.check.yourPhoto": "Added by your team",
+  "community.check.someone": "Someone you've since removed",
   "community.check.photoAsked": "{name} is in this photo and asked for it to come down, {when}.",
   "community.check.photoAskedGone": "Someone in this photo asked for it to come down, {when}.",
   "community.check.photoHidden": "It's hidden from everyone until one of you looks.",

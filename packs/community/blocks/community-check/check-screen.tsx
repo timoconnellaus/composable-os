@@ -48,11 +48,15 @@ function itemOf(key: string | null | undefined): { kind: Kind; id: string } | nu
   return kind && id ? { kind: kind as Kind, id } : null;
 }
 
+/** Who added a photo, in words: null for one the team did. */
+const addedName = (photo: PhotoToCheck) =>
+  photo.addedBy ? (photo.addedBy.name ?? t("community.check.someone")) : null;
+
 /** A photo in an address. */
 const photoOf = (key: string | null | undefined) => /^photo-(.+)$/.exec(key ?? "")?.[1] ?? null;
 
 export function photoRowOf(photo: PhotoToCheck): CheckRow {
-  const name = photo.addedBy?.name ?? t("community.check.yourPhoto");
+  const name = addedName(photo) ?? t("community.check.yourPhoto");
   return {
     key: `photo-${photo.id}`,
     name,
@@ -321,6 +325,7 @@ function PhotoToCheckScreen({
     }
   }
   const { addedBy } = photo;
+  const name = addedName(photo);
   const when = whenSaid(photo.askedAt);
   return (
     <CheckPhotoView
@@ -338,8 +343,10 @@ function PhotoToCheckScreen({
           : t("community.check.photoAskedGone", { when }),
         t(photo.hidden ? "community.check.photoHidden" : "community.check.photoShown"),
       ]}
-      addedBy={addedBy ? { name: addedBy.name, first: firstName(addedBy.name) } : null}
-      onPerson={addedBy && links ? () => links.go(links.record("person", addedBy.id)) : undefined}
+      addedBy={name ? { name, first: firstName(name) } : null}
+      onPerson={
+        addedBy?.name && links ? () => links.go(links.record("person", addedBy.id)) : undefined
+      }
       onWhere={links ? () => links.go(links.record(photo.object, photo.record)) : undefined}
       asking={asking}
       onAsk={(open) => {

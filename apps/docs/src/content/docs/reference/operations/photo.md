@@ -325,9 +325,9 @@ No fields.
 | `items[].askedAt` | string | yes |   |   |
 | `items[].askedBy` | string or null | yes |   | Who asked: a person (per_…) or a staff account |
 | `items[].askedByName` | string or null | yes |   | Their name; null when they are gone |
-| `items[].addedBy` | object or null | yes |   | The person who added it; null for one the business added |
+| `items[].addedBy` | object or null | yes |   | The person who added it, with no name when they are in the Trash; null for one the business added |
 | `items[].addedBy.id` | string | yes |   |   |
-| `items[].addedBy.name` | string | yes |   |   |
+| `items[].addedBy.name` | string or null | yes |   |   |
 | `items[].hidden` | boolean | yes |   |   |
 
 ## photo.upload

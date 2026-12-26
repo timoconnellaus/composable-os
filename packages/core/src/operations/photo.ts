@@ -55,6 +55,7 @@ import {
   memberFile,
   memberFileGuard,
 } from "../photos/store.ts";
+import { jsonList } from "../records/common.ts";
 import {
   filesTotalSql,
   filesUsage,
@@ -64,6 +65,7 @@ import {
 } from "../records/files.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localDay } from "../time/local.ts";
+import { visibleSource } from "../visibility/index.ts";
 import { filesCapBytes, noticeNearlyFull, storageFull } from "./file.ts";
 import { loadRecord } from "./record-shape.ts";
 
@@ -581,6 +583,21 @@ export const photoTakeDown = defineOperation({
   },
 });
 
+/** The names of the people the caller may read, by id. */
+async function personNames(
+  ctx: HandlerContext,
+  ids: readonly (string | null)[],
+): Promise<Map<string, string>> {
+  const wanted = [...new Set(ids.filter((id): id is string => id?.startsWith("per_") === true))];
+  if (!wanted.length) return new Map();
+  const rows = await ctx.db
+    .selectFrom(visibleSource(ctx, "person"))
+    .select(["id", "display_name"])
+    .where("id", "in", jsonList(wanted))
+    .execute();
+  return new Map(rows.map((row) => [row.id, row.display_name]));
+}
+
 export const photoToCheck = defineOperation({
   name: "photo.toCheck",
   description:
@@ -597,9 +614,11 @@ export const photoToCheck = defineOperation({
         askedBy: z.string().nullable().describe("Who asked: a person (per_…) or a staff account"),
         askedByName: z.string().nullable().describe("Their name; null when they are gone"),
         addedBy: z
-          .object({ id: z.string(), name: z.string() })
+          .object({ id: z.string(), name: z.string().nullable() })
           .nullable()
-          .describe("The person who added it; null for one the business added"),
+          .describe(
+            "The person who added it, with no name when they are in the Trash; null for one the business added",
+          ),
         hidden: z.boolean(),
       }),
     ),
@@ -609,18 +628,18 @@ export const photoToCheck = defineOperation({
   actors: ["human"],
   mcp: { expose: false },
   async handler(_input, ctx) {
-    const { rows } = await sql<
-      MemberFileRow & { asker: string | null; asker_name: string | null; added_name: string | null }
-    >`
+    const { rows } = await sql<MemberFileRow & { asker: string | null; staff_name: string | null }>`
       SELECT f.*, coalesce(c.person_id, f.asked_by) AS asker,
-        coalesce(p.display_name, u.name) AS asker_name, a.display_name AS added_name
+        u.name AS staff_name
       FROM core_member_file f
       LEFT JOIN core_customer c ON c.id = f.asked_by
-      LEFT JOIN core_person p ON p.id = c.person_id
       LEFT JOIN core_user u ON u.id = f.asked_by
-      LEFT JOIN core_person a ON a.id = f.person_id
       WHERE f.asked_at IS NOT NULL AND (f.reviewed_at IS NULL OR f.asked_at > f.reviewed_at)
       ORDER BY f.asked_at, f.id LIMIT 50`.execute(ctx.db);
+    const names = await personNames(
+      ctx,
+      rows.flatMap((row) => [row.asker, row.person_id]),
+    );
     const items = [];
     for (const row of rows) {
       // One whose record went to the Trash meanwhile needs no checking: it opens for nobody.
@@ -631,9 +650,10 @@ export const photoToCheck = defineOperation({
         record: row.record_id as string,
         askedAt: new Date(row.asked_at as string).toISOString(),
         askedBy: row.asker,
-        askedByName: row.asker_name,
-        addedBy:
-          row.person_id && row.added_name ? { id: row.person_id, name: row.added_name } : null,
+        askedByName: row.staff_name ?? names.get(row.asker ?? "") ?? null,
+        addedBy: row.person_id
+          ? { id: row.person_id, name: names.get(row.person_id) ?? null }
+          : null,
         hidden: row.hidden_at !== null,
       });
     }
