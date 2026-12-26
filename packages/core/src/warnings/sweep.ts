@@ -5,6 +5,7 @@
 import type { CoreDatabase, CrmDb } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { adminNotice } from "../agreements/copy.ts";
+import { personName } from "../agreements/record.ts";
 import { invokeByName } from "../invoke.ts";
 import { endingsDue } from "../operations/warning-back.ts";
 import type { PlanPriceSweepOptions } from "../subscriptions/moves.ts";
@@ -32,16 +33,12 @@ export async function runWarningSweep(
       return done;
     } catch (error) {
       console.error("warnings: one person's hourly step failed", error);
-      const name = await db
-        .selectFrom("core_person")
-        .select("display_name")
-        .where("id", "=", person)
-        .executeTakeFirst();
+      const name = await personName(db, person);
       const ending = "id" in input;
       await adminNotice(db, now, {
         title: ending ? "A membership has not ended yet" : "Payments could not be checked",
         body:
-          `${name?.display_name ?? "Somebody"}: ` +
+          `${name ?? "Somebody"}: ` +
           (ending
             ? "ending their membership was not finished. It is tried again every hour. Look at " +
               "what they hold and what they have booked on their page."

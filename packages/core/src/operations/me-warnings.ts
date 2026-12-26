@@ -8,6 +8,7 @@
 // and nor is anything that was only written down.
 import { sql } from "kysely";
 import { z } from "zod";
+import { firstNameOf } from "../agreements/copy.ts";
 import { ConflictError, NotFoundError, OperationError, RateLimitedError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
@@ -144,13 +145,9 @@ export const meWarnings = defineOperation({
 /** The first names of those who wrote on the person's side: them, and their guardians. */
 async function firstNames(ctx: HandlerContext, ids: readonly (string | null)[]) {
   const wanted = [...new Set(ids.filter((id) => id !== null))];
-  if (!wanted.length) return new Map<string, string>();
-  const rows = await ctx.db
-    .selectFrom("core_person")
-    .select(["id", "given_name", "display_name"])
-    .where("id", "in", wanted)
-    .execute();
-  return new Map(rows.map((r) => [r.id, r.given_name || r.display_name]));
+  return new Map(
+    await Promise.all(wanted.map(async (id) => [id, await firstNameOf(ctx.db, id)] as const)),
+  );
 }
 
 export const meWarningAnswer = defineOperation({

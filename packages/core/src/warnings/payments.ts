@@ -13,6 +13,7 @@ import type { CoreDatabase } from "@composable-os/db";
 import { flag, jsonColumn } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { adminNotice } from "../agreements/copy.ts";
+import { personName } from "../agreements/record.ts";
 import { ConflictError, OperationError } from "../errors.ts";
 import { type AfterCommit, type HandlerContext, runAfterCommit } from "../operation.ts";
 import { untilDay } from "../person-stops/may.ts";
@@ -337,15 +338,11 @@ async function tellOwners(
   stopped: boolean,
   why: string,
 ): Promise<void> {
-  const person = await db
-    .selectFrom("core_person")
-    .select("display_name")
-    .where("id", "=", row.holder_person_id as string)
-    .executeTakeFirst();
+  const name = await personName(db, row.holder_person_id as string);
   const { timezone } = await loadTimezone(db);
   const next =
     row.trial_end && at(row.trial_end) > at(now) ? row.trial_end : row.current_period_end;
-  const whose = `${person?.display_name ?? "Somebody"}, ${row.plan_title}`;
+  const whose = `${name ?? "Somebody"}, ${row.plan_title}`;
   const look = "Look at it under Payments, Subscriptions.";
   if (stopped) {
     const day =
