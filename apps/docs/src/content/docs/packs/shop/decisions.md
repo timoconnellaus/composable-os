@@ -21,5 +21,11 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 0689](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0689-the-shop-pack-and-public-reads-through-a-public-record.md) | The Shop pack, and public reads through a public record |
 | [ADR 1042](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1042-the-shops-public-half-two-reads-and-one-shaping-function.md) | The shop's public half: two reads, one shaping function, the host's own buying |
 | [ADR 1930](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1930-a-thing-sold-is-counted-as-one-of-stocks-parts.md) | A thing sold is counted as one of Stock's parts |
+| [ADR 2430](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2430-what-members-pay-is-a-price-on-the-thing.md) | What members pay is a price on the thing |
+| [ADR 2450](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2450-told-when-there-is-one-to-be-had.md) | Told when there is one to be had |
+| [ADR 2451](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2451-a-shop-counts-what-it-chooses-to.md) | A shop counts what it chooses to |
+| [ADR 2452](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2452-each-location-has-its-own-stock.md) | Each location has its own stock |
+| [ADR 2453](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2453-things-lent-and-brought-back.md) | Things lent and brought back |
+| [ADR 2454](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2454-lent-and-bought-with-a-booking.md) | Lent and bought with a booking |
 
-The specification is stage 37's, [37-shop.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/37-shop.md).
+The specification is stage 185's, [185-shop-hire-and-lockers.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/185-shop-hire-and-lockers.md).

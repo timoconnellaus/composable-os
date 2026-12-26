@@ -1,6 +1,6 @@
 // One thing somebody has: since when and when it is due back, giving them longer, and charging for one
 // that isn't coming back. One kept for a class is handed out from here, in another size if need be.
-import { dateIn, formatDayTime, formatMajor, momentAt } from "@composable-os/client";
+import { clockIn, dateIn, formatDayTime, formatMajor, momentAt } from "@composable-os/client";
 import {
   dueWords,
   LOAN,
@@ -21,14 +21,12 @@ import {
   SelectValue,
 } from "../ui-select/select.tsx";
 
+const two = (n: number) => String(n).padStart(2, "0");
 /** 19:00, as a time field holds it. */
-const clockOf = (iso: string, zone: string | null) =>
-  new Intl.DateTimeFormat("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    ...(zone ? { timeZone: zone } : {}),
-  }).format(new Date(iso));
+const clockOf = (iso: string, zone: string | null) => {
+  const at = clockIn(iso, zone);
+  return at ? `${two(at.hour)}:${two(at.minute)}` : "";
+};
 
 /** Another one of the same, for one kept for a class: they need the next size up. */
 function OtherUnit({

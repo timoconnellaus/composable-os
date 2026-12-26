@@ -1738,7 +1738,7 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | Risk | `write` |
 | Audiences | `staff`, `customer`, `public` |
 | Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
-| Staff-only input | `anyway`, `leaveOutFees` |
+| Staff-only input | `anyway`, `leaveOutFees`, `personId`, `soldAt` |
 
 ### Input
 
@@ -1751,6 +1751,8 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | `lines[].priceId` | string |   | min length 1, max length 64 | A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start) |
 | `pay` | `"full"`, `"deposit"` |   | default `"full"` | full: pay the whole price now. deposit: pay the deposit now and the balance by its due date, when every line offers a deposit. |
 | `email` | string |   | max length 320 | The buyer's email address. Required when the caller is not a signed-in customer; a signed-in customer's order uses their account's address and must not pass one. |
+| `personId` | string |   | min length 1, max length 64 | Staff only: who is buying, by id, in place of `email`. Their receipt goes to the address on file, if there is one |
+| `soldAt` | string |   | min length 1, max length 64 | Staff only: the location it is sold at, whose shelf it comes off. Left out, the order's own |
 | `forPersonId` | string |   | min length 1, max length 64 | Who holds what it gives, when not the buyer: a child linked to the signed-in parent buying it, or anyone staff name. The buyer pays |
 | `agreements` | array of object |   | at most 20 | A visitor without an account only: what they agreed to on the way to paying, one entry per document the host says is due (each document's current version, the name they typed, a signature for a document agreed to by drawing, every answer for a health form). A signed-in customer agrees first (me.agreements.accept); staff never agree for anyone. |
 | `agreements[].versionId` | string | yes | min length 1, max length 64 | The version's id (agv_…) the visitor read |

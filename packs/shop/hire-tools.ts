@@ -117,8 +117,8 @@ async function readHires(ctx: Ctx, only?: string): Promise<z.infer<typeof hireOu
 export const hires = defineTool({
   description:
     "What can be hired: gear and lockers people bring back, with how long each is for, what it " +
-    "costs, its numbers or how many there are, and how many are out now. `plans`: what a member " +
-    "price can be for, null where there are no plans. Read-only.",
+    "costs, its numbers or how many there are, and how many are out now. `plans`: the plans a " +
+    "cheaper price can be for, null where there are none. Read-only.",
   input: z.object({ id: id.optional().describe("Only this one") }),
   output: z.object({
     hires: z.array(hireOut),

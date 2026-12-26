@@ -38,6 +38,39 @@ Corrects how many of a record there are, by a signed quantity with a reason (fou
 | `movementId` | string | yes |   |   |
 | `onHand` | number | yes |   | On hand once the movement is written |
 
+## stock.count
+
+Starts or stops counting one thing that is sold. A thing nobody counts is always in stock and its sales write nothing in the ledger. Starting takes how many are there now; from then on it sells out. Stopping forgets the count (the ledger keeps what moved), and ends counting it as another record. Counted already, or not counted already, it changes nothing: correct a count with stock.adjust. Needs stock:adjust. An assistant's or MCP client's call always waits for a person who holds it too.
+
+|  |  |
+| --- | --- |
+| Permission | `stock:adjust` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human`, `assistant`, `mcp` |
+| Also | always reviewed when called by `assistant`, `mcp` (`alwaysReview`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 80 | An extension object that declares stock |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `counted` | boolean | yes |   |   |
+| `onHand` | integer |   | ≥ 0, ≤ 1000000, default `0` | How many there are now, when counting starts |
+| `at` | array of object |   | at least 1, at most 100 | Instead of onHand, how many each location has: it is then counted as a thing of the pack that keeps stock at places (stock.countAs), made with a place for each location |
+| `at[].location` | string | yes | min length 1, max length 64 |   |
+| `at[].onHand` | integer | yes | ≥ 0, ≤ 1000000 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes |   |   |
+| `id` | string | yes |   |   |
+| `counted` | boolean | yes |   |   |
+| `onHand` | number or null | yes |   | Null while nobody counts it |
+
 ## stock.countAs
 
 Counts a thing sold as a record kept in several places, so there is one number for both: a shop's variant that is also a part in the store and on the vans. Its sales then come off that record, first at the place named, then wherever most is held, and buyers are told of the total. What it has on hand moves there, to the place named. Its own opening stock and corrections are refused from then on: they are made on that record. Several things may be counted as one record. Called again with another place, only the place sales come off first changes. With `as: null` it is counted by itself again, starting at none: what was there stays with the other record. Refused while an unpaid order holds any. Needs stock:adjust. An assistant's or MCP client's call always waits for a person who holds it too.
@@ -89,6 +122,7 @@ How many of a thing in stock there are (a variant of an item in a shop). Staff g
 | --- | --- | --- | --- | --- |
 | `object` | string | yes | min length 1, max length 80 | An extension object that declares stock |
 | `id` | string | yes | min length 1, max length 64 |   |
+| `location` | string |   | min length 1, max length 64 | What one location has, for a thing kept in places that are at locations: available is then no more than its places hold |
 
 ### Output
 
@@ -97,6 +131,7 @@ How many of a thing in stock there are (a variant of an item in a shop). Staff g
 | `object` | string | yes |   |   |
 | `id` | string | yes |   |   |
 | `status` | `"in_stock"`, `"low"`, `"sold_out"` | yes |   | `low` only when the object shows a low-stock warning and few are left |
+| `counted` | boolean |   |   | Staff only: false for a thing nobody counts, which is always in stock |
 | `available` | number |   |   | How many can be bought now. Shown to outsiders only when `show` allows |
 | `onHand` | number |   |   | Staff only: how many there are, sold ones gone |
 | `held` | number |   |   | Staff only: how many unpaid orders hold |
@@ -108,6 +143,11 @@ How many of a thing in stock there are (a variant of an item in a shop). Staff g
 | `places` | array of object |   |   | Staff only, for a thing kept in several places: how many each place holds, by the place's record id; a place holding none is left out |
 | `places[].place` | string | yes |   |   |
 | `places[].onHand` | number | yes |   |   |
+| `here` | object |   |   | Staff only: what stock.adjust takes to correct it (at the location asked for), and how many are there. Left out when nobody counts it, or it is not kept at that location |
+| `here.object` | string | yes |   |   |
+| `here.id` | string | yes |   |   |
+| `here.place` | string or null | yes |   |   |
+| `here.onHand` | number | yes |   |   |
 | `recent` | array of object |   |   | Staff only: the last five movements, newest first; the rest is stock.movements |
 | `recent[].id` | string | yes |   |   |
 | `recent[].kind` | string | yes |   |   |
@@ -221,3 +261,33 @@ Records a record's opening stock: how many there are when it is first counted (a
 | `id` | string | yes |   |   |
 | `movementId` | string | yes |   |   |
 | `onHand` | number | yes |   | On hand once the movement is written |
+
+## stock.return
+
+Puts back on the shelf what somebody brought back from an order: some or all of one line, up to what it sold less what came back already. Written in the ledger as `returned`, at the place it was sold from unless another is named. It moves no money: a refund is order.refund. What is broken is not put back. Needs stock:adjust. An assistant's or MCP client's call always waits for a person who holds it too.
+
+|  |  |
+| --- | --- |
+| Permission | `stock:adjust` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human`, `assistant`, `mcp` |
+| Also | always reviewed when called by `assistant`, `mcp` (`alwaysReview`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `order` | string | yes | min length 1, max length 64 |   |
+| `line` | string | yes | min length 1, max length 64 | The order line's id |
+| `quantity` | integer |   | ≥ 1, ≤ 1000, default `1` |   |
+| `place` | string |   | min length 1, max length 63 | For a thing kept in several places: the id of the place's record (the warehouse, a van). Needed there; left out where there is one place |
+| `note` | string |   | max length 500 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `movementId` | string | yes |   |   |
+| `returned` | number | yes |   | How many of the line have come back in all |
+| `left` | number | yes |   | How many more of it could |

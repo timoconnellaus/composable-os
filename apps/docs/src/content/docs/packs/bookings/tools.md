@@ -2037,6 +2037,7 @@ What a class, a one to one or a room booked for itself needs, before it is booke
 | `gear[].ways[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` | yes |   | own (they have some), borrow, buy, or none (go without, only for nice to have) |
 | `gear[].ways[].price` | number | yes |   |   |
 | `gear[].ways[].free` | boolean | yes |   |   |
+| `gear[].gone` | array of `"own"`, `"borrow"`, `"buy"`, `"none"` |   |   | Ways usually offered that there are none left for: all lent, or sold out |
 | `gear[].said` | `"own"`, `"borrow"`, `"buy"`, `"none"` or null | yes |   |   |
 | `gear[].start` | `"own"`, `"borrow"`, `"buy"`, `"none"` or null | yes |   |   |
 | `gear[].last` | boolean | yes |   | The start is what they said last time |
@@ -2153,6 +2154,7 @@ No fields.
 | `gear[].start` | `"none"`, `"borrow"`, `"buy"` | yes |   | What everybody starts on until they say |
 | `gear[].buyId` | string or null | yes |   | The shop product they can buy |
 | `gear[].freeWith` | array of string | yes |   | The plans it is free with |
+| `gear[].lendId` | string or null | yes | default `null` | The shop's hire it is borrowed from, so none is offered once they are all out |
 | `places` | array of object | yes |   |   |
 | `places[].kind` | `"classType"`, `"service"`, `"room"` | yes |   |   |
 | `places[].id` | string | yes |   |   |
@@ -2167,6 +2169,9 @@ No fields.
 | `products.id` | string | yes |   |   |
 | `products.name` | string | yes |   |   |
 | `products.price` | number or null | yes |   |   |
+| `hires` | array of object or null | yes |   | What the shop lends, which borrowed gear can be taken from |
+| `hires.id` | string | yes |   |   |
+| `hires.name` | string | yes |   |   |
 | `plans` | array of object or null | yes |   |   |
 | `plans.id` | string | yes |   |   |
 | `plans.name` | string | yes |   |   |
@@ -2223,6 +2228,7 @@ Save a thing people need (grip socks), or make a new one (no gearId): whether th
 | `start` | `"none"`, `"borrow"`, `"buy"` |   | default `"none"` |   |
 | `buyId` | string or null |   | default `null` |   |
 | `freeWith` | array of string |   | at most 50, default `[]` |   |
+| `lendId` | string or null |   | default `null` | The shop's hire it is borrowed from, so none is offered once they are all out |
 | `gearId` | string |   | min length 1, max length 64 |   |
 
 #### Output
@@ -3564,7 +3570,7 @@ No fields.
 
 ## Gear from the shop
 
-Gear a class needs can be bought with the booking, at the shop's price. On only while [shop](/packs/shop/) is installed and on.
+Gear a class needs can be bought with the booking, at the shop's price, or borrowed while there is one left. On only while [shop](/packs/shop/) is installed and on.
 
 ## Gear that comes with a plan
 

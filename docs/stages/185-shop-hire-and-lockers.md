@@ -92,14 +92,14 @@ suppliers, and giving money back for a return (stage 37 step 4).
 
 ## Status
 
-- **Step 1** — built — PR #PRNUM — The host: `stock.startsOff`, `stock.count`, `stock.return`,
+- **Step 1** — built — PR #1 — The host: `stock.startsOff`, `stock.count`, `stock.return`,
   `stock.placesAt`, `states.after` with `ifFree`, `lends`, and `gear.lend` (ADRs 2450 to 2454;
   migration 2650)
 
-- **Step 2** — built — PR #PRNUM — Shop: hire, numbers, loans, people waiting, their tools, and the
+- **Step 2** — built — PR #1 — Shop: hire, numbers, loans, people waiting, their tools, and the
   permission `shop:lend`
 
-- **Step 3** — built — PR #PRNUM — Gear and hire, Hire and lockers, Count and Sell for staff; the shop,
+- **Step 3** — built — PR #1 — Gear and hire, Hire and lockers, Count and Sell for staff; the shop,
   lockers and hire in the app; "Tell me" and what somebody has on the website
 
-- **Step 4** — built — PR #PRNUM — The demo gym, the docs, and hire in a trades business
+- **Step 4** — built — PR #1 — The demo gym, the docs, and hire in a trades business

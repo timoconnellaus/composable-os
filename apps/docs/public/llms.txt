@@ -191,7 +191,7 @@
 - [Rostering: operations and tools](https://docs.composableos.dev/packs/rostering/tools/)
 - [Shop: data model](https://docs.composableos.dev/packs/shop/data-model/)
 - [Shop: decisions](https://docs.composableos.dev/packs/shop/decisions/)
-- [Shop](https://docs.composableos.dev/packs/shop/): One list of what a business sells, in its versions, sold online, in person or both, with stock the host keeps, ways to get an order to its buyer, and the shipments staff pack and send.
+- [Shop](https://docs.composableos.dev/packs/shop/): One list of what a business sells and what it lends, with stock the host keeps, ways to get an order to its buyer, the shipments staff pack and send, and who has the gear and lockers.
 - [Shop: messages](https://docs.composableos.dev/packs/shop/messages/)
 - [Shop: permissions and roles](https://docs.composableos.dev/packs/shop/permissions/)
 - [Shop: screens](https://docs.composableos.dev/packs/shop/screens/)
@@ -497,8 +497,17 @@
 - [rostering-week](https://docs.composableos.dev/reference/blocks/rostering-week/): The roster week (stage 45 step 7): a week grid, days across on a wide screen and one under another on a phone, each day's shifts in order of start with the kind of work, the place and who is on it; shifts with nobody on them marked, my own highlighted, an open offer shown.
 - [shop-basket](https://docs.composableos.dev/reference/blocks/shop-basket/): The basket for a site (stage 84 step 1): what the buyer has put in it, kept on their device, each line priced by the host (`order.quote`), with how many and a way to take it out, the goods' total and the way on to checkout.
 - [shop-checkout](https://docs.composableos.dev/reference/blocks/shop-checkout/): Checkout for a site (stage 84 step 1): how the basket gets to the buyer (posted or collected), the address for post, their email when they are not signed in, what must be agreed to first, then the payment provider's page and back.
+- [shop-count](https://docs.composableos.dev/reference/blocks/shop-count/): Counting the shelf on a phone (stage 185): how many of each there are in big numbers, a plus, a minus and one Save.
+- [shop-gear](https://docs.composableos.dev/reference/blocks/shop-gear/): Gear and hire (agreed mock-up: .kim/mockups/gym/community/gym-screens.html, #gear): who has something of ours and when it is due back, with one press when it is back, and what is kept for a class to hand out.
+- [shop-hire-setup](https://docs.composableos.dev/reference/blocks/shop-hire-setup/): What people can hire (stage 185): each kind of gear or set of lockers with how many are out, and the panel one is added or changed in.
 - [shop-item](https://docs.composableos.dev/reference/blocks/shop-item/): An item's page for a site (stage 84 step 1): its pictures, name, price and description, a choice for each of its options (Size, Colour), how many, whether the version chosen is low or sold out, and \"Add to basket\".
 - [shop-items](https://docs.composableos.dev/reference/blocks/shop-items/): The shop page for a site (stage 84 step 1): the items on sale online as tiles, a picture, the name, the price and whether it has sold out, with a filter by category.
+- [shop-mine](https://docs.composableos.dev/reference/blocks/shop-mine/): Lockers and hire in My account on the website (stage 185): what somebody has, when it is due or next paid, and giving a locker up.
+- [shop-native-mine](https://docs.composableos.dev/reference/blocks/shop-native-mine/): Lockers and hire in the app (stage 185): what somebody has now with when it is due or next paid, giving a locker up, and taking a free one.
+- [shop-native-parts](https://docs.composableos.dev/reference/blocks/shop-native-parts/): A page of the shop in the app: its way back and title, what was refused, what it holds, and the button along the foot with the line that goes with it.
+- [shop-native-shop](https://docs.composableos.dev/reference/blocks/shop-native-shop/): The shop in the app (stage 185): what is on sale, the basket, paying by card and collecting at the desk, how each order stands (\"Ready to collect\"), and the way in to lockers and hire.
+- [shop-parts](https://docs.composableos.dev/reference/blocks/shop-parts/): Parts the shop's staff screens share (stage 185): what was just done with its Undo, finding a person, and which location is looked at.
+- [shop-sell](https://docs.composableos.dev/reference/blocks/shop-sell/): A sale at the desk (stage 185): press what they are buying, choose who, take the payment.
 - [signage-control](https://docs.composableos.dev/reference/blocks/signage-control/): Screens (stage 83 step 5): the business's screens on the wall and what each shows, to change from the admin.
 - [signage-slides](https://docs.composableos.dev/reference/blocks/signage-slides/): Slides (stage 83 step 5): the posters the screens turn through, a library with its editor.
 - [signage-tv](https://docs.composableos.dev/reference/blocks/signage-tv/): The TV's page (stage 83 step 5; ADRs 1030 and 1032): what the desk origin's /screen draws.
@@ -703,6 +712,7 @@
 - [jobChange.* operations](https://docs.composableos.dev/reference/operations/jobchange/): The core operations named jobChange.*
 - [journey.* operations](https://docs.composableos.dev/reference/operations/journey/): The core operations named journey.*
 - [judge.* operations](https://docs.composableos.dev/reference/operations/judge/): The core operations named judge.*
+- [lend.* operations](https://docs.composableos.dev/reference/operations/lend/): The core operations named lend.*
 - [location.* operations](https://docs.composableos.dev/reference/operations/location/): The core operations named location.*
 - [me.* operations](https://docs.composableos.dev/reference/operations/me/): The core operations named me.*
 - [media.* operations](https://docs.composableos.dev/reference/operations/media/): The core operations named media.*

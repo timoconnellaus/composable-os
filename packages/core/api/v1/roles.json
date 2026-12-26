@@ -830,6 +830,7 @@
       "label": "Shop hire: lend gear and lockers, take them back, and see who has what and when it is due.",
       "restricted": false,
       "operations": [
+        "x.shop.findPeople",
         "x.shop.giveBack",
         "x.shop.handOut",
         "x.shop.hireChoices",
@@ -1070,6 +1071,23 @@
           "native": {
             "block": "programs-native-progress",
             "export": "ProgressScreen"
+          }
+        }
+      }
+    },
+    "shop": {
+      "hooks": "createShopHooks",
+      "sections": {
+        "mine": {
+          "label": "Lockers and hire",
+          "order": 45,
+          "web": {
+            "block": "shop-mine",
+            "export": "MyHires"
+          },
+          "native": {
+            "block": "shop-native-mine",
+            "export": "MyHiresScreen"
           }
         }
       }

@@ -212254,6 +212254,66 @@
       "pack": "rostering"
     },
     {
+      "name": "x.shop.findPeople",
+      "description": "Look a person up by name to lend or sell them something: at most 10 people whose name contains the text, each with their email so two of one name are told apart. Read-only. (Extension tool from Shop 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "people"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "shop"
+    },
+    {
       "name": "x.shop.giveBack",
       "description": "Something hired is back: it is free for the next person at once. For a locker, this ends it, and nothing more is charged from today. (Extension tool from Shop 0.1.0.)",
       "risk": "write",
@@ -212407,6 +212467,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.shop.findPeople",
         "x.shop.hireChoices",
         "x.shop.hires",
         "x.shop.shelf",
@@ -212575,6 +212636,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.shop.findPeople",
         "x.shop.hireChoices",
         "x.shop.hires",
         "x.shop.shelf",
@@ -212755,7 +212817,7 @@
     },
     {
       "name": "x.shop.hires",
-      "description": "What can be hired: gear and lockers people bring back, with how long each is for, what it costs, its numbers or how many there are, and how many are out now. Read-only. (Extension tool from Shop 0.1.0.)",
+      "description": "What can be hired: gear and lockers people bring back, with how long each is for, what it costs, its numbers or how many there are, and how many are out now. `plans`: the plans a cheaper price can be for, null where there are none. Read-only. (Extension tool from Shop 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -212954,10 +213016,44 @@
               ],
               "additionalProperties": false
             }
+          },
+          "plans": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
-          "hires"
+          "hires",
+          "plans",
+          "currency"
         ],
         "additionalProperties": false
       },
@@ -213149,6 +213245,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.shop.findPeople",
         "x.shop.hireChoices",
         "x.shop.hires",
         "x.shop.shelf",
@@ -213324,6 +213421,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.shop.findPeople",
         "x.shop.hireChoices",
         "x.shop.hires",
         "x.shop.shelf",
@@ -213451,6 +213549,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.shop.findPeople",
         "x.shop.hireChoices",
         "x.shop.hires",
         "x.shop.shelf",
@@ -213578,6 +213677,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.shop.findPeople",
         "x.shop.hireChoices",
         "x.shop.hires",
         "x.shop.shelf",
@@ -213705,6 +213805,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.shop.findPeople",
         "x.shop.hireChoices",
         "x.shop.hires",
         "x.shop.shelf",
@@ -213837,6 +213938,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.shop.findPeople",
         "x.shop.hireChoices",
         "x.shop.hires",
         "x.shop.shelf",
@@ -214000,6 +214102,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.shop.findPeople",
         "x.shop.hireChoices",
         "x.shop.hires",
         "x.shop.shelf",
@@ -214447,6 +214550,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.shop.findPeople",
         "x.shop.hireChoices",
         "x.shop.hires",
         "x.shop.shelf",
@@ -214579,6 +214683,10 @@
                     "null"
                   ]
                 },
+                "soldOut": {
+                  "type": "boolean",
+                  "description": "Counted, and none are left to sell"
+                },
                 "tellAt": {
                   "description": "Staff are told at this many left",
                   "type": [
@@ -214640,6 +214748,7 @@
                 "onHand",
                 "held",
                 "available",
+                "soldOut",
                 "tellAt",
                 "low",
                 "waiting",
@@ -214647,10 +214756,25 @@
               ],
               "additionalProperties": false
             }
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "takeNow": {
+            "description": "With `sale`: the \"Take it now\" option an order made at the desk names",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
-          "rows"
+          "rows",
+          "currency",
+          "takeNow"
         ],
         "additionalProperties": false
       },
