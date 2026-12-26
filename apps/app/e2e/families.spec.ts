@@ -5,7 +5,7 @@
 // the page it opens. The blocks are the ones a client app copies, mounted at `/blocks` (development
 // only), signed in as a member by the host's code.
 import { type APIRequestContext, type Browser, expect, type Page, test } from "@playwright/test";
-import { choose, open, unique } from "./helpers.ts";
+import { choose, onItsDay, open, unique } from "./helpers.ts";
 import {
   addFakeResource,
   connectFake,
@@ -174,11 +174,12 @@ test("a parent adds their child, signs, joins them and books, and another parent
     object: "bookings.classtype",
     values: { name: className, ...ages },
   });
+  const startsAt = new Date(Date.now() + 3 * HOUR).toISOString();
   const klass = await op<{ id: string }>(page.request, "record.create", {
     object: "bookings.class",
     values: {
       classType: classType.id,
-      startsAt: new Date(Date.now() + 3 * HOUR).toISOString(),
+      startsAt,
       endsAt: new Date(Date.now() + 4 * HOUR).toISOString(),
       timezone: "UTC",
       places: 6,
@@ -246,6 +247,7 @@ test("a parent adds their child, signs, joins them and books, and another parent
     await tab.goto(block("bookings-timetable", "Timetable"));
     const timetable = tab.getByRole("region", { name: "Timetable" });
     await choose(timetable.getByLabel("Who is it for?"), child);
+    await onItsDay(timetable, startsAt);
     await timetable.getByRole("button", { name: `Book ${className}` }).click();
     await expect(timetable.getByRole("status")).toContainText(
       `Booked for ${child} Nair: ${className}`,
