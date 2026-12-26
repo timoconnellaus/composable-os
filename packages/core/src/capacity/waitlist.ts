@@ -625,15 +625,10 @@ export async function waitlistPosition(
   t: WaitlistTarget,
   id: string,
 ): Promise<{ position: number; waiting: number } | null> {
-  const [source, on, state, order] = [
-    ident(t.source),
-    ident(t.onColumn),
-    ident(t.stateColumn),
-    orderSql(t),
-  ];
+  const [on, state, order] = [ident(t.onColumn), ident(t.stateColumn), orderSql(t)];
   const { rows } = await db.executeQuery<{ position: number | string; waiting: number | string }>(
     CompiledQuery.raw(
-      `SELECT position, waiting FROM (SELECT w.id, row_number() OVER (ORDER BY ${order}, w.id) AS position, count(*) OVER () AS waiting FROM ${source} w WHERE w.${state} = ? AND w.${on} = (SELECT m.${on} FROM ${source} m WHERE m.id = ? AND m.${state} = ?)) q WHERE q.id = ?`,
+      `SELECT position, waiting FROM (SELECT w.id, row_number() OVER (ORDER BY ${order}, w.id) AS position, count(*) OVER () AS waiting FROM ${ident(t.source)} w WHERE w.${state} = ? AND w.${on} = (SELECT m.${on} FROM ${ident(t.source)} m WHERE m.id = ? AND m.${state} = ?)) q WHERE q.id = ?`,
       [t.waitlist.state, id, t.waitlist.state, id],
     ),
   );
