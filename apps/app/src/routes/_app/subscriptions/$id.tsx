@@ -406,8 +406,27 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
   async function onUnpause() {
     setError(null);
     try {
-      await unpause.mutateAsync({ id: s.id, reason: "Ended early by staff" });
-      toast.success("Asked the payment provider to end the pause");
+      const out = await unpause.mutateAsync({ id: s.id, reason: "Ended early by staff" });
+      const paused = s.state === "paused";
+      if (out.asked === "unknown") {
+        toast.warning(
+          paused
+            ? "Asked the payment provider to end the pause; its answer was lost. Ask again if it stays paused"
+            : "Asked the payment provider to withdraw the pause; its answer was lost. Ask again if it still shows here",
+        );
+      } else if (out.asked === "pending") {
+        toast.success(
+          paused
+            ? "Ending the pause waits for approval at the payments gatekeeper"
+            : "Withdrawing the pause waits for approval at the payments gatekeeper",
+        );
+      } else {
+        toast.success(
+          paused
+            ? "Asked the payment provider to end the pause"
+            : "Asked the payment provider to withdraw the pause",
+        );
+      }
     } catch (err) {
       setError(errorMessage(err));
     }

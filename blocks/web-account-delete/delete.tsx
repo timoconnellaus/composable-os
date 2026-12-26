@@ -18,7 +18,6 @@
 import {
   type AccountHooks,
   type AccountSignIn,
-  accountErrorWords,
   DELETE_WORD,
   type DeletePreview,
   deleteConfirmInput,
@@ -67,7 +66,7 @@ export function DeleteAccount({
     const outcome = await sensitive(() => remove.mutateAsync({}));
     setBusy(false);
     if (outcome.kind === "sign_in_again") setStep({ kind: "sign_in_again", resume: "preview" });
-    else if (outcome.kind === "failed") setProblem(accountErrorWords(outcome.error));
+    else if (outcome.kind === "failed") setProblem(deleteErrorWords(outcome.error));
     else if (isDeletePreview(outcome.value)) {
       setTyped("");
       setStep({ kind: "preview", preview: outcome.value, changed });

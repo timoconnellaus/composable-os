@@ -169,6 +169,10 @@ describe("deleting the account", () => {
         /^Your account was not deleted\. .*subscription you pay for/,
       );
     }
+    // Said by the preview too, before anything was asked: no other subscription is mentioned.
+    const waiting = new ApiError("conflict", "x", 409, { rule: "cooling_off_unconfirmed" });
+    expect(deleteErrorWords(waiting)).toMatch(/^Your account can't be deleted yet\. Cooling off/);
+    expect(deleteErrorWords(waiting)).not.toContain("any others");
     expect(deleteErrorWords(new Error("x"))).toBe("That did not go through. Please try again.");
   });
 });

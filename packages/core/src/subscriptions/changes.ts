@@ -848,8 +848,12 @@ export function callOutcomeOf(result: {
   };
 }
 
-/** What asking the provider and keeping its answer need: a handler's context, or the cron's. */
-export type AskContext = Pick<HandlerContext, "db" | "integrations" | "operation">;
+/**
+ * What asking the provider and keeping its answer need: a handler's context, or the cron's (which
+ * has no principal).
+ */
+export type AskContext = Pick<HandlerContext, "db" | "integrations" | "operation"> &
+  Partial<Pick<HandlerContext, "principal">>;
 
 /**
  * Writes what came of a call on the change, with an audit row of the host's (review of 32b).
@@ -956,7 +960,9 @@ export async function askProvider(
     });
   }
   if (outcome === "refused") {
-    throw new ConflictError(`The payment provider refused it, so nothing changed: ${error}`, {
+    const refused = "The payment provider refused it, so nothing changed";
+    // The provider's own words are for staff; the change keeps them (`call_error`, `end_error`).
+    throw new ConflictError(ctx.principal?.kind === "staff" ? `${refused}: ${error}` : refused, {
       subscription: row.id,
       change: changeId,
       rule: "provider_refused",

@@ -562,7 +562,7 @@ describe("confirming (criterion 10)", () => {
     const deadline = new Date(Date.now() + DAY).toISOString();
     await rawSql.run(
       `INSERT INTO core_subscription_cool_off (subscription_id, holder_person_id, asked_by, days, window_ends_at, state, call_outcome, asked_at, deadline_at, last_asked_at, updated_at)
-       VALUES (?, ?, 'payer', 14, ?, 'asked', 'pending', ?, ?, ?, ?)`,
+       VALUES (?, ?, 'payer', 14, ?, 'asked', 'sent', ?, ?, ?, ?)`,
       id,
       buyer.principal.personId,
       deadline,

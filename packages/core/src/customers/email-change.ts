@@ -559,8 +559,10 @@ export async function afterEmailChanged(
 
 /**
  * Gives the payment provider the new address for every provider customer `personId` pays through
- * (one per subscription a guest started, ADR 0487). Returns how many were asked. Nothing to do,
- * and no payments connection needed, when they pay nothing.
+ * (one per subscription a guest started, ADR 0487). The gatekeeper answers a refusal in its result
+ * and does not throw, so it is read here: one not taken is logged and not counted, and the others
+ * are still asked. Returns how many were taken. Nothing to do, and no payments connection needed,
+ * when they pay nothing.
  */
 async function giveProviderNewEmail(
   ctx: HandlerContext,
@@ -577,17 +579,29 @@ async function giveProviderNewEmail(
     .execute();
   if (!rows.length) return 0;
   // Loaded lazily: the orders module reaches this one.
+  const { callOutcomeOf } = await import("../subscriptions/changes.ts");
   const { callSubscriptionGatekeeper, paymentsTarget } = await import("../orders/gateway.ts");
   const target = await paymentsTarget(ctx.db);
   let asked = 0;
   for (const row of rows) {
     if (row.provider !== target.provider || !row.customer_ref) continue;
-    await callSubscriptionGatekeeper(ctx.integrations, target, "updateCustomerEmail", {
-      customerRef: row.customer_ref,
-      email: change.newEmail,
-      changeId: change.id,
-    });
-    asked += 1;
+    // A call that fails may have reached the provider: no clear answer.
+    const outcome = await callSubscriptionGatekeeper(
+      ctx.integrations,
+      target,
+      "updateCustomerEmail",
+      { customerRef: row.customer_ref, email: change.newEmail, changeId: change.id },
+    ).then(
+      (result) => callOutcomeOf(result).outcome,
+      () => "unknown" as const,
+    );
+    if (outcome === "sent" || outcome === "pending") asked += 1;
+    // The provider's own words are left out: they may name the address.
+    else {
+      console.error(
+        `sign-in address changed, but the payment provider did not take it (${outcome}) for ${row.customer_ref}`,
+      );
+    }
   }
   return asked;
 }
