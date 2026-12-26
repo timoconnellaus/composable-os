@@ -9,10 +9,12 @@ import { expectReadable, mine, words } from "./frame.ts";
 async function expectBar(page: Page): Promise<void> {
   const { side } = await mine(page);
   const labels = side.bar.map((key) => side.areas.find((a) => a.key === key)?.label ?? key);
+  // A role whose bar holds all it has needs no Menu.
+  if (side.more) labels.push("Menu");
   const items = byName(page, "part:foot-bar").locator('[data-cos^="part:foot-"]');
-  await expect(items).toHaveCount(labels.length + 1);
-  expect(await byName(page, "part:foot-bar").textContent()).toBe([...labels, "Menu"].join(""));
-  expect(labels.length + 1).toBeLessThanOrEqual(5);
+  await expect(items).toHaveCount(labels.length);
+  expect(await byName(page, "part:foot-bar").textContent()).toBe(labels.join(""));
+  expect(labels.length).toBeLessThanOrEqual(5);
   for (const height of await items.evaluateAll((all) =>
     all.map((item) => item.getBoundingClientRect().height),
   )) {
@@ -106,10 +108,7 @@ test("the front desk and a coach have their own bar and menu", async ({
     const watch = watchRefusals(coach.page);
     await open(coach.page, "/");
     const { side } = await mine(coach.page);
-    const links = byName(coach.page, "part:foot-bar").getByRole("link");
-    expect(await words(links.locator("xpath=.."))).toEqual(
-      side.bar.map((key) => side.areas.find((a) => a.key === key)?.label),
-    );
+    await expectBar(coach.page);
     for (const key of side.bar) {
       const link = byName(coach.page, `part:foot-${key}`);
       await link.click();

@@ -26,6 +26,7 @@ export interface Mine {
     }[];
     add: { key: string; label: string }[];
     bar: string[];
+    more: boolean;
     settings: {
       back: string;
       groups: { label: string; entries: { label: string; route: string }[] }[];
@@ -51,6 +52,19 @@ export const words = async (links: Locator) =>
 
 /** A part of the frame has no fault axe finds: names, roles, contrast. */
 export async function expectReadable(page: Page, selector: string): Promise<void> {
+  // Read once a fade has ended: half drawn, every colour is a paler one.
+  await expect
+    .poll(() =>
+      page
+        .locator(selector)
+        .evaluate(
+          (part) =>
+            part
+              .getAnimations({ subtree: true })
+              .filter((a) => a.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY).length,
+        ),
+    )
+    .toBe(0);
   const { violations } = await new AxeBuilder({ page })
     .include(selector)
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
