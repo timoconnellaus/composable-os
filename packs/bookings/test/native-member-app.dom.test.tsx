@@ -32,7 +32,7 @@ import {
   signIn,
 } from "../../../apps/screens/previews/data/account.ts";
 import { justMe, myWeek, week } from "../../../apps/screens/previews/data/bookings.ts";
-import { doorCode, getInNow } from "../../../apps/screens/previews/data/getting-in.ts";
+import { doorCode, getInNow, ownDoorCode } from "../../../apps/screens/previews/data/getting-in.ts";
 import {
   harbourRoadPage,
   myHome,
@@ -478,6 +478,8 @@ describe("the gym's phone app", () => {
         fakeClient<DoorOperations>(DOOR_HOOKS_CALL, {
           "me.getIn": getInNow,
           "me.getIn.code": doorCode,
+          "me.door.open": { result: "open", reason: null },
+          "me.door.code": ownDoorCode,
         }),
       );
       await open({}, undefined, undefined, { door });
@@ -1126,6 +1128,8 @@ describe("with more than one location", () => {
           doors.push(["code", input.location]);
           return doorCode;
         },
+        "me.door.open": { result: "open", reason: null },
+        "me.door.code": ownDoorCode,
       }),
     );
     await open(timetable, undefined, undefined, { ...at({}, "loc_2"), door });

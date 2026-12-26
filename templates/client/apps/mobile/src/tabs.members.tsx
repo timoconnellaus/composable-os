@@ -33,6 +33,7 @@ import type { AppTab } from "./blocks/native-app/app-shell.tsx";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
 import { addToPhone } from "./calendar.ts";
 import { lastLocation } from "./last-location.ts";
+import { where } from "./where.ts";
 
 export type TabKey = MemberTab;
 
@@ -108,6 +109,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
           openUrl: (url) => void Linking.openURL(url),
         },
         door: hooks.door,
+        ...(where ? { where } : {}),
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},
       }),

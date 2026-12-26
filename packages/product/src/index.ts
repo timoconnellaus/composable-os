@@ -377,6 +377,12 @@ export interface MobileApp {
    * only. Left out: no alerts, and the app never asks.
    */
   alerts?: { firebase?: string };
+  /**
+   * The app opens the business's doors (stage 190, ADR 2503): built so that it can ask where the
+   * phone is, once for each press of "Open the door". Left out: it never asks, and doors open by a
+   * card or a code.
+   */
+  doors?: boolean;
   /** The store listing's folder: one folder per locale (`en-AU/`), see `cos app check`. */
   listing: string;
   /** What the app sells: nothing (decision 8, ADR 0490). The only value accepted. */
@@ -586,6 +592,7 @@ export function appBuild(product: ClientProductDefinition, environment?: string)
           listing: own?.listing ?? app.listing,
           purchases: app.purchases,
           ...(app.alerts ? { alerts: app.alerts } : {}),
+          ...(app.doors ? { doors: true } : {}),
         }
       : null,
   };

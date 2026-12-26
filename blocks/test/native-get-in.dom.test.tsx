@@ -3,23 +3,33 @@
 // again every 20 seconds; gone at once when the answer changes, when there is no signal past the
 // time the host allows, and when the app is put away; each reason with its one step; the help when
 // nobody is on.
-import type { DoorCode, DoorHooks, GetIn } from "@composable-os/client";
+import type { DoorCode, DoorHooks, DoorOpened, GetIn, OwnDoorCode } from "@composable-os/client";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { doorCode, getInNow, owes } from "../../apps/screens/previews/data/getting-in.ts";
+import {
+  doorCode,
+  getInNow,
+  linkedNow,
+  owes,
+  ownDoorCode,
+} from "../../apps/screens/previews/data/getting-in.ts";
 import { GetInButton } from "../native-get-in/get-in-button.tsx";
 import { GetInScreen, type GetInScreenProps } from "../native-get-in/get-in-screen.tsx";
-import { appState } from "./react-native-shim.tsx";
+import { appState, opened } from "./react-native-shim.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const refetch = vi.fn();
 const ask = vi.fn<() => Promise<DoorCode>>();
+const open = vi.fn<(input: unknown) => Promise<DoorOpened>>();
+const own = vi.fn<(input: unknown) => Promise<OwnDoorCode>>();
 let unmount = () => {};
 beforeEach(() => {
   vi.useFakeTimers();
   ask.mockReset().mockResolvedValue(doorCode);
+  open.mockReset().mockResolvedValue({ result: "open", reason: null });
+  own.mockReset().mockResolvedValue(ownDoorCode);
 });
 afterEach(() => {
   unmount();
@@ -31,6 +41,8 @@ const hooks = (data: GetIn | undefined, isPending = false) =>
   ({
     useGetIn: () => ({ data, isPending, error: null, refetch }),
     useDoorCode: () => ({ mutateAsync: ask }),
+    useOpenDoor: () => ({ mutateAsync: open }),
+    useOwnDoorCode: () => ({ mutateAsync: own }),
   }) as unknown as DoorHooks;
 const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
@@ -176,6 +188,95 @@ describe("where a tablet lets them in", () => {
     const el = await screen({ ...getInNow, way: "tablet" }, { ownCode: () => "Their own code" });
     expect(el.textContent).toBe("Their own code");
     expect(ask).not.toHaveBeenCalled();
+  });
+});
+
+describe("a door that opens by itself", () => {
+  const at = { lat: -33.9, lng: 151.2, accuracy: 12 };
+  const where = vi.fn(async () => at as typeof at | "refused" | null);
+  beforeEach(() => void where.mockReset().mockResolvedValue(at));
+
+  it("asks where the phone is on the press and not before, opens, and says so for a while", async () => {
+    const el = await screen(linkedNow, { where });
+    expect(where).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
+    await press(el, "Open the door");
+    expect(open).toHaveBeenCalledExactlyOnceWith({ door: "drl_1", at });
+    expect(el.textContent).toContain("Door openFront door");
+    await pass(6_000);
+    expect(el.textContent).not.toContain("Door open");
+  });
+
+  it("away from it: move closer", async () => {
+    open.mockResolvedValue({ result: "far", reason: null });
+    const el = await screen(linkedNow, { where });
+    await press(el, "Open the door");
+    expect(el.textContent).toContain("Move closer to the door");
+    expect(el.textContent).not.toContain("Door open");
+  });
+
+  it("stopped since the screen was drawn: the reason, and the host is asked again", async () => {
+    open.mockResolvedValue({ result: "no", reason: owes });
+    const el = await screen(linkedNow, { where });
+    await press(el, "Open the door");
+    expect(el.textContent).toContain("The door won't open yetYou owe $64.00. Pay it to get in.");
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it("a phone that may not say where it is: nothing is opened, and how to change that", async () => {
+    where.mockResolvedValue("refused");
+    const el = await screen(linkedNow, { where });
+    await press(el, "Open the door");
+    expect(open).not.toHaveBeenCalled();
+    await press(el, "Open settings");
+    expect(opened).toContain("settings");
+    where.mockResolvedValue(null);
+    await press(el, "Open the door");
+    expect(open).not.toHaveBeenCalled();
+    expect(el.textContent).toContain("Your phone can't tell where you are yet.");
+  });
+
+  it("a door that can't be reached says so in the host's words", async () => {
+    open.mockRejectedValue({
+      code: "conflict",
+      message: "The door can't be reached right now. Try again in a minute.",
+    });
+    const el = await screen(linkedNow, { where });
+    await press(el, "Open the door");
+    expect(el.textContent).toContain("The door can't be reached right now.");
+  });
+
+  it("more than one door: each by its name", async () => {
+    const doors = [...linkedNow.doors, { id: "drl_2", name: "Sauna" }];
+    const el = await screen({ ...linkedNow, doors }, { where });
+    await press(el, "Open Sauna");
+    expect(open).toHaveBeenCalledWith({ door: "drl_2", at });
+  });
+
+  it("a code of their own shows when asked for, and a new one is asked for once", async () => {
+    const el = await screen(linkedNow, { where });
+    expect(own).not.toHaveBeenCalled();
+    await press(el, "Show my code");
+    expect(own).toHaveBeenLastCalledWith({});
+    expect(el.textContent).toContain("730518");
+    own.mockResolvedValue({ ...ownDoorCode, code: "118264", fresh: true });
+    await press(el, "Get a new code");
+    expect(own).toHaveBeenLastCalledWith({ another: true });
+    expect(el.textContent).toContain("118264");
+    expect(el.textContent).toContain("the doors may need a minute to know it");
+    await pass(20_000);
+    expect(own).toHaveBeenLastCalledWith({});
+    await act(async () => appState.change("background"));
+    expect(el.textContent).not.toContain("118264");
+  });
+
+  it("a stopped card is named, and an app that can't say where it is offers no door", async () => {
+    const el = await screen({ ...linkedNow, ownCode: false });
+    expect(el.textContent).toContain(
+      "Card 0412 stopped28 Feb 2026. Ask staff if you need another.",
+    );
+    expect(el.textContent).not.toContain("Open the door");
+    expect(el.textContent).toContain("Use your card or fob");
   });
 });
 

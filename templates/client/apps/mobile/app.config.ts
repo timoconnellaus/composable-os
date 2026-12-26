@@ -24,6 +24,12 @@ const INTER = [
 ] as const;
 const interPath = (file: string) => `./node_modules/@expo-google-fonts/inter/${file}`;
 
+/** What Android calls knowing where the phone is. */
+const WHERE = [
+  "android.permission.ACCESS_COARSE_LOCATION",
+  "android.permission.ACCESS_FINE_LOCATION",
+];
+
 /** A path from the root of the repo, as this folder sees it. */
 function fromApp(path: string): string {
   const dir = product.mobile?.dir ?? "apps/mobile";
@@ -87,14 +93,20 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             config: { usesNonExemptEncryption: false },
             // iOS 16 asks before the app opens the "new event" page (src/calendar.ts); the store
             // wants these words whichever iOS a phone runs.
+            // The same for where the phone is (src/where.ts), which only an app with doors asks for.
             infoPlist: {
               NSCalendarsUsageDescription:
                 "To put a booking in your calendar when you press Add to phone calendar.",
+              NSLocationWhenInUseUsageDescription:
+                "To check you are at the door when you press Open the door.",
             },
           },
           android: {
             package: store.ids.android,
             versionCode: number,
+            // expo-location asks for these in every app that has it: taken out again unless
+            // product.ts says the app opens doors (`mobile.app.doors`).
+            ...(store.doors ? {} : { blockedPermissions: WHERE }),
             ...(store.alerts?.firebase
               ? { googleServicesFile: fromApp(store.alerts.firebase) }
               : {}),
@@ -110,6 +122,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       environment: build.environment,
       build: number,
       alerts: Boolean(store?.alerts),
+      doors: Boolean(store?.doors),
       hostUrl: process.env.COS_HOST_URL || build.hostUrl || "",
       websiteUrl: build.websiteUrl ?? "",
     },

@@ -75,6 +75,7 @@ export function memberTabs({
   hours,
   locations,
   door,
+  where,
   sections = [],
   rows = [],
   ...account
@@ -112,6 +113,8 @@ export function memberTabs({
   locations?: Omit<AppLocations, "hours">;
   /** `createDoorHooks`. With it, every tab has Get in while the gym lets people in by the app. */
   door?: ComponentProps<typeof GetInButton>["door"];
+  /** Asks the phone where it is, for doors that open by themselves. Without it they need a card or a code. */
+  where?: ComponentProps<typeof GetInButton>["where"];
 } & Omit<AccountProps, "title" | "onSignOut" | "childAgreed">): readonly [
   AppTab<MemberTab>,
   ...AppTab<MemberTab>[],
@@ -284,6 +287,7 @@ export function memberTabs({
           agreements={account.agreements}
           birthDate={bookings}
           {...(hours ? { hours } : {})}
+          {...(where ? { where } : {})}
           {...(Qr
             ? { ownCode: (onBack) => <CheckIn bookings={bookings} Qr={Qr} onBack={onBack} /> }
             : {})}
