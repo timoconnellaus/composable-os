@@ -220,6 +220,9 @@ describe("the generic writes are for tools only", () => {
       // Stage 41 (ADR 0414, amended): a customer's own record to the Trash, where its object says.
       "my.delete",
       "my.update",
+      // Stage 183 (ADR 2430): whether somebody is on a plan now, for a pack's tool that works a
+      // member price out itself.
+      "order.onPlan",
       // Stage 31a step 8 (ADR 0560): a drop-in booking made with its order, from a pack's tool.
       "order.startHeld",
       "public.get",

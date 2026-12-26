@@ -1,6 +1,7 @@
 // Booking an event by name on a site (stage 183): the ticket, who's coming with what each pays, what
 // they'd like to pay and a gift where the event asks, what giving a place up gives back, and one
-// press. The same choices as the phone app's page (`useEventChoice`). No drawing shows it on a site.
+// press. The same choices as the phone app's page (`useEventChoice`). Drawn in
+// .kim/mockups/gym/events/ (book-on-the-website).
 //
 // What must be agreed to first, a parent's signature and a date of birth are the host's answers when
 // it is pressed: each is asked for in place and the press is tried again. Free places are had at once

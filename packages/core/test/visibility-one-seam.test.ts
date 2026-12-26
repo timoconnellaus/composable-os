@@ -376,6 +376,14 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Whose a held record on the order is, to ask a code of who it is for (stage 170, ADR 2303).
   "orders/codes.ts": [1, WHY.host],
   "orders/grants.ts": [1, WHY.host],
+  // Who a place is for (stage 183, ADR 2433): the names of people on orders the caller was already
+  // shown, the live Person a guest's own link is for, who booked it by first name, a child's first
+  // name in a refusal, and the event's record as the host for its refund steps.
+  "operations/coming.ts": [1, WHY.host],
+  "orders/guest-links.ts": [1, WHY.host],
+  "orders/guest-words.ts": [2, WHY.host],
+  "orders/people.ts": [1, WHY.host],
+  "orders/pull-outs.ts": [2, WHY.host],
   "orders/guests.ts": [1, WHY.host],
   "orders/holds.ts": [1, WHY.host],
   // A paid order's `sold` movements (stage 37, ADR 0680): the order's own lines, joined to its

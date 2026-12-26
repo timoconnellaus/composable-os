@@ -165,6 +165,8 @@ const MEMBER_ELSE = [
   "programs/library",
   "programs/online",
   "programs/plan",
+  // Who's coming to an event, on its page (stage 183): whoever may tick people in.
+  "ticketing/whoIsComing",
 ];
 
 let owner: ActingUser;

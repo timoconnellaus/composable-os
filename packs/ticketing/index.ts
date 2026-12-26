@@ -702,7 +702,7 @@ export default defineExtension({
       block: "ticketing-who-is-coming",
       export: "WhoIsComing",
       width: "narrow",
-      opens: ["whoIsComing"],
+      opens: ["whoIsComing", "checkIn"],
       record: { object: "ticketing.event", as: "eventId", tab: "going" },
     },
   },

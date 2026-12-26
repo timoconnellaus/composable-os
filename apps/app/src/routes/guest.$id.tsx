@@ -2,7 +2,8 @@
 // sign-in): the page their own link opens. It says what it is and who booked it, asks them to say
 // they are 18 or over, and has them agree to each of the business's documents. All of it is sent
 // once, at the end. What it is and what is due are the host's; what is typed is in this page's
-// memory only. A record page, narrow (ADR 1316). No drawing shows it: it follows sign.$id.tsx.
+// memory only. A record page, narrow (ADR 1316). Drawn in
+// .kim/mockups/gym/events/ (a-guests-page).
 import type { AgreeInput } from "@composable-os/client";
 import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import { Button } from "@composable-os/ui/components/button";

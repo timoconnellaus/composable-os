@@ -1,6 +1,6 @@
 // Everybody coming to an event, on its page (stage 183): a tick for each as they arrive, who is still
-// to sign, one line to everyone going, and calling it off. No drawing shows it: it is made from the
-// shared parts, as a class's list is. Who may see and do each is the host's.
+// to sign, one line to everyone going, and calling it off. Drawn in .kim/mockups/gym/events/
+// (whos-coming), from the shared parts, as a class's list is. Who may see and do each is the host's.
 import { formatClock } from "@composable-os/client";
 import type { TicketingHooks } from "@composable-os/pack-ticketing/client";
 import { shortMoment } from "@composable-os/pack-ticketing/client";

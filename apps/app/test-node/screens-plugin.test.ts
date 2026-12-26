@@ -181,6 +181,7 @@ describe("the screens registry (ADR 0660)", () => {
       "stockkeeping/stock",
       "stockkeeping/stocktakes",
       "stockkeeping/transfers",
+      "ticketing/whoIsComing",
     ]);
     for (const screen of screens) {
       expect(screen.file).toContain(join("packs", screen.pack, "blocks", screen.block));

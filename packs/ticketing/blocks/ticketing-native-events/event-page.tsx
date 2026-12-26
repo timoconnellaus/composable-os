@@ -1,7 +1,8 @@
 // One event (stage 183): its picture, when and where, who's coming with what each pays, and one
 // press along the foot. Once booked, a tick beside everybody and "Can't make it". Follows the
-// owner's drawing (.kim/mockups/gym/community/member-app.html#event). What the drawing leaves out
-// is under the list: paying what you like, a gift, and what pulling out gives back, before they pay.
+// owner's drawing (.kim/mockups/gym/community/member-app.html#event). What it leaves out is under the
+// list, drawn in .kim/mockups/gym/events/: paying what you like, a gift, and what pulling out gives
+// back, before they pay.
 import type {
   Coming,
   EventChoice,
