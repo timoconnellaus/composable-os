@@ -250,8 +250,12 @@ describe("the committed roles file", () => {
       "content.search",
       "content.staffGet",
       "content.staffList",
+      // Only a pack's own tool may ask it, for that pack's settings (`toolOnly`, ADR 2031).
+      "extensionSettings.mine",
       // Its menu of them (stage 79, ADR 1000): every pack role reaches it, as screens.mine.
       "places.mine",
+      // Only a pack's own tool may ask it, of someone the caller looks after (`toolOnly`, ADR 2320).
+      "record.adultMayKeep",
       "record.get",
       "record.list",
       // The screens of the admin it may open (stage 47, ADR 0660): every pack role reaches it.
