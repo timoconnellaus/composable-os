@@ -25,6 +25,7 @@ import {
   type UseQuery,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
+import type { movePass, savePassType } from "../pass-tools.ts";
 import type { buyPlan, plans, savePlan, staffPlans } from "../plan-tools.ts";
 import type {
   buy,
@@ -44,6 +45,7 @@ type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   output: z.output<T["output"]>;
 };
 
+export * from "./passes.ts";
 export * from "./plan-form.ts";
 export * from "./plan-prices.ts";
 
@@ -275,6 +277,8 @@ export type MembershipsOperations = SigningOperations & {
   "x.memberships.mine": { kind: "query" } & Io<typeof mine>;
   "x.memberships.holdings": { kind: "query" } & Io<typeof holdings>;
   "x.memberships.givePass": { kind: "mutation" } & Io<typeof givePass>;
+  "x.memberships.savePassType": { kind: "mutation" } & Io<typeof savePassType>;
+  "x.memberships.movePass": { kind: "mutation" } & Io<typeof movePass>;
   "x.memberships.voidPass": { kind: "mutation" } & Io<typeof voidPass>;
   "x.memberships.roomPlans": { kind: "query" } & Io<typeof roomPlans>;
   "x.memberships.roomPlansSave": { kind: "mutation" } & Io<typeof roomPlansSave>;
@@ -458,6 +462,13 @@ export { day, formatPrice };
 const clock = (minute: number) => (minute === 1440 ? "midnight" : formatMinuteOfDay(minute));
 const DAY_NAMES = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+/** What a pass pays for, by what it covers: "class", "one-to-one session", "room". */
+const COVERED = [
+  ["classes", "class", "classes"],
+  ["sessions", "one-to-one session", "one-to-one sessions"],
+  ["rooms", "room", "rooms"],
+] as const;
+
 /** What a plan or pass allows, in words: `3 classes a week · Mon, Wed · from 9:00 am before 4:00 pm`. */
 export function allowsWords(item: {
   uses: number | null;
@@ -469,15 +480,15 @@ export function allowsWords(item: {
   covers?: readonly string[];
 }): string {
   const per = item.per === "month" ? " a month" : item.per === "week" ? " a week" : "";
-  const sessions = item.covers?.includes("sessions") ?? false;
-  const classes = !sessions || item.covers?.includes("classes");
+  const on = COVERED.filter(
+    ([what]) => item.covers?.includes(what) || (what === "classes" && !item.covers?.length),
+  );
+  // "class or one-to-one session" of one, "classes, one-to-one sessions and rooms" of many.
   const what = (one: boolean) =>
-    [
-      classes && (one ? "class" : "classes"),
-      sessions && (one ? "one-to-one session" : "one-to-one sessions"),
-    ]
-      .filter(Boolean)
-      .join(one ? " or " : " and ");
+    on
+      .map(([, single, many]) => (one ? single : many))
+      .join(", ")
+      .replace(/, ([^,]*)$/, one ? " or $1" : " and $1");
   const count =
     item.uses === null ? `Unlimited ${what(false)}` : `${item.uses} ${what(item.uses === 1)}${per}`;
   const days = item.weekdays.length
@@ -495,6 +506,7 @@ export function allowsWords(item: {
  * only: whether it can pay for a class is the host's, at booking.
  */
 export function leftWords(h: Holding): string {
+  if (h.waits && h.status === "active") return h.uses === null ? "Not started" : `${h.uses} left`;
   if (!h.live) {
     if (h.status === "void") return "Void";
     if (h.until && Date.parse(h.until) <= Date.now()) return `Ended ${day(h.until)}`;
@@ -747,6 +759,8 @@ export const MEMBERSHIPS_HOOKS_CALL = {
   useFamily: ["me.family"],
   useHoldings: ["x.memberships.holdings"],
   useGivePass: ["x.memberships.givePass"],
+  useSavePassType: ["x.memberships.savePassType"],
+  useMovePass: ["x.memberships.movePass"],
   useVoidPass: ["x.memberships.voidPass"],
   // Which plans include a room (stage 158): asked by Bookings' Rooms set-up screen.
   useRoomPlans: ["x.memberships.roomPlans"],
@@ -867,7 +881,7 @@ function allMembershipsHooks(
       return useMutation(api.mutation("x.memberships.savePlan"));
     },
     /** Staff: the class types or the one-to-one services a plan can be limited to, by name. */
-    usePlanChoices(of: "bookings.classtype" | "bookings.service") {
+    usePlanChoices(of: "bookings.classtype" | "bookings.service" | "bookings.room") {
       return useQuery(
         api.query("record.list", {
           object: of,
@@ -931,6 +945,14 @@ function allMembershipsHooks(
     /** Staff (a person): give a pass by hand, with a reason. */
     useGivePass() {
       return useMutation(api.mutation("x.memberships.givePass"));
+    },
+    /** Staff: save a pass type, a new one or one there is (stage 182). */
+    useSavePassType() {
+      return useMutation(api.mutation("x.memberships.savePassType"));
+    },
+    /** Staff (a person): start a pass, or move its days, with a reason. */
+    useMovePass() {
+      return useMutation(api.mutation("x.memberships.movePass"));
     },
     /** Staff (a person): void a pass given by hand, with a reason. */
     useVoidPass() {

@@ -1,11 +1,13 @@
 // Plans and passes (stage 151): every membership plan with its price and how many hold it, and the
 // passes under them. A plan opens in the plan editor at the screen's own address (`?record=`, `new`
-// for a new one); a pass opens its own record. The list says a price as members see it.
+// for a new one), a pass in the pass editor (`new-pass` for a new one). The list says a price as
+// members see it.
 // Drawn from the mock-up .kim/mockups/gym/plan-prices/gym.html, "Plans and passes".
 import { ageRange, ageWords, type ScreenLinks } from "@composable-os/client";
 import {
   allowsWords,
   formatPrice,
+  lastsWords,
   leadPrice,
   leadPriceWords,
   type MembershipsHooks,
@@ -24,14 +26,21 @@ import { PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { Pressable } from "../ui-pressable/pressable.tsx";
 import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 import { Skeleton } from "../ui-skeleton/skeleton.tsx";
+import { PassEditor } from "./pass-editor.tsx";
 import { PlanEditor } from "./plan-editor.tsx";
 
 type Hooks = Pick<
   MembershipsHooks,
-  "useStaffPlans" | "useSavePlan" | "usePlanChoices" | "useProofKinds" | "useStaffPassTypes"
+  | "useStaffPlans"
+  | "useSavePlan"
+  | "useSavePassType"
+  | "usePlanChoices"
+  | "useProofKinds"
+  | "useStaffPassTypes"
 >;
 
 const NEW = "new";
+const NEW_PASS = "new-pass";
 const statusWords = (value: unknown) =>
   value === "on_sale"
     ? t("gym.memberships.plans.onSale")
@@ -129,21 +138,64 @@ export function PlansAndPasses({
     );
   }
   const passTypes = passes.data?.items ?? [];
+  const passType = passTypes.find((p) => p.id === open);
+  // One opened by its address waits for the list, so a pass there is never drawn as a new one.
+  if (open && passes.isPending) return <Skeleton className="m-6 h-64" aria-busy="true" />;
+  if (open === NEW_PASS || passType) {
+    return (
+      <PassEditor
+        key={open}
+        memberships={memberships}
+        pass={passType}
+        plans={plans.data.plans}
+        currency={currency}
+        proofsHref={links ? "/settings/proof" : undefined}
+        backHref={links?.screen("plans")}
+        recordHref={passType && links ? links.record(PASSTYPE, passType.id) : undefined}
+        onBack={() => go(null)}
+        onSaved={(name, was, status) => {
+          const words = {
+            on_sale: was === "on_sale" ? "saved" : "nowOnSale",
+            draft: "savedDraft",
+            retired: was === "retired" ? "saved" : "stopped",
+          } as const;
+          const saved = t(`gym.memberships.plans.${words[status]}`, { name });
+          if (links) justSaved.words = saved;
+          else setSaid(saved);
+          void passes.refetch?.();
+          go(null);
+        }}
+      />
+    );
+  }
   return (
     <div className="flex flex-col">
       <PageHeader
         title={t("gym.memberships.plans.title")}
         actions={
-          <Button
-            className="max-sm:h-11"
-            onClick={() => {
-              setSaid(null);
-              go(NEW);
-            }}
-          >
-            <PlusIcon />
-            {t("gym.memberships.plans.newPlan")}
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              className="max-sm:h-11"
+              onClick={() => {
+                setSaid(null);
+                go(NEW_PASS);
+              }}
+            >
+              <PlusIcon />
+              {t("gym.memberships.passes.new")}
+            </Button>
+            <Button
+              className="max-sm:h-11"
+              onClick={() => {
+                setSaid(null);
+                go(NEW);
+              }}
+            >
+              <PlusIcon />
+              {t("gym.memberships.plans.newPlan")}
+            </Button>
+          </>
         }
       />
       <div className="flex flex-col gap-6 px-4 pt-4 pb-8 sm:px-6">
@@ -201,9 +253,16 @@ export function PlansAndPasses({
             count={passTypes.length}
             rows={passTypes.map((p, at) => {
               const v = p.values;
-              const uses = Number(v.uses ?? 0);
+              const uses = v.uses ? Number(v.uses) : null;
+              const validDays = v.validDays ? Number(v.validDays) : null;
               return (
-                <Row key={p.id} onOpen={() => links?.go(links.record(PASSTYPE, p.id))}>
+                <Row
+                  key={p.id}
+                  onOpen={() => {
+                    setSaid(null);
+                    go(p.id);
+                  }}
+                >
                   <WorkRow
                     className="self-stretch"
                     divider={at > 0}
@@ -211,25 +270,22 @@ export function PlansAndPasses({
                     line={
                       typeof v.summary === "string" && v.summary
                         ? v.summary
-                        : allowsWords({ uses, weekdays: [], fromMinute: null, untilMinute: null })
+                        : allowsWords({
+                            uses,
+                            covers: Array.isArray(v.covers) ? v.covers.map(String) : [],
+                            weekdays: [],
+                            fromMinute: null,
+                            untilMinute: null,
+                          })
                     }
                     fact1={formatPrice(Number(v.price ?? 0), currency)}
                     fact2={statusWords(v.status)}
-                    fact3={
-                      v.validDays
-                        ? t("gym.memberships.plans.passExpires", { days: Number(v.validDays) })
-                        : t("gym.memberships.plans.passKeeps")
-                    }
+                    fact3={lastsWords({ uses, validDays }) ?? t("gym.memberships.plans.passKeeps")}
                   />
                 </Row>
               );
             })}
           />
-        ) : null}
-        {links ? (
-          <Button asChild variant="outline" className="self-start max-sm:h-11">
-            <a href={links.list(PASSTYPE)}>{t("gym.memberships.plans.changePasses")}</a>
-          </Button>
         ) : null}
       </div>
     </div>

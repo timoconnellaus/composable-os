@@ -157,12 +157,12 @@ export async function heldFor(
   });
   // Someone whose membership is over, on hold or not started yet pays as anyone else does.
   const live = options.items.filter(
-    (o) =>
-      o.object === MEMBERSHIP && !["not_live", "not_yet_valid", "ended"].includes(o.reason ?? ""),
+    (o) => !["not_live", "not_yet_valid", "ended"].includes(o.reason ?? ""),
   );
   return {
-    member: live.length > 0,
-    /** The memberships that include it, and those that have none left then. */
+    // The members' price is a membership's; a pass that covers the room pays for it outright.
+    member: live.some((o) => o.object === MEMBERSHIP),
+    /** The memberships and passes that cover it, and those that have none left then. */
     includes: live.filter((o) => o.reason === null),
     usedUp: live.filter((o) => o.reason === "no_uses_left"),
   };
@@ -756,7 +756,7 @@ export const roomCheck = defineTool({
           id: o.id,
           title: o.title,
           left: o.left,
-          after: o.left === null ? null : Math.max(o.left - 1, 0),
+          after: o.left === null ? null : Math.max(o.left - o.uses, 0),
         })),
         usedUp: held.includes.length ? null : (held.usedUp[0]?.title ?? null),
         extras: extrasFor(

@@ -48,10 +48,10 @@ import { PlanPreview } from "./plan-preview.tsx";
 import { PriceRow, type WhoChoices } from "./price-row.tsx";
 
 type Hooks = Pick<MembershipsHooks, "useSavePlan" | "usePlanChoices" | "useProofKinds">;
-type Choice = { value: string; label: string };
+export type Choice = { value: string; label: string };
 
 /** A part of the plan, with a line over it. Its heading is left out for the "+" links. */
-function Section({ title, children }: { title?: string; children: ReactNode }) {
+export function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <section className="flex flex-col items-start gap-3 border-t border-border pt-5 first:border-t-0 first:pt-0">
       {title ? <h2 className="text-base font-semibold">{title}</h2> : null}
@@ -61,7 +61,7 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
 }
 
 /** A sentence with a choice in it, from its choices and the one held. */
-function Sentence({
+export function Sentence({
   before,
   after,
   choices,
@@ -92,7 +92,7 @@ function Sentence({
 }
 
 /** Choices to press, any number of them, each with a tick when it is chosen. */
-function Chips({
+export function Chips({
   label,
   choices,
   value,
@@ -123,7 +123,7 @@ function Chips({
   );
 }
 
-function AddLink({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+export function AddLink({ children, onClick }: { children: ReactNode; onClick: () => void }) {
   return (
     <Button type="button" variant="ghost" className="-ml-3 max-sm:h-11" onClick={onClick}>
       <PlusIcon />
@@ -183,7 +183,10 @@ const usesChoices = (form: PlanForm): Choice[] => {
 };
 
 /** Names of an object's records, to choose from. */
-function useChoices(memberships: Hooks, of: "bookings.classtype" | "bookings.service"): Choice[] {
+export function useChoices(
+  memberships: Pick<Hooks, "usePlanChoices">,
+  of: "bookings.classtype" | "bookings.service" | "bookings.room",
+): Choice[] {
   const { data } = memberships.usePlanChoices(of);
   return (data?.items ?? []).map((r) => ({ value: r.id, label: String(r.values.name ?? "") }));
 }
