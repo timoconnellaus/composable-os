@@ -13,6 +13,7 @@ import type { EventSink } from "../automations/types.ts";
 import type { GateFloor } from "../gate.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import { chunk, jsonList } from "../records/common.ts";
+import { orgReader, visibleSource } from "../visibility/index.ts";
 import {
   type CompanyDoor,
   type CompanyEvent,
@@ -554,7 +555,7 @@ async function noteMissing(
 async function untold(db: Db, now: string): Promise<void> {
   const rows = await db
     .selectFrom("core_door_entry as e")
-    .leftJoin("core_person as p", "p.id", "e.person_id")
+    .leftJoin(visibleSource(orgReader(db), "person", "p"), "p.id", "e.person_id")
     .select(["e.failed_at", "p.display_name"])
     .where("e.failed_at", "<=", new Date(Date.parse(now) - TELL_AFTER_MS).toISOString())
     .orderBy("e.failed_at")
