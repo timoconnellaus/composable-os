@@ -340,6 +340,7 @@ describe("opening stock and corrections", () => {
       expect(await stockOf(VARIANT, id)).toEqual({
         object: VARIANT,
         id,
+        counted: true,
         status: "in_stock",
         onHand: quantity,
         held: 0,

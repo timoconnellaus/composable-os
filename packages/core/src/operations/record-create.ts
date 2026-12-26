@@ -208,7 +208,9 @@ export async function createRecord(
   const counter = await counterWrite(ctx, object, id, valuesOf(prepared), "create");
   if (counter) ctx.write(counter);
   // A stock record's counter, with nothing on hand: stock comes only by movements (ADR 0680).
-  if (object.stock) ctx.write(stockCounterInsert(object.name, id, ctx.now));
+  if (object.stock) {
+    ctx.write(stockCounterInsert(object.name, id, ctx.now, object.stock.startsOff));
+  }
   // A holder's terms, and a spender's use (ADR 0493).
   ctx.write(...(await holderWrite(ctx, object, id, null, valuesOf(prepared))));
   ctx.write(...spent.statements);

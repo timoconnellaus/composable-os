@@ -107,8 +107,15 @@ export default defineExtension({
           default: true,
           description: "A place no longer used keeps its history and is left out of new counts.",
         },
+        // Which of the business's locations it is at (ADR 2452): what is sold there comes off it.
+        location: {
+          type: "relation",
+          label: "Location",
+          to: "location",
+          description: "What is sold at this location comes off this place. Empty for a van.",
+        },
       },
-      order: ["name", "kind", "inUse"],
+      order: ["name", "kind", "location", "inUse"],
     },
     holder: {
       label: "Place holder",
@@ -152,7 +159,7 @@ export default defineExtension({
       },
       indexes: [["code"], ["name"]],
       order: ["name", "code", "unit", "notes", "inUse"],
-      stock: { places: "stockkeeping.place" },
+      stock: { places: "stockkeeping.place", placesAt: "location" },
     },
     stocktake: {
       label: "Stocktake",

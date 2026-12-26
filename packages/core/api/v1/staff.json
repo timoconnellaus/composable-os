@@ -122112,6 +122112,104 @@
       ]
     },
     {
+      "name": "stock.count",
+      "description": "Starts or stops counting one thing that is sold. A thing nobody counts is always in stock and its sales write nothing in the ledger. Starting takes how many are there now; from then on it sells out. Stopping forgets the count (the ledger keeps what moved), and ends counting it as another record. Counted already, or not counted already, it changes nothing: correct a count with stock.adjust. Needs stock:adjust. An assistant's or MCP client's call always waits for a person who holds it too.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "An extension object that declares stock"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "counted": {
+            "type": "boolean"
+          },
+          "onHand": {
+            "default": 0,
+            "description": "How many there are now, when counting starts",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "at": {
+            "description": "Instead of onHand, how many each location has: it is then counted as a thing of the pack that keeps stock at places (stock.countAs), made with a place for each location",
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "location": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "onHand": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                }
+              },
+              "required": [
+                "location",
+                "onHand"
+              ]
+            }
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "counted"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "counted": {
+            "type": "boolean"
+          },
+          "onHand": {
+            "description": "Null while nobody counts it",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "counted",
+          "onHand"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "stock.get",
+        "stock.levels",
+        "stock.movements"
+      ]
+    },
+    {
       "name": "stock.countAs",
       "description": "Counts a thing sold as a record kept in several places, so there is one number for both: a shop's variant that is also a part in the store and on the vans. Its sales then come off that record, first at the place named, then wherever most is held, and buyers are told of the total. What it has on hand moves there, to the place named. Its own opening stock and corrections are refused from then on: they are made on that record. Several things may be counted as one record. Called again with another place, only the place sales come off first changes. With `as: null` it is counted by itself again, starting at none: what was there stays with the other record. Refused while an unpaid order holds any. Needs stock:adjust. An assistant's or MCP client's call always waits for a person who holds it too.",
       "risk": "write",
@@ -122251,6 +122349,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "location": {
+            "description": "What one location has, for a thing kept in places that are at locations: available is then no more than its places hold",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           }
         },
         "required": [
@@ -122275,6 +122379,10 @@
               "sold_out"
             ],
             "description": "`low` only when the object shows a low-stock warning and few are left"
+          },
+          "counted": {
+            "description": "Staff only: false for a thing nobody counts, which is always in stock",
+            "type": "boolean"
           },
           "available": {
             "description": "How many can be bought now. Shown to outsiders only when `show` allows",
@@ -122719,6 +122827,78 @@
           "id",
           "movementId",
           "onHand"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "stock.get",
+        "stock.levels",
+        "stock.movements"
+      ]
+    },
+    {
+      "name": "stock.return",
+      "description": "Puts back on the shelf what somebody brought back from an order: some or all of one line, up to what it sold less what came back already. Written in the ledger as `returned`, at the place it was sold from unless another is named. It moves no money: a refund is order.refund. What is broken is not put back. Needs stock:adjust. An assistant's or MCP client's call always waits for a person who holds it too.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "line": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The order line's id"
+          },
+          "quantity": {
+            "default": 1,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "place": {
+            "description": "For a thing kept in several places: the id of the place's record (the warehouse, a van). Needed there; left out where there is one place",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "order",
+          "line"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "movementId": {
+            "type": "string"
+          },
+          "returned": {
+            "type": "number",
+            "description": "How many of the line have come back in all"
+          },
+          "left": {
+            "type": "number",
+            "description": "How many more of it could"
+          }
+        },
+        "required": [
+          "movementId",
+          "returned",
+          "left"
         ],
         "additionalProperties": false
       },

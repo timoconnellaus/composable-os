@@ -763,6 +763,10 @@ export interface StockDefinition {
   notify?: string | undefined;
   /** The object whose records are its places (stage 105); undefined: the one default place. */
   places?: string | undefined;
+  /** The places object's field that says which location a place is at (ADR 2452). */
+  placesAt?: string | undefined;
+  /** A new record is not counted until somebody starts (ADR 2451). */
+  startsOff?: boolean | undefined;
 }
 
 /** The stockMoves declaration as the host enforces it (the SDK's StockMovesSpec), registry names. */

@@ -809,7 +809,8 @@ export const orderQuote = defineOperation({
       const object = getObject(line.object);
       let availability: z.infer<typeof availabilitySchema> | null = null;
       if (object?.stock) {
-        const { onHand, held, available, counter } = numbersOf(line.object, line.recordId);
+        const numbers = numbersOf(line.object, line.recordId);
+        const { onHand, held, available, counter } = numbers;
         const before = asked.get(counter) ?? { quantity: 0, titles: [] };
         const all = {
           quantity: before.quantity + line.quantity,
@@ -817,13 +818,14 @@ export const orderQuote = defineOperation({
         };
         asked.set(counter, all);
         const withStock = object as ObjectDefinition & { stock: StockDefinition };
-        const view = staff
+        const shown = staff && !numbers.uncounted;
+        const view = shown
           ? { status: stockStatus(withStock.stock, available), available, onHand, held }
           : outsideStockView(withStock, line.recordId, available);
         availability = {
           status: view.status,
           ...(view.available !== undefined ? { available: view.available } : {}),
-          ...(staff ? { onHand, held } : {}),
+          ...(shown ? { onHand, held } : {}),
         };
         if (available <= 0) {
           problems.push({

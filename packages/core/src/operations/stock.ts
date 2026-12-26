@@ -13,6 +13,8 @@ import { z } from "zod";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { newId } from "../ids.ts";
+import { loadLocation } from "../locations/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import {
   assertCountedHere,
@@ -33,9 +35,11 @@ import {
   stockCounterInsert,
 } from "../stock/index.ts";
 import { watchLow } from "../stock/low.ts";
+import { keptAtLocations, placeByLocation } from "../stock/places.ts";
 import "../stock/sold.ts";
 import { unknownObject } from "../visibility/customer.ts";
 import { orgReader, visibleTable } from "../visibility/index.ts";
+import { createRecord, loadRecord } from "./record.ts";
 
 const target = {
   object: z.string().min(1).max(80).describe("An extension object that declares stock"),
@@ -48,6 +52,10 @@ export const stockViewSchema = z.object({
   status: z
     .enum(["in_stock", "low", "sold_out"])
     .describe("`low` only when the object shows a low-stock warning and few are left"),
+  counted: z
+    .boolean()
+    .optional()
+    .describe("Staff only: false for a thing nobody counts, which is always in stock"),
   available: z
     .number()
     .optional()
@@ -249,14 +257,25 @@ export const stockGet = defineOperation({
     "the reorder level, and the last five movements. A thing counted as another record (stock.countAs) has that record's " +
     "numbers, and countedAs names it. Customers and the public get only what the object shows: in stock or " +
     "sold out, a low-stock warning, or the number available. Read-only; holds nothing.",
-  input: z.object(target),
+  input: z.object({
+    ...target,
+    location: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe(
+        "What one location has, for a thing kept in places that are at locations: available is " +
+          "then no more than its places hold",
+      ),
+  }),
   output: stockViewSchema,
   permission: "records:read",
   risk: "read",
   audiences: ["staff", "customer", "public"],
   mcp: { idempotent: true },
   async handler(input, ctx) {
-    return ctx.records.stock(input.object, input.id);
+    return ctx.records.stock(input.object, input.id, input.location);
   },
 });
 
@@ -574,7 +593,8 @@ async function ownCounter(ctx: HandlerContext, object: string, id: string) {
     .executeTakeFirst();
   return {
     held: Number(row?.held ?? 0),
-    onHand: Number(row?.places ?? 0) - Number(row?.taken ?? 0),
+    onHand: Number(row?.places ?? row?.taken ?? 0) - Number(row?.taken ?? 0),
+    counted: !row || row.places !== null,
   };
 }
 
@@ -740,6 +760,338 @@ export const stockCountAs = defineOperation({
   },
 });
 
+const LOCK = (object: string, id: string) =>
+  sql`SELECT 1 FROM core_capacity WHERE object_type = ${object} AND record_id = ${id} FOR UPDATE`;
+
+/** `stock.count` with `at`: from here on it is one thing kept at a place of each location. */
+async function countAtLocations(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+  input: { counted: boolean; at?: { location: string; onHand: number }[] | undefined },
+  now: { tied: CountedAs | null; own: Awaited<ReturnType<typeof ownCounter>> },
+) {
+  const name = object.name;
+  const refuse = (message: string, reason: string) => {
+    throw new ValidationError(message, { rule: "stock", reason, object: name, record: id });
+  };
+  const kept = keptAtLocations();
+  const at = input.at ?? [];
+  if (!input.counted) refuse("Counting stops everywhere at once: name no location", "at");
+  if (!kept) return refuse("No pack here keeps stock at locations", "no_places");
+  if (now.tied) refuse("It is counted at places already: correct each with stock.adjust", "tied");
+  if (now.own.held) refuse("Somebody is paying for one now: try again in a few minutes", "held");
+  if (new Set(at.map((a) => a.location)).size !== at.length) refuse("Name a location once", "at");
+  const title = await recordTitle(ctx, object, id);
+  const places = await placeByLocation(ctx.db, kept.object);
+  const part = await createRecord(
+    ctx,
+    kept.object,
+    { [kept.object.titleField as string]: title },
+    { by: "host" },
+  );
+  const placed: { place: string; onHand: number }[] = [];
+  for (const { location, onHand } of at) {
+    let place = places.get(location);
+    if (!place) {
+      const row = await loadLocation(ctx, location);
+      if (!row) throw new NotFoundError("location", location);
+      place = await createRecord(
+        ctx,
+        kept.places,
+        {
+          [kept.places.titleField as string]: row.name,
+          [kept.object.stock?.placesAt as string]: location,
+        },
+        { by: "host" },
+      );
+    }
+    placed.push({ place, onHand });
+  }
+  const move = (to: Pick<MovementInput, "object" | "record" | "place">, quantity: number) => {
+    if (!quantity) return;
+    const movement = movementStatements(
+      {
+        ...to,
+        quantity,
+        kind: quantity < 0 ? "moved_out" : "counted",
+        source: { type: "user", id: ctx.user.id },
+        by: ctx.user.id,
+      },
+      ctx.now,
+    );
+    ctx.write(...movement.statements);
+  };
+  move({ object: name, record: id }, -now.own.onHand);
+  for (const { place, onHand } of placed) {
+    move({ object: kept.object.name, record: part, place }, onHand);
+  }
+  const as = { object: kept.object.name, id: part, soldFrom: placed[0]?.place as string };
+  ctx.write(tieStatement(name, id, as, ctx.now), countedGuard(ctx.db, name, id, as));
+  watchLow(ctx, name, [id]);
+  ctx.recordChange({
+    object: name,
+    id,
+    action: "update",
+    before: { countedAs: null },
+    after: { countedAs: part, at },
+  });
+  return { object: name, id, counted: true, onHand: at.reduce((n, a) => n + a.onHand, 0) };
+}
+
+/** What a record is called. */
+async function recordTitle(ctx: HandlerContext, object: ObjectDefinition, id: string) {
+  const stored = await loadRecord(ctx, object, id);
+  const title = stored?.values[object.titleField ?? ""];
+  return typeof title === "string" && title ? title : object.label;
+}
+
+export const stockCount = defineOperation({
+  name: "stock.count",
+  description:
+    "Starts or stops counting one thing that is sold. A thing nobody counts is always in stock and " +
+    "its sales write nothing in the ledger. Starting takes how many are there now; from then on it " +
+    "sells out. Stopping forgets the count (the ledger keeps what moved), and ends counting it as " +
+    "another record. Counted already, or not counted already, it changes nothing: correct a count " +
+    "with stock.adjust. Needs stock:adjust. An assistant's or MCP client's call always waits for a " +
+    "person who holds it too.",
+  input: z.object({
+    ...target,
+    counted: z.boolean(),
+    onHand: z
+      .number()
+      .int()
+      .min(0)
+      .max(1_000_000)
+      .default(0)
+      .describe("How many there are now, when counting starts"),
+    at: z
+      .array(
+        z.object({
+          location: z.string().min(1).max(64),
+          onHand: z.number().int().min(0).max(1_000_000),
+        }),
+      )
+      .min(1)
+      .max(100)
+      .optional()
+      .describe(
+        "Instead of onHand, how many each location has: it is then counted as a thing of the pack " +
+          "that keeps stock at places (stock.countAs), made with a place for each location",
+      ),
+  }),
+  output: z.object({
+    object: z.string(),
+    id: z.string(),
+    counted: z.boolean(),
+    onHand: z.number().nullable().describe("Null while nobody counts it"),
+  }),
+  permission: "stock:adjust",
+  risk: "write",
+  actors: ["human", "assistant", "mcp"],
+  alwaysReview: ["assistant", "mcp"],
+  async handler(input, ctx) {
+    const { object: name, id } = input;
+    const object = await stockRecord(ctx, name, id);
+    if (!object.sellable || object.stock?.places) {
+      throw new ValidationError(`${object.label} is always counted: only what is sold can stop`, {
+        rule: "stock",
+        field: "object",
+      });
+    }
+    const tied = await readCountedAs(ctx.db, name, id);
+    const own = await ownCounter(ctx, name, id);
+    const is = Boolean(tied) || own.counted;
+    const now = await readStockNumbers(ctx.db, name, id);
+    if (input.at) return countAtLocations(ctx, object, id, input, { tied, own });
+    if (is === input.counted) {
+      return { object: name, id, counted: is, onHand: is ? now.onHand : null };
+    }
+    if (tied && own.held) {
+      throw new ConflictError(
+        `Unpaid orders hold ${own.held}: try again once they are paid or have run out`,
+        { rule: "stock", reason: "held", object: name, record: id, held: own.held },
+      );
+    }
+    if (input.counted && input.onHand < own.held) {
+      throw new ValidationError(
+        `Somebody is paying for ${own.held} now: count those too, or try again in a few minutes`,
+        { rule: "stock", reason: "held", object: name, record: id, held: own.held },
+      );
+    }
+    ctx.write(LOCK(name, id).compile(ctx.db));
+    if (tied) ctx.write(untieStatement(name, id, ctx.now));
+    // Another press got there first: this one changes nothing (an `unmoved` guard that never holds).
+    ctx.write(
+      sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${name} AS text), CAST(${id} AS text), -1 WHERE NOT EXISTS (SELECT 1 FROM core_capacity WHERE object_type = ${name} AND record_id = ${id} AND pool_record_id IS NULL AND places ${sql.raw(input.counted ? "IS NULL" : "IS NOT NULL")})`.compile(
+        ctx.db,
+      ),
+    );
+    if (input.counted) {
+      ctx.write(
+        sql`UPDATE core_capacity SET places = taken, updated_at = ${ctx.now} WHERE object_type = ${name} AND record_id = ${id} AND held = 0`.compile(
+          ctx.db,
+        ),
+      );
+      if (input.onHand > 0) {
+        const movement = movementStatements(
+          {
+            object: name,
+            record: id,
+            quantity: input.onHand,
+            kind: "counted",
+            source: { type: "user", id: ctx.user.id },
+            by: ctx.user.id,
+          },
+          ctx.now,
+        );
+        ctx.write(...movement.statements);
+      }
+      watchLow(ctx, name, [id]);
+    } else {
+      const movement = newId("stockMovement");
+      // What it had leaves the ledger, so the sum of a thing nobody counts is 0.
+      ctx.write(
+        sql`INSERT INTO core_stock_movement (id, object_type, record_id, place, quantity, kind, source_type, source_id, by_user, at, note, unit_cost) SELECT ${movement}, object_type, record_id, ${STOCK_PLACE}, taken - places, 'counted', 'user', ${ctx.user.id}, ${ctx.user.id}, CAST(${ctx.now} AS timestamptz), NULL, NULL FROM core_capacity WHERE object_type = ${name} AND record_id = ${id} AND places <> taken`.compile(
+          ctx.db,
+        ),
+        sql`UPDATE core_capacity SET places = NULL, updated_at = ${ctx.now} WHERE object_type = ${name} AND record_id = ${id}`.compile(
+          ctx.db,
+        ),
+        sql`DELETE FROM core_stock_low WHERE object_type = ${name} AND record_id = ${id}`.compile(
+          ctx.db,
+        ),
+      );
+    }
+    ctx.recordChange({
+      object: name,
+      id,
+      action: "update",
+      before: { counted: is, ...(is ? { onHand: now.onHand } : {}) },
+      after: { counted: input.counted, ...(input.counted ? { onHand: input.onHand } : {}) },
+    });
+    return {
+      object: name,
+      id,
+      counted: input.counted,
+      onHand: input.counted ? input.onHand : null,
+    };
+  },
+});
+
+export const stockReturn = defineOperation({
+  name: "stock.return",
+  description:
+    "Puts back on the shelf what somebody brought back from an order: some or all of one line, up " +
+    "to what it sold less what came back already. Written in the ledger as `returned`, at the place " +
+    "it was sold from unless another is named. It moves no money: a refund is order.refund. What is " +
+    "broken is not put back. Needs stock:adjust. An assistant's or MCP client's call always waits " +
+    "for a person who holds it too.",
+  input: z.object({
+    order: z.string().min(1).max(64),
+    line: z.string().min(1).max(64).describe("The order line's id"),
+    quantity: z.number().int().min(1).max(1_000).default(1),
+    place: placeInput,
+    note: z.string().trim().max(500).optional(),
+  }),
+  output: z.object({
+    movementId: z.string(),
+    returned: z.number().describe("How many of the line have come back in all"),
+    left: z.number().describe("How many more of it could"),
+  }),
+  permission: "stock:adjust",
+  risk: "write",
+  actors: ["human", "assistant", "mcp"],
+  alwaysReview: ["assistant", "mcp"],
+  async handler(input, ctx) {
+    const line = await ctx.db
+      .selectFrom("core_order_line")
+      .select(["id", "title"])
+      .where("id", "=", input.line)
+      .where("order_id", "=", input.order)
+      .executeTakeFirst();
+    if (!line) throw new NotFoundError("order line", input.line);
+    const rows = await ctx.db
+      .selectFrom("core_stock_movement")
+      .select(["object_type", "record_id", "place", "quantity", "kind"])
+      .where("source_type", "=", "order_line")
+      .where("source_id", "=", input.line)
+      .where("kind", "in", ["sold", "returned"])
+      .orderBy("id")
+      .execute();
+    const from = rows.find((r) => r.kind === "sold");
+    if (!from) {
+      throw new ValidationError(`${line.title} was not counted when it was sold`, {
+        rule: "stock",
+        reason: "not_counted",
+        line: input.line,
+      });
+    }
+    const sum = (kind: string) =>
+      rows.filter((r) => r.kind === kind).reduce((n, r) => n + Number(r.quantity), 0);
+    const left = -sum("sold") - sum("returned");
+    if (input.quantity > left) {
+      throw new ValidationError(
+        left > 0 ? `Only ${left} of ${line.title} can come back` : `All of ${line.title} came back`,
+        { rule: "stock", reason: "returned", line: input.line, left },
+      );
+    }
+    const object = await stockRecord(ctx, from.object_type, from.record_id);
+    const { counted } = await ownCounter(ctx, from.object_type, from.record_id);
+    if (!counted) {
+      throw new ValidationError(
+        `Nobody counts ${line.title} any more: there is nothing to add to`,
+        {
+          rule: "stock",
+          reason: "not_counted",
+          line: input.line,
+        },
+      );
+    }
+    const place = input.place ? await placeOf(ctx, object, input.place) : from.place;
+    const movement = movementStatements(
+      {
+        object: from.object_type,
+        record: from.record_id,
+        quantity: input.quantity,
+        kind: "returned",
+        source: { type: "order_line", id: input.line },
+        by: ctx.user.id,
+        note: input.note || null,
+        place,
+      },
+      ctx.now,
+    );
+    ctx.write(
+      LOCK(from.object_type, from.record_id).compile(ctx.db),
+      // Two presses at once: the second sees the first's row once it holds the counter.
+      sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${from.object_type} AS text), CAST(${from.record_id} AS text), -1 WHERE (SELECT -sum(quantity) FROM core_stock_movement WHERE source_type = 'order_line' AND source_id = ${input.line} AND kind IN ('sold', 'returned')) < ${input.quantity}`.compile(
+        ctx.db,
+      ),
+      ...movement.statements,
+    );
+    watchLow(ctx, from.object_type, [from.record_id]);
+    ctx.recordChange({
+      object: "stock_movement",
+      id: movement.id,
+      action: "create",
+      after: {
+        object: from.object_type,
+        record: from.record_id,
+        place,
+        kind: "returned",
+        quantity: input.quantity,
+        order: input.order,
+      },
+    });
+    return {
+      movementId: movement.id,
+      returned: sum("returned") + input.quantity,
+      left: left - input.quantity,
+    };
+  },
+});
+
 export const stockOperations = [
   stockGet,
   stockMovements,
@@ -747,4 +1099,6 @@ export const stockOperations = [
   stockOpening,
   stockAdjust,
   stockCountAs,
+  stockCount,
+  stockReturn,
 ] as const;

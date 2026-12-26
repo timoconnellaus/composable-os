@@ -6042,6 +6042,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "location": {
+            "description": "What one location has, for a thing kept in places that are at locations: available is then no more than its places hold",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           }
         },
         "required": ["object", "id"]
@@ -6059,6 +6065,10 @@
             "type": "string",
             "enum": ["in_stock", "low", "sold_out"],
             "description": "`low` only when the object shows a low-stock warning and few are left"
+          },
+          "counted": {
+            "description": "Staff only: false for a thing nobody counts, which is always in stock",
+            "type": "boolean"
           },
           "available": {
             "description": "How many can be bought now. Shown to outsiders only when `show` allows",

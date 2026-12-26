@@ -114,7 +114,7 @@ export async function lowStatements(
   const view = sql.table(definition.source);
   // A record at or below its level, as the batch leaves it.
   const low = (record: string) =>
-    sql`SELECT 1 FROM core_capacity own ${counted} JOIN ${view} t ON t.id = own.record_id WHERE own.object_type = ${object} AND own.record_id = ${sql.raw(record)} AND ${ref(level)} IS NOT NULL AND ${sql.raw(onHand)} <= ${ref(level)}`;
+    sql`SELECT 1 FROM core_capacity own ${counted} JOIN ${view} t ON t.id = own.record_id WHERE own.object_type = ${object} AND own.record_id = ${sql.raw(record)} AND ${ref(level)} IS NOT NULL AND c.places IS NOT NULL AND ${sql.raw(onHand)} <= ${ref(level)}`;
   const statements = [
     sql`DELETE FROM core_stock_low WHERE object_type = ${object} AND record_id IN ${jsonList(unique)} AND NOT EXISTS (${low("core_stock_low.record_id")})`,
     sql`INSERT INTO core_stock_low (object_type, record_id, crossing, since) SELECT CAST(${object} AS text), j.value, ${idStem("stockLow")} || ${randomHex}, ${at} FROM ${textRows(unique, "j")} WHERE EXISTS (${low("j.value")}) ON CONFLICT (object_type, record_id) DO NOTHING`,
