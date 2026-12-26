@@ -119,6 +119,8 @@ const dean: Out<"x.community.toCheck">["items"][number] = {
     { reason: "unkind", by: "Tom Ferreira", at: at("09:06") },
   ],
   askedAgainAt: null,
+  photo: null,
+  deleted: false,
   since: at("09:10"),
 };
 
@@ -134,6 +136,8 @@ export const toCheck: Out<"x.community.toCheck"> = {
       at: at("16:20", dayAfter(-1)),
       reports: [{ reason: "spam", by: "Kai Mercer", at: at("17:45", dayAfter(-1)) }],
       askedAgainAt: null,
+      photo: null,
+      deleted: false,
       since: at("17:45", dayAfter(-1)),
     },
     {
@@ -145,6 +149,8 @@ export const toCheck: Out<"x.community.toCheck"> = {
       at: at("12:00", dayAfter(-3)),
       reports: [],
       askedAgainAt: at("08:30", dayAfter(-2)),
+      photo: null,
+      deleted: false,
       since: at("08:30", dayAfter(-2)),
     },
   ],

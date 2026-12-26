@@ -200,6 +200,7 @@ export function WriteBar({
           placeholderTextColor={theme.color.muted}
           keyboardAppearance={theme.dark ? "dark" : "light"}
           multiline
+          rows={1}
           maxLength={maxLength}
           value={value}
           onChangeText={onChangeText}
