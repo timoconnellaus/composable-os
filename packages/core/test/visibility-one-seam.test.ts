@@ -249,8 +249,11 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Trash included (as person.erase does); an admin and a person only, counts only.
   "operations/agreement-retention.ts": [1, WHY.agreements],
   // Stage 182 (ADR 2422): the terms and the make-ups a cancel is judged against, for the host.
-  "allowance/make-ups.ts": [4, WHY.write],
-  "allowance/records.ts": [1, WHY.write],
+  // Which of a Person's make-ups a cancel gave, counted against the most by its write.
+  "allowance/make-ups.ts": [5, WHY.write],
+  // Also the times of what a pass whose days have not begun still pays for, to choose what pays
+  // (ADR 2420): times only, never a record's values to a caller.
+  "allowance/records.ts": [2, WHY.write],
   "assistant/memory.ts": [2, WHY.later],
   "assistant/producers.ts": [5, WHY.sql],
   "assistant/routine-backtest.ts": [1, WHY.sql],
