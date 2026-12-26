@@ -84,16 +84,16 @@ switches are kept here), and which news a phone alert opens.
 
 ## Status
 
-- **Step 1** — built — branch `claude/project-thread-wmfoqn` — The circle's `from`, `photos` and
+- **Step 1** — built — PR #1351 — The circle's `from`, `photos` and
   `shows`, `circle.pictures` and `circle.going`, and `capacity.goingSetting` (ADRs 2160 and 2161, no
   migration)
 
-- **Step 2** — built — branch `claude/project-thread-wmfoqn` — The feed on Home with news, photos,
+- **Step 2** — built — PR #1351 — The feed on Home with news, photos,
   pinned posts and older pages, What others see, who's going, and the last posts kept for no signal
   (ADR 2162). Left: a try on a real phone (scrolling two hundred posts with photos, VoiceOver, the
   camera)
 
-- **Step 3** — built — branch `claude/project-thread-wmfoqn` — Your posts in the staff app, the
+- **Step 3** — built — PR #1351 — Your posts in the staff app, the
   Share photos switch and the who's going setting. Its screen had no drawing, so the owner looks at
   it
 
