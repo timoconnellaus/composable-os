@@ -1,7 +1,7 @@
 // The made-up lock company (ADR 2500): a door goes by its own list and clock, link up or down.
 import { beforeEach, describe, expect, it } from "vitest";
 import { fakeDoors } from "../src/fake.ts";
-import { entriesIn, valueIn } from "../src/message.ts";
+import { entriesIn, placeIn, valueIn } from "../src/message.ts";
 import { providerModule } from "../src/provider.ts";
 import { isHostDoors } from "../src/queue-class.ts";
 
@@ -122,6 +122,16 @@ describe("what it takes", () => {
         },
       ]),
     ).toThrow("ends before it starts");
+  });
+
+  it("takes every key two people merged have, and a place in the list in any words", () => {
+    const keys = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ id: `drk_${i}`, kind: "card" as const }));
+    const entry = { person: "per_a", rev: 1, doors: [] };
+    expect(entriesIn([{ ...entry, keys: keys(42) }])[0]?.keys).toHaveLength(42);
+    expect(() => entriesIn([{ ...entry, keys: keys(101) }])).toThrow("Not a list of keys");
+    expect(placeIn("eyJhIjoxfQ+/==")).toBe("eyJhIjoxfQ+/==");
+    expect(() => placeIn("x".repeat(2001))).toThrow("Not a place in the list");
   });
 
   it("is only for the host's own queue", async () => {

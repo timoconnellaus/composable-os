@@ -2,7 +2,8 @@
 import type { PersonEntry } from "./types.js";
 
 const ENTRIES_MAX = 200;
-const KEYS_MAX = 20;
+/** More than one person is ever given (20 cards and a code), or two people merged have between them. */
+const KEYS_MAX = 100;
 const DOORS_MAX = 200;
 /** Two weeks of opening and closing several times a day. */
 const TIMES_MAX = 200;
@@ -12,6 +13,12 @@ const ID = /^[\w.:-]{1,120}$/;
 
 export function idIn(value: unknown, what: string): string {
   if (typeof value !== "string" || !ID.test(value)) throw new Error(`Not ${what}`);
+  return value;
+}
+
+/** How far the events were read, in the company's own words: whatever they are, only so long. */
+export function placeIn(value: unknown): string {
+  if (typeof value !== "string" || value.length > 2000) throw new Error("Not a place in the list");
   return value;
 }
 

@@ -152,6 +152,7 @@ One person's cards, fobs and code for the doors that open by themselves, and wha
 | `items[].label` | string or null | yes |   | The last letters of a card's number; null for a code |
 | `items[].givenAt` | string | yes |   |   |
 | `items[].givenBy` | string or null | yes |   |   |
+| `items[].missing` | boolean | yes |   | The lock company's connection has no number for it: it opens nothing until given again |
 | `items[].stoppedAt` | string or null | yes |   |   |
 | `items[].stoppedWhy` | `"lost"`, `"returned"`, `"replaced"`, `"stopped"` or null | yes |   |   |
 

@@ -20,7 +20,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 import { type BookedNow, bookedBetween } from "../door/booked.ts";
 import { changedSince, settingMark } from "../door/changed.ts";
-import { doorKeys, queueDoorEvent, SHOWN_SECONDS } from "../door/code.ts";
+import { doorKeys, queueDoorEvent, SAME_EVENT_MS, SHOWN_SECONDS } from "../door/code.ts";
 import {
   cardLabel,
   cardNumber,
@@ -385,6 +385,19 @@ export const doorLinkedUpdate = defineOperation({
         "exit_not_checked",
       );
     }
+    if (on && !live) {
+      const { link } = await requireLink(ctx);
+      const state = await link.doors().catch(() => {
+        throw notReached();
+      });
+      if (state.doors.find((d) => d.id === row.provider_door)?.out) {
+        throw refuse(
+          "This door is only a way out, so it can't be turned on. People can always leave by it.",
+          "live",
+          "way_out",
+        );
+      }
+    }
     const position = input.position === undefined ? { lat: row.lat, lng: row.lng } : input.position;
     const values = {
       name: input.name ?? row.name,
@@ -599,14 +612,29 @@ export const doorOpen = defineOperation({
 
 // --- Cards, fobs and codes -----------------------------------------------------------------------
 
-async function keySettings(ctx: HandlerContext, person: string) {
-  const main = await ctx.db
-    .selectFrom("core_location")
-    .select("id")
-    .orderBy("main", "desc")
-    .limit(1)
-    .executeTakeFirst();
-  return loadDoor(ctx.db, (await homeOf(ctx.db, person)) ?? main?.id ?? "");
+/**
+ * Where a person's card or code is settled: their home, or the first location where one opens doors
+ * when it doesn't at home. What it opens is worked out for each door, whatever this says.
+ */
+async function keySettings(ctx: HandlerContext, person: string, by: "byCard" | "byCode") {
+  const home = (await homeOf(ctx.db, person)) ?? "";
+  const own = { location: home, door: await loadDoor(ctx.db, home) };
+  if (own.door.way === "door" && own.door[by]) return own;
+  const others = await ctx.db
+    .selectFrom("core_door as d")
+    .innerJoin("core_location as l", "l.id", "d.location_id")
+    .select("l.id")
+    .where("d.linked", "=", 1)
+    .where("l.state", "=", "open")
+    .where("l.id", "<>", home)
+    .orderBy("l.main", "desc")
+    .orderBy("l.id")
+    .execute();
+  for (const { id } of others) {
+    const door = await loadDoor(ctx.db, id);
+    if (door[by]) return { location: id, door };
+  }
+  return own;
 }
 
 const cardsGiven = async (ctx: HandlerContext, person: string) =>
@@ -636,6 +664,11 @@ const keyOut = z.object({
   label: z.string().nullable().describe("The last letters of a card's number; null for a code"),
   givenAt: z.string(),
   givenBy: z.string().nullable(),
+  missing: z
+    .boolean()
+    .describe(
+      "The lock company's connection has no number for it: it opens nothing until given again",
+    ),
   stoppedAt: z.string().nullable(),
   stoppedWhy: z.enum(["lost", "returned", "replaced", "stopped"]).nullable(),
 });
@@ -659,15 +692,16 @@ export const doorKeyList = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     await requirePerson(ctx, input.personId);
-    const [door, given, currency, rows, target] = await Promise.all([
-      keySettings(ctx, input.personId),
+    const [{ door }, { door: codes }, given, currency, rows, target] = await Promise.all([
+      keySettings(ctx, input.personId, "byCard"),
+      keySettings(ctx, input.personId, "byCode"),
       cardsGiven(ctx, input.personId),
       loadOrderCurrency(ctx.db),
       ctx.db
         .selectFrom("core_door_key as k")
         .leftJoin("core_user as u", "u.id", "k.given_by")
         .select(["k.id", "k.kind", "k.label", "k.given_at", "k.stopped_at", "k.stopped_why"])
-        .select("u.name as by")
+        .select(["k.missing_at", "u.name as by"])
         .where("k.person_id", "=", input.personId)
         .orderBy(sql`k.stopped_at IS NOT NULL`)
         .orderBy("k.given_at", "desc")
@@ -676,10 +710,9 @@ export const doorKeyList = defineOperation({
       doorsTarget(ctx.db),
     ]);
     const amount = given ? door.nextKeyPrice : door.firstKeyPrice;
-    const on = target !== null && door.way === "door";
     return {
-      cards: on && door.byCard,
-      codes: on && door.byCode,
+      cards: target !== null && door.way === "door" && door.byCard,
+      codes: target !== null && codes.way === "door" && codes.byCode,
       manages: holdsPermission(ctx.user, ctx.permissionGrants, "people:cards"),
       price: currency ? { amount, currency } : null,
       items: rows.map((row) => ({
@@ -688,6 +721,7 @@ export const doorKeyList = defineOperation({
         label: row.label,
         givenAt: row.given_at,
         givenBy: row.by ?? null,
+        missing: row.missing_at !== null && row.stopped_at === null,
         stoppedAt: row.stopped_at,
         stoppedWhy: row.stopped_why,
       })),
@@ -715,7 +749,7 @@ export const doorKeyGive = defineOperation({
   ...HUMAN_ONLY,
   async handler(input, ctx) {
     await requirePerson(ctx, input.personId);
-    const door = await keySettings(ctx, input.personId);
+    const { door } = await keySettings(ctx, input.personId, "byCard");
     if (door.way !== "door" || !door.byCard) {
       throw new ConflictError("Turn on cards and fobs first, in Settings, Getting in.", {
         rule: "cards_off",
@@ -733,8 +767,8 @@ export const doorKeyGive = defineOperation({
         { rule: "card_taken", field: "number" },
       );
     }
-    const live = await keysOf(ctx, input.personId);
-    const stops = live.filter((k) => k.kind === "card" && input.stops.includes(k.id));
+    const live = (await keysOf(ctx, input.personId)).filter((k) => k.kind === "card");
+    const stops = live.filter((k) => input.stops.includes(k.id));
     if (live.length - stops.length >= KEYS_MAX) {
       throw new ConflictError("They have too many cards. Stop an old one first.", {
         rule: "too_many_cards",
@@ -878,6 +912,21 @@ export function metresBetween(
   return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/** Pressed again within a few minutes for the same answer: it is on record already. */
+async function refusedLately(ctx: HandlerContext, door: string, person: string, reason: string) {
+  const last = await ctx.db
+    .selectFrom("core_linked_door_event")
+    .select(["what", "how", "reason"])
+    .where("person_id", "=", person)
+    .where("door_id", "=", door)
+    .where("at", ">", new Date(Date.parse(ctx.now) - SAME_EVENT_MS).toISOString())
+    .orderBy("at", "desc")
+    .orderBy("id", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  return last?.what === "refused" && last.how === "app" && last.reason === reason;
+}
+
 /** A phone that is not sure where it is gets this much more room, and no more. */
 const UNSURE_METRES = 50;
 
@@ -923,13 +972,15 @@ export const meDoorOpen = defineOperation({
         what: "stopped",
         reason: reason.code,
       });
-      queueLinkedEvent(ctx, {
-        door: row.id,
-        what: "refused",
-        person: me,
-        how: "app",
-        reason: reason.code,
-      });
+      if (!(await refusedLately(ctx, row.id, me, reason.code))) {
+        queueLinkedEvent(ctx, {
+          door: row.id,
+          what: "refused",
+          person: me,
+          how: "app",
+          reason: reason.code,
+        });
+      }
       return { result: "no" as const, reason: mine(reason) };
     }
     const away = metresBetween(input.at, { lat: Number(row.lat), lng: Number(row.lng) });
@@ -974,9 +1025,9 @@ export const meDoorCode = defineOperation({
   auditSummary: (output) => ({ shown: output.code !== null, fresh: output.fresh }),
   async handler(input, ctx) {
     const me = customerId(ctx);
-    const settings = await keySettings(ctx, me);
-    const location = input.location ?? (await homeOf(ctx.db, me)) ?? (await mainId(ctx));
-    const door = input.location ? await loadDoor(ctx.db, location) : settings;
+    const { location, door } = input.location
+      ? { location: input.location, door: await loadDoor(ctx.db, input.location) }
+      : await keySettings(ctx, me, "byCode");
     if (door.way !== "door" || !door.byCode) {
       throw new ConflictError("There are no codes of your own here.", { rule: "codes_off" });
     }
@@ -987,12 +1038,13 @@ export const meDoorCode = defineOperation({
     if (reason) return { code: null, fresh: false, showFor: null, reason: mine(reason) };
     const had = await ctx.db
       .selectFrom("core_door_key")
-      .select(["id", "value_enc", "given_at"])
+      .select(["id", "value_enc", "given_at", "missing_at"])
       .where("person_id", "=", me)
       .where("kind", "=", "code")
       .where("stopped_at", "is", null)
       .executeTakeFirst();
-    if (had?.value_enc && !input.another) {
+    // One the doors have no number for opens nothing: they get another.
+    if (had?.value_enc && !had.missing_at && !input.another) {
       const code = new TextDecoder().decode(await doorKeys(ctx).decrypt(had.value_enc));
       const fresh = Date.parse(ctx.now) - Date.parse(had.given_at) < 60_000;
       return { code, fresh, showFor: SHOWN_SECONDS, reason: null };
@@ -1026,16 +1078,6 @@ export const meDoorCode = defineOperation({
     return { code, fresh: true, showFor: SHOWN_SECONDS, reason: null };
   },
 });
-
-const mainId = async (ctx: HandlerContext) =>
-  (
-    await ctx.db
-      .selectFrom("core_location")
-      .select("id")
-      .orderBy("main", "desc")
-      .limit(1)
-      .executeTakeFirstOrThrow()
-  ).id;
 
 /** The live doors at a location that this person could open from the app, and what stops them. */
 export async function myDoors(

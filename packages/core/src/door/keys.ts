@@ -1,5 +1,5 @@
 // A card, a fob or a code of a person's own (stage 190, ADR 2502). The number is kept by the
-// connection to the lock company and nowhere else; here is its keyed hash, a card's last letters,
+// connection to the lock company and nowhere else; here is its keyed hash, the last letters of a card's,
 // and for a code the encrypted copy its own person is shown.
 import type { CoreDatabase } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
@@ -11,6 +11,7 @@ import { doorKeys } from "./code.ts";
 type Db = Kysely<CoreDatabase>;
 
 export const OWN_CODE_DIGITS = 6;
+/** The most cards and fobs somebody is given. Their code is one more. */
 export const KEYS_MAX = 20;
 export const STOP_WHYS = ["lost", "returned", "stopped"] as const;
 
@@ -25,8 +26,12 @@ export function cardNumber(typed: string): string {
   return number;
 }
 
-/** What tells one card from another in a list: the last four of its number. */
-export const cardLabel = (number: string) => number.slice(-4);
+/**
+ * What tells one card from another in a list: the last four of its number, or half of a short one.
+ * The number itself opens a door, so it is never shown whole.
+ */
+export const cardLabel = (number: string) =>
+  number.slice(-Math.min(4, Math.floor(number.length / 2)));
 
 /** The digits that are one of the first anybody would try: 111111, 123456, 121212, 112233. */
 export function easyToGuess(code: string): boolean {

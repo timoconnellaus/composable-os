@@ -21,7 +21,7 @@ export const SHOWN_SECONDS = 30;
 export const DOOR_EVENT_DAYS = 90;
 
 /** A screen left open is one showing: asked again within this, its row says until when. */
-const SAME_EVENT_MS = 5 * 60_000;
+export const SAME_EVENT_MS = 5 * 60_000;
 
 export function doorKeys(ctx: HandlerContext): PersonCodeKeys {
   if (!ctx.personCodes) {

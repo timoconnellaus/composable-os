@@ -3754,6 +3754,7 @@ core_door_key	value_enc	-	text	judgment	migration 2700 (ADR 2501): no SQLite col
 core_door_key	given_by	-	text	judgment	migration 2700 (ADR 2501): no SQLite column
 core_door_key	given_at	-	timestamptz	judgment	migration 2700 (ADR 2501): no SQLite column
 core_door_key	charge_id	-	text	judgment	migration 2700 (ADR 2501): no SQLite column
+core_door_key	missing_at	-	timestamptz	judgment	migration 2700 (ADR 2501): no SQLite column
 core_door_key	stopped_at	-	timestamptz	judgment	migration 2700 (ADR 2501): no SQLite column
 core_door_key	stopped_by	-	text	judgment	migration 2700 (ADR 2501): no SQLite column
 core_door_key	stopped_why	-	text	judgment	migration 2700 (ADR 2501): no SQLite column
@@ -3763,6 +3764,7 @@ core_door_entry	first	-	boolean	judgment	migration 2700 (ADR 2501): no SQLite co
 core_door_entry	rev	-	bigint	judgment	migration 2700 (ADR 2501): no SQLite column
 core_door_entry	told	-	text	judgment	migration 2700 (ADR 2501): no SQLite column
 core_door_entry	told_at	-	timestamptz	judgment	migration 2700 (ADR 2501): no SQLite column
+core_door_entry	failed_at	-	timestamptz	judgment	migration 2700 (ADR 2501): no SQLite column
 core_linked_door_event	id	-	text	judgment	migration 2700 (ADR 2501): no SQLite column
 core_linked_door_event	door_id	-	text	judgment	migration 2700 (ADR 2501): no SQLite column
 core_linked_door_event	provider_event	-	text	judgment	migration 2700 (ADR 2501): no SQLite column

@@ -44825,6 +44825,10 @@
                     "null"
                   ]
                 },
+                "missing": {
+                  "type": "boolean",
+                  "description": "The lock company's connection has no number for it: it opens nothing until given again"
+                },
                 "stoppedAt": {
                   "type": [
                     "string",
@@ -44854,6 +44858,7 @@
                 "label",
                 "givenAt",
                 "givenBy",
+                "missing",
                 "stoppedAt",
                 "stoppedWhy"
               ],

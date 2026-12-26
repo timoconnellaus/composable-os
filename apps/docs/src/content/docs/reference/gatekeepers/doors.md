@@ -71,6 +71,8 @@ export interface PersonEntry {
 
 export interface PutResult {
   taken: number;
+  /** People left aside, because a newer entry was taken already, and which one that was. */
+  older: { person: string; rev: number }[];
   /** Keys whose number this connection does not have: to be given out again. */
   missing: string[];
 }

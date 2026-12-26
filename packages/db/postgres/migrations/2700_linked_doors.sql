@@ -75,6 +75,8 @@ CREATE TABLE core_door_key (
   given_by text COLLATE "C",
   given_at timestamptz NOT NULL,
   charge_id text COLLATE "C",
+  -- The connection turned out not to have its number: it opens nothing, and is to be given out again.
+  missing_at timestamptz,
   stopped_at timestamptz,
   stopped_by text COLLATE "C",
   stopped_why text COLLATE "C" CHECK (stopped_why IN ('lost', 'returned', 'replaced', 'stopped')),
@@ -96,7 +98,9 @@ CREATE TABLE core_door_entry (
   rev bigint NOT NULL DEFAULT 1,
   -- What the doors were last told; null: nothing.
   told text COLLATE "C",
-  told_at timestamptz
+  told_at timestamptz,
+  -- Since when telling the doors of them has failed, though the lock company answers.
+  failed_at timestamptz
 );
 CREATE INDEX core_door_entry_due ON core_door_entry (due_at);
 

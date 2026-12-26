@@ -17,7 +17,7 @@ and a mistake here lets a stranger in or keeps somebody inside.
 2. **Only the host uses it.** The host opens a queue of its own (`doors`). Every other caller, a person's
    own call included, is refused and not reviewed.
 3. **There is no lock, close or shut.** An entry has an end and the door closes itself. A door that is only
-   a way out can't be turned on and is never sent an entry.
+   a way out can't be turned on and is never sent an entry, also when the company says so only later.
 4. **A person says that people can always get out** before a door is turned on: who and when is kept
    (`core_linked_door.exit_by`, `exit_at`), and the database refuses a live door without it.
 5. **The company is told no name.** A person is the host's id. A card's, fob's or code's number is sent to

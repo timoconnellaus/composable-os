@@ -10,7 +10,12 @@
 // The provider code (the interface, the made-up company) is packages/gatekeeper-doors'.
 
 import { clientOf } from "@composable-os/db/client-environment";
-import { entriesIn, idIn, valueIn } from "../../../../../packages/gatekeeper-doors/src/message.ts";
+import {
+  entriesIn,
+  idIn,
+  placeIn,
+  valueIn,
+} from "../../../../../packages/gatekeeper-doors/src/message.ts";
 import {
   type DoorsEnv,
   providerFor,
@@ -39,11 +44,8 @@ function doorsEnv(account: AccountContext): DoorsEnv {
 
 const secretOf = (id: string) => `key:${id}`;
 
-/** Someone's entry with the numbers of their keys, or null when a newer one was taken already. */
+/** Someone's entry with the numbers of their keys. */
 async function keyed(context: SessionContext, entry: PersonEntry, missing: string[]) {
-  const slot = `rev:${entry.person}`;
-  const last = await context.state.get<number>(slot);
-  if (last !== null && last > entry.rev) return null;
   const keys: { id: string; kind: "card" | "code"; value: string }[] = [];
   for (const key of entry.keys) {
     const value = await context.secrets.get(secretOf(key.id));
@@ -129,10 +131,12 @@ export const doorsGatekeeper: Gatekeeper = {
         asHost(async (provider) => {
           const missing: string[] = [];
           const entries = entriesIn(input);
+          const older: { person: string; rev: number }[] = [];
           const list = [];
           for (const entry of entries) {
-            const one = await keyed(context, entry, missing);
-            if (one) list.push(one);
+            const last = await context.state.get<number>(`rev:${entry.person}`);
+            if (last !== null && last > entry.rev) older.push({ person: entry.person, rev: last });
+            else list.push(await keyed(context, entry, missing));
           }
           if (list.length) await provider.put(list);
           for (const entry of entries) {
@@ -141,7 +145,7 @@ export const doorsGatekeeper: Gatekeeper = {
             if (entry.keys.length || entry.doors.length) await context.state.put(slot, entry.rev);
             else await context.state.delete(slot);
           }
-          return { taken: list.length, missing };
+          return { taken: list.length, older, missing };
         }),
       open: (input) =>
         asHost(async (provider) => {
@@ -153,9 +157,7 @@ export const doorsGatekeeper: Gatekeeper = {
           return { opened: true as const };
         }),
       events: (input) =>
-        asHost((provider) =>
-          provider.events(input?.after == null ? null : idIn(input.after, "a place in the list")),
-        ),
+        asHost((provider) => provider.events(input?.after == null ? null : placeIn(input.after))),
     };
     return session as unknown as Session;
   },

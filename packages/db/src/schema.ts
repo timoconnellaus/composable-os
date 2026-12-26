@@ -6112,6 +6112,7 @@ export interface CoreDoorKeyTable {
   given_by: string | null;
   given_at: string;
   charge_id: string | null;
+  missing_at: Defaulted<string | null>;
   stopped_at: string | null;
   stopped_by: string | null;
   stopped_why: "lost" | "returned" | "replaced" | "stopped" | null;
@@ -6125,6 +6126,7 @@ export interface CoreDoorEntryTable {
   rev: Defaulted<number>;
   told: string | null;
   told_at: string | null;
+  failed_at: string | null;
 }
 
 /** `core_linked_door_event` (migration 2700, ADR 2504): what a door said happened, for 90 days. */

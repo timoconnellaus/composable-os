@@ -93,6 +93,30 @@ describe("the made-up doors through the gatekeeper", () => {
     log.mockRestore();
   });
 
+  it("an entry older than the connection's last is said to be, and sent again above it", async () => {
+    await staff("door.key.give", { personId: person, number: "0099 4412 7732", charge: false });
+    const bound = await rawSql.first<{ resources: string }>(
+      "SELECT resources FROM core_integration_connection WHERE id = ?",
+      connection,
+    );
+    const resource = [bound?.resources]
+      .flat()
+      .map((r) => (typeof r === "string" ? JSON.parse(r) : r));
+    const put = (rev: number) =>
+      integrations.callAsHost?.({
+        connectionId: connection,
+        resource: resource.flat()[0]?.key as string,
+        method: "put",
+        args: [[{ person, rev, keys: [{ id: "drk_none", kind: "card" }], doors: [] }]],
+        purpose: "doors",
+      });
+    expect((await put(900))?.value).toMatchObject({ taken: 1, older: [], missing: ["drk_none"] });
+    expect((await put(899))?.value).toMatchObject({ taken: 0, older: [{ person, rev: 900 }] });
+    // As after a database put back: what the host sends now is counted from there.
+    expect(await minute()).toMatchObject({ told: 1, left: 0 });
+    expect(doors.use("front", "009944127732")).toBe(true);
+  });
+
   it("nobody but the host uses the connection", async () => {
     const bound = await rawSql.first<{ resources: string }>(
       "SELECT resources FROM core_integration_connection WHERE id = ?",

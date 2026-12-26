@@ -24,13 +24,18 @@ would soon disagree with the first.
    did. Those people are asked about again, one person's own change before a change for everybody.
    Whatever that misses is caught within six hours, when everyone is asked again.
 5. **Only what differs is sent.** Each person's entry has a count: one worked out before a change is never
-   taken after it.
+   taken after it. When the connection has a newer count than the host (a database put back from a
+   backup), it says so, and the host goes on from that count and sends the entry again.
 6. **A door with no link** keeps its list. An entry runs for at least 48 hours, so an outage of two days
    stops nobody. After that the door closes by itself, by its own clock.
 
-7. **Only people with a live card or code are on a list.** Opening from the app, the tablet or the desk
+7. **One failure is one person's.** When a batch can't be worked out or told, its people are taken one at a
+   time. Whoever it fails for stays due behind the others, and admins are told after 15 minutes. What the
+   doors say happened gets at most 10 seconds before anyone is told, and a fault in it never stops the
+   telling.
+8. **Only people with a live card or code are on a list.** Opening from the app, the tablet or the desk
    is asked about as it happens, so nobody else needs working out ahead (`core_door_entry`).
-8. **Doors open only while the location's way in is "Linked doors".** Changed back, every entry there is
+9. **Doors open only while the location's way in is "Linked doors".** Changed back, every entry there is
    taken away within a minute.
 
 ## Consequences
@@ -42,6 +47,9 @@ would soon disagree with the first.
 
 - Someone stopped while a door can't be reached keeps getting in there until it can. Staff see which door
   and since when, and admins are told after 15 minutes.
+- With the connection removed or paused the host can tell the doors nothing. They go on by their last
+  list for up to 72 hours, also for someone stopped since. Whoever removes it takes people off at the lock
+  company too.
 - Times are sent as dates, not as a week that repeats. A company that takes only a week can be given
   these: they never cover more than one.
 - The work grows with the people who hold something. A change for everybody is spread over the

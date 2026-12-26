@@ -9,9 +9,11 @@ import { type Kysely, sql } from "kysely";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { mainLocation } from "../locations/home.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadOwingHold } from "../owing/hold-settings.ts";
 import { jsonList } from "../records/common.ts";
+import { loadTimezone } from "../settings.ts";
 import type { HostDoor } from "./link.ts";
 import type { ListFacts } from "./list.ts";
 import { ALONE_POINT, DOOR_POINT } from "./may.ts";
@@ -43,7 +45,7 @@ export async function changedSince(ctx: HandlerContext, since: string | null): P
         '(per_[0-9A-HJKMNP-TV-Z]{26})', 'g') m) AS people
     FROM (SELECT * FROM core_audit_changes ORDER BY id DESC LIMIT ${CHANGES_READ + 1}) c
     WHERE c.at >= CAST(${from} AS timestamptz)`.execute(ctx.db);
-  if (changes.length > CHANGES_READ) return EVERYBODY;
+  const many = changes.length > CHANGES_READ;
   const byObject = new Map<string, string[]>();
   const people = new Set<string>();
   for (const row of changes) {
@@ -51,13 +53,14 @@ export async function changedSince(ctx: HandlerContext, since: string | null): P
     else byObject.set(row.object, [...(byObject.get(row.object) ?? []), row.id]);
     for (const id of row.people ?? []) people.add(id);
   }
-  // What decides for everybody: a plan's own terms, what counts as having a level.
-  if ([...byObject.keys()].some(decidesForAll)) return EVERYBODY;
   for (const [name, ids] of byObject) {
     for (const id of await peopleOf(ctx, name, ids)) people.add(id);
   }
   for (const id of await ownChanges(ctx.db, from)) people.add(id);
-  return { everybody: false, people: await known(ctx.db, [...people]) };
+  // What decides for everybody: a plan's own terms, what counts as having a level. Whoever has a
+  // change of their own as well is still named, because they are told before the rest.
+  const everybody = many || [...byObject.keys()].some(decidesForAll);
+  return { everybody, people: await known(ctx.db, [...people]) };
 }
 
 function decidesForAll(name: string): boolean {
@@ -184,5 +187,9 @@ export async function settingMark(
       row.room_id,
       named,
     ]);
-  return sha256Hex(JSON.stringify([places, documents, ages, await loadOwingHold(ctx.db), on]));
+  // The business's own midnight, and the home of everybody who has not chosen one.
+  const { timezone } = await loadTimezone(ctx.db);
+  const main = await mainLocation(ctx.db);
+  const owing = await loadOwingHold(ctx.db);
+  return sha256Hex(JSON.stringify([places, documents, ages, owing, on, timezone, main]));
 }

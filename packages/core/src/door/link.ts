@@ -89,7 +89,12 @@ export interface DoorsLink {
       keys: DoorKeyRef[];
       doors: DoorTimes[];
     }[],
-  ): Promise<{ taken: number; missing: string[] }>;
+  ): Promise<{
+    taken: number;
+    /** Not taken: the connection has a newer entry of theirs, by this count. */
+    older: { person: string; rev: number }[];
+    missing: string[];
+  }>;
   open(input: { door: string; ref: string }): Promise<unknown>;
   events(input: {
     after: string | null;

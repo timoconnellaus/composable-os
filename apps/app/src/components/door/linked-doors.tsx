@@ -225,6 +225,7 @@ function KeyRow({ item, manages }: { item: Key; manages: boolean }) {
             : `Since ${formatDay(item.givenAt)}${item.givenBy ? `, from ${item.givenBy}` : ""}`}
         </p>
       </div>
+      {item.missing ? <Badge variant="destructive">Doesn't open doors</Badge> : null}
       {item.stoppedWhy ? (
         <Badge variant="outline">{STOPPED_WORDS[item.stoppedWhy]}</Badge>
       ) : manages ? (

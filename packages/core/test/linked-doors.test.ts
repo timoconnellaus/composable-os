@@ -5,7 +5,7 @@
 // number and a code are in no answer and no audit row. Every clock is injected.
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { fakeDoors } from "../../gatekeeper-doors/src/fake.ts";
-import { easyToGuess } from "../src/door/keys.ts";
+import { cardLabel, easyToGuess } from "../src/door/keys.ts";
 import {
   type ActingUser,
   coreRegistry,
@@ -48,6 +48,13 @@ const keys = personCodeKeys("test-auth-secret-for-the-doors");
 const doors = fakeDoors();
 /** What the connection keeps: each key's number, sealed there and nowhere else. */
 const held = new Map<string, string>();
+/** The newest entry the connection took of each person, as its own state keeps it. */
+const revs = new Map<string, number>();
+/** What a test breaks at the lock company, by method: it runs before the call, and may answer it. */
+const broken: Record<string, ((input: Any) => unknown) | undefined> = {};
+/** The step's own time, in milliseconds, and how much of it a look at the clock takes. */
+let ticks = 0;
+let lookTakes = 0;
 
 /** The doors gatekeeper as the runner has it (its own tests: apps/runner). */
 const integrations = {
@@ -67,8 +74,16 @@ const integrations = {
       events: () => provider.events(input.after),
       put: async () => {
         const missing: string[] = [];
+        const older = input
+          .filter((e: Any) => (revs.get(e.person) ?? 0) > e.rev)
+          .map((e: Any) => ({ person: e.person, rev: revs.get(e.person) }));
+        const taken = input.filter((e: Any) => !older.some((o: Any) => o.person === e.person));
+        for (const e of taken) {
+          if (e.keys.length || e.doors.length) revs.set(e.person, e.rev);
+          else revs.delete(e.person);
+        }
         await provider.put(
-          input.map((e: Any) => ({
+          taken.map((e: Any) => ({
             ...e,
             keys: e.keys.flatMap((k: Any) => {
               const value = held.get(k.id);
@@ -77,10 +92,11 @@ const integrations = {
             }),
           })),
         );
-        return { taken: input.length, missing };
+        return { taken: taken.length, older, missing };
       },
     };
-    const value = await (run[method] as () => Promise<unknown>)();
+    const answer = await broken[method]?.(input);
+    const value = answer ?? (await (run[method] as () => Promise<unknown>)());
     return { value, pending: [], applied: [] };
   },
 } as unknown as IntegrationRuntime;
@@ -106,7 +122,12 @@ const own = (who: Buyer, name: string, input: unknown = {}): Promise<Any> =>
 /** The host's minute: a moment later, as after any change. */
 async function minute(after = 1) {
   now = minutes(now, after);
-  return runDoorsDue({ db, integrations, clock: () => new Date(now) });
+  return runDoorsDue({
+    db,
+    integrations,
+    clock: () => new Date(now),
+    tick: () => (ticks += lookTakes),
+  });
 }
 const settings = (input: Record<string, unknown>) => staff("door.settings.update", input);
 const door = (id: string, input: Record<string, unknown>) =>
@@ -175,6 +196,10 @@ beforeEach(async () => {
   doors.reset();
   doors.clock = () => new Date(now);
   held.clear();
+  revs.clear();
+  for (const method of Object.keys(broken)) delete broken[method];
+  ticks = 0;
+  lookTakes = 0;
   for (const table of [
     "core_location_hours",
     "core_special_day",
@@ -645,7 +670,197 @@ describe("a door that can't be reached", () => {
   });
 });
 
+describe("one fault holds nobody else up", () => {
+  /** Someone is put on hold, and the next minute is the one they stop getting in. */
+  async function stopped({ id, card }: { id: string; card: { number: string } }) {
+    await staff("person.hold.start", { personId: id, covers: "door", words: "See us first." });
+    const result = await minute();
+    expect(doors.use("front", card.number)).toBe(false);
+    return result;
+  }
+  const failedAt = (id: string) =>
+    rawSql.first<{ failed_at: string | null }>(
+      "SELECT failed_at FROM core_door_entry WHERE person_id = ?",
+      id,
+    );
+  const notices = (title: string) =>
+    rawSql.all("SELECT id FROM core_notifications WHERE title LIKE ?", `${title}%`);
+
+  it("twenty cards and a code, and two people's cards after a merge, are all told", async () => {
+    const [a, b, other] = [await member(), await member(), await member()];
+    const last = [];
+    for (const { who } of [a, b]) {
+      let card: Any;
+      for (let i = 1; i < 20; i++) card = await gives(who);
+      last.push(card);
+      expect(await refusal(gives(who))).toMatchObject({ details: { rule: "too_many_cards" } });
+      await own(who, "me.door.code");
+    }
+    await stopped(other);
+    expect(doors.has("front", a.id)?.keys).toHaveLength(21);
+    await staff("customer.disable", { id: b.who.principal.customerId });
+    await staff("person.merge", { survivorId: a.id, mergedId: b.id });
+    await minute();
+    expect(doors.has("front", a.id)?.keys).toHaveLength(41);
+    for (const card of last) expect(doors.use("front", card.number)).toBe(true);
+  });
+
+  it("one person the gatekeeper refuses waits behind the others, and admins hear of it once", async () => {
+    const [bad, other] = [await member(), await member()];
+    broken.put = (input) => {
+      if (input.some((e: Any) => e.person === bad.id)) throw new Error("Not a list of keys");
+    };
+    await gives(bad.who);
+    expect(await stopped(other)).toMatchObject({ reached: true, told: 1, left: 1 });
+    expect((await failedAt(bad.id))?.failed_at).not.toBeNull();
+    expect(await notices("The doors can't be told about")).toHaveLength(0);
+    await minute(16);
+    await minute();
+    expect(await notices("The doors can't be told about")).toHaveLength(1);
+    broken.put = undefined;
+    expect(await minute()).toMatchObject({ left: 0 });
+    expect((await failedAt(bad.id))?.failed_at).toBeNull();
+    expect(doors.has("front", bad.id)?.keys).toHaveLength(2);
+  });
+
+  it("the company going quiet half way is nobody's own failure", async () => {
+    const some = await member();
+    await gives(some.who);
+    broken.put = () => doors.down(true);
+    expect(await minute()).toMatchObject({ reached: false, told: 0 });
+    expect((await failedAt(some.id))?.failed_at).toBeNull();
+    broken.put = undefined;
+    doors.down(false);
+    expect(await minute()).toMatchObject({ reached: true, told: 1, left: 0 });
+  });
+
+  it("a key that can't be dropped is tried again, and holds up only its person", async () => {
+    const [bad, other] = [await member(), await member()];
+    broken.dropKey = (input) => {
+      if (input.id === bad.card.id) throw new Error("Try later");
+    };
+    await staff("door.key.stop", { id: bad.card.id, why: "lost" });
+    await stopped(other);
+    // The doors take the card no more all the same: they were told of its person first.
+    expect(doors.use("front", bad.card.number)).toBe(false);
+    expect(held.has(bad.card.id)).toBe(true);
+    broken.dropKey = undefined;
+    await minute();
+    expect(held.has(bad.card.id)).toBe(false);
+  });
+
+  it("what happened can't be read, or is not as an event is: the doors are told all the same", async () => {
+    const [a, b, c] = [await member(), await member(), await member()];
+    broken.events = () => {
+      throw new Error("Not a place in the list");
+    };
+    doors.use("front", c.card.number);
+    expect(await stopped(a)).toMatchObject({ reached: true, heard: 0 });
+    const good = {
+      door: "front",
+      at: now,
+      what: "opened",
+      person: c.id,
+      key: c.card.id,
+      ref: null,
+    };
+    broken.events = ({ after }) =>
+      after === "a=/+"
+        ? { events: [], after }
+        : {
+            events: [
+              { ...good, id: "x".repeat(201), people: 1 },
+              { ...good, id: "when", at: "yesterday", people: 1 },
+              { ...good, id: "good", people: -1 },
+            ],
+            after: "a=/+",
+          };
+    expect(await stopped(b)).toMatchObject({ reached: true, heard: 1 });
+    expect(await events(c.id)).toMatchObject([{ what: "opened", how: "card" }]);
+    expect(await rawSql.first("SELECT events_after FROM core_door_link")).toEqual({
+      events_after: "a=/+",
+    });
+  });
+
+  it("after an outage, hearing of it all leaves time to stop people, and each entry is taken once", async () => {
+    const [busy, other] = [await member(), await member()];
+    for (let i = 0; i < 130; i++) doors.use("studio", busy.card.number);
+    // Every look at the clock finds it three seconds later: ten are soon gone.
+    lookTakes = 3_000;
+    expect(await stopped(other)).toMatchObject({ reached: true, heard: 40, told: 1 });
+    lookTakes = 0;
+    await minute();
+    expect((await events(busy.id)).filter((e) => e.what === "refused")).toHaveLength(130);
+  });
+
+  it("past its time, the step still tells of whoever something of their own changed for", async () => {
+    const [a, b] = [await member(), await member()];
+    // Nothing of their own changed lately.
+    await minute(5);
+    await minute(5);
+    await rawSql.run("UPDATE core_door_entry SET due_at = ? WHERE person_id = ?", now, b.id);
+    broken.doors = () => {
+      ticks += 45_000;
+    };
+    expect(await stopped(a)).toMatchObject({ told: 1, left: 1 });
+  });
+
+  it("an entry the connection has a newer one of is sent again, and not kept as told", async () => {
+    const some = await member();
+    // As after a database put back: the connection counts further.
+    revs.set(some.id, 900);
+    await stopped(some);
+    expect(revs.get(some.id)).toBeGreaterThan(900);
+  });
+
+  it("a key with no number is marked, and given out again", async () => {
+    const { who, id, card } = await member();
+    const { code } = await own(who, "me.door.code");
+    held.clear();
+    doors.reset();
+    doors.clock = () => new Date(now);
+    await minute();
+    const list = async () => (await staff("door.key.list", { personId: id })).items;
+    expect((await list()).map((k: Any) => k.missing)).toEqual([true, true]);
+    expect(await notices("Some cards or codes")).toHaveLength(1);
+    // A code is made again as its person asks for it; a card is stopped and given again.
+    const again = await own(who, "me.door.code");
+    expect(again.code).not.toBe(code);
+    const next = await gives(who, { number: card.number, stops: [] }).catch((e) => e);
+    expect(next.details).toMatchObject({ rule: "card_taken" });
+    await staff("door.key.stop", { id: card.id, why: "stopped" });
+    await gives(who, { number: card.number });
+    await minute();
+    expect(doors.use("front", card.number)).toBe(true);
+    expect(doors.use("front", again.code)).toBe(true);
+    expect((await list()).filter((k: Any) => k.missing)).toEqual([]);
+  });
+
+  it("a door the company calls a way out later is sent nobody, and can't be turned on", async () => {
+    const { card } = await member();
+    expect(doors.use("front", card.number)).toBe(true);
+    broken.doors = async () => {
+      const state = await doors.provider.state();
+      return { ...state, doors: state.doors.map((d) => ({ ...d, out: true })) };
+    };
+    await minute();
+    expect(doors.use("front", card.number)).toBe(false);
+    expect(await refusal(door(studio, { live: true, exitChecked: true }))).toMatchObject({
+      details: { rule: "way_out" },
+    });
+  });
+});
+
 describe("cards, fobs and codes", () => {
+  it("a short number is never shown whole", () => {
+    expect(["1234", "12345", "123456", "12345678"].map(cardLabel)).toEqual([
+      "34",
+      "45",
+      "456",
+      "5678",
+    ]);
+  });
+
   it("a lost card stops at once, a new one can stop the old, and one number is one person's", async () => {
     const { who, card, id } = await member();
     const second = await gives(who);
@@ -669,6 +884,21 @@ describe("cards, fobs and codes", () => {
     const { items } = await staff("door.key.list", { personId: id });
     expect(items.map((k: Any) => k.stoppedWhy)).toEqual([null, "replaced", "lost"]);
     expect([...held.keys()]).toEqual([third.id]);
+  });
+
+  it("someone whose home has no doors is given a card and a code for where there are", async () => {
+    const { id: other } = await staff("location.create", { name: "Second place", timezone: ZONE });
+    const who = await someone();
+    await joins(who);
+    await staff("person.location.set", { personId: who.principal.personId, location: other });
+    expect(await staff("door.key.list", { personId: who.principal.personId })).toMatchObject({
+      cards: true,
+      codes: true,
+    });
+    const card = await gives(who);
+    expect((await own(who, "me.door.code")).code).toMatch(/^\d{6}$/);
+    await minute();
+    expect(doors.use("front", card.number)).toBe(true);
   });
 
   it("the first is free and the next $25 on their next payment, unless staff leave it off", async () => {
@@ -790,6 +1020,9 @@ describe("opening a door", () => {
       reason: { code: "on_hold", words: expect.stringContaining("See us first.") },
     });
     expect(doors.light("front")).toBe("none");
+    // Pressed again and again, it is one line for staff.
+    await own(who, "me.door.open", { door: front, at: HERE });
+    expect(await events(id)).toHaveLength(1);
     expect(await own(who, "me.getIn")).toMatchObject({ comeIn: false, doors: [] });
     // Another business's idea of a door, one that is off, one with no position.
     expect(await refusal(own(who, "me.door.open", { door: studio, at: HERE }))).toMatchObject({
