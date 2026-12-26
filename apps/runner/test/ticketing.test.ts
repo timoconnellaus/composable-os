@@ -1513,6 +1513,11 @@ describe("the door role (criterion 6b, ADR 0436)", () => {
     // Every pack role's own read-and-understood list and confirmations (ADR 0702).
     "ack.confirm",
     "ack.mine",
+    // Its own pack's settings, for the tools it calls (ADR 2031).
+    "extensionSettings.mine",
+    // The photo or file on a record it may open (ADRs 2100, 2360).
+    "photo.open",
+    "photo.serve",
     // The published versions every staff account reads (ADR 0701), on a staff-read object only.
     "content.search",
     "content.staffGet",

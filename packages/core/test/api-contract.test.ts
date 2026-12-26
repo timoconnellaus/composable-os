@@ -82,7 +82,11 @@ const computedRoles: PackRolesFile = {
           description: role.description,
           read: [...role.read].sort(),
           operations: ops
-            .filter((op) => audiencesOf(op).includes("staff") && packRoleReaches(held, op))
+            // Not what only a pack's tool may call: no client of the role ever does.
+            .filter(
+              (op) =>
+                audiencesOf(op).includes("staff") && !op.toolOnly && packRoleReaches(held, op),
+            )
             .map((op) => op.name)
             .sort(),
         };
@@ -250,6 +254,9 @@ describe("the committed roles file", () => {
       "content.search",
       "content.staffGet",
       "content.staffList",
+      // The photo or file on a record it may open (ADRs 2100, 2360).
+      "photo.open",
+      "photo.serve",
       // Its menu of them (stage 79, ADR 1000): every pack role reaches it, as screens.mine.
       "places.mine",
       "record.get",
