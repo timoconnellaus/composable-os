@@ -16,9 +16,15 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { cn } from "@composable-os/ui/lib/utils";
 import { Outlet, useRouteContext } from "@tanstack/react-router";
 import { SmartphoneIcon } from "lucide-react";
-import { useEffect } from "react";
-import { useMyPlaces } from "#/lib/places";
+import { useEffect, useState } from "react";
+import { useFocusOnNavigate } from "#/lib/focus-on-navigate";
+import { useHotkey } from "#/lib/hotkeys";
+import { useMyPlaces, useSide } from "#/lib/places";
+import type { MySide } from "#/lib/side";
 import { EmptyState } from "../empty-state.tsx";
+import { SideAddMenu } from "../frame/side-add.tsx";
+import { SideFrame, searchWords } from "../frame/side-frame.tsx";
+import { SideSearch } from "../frame/side-search.tsx";
 import { SliceFrame } from "../frame/slice-frame.tsx";
 import { PlaceTabs, usePlaceTabsShown } from "../places/place-tabs.tsx";
 import { RouteLink } from "../places/route-link.tsx";
@@ -29,10 +35,63 @@ export function FixedRoleLayout() {
   useEffect(() => {
     document.documentElement.dataset.hydrated = "true";
   }, []);
+  const side = useSide();
   return (
     <SidebarProvider className="h-dvh overflow-hidden" data-shell="fixed-role">
-      <FixedRoleFrame />
+      {side === null ? (
+        <FixedRoleFrame />
+      ) : (
+        <FixedRoleSideFrame side={side === "loading" ? null : side} />
+      )}
     </SidebarProvider>
+  );
+}
+
+/**
+ * The one side menu's frame for the same account (ADR 2700). Its search finds the pages of its own
+ * menu and asks the host for no record, which the role is refused; Add has only what opens a page.
+ */
+function FixedRoleSideFrame({ side }: { side: MySide | null }) {
+  const { principal, signOutUrl } = useRouteContext({ from: "/_app" });
+  const [searching, setSearching] = useState(false);
+  const tabs = usePlaceTabsShown();
+  const add = (side?.add ?? []).filter((entry) => entry.route !== null);
+  useFocusOnNavigate();
+  useHotkey("mod+k", () => setSearching((open) => !open), { global: true });
+  return (
+    <>
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm shadow focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        Skip to content
+      </a>
+      <SideFrame
+        side={side}
+        searchPlaceholder={searchWords(side, false)}
+        onSearch={() => setSearching(true)}
+        add={add.length ? <SideAddMenu add={add} onCreate={() => undefined} /> : undefined}
+        userMenu={
+          <UserMenu
+            principal={principal}
+            signOutUrl={signOutUrl}
+            confirmEmail={false}
+            preferences={false}
+            named={false}
+          />
+        }
+        placeTabs={tabs ? <PlaceTabs /> : undefined}
+      >
+        <Outlet />
+      </SideFrame>
+      <SideSearch
+        open={searching}
+        onOpenChange={setSearching}
+        side={side}
+        records={null}
+        placeholder={searchWords(side, false)}
+      />
+    </>
   );
 }
 

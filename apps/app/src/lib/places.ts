@@ -6,28 +6,39 @@ import { DEFAULT_GLOSSARY, type Glossary } from "@composable-os/sdk/messages";
 import { type QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { useRouteContext, useRouterState } from "@tanstack/react-router";
 import {
+  BanknoteIcon,
   BookOpenIcon,
+  BriefcaseIcon,
   Building2Icon,
   CalendarClockIcon,
   CalendarDaysIcon,
+  CalendarPlusIcon,
   ChartColumnIcon,
+  CheckIcon,
+  ClockIcon,
   ContactIcon,
   CreditCardIcon,
   DumbbellIcon,
+  FileTextIcon,
   GlobeIcon,
   GraduationCapIcon,
   HandshakeIcon,
   InboxIcon,
   LayoutGridIcon,
   type LucideIcon,
+  MapPinIcon,
+  MegaphoneIcon,
   MessageCircleIcon,
   MonitorIcon,
   PackageIcon,
+  ReceiptIcon,
   RepeatIcon,
   SettingsIcon,
   ShoppingBagIcon,
   SunIcon,
   TicketIcon,
+  TruckIcon,
+  UserPlusIcon,
   UsersIcon,
   UsersRoundIcon,
   WrenchIcon,
@@ -79,26 +90,37 @@ export function useGlossary(): Glossary {
  * here so the build carries only these. A name not here draws the default.
  */
 export const PLACE_ICONS: Readonly<Record<string, LucideIcon>> = {
+  banknote: BanknoteIcon,
+  briefcase: BriefcaseIcon,
   "book-open": BookOpenIcon,
   "building-2": Building2Icon,
   "calendar-clock": CalendarClockIcon,
   "calendar-days": CalendarDaysIcon,
+  "calendar-plus": CalendarPlusIcon,
   "chart-column": ChartColumnIcon,
+  check: CheckIcon,
+  clock: ClockIcon,
   contact: ContactIcon,
   "credit-card": CreditCardIcon,
   dumbbell: DumbbellIcon,
+  "file-text": FileTextIcon,
   globe: GlobeIcon,
   "graduation-cap": GraduationCapIcon,
   handshake: HandshakeIcon,
   inbox: InboxIcon,
+  "map-pin": MapPinIcon,
+  megaphone: MegaphoneIcon,
   monitor: MonitorIcon,
   package: PackageIcon,
+  receipt: ReceiptIcon,
   repeat: RepeatIcon,
   settings: SettingsIcon,
   "shopping-bag": ShoppingBagIcon,
   sun: SunIcon,
   "message-circle": MessageCircleIcon,
   ticket: TicketIcon,
+  truck: TruckIcon,
+  "user-plus": UserPlusIcon,
   users: UsersIcon,
   "users-round": UsersRoundIcon,
   wrench: WrenchIcon,
@@ -109,26 +131,59 @@ export function placeIcon(name: string | null): LucideIcon {
 }
 
 /**
+ * The person's one side menu (ADR 2700), when the business's switch is on: `loading` until the
+ * menu is read, null when the frame is the slices' (the switch is off, or the answer kept from
+ * before it was turned on has none).
+ */
+export function useSide(): NonNullable<MyPlaces["side"]> | "loading" | null {
+  const { sideMenu } = useRouteContext({ from: "/_app" });
+  const mine = useMyPlaces();
+  if (!sideMenu) return null;
+  if (mine.data) return mine.data.side ?? null;
+  return mine.isPending ? "loading" : null;
+}
+
+/**
  * The place and tab the current page is in (`whereIs`), from the caller's `places.mine`. A screen
  * on a record is in the place of the screens beside it (a class's levels, where its list is), and
  * is a page under their tab: the strip then holds the record's own screens (ADR 2071).
  */
+export function usePlaceWhere(): Where | null {
+  const mine = useMyPlaces();
+  return useFindWhere()(mine.data?.places ?? []);
+}
+
+/**
+ * The same, in the menu the person sees: with the one side menu on, a page of an area stands where
+ * a place does (its tabs over the page). A page this role's menu leaves out keeps its own name,
+ * with no tabs over it.
+ */
 export function useWhere(): Where | null {
   const mine = useMyPlaces();
+  const side = useSide();
+  const find = useFindWhere();
+  const places = mine.data?.places ?? [];
+  if (!side || side === "loading") return find(places);
+  const here = find(side.areas.flatMap((area) => area.pages));
+  if (here?.exact) return here;
+  const left = find(places);
+  return left?.exact ? { ...left, place: { ...left.place, tabs: [left.tab] } } : here;
+}
+
+function useFindWhere(): (places: readonly Place[]) => Where | null {
   const beside = useRecordScreens();
   const { pathname, search } = useRouterState({ select: (s) => s.location });
   const view =
     typeof (search as { view?: unknown }).view === "string"
       ? (search as { view: string }).view
       : null;
-  const places = mine.data?.places ?? [];
-  const here = whereIs(places, pathname, view);
-  if (!beside) return here;
-  for (const screen of [beside.open, ...beside.screens]) {
-    const found = whereIs(places, screenPath(screen));
-    if (found) return { ...found, exact: false };
-  }
-  return here;
+  return (places) => {
+    for (const screen of beside ? [beside.open, ...beside.screens] : []) {
+      const found = whereIs(places, screenPath(screen));
+      if (found) return { ...found, exact: false };
+    }
+    return whereIs(places, pathname, view);
+  };
 }
 
 /**

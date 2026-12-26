@@ -1,0 +1,284 @@
+// Search with the one side menu (ADR 2700, U16): one box over everything the person may open. What
+// is found, in order: people and other records, pages, settings, then something to add and the
+// app's own pages no menu holds. A page is found by its name, its area and the names it had before.
+// Each result says where it lives. Empty, it lists what was opened lately on this page.
+//
+// The menu's own pages are the host's answer (`places.mine`), so nothing a role may not open is
+// found. Records are asked of the host only in the full shell: a fixed role is refused search, so
+// it finds its pages (`records: null`).
+import {
+  Command,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@composable-os/ui/components/command";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@composable-os/ui/components/dialog";
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import {
+  BoxIcon,
+  Building2Icon,
+  CheckSquareIcon,
+  type LucideIcon,
+  MessageSquareTextIcon,
+  PlusIcon,
+  SettingsIcon,
+  UserIcon,
+} from "lucide-react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { moveState, openedLately } from "#/lib/back-trail";
+import { olderNames } from "#/lib/nav-unplaced";
+import { placeIcon } from "#/lib/places";
+import type { SearchAdapter, SearchHit } from "#/lib/search-adapter";
+import {
+  areaOfRecord,
+  findResults,
+  locationOf,
+  type MySide,
+  type SideResult,
+  sideAt,
+  sideResults,
+} from "#/lib/side";
+import { useDebounced } from "#/lib/use-debounced";
+import type { CreateKind } from "../app-commands.tsx";
+import { Highlighted } from "../command-palette.tsx";
+
+/** As many as are shown; records leave room for a page of the same name. */
+const MAX_RESULTS = 8;
+const MAX_RECORDS_BESIDE_PAGES = 5;
+/** Meaning search waits for this pause in typing, and this many characters. */
+const RELATED_DELAY_MS = 400;
+const RELATED_MIN_CHARS = 3;
+
+const RECORD_ICON: Record<string, LucideIcon> = {
+  person: UserIcon,
+  organisation: Building2Icon,
+  activity: MessageSquareTextIcon,
+  task: CheckSquareIcon,
+};
+
+const people = (hits: readonly SearchHit[]) => [
+  ...hits.filter((h) => h.object === "person"),
+  ...hits.filter((h) => h.object !== "person"),
+];
+
+function Row({
+  value,
+  icon: Icon,
+  hint,
+  onSelect,
+  children,
+}: {
+  value: string;
+  icon: LucideIcon;
+  hint?: string | null | undefined;
+  onSelect: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <CommandItem
+      value={value}
+      onSelect={onSelect}
+      className="min-h-11 gap-2.5 rounded-lg px-2.5 py-1.5"
+      data-testid="side-search-result"
+    >
+      <Icon />
+      <span className="grid min-w-0 flex-1">{children}</span>
+      {hint && (
+        <span className="max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">{hint}</span>
+      )}
+    </CommandItem>
+  );
+}
+
+export function SideSearch({
+  open,
+  onOpenChange,
+  side,
+  records,
+  others = [],
+  placeholder,
+  onCreate,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Null while the menu is being read. */
+  side: MySide | null;
+  /** Where records are asked for; null for an account the host refuses search. */
+  records: SearchAdapter | null;
+  /** What no menu holds (Trash, System status), found last. */
+  others?: readonly SideResult[];
+  placeholder: string;
+  /** Core's own dialogs, for what Add makes with one. */
+  onCreate?: (kind: CreateKind) => void;
+}) {
+  const navigate = useNavigate();
+  const [query, setQuery] = useState("");
+  const typed = query.trim();
+  const debounced = useDebounced(typed, 200);
+  const paused = useDebounced(typed, RELATED_DELAY_MS);
+  useEffect(() => {
+    if (!open) setQuery("");
+  }, [open]);
+
+  const hits = useQuery({
+    queryKey: ["search", debounced],
+    queryFn: () => records?.search(debounced, { limit: MAX_RESULTS }) ?? [],
+    enabled: open && records !== null && debounced.length > 0,
+    staleTime: 10_000,
+  });
+  const related = useQuery({
+    queryKey: ["search-related", paused],
+    queryFn: () => records?.related?.(paused, { limit: MAX_RESULTS }) ?? [],
+    enabled: open && Boolean(records?.related) && paused.length >= RELATED_MIN_CHARS,
+    staleTime: 30_000,
+    retry: false,
+  });
+
+  const known = useMemo(() => {
+    const menu = side ? sideResults(side, olderNames) : [];
+    const routes = new Set(menu.map((r) => r.route));
+    return [...menu, ...others.filter((r) => !routes.has(r.route))];
+  }, [side, others]);
+  const order: Record<SideResult["kind"], number> = { page: 0, settings: 1, add: 2, other: 3 };
+  const pages = findResults(known, typed).sort((a, b) => order[a.kind] - order[b.kind]);
+  const found = typed && debounced ? people(hits.data ?? []) : [];
+  const byWord = new Set(found.map((h) => `${h.object}:${h.id}`));
+  const byMeaning =
+    paused.length >= RELATED_MIN_CHARS && paused === typed
+      ? (related.data ?? []).filter((h) => !byWord.has(`${h.object}:${h.id}`))
+      : [];
+  const shownRecords = found.slice(
+    0,
+    Math.max(MAX_RECORDS_BESIDE_PAGES, MAX_RESULTS - pages.length),
+  );
+  const shownPages = pages.slice(0, MAX_RESULTS - shownRecords.length);
+  const shownRelated = byMeaning.slice(0, MAX_RESULTS - shownRecords.length - shownPages.length);
+  const lately = typed ? [] : openedLately();
+  const waiting = records !== null && typed !== "" && (hits.isFetching || debounced !== typed);
+  const count = shownRecords.length + shownPages.length + shownRelated.length;
+
+  const go = (href: string) => {
+    onOpenChange(false);
+    void navigate({ href, state: moveState({ fresh: true }) });
+  };
+  const pick = ({ add, run, route }: SideResult) => {
+    if (add?.create && onCreate) {
+      onOpenChange(false);
+      onCreate(add.create);
+    } else if (add?.route) {
+      onOpenChange(false);
+      void navigate({ href: add.route, state: moveState({ fresh: true, add: add.form }) });
+    } else if (run) {
+      onOpenChange(false);
+      run();
+    } else if (route) go(route);
+  };
+  const hint = (href: string) => {
+    if (!side) return null;
+    const where = sideAt(side, locationOf(href));
+    return where?.kind === "settings" ? "Settings" : areaOfRecord(side, href);
+  };
+  const record = (hit: SearchHit) => (
+    <Row
+      key={`${hit.object}:${hit.id}`}
+      value={`${hit.object}:${hit.id}`}
+      icon={RECORD_ICON[hit.object] ?? BoxIcon}
+      hint={hit.subtitle ?? hint(hit.href)}
+      onSelect={() => go(hit.href)}
+    >
+      <span className="truncate font-medium">
+        {hit.titleHighlight?.length ? <Highlighted segments={hit.titleHighlight} /> : hit.title}
+      </span>
+      {hit.snippet?.length ? (
+        <span className="truncate text-xs text-muted-foreground" data-testid="search-snippet">
+          <Highlighted segments={hit.snippet} />
+        </span>
+      ) : null}
+    </Row>
+  );
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        className="block translate-y-0 overflow-hidden p-0 desk:top-16 desk:rounded-[0.875rem] desk:sm:max-w-150 phone:top-0 phone:max-w-full phone:rounded-t-none phone:rounded-b-2xl phone:pt-[env(safe-area-inset-top)]"
+        showCloseButton={false}
+      >
+        <DialogHeader className="sr-only">
+          <DialogTitle>Search</DialogTitle>
+          <DialogDescription>{placeholder}</DialogDescription>
+        </DialogHeader>
+        <Command
+          shouldFilter={false}
+          className="[&_[data-slot=command-input-wrapper]]:h-13 [&_[data-slot=command-input-wrapper]]:px-4 [&_[data-slot=command-input]]:h-13 [&_[data-slot=command-input]]:text-base"
+        >
+          <CommandInput
+            value={query}
+            onValueChange={setQuery}
+            placeholder={placeholder}
+            aria-label="Search"
+          />
+          <CommandList
+            label="Results"
+            className="max-h-[min(70svh,28rem)] [&_[data-slot=command-group]]:p-1.5"
+          >
+            {typed === "" && lately.length > 0 && (
+              <CommandGroup heading="Opened lately">
+                {lately.map((step) => (
+                  <Row
+                    key={step.href}
+                    value={`lately:${step.href}`}
+                    icon={BoxIcon}
+                    hint={hint(step.href)}
+                    onSelect={() => go(step.href)}
+                  >
+                    <span className="truncate font-medium">{step.label}</span>
+                  </Row>
+                ))}
+              </CommandGroup>
+            )}
+            {count > 0 && (
+              <CommandGroup>
+                {shownRecords.map(record)}
+                {shownPages.map((result) => (
+                  <Row
+                    key={result.id}
+                    value={result.id}
+                    icon={
+                      result.kind === "add"
+                        ? PlusIcon
+                        : result.icon === "settings"
+                          ? SettingsIcon
+                          : placeIcon(result.icon)
+                    }
+                    hint={result.hint}
+                    onSelect={() => pick(result)}
+                  >
+                    <span className="truncate font-medium">{result.label}</span>
+                  </Row>
+                ))}
+                {shownRelated.map(record)}
+              </CommandGroup>
+            )}
+            {typed !== "" && count === 0 && (
+              <p className="px-4 py-5 text-sm text-muted-foreground" role="status">
+                {waiting
+                  ? "Searching…"
+                  : records
+                    ? "Nothing by that name. Try part of the name or a phone number."
+                    : "No page by that name."}
+              </p>
+            )}
+          </CommandList>
+        </Command>
+      </DialogContent>
+    </Dialog>
+  );
+}
