@@ -849,8 +849,8 @@ export function callOutcomeOf(result: {
 }
 
 /**
- * What asking the provider and keeping its answer need: a handler's context, or the cron's (which
- * has no principal).
+ * What asking the provider and keeping its answer need. Without a principal the provider's own
+ * words are left out of a refusal.
  */
 export type AskContext = Pick<HandlerContext, "db" | "integrations" | "operation"> &
   Partial<Pick<HandlerContext, "principal">>;

@@ -481,9 +481,13 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
               .then((out) =>
                 out.asked === "sent" || out.asked === "not_needed"
                   ? toast.success("The change is withdrawn")
-                  : toast.warning(
-                      "Asked the payment provider to undo it; its answer was lost. It shows here until it is undone: try again",
-                    ),
+                  : out.asked === "pending"
+                    ? toast.success(
+                        "Withdrawing the change waits for approval at the payments gatekeeper",
+                      )
+                    : toast.warning(
+                        "Asked the payment provider to undo it; its answer was lost. It shows here until it is undone: try again",
+                      ),
               )
               .catch((err: unknown) => setError(errorMessage(err)));
           }}

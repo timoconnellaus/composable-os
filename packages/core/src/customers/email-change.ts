@@ -561,7 +561,7 @@ export async function afterEmailChanged(
  * Gives the payment provider the new address for every provider customer `personId` pays through
  * (one per subscription a guest started, ADR 0487). The gatekeeper answers a refusal in its result
  * and does not throw, so it is read here: one not taken is logged and not counted, and the others
- * are still asked. Returns how many were taken. Nothing to do, and no payments connection needed,
+ * are still asked. Returns how many were sent or wait for approval. Nothing to do, and no payments connection needed,
  * when they pay nothing.
  */
 async function giveProviderNewEmail(

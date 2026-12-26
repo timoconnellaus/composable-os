@@ -162,22 +162,24 @@ export async function deletePreview(ctx: HandlerContext, personId: string): Prom
   const acted = endable.slice(0, ACCOUNT_DELETE_MOST);
   for (const row of endable.slice(ACCOUNT_DELETE_MOST)) toStaff(row, "more");
   // A cooling off under way ends its subscription itself (ADR 0647): one read for all of them,
-  // then the cooling off's own rule for the few asked.
-  const asked = acted.length
+  // then the cooling off's own rule for the few asked. Those left for staff too: one not confirmed
+  // may charge again whatever its state.
+  const asked = paid.length
     ? await db
         .selectFrom("core_subscription_cool_off")
         .select(["subscription_id", "call_outcome"])
         .where(
           "subscription_id",
           "in",
-          acted.map((row) => row.id),
+          paid.map((row) => row.id),
         )
         .where("state", "=", "asked")
         .execute()
     : [];
   const coolingOff = new Set<string>();
-  const alreadyEnds = (row: (typeof paid)[number] | undefined) =>
-    row !== undefined && (flag(row.cancel_at_period_end) || row.cancel_at !== null);
+  // Of those endable: it ends by the end of the time paid for.
+  const alreadyEnds = (row: (typeof paid)[number]) =>
+    flag(row.cancel_at_period_end) || row.cancel_at !== null;
   for (const { subscription_id: id, call_outcome } of asked) {
     if (!(await coolOffOpen(db, id, ctx.now))) continue;
     if (
@@ -185,7 +187,7 @@ export async function deletePreview(ctx: HandlerContext, personId: string): Prom
       (await endedAtProvider(ctx, await loadSubscriptionRow(db, id))) === true
     ) {
       coolingOff.add(id);
-    } else if (!alreadyEnds(acted.find((row) => row.id === id))) {
+    } else if (!endable.some((row) => row.id === id && alreadyEnds(row))) {
       throw new ConflictError(
         "Your account can't be deleted yet: cooling off on a subscription you pay for is not " +
           "confirmed, so it may still charge you",

@@ -1357,6 +1357,7 @@ describe("deleting the account while a cooling off is open", () => {
       deleted: boolean;
       expect: string;
       subscriptions: { id: string; ending: string }[];
+      leftForStaff: { subscriptions: { id: string }[] };
     }>("me.deleteAccount", input, {
       ...as(buyer, clock),
       origin: { surface: "client", sessionId },
@@ -1399,6 +1400,33 @@ describe("deleting the account while a cooling off is open", () => {
     });
   }
 
+  for (const [what, change] of [
+    ["paused", { status: "paused" }],
+    ["unpaid", { status: "unpaid" }],
+    ["set to end later", { cancelAt: new Date(Date.now() + 200 * DAY).toISOString() }],
+  ] as [string, Partial<ProviderSubscription>][]) {
+    it(`is refused for a subscription left for staff too, one that is ${what}`, async () => {
+      const { buyer, id } = await member(`del-staff-${what.replaceAll(" ", "-")}`);
+      gw.nextCancel = "refused";
+      await refusal(coolOff(buyer, id, day(3)));
+      await deliver("updated", read(id, change));
+      for (const input of [{}, { confirm: true, expect: "0".repeat(32) }]) {
+        expect(await refusal(erase(buyer, day(4), input))).toMatchObject({
+          details: { rule: "cooling_off_unconfirmed", subscription: id },
+        });
+      }
+      expect(await accountStatus(buyer)).toBe("active");
+      // Lapsed: it no longer waits, and staff are left to end the subscription.
+      gw.providerReads.set(`fsub_${id}`, { ...read(id, change) });
+      await tick(day(11));
+      expect((await coolOffRow(id))?.state).toBe("lapsed");
+      const seen = await erase(buyer, day(11));
+      expect(seen.leftForStaff.subscriptions).toMatchObject([{ id }]);
+      await erase(buyer, day(11), { confirm: true, expect: seen.expect });
+      expect(await accountStatus(buyer)).toBe("disabled");
+    });
+  }
+
   it("is refused at the confirm when the answer changed after the preview", async () => {
     const { buyer, id } = await member("del-changed");
     const seen = await erase(buyer, day(3));
@@ -1408,6 +1436,9 @@ describe("deleting the account while a cooling off is open", () => {
       await refusal(erase(buyer, day(3), { confirm: true, expect: seen.expect })),
     ).toMatchObject({ details: { rule: "cooling_off_unconfirmed" } });
     expect(await accountStatus(buyer)).toBe("active");
+    // Lapsed, so it takes no place in a later test's sweep.
+    gw.providerReads.set(`fsub_${id}`, { ...read(id) });
+    await tick(day(11));
   });
 
   it("goes ahead when the provider took it, reads as ended, or the subscription ends anyway", async () => {

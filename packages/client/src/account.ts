@@ -1282,7 +1282,7 @@ export function deleteErrorWords(error: unknown): string {
     case "subscription_end_unconfirmed":
       return `Your account was not deleted. We could not confirm that a subscription you pay for will end. ${OTHERS_MAY_END} Try again later, or contact the business.`;
     case "cooling_off_unconfirmed":
-      return "Your account can't be deleted yet. Cooling off on a subscription you pay for is not confirmed, so it may still charge you. Try again later, or contact the business.";
+      return "Your account can't be deleted yet. Cooling off on a subscription you pay for is not confirmed, so that subscription may still charge you. Try again later, or contact the business.";
     case "policy_denied":
       return `Your account was not deleted. A subscription you pay for can't be ended here. ${OTHERS_MAY_END} Contact the business.`;
     default:
