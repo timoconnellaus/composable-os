@@ -306,6 +306,17 @@ describe("the hooks against the host", () => {
         "useUpdateSet",
         "useVersions",
         "useWorkingCopy",
+        // A coach's clients' updates (stage 176): read, answered, excused and set up; not a whole
+        // plan's, which asks for programs:clients.
+        "useClientUpdates",
+        "useCoachUpdates",
+        "useExcuseUpdates",
+        "useMessageAboutUpdates",
+        "useMissedUpdates",
+        "useReplyToUpdate",
+        "useSaveUpdateSetUp",
+        "useUpdatePhoto",
+        "useUpdateSetUps",
       ].sort(),
     );
     // The bank is read whole; changing an exercise is refused (it only adds to it).
