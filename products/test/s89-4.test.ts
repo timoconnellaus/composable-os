@@ -29,8 +29,10 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       end: "endsAt",
     },
     capacity: {
+      lowAt: 3,
       places: "places",
       show: "exact",
+      showSetting: "placesLeft",
     },
     customerVia: {
       field: "class",
@@ -46,12 +48,17 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         "notes",
         "state",
         "location",
+        "membersReason",
+        "usualStaffMember",
+        "wetPlace",
+        "labels",
+        "online",
         // A booked class's weekly class (issue #909, ADR 0402 amended 2026-12-22).
         "series",
       ],
     },
     description:
-      "One dated class: made by a series, or a one-off. Members book its places; its record page is its list.",
+      "One dated class: made by a series, or a one-off. {Term:customers} book its places; its record page is its list.",
     fields: {
       title: {
         label: "Title",
@@ -91,10 +98,23 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         to: "bookings.room",
         type: "relation",
       },
+      wetPlace: {
+        description: "Where it moves in wet weather, for a class held outside.",
+        label: "If it's wet",
+        type: "text",
+      },
       staffMember: {
-        label: "Coach",
+        label: "{Term:staffmember}",
         personApproves: true,
         renamedFrom: "coach",
+        to: "bookings.staffmember",
+        type: "relation",
+      },
+      usualStaffMember: {
+        description:
+          "Who takes it every week, from its series. When somebody else takes this one, the timetable shows them as standing in.",
+        label: "Usual {term:staffmember}",
+        readOnly: true,
         to: "bookings.staffmember",
         type: "relation",
       },
@@ -105,8 +125,42 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         step: 1,
         type: "number",
       },
+      online: {
+        description: "Empty: as its class type.",
+        label: "Where",
+        options: [
+          {
+            label: "Here",
+            value: "in_person",
+          },
+          {
+            label: "Here or online",
+            value: "also",
+          },
+          {
+            label: "Online only",
+            value: "only",
+          },
+        ],
+        type: "select",
+      },
+      onlineLink: {
+        description:
+          "This class's own link. Empty: its class type's. Only {term:customers} booked into it are given it, shortly before it starts.",
+        format: "web",
+        label: "Online link",
+        personApproves: true,
+        type: "url",
+      },
+      labels: {
+        description: "Labels of this one class, beside its class type's.",
+        label: "Labels",
+        many: true,
+        to: "bookings.label",
+        type: "relation",
+      },
       notes: {
-        label: "Notes for members",
+        label: "Notes for {term:customers}",
         type: "longText",
       },
       state: {
@@ -130,20 +184,27 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       },
       changed: {
         description:
-          "Moved, or its state changed, by hand: its series no longer changes it. A field changed by hand alone (another coach that day) stays this class's own, and later changes to its series still reach the rest.",
+          "Moved, or its state changed, by hand: its series no longer changes it. A field changed by hand alone (another {term:staffmember} that day) stays this class's own, and later changes to its series still reach the rest.",
         label: "Changed from its series",
         readOnly: true,
         type: "boolean",
       },
+      membersReason: {
+        description:
+          "Shown on the timetable and in the email when the class is cancelled: Mia is away today.",
+        label: "What {term:customers} read about the cancel",
+        type: "text",
+      },
       cancelledReason: {
-        description: "The reason staff gave when they cancelled the class.",
+        description:
+          "The reason staff gave when they cancelled the class, for staff alone: {term:customers} read the one above.",
         label: "Why it was cancelled",
         readOnly: true,
         type: "longText",
       },
       closed: {
         expression: 'coalesce(state, "scheduled") != "scheduled"',
-        label: "Closed to members",
+        label: "Closed to {term:customers}",
         type: "formula",
       },
     },
@@ -160,7 +221,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     occupies: {
       ends: "endsAt",
       live: ["scheduled", "done"],
-      only: "exclusive",
+      only: ["exclusive", "bookable"],
       starts: "startsAt",
       thing: "room",
       title: "title",
@@ -182,11 +243,29 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         "notes",
         "state",
         "location",
+        "membersReason",
+        "usualStaffMember",
+        "wetPlace",
+        "labels",
+        "online",
       ],
-      when: {
-        field: "state",
-        in: ["scheduled"],
-      },
+      when: [
+        {
+          field: "state",
+          in: ["scheduled", "cancelled"],
+        },
+        {
+          field: "offWebsite",
+          is: false,
+          via: "classType",
+          visitorsOnly: true,
+        },
+        {
+          in: ["everyone"],
+          setting: "timetableFor",
+          visitorsOnly: true,
+        },
+      ],
     },
     staffed: {
       ends: "endsAt",
@@ -452,8 +531,10 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         options: [
           { value: "ages", label: "Outside the ages" },
           { value: "birth_date_needed", label: "No date of birth" },
+          { value: "needs", label: "Without what it needs" },
           { value: "person_on_hold", label: "On hold" },
           { value: "person_limited", label: "Outside what they can book" },
+          { value: "who_can", label: "Not who it is for" },
           { value: "not_open", label: "Booking had not opened" },
           { value: "closed", label: "Booking had closed" },
           { value: "overlap", label: "Another class at the same time" },
@@ -491,6 +572,8 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       },
     },
     icon: "calendar-heart",
+    // Since stage 170: someone who came to one has been here before.
+    joined: { person: "person", states: ["attended"] },
     indexes: [
       ["startsAt"],
       ["staffMember", "startsAt"],
@@ -506,7 +589,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       before: { field: "service.bufferBefore" },
       ends: "endsAt",
       live: ["pending", "unpaid", "booked", "attended", "no_show"],
-      only: "exclusive",
+      only: ["exclusive", "bookable"],
       starts: "startsAt",
       thing: "room",
     },
@@ -1201,6 +1284,15 @@ describe("adopted by Bookings and Jobs", () => {
     for (const [name, before] of Object.entries(BEFORE)) {
       const after = await packObject(name);
       if (name !== "jobs.assignment") expect(after.archetype?.name, name).toBe("scheduled");
+      if (name === "bookings.appointment") {
+        // What somebody booked said about the gear it needs, since stage 179 (ADR 2390).
+        expect(after.bringOf).toBeDefined();
+        delete after.bringOf;
+        for (const field of ["gear", "gearDue", "gearPaid"]) {
+          expect(after.fields[field], field).toBeDefined();
+          delete after.fields[field];
+        }
+      }
       expect(Object.keys(after.fields), `${name}: fields and their order`).toEqual(
         Object.keys(before.fields as Obj),
       );

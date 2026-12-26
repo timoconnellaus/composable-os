@@ -15,6 +15,7 @@ import {
   resolveActingUser,
   SUPPORT_EMAIL_DOMAIN,
   setupGate,
+  sideMenuOn,
 } from "@composable-os/core";
 import type { CrmDb } from "@composable-os/db";
 import { createServerFn } from "@tanstack/react-start";
@@ -58,6 +59,9 @@ export const getSession = createServerFn({ method: "GET" }).handler(async ({ con
     // Whether AI is on here (ADR 1800): the shell hides every way into it when not. The server
     // refuses the same, whatever a page shows.
     ai,
+    // Whether the staff app has the one side menu here (ADR 2700): which frame is drawn, before the
+    // menu itself is read. It opens nothing: what a person may reach is `places.mine`'s either way.
+    sideMenu: user !== null && sideMenuOn(),
     // A support session (ADR 0212): the app shows a banner with when access ends.
     support: user ? await supportSession(db, user) : null,
     signOutUrl: provider.signOutUrl,

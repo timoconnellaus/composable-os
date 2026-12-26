@@ -73,6 +73,19 @@ export async function choose(
   await trigger.page().getByRole("option", { name: option, exact: options.exact }).click();
 }
 
+/**
+ * Picks a class's day on a member's timetable, which opens on today: a class hours ahead is
+ * tomorrow's late in the evening. The class is kept in UTC.
+ */
+export async function onItsDay(timetable: Locator, startsAt: string): Promise<void> {
+  const day = new Date(startsAt).getUTCDate();
+  const name = new RegExp(`^(Today, )?\\w+ ${day} \\w+`);
+  const button = timetable.getByRole("radio", { name });
+  // Said here when the day is missing, rather than at the test's own limit.
+  await expect(button).toBeVisible();
+  await button.click();
+}
+
 export function isPhone(page: Page): boolean {
   return (page.viewportSize()?.width ?? 1280) < 768;
 }
@@ -246,7 +259,7 @@ export async function staffAccount(
   admin: Page,
   baseURL: string,
   name: string,
-  options: { packRole?: string; grants?: string[]; timezoneId?: string } = {},
+  options: { packRole?: string; grants?: string[]; timezoneId?: string; phone?: boolean } = {},
 ): Promise<StaffAccount> {
   const origin = new URL(baseURL).origin;
   const email = `${unique("staff")}@example.com`;
@@ -255,6 +268,9 @@ export async function staffAccount(
     baseURL,
     storageState: { cookies: [], origins: [] },
     ...(options.timezoneId ? { timezoneId: options.timezoneId } : {}),
+    ...(options.phone
+      ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+      : {}),
   });
   const signUp = await context.request.post("/api/auth/sign-up/email", {
     data: { name, email, password },

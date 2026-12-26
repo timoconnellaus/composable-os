@@ -25,6 +25,8 @@ import { Route as AppAssistantRouteImport } from './routes/_app/assistant'
 import { Route as AppDuplicatesRouteImport } from './routes/_app/duplicates'
 import { Route as AppImportRouteImport } from './routes/_app/import'
 import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
+import { Route as AppOwingRouteImport } from './routes/_app/owing'
+import { Route as AppProofsRouteImport } from './routes/_app/proofs'
 import { Route as AppSetupRouteImport } from './routes/_app/setup'
 import { Route as AppStatusRouteImport } from './routes/_app/status'
 import { Route as AppSuggestedContactsRouteImport } from './routes/_app/suggested-contacts'
@@ -36,6 +38,7 @@ import { Route as GatekeeperSplatRouteImport } from './routes/gatekeeper/$'
 import { Route as InvoiceIdRouteImport } from './routes/invoice.$id'
 import { Route as OrderIdRouteImport } from './routes/order.$id'
 import { Route as QuoteIdRouteImport } from './routes/quote.$id'
+import { Route as SignIdRouteImport } from './routes/sign.$id'
 import { Route as AppAssistantCardsRouteImport } from './routes/_app/assistant_.cards'
 import { Route as AppAutomationsIndexRouteImport } from './routes/_app/automations/index'
 import { Route as AppAutomationsIdRouteImport } from './routes/_app/automations/$id'
@@ -79,6 +82,7 @@ import { Route as AppSettingsNotificationRoutesRouteImport } from './routes/_app
 import { Route as AppSettingsNotificationsRouteImport } from './routes/_app/settings/notifications'
 import { Route as AppSettingsOrdersRouteImport } from './routes/_app/settings/orders'
 import { Route as AppSettingsPlanRouteImport } from './routes/_app/settings/plan'
+import { Route as AppSettingsProofRouteImport } from './routes/_app/settings/proof'
 import { Route as AppSettingsRoutineEmailRouteImport } from './routes/_app/settings/routine-email'
 import { Route as AppSettingsStorageRouteImport } from './routes/_app/settings/storage'
 import { Route as AppSettingsSupportAccessRouteImport } from './routes/_app/settings/support-access'
@@ -192,6 +196,16 @@ const AppNotificationsRoute = AppNotificationsRouteImport.update({
   path: '/notifications',
   getParentRoute: () => AppRoute,
 } as any)
+const AppOwingRoute = AppOwingRouteImport.update({
+  id: '/owing',
+  path: '/owing',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProofsRoute = AppProofsRouteImport.update({
+  id: '/proofs',
+  path: '/proofs',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSetupRoute = AppSetupRouteImport.update({
   id: '/setup',
   path: '/setup',
@@ -245,6 +259,11 @@ const OrderIdRoute = OrderIdRouteImport.update({
 const QuoteIdRoute = QuoteIdRouteImport.update({
   id: '/quote/$id',
   path: '/quote/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignIdRoute = SignIdRouteImport.update({
+  id: '/sign/$id',
+  path: '/sign/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppAssistantCardsRoute = AppAssistantCardsRouteImport.update({
@@ -470,6 +489,11 @@ const AppSettingsPlanRoute = AppSettingsPlanRouteImport.update({
   path: '/settings/plan',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsProofRoute = AppSettingsProofRouteImport.update({
+  id: '/settings/proof',
+  path: '/settings/proof',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsRoutineEmailRoute = AppSettingsRoutineEmailRouteImport.update({
   id: '/settings/routine-email',
   path: '/settings/routine-email',
@@ -664,6 +688,8 @@ export interface FileRoutesByFullPath {
   '/duplicates': typeof AppDuplicatesRoute
   '/import': typeof AppImportRoute
   '/notifications': typeof AppNotificationsRoute
+  '/owing': typeof AppOwingRoute
+  '/proofs': typeof AppProofsRoute
   '/setup': typeof AppSetupRoute
   '/status': typeof AppStatusRoute
   '/suggested-contacts': typeof AppSuggestedContactsRoute
@@ -675,6 +701,7 @@ export interface FileRoutesByFullPath {
   '/invoice/$id': typeof InvoiceIdRoute
   '/order/$id': typeof OrderIdRoute
   '/quote/$id': typeof QuoteIdRoute
+  '/sign/$id': typeof SignIdRoute
   '/assistant/cards': typeof AppAssistantCardsRoute
   '/automations/$id': typeof AppAutomationsIdRoute
   '/dashboards/$id': typeof AppDashboardsIdRoute
@@ -711,6 +738,7 @@ export interface FileRoutesByFullPath {
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/orders': typeof AppSettingsOrdersRoute
   '/settings/plan': typeof AppSettingsPlanRoute
+  '/settings/proof': typeof AppSettingsProofRoute
   '/settings/routine-email': typeof AppSettingsRoutineEmailRoute
   '/settings/storage': typeof AppSettingsStorageRoute
   '/settings/support-access': typeof AppSettingsSupportAccessRoute
@@ -767,6 +795,8 @@ export interface FileRoutesByTo {
   '/duplicates': typeof AppDuplicatesRoute
   '/import': typeof AppImportRoute
   '/notifications': typeof AppNotificationsRoute
+  '/owing': typeof AppOwingRoute
+  '/proofs': typeof AppProofsRoute
   '/setup': typeof AppSetupRoute
   '/status': typeof AppStatusRoute
   '/suggested-contacts': typeof AppSuggestedContactsRoute
@@ -778,6 +808,7 @@ export interface FileRoutesByTo {
   '/invoice/$id': typeof InvoiceIdRoute
   '/order/$id': typeof OrderIdRoute
   '/quote/$id': typeof QuoteIdRoute
+  '/sign/$id': typeof SignIdRoute
   '/': typeof AppIndexRoute
   '/assistant/cards': typeof AppAssistantCardsRoute
   '/automations/$id': typeof AppAutomationsIdRoute
@@ -815,6 +846,7 @@ export interface FileRoutesByTo {
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/orders': typeof AppSettingsOrdersRoute
   '/settings/plan': typeof AppSettingsPlanRoute
+  '/settings/proof': typeof AppSettingsProofRoute
   '/settings/routine-email': typeof AppSettingsRoutineEmailRoute
   '/settings/storage': typeof AppSettingsStorageRoute
   '/settings/support-access': typeof AppSettingsSupportAccessRoute
@@ -873,6 +905,8 @@ export interface FileRoutesById {
   '/_app/duplicates': typeof AppDuplicatesRoute
   '/_app/import': typeof AppImportRoute
   '/_app/notifications': typeof AppNotificationsRoute
+  '/_app/owing': typeof AppOwingRoute
+  '/_app/proofs': typeof AppProofsRoute
   '/_app/setup': typeof AppSetupRoute
   '/_app/status': typeof AppStatusRoute
   '/_app/suggested-contacts': typeof AppSuggestedContactsRoute
@@ -884,6 +918,7 @@ export interface FileRoutesById {
   '/invoice/$id': typeof InvoiceIdRoute
   '/order/$id': typeof OrderIdRoute
   '/quote/$id': typeof QuoteIdRoute
+  '/sign/$id': typeof SignIdRoute
   '/_app/': typeof AppIndexRoute
   '/_app/assistant_/cards': typeof AppAssistantCardsRoute
   '/_app/automations/$id': typeof AppAutomationsIdRoute
@@ -921,6 +956,7 @@ export interface FileRoutesById {
   '/_app/settings/notifications': typeof AppSettingsNotificationsRoute
   '/_app/settings/orders': typeof AppSettingsOrdersRoute
   '/_app/settings/plan': typeof AppSettingsPlanRoute
+  '/_app/settings/proof': typeof AppSettingsProofRoute
   '/_app/settings/routine-email': typeof AppSettingsRoutineEmailRoute
   '/_app/settings/storage': typeof AppSettingsStorageRoute
   '/_app/settings/support-access': typeof AppSettingsSupportAccessRoute
@@ -980,6 +1016,8 @@ export interface FileRouteTypes {
     | '/duplicates'
     | '/import'
     | '/notifications'
+    | '/owing'
+    | '/proofs'
     | '/setup'
     | '/status'
     | '/suggested-contacts'
@@ -991,6 +1029,7 @@ export interface FileRouteTypes {
     | '/invoice/$id'
     | '/order/$id'
     | '/quote/$id'
+    | '/sign/$id'
     | '/assistant/cards'
     | '/automations/$id'
     | '/dashboards/$id'
@@ -1027,6 +1066,7 @@ export interface FileRouteTypes {
     | '/settings/notifications'
     | '/settings/orders'
     | '/settings/plan'
+    | '/settings/proof'
     | '/settings/routine-email'
     | '/settings/storage'
     | '/settings/support-access'
@@ -1083,6 +1123,8 @@ export interface FileRouteTypes {
     | '/duplicates'
     | '/import'
     | '/notifications'
+    | '/owing'
+    | '/proofs'
     | '/setup'
     | '/status'
     | '/suggested-contacts'
@@ -1094,6 +1136,7 @@ export interface FileRouteTypes {
     | '/invoice/$id'
     | '/order/$id'
     | '/quote/$id'
+    | '/sign/$id'
     | '/'
     | '/assistant/cards'
     | '/automations/$id'
@@ -1131,6 +1174,7 @@ export interface FileRouteTypes {
     | '/settings/notifications'
     | '/settings/orders'
     | '/settings/plan'
+    | '/settings/proof'
     | '/settings/routine-email'
     | '/settings/storage'
     | '/settings/support-access'
@@ -1188,6 +1232,8 @@ export interface FileRouteTypes {
     | '/_app/duplicates'
     | '/_app/import'
     | '/_app/notifications'
+    | '/_app/owing'
+    | '/_app/proofs'
     | '/_app/setup'
     | '/_app/status'
     | '/_app/suggested-contacts'
@@ -1199,6 +1245,7 @@ export interface FileRouteTypes {
     | '/invoice/$id'
     | '/order/$id'
     | '/quote/$id'
+    | '/sign/$id'
     | '/_app/'
     | '/_app/assistant_/cards'
     | '/_app/automations/$id'
@@ -1236,6 +1283,7 @@ export interface FileRouteTypes {
     | '/_app/settings/notifications'
     | '/_app/settings/orders'
     | '/_app/settings/plan'
+    | '/_app/settings/proof'
     | '/_app/settings/routine-email'
     | '/_app/settings/storage'
     | '/_app/settings/support-access'
@@ -1294,6 +1342,7 @@ export interface RootRouteChildren {
   InvoiceIdRoute: typeof InvoiceIdRoute
   OrderIdRoute: typeof OrderIdRoute
   QuoteIdRoute: typeof QuoteIdRoute
+  SignIdRoute: typeof SignIdRoute
   ApiAssistantThreadRoute: typeof ApiAssistantThreadRouteWithChildren
   ApiAssistantTurnRoute: typeof ApiAssistantTurnRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -1415,6 +1464,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppNotificationsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/owing': {
+      id: '/_app/owing'
+      path: '/owing'
+      fullPath: '/owing'
+      preLoaderRoute: typeof AppOwingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/proofs': {
+      id: '/_app/proofs'
+      path: '/proofs'
+      fullPath: '/proofs'
+      preLoaderRoute: typeof AppProofsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/setup': {
       id: '/_app/setup'
       path: '/setup'
@@ -1490,6 +1553,13 @@ declare module '@tanstack/react-router' {
       path: '/quote/$id'
       fullPath: '/quote/$id'
       preLoaderRoute: typeof QuoteIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign/$id': {
+      id: '/sign/$id'
+      path: '/sign/$id'
+      fullPath: '/sign/$id'
+      preLoaderRoute: typeof SignIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/assistant_/cards': {
@@ -1793,6 +1863,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsPlanRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/proof': {
+      id: '/_app/settings/proof'
+      path: '/settings/proof'
+      fullPath: '/settings/proof'
+      preLoaderRoute: typeof AppSettingsProofRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/routine-email': {
       id: '/_app/settings/routine-email'
       path: '/settings/routine-email'
@@ -2034,6 +2111,8 @@ interface AppRouteChildren {
   AppDuplicatesRoute: typeof AppDuplicatesRoute
   AppImportRoute: typeof AppImportRoute
   AppNotificationsRoute: typeof AppNotificationsRoute
+  AppOwingRoute: typeof AppOwingRoute
+  AppProofsRoute: typeof AppProofsRoute
   AppSetupRoute: typeof AppSetupRoute
   AppStatusRoute: typeof AppStatusRoute
   AppSuggestedContactsRoute: typeof AppSuggestedContactsRoute
@@ -2076,6 +2155,7 @@ interface AppRouteChildren {
   AppSettingsNotificationsRoute: typeof AppSettingsNotificationsRoute
   AppSettingsOrdersRoute: typeof AppSettingsOrdersRoute
   AppSettingsPlanRoute: typeof AppSettingsPlanRoute
+  AppSettingsProofRoute: typeof AppSettingsProofRoute
   AppSettingsRoutineEmailRoute: typeof AppSettingsRoutineEmailRoute
   AppSettingsStorageRoute: typeof AppSettingsStorageRoute
   AppSettingsSupportAccessRoute: typeof AppSettingsSupportAccessRoute
@@ -2116,6 +2196,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppDuplicatesRoute: AppDuplicatesRoute,
   AppImportRoute: AppImportRoute,
   AppNotificationsRoute: AppNotificationsRoute,
+  AppOwingRoute: AppOwingRoute,
+  AppProofsRoute: AppProofsRoute,
   AppSetupRoute: AppSetupRoute,
   AppStatusRoute: AppStatusRoute,
   AppSuggestedContactsRoute: AppSuggestedContactsRoute,
@@ -2158,6 +2240,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsNotificationsRoute: AppSettingsNotificationsRoute,
   AppSettingsOrdersRoute: AppSettingsOrdersRoute,
   AppSettingsPlanRoute: AppSettingsPlanRoute,
+  AppSettingsProofRoute: AppSettingsProofRoute,
   AppSettingsRoutineEmailRoute: AppSettingsRoutineEmailRoute,
   AppSettingsStorageRoute: AppSettingsStorageRoute,
   AppSettingsSupportAccessRoute: AppSettingsSupportAccessRoute,
@@ -2236,6 +2319,7 @@ const rootRouteChildren: RootRouteChildren = {
   InvoiceIdRoute: InvoiceIdRoute,
   OrderIdRoute: OrderIdRoute,
   QuoteIdRoute: QuoteIdRoute,
+  SignIdRoute: SignIdRoute,
   ApiAssistantThreadRoute: ApiAssistantThreadRouteWithChildren,
   ApiAssistantTurnRoute: ApiAssistantTurnRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

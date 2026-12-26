@@ -10,12 +10,14 @@ import {
   minutesWith,
   oneToOneTime,
   paidLine,
+  useBring,
   useOneToOneChange,
   whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { Fragment, useState } from "react";
 import { Linking, StyleSheet, View } from "react-native";
+import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Fact } from "../native-base/fact.tsx";
 import { GroupHeading } from "../native-base/group-heading.tsx";
@@ -43,7 +45,12 @@ export function MyOneToOnePage({
 }: {
   bookings: Pick<
     BookingsHooks,
-    "useOneToOneTimes" | "useCancelOneToOne" | "useMoveOneToOne" | "useGiveBirthDate"
+    | "useOneToOneTimes"
+    | "useCancelOneToOne"
+    | "useMoveOneToOne"
+    | "useGiveBirthDate"
+    | "useWhatToBring"
+    | "useChangeGear"
   >;
   one: MyOneToOne;
   /** The child it is for; nothing for the member's own. */
@@ -66,6 +73,12 @@ export function MyOneToOnePage({
     changed: onChanged,
     stale: onStale,
   });
+  const bring = useBring(
+    { useState },
+    bookings,
+    one.state === "booked" ? { appointmentId: one.id } : null,
+    { locked: Date.parse(one.startsAt ?? "") <= Date.now(), who: forName ?? null },
+  );
   const title = one.title ?? t("gym.oneToOne.one");
   const { birth } = run;
   if (birth) {
@@ -146,6 +159,8 @@ export function MyOneToOnePage({
               : t("gym.oneToOne.nowUses", { count: one.uses })}
           </Text>
         ) : null}
+        <WhatToBring bring={bring} />
+        {bring.line ? <Text tone="muted">{bring.line}</Text> : null}
         {link ? (
           <Button
             size="large"

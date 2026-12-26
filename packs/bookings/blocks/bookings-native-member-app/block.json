@@ -2,8 +2,14 @@
   "name": "bookings-native-member-app",
   "pack": "bookings",
   "skin": "native",
-  "operations": [],
-  "files": ["member-app.tsx", "home-screen.tsx", "book-tab.tsx", "LICENSE"],
+  "operations": ["x.bookings.houseRules"],
+  "files": [
+    "member-app.tsx",
+    "home-screen.tsx",
+    "book-tab.tsx",
+    "house-rules-screen.tsx",
+    "LICENSE"
+  ],
   "dependsOn": [
     "bookings-native-check-in",
     "bookings-native-parts",
@@ -26,7 +32,9 @@
       "programs-native-training",
       "content-native-news",
       "levels-native-mine",
-      "bookings-native-one-to-ones"
+      "bookings-native-one-to-ones",
+      "bookings-native-coaches",
+      "bookings-native-rooms"
     ]
   },
   "noPurchase": true

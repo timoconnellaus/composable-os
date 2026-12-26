@@ -827,6 +827,24 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
         message: `A runtime extension cannot put ${name} in customers' calendar feeds. ${why}`,
       });
     }
+    // What people read of each other's (ADR 2090): a reviewed change, as what a customer reads is.
+    if (object.circle) {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `objects.${name}.circle`,
+        message: `A runtime extension cannot let customers read each other's ${name} records. ${why}`,
+      });
+    }
+    // What a customer is given of a record they may not read (ADR 2141): a reviewed change too.
+    if (object.gives) {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `objects.${name}.gives`,
+        message: `A runtime extension cannot give customers what ${name} keeps for them. ${why}`,
+      });
+    }
     // Who may be booked, and staff's way past a refusal (ADR 2060): a reviewed change.
     if (object.personRules) {
       issues.push({
@@ -879,6 +897,15 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
         code: "outside_audience",
         path: `objects.${name}.team`,
         message: `A runtime extension cannot declare who on the staff looks after the People ${name} is about. ${why}`,
+      });
+    }
+    // Which staff read a customer's records is access (ADR 2030).
+    if (object.customer?.private !== undefined) {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `objects.${name}.customer.private`,
+        message: `A runtime extension cannot declare who on the staff reads ${name}. ${why}`,
       });
     }
     // The public-write door (ADR 0720): what the public may create is a reviewed change.

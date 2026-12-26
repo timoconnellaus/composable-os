@@ -14,7 +14,7 @@ import {
 import { bornFor } from "./ages.ts";
 import { classRef, HISTORY_DAYS, type PlannedClass, type SeriesPlan } from "./timetable.ts";
 
-const PARENT = "family:priya";
+export const PARENT = "family:priya";
 export const LEO = "family:leo";
 export const AVA = "family:ava";
 

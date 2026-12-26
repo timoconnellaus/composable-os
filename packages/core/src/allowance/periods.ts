@@ -15,6 +15,18 @@ export interface AllowancePeriod {
   endsAt: string;
 }
 
+/**
+ * The period as one spender's records are counted in it, when a holder counts them on their own
+ * (ADR 2182): the same week or month under a key of their own (`bookings.roombooking@week:…`), so
+ * neither count sees the other.
+ */
+export const apartPeriod = (period: AllowancePeriod, spender: string): AllowancePeriod => ({
+  ...period,
+  key: `${spender}@${period.key}`,
+});
+/** Whether a period's key is one of those. */
+export const isApart = (key: string) => key.includes("@");
+
 /** The bounds of the one `total` period: every instant the host writes is inside them. */
 export const TOTAL_PERIOD = {
   key: "total",

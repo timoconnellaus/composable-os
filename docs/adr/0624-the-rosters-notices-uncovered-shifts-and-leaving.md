@@ -88,3 +88,9 @@ Approving leave takes the person off each covered shift that has not started and
 the rosterers get this ADR's notice of someone away over their shifts with which were offered and
 which nobody could be. See
 [ADR 0853](0853-leave-types-requests-the-balance-ledger-and-approved-leave-as-unavailability.md).
+
+## Amended 2026-12-25 (stage 186, ADR 2460)
+
+Whoever rosters is also told when a certificate is about to run out (one notice a day, listing
+everybody) and when a series made a date with nobody on it because of one. A reminder goes to those
+who roster where the person works. See [ADR 2460](2460-certificates-staff-hold-and-work-that-needs-them.md).

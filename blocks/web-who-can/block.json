@@ -1,0 +1,12 @@
+{
+  "name": "web-who-can",
+  "pack": null,
+  "skin": "web",
+  "operations": ["me.proof.send", "me.postcode.set"],
+  "files": ["who-can-step.tsx", "promo-code.tsx", "LICENSE"],
+  "dependsOn": ["ui-button", "ui-field", "ui-input", "ui-radio-group"],
+  "packages": {
+    "@composable-os/client": "*",
+    "lucide-react": "1.67.0"
+  }
+}

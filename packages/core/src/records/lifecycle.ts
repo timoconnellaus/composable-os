@@ -4,10 +4,14 @@
 
 import { enforceAgesEntry } from "../ages/enforce.ts";
 import { enforceEntry } from "../agreements/enforce.ts";
+import { settleGear } from "../bring/enforce.ts";
 import { assertClaimRelationKept, claimantMove } from "../capacity/claimants.ts";
 import { waitlistMove } from "../capacity/waitlist.ts";
 import { ForbiddenError, ValidationError } from "../errors.ts";
+import { enforceSignedEntry } from "../family/signed.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { enforceNeedsEntry } from "../needs/enforce.ts";
+import { assertThingBookable } from "../occupies/open.ts";
 import type { HandlerContext } from "../operation.ts";
 import { enforceHold, enforceLimit } from "../person-stops/enforce.ts";
 import { watchLow } from "../stock/low.ts";
@@ -186,6 +190,24 @@ export async function applyTransition(
       { written, imported: options.imported === true },
     );
     const outcome = { ...placed, values: { ...placed.values, ...aged } };
+    // Nor without the level or skill it needs first (ADR 2171), at the same moments.
+    await enforceNeedsEntry(
+      ctx,
+      object,
+      before,
+      { ...(before ?? {}), ...written, ...outcome.values },
+      options.by,
+      { written, imported: options.imported === true },
+    );
+    // Nor before a parent or guardian signed that they may join (ADR 2232), where that is on.
+    await enforceSignedEntry(
+      ctx,
+      object,
+      before,
+      { ...(before ?? {}), ...written, ...outcome.values },
+      options.by,
+      options.imported === true,
+    );
     // Nobody books without the agreements they need (stage 44 step 3, ADR 0644): a caller's
     // record entering a state its agreement point lists, for every actor on every path; never
     // the host's own moves. The guard rides in this batch.
@@ -206,6 +228,28 @@ export async function applyTransition(
         { ...(before ?? {}), ...written, ...outcome.values },
         check,
         written,
+      ),
+    );
+    // A room fits so many, and customers book its free times (ADRs 2180 and 2181).
+    await assertThingBookable(
+      ctx,
+      object,
+      id,
+      before,
+      { ...(before ?? {}), ...written, ...outcome.values },
+      options.by,
+    );
+    // The gear it needs (ADR 2390): a customer answers for what they must have; the host writes
+    // which way each thing, and what it costs.
+    Object.assign(
+      outcome.values,
+      await settleGear(
+        ctx,
+        object,
+        before,
+        { ...(before ?? {}), ...written, ...outcome.values },
+        options.by,
+        { id, written, imported: options.imported === true },
       ),
     );
     // How much one Person may hold (ADR 2131): a customer's own write, never staff's or the host's.

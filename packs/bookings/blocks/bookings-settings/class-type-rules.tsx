@@ -1,16 +1,21 @@
 // A class type's own rules (stage 153, ADR 2132; the mock-up .kim/mockups/gym/classes, `type` and
 // `type-pick`): only what differs from Class settings, each as its sentence, and "+ Change a rule"
 // for the rest. Choosing "as usual" takes a rule away: the class type then follows Class settings.
+// Above them, "Who can book" (stage 157; the same mock-up's desk side): who books it, its ages, and
+// what somebody needs first.
 import type { ScreenLinks } from "@composable-os/client";
 import {
   type BookingsHooks,
   CLASS_TYPE_RULES,
   type ClassTypeRule,
+  needsIn,
+  needsStored,
   numberOf,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { PlusIcon } from "lucide-react";
 import { useId, useState } from "react";
+import { AgesPick } from "../ui-ages-pick/ages-pick.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Card } from "../ui-card/card.tsx";
 import {
@@ -20,7 +25,9 @@ import {
   DropdownMenuTrigger,
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
 import { FieldError } from "../ui-field/field.tsx";
-import { SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
+import { NeedsPick } from "../ui-needs-pick/needs-pick.tsx";
+import { SelectItem } from "../ui-select/select.tsx";
+import { SettingChoice, SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
 import { type AtLocations, type LocationHooks, RulesAt, useAtLocations } from "./at-locations.tsx";
 import {
   BeforePick,
@@ -34,7 +41,11 @@ import {
   WaitlistLine,
 } from "./rule-lines.tsx";
 
-type Hooks = Pick<BookingsHooks, "useClassType" | "useSaveRecord" | "useCurrency"> & LocationHooks;
+type Hooks = Pick<
+  BookingsHooks,
+  "useClassType" | "useSaveRecord" | "useCurrency" | "useNeedsChoices"
+> &
+  LocationHooks;
 
 const closesPick = (rule: NumberRule, label: string) => (
   <>
@@ -145,7 +156,7 @@ function Rules({ bookings, classTypeId }: { bookings: Hooks; classTypeId: string
   const currency = bookings.useCurrency();
   const at = useAtLocations(bookings, { object: "bookings.classtype", id: classTypeId });
   const [added, setAdded] = useState<readonly ClassTypeRule[]>([]);
-  const [picked, setPicked] = useState<Record<string, number | null>>({});
+  const [picked, setPicked] = useState<Record<string, unknown>>({});
   const id = useId();
   if (type.isPending) return <p aria-busy="true">{t("gym.classSettings.loading")}</p>;
   if (!type.data) return <FieldError>{t("gym.classSettings.notRead")}</FieldError>;
@@ -155,62 +166,139 @@ function Rules({ bookings, classTypeId }: { bookings: Hooks; classTypeId: string
       numberOf(values[name]) !== null || added.includes(name) || Object.keys(at.own(name)).length,
   );
   const left = CLASS_TYPE_RULES.filter((name) => !shown.includes(name));
-  const pick = async (name: ClassTypeRule, value: number | null) => {
+  const store = async (changes: Record<string, unknown>) => {
     try {
-      await save.mutateAsync({
-        object: "bookings.classtype",
-        id: classTypeId,
-        values: { [name]: value },
-      });
-      setPicked((all) => ({ ...all, [name]: value }));
-      if (value === null) setAdded((all) => all.filter((one) => one !== name));
+      await save.mutateAsync({ object: "bookings.classtype", id: classTypeId, values: changes });
+      setPicked((all) => ({ ...all, ...changes }));
+      return true;
     } catch {
       // Said under the rules (`save.error`); the sentence keeps what is saved.
+      return false;
+    }
+  };
+  const pick = async (name: ClassTypeRule, value: number | null) => {
+    if ((await store({ [name]: value })) && value === null) {
+      setAdded((all) => all.filter((one) => one !== name));
     }
   };
   return (
+    <div className="grid gap-4">
+      <WhoCanBook bookings={bookings} values={values} busy={save.isPending} onChange={store} />
+      <Card className="gap-1 px-4.5 py-4 shadow-none" role="group" aria-labelledby={id}>
+        <h2 id={id} className="text-base font-semibold">
+          {t("gym.classType.different")}
+        </h2>
+        {shown.length === 0 && (
+          <p className="py-1.5 text-sm text-muted-foreground">{t("gym.classType.usual")}</p>
+        )}
+        {shown.map((name) => (
+          <Rule
+            key={name}
+            name={name}
+            at={at}
+            currency={currency.data?.baseCurrency ?? null}
+            rule={{
+              value: numberOf(values[name]),
+              none: t("gym.classSettings.asUsual"),
+              onPick: (value) => void pick(name, value),
+            }}
+          />
+        ))}
+        {save.error || at.error ? <FieldError>{t("gym.classSettings.notSaved")}</FieldError> : null}
+        {left.length > 0 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="-ml-3 self-start text-primary max-md:h-11">
+                <PlusIcon />
+                {t("gym.classType.change")}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {left.map((name) => (
+                <DropdownMenuItem
+                  key={name}
+                  className="max-md:min-h-11"
+                  onSelect={() => setAdded((all) => [...all, name])}
+                >
+                  {t(`gym.classType.rule.${name}`)}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/** Who books a class of this type, how old they are, and what they need first. */
+function WhoCanBook({
+  bookings,
+  values,
+  busy,
+  onChange,
+}: {
+  bookings: Pick<Hooks, "useNeedsChoices">;
+  values: Record<string, unknown>;
+  busy: boolean;
+  onChange: (changes: Record<string, unknown>) => Promise<boolean>;
+}) {
+  const choices = bookings.useNeedsChoices();
+  const id = useId();
+  const from = numberOf(values.agesFrom);
+  const to = numberOf(values.agesTo);
+  const booksIt = values.staffOnly === true ? "staff" : values.askFirst === true ? "ask" : "all";
+  return (
     <Card className="gap-1 px-4.5 py-4 shadow-none" role="group" aria-labelledby={id}>
       <h2 id={id} className="text-base font-semibold">
-        {t("gym.classType.different")}
+        {t("gym.classType.who")}
       </h2>
-      {shown.length === 0 && (
-        <p className="py-1.5 text-sm text-muted-foreground">{t("gym.classType.usual")}</p>
-      )}
-      {shown.map((name) => (
-        <Rule
-          key={name}
-          name={name}
-          at={at}
-          currency={currency.data?.baseCurrency ?? null}
-          rule={{
-            value: numberOf(values[name]),
-            none: t("gym.classSettings.asUsual"),
-            onPick: (value) => void pick(name, value),
-          }}
+      <SettingLine>
+        <span>{t("gym.classType.who.by")}</span>
+        <SettingChoice
+          aria-label={t("gym.classType.who.label")}
+          value={booksIt}
+          {...(busy ? { disabled: true } : {})}
+          onValueChange={(picked) =>
+            void onChange({ staffOnly: picked === "staff", askFirst: picked === "ask" })
+          }
+        >
+          <SelectItem value="all">{t("gym.classType.who.all")}</SelectItem>
+          <SelectItem value="staff">{t("gym.classType.who.staff")}</SelectItem>
+          <SelectItem value="ask">{t("gym.classType.who.ask")}</SelectItem>
+        </SettingChoice>
+      </SettingLine>
+      {booksIt === "ask" ? (
+        <p className="pb-1.5 text-sm text-muted-foreground">{t("gym.classType.who.askLine")}</p>
+      ) : null}
+      <AgesPick
+        className="-ml-3 has-[[role=combobox]]:ml-0"
+        value={
+          from === null && to === null
+            ? null
+            : { from, to, in: values.agesIn === "months" ? "months" : "years" }
+        }
+        disabled={busy}
+        onChange={(ages) =>
+          void onChange({
+            agesFrom: ages?.from ?? null,
+            agesTo: ages?.to ?? null,
+            agesIn: ages?.in ?? "years",
+          })
+        }
+      />
+      {choices.data ? (
+        <NeedsPick
+          lists={choices.data.lists}
+          value={needsIn(values.needs)}
+          disabled={busy}
+          onChange={(needs) =>
+            void onChange({
+              needs: needsStored(needs),
+            })
+          }
         />
-      ))}
-      {save.error || at.error ? <FieldError>{t("gym.classSettings.notSaved")}</FieldError> : null}
-      {left.length > 0 && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="-ml-3 self-start text-primary max-md:h-11">
-              <PlusIcon />
-              {t("gym.classType.change")}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            {left.map((name) => (
-              <DropdownMenuItem
-                key={name}
-                className="max-md:min-h-11"
-                onSelect={() => setAdded((all) => [...all, name])}
-              >
-                {t(`gym.classType.rule.${name}`)}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
+      ) : null}
     </Card>
   );
 }

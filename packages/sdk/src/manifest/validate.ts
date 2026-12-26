@@ -10,11 +10,13 @@ import { checkAutomation, laterObject } from "../automation-check.ts";
 import { checkObjectBehaviour } from "../behaviour.ts";
 import { checkObjectBillable } from "../billable.ts";
 import { checkObjectBrief } from "../brief.ts";
+import { checkObjectBring } from "../bring.ts";
 import { checkObjectByHand } from "../by-hand.ts";
 import { checkObjectByLocation } from "../by-location.ts";
 import { checkObjectCalendarEntry } from "../calendar-entry.ts";
 import { checkObjectCapacity, checkObjectClaims } from "../capacity.ts";
 import { checkObjectChecklists } from "../checklists.ts";
+import { checkObjectCircle } from "../circle.ts";
 import { type HostModuleName, SUPPORTED_CONTRACT_VERSIONS } from "../contract.ts";
 import { checkObjectDiscount } from "../discount.ts";
 import {
@@ -28,6 +30,7 @@ import { checkDocumentRules } from "../document-rules.ts";
 import type { FieldTypeName } from "../field-types.ts";
 import { checkFileFields } from "../file-fields.ts";
 import { checkFormula, type FormulaFieldRef } from "../formula/compile.ts";
+import { checkObjectGives } from "../gives.ts";
 import { checkObjectIntake } from "../intake.ts";
 import { journeySignalIssues } from "../journey-signals.ts";
 import { checkObjectKeepsHours } from "../keeps-hours.ts";
@@ -38,13 +41,16 @@ import { measureIssues } from "../measures.ts";
 import { messageBlankIssues } from "../message-blanks.ts";
 import { TERM_KEYS, unknownTermsIn } from "../messages.ts";
 import { checkRoleMine } from "../mine.ts";
+import { checkObjectNeeds } from "../needs.ts";
 import { checkObjectOccupies } from "../occupies.ts";
 import { checkObjectParties } from "../parties.ts";
 import { declaredPath, mergeParts, partIssues } from "../parts.ts";
 import { checkObjectPersonRules } from "../person-rules.ts";
+import { checkPrivateRecords } from "../private-records.ts";
 import { checkObjectQuoted } from "../quoted.ts";
 import { checkRecordPage } from "../record-page.ts";
 import { checkObjectRecurring } from "../recurring.ts";
+import { checkObjectRepeats } from "../repeats.ts";
 import { checkRestrictedFields, isRestrictedField } from "../restricted-fields.ts";
 import { routineMailIssues } from "../routine-mail.ts";
 import { checkObjectSellable } from "../sellable.ts";
@@ -53,6 +59,7 @@ import { checkObjectStates, resolveFieldPath } from "../states.ts";
 import { checkObjectStock, checkObjectStockMoves } from "../stock.ts";
 import { checkObjectTeam } from "../team.ts";
 import { checkObjectUnique } from "../unique.ts";
+import { checkObjectWhoCan } from "../who-can.ts";
 import { checkObjectWorkedOn } from "../worked-on.ts";
 import { type FieldManifest, FORMAT_TYPES, onStep, PUBLISHED_FIELD_NAMES } from "./fields.ts";
 import { CORE_FORMULA_FIELDS, formulaFields, objectFormulaEnvironment } from "./formula-fields.ts";
@@ -422,7 +429,7 @@ function validateWhole(
         ) {
           contract(
             `${path}.to`,
-            `Unknown relation target "${field.to}". Use person, organisation, task, location or <extension>.<object>`,
+            `Unknown relation target "${field.to}". Use person, organisation, task, location, proof or <extension>.<object>`,
           );
         }
       } else if (field.to !== undefined || field.many !== undefined) {
@@ -617,12 +624,16 @@ function validateWhole(
     checkObjectDiscount(m, name, object, contract);
     checkObjectAgreements(m, name, object, contract);
     checkObjectAges(m, name, object, contract);
+    checkObjectBring(m, name, object, contract);
+    checkObjectWhoCan(m, name, object, contract);
+    checkObjectNeeds(m, name, object, contract);
     checkObjectHealthNotes(m, name, object, contract);
     checkObjectPersonRules(m, name, object, contract);
     checkObjectStates(m, name, object, contract);
     checkObjectClaims(m, name, object, contract);
     checkObjectUnique(m, name, object, contract);
     checkObjectLimits(m, name, object, contract);
+    checkObjectRepeats(m, name, object, contract);
     checkObjectRecurring(m, name, object, contract);
     checkObjectStaffed(m, name, object, contract);
     checkObjectWorkedOn(m, name, object, contract);
@@ -634,6 +645,8 @@ function validateWhole(
     checkObjectLocated(m, name, object, contract);
     checkObjectByLocation(m, name, object, contract);
     checkObjectCalendarEntry(m, name, object, contract);
+    checkObjectCircle(m, name, object, contract);
+    checkObjectGives(m, name, object, contract);
     checkObjectIntake(m, name, object, contract);
     checkObjectChecklists(m, name, object, contract);
     object.requireOneOf?.forEach((group, i) => {
@@ -752,13 +765,48 @@ function validateWhole(
     const list = Array.isArray(declared);
     whenConditions(declared).forEach((when, i) => {
       const at = list ? `${path}.when.${i}` : `${path}.when`;
+      if (when.visitorsOnly !== undefined && key !== "public") {
+        contract(`${at}.visitorsOnly`, "visitorsOnly is the public's: signedIn has no visitors");
+      }
+      if (when.setting !== undefined) {
+        // A setting of this extension, picked from its options (ADR 2140).
+        const setting = Object.hasOwn(m.settings ?? {}, when.setting)
+          ? m.settings?.[when.setting]
+          : undefined;
+        if (when.via !== undefined || when.field !== undefined || when.is !== undefined) {
+          contract(at, `${key}.when.setting stands with its values (in) alone`);
+        }
+        if (setting?.type !== "select" || !when.in) {
+          contract(`${at}.setting`, `${key}.when.setting must name a select setting, with in`);
+          return;
+        }
+        const values = new Set(
+          (setting.options ?? []).map((o) => (typeof o === "string" ? o : o.value)),
+        );
+        for (const value of when.in) {
+          if (!values.has(value)) {
+            contract(`${at}.in`, `"${value}" is not an option of the setting ${when.setting}`);
+          }
+        }
+        return;
+      }
       let target = object;
       let targetName = name;
       if (when.is !== undefined) {
-        // A tick box of the record itself: ticked, or not (empty included).
-        const box = when.field === undefined ? undefined : object.fields[when.field];
-        if (when.via !== undefined || when.in !== undefined || box?.type !== "boolean") {
-          contract(at, `${key}.when.is names a boolean field of ${name}, with no via and no in`);
+        // A tick box of the record itself, or (ADR 2140) of the one a relation points to:
+        // ticked, or not (empty included).
+        const via = when.via === undefined ? undefined : object.fields[when.via];
+        const local =
+          via?.type === "relation" && !via.many && via.to?.startsWith(`${m.id}.`)
+            ? via.to.slice(m.id.length + 1)
+            : null;
+        const on = when.via === undefined ? object : local ? m.objects[local] : undefined;
+        const box = when.field === undefined ? undefined : on?.fields[when.field];
+        if (when.in !== undefined || box?.type !== "boolean") {
+          contract(
+            at,
+            `${key}.when.is names a boolean field of ${name}, or of the record via points to, with no in`,
+          );
         }
         return;
       }
@@ -1235,6 +1283,9 @@ function validateWhole(
       }
     }
   }
+
+  // Records kept to their customer and who looks after them (ADR 2030).
+  checkPrivateRecords(m, contract);
 
   // The family link (ADR 0540): who made a record is a relation to one person the host sets, never
   // one the customer writes.
@@ -1744,7 +1795,6 @@ function validateWhole(
     }
     // The pay period (ADR 0627): a select of weekly, fortnightly and monthly; the date one period
     // starts (text, YYYY-MM-DD); the day of the month (a number). The roster's numbers are numbers.
-    const PERIODS = new Set(["weekly", "fortnightly", "monthly"]);
     const types: Record<string, "boolean" | "number" | "select" | "text"> = {
       recordsTime: "boolean",
       offerCutoffMinutes: "number",
@@ -1753,6 +1803,12 @@ function validateWhole(
       payPeriodStart: "text",
       payPeriodDay: "number",
       recordedFrom: "text",
+      certificateRule: "select",
+    };
+    // What each select may offer: the pay period, and what a certificate run out does (ADR 2460).
+    const CHOICES: Record<string, readonly string[]> = {
+      payPeriod: ["weekly", "fortnightly", "monthly"],
+      certificateRule: ["warn", "block"],
     };
     const pay = ["payPeriod", "payPeriodStart", "payPeriodDay"];
     const settings = m.staffing.settings ?? {};
@@ -1786,10 +1842,14 @@ function validateWhole(
           `staffing.settings.${key}`,
           `"${setting}" must be a setting a person approves (personApproves): the roster's numbers are never an AI's to change`,
         );
-      } else if (type === "select" && (declared.options ?? []).some((o) => !PERIODS.has(o.value))) {
+      } else if (
+        type === "select" &&
+        (declared.options ?? []).some((o) => !CHOICES[key]?.includes(o.value))
+      ) {
+        const [last, ...rest] = [...(CHOICES[key] ?? [])].reverse();
         contract(
           `staffing.settings.${key}`,
-          `"${setting}" offers only weekly, fortnightly and monthly`,
+          `"${setting}" offers only ${rest.reverse().join(", ")} and ${last}`,
         );
       }
     }
@@ -2047,6 +2107,24 @@ function validateWhole(
       }
     } else if (setting.options) {
       contract(`${path}.options`, "Only select settings take options");
+    }
+    if (setting.says) {
+      if (setting.type !== "number" || setting.default === undefined) {
+        contract(`${path}.says`, "Only a number setting with a default can be stated in words");
+      }
+      const twin = Object.entries(m.settings).find(
+        ([other, s]) => other < name && s.says?.name === setting.says?.name,
+      );
+      if (twin) contract(`${path}.says.name`, `"${twin[0]}" is already stated by this name`);
+      for (const [i, declared] of (setting.says.fields ?? []).entries()) {
+        const [on = "", field = ""] = declared.split(".");
+        if (m.objects[on]?.fields[field]?.type !== "number") {
+          contract(
+            `${path}.says.fields.${i}`,
+            `"${declared}" must be a number field of one of this extension's objects`,
+          );
+        }
+      }
     }
     const expected = { text: "string", select: "string", number: "number", boolean: "boolean" };
     if (setting.default !== undefined && typeof setting.default !== expected[setting.type]) {

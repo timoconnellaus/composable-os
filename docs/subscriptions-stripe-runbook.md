@@ -286,6 +286,28 @@ Memberships pack, a plan with the prices each step names, a new customer for eac
 11. **A page left open.** Open a plan's payment page, change the price as staff, then pay the open
     page. **Check 56:** the member pays and keeps what the page said.
 
+## 10. Joining fees, amounts on the next payment and failed payments (stage 160, ADRs 2200 to 2202)
+**No plan with a joining fee goes on sale, and no fee is switched on, at a real business until this part
+has been run.** Set the business to charge tax first, and use a test clock for each customer.
+
+1. **A joining fee.** Join at $62 every 2 weeks with a $75 joining fee. **Check 57:** Stripe's page shows
+   both lines and takes $137; the host's order has a line for each, with tax on both, adding up to $137.
+   Advance one period: $62, one order, nothing flagged.
+2. **With a free trial.** **Check 58:** $75 is taken today and the first $62 when the trial ends.
+3. **With a shared payment day.** **Check 59:** the page takes the fee and the days until the day.
+4. **An amount on the next payment.** Add $10 to that member in the host. **Check 60:** within two
+   minutes the customer's upcoming invoice in Stripe shows the plan and "$10.00", with the row's id in
+   its metadata. Advance the clock: one invoice of $72, one order with both lines, tax on both. Send
+   `invoice.paid` again from the Dashboard: no second order and no second $10.
+5. **Taken off.** Add $10, wait until Stripe shows it, take it off in the host. **Check 61:** it is gone
+   from the upcoming invoice and the next payment is $62.
+6. **A payment that fails.** Change the card to one that is refused and advance the clock. **Check 62:**
+   the host shows $62.00 owed with the day of the next try; the email arrives once; the link in it opens
+   Stripe's page for that invoice, and paying there clears it in the host within a minute.
+7. **Leaving with an amount waiting.** Add $10 and cancel at the period's end. **Check 63:** Stripe makes
+   a last invoice of $10 when the subscription ends, or none. Record which: the host moves an amount no
+   invoice took to an order.
+
 ## Afterwards
 Cancel the test subscriptions, delete the test clock if you made one, set customer sign-up back to
 what it was, and record the date, who ran it and every check's result in this file's status line.

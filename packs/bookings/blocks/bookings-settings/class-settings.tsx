@@ -24,6 +24,7 @@ import { PlusIcon } from "lucide-react";
 import { type ComponentType, type ReactNode, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card } from "../ui-card/card.tsx";
+import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,7 +33,12 @@ import {
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
+import { SelectItem } from "../ui-select/select.tsx";
+import {
+  SettingChoice,
+  SettingLine,
+  SettingSentence,
+} from "../ui-setting-sentence/setting-sentence.tsx";
 import { type AtLocations, type LocationHooks, RulesAt, useAtLocations } from "./at-locations.tsx";
 import { RulePick } from "./rule-choice.tsx";
 import {
@@ -65,7 +71,7 @@ export interface SectionProps {
   plans: PlanWindow[];
   savePlan: (
     plan: PlanWindow,
-    values: Partial<Pick<PlanWindow, "opensDays" | "closesMinutes">>,
+    values: Partial<Pick<PlanWindow, "opensDays" | "closesMinutes" | "repeatsClasses">>,
   ) => void;
   currency: string | null;
   /** What differs at a location (ADR 2280). */
@@ -245,6 +251,7 @@ function Booking({ values, save, plans, savePlan, at }: SectionProps) {
         />
       )}
       <Limits values={values} save={save} />
+      <Repeats values={values} save={save} plans={plans} savePlan={savePlan} />
       <div className="flex flex-wrap gap-x-5">
         <AddRule
           label={t("gym.classSettings.plan.add")}
@@ -379,6 +386,100 @@ function Limits({ values, save }: Pick<SectionProps, "values" | "save">) {
   );
 }
 
+/** Who can have a class every week, in the order the sentence offers them. */
+const REPEATS = ["nobody", "plans", "everyone"] as const;
+
+/** The same class every week, and changing to another time (stage 166). */
+function Repeats({
+  values,
+  save,
+  plans,
+  savePlan,
+}: Pick<SectionProps, "values" | "save" | "plans" | "savePlan">) {
+  const id = useId();
+  const allowed = REPEATS.indexOf(values.repeatAllowed as (typeof REPEATS)[number]);
+  const places = numberOf(values.repeatPlaces);
+  const all = t("gym.classSettings.repeat.all");
+  return (
+    <>
+      <SettingLine>
+        <span>{t("gym.classSettings.repeat.can")}</span>
+        <RulePick
+          label={t("gym.classSettings.repeat.label")}
+          value={allowed < 0 ? 2 : allowed}
+          choices={[
+            { value: "2", label: t("gym.classSettings.repeat.everyone") },
+            { value: "1", label: t("gym.classSettings.repeat.plans") },
+            { value: "0", label: t("gym.classSettings.repeat.nobody") },
+          ]}
+          onPick={(value) => save({ repeatAllowed: REPEATS[value ?? 2] ?? "everyone" })}
+        />
+      </SettingLine>
+      {allowed === 1 &&
+        (plans.length ? (
+          <fieldset
+            aria-label={t("gym.classSettings.repeat.which")}
+            className="flex flex-wrap gap-x-5 gap-y-1 pb-1"
+          >
+            {plans.map((plan) => (
+              <Field
+                key={plan.id}
+                orientation="horizontal"
+                className="min-h-9 w-auto max-md:min-h-11"
+              >
+                <Checkbox
+                  id={`${id}-${plan.id}`}
+                  checked={plan.repeatsClasses}
+                  onCheckedChange={(on) => savePlan(plan, { repeatsClasses: on === true })}
+                />
+                <FieldLabel htmlFor={`${id}-${plan.id}`} className="font-normal">
+                  {plan.title}
+                </FieldLabel>
+              </Field>
+            ))}
+          </fieldset>
+        ) : (
+          <p className="text-[13px] leading-4.5 text-muted-foreground">
+            {t("gym.classSettings.repeat.noPlans")}
+          </p>
+        ))}
+      {allowed !== 0 && (
+        <SettingLine>
+          <span>{t("gym.classSettings.repeat.take")}</span>
+          <RulePick
+            label={t("gym.classSettings.repeat.places")}
+            value={places}
+            choices={choicesOf([5, 10, 15, 20], places, (n) =>
+              t("gym.classSettings.repeat.count", { count: n }),
+            )}
+            none={all}
+            other={{
+              title: t("gym.classSettings.repeat.places"),
+              unit: "places",
+              min: 1,
+              max: 1000,
+            }}
+            onPick={(value) => save({ repeatPlaces: value })}
+          />
+          <span>{t("gym.classSettings.repeat.before")}</span>
+        </SettingLine>
+      )}
+      <SettingLine>
+        <span>{t("gym.classSettings.change.can")}</span>
+        <RulePick
+          label={t("gym.classSettings.change.label")}
+          value={values.changeAllowed === false ? 0 : 1}
+          choices={[
+            { value: "1", label: t("gym.classSettings.change.on") },
+            { value: "0", label: t("gym.classSettings.change.off") },
+          ]}
+          onPick={(value) => save({ changeAllowed: value !== 0 })}
+        />
+      </SettingLine>
+    </>
+  );
+}
+
 function Cancelling({ values, save, at }: SectionProps) {
   return (
     <Section label={t("gym.classSettings.section.cancelling")}>
@@ -419,6 +520,133 @@ function OnTheDay({ values, save, at }: SectionProps) {
           onPick: (value) => save({ reminderMinutes: value }),
         }}
       />
+      <SettingSentence
+        control="switch"
+        before={t("gym.bring.remind")}
+        hasAfter={false}
+        hasSays
+        says={t("gym.bring.remindSays")}
+        switchProps={{
+          checked: values.remindWhatToBring !== false,
+          onCheckedChange: (on: boolean) => save({ remindWhatToBring: on }),
+        }}
+      />
+    </Section>
+  );
+}
+
+/** A choice of words inside a sentence, for a setting that holds one of a few. */
+function WordPick({
+  label,
+  value,
+  choices,
+  onPick,
+}: {
+  label: string;
+  value: string;
+  choices: readonly { value: string; label: string }[];
+  onPick: (value: string) => void;
+}) {
+  return (
+    <SettingChoice aria-label={label} value={value} onValueChange={onPick}>
+      {choices.map((choice) => (
+        <SelectItem key={choice.value} value={choice.value}>
+          {choice.label}
+        </SelectItem>
+      ))}
+    </SettingChoice>
+  );
+}
+
+/** What the timetable shows, and to whom (stage 154). */
+function TimetableShows({ values, save }: SectionProps) {
+  const opens = numberOf(values.onlineOpensMinutes) ?? 0;
+  return (
+    <Section label={t("gym.classSettings.section.timetable")}>
+      <SettingLine>
+        <span>{t("gym.classSettings.timetable.for")}</span>
+        <WordPick
+          label={t("gym.classSettings.timetable.for")}
+          value={textOf(values.timetableFor) || "everyone"}
+          choices={[
+            { value: "everyone", label: t("gym.classSettings.timetable.everyone") },
+            { value: "members", label: t("gym.classSettings.timetable.members") },
+          ]}
+          onPick={(value) => save({ timetableFor: value })}
+        />
+      </SettingLine>
+      <SettingLine>
+        <span>{t("gym.classSettings.timetable.places")}</span>
+        <WordPick
+          label={t("gym.classSettings.timetable.places")}
+          value={textOf(values.placesLeft) || "exact"}
+          choices={[
+            { value: "exact", label: t("gym.classSettings.timetable.always") },
+            { value: "low", label: t("gym.classSettings.timetable.nearlyFull") },
+            { value: "availability", label: t("gym.classSettings.timetable.never") },
+          ]}
+          onPick={(value) => save({ placesLeft: value })}
+        />
+      </SettingLine>
+      <SettingLine>
+        <span>{t("gym.classSettings.timetable.link")}</span>
+        <BeforePick
+          label={t("gym.classSettings.timetable.link")}
+          title={t("gym.classSettings.timetable.linkTitle")}
+          start={t("gym.classSettings.whenStarts")}
+          usual={[5, 10, 15, 30, 60]}
+          most={1440}
+          rule={{ value: opens, onPick: (value) => save({ onlineOpensMinutes: value }) }}
+        />
+        {beforeWord(opens)}
+      </SettingLine>
+      <SettingLine>
+        <span>{t("gym.classSettings.timetable.standIn")}</span>
+        <WordPick
+          label={t("gym.classSettings.timetable.standIn")}
+          value={values.tellCoachChange === true ? "yes" : "no"}
+          choices={[
+            { value: "yes", label: t("gym.classSettings.timetable.told") },
+            { value: "no", label: t("gym.classSettings.timetable.notTold") },
+          ]}
+          onPick={(value) => save({ tellCoachChange: value === "yes" })}
+        />
+      </SettingLine>
+    </Section>
+  );
+}
+
+/** A page about each coach: whether there is one, and who says yes to their words (stage 186). */
+function CoachPages({ values, save }: SectionProps) {
+  const pages = textOf(values.coachPages) || "on";
+  return (
+    <Section label={t("gym.classSettings.section.coaches")}>
+      <SettingLine>
+        <span>{t("gym.classSettings.coaches.pages")}</span>
+        <WordPick
+          label={t("gym.classSettings.coaches.pages")}
+          value={pages}
+          choices={[
+            { value: "on", label: t("gym.classSettings.coaches.on") },
+            { value: "off", label: t("gym.classSettings.coaches.off") },
+          ]}
+          onPick={(value) => save({ coachPages: value })}
+        />
+      </SettingLine>
+      {pages === "on" && (
+        <SettingLine>
+          <span>{t("gym.classSettings.coaches.words")}</span>
+          <WordPick
+            label={t("gym.classSettings.coaches.words")}
+            value={textOf(values.coachWords) || "straight"}
+            choices={[
+              { value: "straight", label: t("gym.classSettings.coaches.straight") },
+              { value: "checked", label: t("gym.classSettings.coaches.checked") },
+            ]}
+            onPick={(value) => save({ coachWords: value })}
+          />
+        </SettingLine>
+      )}
     </Section>
   );
 }
@@ -635,6 +863,8 @@ export const SECTIONS: readonly { key: string; Section: ComponentType<SectionPro
   { key: "cancelling", Section: Cancelling },
   { key: "waitlist", Section: Waitlist },
   { key: "onTheDay", Section: OnTheDay },
+  { key: "timetable", Section: TimetableShows },
+  { key: "coaches", Section: CoachPages },
   { key: "oneClass", Section: OneClass },
   { key: "oneToOnes", Section: OneToOnes },
   { key: "emails", Section: Emails },

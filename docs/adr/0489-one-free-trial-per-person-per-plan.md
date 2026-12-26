@@ -119,3 +119,7 @@ and only for the same holder: staff who opened one for `+1` get `+2` a page of t
 A first charge held until a shared payment day also uses the provider's `trial_end`, and is not a free
 trial: it holds none, uses none, and someone who has had theirs can still join with one. A real trial
 runs on to the first shared day after it ends.
+
+## Amended 2026-12-25 (stage 160, ADR 2200)
+A joining fee is not part of a free trial. It is taken on the day the trial starts, and the page says so
+before the person pays. The trial's days cover the plan only.

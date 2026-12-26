@@ -21,6 +21,9 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `hours` | Hours | [rostering-hours](/reference/blocks/rostering-hours/) (`Hours`) | `team`, 11 | [hoursWeek](/packs/rostering/tools/#hoursweek), [usualHours](/packs/rostering/tools/#usualhours), [setUsualHours](/packs/rostering/tools/#setusualhours), [addException](/packs/rostering/tools/#addexception), [undoException](/packs/rostering/tools/#undoexception) |   |
 | `patterns` | Patterns | [rostering-patterns](/reference/blocks/rostering-patterns/) (`Patterns`) | `team`, 60 | [patterns](/packs/rostering/tools/#patterns), [setPattern](/packs/rostering/tools/#setpattern) |   |
 | `qualifications` | Who may do what | [rostering-qualifications](/reference/blocks/rostering-qualifications/) (`Qualifications`) | `team`, 70 | [qualifications](/packs/rostering/tools/#qualifications), [qualify](/packs/rostering/tools/#qualify) |   |
+| `certificates` | Certificates | [rostering-certificates](/reference/blocks/rostering-certificates/) (`Certificates`) | `team`, 72 | [certificatesTeam](/packs/rostering/tools/#certificatesteam), [certificateCheck](/packs/rostering/tools/#certificatecheck) |   |
+| `certificateSetup` | Certificates you ask for | [rostering-certificates](/reference/blocks/rostering-certificates/) (`CertificateSetup`) | `team`, 101 | [certificatesAsked](/packs/rostering/tools/#certificatesasked), [certificateSave](/packs/rostering/tools/#certificatesave), [certificateRemove](/packs/rostering/tools/#certificateremove) |   |
+| `myCertificates` | My certificates | [rostering-certificates](/reference/blocks/rostering-certificates/) (`MyCertificates`) | `team`, 45 | [certificatesPerson](/packs/rostering/tools/#certificatesperson), [certificateHold](/packs/rostering/tools/#certificatehold) |   |
 | `timeOff` | Time off | [rostering-away](/reference/blocks/rostering-away/) (`TimeOff`) | `team`, 80 | [awayList](/packs/rostering/tools/#awaylist), [awayFor](/packs/rostering/tools/#awayfor) |   |
 | `pay` | Pay | [rostering-pay](/reference/blocks/rostering-pay/) (`Pay`) | `team`, 90 | [periods](/packs/rostering/tools/#periods), [lock](/packs/rostering/tools/#lock) |   |
 | `settings` | Team settings | [rostering-settings](/reference/blocks/rostering-settings/) (`TeamSettings`) | `team`, 100 | [setPattern](/packs/rostering/tools/#setpattern) writes `rostering.duty` |   |
@@ -35,6 +38,12 @@ Each drawn with dummy data.
 Web. Everyone's time off (stage 45 step 7), for someone who rosters: by week, who said they cannot work, with their notes, and adding or ending someone's time off for them. [The block](/reference/blocks/rostering-away/).
 
 <img class="cos-screen" src="/screens/rostering-away.png" alt="rostering-away, drawn with dummy data" width="800" height="1059" loading="lazy" decoding="async" />
+
+### rostering-certificates
+
+Web. Certificates, for whoever rosters (stage 186, ADR 2460): the work ahead that needs a stand-in, then everybody in groups by what needs doing first (missing, to check, runs out soon, fine), and one person opened from their row. [The block](/reference/blocks/rostering-certificates/).
+
+<img class="cos-screen" src="/screens/rostering-certificates.png" alt="rostering-certificates, drawn with dummy data" width="900" height="587" loading="lazy" decoding="async" />
 
 ### rostering-checklist
 

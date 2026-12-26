@@ -25,6 +25,7 @@ import {
   CouldNotLoad,
   Loading,
   type OneToOneAgreements,
+  type OneToOneCoaches,
 } from "./book-one-to-one.tsx";
 import { MyOneToOnePage } from "./my-one-to-one.tsx";
 
@@ -36,6 +37,8 @@ export interface OneToOnesProps {
     >;
   agreements?: OneToOneAgreements;
   mediaUrl?: (id: string, width: number) => string;
+  /** The coaches' own pages (`useCoachPages`). */
+  coaches?: OneToOneCoaches | null;
 }
 
 export interface OneToOnesPart {
@@ -55,7 +58,7 @@ export function oneToOnesPart(props: OneToOnesProps): OneToOnesPart {
 
 /** The part, once the business offers customers a one to one; nothing until then. */
 export function useOneToOnesPart(props: OneToOnesProps): OneToOnesPart | null {
-  const { bookings, agreements, mediaUrl } = props;
+  const { bookings, agreements, mediaUrl, coaches } = props;
   const offered = (bookings.useOneToOnes().data?.services.length ?? 0) > 0;
   return useMemo(
     () =>
@@ -64,9 +67,10 @@ export function useOneToOnesPart(props: OneToOnesProps): OneToOnesPart | null {
             bookings,
             ...(agreements ? { agreements } : {}),
             ...(mediaUrl ? { mediaUrl } : {}),
+            ...(coaches ? { coaches } : {}),
           })
         : null,
-    [offered, bookings, agreements, mediaUrl],
+    [offered, bookings, agreements, mediaUrl, coaches],
   );
 }
 
@@ -80,6 +84,7 @@ export function OneToOnesScreen({
   bookings,
   agreements,
   mediaUrl,
+  coaches,
   context,
 }: OneToOnesProps & { context: Pick<TabPartContext, "from" | "location"> }) {
   // Where they would be: the location Book is about, with what they cost there (stage 168).
@@ -139,6 +144,7 @@ export function OneToOnesScreen({
           service={service}
           currency={currency}
           mediaUrl={mediaUrl}
+          coaches={coaches}
           back={context.from}
           onBack={() => setOpened(null)}
           onBooked={(made, forName) => say(bookedWith(made, forName), made.appointmentId)}

@@ -23,7 +23,11 @@ import { addDaysToDate } from "../automations/cron.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
 import { getObject } from "../fields/index.ts";
-import type { ObjectDefinition, StaffedOpenDefinition } from "../fields/types.ts";
+import type {
+  ObjectDefinition,
+  OccupiesDefinition,
+  StaffedOpenDefinition,
+} from "../fields/types.ts";
 import { closureAt, closureAtColumn, shuts } from "../locations/closures.ts";
 import { loadLocation, locationOfRecord } from "../locations/index.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -33,6 +37,7 @@ import type { MarkSource } from "../routine-mail/marks.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { instantSeconds, localParts, wallClockOf, wallClockToInstant } from "../time/local.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
+import { certificateBook, certificatesBlock, gapsOn, shiftDates } from "./certificates.ts";
 import { type KindRef, openRanges, type Range } from "./hours.ts";
 import { queuedClaims } from "./index.ts";
 import { kindObjectOf } from "./kinds.ts";
@@ -109,7 +114,7 @@ const ids = (value: unknown): string[] => {
  * Open intervals of start times that are not free, sorted and merged so a lookup is a binary
  * search. A start `s` is blocked by (l, r) when l < s < r.
  */
-function merged(intervals: Range[]): Range[] {
+export function merged(intervals: Range[]): Range[] {
   const sorted = intervals.filter((i) => i.ends > i.starts).sort((a, b) => a.starts - b.starts);
   const out: Range[] = [];
   for (const i of sorted) {
@@ -121,7 +126,7 @@ function merged(intervals: Range[]): Range[] {
 }
 
 /** Whether `s` lies inside one of the merged open intervals. */
-function blocked(list: readonly Range[], s: number): boolean {
+export function blocked(list: readonly Range[], s: number): boolean {
   let lo = 0;
   let hi = list.length - 1;
   let found = -1;
@@ -136,7 +141,7 @@ function blocked(list: readonly Range[], s: number): boolean {
 }
 
 /** Whether the merged open-hours ranges hold the whole of `s`..`s + length`. */
-function covered(ranges: readonly Range[], s: number, length: number): boolean {
+export function covered(ranges: readonly Range[], s: number, length: number): boolean {
   let lo = 0;
   let hi = ranges.length - 1;
   let found = -1;
@@ -153,6 +158,18 @@ function covered(ranges: readonly Range[], s: number, length: number): boolean {
 /** A field's column on an object, from the registry. */
 const columnOf = (object: ObjectDefinition | undefined, field: string | undefined) =>
   field ? object?.fields.find((f) => f.name === field)?.column : undefined;
+/** Every claim on a room, whole or by the place (ADR 2180): a shift needs the whole of it. */
+const ROOM_TIME = sql`(SELECT object_type, record_id, thing_object, thing_record, starts, ends
+  FROM core_thing_time UNION ALL SELECT object_type, record_id, thing_object, thing_record, starts,
+  ends FROM core_thing_share)`;
+/** The room's `only` flags, read as `only0`, `only1`; and whether one of them is on. */
+const onlyColumns = (thing: ObjectDefinition | undefined, occupies: OccupiesDefinition) =>
+  (occupies.only ?? []).flatMap((f, i) => {
+    const column = columnOf(thing, f);
+    return column ? [`${column} as only${i}`] : [];
+  });
+const isClaimed = (occupies: OccupiesDefinition, row: Record<string, unknown>) =>
+  !occupies.only || occupies.only.some((_, i) => flag(row[`only${i}`]));
 /** The kind's field a `kind.field` path names. */
 const kindLocal = (path: { field: string } | undefined) => path?.field.split(".")[1];
 
@@ -365,7 +382,7 @@ const midnight = (date: string, zone: string) =>
  * The start times on the step, from `from` to `to`, by the org's wall clock: each a whole number
  * of steps after its local midnight, so a clock change keeps 09:00 and 09:30 where they are.
  */
-function grid(from: number, to: number, step: number, zone: string): number[] {
+export function grid(from: number, to: number, step: number, zone: string): number[] {
   const out: number[] = [];
   const align = (t: number) => {
     const parts = localParts(t * 1000, zone);
@@ -520,21 +537,20 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
   if (facts.rooms?.length && object.occupies) {
     const occupies = object.occupies;
     const thing = getObject(occupies.thingObject);
-    const onlyCol = columnOf(thing, occupies.only);
     const placeCol = thing?.located?.via ? undefined : columnOf(thing, thing?.located?.field);
     const found = thing
       ? ((await (ctx.db as AnyDb)
           .selectFrom(visibleSource(orgReader(ctx.db), thing))
-          .select(["id", ...(onlyCol ? [`${onlyCol} as only`] : [])])
+          .select(["id", ...onlyColumns(thing, occupies)])
           .where("id", "in", jsonList(facts.rooms))
           .where((eb) => (at && placeCol ? eb(placeCol, "=", at) : eb.val(true)))
-          .execute()) as { id: string; only?: unknown }[])
+          .execute()) as ({ id: string } & Record<string, unknown>)[])
       : [];
-    const claimed = new Set(found.filter((r) => !occupies.only || flag(r.only)).map((r) => r.id));
+    const claimed = new Set(found.filter((r) => isClaimed(occupies, r)).map((r) => r.id));
     const held = claimed.size
       ? (
           await sql<{ thing_record: string; starts: number; ends: number }>`
-            SELECT thing_record, starts, ends FROM core_thing_time
+            SELECT thing_record, starts, ends FROM ${ROOM_TIME} c
             WHERE thing_object = ${occupies.thingObject}
               AND thing_record IN ${jsonList([...claimed])}
               AND starts < ${hi} AND ends > ${lo}
@@ -620,10 +636,28 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
     ? await windowJudge(host, reader, rules.window, def.starts)
     : () => true;
 
+  // Somebody lacking a certificate the kind needs is not free where that stops them (ADR 2460):
+  // read once, and judged once for each person and day.
+  const book = (await certificatesBlock(ctx.db)) ? await certificateBook(ctx.db, accounts) : null;
+  const judged = new Map<string, boolean>();
+  const certified = (account: string, starts: number) => {
+    if (!book) return true;
+    const dates = shiftDates(starts, starts + length, zone);
+    const id = `${account}\u0000${dates.from}\u0000${dates.until}`;
+    const known = judged.get(id);
+    if (known !== undefined) return known;
+    const ok = !gapsOn(book, account, kindRef, dates.from, dates.until).length;
+    judged.set(id, ok);
+    return ok;
+  };
+
   const out: FreeTime[] = [];
   for (const s of grid(from, to, step, zone)) {
     if (blocked(closed, s)) continue;
-    const free = plans.filter((p) => covered(p.ranges, s, length) && !blocked(p.busy, s));
+    const free = plans.filter(
+      (p) =>
+        covered(p.ranges, s, length) && !blocked(p.busy, s) && certified(p.provider.account, s),
+    );
     if (!free.length) continue;
     const roomsFree = rooms
       ? rooms.filter((r) => r.taken === null || !blocked(r.taken, s)).map((r) => r.id)
@@ -802,23 +836,22 @@ export async function hostRoomFor(
   const facts = await kindFacts(ctx, object, open, kind);
   if (!facts?.rooms?.length) return undefined;
   const thing = getObject(occupies.thingObject);
-  const onlyCol = columnOf(thing, occupies.only);
   const found = thing
     ? ((await (ctx.db as AnyDb)
         .selectFrom(visibleSource(orgReader(ctx.db), thing))
-        .select(["id", ...(onlyCol ? [`${onlyCol} as only`] : [])])
+        .select(["id", ...onlyColumns(thing, occupies)])
         .where("id", "in", jsonList(facts.rooms))
-        .execute()) as { id: string; only?: unknown }[])
+        .execute()) as ({ id: string } & Record<string, unknown>)[])
     : [];
   const there = new Set(found.map((r) => r.id));
-  const claimed = found.filter((r) => !occupies.only || flag(r.only)).map((r) => r.id);
+  const claimed = found.filter((r) => isClaimed(occupies, r)).map((r) => r.id);
   const from = starts - facts.roomBefore;
   const to = ends + facts.roomAfter;
   const held = new Set(
     claimed.length
       ? (
           await sql<{ thing_record: string }>`
-            SELECT DISTINCT thing_record FROM core_thing_time
+            SELECT DISTINCT thing_record FROM ${ROOM_TIME} c
             WHERE thing_object = ${occupies.thingObject}
               AND thing_record IN ${jsonList(claimed)}
               AND starts < ${to} AND ends > ${from}`.execute(ctx.db)

@@ -28,6 +28,8 @@ export interface BookedNow {
   marked: boolean;
   /** Whether checking in now may tick it: the move's own window is open. */
   opens: boolean;
+  /** There is money to pay for it and it has not been paid: it does not open the door by itself. */
+  unpaid: boolean;
 }
 
 /** The most bookings of one person around now that are read. */
@@ -132,10 +134,18 @@ export async function bookedBetween(
         came,
         marked: came && (!rules.came.at || Boolean(values[rules.came.at])),
         opens: !came && (await mayTick(ctx, object, values)),
+        unpaid: unpaidBy(rules.came.paid, values),
       });
     }
   }
   return out.sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id));
+}
+
+function unpaidBy(
+  paid: { amount: string; at: string } | undefined,
+  values: Record<string, unknown>,
+): boolean {
+  return paid !== undefined && Number(values[paid.amount] ?? 0) > 0 && !values[paid.at];
 }
 
 function columnOf(object: ObjectDefinition, name: string | undefined): string | null {

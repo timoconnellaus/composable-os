@@ -2,7 +2,8 @@
 // gatekeeper's fake provider and sees their classes left; a member buys a class pack and sees it;
 // the intro offer is refused the second time; staff put a plan with two prices on sale and a member
 // joins on its 12 month one; a member upgrades their plan on the web and holds the new plan once the
-// provider confirms; staff pause a membership from its subscription's page. The blocks are the
+// provider confirms; staff pause a membership from its subscription's page; a member reads an offer staff
+// made, and joins at the student price once staff have seen their card. The blocks are the
 // pack's own web blocks, mounted
 // where they sit (`/blocks`, development only), calling the host's HTTP surface from the browser
 // as a client app would. In local dev Memberships and Programs are the org's own extensions
@@ -357,6 +358,82 @@ test("staff put a plan with two prices on sale and a member joins on its 12 mont
     await member.close();
   } finally {
     await resetSignUp(page);
+  }
+});
+
+// Stage 170 (ADRs 2300 to 2302): an offer from the offer editor, and a price that needs proof.
+test("a member reads an offer staff made, and joins at the student price once staff have seen their card", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(300_000);
+  const origin = new URL(baseURL ?? "").origin;
+  await setUp(page, baseURL ?? "");
+  await op(page.request, "extension.install", { id: "offers", shipped: true }, false);
+  const title = unique("Unlimited ");
+  const kind = unique("Student ").trim();
+  const { id: kindId } = await op<{ id: string }>(page.request, "proof.kind.save", {
+    name: kind,
+    ask: "Your student card, with this year on it",
+    months: 12,
+  });
+  const { planId } = await op<{ planId: string }>(page.request, "x.memberships.savePlan", {
+    title,
+    status: "on_sale",
+    prices: [
+      { amount: 50, unit: "week", count: 1 },
+      {
+        amount: 38,
+        unit: "week",
+        count: 1,
+        whoCan: ["proof"],
+        whoProofs: [kindId],
+        whoAfter: 0,
+      },
+    ],
+  });
+
+  const offer = unique("Half price start ").trim();
+  await open(page, "/s/offers/offers");
+  await page.getByRole("button", { name: "New offer" }).click();
+  await page.getByLabel("Name").fill(offer);
+  await page.getByLabel("Percentage off").fill("50");
+  await page.getByRole("button", { name: "Put it on sale" }).click();
+  await expect(page.getByRole("status")).toContainText(`${offer} is on sale`);
+
+  try {
+    const member = await signInMember(page, browser, baseURL ?? "");
+    const memberPage = await member.newPage();
+    // New here, so the first payment is half, and what follows is said beside it.
+    let plan = await openPlan(memberPage, origin, title);
+    await expect(plan).toContainText("then $50");
+    await expect(byName(plan, "part:memberships.plan.today")).toHaveText("$25.00 today");
+
+    // The student price is not theirs until staff have seen the card.
+    await plan.getByRole("radio", { name: /\$38/ }).click();
+    await plan.getByRole("button", { name: "Show us your card" }).click();
+    await memberPage.getByRole("button", { name: "Ask us to check it" }).click();
+    await expect(memberPage.getByText("We'll check it today")).toBeVisible();
+
+    await open(page, "/proofs");
+    const card = page.getByRole("listitem").filter({ hasText: kind });
+    await card.getByRole("button", { name: "Yes" }).click();
+    await expect(card).toHaveCount(0);
+
+    plan = await openPlan(memberPage, origin, title);
+    await plan.getByRole("radio", { name: /\$38/ }).click();
+    await expect(byName(plan, "part:memberships.plan.today")).toHaveText("$38.00 today");
+    await plan.getByRole("button", { name: "Join" }).click();
+    await paid(memberPage, title);
+    await member.close();
+  } finally {
+    await resetSignUp(page);
+    await op(page.request, "record.update", {
+      object: "memberships.plan",
+      id: planId,
+      values: { status: "retired" },
+    });
   }
 });
 

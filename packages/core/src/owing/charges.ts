@@ -1,0 +1,335 @@
+// Amounts that wait for someone's next payment (stage 160, ADR 2201): a late cancel, a fee for a
+// payment that failed, something staff add. One row each in `core_pending_charge`.
+//
+//   added     the row is written with whatever asked for it, naming whose next payment takes it.
+//             What it was for (`occasion`) is unique, so asking twice adds one. Someone with no
+//             payment coming gets an order of their own to pay instead.
+//   given     the minute cron gives it to the payment provider, which puts it on the next invoice
+//             as its own line. The provider is asked by the row's id, so asking again after a lost
+//             answer adds nothing.
+//   taken     an invoice that says it carries the row is paid: the row becomes a line on that
+//             payment's order (subscriptions/periods.ts), once per invoice.
+//   removed   staff take it off, until it is on a payment. The provider answers whether it is.
+//
+// A subscription that ends with something still waiting: the hourly step takes it off the provider
+// and finds the person's next payment again, or makes the order.
+import type { CoreDatabase, CorePendingChargeTable, CrmDb } from "@composable-os/db";
+import type { Kysely, Selectable } from "kysely";
+import { adminNotice, paperCopyAddress } from "../agreements/copy.ts";
+import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
+import { newId } from "../ids.ts";
+import type { IntegrationRuntime } from "../integrations/runtime.ts";
+import type { HandlerContext } from "../operation.ts";
+import { callSubscriptionGatekeeper, paymentsTarget } from "../orders/gateway.ts";
+import { createOrder, feeLine } from "../orders/orders.ts";
+import { loadOrderCurrency, noOrderCurrency } from "../orders/settings.ts";
+
+type Db = Kysely<CoreDatabase>;
+export type PendingCharge = Selectable<CorePendingChargeTable>;
+
+/** At most 1,000.00 of a two-decimal currency: a slip of the finger is not a charge. */
+export const MAX_CHARGE = 100_000;
+/** The states a subscription still has a payment coming in. */
+const COMING = ["trialing", "active", "past_due"] as const;
+/** A row given to the provider with no answer is given again after this long. */
+const CLAIM_MS = 5 * 60_000;
+/** Admins hear about a row the provider has not taken for this long. */
+const STUCK_MS = 24 * 60 * 60_000;
+const BATCH = 20;
+
+/** What to add, and what for. `rule` left out: staff added it. */
+export interface NewCharge {
+  personId: string;
+  /** Minor units. */
+  amount: number;
+  /** What the person reads: "Late cancel (Spin, Tue 2 Feb)". */
+  title: string;
+  rule?: string | undefined;
+  /** What it is for, once: a second charge for the same occasion is the first one. */
+  occasion?: string | undefined;
+}
+
+/** The subscription whose next payment `personId` makes soonest, in the currency sold in. */
+async function comingPayment(
+  db: Db,
+  personId: string,
+  currency: string,
+  leaveOut: string | null = null,
+) {
+  return db
+    .selectFrom("core_subscription")
+    .select(["id", "tax_code", "customer_ref"])
+    .where("payer_person_id", "=", personId)
+    .where("currency", "=", currency)
+    .where("state", "in", [...COMING])
+    .where("customer_ref", "is not", null)
+    .$if(leaveOut !== null, (q) => q.where("id", "!=", leaveOut))
+    .orderBy("cancel_at_period_end")
+    .orderBy("current_period_end")
+    .orderBy("id")
+    .executeTakeFirst();
+}
+
+/** The order a charge is when no payment is coming: owed from now, paid like any other. */
+async function orderFor(
+  ctx: HandlerContext,
+  charge: { id: string; person_id: string; title: string; amount: number },
+): Promise<string> {
+  const started = await createOrder(ctx, {
+    lines: [{ object: "fee", id: charge.id, quantity: 1 }],
+    priced: [feeLine({ recordId: charge.id, title: charge.title, amount: charge.amount }, 0)],
+    personId: charge.person_id,
+    email: await paperCopyAddress(ctx.db as Db, charge.person_id),
+    placedAs: "staff",
+    pay: "full",
+    noDeal: true,
+    due: true,
+  });
+  return started.row.id;
+}
+
+/** Adds one charge, in the calling operation's batch. */
+export async function addPendingCharge(
+  ctx: HandlerContext,
+  input: NewCharge,
+): Promise<PendingCharge> {
+  const db = ctx.db as Db;
+  if (input.occasion) {
+    const known = await db
+      .selectFrom("core_pending_charge")
+      .selectAll()
+      .where("occasion", "=", input.occasion)
+      .executeTakeFirst();
+    if (known) return known;
+  }
+  if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > MAX_CHARGE) {
+    throw new ValidationError("Give an amount up to 1,000", { field: "amount" });
+  }
+  const currency = await loadOrderCurrency(db);
+  if (!currency) throw noOrderCurrency();
+  const next = await comingPayment(db, input.personId, currency);
+  const row: PendingCharge = {
+    id: newId("pendingCharge"),
+    person_id: input.personId,
+    amount: input.amount,
+    currency,
+    title: input.title,
+    source: input.rule ? "rule" : "staff",
+    rule: input.rule ?? null,
+    occasion: input.occasion ?? null,
+    added_by: input.rule ? null : ctx.user.id,
+    state: next ? "waiting" : "ordered",
+    subscription_id: next?.id ?? null,
+    tax_code: next?.tax_code ?? null,
+    claimed_at: null,
+    provider_ref: null,
+    invoice_ref: null,
+    order_id: null,
+    created_at: ctx.now,
+    settled_at: next ? null : ctx.now,
+    removed_by: null,
+    removed_reason: null,
+  };
+  if (!next) row.order_id = await orderFor(ctx, row);
+  ctx.write(db.insertInto("core_pending_charge").values(row));
+  return row;
+}
+
+export async function loadCharge(db: Db, id: string): Promise<PendingCharge> {
+  const row = await db
+    .selectFrom("core_pending_charge")
+    .selectAll()
+    .where("id", "=", id)
+    .executeTakeFirst();
+  if (!row) throw new NotFoundError("charge", id);
+  return row;
+}
+
+const onPayment = () =>
+  new ConflictError(
+    "This is already on a payment, so it can't be taken off. Refund it once that payment is made",
+    { rule: "charge_on_payment" },
+  );
+
+/**
+ * Takes a charge off the provider's next invoice; false when it is already on one. One the
+ * provider was never given has nothing to take off.
+ */
+async function takeBack(
+  integrations: IntegrationRuntime | undefined,
+  db: Db,
+  row: PendingCharge,
+  over = false,
+): Promise<boolean> {
+  if (row.invoice_ref) return false;
+  // Given with no answer yet: it may be there. On a subscription that is over it is never charged.
+  if (!row.provider_ref) return row.claimed_at === null || over;
+  const target = await paymentsTarget(db);
+  const { value } = await callSubscriptionGatekeeper(integrations, target, "removeCharge", {
+    chargeId: row.id,
+    ref: row.provider_ref,
+  });
+  return (value as { removed?: unknown } | null)?.removed === true;
+}
+
+/** Staff take a waiting charge off. Refused once it is on a payment. */
+export async function removePendingCharge(
+  ctx: HandlerContext,
+  id: string,
+  reason: string | null,
+): Promise<void> {
+  const db = ctx.db as Db;
+  const row = await loadCharge(db, id);
+  if (row.state === "removed") return;
+  if (row.state === "ordered") {
+    throw new ConflictError("This is an order of its own. Cancel the order to take it off", {
+      rule: "charge_ordered",
+      order: row.order_id,
+    });
+  }
+  if (row.state === "taken") throw onPayment();
+  // Being given to the provider right now: whether it has it is known in a minute.
+  if (row.claimed_at && !row.provider_ref) {
+    throw new ConflictError("This is being added to the payment. Try again in a minute", {
+      rule: "charge_busy",
+    });
+  }
+  if (!(await takeBack(ctx.integrations, db, row))) throw onPayment();
+  // The database refuses it if the cron took it up, or a payment took it, since it was read.
+  ctx.write(
+    db
+      .updateTable("core_pending_charge")
+      .set({
+        state: "removed",
+        settled_at: ctx.now,
+        removed_by: ctx.user.id,
+        removed_reason: reason,
+      })
+      .where("id", "=", id),
+  );
+}
+
+// --- The cron -------------------------------------------------------------------------------------
+
+export interface ChargeDeps {
+  crm: CrmDb;
+  integrations?: IntegrationRuntime | undefined;
+  clock?: () => Date;
+}
+
+/** Gives the provider what waits for a next payment: the minute cron's step. */
+export async function giveCharges(deps: ChargeDeps): Promise<{ given: number; stuck: number }> {
+  const db = deps.crm.query as Db;
+  const now = deps.clock?.() ?? new Date();
+  const at = now.toISOString();
+  const out = { given: 0, stuck: 0 };
+  const stale = new Date(now.getTime() - CLAIM_MS).toISOString();
+  const due = await db
+    .selectFrom("core_pending_charge as c")
+    .innerJoin("core_subscription as s", "s.id", "c.subscription_id")
+    .select(["c.id", "c.amount", "c.currency", "c.title", "c.tax_code", "c.created_at"])
+    .select(["s.provider", "s.provider_ref", "s.customer_ref"])
+    .where("c.state", "=", "waiting")
+    .where("c.provider_ref", "is", null)
+    .where((eb) => eb.or([eb("c.claimed_at", "is", null), eb("c.claimed_at", "<", stale)]))
+    .where("s.state", "in", [...COMING])
+    .orderBy("c.created_at")
+    .limit(BATCH)
+    .execute();
+  if (!due.length) return out;
+  const target = await paymentsTarget(db).catch(() => null);
+  for (const row of due) {
+    const old = Date.parse(row.created_at) < now.getTime() - STUCK_MS;
+    let given = false;
+    if (target && target.provider === row.provider && deps.integrations) {
+      const claimed = await db
+        .updateTable("core_pending_charge")
+        .set({ claimed_at: at })
+        .where("id", "=", row.id)
+        .where("state", "=", "waiting")
+        .where("provider_ref", "is", null)
+        .where((eb) => eb.or([eb("claimed_at", "is", null), eb("claimed_at", "<", stale)]))
+        .returning("id")
+        .executeTakeFirst();
+      if (!claimed) continue;
+      // A refusal or a lost answer: tried again once the claim is stale, by the same id.
+      const ref = await callSubscriptionGatekeeper(deps.integrations, target, "addCharge", {
+        chargeId: row.id,
+        subscriptionRef: row.provider_ref,
+        customerRef: row.customer_ref,
+        amount: row.amount,
+        currency: row.currency,
+        description: row.title,
+        ...(row.tax_code ? { tax: { behavior: "inclusive", taxCode: row.tax_code } } : {}),
+      }).then(
+        ({ value }) => (value as { ref?: unknown } | null)?.ref,
+        () => undefined,
+      );
+      if (typeof ref === "string") {
+        await db
+          .updateTable("core_pending_charge")
+          .set({ provider_ref: ref })
+          .where("id", "=", row.id)
+          .execute();
+        given = true;
+      }
+    }
+    if (given) out.given += 1;
+    else if (old) {
+      out.stuck += 1;
+      await adminNotice(db, at, {
+        title: "An amount could not be added to a next payment",
+        body:
+          `"${row.title}" has waited more than a day for the payment provider to take it. It is ` +
+          "tried again every few minutes. Take it off, or check Settings, Orders.",
+        dedupeKey: `charge.stuck:${row.id}`,
+      });
+    }
+  }
+  return out;
+}
+
+/** Waiting charges whose subscription has no payment coming any more. */
+export function strandedCharges(db: Db) {
+  return db
+    .selectFrom("core_pending_charge as c")
+    .leftJoin("core_subscription as s", "s.id", "c.subscription_id")
+    .selectAll("c")
+    .select("s.state as subscription_state")
+    .where("c.state", "=", "waiting")
+    .where("c.invoice_ref", "is", null)
+    .where((eb) => eb.or([eb("s.id", "is", null), eb("s.state", "not in", [...COMING, "paused"])]))
+    .orderBy("c.created_at")
+    .limit(BATCH);
+}
+
+/** Moves each stranded charge to the person's next payment, or makes it an order to pay. */
+export async function rehomeCharges(ctx: HandlerContext): Promise<number> {
+  const db = ctx.db as Db;
+  let moved = 0;
+  for (const row of await strandedCharges(db).execute()) {
+    // On an invoice already: that payment, or what is owed for it, carries the charge.
+    const over = row.subscription_state !== "unpaid";
+    const free = await takeBack(ctx.integrations, db, row, over).catch(() => false);
+    if (!free) continue;
+    const next = await comingPayment(db, row.person_id, row.currency, row.subscription_id);
+    const set = next
+      ? { subscription_id: next.id, tax_code: next.tax_code, claimed_at: null, provider_ref: null }
+      : {
+          state: "ordered" as const,
+          order_id: await orderFor(ctx, row),
+          settled_at: ctx.now,
+          subscription_id: null,
+          provider_ref: null,
+        };
+    ctx.write(
+      db
+        .updateTable("core_pending_charge")
+        .set(set)
+        .where("id", "=", row.id)
+        .where("state", "=", "waiting"),
+    );
+    moved += 1;
+  }
+  return moved;
+}

@@ -51,3 +51,6 @@ each of these splits one thing over several records: its classes, its members an
 
 A price's amount may differ at a location. What a member pays is the amount at their home location
 when they join, and it moves with their home as the business chose, by the same move decision 5 uses.
+
+**Amended 2026-12-25** ([ADR 2300](2300-one-rule-for-who-can-have-something.md)): a price may be for some
+people only (students, locals), and says which price they move to when it stops being theirs.

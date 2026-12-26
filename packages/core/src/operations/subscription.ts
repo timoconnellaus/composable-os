@@ -31,10 +31,12 @@ import { anywaySchema } from "@composable-os/sdk";
 import { z } from "zod";
 import { guestAcceptancesSchema } from "../agreements/enforce.ts";
 import { ForbiddenError } from "../errors.ts";
+import { resumeTooOld } from "../family/too-old.ts";
 import { SUBSCRIPTION_STATES } from "../fields/subscription.ts";
 import { filterSchema } from "../filter.ts";
 import { LIST_MAX_LIMIT, sortSchema } from "../list.ts";
 import { afterCommit, defineOperation, type HandlerContext } from "../operation.ts";
+import { sweepProofs } from "../proof/store.ts";
 import {
   requestPause,
   requestPlanChange,
@@ -48,6 +50,8 @@ import {
   releaseFollowUp,
   sweepCoolOffs,
 } from "../subscriptions/cooling-off.ts";
+import { sweepDeals } from "../subscriptions/deals.ts";
+import { MAX_JOINING_FEES } from "../subscriptions/fees.ts";
 import { sweepMoves } from "../subscriptions/moves.ts";
 import { subscriptionPayments } from "../subscriptions/payments.ts";
 import { quotePlan } from "../subscriptions/quote.ts";
@@ -61,6 +65,7 @@ import {
 } from "../subscriptions/subscriptions.ts";
 import { NO_TRIAL_REASONS } from "../subscriptions/trial.ts";
 import type { VisibleRecord } from "../visibility/records.ts";
+import { codeSchema } from "./order.ts";
 
 const subscriptionId = z.string().min(1).max(64).describe("Subscription id (sbs_…)");
 const when = z.string().nullable();
@@ -215,6 +220,14 @@ function fromRecord(record: VisibleRecord, staff: boolean): Subscription {
   });
 }
 
+const joiningFeesSchema = z.array(
+  z.object({
+    id: z.string().describe("The fee's record"),
+    name: z.string(),
+    amount: z.number().describe("In minor units, tax included"),
+  }),
+);
+
 export const subscriptionStart = defineOperation({
   name: "subscription.start",
   description:
@@ -279,11 +292,20 @@ export const subscriptionStart = defineOperation({
       .max(64)
       .optional()
       .describe(
-        "Staff only: the Person who holds what it gives (a child whose parent pays), when not " +
-          "the payer. The payer, named by email, is billed; the trial and access are the holder's.",
+        "The Person who holds what it gives, when not the payer: a child whose parent pays. A " +
+          "signed-in customer names a child linked to them; staff anyone. The payer is billed; " +
+          "the trial and access are the holder's.",
       ),
     agreements: guestAcceptancesSchema.optional(),
+    code: codeSchema
+      .optional()
+      .describe("A promo code: refused when it does not apply to this plan for this person"),
     anyway: anywaySchema.optional(),
+    leaveOutFees: z
+      .array(z.string().min(1).max(64))
+      .max(MAX_JOINING_FEES)
+      .optional()
+      .describe("Staff only: joining fees not charged to this person, by id"),
   }),
   output: z.object({
     subscriptionId: z.string(),
@@ -292,7 +314,12 @@ export const subscriptionStart = defineOperation({
     currency: z.string(),
     interval: z.enum(["week", "month", "year"]),
     intervalCount: z.number().describe("Paid every this many of `interval`"),
-    today: z.number().describe("Paid on the provider's page now, in minor units"),
+    today: z
+      .number()
+      .describe("Paid on the provider's page now, joining fees with it, in minor units"),
+    fees: joiningFeesSchema.describe(
+      "Joining fees inside `today`, charged once; none for someone already on such a plan",
+    ),
     committedUntil: z.string().nullable().describe("The contract's last moment, or null"),
     trialDays: z.number().nullable().describe("The free days given; null: charged from the start"),
     freeUntil: z
@@ -318,13 +345,13 @@ export const subscriptionStart = defineOperation({
   audiences: ["staff", "customer", "public"],
   // Per signed-in account (ADR 0940): each opens the payment provider's page. A guest names
   // nothing yet: counted per address at the flood level.
-  publicLimit: { tier: "write", perCaller: {}, group: "subscription.start" },
-  // Naming another holder is staff's until the family link (ADR 0487, amended).
-  staffInput: ["holderPersonId", "anyway"],
+  publicLimit: { tier: "write", perCaller: {}, group: "subscription.start", guesses: "code" },
+  // A holder is a parent's to name too, for a child linked to them (ADR 2231).
+  staffInput: ["anyway", "leaveOutFees"],
   hostInternal: true,
   mcp: { expose: false },
-  // What a visitor typed, drew and answered never reaches the audit log.
-  redact: ["agreements"],
+  // What a visitor typed, drew and answered never reaches the audit log; nor a code (ADR 0699).
+  redact: ["agreements", "code"],
   auditSummary: (output, input) => ({
     subscriptionId: output.subscriptionId,
     plan: input.plan,
@@ -332,6 +359,7 @@ export const subscriptionStart = defineOperation({
     amount: output.amount,
     ...(input.offerId ? { offerId: input.offerId, freeUntil: output.freeUntil } : {}),
     ...(input.holderPersonId ? { holderPersonId: input.holderPersonId } : {}),
+    ...(input.leaveOutFees?.length ? { leaveOutFees: input.leaveOutFees } : {}),
   }),
   async handler(input, ctx) {
     return startSubscription(ctx, input);
@@ -369,6 +397,17 @@ export const subscriptionQuote = defineOperation({
       .optional()
       .describe("The home location to price it at; left out, the caller's own, else the main one"),
     once: z.boolean().default(false).describe("The price is one paid once, upfront"),
+    code: codeSchema.optional().describe("A promo code to try"),
+    personId: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe(
+        "Who would hold it, whose offers and trial are counted: for staff, anyone; for a " +
+          "signed-in customer, a child on their account. Someone already on such a plan pays no " +
+          "joining fee.",
+      ),
   }),
   output: z.object({
     planId: z.string(),
@@ -377,7 +416,10 @@ export const subscriptionQuote = defineOperation({
     currency: z.string(),
     amount: z.number().describe("One payment, in minor units, tax included"),
     every: everySchema.nullable().describe("How often it is paid; null: once"),
-    today: z.number().describe("Taken today, in minor units"),
+    today: z.number().describe("Taken today, joining fees with it, in minor units"),
+    fees: joiningFeesSchema.describe(
+      "Joining fees inside `today`, charged once and never again while the person stays",
+    ),
     trialDays: z.number().nullable(),
     freeUntil: when.describe("Free until then: nothing is taken today"),
     payments: z
@@ -393,14 +435,34 @@ export const subscriptionQuote = defineOperation({
     committedUntil: when.describe("The contract's last moment; null with no contract"),
     movesAt: when.describe("When the price moves to the next one"),
     endsAt: when.describe("When a plan paid once ends by itself"),
+    offer: z
+      .object({
+        title: z.string().describe("The offer, or the price for some people"),
+        usual: z.number().describe("One payment without it, in minor units"),
+        gift: z.string().nullable().describe("Something given free with it"),
+        standing: z
+          .object({
+            until: when.describe("The last day of the proof it stands on; null: no day is known"),
+            after: z.object({ amount: z.number(), every: everySchema }),
+          })
+          .nullable()
+          .describe("Theirs only while something stays true; what is paid once it does not"),
+      })
+      .nullable()
+      .describe("What makes this cheaper than the usual price; null: nothing does"),
+    code: z
+      .enum(["applied", "better_offer", "not_valid"])
+      .nullable()
+      .describe("What came of the code: it applies, a better offer already does, or it does not"),
   }),
   permission: "records:read",
   risk: "read",
   // Opened with subscription.start (a reviewed change, ADR 0402; ADR 2111): what a price comes to,
   // only for a price the caller may buy.
   audiences: ["staff", "customer", "public"],
-  publicLimit: { tier: "read", perCaller: {}, group: "subscription.quote" },
+  publicLimit: { tier: "read", perCaller: {}, group: "subscription.quote", guesses: "code" },
   hostInternal: true,
+  redact: ["code"],
   mcp: { idempotent: true },
   async handler(input, ctx) {
     return quotePlan(ctx, input);
@@ -426,6 +488,33 @@ export const subscriptionMoveSweep = defineOperation({
       throw new ForbiddenError("Only the host's own cron moves a price");
     }
     return sweepMoves(ctx);
+  },
+});
+
+export const subscriptionDealSweep = defineOperation({
+  name: "subscription.dealSweep",
+  description:
+    "The host's daily look at what a membership's price stands on: ends proof whose last day has " +
+    "passed, tells people four weeks before theirs ends, and works out the next payment of each " +
+    "membership on a price or an offer that can stop being theirs. Bounded; nothing when nothing " +
+    "is due. The host's own cron only.",
+  input: z.object({}),
+  output: z.object({
+    ended: z.number().describe("Proofs ended"),
+    told: z.number().describe("People told theirs ends soon"),
+    looked: z.number().describe("Memberships looked at"),
+    changed: z.number().describe("Memberships whose next payment changed"),
+  }),
+  permission: "subscriptions:manage",
+  risk: "write",
+  actors: ["automation"],
+  hostStep: true,
+  mcp: { expose: false },
+  async handler(_input, ctx) {
+    if (ctx.origin.surface !== "system") {
+      throw new ForbiddenError("Only the host's own cron works out what a price stands on");
+    }
+    return { ...(await sweepProofs(ctx)), ...(await sweepDeals(ctx)) };
   },
 });
 
@@ -477,6 +566,11 @@ export const subscriptionList = defineOperation({
 
 const changeOutput = z.object({
   id: z.string(),
+  asked: z
+    .enum(["sent", "pending", "unknown"])
+    .describe(
+      "Whether the payment provider was asked: sent, waiting for approval, or no clear answer (it may have been sent). A refusal is an error and changes nothing",
+    ),
   requested: z
     .literal(true)
     .describe("Asked of the provider; the subscription shows it once the provider confirms"),
@@ -512,9 +606,10 @@ export const subscriptionCancel = defineOperation({
   async handler(input, ctx) {
     const row = await subscriptionForChange(ctx, input.id);
     // A cooling off under way is refused by both (ADR 0647, subscriptions/subscriptions.ts).
-    if (input.now) await cancelNow(ctx, row, input.reason);
-    else await cancelAtPeriodEnd(ctx, row, input.reason);
-    return { id: row.id, requested: true as const };
+    const asked = input.now
+      ? await cancelNow(ctx, row, input.reason)
+      : await cancelAtPeriodEnd(ctx, row, input.reason);
+    return { id: row.id, asked, requested: true as const };
   },
 });
 
@@ -524,7 +619,9 @@ export const subscriptionResume = defineOperation({
     "Keep a subscription going that was set to end when its period does, before that happens: " +
     "the provider charges the next period as usual. A signed-in customer resumes their own; staff " +
     "any, with the subscriptions:manage permission. An end date set at the provider another way " +
-    "is refused: staff change it there. Asked of the payment provider: the subscription shows it " +
+    "is refused: staff change it there. One ending because its holder gets too old for the plan " +
+    "carries on when staff resume it; a customer chooses another plan instead " +
+    "(me.family.tooOldAnswer). Asked of the payment provider: the subscription shows it " +
     "once the provider confirms. " +
     "A person decides, not an AI assistant.",
   input: z.object({ id: subscriptionId }),
@@ -537,8 +634,11 @@ export const subscriptionResume = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     const row = await subscriptionForChange(ctx, input.id);
-    await resumeSubscription(ctx, row);
-    return { id: row.id, requested: true as const };
+    // Set to end for a birthday too old for the plan (ADR 2233): staff keep it, others choose.
+    const keep = await resumeTooOld(ctx, row);
+    const asked = await resumeSubscription(ctx, row);
+    await keep?.(asked === "sent");
+    return { id: row.id, asked, requested: true as const };
   },
 });
 
@@ -1013,6 +1113,7 @@ export const subscriptionOperations = [
   subscriptionStart,
   subscriptionQuote,
   subscriptionMoveSweep,
+  subscriptionDealSweep,
   subscriptionGet,
   subscriptionList,
   subscriptionCancel,

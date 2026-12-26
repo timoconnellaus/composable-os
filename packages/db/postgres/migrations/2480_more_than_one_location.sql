@@ -68,6 +68,6 @@ SELECT
   o.tax_refunded, o.tax_country,
   (o.paid - o.refunded) - (o.tax_amount - o.tax_refunded) AS net,
   o.subscription_id, o.period_start, o.period_end, o.period_flag,
-  o.discount, o.invoice_id, o.credited,
+  o.discount, o.invoice_id, o.credited, o.for_person_id,
   coalesce(o.location, (SELECT id FROM core_location WHERE main)) AS location
 FROM core_order o;

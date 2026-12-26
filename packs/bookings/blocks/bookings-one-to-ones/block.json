@@ -8,11 +8,16 @@
     "x.bookings.oneToOneTimes",
     "x.bookings.oneToOneCheck",
     "x.bookings.bookOneToOne",
+    "x.bookings.whatToBring",
+    "x.bookings.changeGear",
     "x.bookings.myOneToOnes",
     "x.bookings.cancelOneToOne",
     "x.bookings.moveOneToOne",
     "me.birthDate.set",
     "me.family",
+    "me.family.statement",
+    "me.family.sign",
+    "me.family.askToSign",
     "me.agreements.due",
     "me.agreements.accept"
   ],
@@ -27,7 +32,8 @@
     "ui-select",
     "ui-toggle-group",
     "web-agree",
-    "web-birth-date"
+    "web-birth-date",
+    "web-family"
   ],
   "packages": {
     "@composable-os/client": "*",

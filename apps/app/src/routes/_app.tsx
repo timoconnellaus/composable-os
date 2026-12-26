@@ -18,7 +18,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { HammerIcon, SearchIcon, SparklesIcon } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 import {
   AppCommandsProvider,
   type CreateKind,
@@ -36,6 +36,9 @@ import {
 import { ThreadProvider, useThreadUnread } from "../components/assistant/thread-provider.tsx";
 import { VoiceProvider } from "../components/assistant/voice.tsx";
 import { CommandPalette } from "../components/command-palette.tsx";
+import { SideAddMenu } from "../components/frame/side-add.tsx";
+import { SideFrame, searchWords } from "../components/frame/side-frame.tsx";
+import { SideSearch } from "../components/frame/side-search.tsx";
 import { SliceFrame } from "../components/frame/slice-frame.tsx";
 import { NotFoundPage } from "../components/not-found.tsx";
 import { NotificationBell } from "../components/notifications/notification-bell.tsx";
@@ -54,12 +57,17 @@ import { readMyScreens } from "../components/screens/screens.tsx";
 import { ShortcutSheet } from "../components/shortcut-sheet.tsx";
 import { CreateTaskDialog } from "../components/tasks/create-task-dialog.tsx";
 import { UserMenu } from "../components/user-menu.tsx";
+import { useAiOn } from "../lib/ai.ts";
+import { useFocusOnNavigate } from "../lib/focus-on-navigate.ts";
 import { formatDateTime } from "../lib/format.ts";
 import { useHotkey } from "../lib/hotkeys.ts";
-import { readMyPlaces, splitRoute } from "../lib/places.ts";
+import { unplacedNav } from "../lib/nav-unplaced.ts";
+import { placeCommands, readMyPlaces, splitRoute, useMyPlaces, useSide } from "../lib/places.ts";
 import { useOp } from "../lib/query.ts";
 import { schemaObjectsQuery } from "../lib/schema.ts";
+import { searchAdapter } from "../lib/search-adapter.ts";
 import { readSession } from "../lib/session.ts";
+import type { SideResult } from "../lib/side.ts";
 
 /**
  * For a fixed-role account: where a record's page `/x/<object>/<id>` opens instead, the route of a
@@ -111,6 +119,7 @@ export const Route = createFileRoute("/_app")({
       support,
       build,
       ai,
+      sideMenu,
     } = await readSession(context.queryClient);
     if (!principal || !user) {
       throw redirect({ to: "/sign-in", search: { redirect: location.href } });
@@ -145,6 +154,8 @@ export const Route = createFileRoute("/_app")({
       isAdmin: user.role === "admin",
       build,
       ai,
+      // The business's switch for the one side menu (ADR 2700); which frame is drawn, no more.
+      sideMenu,
       // The product has a setup screen of its own, which an admin sees without the menu.
       setupScreen: setupScreen && user.role === "admin",
     };
@@ -207,6 +218,7 @@ function SetupLayout() {
 
 function FullLayout() {
   const { user, ai } = Route.useRouteContext();
+  const side = useSide();
   useFocusOnNavigate();
   const shell = (
     <ReviewProvider role={user.role}>
@@ -217,7 +229,7 @@ function FullLayout() {
         Skip to content
       </a>
       <SidebarProvider className="h-dvh overflow-hidden">
-        <FullFrame />
+        {side === null ? <FullFrame /> : <FullSideFrame />}
         {ai && <AssistantPanel canApprove={user.role !== "viewer"} />}
       </SidebarProvider>
       <AppOverlays />
@@ -240,28 +252,15 @@ function FullLayout() {
   );
 }
 
-/**
- * After a page change, moves focus to the new page's title when focus would otherwise be lost
- * (the clicked link unmounted, or nothing had focus), so keyboard and screen-reader users land
- * on the page they opened. Focus that is still somewhere sensible (a dialog, the palette) stays.
- */
-function useFocusOnNavigate() {
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const previous = useRef(pathname);
-  useEffect(() => {
-    if (previous.current === pathname) return;
-    previous.current = pathname;
-    const frame = requestAnimationFrame(() => {
-      const current = document.activeElement;
-      if (current && current !== document.body && current.isConnected) return;
-      document.querySelector<HTMLElement>("[data-page-title]")?.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [pathname]);
-}
-
 /** Opens and closes the assistant panel (Cmd-J). */
-function AssistantButton() {
+function AssistantButton({
+  words = "hidden @lg:inline",
+  shortcut = true,
+}: {
+  words?: string;
+  /** Whether the button shows its shortcut beside its words. */
+  shortcut?: boolean;
+}) {
   const assistant = useAssistant();
   const { unread } = useThreadUnread();
   return (
@@ -272,15 +271,17 @@ function AssistantButton() {
       onClick={() => assistant.toggle()}
       // The name holds the words shown, the shortcut too, so a person who says what they see is
       // understood (WCAG 2.5.3).
-      aria-label={unread ? `Ask AI ⌘J, ${unread} unread` : "Ask AI ⌘J"}
+      aria-label={[shortcut ? "Ask AI ⌘J" : "Ask AI", unread && `${unread} unread`]
+        .filter(Boolean)
+        .join(", ")}
       aria-expanded={assistant.open}
       aria-controls={assistant.open ? PANEL_ID : undefined}
       aria-keyshortcuts="Meta+J Control+J"
       data-testid="open-assistant"
     >
       <SparklesIcon />
-      <span className="hidden @lg:inline">Ask AI</span>
-      <Kbd className="hidden @lg:inline-flex">⌘J</Kbd>
+      <span className={words}>Ask AI</span>
+      {shortcut && <Kbd className="hidden @lg:inline-flex">⌘J</Kbd>}
       {unread > 0 && (
         <span
           className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none font-medium text-primary-foreground tabular-nums"
@@ -320,14 +321,14 @@ function SupportBanner() {
  * (`extensions:manage`). The frame draws it, not the product's menu, so no menu can remove it;
  * only the product can, whole (`build: false`, ADR 1420), and the session says so (`build`).
  */
-function BuildLink() {
+function BuildLink({ words = "hidden @lg:inline" }: { words?: string }) {
   const { build } = Route.useRouteContext();
   if (!build) return null;
   return (
     <Button variant="ghost" size="sm" asChild>
       <Link to="/build" data-testid="open-build">
         <HammerIcon />
-        <span className="hidden @lg:inline">Build</span>
+        <span className={words}>Build</span>
       </Link>
     </Button>
   );
@@ -424,6 +425,113 @@ function FullFrame() {
   );
 }
 
+/** Build and Ask AI have their words where the bar has room for them beside its wide search. */
+const BAR_WORDS = "sr-only @5xl:not-sr-only";
+
+/** The full shell in the one side menu's frame (ADR 2700): the same tools, one menu. */
+function FullSideFrame() {
+  const { principal, signOutUrl, ai } = Route.useRouteContext();
+  const answer = useSide();
+  const side = answer === "loading" ? null : answer;
+  const { badgeOf } = usePlaceBadges();
+  const pagePoint = usePagePoint();
+  const tabs = usePlaceTabsShown();
+  const { openPalette, create } = useAppCommands();
+  const settings = useOp("settings.get", {}, { staleTime: 60_000 });
+  const review = useReviewAvailable() ? <ReviewButton /> : undefined;
+  return (
+    <SideFrame
+      side={side}
+      businessName={settings.data?.orgName}
+      searchPlaceholder={searchWords(side, true)}
+      onSearch={openPalette}
+      add={side?.add.length ? <SideAddMenu add={side.add} onCreate={create} /> : undefined}
+      build={<BuildLink words={BAR_WORDS} />}
+      askAI={ai ? <AssistantButton words={BAR_WORDS} shortcut={false} /> : undefined}
+      review={review}
+      notificationBell={<NotificationBell />}
+      userMenu={<UserMenu principal={principal} signOutUrl={signOutUrl} named={false} />}
+      tools={
+        <>
+          <BuildLink words="inline" />
+          {ai && <AssistantButton words="inline" shortcut={false} />}
+        </>
+      }
+      badgeOf={badgeOf}
+      banner={<SupportBanner />}
+      placeTabs={tabs ? <PlaceTabs /> : undefined}
+      mainProps={pagePoint}
+    >
+      <Outlet />
+    </SideFrame>
+  );
+}
+
+/** Search with the one side menu, and what it finds that no menu holds (U16). */
+function FullSideSearch() {
+  const { isAdmin, navPermissions } = Route.useRouteContext();
+  const state = useAppCommandsState();
+  const answer = useSide();
+  const side = answer === "loading" ? null : answer;
+  const mine = useMyPlaces().data;
+  const aiOn = useAiOn();
+  const { setShortcuts } = state;
+  const others = useMemo<SideResult[]>(
+    () => [
+      // A page the person may open that this role's side menu leaves out.
+      ...placeCommands(mine ?? { places: [], settings: [] }).map((c) => ({
+        id: c.id,
+        kind: "other" as const,
+        label: c.label,
+        hint: c.kind === "settings" ? "Settings" : null,
+        icon: c.icon,
+        route: c.route,
+        words: c.keywords,
+      })),
+      ...unplacedNav(mine, { isAdmin, navPermissions, aiOn }).map((item) => ({
+        id: `nav:${item.to}`,
+        kind: "other" as const,
+        label: item.label,
+        hint: item.to.startsWith("/settings/") ? "Settings" : null,
+        icon: item.to.startsWith("/settings/") ? "settings" : null,
+        route: item.to,
+        words: item.keywords ?? [],
+      })),
+      {
+        id: "import",
+        kind: "other",
+        label: "Import CSV",
+        hint: null,
+        icon: null,
+        route: "/import",
+        words: ["upload", "spreadsheet"],
+      },
+      {
+        id: "shortcuts",
+        kind: "other",
+        label: "Keyboard shortcuts",
+        hint: null,
+        icon: null,
+        route: null,
+        run: () => setShortcuts(true),
+        words: ["help", "keys", "hotkeys"],
+      },
+    ],
+    [mine, isAdmin, navPermissions, aiOn, setShortcuts],
+  );
+  return (
+    <SideSearch
+      open={state.palette}
+      onOpenChange={state.setPalette}
+      side={side}
+      records={searchAdapter}
+      others={others}
+      placeholder={searchWords(side, true)}
+      onCreate={state.create}
+    />
+  );
+}
+
 /**
  * What `c` creates on a screen: a task about the record on a record page, a task on Tasks, an
  * organisation on the Organisations list, and a person on People and elsewhere.
@@ -443,6 +551,7 @@ function createKindFor(pathname: string): { kind: CreateKind; options?: CreateOp
 function AppOverlays() {
   const { isAdmin, navPermissions } = Route.useRouteContext();
   const state = useAppCommandsState();
+  const side = useSide();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   useHotkey("mod+k", () => state.setPalette(!state.palette), { global: true });
@@ -459,14 +568,18 @@ function AppOverlays() {
 
   return (
     <>
-      <CommandPalette
-        open={state.palette}
-        onOpenChange={state.setPalette}
-        onCreate={state.create}
-        onShowShortcuts={() => state.setShortcuts(true)}
-        isAdmin={isAdmin}
-        navPermissions={navPermissions}
-      />
+      {side === null ? (
+        <CommandPalette
+          open={state.palette}
+          onOpenChange={state.setPalette}
+          onCreate={state.create}
+          onShowShortcuts={() => state.setShortcuts(true)}
+          isAdmin={isAdmin}
+          navPermissions={navPermissions}
+        />
+      ) : (
+        <FullSideSearch />
+      )}
       <ShortcutSheet open={state.shortcuts} onOpenChange={state.setShortcuts} />
       <CreatePersonDialog
         open={state.creating === "person"}

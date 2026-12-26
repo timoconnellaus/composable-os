@@ -6,6 +6,7 @@
   "files": [
     "class-sheet.tsx",
     "staff-lines.tsx",
+    "stop-question.tsx",
     "website-bookings-desktop.tsx",
     "website-bookings-phone.tsx",
     "website-page.tsx",
@@ -16,6 +17,7 @@
   "dependsOn": [
     "ui-alert",
     "ui-button",
+    "ui-dialog",
     "ui-item-sheet",
     "ui-page-layout",
     "ui-queue",

@@ -334,6 +334,9 @@ export const CLIENT_SETTINGS: Readonly<Record<string, { absent: SettingAbsent; w
   COS_ORG_EXTENSIONS: { absent: "empty", what: "the hash of the client's own extensions" },
   // Whether the client has AI (ADR 1800). None: the deployment's, which is off on a live fleet.
   COS_AI: { absent: "inherit", what: "whether the client has AI, on or off" },
+  // Whether the client's staff have the one side menu (ADR 2700). None: they do not, whatever the
+  // deployment's environment says, so it is turned on for one business at a time.
+  COS_SIDE_MENU: { absent: "empty", what: "whether the staff app has the one side menu" },
   AI_MODEL_ROLES: { absent: "inherit", what: "the model roles" },
   AI_PROVIDERS: { absent: "inherit", what: "the optional AI providers" },
   API_ALLOWED_ORIGINS: { absent: "empty", what: "the origins allowed to call the API" },
@@ -448,6 +451,8 @@ export interface SettingContext {
   products?: readonly string[];
   /** The fleet's registrable domain (`fleet.example`): no allowed origin is under it. */
   fleetDomain?: string | null;
+  /** The products' domains (stage 133, ADR 1820): no allowed origin is under one. */
+  productDomains?: readonly string[];
 }
 
 const isUnderDomain = (host: string, domain: string) =>
@@ -528,6 +533,10 @@ export const OPERATOR_SETTINGS: Readonly<
         if (isUnderDomain(new URL(origin).hostname, context.fleetDomain)) {
           return `${entry} is under the fleet's domain: an allowed origin is the client's own site, never a hostname of the fleet's`;
         }
+        const shared = productDomainOver(new URL(origin).hostname, context.productDomains ?? []);
+        if (shared) {
+          return `${entry} is under ${shared}, a product's domain that its customers share: an allowed origin is the client's own site`;
+        }
         if ((context.appHostnames ?? []).includes(new URL(origin).hostname)) {
           return `${entry} is the client's own staff, desk or preview hostname, which the host serves: an allowed origin is the client's own site`;
         }
@@ -585,6 +594,10 @@ export const OPERATOR_SETTINGS: Readonly<
   },
   COS_AI: {
     what: "whether the client has AI: on or off (none: the fleet's, which is off on live)",
+    check: (value) => (value === "on" || value === "off" ? null : "on or off"),
+  },
+  COS_SIDE_MENU: {
+    what: "whether the client's staff app has the one side menu: on or off (none: off)",
     check: (value) => (value === "on" || value === "off" ? null : "on or off"),
   },
   COS_PRODUCT: {
@@ -791,6 +804,56 @@ export function parseFirstAdmin(value: string | null | undefined): FirstAdmin | 
   }
 }
 
+// --- Products' domains (stage 133, ADR 1820) ------------------------------------------------
+
+/** A domain the clients of one product share, each on its own name below it. */
+export interface ProductDomain {
+  domain: string;
+  product: string;
+  /** Whether a new client of the product gets its address there. */
+  current: boolean;
+}
+
+/** The domain of `domains` that `hostname` is or is under, or null. */
+export function productDomainOver(hostname: string, domains: readonly string[]): string | null {
+  return domains.find((domain) => isUnderDomain(hostname, domain)) ?? null;
+}
+
+/** A client's one hostname of a surface under a product's domain. */
+export function productHostname(client: string, domain: string, surface: "staff" | "desk"): string {
+  return surface === "staff" ? `${client}.${domain}` : `${client}-desk.${domain}`;
+}
+
+/**
+ * Why `hostname` cannot be `client`'s for `surface` when it is under one of `domains`, or null
+ * (also when it is under none). The registry's trigger holds the same rule where it is written.
+ */
+export function productHostnameProblem(
+  hostname: string,
+  client: string,
+  surface: string,
+  domains: readonly string[],
+): string | null {
+  const domain = productDomainOver(hostname, domains);
+  if (!domain) return null;
+  if (surface !== "staff" && surface !== "desk") {
+    return `${domain} is shared by a product's customers: no ${surface} hostname is under it`;
+  }
+  const own = productHostname(client, domain, surface);
+  return hostname === own ? null : `${client}'s ${surface} hostname under ${domain} is ${own}`;
+}
+
+/** Why `sender` cannot be `client`'s sender domain, for its place among `domains`, or null. */
+export function productSenderProblem(
+  sender: string,
+  client: string,
+  domains: readonly string[],
+): string | null {
+  const domain = domains.find((d) => sameDomainTree(d, sender));
+  if (!domain || isUnderDomain(sender, `${client}.${domain}`)) return null;
+  return `${domain} is shared by a product's customers: ${client}'s mail there is from ${client}.${domain} or below it`;
+}
+
 // --- Reading the registry ------------------------------------------------------------------
 
 /** Every client of the registry, as one consistent read. */
@@ -817,6 +880,8 @@ export interface RegistrySnapshot {
    * is sent from on a host of many clients. A client with none has no entry.
    */
   senderDomains: ReadonlyMap<ClientId, readonly string[]>;
+  /** The products' domains, sorted: the rules of the fleet's own domain hold under each. */
+  productDomains: readonly ProductDomain[];
   /**
    * Rows the code would not accept and so left out, one line each, for the operator: an id
    * `validateClientId` refuses, a setting not in `CLIENT_SETTINGS`, a hostname that is not
@@ -861,7 +926,7 @@ interface ClientRow {
 }
 
 /**
- * The registry's five reads as rows, from the Postgres registry (`readPostgresRegistry`,
+ * The registry's six reads as rows, from the Postgres registry (`readPostgresRegistry`,
  * postgres-fleet.ts): what `registrySnapshotOf` reads. A flag is a boolean (or 0 or 1).
  */
 export interface RegistryRows {
@@ -870,6 +935,7 @@ export interface RegistryRows {
   settings: readonly unknown[];
   hostnames: readonly unknown[];
   senders: readonly unknown[];
+  productDomains: readonly unknown[];
 }
 
 /** A flag as SQLite (0 or 1) or Postgres (a boolean) gives it. */
@@ -922,6 +988,13 @@ export function registrySnapshotOf(rows: RegistryRows): RegistrySnapshot {
     settingMap.set(row.client, own);
   }
 
+  const productDomains = (
+    rows.productDomains as { domain: string; product: string; is_current: number | boolean }[]
+  )
+    .map((row) => ({ domain: row.domain, product: row.product, current: isSet(row.is_current) }))
+    .sort((a, b) => (a.domain < b.domain ? -1 : 1));
+  const shared = productDomains.map((d) => d.domain);
+
   const hostnameMap = new Map<string, HostnameRecord>();
   const unverified = new Set<string>();
   for (const row of rows.hostnames as {
@@ -936,6 +1009,12 @@ export function registrySnapshotOf(rows: RegistryRows): RegistrySnapshot {
       problems.push(
         `hostname ${JSON.stringify(row.hostname)} of ${row.client} left out: not canonical`,
       );
+      continue;
+    }
+    // The registry's trigger refuses such a row; one that is there all the same is not served.
+    const misplaced = productHostnameProblem(row.hostname, row.client, row.surface, shared);
+    if (misplaced) {
+      problems.push(`hostname ${row.hostname} of ${row.client} left out: ${misplaced}`);
       continue;
     }
     if (!isSet(row.verified)) {
@@ -988,7 +1067,13 @@ export function registrySnapshotOf(rows: RegistryRows): RegistrySnapshot {
     hostnames: hostnameMap,
     unverified,
     addresses: addressMap,
-    senderDomains: readSenderDomains(rows.senders as SenderDomainRow[], clientMap, problems),
+    senderDomains: readSenderDomains(
+      rows.senders as SenderDomainRow[],
+      clientMap,
+      shared,
+      problems,
+    ),
+    productDomains,
     problems,
   };
 }
@@ -1025,6 +1110,7 @@ export function sameDomainTree(a: string, b: string): boolean {
 function readSenderDomains(
   rows: SenderDomainRow[],
   clients: ReadonlyMap<ClientId, ClientRecord>,
+  productDomains: readonly string[],
   problems: string[],
 ): ReadonlyMap<ClientId, readonly string[]> {
   const rowsKept: { domain: string; client: ClientId; verified: boolean }[] = [];
@@ -1034,6 +1120,11 @@ function readSenderDomains(
       problems.push(
         `sender domain ${JSON.stringify(row.domain)} of ${row.client} left out: not canonical`,
       );
+      continue;
+    }
+    const misplaced = productSenderProblem(row.domain, row.client, productDomains);
+    if (misplaced) {
+      problems.push(`sender domain ${row.domain} of ${row.client} left out: ${misplaced}`);
       continue;
     }
     rowsKept.push({ domain: row.domain, client: row.client, verified: isSet(row.verified) });

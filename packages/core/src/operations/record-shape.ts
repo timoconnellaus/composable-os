@@ -42,7 +42,14 @@ export type RecordOutput = z.infer<typeof recordSchema>;
 
 /** A warning a write of a shift was made with (stage 45, ADR 0622): it was made, not refused. */
 export const staffWarningSchema = z.object({
-  code: z.enum(["unavailable", "not_qualified", "uncovered", "outside_hours", "client_busy"]),
+  code: z.enum([
+    "unavailable",
+    "not_qualified",
+    "uncovered",
+    "certificate",
+    "outside_hours",
+    "client_busy",
+  ]),
   object: z.string(),
   id: z.string(),
   account: z.string().nullable(),
@@ -105,8 +112,11 @@ export function manifestOf(field: FieldDefinition): FieldManifest {
     ...(field.options?.min !== undefined ? { min: field.options.min } : {}),
     ...(field.options?.max !== undefined ? { max: field.options.max } : {}),
     ...(field.options?.step !== undefined ? { step: field.options.step } : {}),
-    // A text time of day is checked as one (COS-61).
+    // A member's file is named by its own kind of id (ADR 2100).
+    ...(field.options?.members ? { members: field.options.members } : {}),
+    // A text time of day is checked as one (COS-61), and a url people are sent to (ADR 2141).
     ...(field.options?.format === "timeOfDay" ? { format: "timeOfDay" as const } : {}),
+    ...(field.options?.format === "web" ? { format: "web" as const } : {}),
     ...(field.options?.document
       ? {
           schema: field.options.document.schema,

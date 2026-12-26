@@ -5,6 +5,7 @@ import { ConflictError, ForbiddenError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { type HandlerContext, recordHostChange } from "../operation.ts";
 import { NO_MOVE } from "../subscriptions/changes.ts";
+import { type DealWithHome, dealWithHome, onFirstPayments } from "../subscriptions/deals.ts";
 import { MOVE_ASK_AGAIN_MS } from "../subscriptions/moves.ts";
 import { priceAt, pricesOf } from "../subscriptions/prices.ts";
 import { addPeriods } from "../subscriptions/terms.ts";
@@ -34,6 +35,10 @@ interface PlannedPrice extends HomePrice {
   payer: string | null;
   /** Its price already moves to another one agreed at joining: that one follows, not this one. */
   joining: boolean;
+  /** What a running offer, or a price for some people, is worked out from there. */
+  deal: DealWithHome | null;
+  /** What they pay stays the same. */
+  same: boolean;
 }
 
 /**
@@ -41,6 +46,13 @@ interface PlannedPrice extends HomePrice {
  * only when some location has its own price for it: with none, what was agreed stays agreed.
  */
 export async function pricesWithHome(
+  ...from: Parameters<typeof planWithHome>
+): Promise<PlannedPrice[]> {
+  return (await planWithHome(...from)).filter((p) => !p.same);
+}
+
+/** The same, with the memberships whose offer is worked out anew and comes to what it was. */
+async function planWithHome(
   ctx: Pick<HandlerContext, "db" | "now">,
   personId: string,
   location: string,
@@ -61,36 +73,46 @@ export async function pricesWithHome(
     if (!row.current_period_end || row.cancel_at_period_end || row.cancel_at) continue;
     // A price that is on its way to another was agreed at joining: the one it moves to is what
     // follows the home. A move this made before is this one's to make again.
+    const next = row.current_period_end;
+    const starts =
+      settings.priceStarts === "payment_after"
+        ? addPeriods(next, row.interval, row.interval_count)
+        : next;
+    // An offer that goes on comes off the new location's price; one on the first payments was
+    // agreed, and the usual price it moves to follows.
+    const deal = await dealWithHome(ctx.db, row, plan, location, starts, ctx.now);
     const joining =
-      row.moves_at !== null && row.then_price_id !== null && row.then_price_id !== row.price_id;
+      !deal &&
+      row.moves_at !== null &&
+      row.then_price_id !== null &&
+      (row.then_price_id !== row.price_id || (await onFirstPayments(ctx.db, row)));
     const priceId = joining ? row.then_price_id : row.price_id;
     if (!priceId) continue;
     const differs = await ctx.db
       .selectFrom("core_location_value")
       .select("location_id")
       .where("owner", "=", prices.name)
-      .where("record_id", "=", priceId)
+      .where("record_id", "in", [priceId, deal?.want.priceId ?? priceId])
       .limit(1)
       .executeTakeFirst();
     if (!differs) continue;
-    const price = await priceAt(ctx.db, plan, row.plan_id, priceId, {
+    const there = await priceAt(ctx.db, plan, row.plan_id, priceId, {
       currency: row.currency,
       location,
     });
-    if (!price?.every) continue;
+    if (!there?.every) continue;
+    const price = deal?.want ?? there;
     const was = joining ? (row.then_amount ?? price.amount) : row.amount;
     const pending = !joining && row.moves_at !== null ? row.then_amount : null;
-    if (price.amount === (pending ?? was)) continue;
-    const every = {
-      interval: joining && row.then_interval ? row.then_interval : row.interval,
-      count: joining && row.then_interval_count ? row.then_interval_count : row.interval_count,
-    };
-    const next = row.current_period_end;
-    const from = joining
-      ? (row.moves_at as string)
-      : settings.priceStarts === "payment_after"
-        ? addPeriods(next, row.interval, row.interval_count)
-        : next;
+    const same = price.amount === (pending ?? was);
+    if (same && !deal) continue;
+    const every = deal
+      ? { interval: deal.want.interval, count: deal.want.count }
+      : {
+          interval: joining && row.then_interval ? row.then_interval : row.interval,
+          count: joining && row.then_interval_count ? row.then_interval_count : row.interval_count,
+        };
+    const from = joining ? (row.moves_at as string) : starts;
     out.push({
       subscriptionId: row.id,
       title: row.plan_title,
@@ -99,9 +121,11 @@ export async function pricesWithHome(
       currency: row.currency,
       every,
       from,
-      priceId,
+      priceId: deal?.want.priceId ?? priceId,
       payer: row.payer_person_id,
       joining,
+      deal: deal?.set ?? null,
+      same,
     });
   }
   return out;
@@ -123,6 +147,15 @@ async function movePrices(ctx: HandlerContext, planned: readonly PlannedPrice[])
         { rule: "home_change_open", subscriptionId: p.subscriptionId },
       );
     }
+    if (p.deal) {
+      ctx.write(
+        ctx.db
+          .updateTable("core_subscription_deal")
+          .set({ ...p.deal, updated_at: ctx.now })
+          .where("subscription_id", "=", p.subscriptionId),
+      );
+    }
+    if (p.same) continue;
     ctx.write(
       ctx.db
         .updateTable("core_subscription")
@@ -199,12 +232,13 @@ export async function moveHome(
       );
     }
   }
-  const prices = moving
-    ? await pricesWithHome(ctx, personId, location, await loadHomeSettings(ctx.db))
+  const planned = moving
+    ? await planWithHome(ctx, personId, location, await loadHomeSettings(ctx.db))
     : [];
+  const prices = planned.filter((p) => !p.same);
   if (by === "member") assertAgreed(ctx, prices, agreed);
   keepHome(ctx, personId, { from, to: location, moved: by === "member" && moving });
-  await movePrices(ctx, prices);
+  await movePrices(ctx, planned);
   return { from, prices };
 }
 

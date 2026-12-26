@@ -156,6 +156,14 @@ export function shopSteps(o: DemoOptions): DemoStep[] {
       variants: [["Single", 6, 40]],
     },
     {
+      key: "socks",
+      name: "Grip socks",
+      category: "Apparel",
+      supplier: "threads",
+      options: null,
+      variants: [["Pair", 15, 24]],
+    },
+    {
       key: "bands",
       name: "Resistance band set",
       category: "Training",
@@ -307,6 +315,13 @@ export function teamSteps(o: DemoOptions, r: Random): DemoStep[] {
       })),
       { at: at(-29) },
     ),
+    // Beside the first aid and CPR every gym starts with (setup.ts): a list to choose from, that
+    // nobody needs until the gym says so. The demo's coaches have no account, so none holds one.
+    {
+      key: "certificates",
+      op: "staffing.certificates.start",
+      input: { names: ["Working with children check", "Coaching certificate"] },
+    },
   ];
   for (const d of duties) {
     for (const when of [at(-29, "05:00"), undefined]) {

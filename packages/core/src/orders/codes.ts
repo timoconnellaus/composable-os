@@ -10,14 +10,18 @@
 // postage is decided again on the goods' net (the spec's rule 8), from the delivery's price and
 // free-over as the order was started with. A code that does not apply is refused with one answer
 // whatever the reason, and nothing changes.
+
 import { CODE_NOT_VALID, type Deal, type DealBuyer, workOutDeal } from "../discounts/deal.ts";
 import { releaseDealUses } from "../discounts/uses.ts";
 import { ConflictError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { orderLineObject } from "../fields/order.ts";
 import type { HandlerContext } from "../operation.ts";
+import { FEE_LINE } from "../subscriptions/fees.ts";
+import { planLine } from "../subscriptions/prices.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 import { type AdjustmentShare, applyAdjustments } from "./adjustments.ts";
+import { grantFieldValue, readGrantItem } from "./grants.ts";
 import {
   changeOrderPrice,
   dealShares,
@@ -39,7 +43,7 @@ interface StoredLine {
   quantity: number;
   total: number;
   delivery: boolean;
-  plan: boolean;
+  plan: boolean | "set";
 }
 
 export interface CodeChanged {
@@ -52,7 +56,12 @@ export interface CodeChanged {
 }
 
 /** The order's lines as started: the host's own read, org-wide, through the seam. */
-async function storedLines(ctx: HandlerContext, orderId: string, deliveryLine: string | null) {
+async function storedLines(
+  ctx: HandlerContext,
+  orderId: string,
+  deliveryLine: string | null,
+  currency: string,
+) {
   const lineObject = getObject("orderLine") ?? orderLineObject;
   // biome-ignore lint/suspicious/noExplicitAny: the source is a registry-driven view, not a key of the typed schema.
   const rows = (await (ctx.db as any)
@@ -69,7 +78,17 @@ async function storedLines(ctx: HandlerContext, orderId: string, deliveryLine: s
     quantity: number;
     line_total: number;
   }[];
-  const plans = new Set((await upfrontLines(ctx.db, orderId)).map((line) => line.id));
+  const kinds = new Map(
+    await Promise.all(
+      (await upfrontLines(ctx.db, orderId)).map(
+        async (line) =>
+          [
+            line.id,
+            await planLine(ctx.db, line.object_type, line.record_id, line.price_id, currency),
+          ] as const,
+      ),
+    ),
+  );
   return rows.map(
     (row): StoredLine => ({
       id: row.id,
@@ -80,7 +99,8 @@ async function storedLines(ctx: HandlerContext, orderId: string, deliveryLine: s
       quantity: row.quantity,
       total: row.line_total,
       delivery: row.id === deliveryLine,
-      plan: plans.has(row.id),
+      // A joining fee is the plan's: money off goods never reaches it.
+      plan: kinds.get(row.id) ?? row.object_type === FEE_LINE,
     }),
   );
 }
@@ -101,6 +121,39 @@ function sameDeal(live: readonly AdjustmentRow[], deal: Deal | null): boolean {
         a.source_id === deal.discountId,
     ),
   );
+}
+
+/**
+/** Who the order is for, as it was started: the child it was bought for, the person a held record on
+ * it is, or the order's own. */
+async function orderHolder(ctx: HandlerContext, row: OrderRow): Promise<string | null> {
+  if (row.for_person_id) return row.for_person_id;
+  const lines = await ctx.db
+    .selectFrom("core_order_line")
+    .select(["object_type", "record_id"])
+    .where("order_id", "=", row.id)
+    .execute();
+  for (const line of lines) {
+    const object = getObject(line.object_type);
+    const person = object?.sellable?.moves ? object.customer?.field : undefined;
+    if (!object || !person) continue;
+    const record = await readGrantItem(ctx, object, line.record_id);
+    const holder = grantFieldValue(object, record, person);
+    if (typeof holder === "string" && holder) return holder;
+  }
+  return row.person_id;
+}
+
+/** What the order holds free is what this deal gives: the same offer's, or nothing in both. */
+async function sameGift(ctx: HandlerContext, orderId: string, deal: Deal | null) {
+  const held = await ctx.db
+    .selectFrom("core_discount_use")
+    .select("discount_id")
+    .where("order_id", "=", orderId)
+    .where("state", "=", "held")
+    .where("gift", "is not", null)
+    .executeTakeFirst();
+  return (held?.discount_id ?? null) === (deal?.gift ? deal.discountId : null);
 }
 
 /**
@@ -127,8 +180,12 @@ export async function changeOrderCode(
   if (code === null && !live.some((a) => a.kind === "code")) {
     throw new ConflictError("There is no code on this order", { rule: "no_code", order: row.id });
   }
-  const lines = await storedLines(ctx, row.id, delivery?.line_id ?? null);
-  const buyer: DealBuyer = { personId: row.person_id, placedAs: row.placed_as };
+  const lines = await storedLines(ctx, row.id, delivery?.line_id ?? null, row.currency);
+  const buyer: DealBuyer = {
+    personId: row.person_id,
+    holderId: await orderHolder(ctx, row),
+    placedAs: row.placed_as,
+  };
   const worked = await workOutDeal(ctx.db, lines, buyer, code ?? undefined, ctx.now, row.currency, {
     excludeOrderId: row.id,
     // Wrong codes per client address (ADR 0940): checked first, a wrong one counted.
@@ -162,7 +219,7 @@ export async function changeOrderCode(
     }
   }
 
-  if (sameDeal(live, deal) && postage === null) {
+  if (sameDeal(live, deal) && (await sameGift(ctx, row.id, deal)) && postage === null) {
     const adjusted = applyAdjustments(priced, live.map(toShare));
     return {
       order: row,

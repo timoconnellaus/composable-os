@@ -114,7 +114,7 @@ export type RoutineSlotSpec =
   | { flag: true }
   /**
    * A link to one of this extension's text settings, used only when it is on the business's own
-   * site (Settings → Routine email); otherwise its optional part is left out. `withId` adds the
+   * site (Settings → Messages); otherwise its optional part is left out. `withId` adds the
    * record's id as that query parameter.
    */
   | { link: string; withId?: string }
@@ -131,11 +131,19 @@ export type RoutineSlotSpec =
    */
   | { formLink: { object: string; setting: string; days?: number; once?: number } }
   /**
-   * The business's name (ADR 0724), which the host fills from Settings → Routine email (the name
+   * The business's name (ADR 0724), which the host fills from Settings → Messages (the name
    * a human admin gave, the one texts begin with): never anything a pack or a sender wrote. Left
    * unset there, the email is held for a person.
    */
   | { business: true }
+  /**
+   * What the record's person should bring (ADR 2391), which the host words from its `bringOf`:
+   * `gear`, only what they still need, never what they said they have; `know`, the "Good to know"
+   * lines. Nothing to say, or `setting` (a true or false one of this extension) off: its optional
+   * part is left out. `of` names, for `know` on an object with no `bringOf`, the relation to the
+   * record that has the lines (a ticket's `event`).
+   */
+  | { bring: "gear" | "know"; of?: string; setting?: string }
   /** One line per record of `object` whose `via` is this record (a buyer's tickets). */
   | {
       each: {
@@ -184,6 +192,11 @@ export interface RoutineMessageSpec {
   /** A push's words: a title of at most 60 characters and a body of at most 140, slots filled. */
   push?: RoutinePushWords;
   /**
+   * This message is urgent whatever its kind says (ADR 2082): "a place came free" among booking
+   * confirmations. As `urgent` on the kind.
+   */
+  urgent?: boolean;
+  /**
    * What a guardian of the member is sent instead (ADR 0540); `{member}` is the member's name. A
    * guardian is texted or pushed only when their own words for that channel are declared.
    */
@@ -209,8 +222,8 @@ export interface RoutineMailSpec {
   /** What it is for (default `account`). */
   purpose?: RoutinePurpose;
   /**
-   * May go during quiet hours, but only when waiting for them to end would make it late (its
-   * `until` moment is before they end): a class cancelled at short notice (ADR 0676).
+   * Does not wait for quiet hours to end: a push goes at once (ADR 2082), a text only when waiting
+   * would make it late (its `until` moment is before they end, ADR 0676). A cancelled class.
    */
   urgent?: boolean;
   /** A datetime path of the record (`class.startsAt`): a text or push not sent by then is dropped. */
@@ -301,6 +314,9 @@ const slotSchema = z.union([
   z.object({ flag: z.literal(true) }).strict(),
   z.object({ business: z.literal(true) }).strict(),
   z
+    .object({ bring: z.enum(["gear", "know"]), of: name.optional(), setting: name.optional() })
+    .strict(),
+  z
     .object({
       formLink: z
         .object({
@@ -366,6 +382,7 @@ const messageSchema = z
     text: z.string().min(1).max(4000),
     textMessage: textMessageSchema.optional(),
     push: pushSchema.optional(),
+    urgent: z.boolean().optional(),
     guardian: z
       .object({
         subject: z.string().min(1).max(200),
@@ -406,6 +423,7 @@ export interface RoutineMessageManifest {
   text: string;
   textMessage?: string | undefined;
   push?: RoutinePushWords | undefined;
+  urgent?: boolean | undefined;
   guardian?:
     | {
         subject: string;
@@ -767,6 +785,8 @@ interface CheckManifest {
       fields: Record<string, CheckFieldManifest>;
       customer?: { field: string } | undefined;
       intake?: { role: string; form?: string } | undefined;
+      bringOf?: object | undefined;
+      bring?: { know?: string | undefined } | undefined;
     }
   >;
   settings: Record<string, { type: string; personApproves?: boolean | undefined }>;
@@ -860,7 +880,7 @@ export function routineMailIssues(manifest: CheckManifest): { path: string; mess
       `Routine mail is sent through the "${ROUTINE_MAIL_MODULE}" module`,
     );
   }
-  if (names.length > 12) contract("routineMail", "At most 12 kinds of routine mail");
+  if (names.length > 20) contract("routineMail", "At most 20 kinds of routine mail");
   for (const [kindName, kind] of Object.entries(kinds)) {
     const base = `routineMail.${kindName}`;
     const about = kind.about;
@@ -909,6 +929,26 @@ export function routineMailIssues(manifest: CheckManifest): { path: string; mess
           contract(
             `${at}.formLink`,
             "A personal link is for the record's own Person: the kind is about an object with a customer",
+          );
+        }
+      } else if ("bring" in slot) {
+        if (slot.of !== undefined) {
+          const fields = manifest.objects[about]?.fields ?? {};
+          const to = Object.hasOwn(fields, slot.of) ? fields[slot.of]?.to : undefined;
+          const own = to?.startsWith(`${manifest.id}.`) ? to.slice(manifest.id.length + 1) : "";
+          if (slot.bring !== "know" || !manifest.objects[own]?.bring?.know) {
+            contract(
+              `${at}.of`,
+              `"${slot.of}" must be a relation to one of this extension's objects with "Good to know" lines, for bring: "know"`,
+            );
+          }
+        } else if (!manifest.objects[about]?.bringOf) {
+          contract(`${at}.bring`, `"${about}" keeps nothing to bring (bringOf)`);
+        }
+        if (slot.setting !== undefined && manifest.settings[slot.setting]?.type !== "boolean") {
+          contract(
+            `${at}.setting`,
+            `"${slot.setting}" is not a true or false setting of this extension`,
           );
         }
       } else if ("link" in slot) {
@@ -1014,6 +1054,7 @@ export function routineMailIssues(manifest: CheckManifest): { path: string; mess
           const mayBeEmpty =
             "link" in slot ||
             "flag" in slot ||
+            "bring" in slot ||
             (("field" in slot || "at" in slot) && slot.optional === true);
           if (mayBeEmpty && !parsed.optionalOnly.has(used)) {
             contract(where, `{${used}} may be empty: put it in an optional part [...]`);
@@ -1133,6 +1174,14 @@ function channelIssues(
       "An urgent kind names its moment (until): it goes in quiet hours only when waiting would be too late",
     );
   }
+  for (const [name, message] of Object.entries(kind.messages)) {
+    if (message.urgent && !kind.until) {
+      contract(
+        `${base}.messages.${name}.urgent`,
+        "An urgent message's kind names its moment (until)",
+      );
+    }
+  }
   if (channels.has("push") && !kind.open) {
     contract(`${base}.open`, "A push opens a screen of the app: name it (open.screen)");
   }
@@ -1178,6 +1227,10 @@ function channelIssues(
       }
       if ("formLink" in slot) {
         contract(at, `{${used}} is a personal link: it goes by email only`);
+        continue;
+      }
+      if ("bring" in slot) {
+        contract(at, `{${used}} is a list: it goes by email only`);
         continue;
       }
       if (channel === "push" && "link" in slot) {

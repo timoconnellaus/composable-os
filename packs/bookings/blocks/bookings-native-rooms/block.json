@@ -1,0 +1,48 @@
+{
+  "name": "bookings-native-rooms",
+  "pack": "bookings",
+  "skin": "native",
+  "operations": [
+    "me.birthDate.set",
+    "me.family",
+    "me.family.statement",
+    "me.family.sign",
+    "me.family.askToSign",
+    "x.bookings.rooms",
+    "x.bookings.roomTimes",
+    "x.bookings.roomCheck",
+    "x.bookings.bookRoom",
+    "x.bookings.whatToBring",
+    "x.bookings.changeGear",
+    "x.bookings.myRooms",
+    "x.bookings.cancelRoom",
+    "x.bookings.moveRoom",
+    "me.agreements.due",
+    "me.agreements.accept",
+    "me.agreements.asked",
+    "me.agreements.ask",
+    "me.agreements.askBusiness"
+  ],
+  "files": [
+    "rooms-part.tsx",
+    "room-card.tsx",
+    "book-room.tsx",
+    "room-times.tsx",
+    "my-room.tsx",
+    "calendar-opener.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "bookings-native-one-to-ones",
+    "bookings-native-parts",
+    "native-agree",
+    "native-base",
+    "native-birth-date",
+    "native-family",
+    "native-calendar"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-bookings": "*"
+  }
+}

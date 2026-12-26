@@ -47,8 +47,8 @@ when nobody is on (18); the help lines; and when each plan gets in.
 
 ## Left out, and why
 
-- **An induction as a reason, and a photo of the member:** pieces 07 and 10 were not on main. Their
-  settings are not shown. The desk's list has no picture yet.
+- **A photo of the member:** piece 10 was not on main. Its setting is not shown. The desk's list has no
+  picture yet. (An induction as a reason was built in [stage 157](157-needs.md).)
 - **A linked door** ("The door opens when you're near"): piece 50. The setting offers two ways in,
   not three.
 - **What one person may do at the door** (the drawing's screen 5): a hold can cover the door (stage

@@ -43,11 +43,14 @@ import type { FieldDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { loadStaffRights } from "../pack-roles.ts";
 import {
   DEFAULT_FILES_CAP_BYTES,
   downloadName,
   FILES_PREFIX,
   FILES_SETTING,
+  filesTotalSql,
+  filesUsage,
   prepareRecordFile,
   type RecordFileRow,
   recordFileOut,
@@ -56,6 +59,8 @@ import {
   STAGED_FILES_PER_UPLOADER,
 } from "../records/files.ts";
 import { fileFieldsOf } from "../records/record-files.ts";
+import { CERTIFICATE_FILE_OBJECT } from "../staffing/certificates.ts";
+import { isRosterer } from "../staffing/rosterers.ts";
 import { type Activity, assertMayChange, levelOf, loadActivity } from "./activity.ts";
 import { loadNoteKind } from "./note-kind.ts";
 import { loadRecord } from "./record.ts";
@@ -83,21 +88,12 @@ export async function filesCapBytes(db: Kysely<CoreDatabase>): Promise<number> {
   }
 }
 
-/** What every record file takes now, from the size index. */
-async function filesUsage(db: Kysely<CoreDatabase>): Promise<{ bytes: number; files: number }> {
-  const row = await db
-    .selectFrom("core_record_file")
-    .select([sql<number>`coalesce(sum(bytes), 0)`.as("bytes"), sql<number>`count(*)`.as("files")])
-    .executeTakeFirst();
-  return { bytes: Number(row?.bytes ?? 0), files: Number(row?.files ?? 0) };
-}
-
 /** A guard row for the batch: it fails whole, naming `rule`, when `ok` is false at commit. */
 function fileGuard(rule: "cap" | "note" | "staged", ok: ReturnType<typeof sql>) {
   return sql`INSERT INTO core_record_file_guard (rule, ok) SELECT ${rule}, ${ok}`;
 }
 
-const storageFull = (cap: number) =>
+export const storageFull = (cap: number) =>
   new ValidationError(
     "The business's file storage is full: nothing was stored. An admin can make room or raise the limit in Settings → Notes",
     { reason: "storage_full", cap, httpStatus: 413 },
@@ -182,6 +178,30 @@ async function assertMayUpload(
   const used = (await filesUsage(ctx.db)).bytes;
   if (used + size > cap) throw storageFull(cap);
   return { note: found, cap, used };
+}
+
+/** Admins are told when the files pass nine tenths of the cap: once a day while they do. */
+export async function noticeNearlyFull(
+  ctx: HandlerContext,
+  bytes: number,
+  cap: number,
+): Promise<void> {
+  if (bytes < cap * 0.9) return;
+  const plan = await notifyStatements(
+    ctx.db,
+    {
+      to: [{ role: "admin" }],
+      type: "system.message",
+      title: "File storage is nearly full",
+      body:
+        "Files and photos take nine tenths or more of the storage limit. When it is full, uploads " +
+        "are refused. See the totals and the limit in Settings → Notes.",
+      dedupeKey: `files.storage:${ctx.now.slice(0, 10)}`,
+      source: { actor: "system" },
+    },
+    ctx.now,
+  );
+  ctx.write(...plan.statements);
 }
 
 const nameSchema = z.string().trim().min(1).max(200).describe("The file's name, as uploaded");
@@ -306,10 +326,7 @@ export const fileUpload = defineOperation({
         );
     ctx.write(
       room.compile(ctx.db),
-      fileGuard(
-        "cap",
-        sql`(SELECT coalesce(sum(bytes), 0) + ${size} <= ${cap} FROM core_record_file)`,
-      ).compile(ctx.db),
+      fileGuard("cap", sql`${filesTotalSql()} + ${size} <= ${cap}`).compile(ctx.db),
       ctx.db.insertInto("core_record_file").values(row),
     );
     ctx.recordChange({
@@ -319,24 +336,7 @@ export const fileUpload = defineOperation({
       after: { note: row.note_id, type, bytes: size },
       restricted: true,
     });
-    // Admins are told when the files pass nine tenths of the cap: once a day while they do.
-    if (used + size >= cap * 0.9) {
-      const plan = await notifyStatements(
-        ctx.db,
-        {
-          to: [{ role: "admin" }],
-          type: "system.message",
-          title: "File storage is nearly full",
-          body:
-            "Files attached to notes take nine tenths or more of the storage limit. When it is " +
-            "full, uploads are refused. See the totals and the limit in Settings → Notes.",
-          dedupeKey: `files.storage:${ctx.now.slice(0, 10)}`,
-          source: { actor: "system" },
-        },
-        ctx.now,
-      );
-      ctx.write(...plan.statements);
-    }
+    await noticeNearlyFull(ctx, used + size, cap);
     return ctx.afterCommit(async () => {
       // Stored once its row commits: a failed batch leaves nothing in R2. A failed store leaves
       // the row named by no one, deleted here (or by the purge, if this isolate ends first).
@@ -431,7 +431,9 @@ export const fileServe = defineOperation({
   async handler(input, ctx) {
     const row = await attachedFile(ctx, input.id);
     if (!row) throw fileNotFound();
+    const { packRole } = await loadStaffRights(ctx.db, ctx.user.id);
     if (row.note_id) {
+      if (packRole) throw fileNotFound();
       // Its note, through the seam, now: its level and the caller's rights, a private activity's
       // owner, the Trash. Not readable: the same not-found as no file at all.
       const note = await loadActivity(ctx, row.note_id);
@@ -439,6 +441,22 @@ export const fileServe = defineOperation({
         throw fileNotFound();
       }
       if (levelOf(note) !== "staff") ctx.auditRead?.({ files: [row.id], notes: [note.id] });
+    } else if (row.object_type === CERTIFICATE_FILE_OBJECT) {
+      // A certificate's (ADR 2460): its holder and whoever rosters, and nobody else.
+      const held = await ctx.db
+        .selectFrom("core_staff_certificate")
+        .select("account_id")
+        .where("id", "=", row.record_id)
+        .where("file_id", "=", row.id)
+        .executeTakeFirst();
+      if (!held) throw fileNotFound();
+      if (held.account_id !== ctx.user.id) {
+        if (!(await isRosterer(ctx.db, ctx.user.id))) throw fileNotFound();
+        ctx.auditRead?.({ files: [row.id], certificates: [row.record_id] });
+      }
+    } else if (packRole) {
+      // A fixed role is served certificates and nothing else (ADR 0834, amended 2026-12-25).
+      throw fileNotFound();
     } else if (!(await readableRecordOf(ctx, row))) {
       // Its record, through the seam, now (ADR 0834, amended 2026-12-16): the Trash, the
       // caller's rights. Not readable: the same not-found.

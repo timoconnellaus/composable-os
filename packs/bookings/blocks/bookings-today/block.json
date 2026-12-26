@@ -2,9 +2,14 @@
   "name": "bookings-today",
   "pack": "bookings",
   "skin": "web",
-  "operations": ["x.bookings.day", "x.bookings.dayLocations"],
-  "files": ["today-classes.tsx", "today-groups.ts", "LICENSE"],
-  "dependsOn": ["ui-field", "ui-queue", "ui-select"],
+  "operations": [
+    "x.bookings.day",
+    "x.bookings.dayLocations",
+    "x.bookings.placeAsks",
+    "x.bookings.answerPlace"
+  ],
+  "files": ["today-classes.tsx", "today-groups.ts", "place-asks.tsx", "LICENSE"],
+  "dependsOn": ["ui-alert", "ui-button", "ui-field", "ui-let-past", "ui-queue", "ui-select"],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"

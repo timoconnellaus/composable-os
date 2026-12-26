@@ -1,14 +1,17 @@
-import { YourFamily } from "../../../blocks/native-account-family/family.tsx";
-import { Screen } from "../../../blocks/native-base/screen.tsx";
+import { FamilyScreen } from "../../../blocks/native-account-family/family.tsx";
 import { accountHooks } from "./data/account.ts";
 
 const account = accountHooks("device");
 
-/** Drawn as the account screen opens it: on a screen of its own, under the section's name. */
+/** One child, as the account's Family rows open it. */
 export default function Preview() {
   return (
-    <Screen title="Family">
-      <YourFamily account={account} />
-    </Screen>
+    <FamilyScreen
+      account={account}
+      at={{ child: "per_leo" }}
+      back="Account"
+      onBack={() => {}}
+      onManage={() => {}}
+    />
   );
 }

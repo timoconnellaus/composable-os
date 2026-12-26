@@ -12,23 +12,42 @@
 //
 // A pass may be for some ages (stage 144): it says so, a member with no date of birth is asked for
 // it here, once, and one it is not for is told why, by the host.
+//
+// A pass may be for some people only and may have an offer (stage 170): one for others is left out,
+// one they could open says how, and its price stands beside the usual one. A promo code is priced by
+// the host before anything is started.
 import {
   type AgeRefusal,
   type AgreeInput,
   type AgreementsHooks,
   ageRefusal,
   agreementRefusal,
+  askFor,
   asksBirthDate,
+  asksWho,
   forgetAfter,
+  formatMinor,
+  forWords,
+  openWords,
+  orderCode,
   type PayingOrder,
   purchaseErrorWords,
   type RefusedDocument,
+  type SigningHooks,
+  type SigningRefusal,
+  showsWho,
+  signingHooksOf,
+  signingRefusal,
+  type WhoAsk,
+  whoRefusal,
   withAgreements,
 } from "@composable-os/client";
 import type { MembershipsHooks } from "@composable-os/pack-memberships/client";
 import {
   allowsWords,
   formatPrice,
+  needsLineOf,
+  needsRefusalWords,
   refusalWords,
   worksWhere,
 } from "@composable-os/pack-memberships/client";
@@ -39,9 +58,14 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
+import { OfferPrice } from "../ui-offer-price/offer-price.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
+import { SignStep } from "../web-family/sign-step.tsx";
+import { WhoFor } from "../web-family/who-for.tsx";
 import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
+import { PromoCode } from "../web-who-can/promo-code.tsx";
+import { WhoCanStep } from "../web-who-can/who-can-step.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
 export type PassesAgreements = Pick<AgreementsHooks, "useDue" | "useAccept" | "useGuestVersions">;
@@ -54,9 +78,15 @@ export function Passes({
   signedIn,
   signInUrl,
 }: {
-  /** `useGiveBirthDate` is a signed-in customer's: a visitor's client does not have it. */
-  memberships: Pick<MembershipsHooks, "usePassTypes" | "useBuyPass"> &
-    Partial<Pick<MembershipsHooks, "useGiveBirthDate">>;
+  /** The optional ones are a signed-in customer's: a visitor's client does not have them. */
+  memberships: Pick<MembershipsHooks, "usePassTypes" | "useBuyPass" | "usePassQuote"> &
+    Partial<
+      Pick<
+        MembershipsHooks,
+        "useFamily" | "useGiveBirthDate" | "useSendProof" | "useGivePostcode"
+      > &
+        SigningHooks
+    >;
   /** For what must be agreed to first, shown inline. Without it, the refusal is only named. */
   agreements?: PassesAgreements;
   /**
@@ -71,7 +101,11 @@ export function Passes({
   /** Where a guest signs in for an intro offer. */
   signInUrl?: string;
 }) {
-  const { data, isPending, error } = memberships.usePassTypes();
+  // Who will hold it: the member, or a child linked to them, whose parent pays (ADR 2231).
+  const [childId, setChildId] = useState<string | null>(null);
+  const { data, isPending, error, refetch } = memberships.usePassTypes(
+    childId ? { personId: childId } : {},
+  );
   const { start, checkout } = memberships.useBuyPass();
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState<{ id: string; words: string } | null>(null);
@@ -82,6 +116,15 @@ export function Passes({
     id: string;
     asked: AgeRefusal & { personId: string };
   } | null>(null);
+  // The card or the postcode asked for first.
+  const [opening, setOpening] = useState<WhoAsk | null>(null);
+  // A promo code, for one pass.
+  const [promo, setPromo] = useState<{ id: string; code: string } | null>(null);
+  const priced = memberships.usePassQuote(promo?.id ?? "", promo?.code ?? null, childId);
+  const answer = promo ? orderCode(priced.data) : null;
+  // A parent or guardian signs first (ADR 2232), for which pass.
+  const [signs, setSigns] = useState<{ id: string; asked: SigningRefusal } | null>(null);
+  const signing = signingHooksOf(memberships);
   // A visitor's agreements for one pass: this component's state only, kept if the purchase does
   // not start (nothing typed twice), forgotten once it starts and when they leave the page.
   const [agreed, setAgreed] = useState<{ id: string; given: AgreeInput[] } | null>(null);
@@ -103,7 +146,8 @@ export function Passes({
   }
   if (isPending) return <p aria-busy="true">Loading the passes…</p>;
   if (error || !data) return <FieldError>We could not load the passes.</FieldError>;
-  if (!data.passTypes.length) return <EmptyState title="No passes are on sale yet." />;
+  const passTypes = data.passTypes.filter((type) => showsWho(type.who));
+  if (!passTypes.length) return <EmptyState title="No passes are on sale yet." />;
 
   async function onBuy(
     passTypeId: string,
@@ -115,6 +159,9 @@ export function Passes({
       const outcome = await withAgreements((previous) =>
         forgetAfter(start, {
           passTypeId,
+          // A code that was refused, or is not needed, is not sent: the price shown is the one paid.
+          ...(promo?.id === passTypeId && answer === "applied" ? { code: promo.code } : {}),
+          ...(childId ? { forPersonId: childId } : {}),
           ...(signedIn ? {} : { email }),
           ...(!signedIn && given && previous?.kind !== "read_again" ? { agreements: given } : {}),
         }),
@@ -157,6 +204,22 @@ export function Passes({
         setProblem({ id: passTypeId, words: age.message });
         return;
       }
+      const other = whoRefusal(e);
+      if (other) {
+        if (asksWho(other) && memberships.useSendProof) setOpening(other);
+        else setProblem({ id: passTypeId, words: other.message });
+        return;
+      }
+      const without = needsRefusalWords(e);
+      if (without) {
+        setProblem({ id: passTypeId, words: without });
+        return;
+      }
+      const sign = signingRefusal(e);
+      if (sign && signing) {
+        setSigns({ id: passTypeId, asked: sign });
+        return;
+      }
       const refusal = agreementRefusal(e);
       if (refusal) setAgreed(null);
       const details = (e as { details?: { rule?: unknown; reason?: unknown } }).details;
@@ -179,6 +242,39 @@ export function Passes({
         onCancel={() => setNeeds(null)}
         onGiven={() => {
           setNeeds(null);
+          void onBuy(id);
+        }}
+      />
+    );
+  }
+
+  if (opening && memberships.useSendProof && memberships.useGivePostcode) {
+    return (
+      <WhoCanStep
+        asked={opening}
+        hooks={{
+          useSendProof: memberships.useSendProof,
+          useGivePostcode: memberships.useGivePostcode,
+        }}
+        onCancel={() => setOpening(null)}
+        onSent={() => void refetch?.()}
+        onGiven={() => {
+          setOpening(null);
+          void refetch?.();
+        }}
+      />
+    );
+  }
+
+  if (signs && signing) {
+    const { id, asked } = signs;
+    return (
+      <SignStep
+        asked={asked}
+        hooks={signing}
+        onCancel={() => setSigns(null)}
+        onSigned={() => {
+          setSigns(null);
           void onBuy(id);
         }}
       />
@@ -217,46 +313,72 @@ export function Passes({
 
   return (
     <section className="grid gap-4" aria-label="Passes">
-      {data.passTypes.map((type) => (
-        <Card key={type.id} data-intro={type.onePerPerson ? "true" : undefined}>
-          <CardHeader>
-            <CardTitle>{type.title}</CardTitle>
-            <CardDescription>
-              {[
-                formatPrice(type.price, data.currency),
-                type.summary ?? allowsWords({ ...type, per: "total" }),
-                type.validDays ? `valid ${type.validDays} days` : null,
-                type.ages,
-                worksWhere(type),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {type.description ? <p>{type.description}</p> : null}
-            {type.onePerPerson ? (
-              <p className="text-sm">
-                {signedIn ? "One per person." : "One per person: sign in to buy it."}
-                {!signedIn && signInUrl ? (
-                  <>
-                    {" "}
-                    <a href={signInUrl} className="underline">
-                      Sign in
-                    </a>
-                  </>
-                ) : null}
-              </p>
-            ) : null}
-            <Form
-              className="grid max-w-sm gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void onBuy(type.id);
-              }}
-            >
-              {signedIn ? null : (
-                <>
+      {memberships.useFamily ? (
+        <WhoForFamily
+          useFamily={memberships.useFamily}
+          value={childId}
+          onChange={(id) => {
+            setChildId(id);
+            setProblem(null);
+          }}
+        />
+      ) : null}
+      {passTypes.map((type) => {
+        const coded = promo?.id === type.id && answer === "applied" ? priced.data : null;
+        const { offer, who } = type;
+        // With the code when it is on; else the offer that applies by itself.
+        const now = coded ? coded.total : offer && offer.amount < offer.usual ? offer.amount : null;
+        const ask = askFor(who, type.title ?? "", data.for);
+        return (
+          <Card key={type.id} data-intro={type.onePerPerson ? "true" : undefined}>
+            <CardHeader>
+              <CardTitle>{type.title}</CardTitle>
+              <CardDescription>
+                {[
+                  now === null ? formatPrice(type.price, data.currency) : null,
+                  type.summary ?? allowsWords({ ...type, per: "total" }),
+                  type.validDays ? `valid ${type.validDays} days` : null,
+                  forWords(who),
+                  type.ages,
+                  needsLineOf(type),
+                  worksWhere(type),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {now !== null ? (
+                <OfferPrice
+                  className="mb-2"
+                  usual={formatPrice(type.price, data.currency)}
+                  now={formatMinor(now, data.currency)}
+                  after={coded?.deal?.title ?? offer?.title}
+                />
+              ) : null}
+              {offer?.gift ? <p className="text-sm">Free with it: {offer.gift}</p> : null}
+              {type.description ? <p>{type.description}</p> : null}
+              {type.onePerPerson && !who.needs ? (
+                <p className="text-sm">
+                  {signedIn ? "One per person." : "One per person: sign in to buy it."}
+                  {!signedIn && signInUrl ? (
+                    <>
+                      {" "}
+                      <a href={signInUrl} className="underline">
+                        Sign in
+                      </a>
+                    </>
+                  ) : null}
+                </p>
+              ) : null}
+              <Form
+                className="grid max-w-sm gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void onBuy(type.id);
+                }}
+              >
+                {signedIn || who.needs ? null : (
                   <Field need="required" missing="Add your email" className="gap-2">
                     <FieldLabel htmlFor={`pass-email-${type.id}`}>Your email</FieldLabel>
                     <Input
@@ -266,22 +388,58 @@ export function Passes({
                       onChange={(e) => setEmail(e.target.value)}
                     />
                   </Field>
-                </>
-              )}
-              <Button type="submit" disabled={busy}>
-                Buy
-              </Button>
-              {said?.id === type.id ? <p role="status">{said.words}</p> : null}
-              {agreed?.id === type.id ? (
-                <p className="text-sm">
-                  What you agreed to is kept for this purchase: press Buy to try again.
-                </p>
-              ) : null}
-              {problem?.id === type.id ? <FieldError>{problem.words}</FieldError> : null}
-            </Form>
-          </CardContent>
-        </Card>
-      ))}
+                )}
+                {who.needs ? null : (
+                  <PromoCode
+                    value={promo?.id === type.id ? promo.code : null}
+                    answer={promo?.id === type.id ? answer : null}
+                    busy={promo?.id === type.id && priced.isPending}
+                    onChange={(code) => setPromo(code ? { id: type.id, code } : null)}
+                  />
+                )}
+                {!who.needs ? (
+                  <Button
+                    type="submit"
+                    disabled={busy || (promo?.id === type.id && priced.isPending)}
+                  >
+                    Buy
+                  </Button>
+                ) : ask ? (
+                  <Button type="button" onClick={() => setOpening(ask)}>
+                    {openWords(who.needs)}
+                  </Button>
+                ) : signInUrl ? (
+                  <Button asChild>
+                    <a href={signInUrl}>{openWords(who.needs)}</a>
+                  </Button>
+                ) : (
+                  <p className="text-sm">{openWords(who.needs)}</p>
+                )}
+                {said?.id === type.id ? <p role="status">{said.words}</p> : null}
+                {agreed?.id === type.id ? (
+                  <p className="text-sm">
+                    What you agreed to is kept for this purchase: press Buy to try again.
+                  </p>
+                ) : null}
+                {problem?.id === type.id ? <FieldError>{problem.words}</FieldError> : null}
+              </Form>
+            </CardContent>
+          </Card>
+        );
+      })}
     </section>
   );
+}
+
+/** The member, or a child linked to them. */
+function WhoForFamily({
+  useFamily,
+  value,
+  onChange,
+}: Pick<MembershipsHooks, "useFamily"> & {
+  value: string | null;
+  onChange: (childId: string | null) => void;
+}) {
+  const family = useFamily();
+  return <WhoFor people={family.data?.dependants ?? []} value={value} onChange={onChange} />;
 }

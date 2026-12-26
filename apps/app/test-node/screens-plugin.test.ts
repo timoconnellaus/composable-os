@@ -97,15 +97,29 @@ describe("the screens registry (ADR 0660)", () => {
   it("is read from the shipped packs' declarations, and every screen resolves", async () => {
     const screens = await resolveScreens(ROOT);
     expect(screens.map((s) => `${s.pack}/${s.key}`)).toEqual([
+      "bookings/asks",
+      // House rules, gear and good to know (stage 179).
+      "bookings/bringSetup",
       "bookings/classList",
       "bookings/classTypeRules",
+      "bookings/classWeekly",
+      // The words on a coach's page, checked, and a coach's own page (stage 186).
+      "bookings/coachWords",
       "bookings/desk",
+      "bookings/myPage",
       // A coach's own one to ones, and what there is to book (stage 152).
       "bookings/oneToOnes",
       "bookings/oneToOneSetup",
+      "bookings/personWeekly",
+      // Rooms members book: the desk's day and their set-up (stage 158).
+      "bookings/roomDay",
+      "bookings/roomSetup",
       "bookings/settings",
       "bookings/timetable",
       "bookings/today",
+      "community/check",
+      "community/settings",
+      "community/today",
       "courses/builder",
       "dailychecks/history",
       "dailychecks/today",
@@ -130,8 +144,10 @@ describe("the screens registry (ADR 0660)", () => {
       "levels/person",
       "levels/setup",
       "memberships/holdings",
+      "memberships/passTypeNeeds",
       "memberships/plans",
       "memberships/queue",
+      "offers/offers",
       "pipelines/board",
       "pipelines/campaigns",
       "pipelines/followUps",
@@ -143,10 +159,14 @@ describe("the screens registry (ADR 0660)", () => {
       "programs/library",
       "programs/online",
       "programs/plan",
+      // Certificates: what is asked for, who holds what, and a person's own (stage 186).
+      "rostering/certificates",
+      "rostering/certificateSetup",
       "rostering/checklists",
       "rostering/home",
       "rostering/hours",
       "rostering/myCalendar",
+      "rostering/myCertificates",
       "rostering/myShifts",
       "rostering/myTimeOff",
       "rostering/offers",
@@ -177,6 +197,10 @@ describe("the screens registry (ADR 0660)", () => {
     ]);
     expect(source).toContain(
       'uses: { "rostering": { createHooks: used[0]["createRosteringHooks"], calls: used[0]["ROSTERING_HOOKS_CALL"] } }',
+    );
+    // Room settings shows plans where Memberships is installed (`usesIfInstalled`, stage 158).
+    expect(source).toContain(
+      'uses: { "memberships": { createHooks: used[0]["createMembershipsHooks"], calls: used[0]["MEMBERSHIPS_HOOKS_CALL"], ifInstalled: true } }',
     );
     expect(source).not.toMatch(/^import /m);
     // Each screen's block folder, which names the screen's root (`block:<block>`, ADR 1331).

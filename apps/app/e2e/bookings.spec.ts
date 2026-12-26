@@ -18,6 +18,7 @@ import {
 import {
   choose,
   daytimeZone,
+  onItsDay,
   open,
   openPlace,
   openScreen,
@@ -181,6 +182,7 @@ test("a member books a class from the timetable and cancels it in time", async (
     const memberPage = await member.newPage();
     await memberPage.goto(block("bookings-timetable", "Timetable"));
     const timetable = memberPage.getByRole("region", { name: "Timetable" });
+    await onItsDay(timetable, klass.startsAt);
     await timetable.getByRole("button", { name: `Book ${klass.name}` }).click();
     await expect(timetable.getByRole("status")).toContainText(`Booked: ${klass.name}`);
     await expect.poll(left).toBe(2);
@@ -245,6 +247,7 @@ test("a class for 16 and over asks a member their date of birth once, and the de
     const memberPage = await member.newPage();
     await memberPage.goto(block("bookings-timetable", "Timetable"));
     const timetable = memberPage.getByRole("region", { name: "Timetable" });
+    await onItsDay(timetable, klass.startsAt);
     const row = timetable.getByRole("button", { name: `Book ${klass.name}` });
     await row.click();
     // Asked in place, once; then the booking goes on.
@@ -531,10 +534,12 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
   // With Bookings and Programs both installed (the global setup), an admin gives one Coach, not
   // one per pack (ADR 0990, UI rule U13), described by every pack's part.
   await open(page, "/settings/users");
-  await page.getByLabel("Fixed role", { exact: true }).click();
-  await expect(page.getByRole("option", { name: "Staff member", exact: true })).toHaveCount(1);
-  await page.getByRole("option", { name: "Staff member", exact: true }).click();
-  await expect(page.getByText(/^Classes: .* Clients: /)).toBeVisible();
+  const invite = page.getByRole("form", { name: "Invite someone" });
+  const staffMember = invite.getByRole("radio", { name: /^Staff member/ });
+  await expect(staffMember).toHaveCount(1);
+  await staffMember.click();
+  await expect(staffMember).toBeChecked();
+  await expect(invite.getByText(/^Classes: .* Clients: /)).toBeVisible();
   // Given Programs' spelling of it, the account holds the one coach role.
   const coach = await staffAccount(browser, page, baseURL ?? "", unique("Coach "), {
     packRole: "programs.staffmember",
@@ -784,7 +789,8 @@ test("staff link a parent to their child, and the parent books the child a class
     const memberPage = await member.newPage();
     await memberPage.goto(block("bookings-timetable", "Timetable"));
     const timetable = memberPage.getByRole("region", { name: "Timetable" });
-    await choose(timetable.getByLabel("Booking for"), childName);
+    await onItsDay(timetable, klass.startsAt);
+    await choose(timetable.getByLabel("Who is it for?"), childName);
     await timetable.getByRole("button", { name: `Book ${klass.name}` }).click();
     await expect(timetable.getByRole("status")).toContainText(
       `Booked for ${childName}: ${klass.name}`,
@@ -801,7 +807,7 @@ test("staff link a parent to their child, and the parent books the child a class
     ]);
     // Seen as the child's: Cancel shows for the child, Book for the parent themselves.
     await expect(timetable.getByRole("button", { name: `Cancel ${klass.name}` })).toBeVisible();
-    await choose(timetable.getByLabel("Booking for"), "Me", { exact: true });
+    await choose(timetable.getByLabel("Who is it for?"), "Me", { exact: true });
     await expect(timetable.getByRole("button", { name: `Book ${klass.name}` })).toBeVisible();
     // A cancel the parent starts for themselves is not carried over to the child's booking of
     // the same class: switching whom they book for asks again.
@@ -810,7 +816,7 @@ test("staff link a parent to their child, and the parent books the child a class
     await expect(timetable.getByRole("status")).toContainText(`Booked: ${klass.name}`);
     await timetable.getByRole("button", { name: `Cancel ${klass.name}` }).click();
     await expect(timetable.getByRole("button", { name: "Confirm cancel" })).toBeVisible();
-    await choose(timetable.getByLabel("Booking for"), childName);
+    await choose(timetable.getByLabel("Who is it for?"), childName);
     await expect(timetable.getByRole("button", { name: `Cancel ${klass.name}` })).toBeVisible();
     await expect(timetable.getByRole("button", { name: "Confirm cancel" })).toHaveCount(0);
     await member.close();

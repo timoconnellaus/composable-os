@@ -72,7 +72,7 @@ describe("the appointment (manifest)", () => {
     // Its room, when the room takes one booking at a time, with the buffer.
     expect(appointment?.occupies).toMatchObject({
       thing: "room",
-      only: "exclusive",
+      only: ["exclusive", "bookable"],
       before: { field: "service.bufferBefore" },
     });
     // A spender of Memberships' holders by its service; paid at the desk spends nothing.
@@ -156,7 +156,7 @@ describe("the appointment (manifest)", () => {
       expect(write, field).not.toContain(field);
     }
     expect(read).not.toContain("note");
-    expect(write.filter((f) => !createOnly.includes(f))).toEqual(["state"]);
+    expect(write.filter((f) => !createOnly.includes(f))).toEqual(["state", "gear"]);
     // The desk's own tools stay staff's.
     const tools = host().manifest.tools;
     for (const name of [

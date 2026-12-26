@@ -1,7 +1,7 @@
 import { formatClock, formatDay, formatDayTime } from "@composable-os/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { PlusIcon } from "lucide-react";
-import { type ComponentProps, Fragment } from "react";
+import { type ComponentProps, Fragment, type ReactNode } from "react";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -22,7 +22,7 @@ import {
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldDescription, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
@@ -121,6 +121,8 @@ export interface StaffTimetableViewWorkRow {
   workRowPress?: Partial<ComponentProps<typeof WorkRow>>;
   /** Their bookings are on hold: said beside the name, never why (stage 146). */
   onHold?: boolean;
+  /** What the class needs that they do not have (any more): "Needs Reformer Intro" (stage 157). */
+  missing?: string | null;
   divider: boolean;
 }
 
@@ -139,6 +141,8 @@ export interface StaffTimetableViewWorkRow2 {
   workRowPress?: Partial<ComponentProps<typeof WorkRow>>;
   /** Their bookings are on hold: said beside the name, never why (stage 146). */
   onHold?: boolean;
+  /** What the class needs that they do not have (any more): "Needs Reformer Intro" (stage 157). */
+  missing?: string | null;
 }
 
 export interface StaffTimetableViewProps {
@@ -173,6 +177,8 @@ export interface StaffTimetableViewProps {
   workRows: StaffTimetableViewWorkRow[];
   count7: number;
   count8: number;
+  /** Under the lists in the class's sheet: who needs what. */
+  sheetMore?: ReactNode;
   queueGroups: StaffTimetableViewQueueGroup[];
   workRows3: StaffTimetableViewWorkRow2[];
   name3: string;
@@ -184,6 +190,8 @@ export interface StaffTimetableViewProps {
   title18: string;
   reason: string;
   reasonInput?: Partial<ComponentProps<typeof Input>>;
+  /** What members read of why the class is cancelled. */
+  membersReasonInput?: Partial<ComponentProps<typeof Input>>;
   keepClassPress?: Partial<ComponentProps<typeof Button>>;
   count9: number;
   cancelAndTellPress?: Partial<ComponentProps<typeof Button>>;
@@ -197,6 +205,24 @@ export interface StaffTimetableViewProps {
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
   alertDialogOnOpenChange?: ComponentProps<typeof AlertDialog>["onOpenChange"];
   dialogOnOpenChange?: ComponentProps<typeof Dialog>["onOpenChange"];
+}
+
+/** What staff see beside a name: that they are on hold, never why, and what they are missing. */
+function Marks({ onHold, missing }: Pick<StaffTimetableViewWorkRow, "onHold" | "missing">) {
+  return (
+    <>
+      {onHold ? (
+        <Badge className="phone:self-start" variant="warning">
+          {t("gym.bookings.onHold")}
+        </Badge>
+      ) : null}
+      {missing ? (
+        <Badge className="phone:self-start" variant="warning">
+          {missing}
+        </Badge>
+      ) : null}
+    </>
+  );
 }
 
 export function StaffTimetableView({
@@ -231,6 +257,7 @@ export function StaffTimetableView({
   workRows,
   count7,
   count8,
+  sheetMore,
   queueGroups,
   workRows3,
   name3,
@@ -242,6 +269,7 @@ export function StaffTimetableView({
   title18,
   reason,
   reasonInput,
+  membersReasonInput,
   keepClassPress,
   count9,
   cancelAndTellPress,
@@ -562,12 +590,8 @@ export function StaffTimetableView({
                       divider={workRow.divider}
                       fact1={workRow.fact1}
                       fact2={workRow.fact2}
-                      hasAction={workRow.onHold ?? false}
-                      action={
-                        <Badge className="phone:self-start" variant="warning">
-                          {t("gym.bookings.onHold")}
-                        </Badge>
-                      }
+                      hasAction={Boolean(workRow.onHold || workRow.missing)}
+                      action={<Marks onHold={workRow.onHold} missing={workRow.missing} />}
                       hasAttention={false}
                       hasFact1
                       hasFact2
@@ -595,12 +619,8 @@ export function StaffTimetableView({
                       divider={false}
                       fact1={workRow.fact1}
                       fact2={workRow.fact2}
-                      hasAction={workRow.onHold ?? false}
-                      action={
-                        <Badge className="phone:self-start" variant="warning">
-                          {t("gym.bookings.onHold")}
-                        </Badge>
-                      }
+                      hasAction={Boolean(workRow.onHold || workRow.missing)}
+                      action={<Marks onHold={workRow.onHold} missing={workRow.missing} />}
                       hasAttention={false}
                       hasFact1
                       hasFact2
@@ -614,6 +634,7 @@ export function StaffTimetableView({
                   ))}
                   count={count8}
                 />
+                {sheetMore}
               </div>
             }
           </ItemSheet>
@@ -714,12 +735,8 @@ export function StaffTimetableView({
                         divider={workRow.divider}
                         fact1={workRow.fact1}
                         fact2={workRow.fact2}
-                        hasAction={workRow.onHold ?? false}
-                        action={
-                          <Badge className="phone:self-start" variant="warning">
-                            {t("gym.bookings.onHold")}
-                          </Badge>
-                        }
+                        hasAction={Boolean(workRow.onHold || workRow.missing)}
+                        action={<Marks onHold={workRow.onHold} missing={workRow.missing} />}
                         hasAttention={false}
                         hasFact1
                         hasFact2
@@ -868,20 +885,15 @@ export function StaffTimetableView({
                     </DialogTitle>
                     <DialogDescription>{summary}</DialogDescription>
                   </DialogHeader>
-                  {
-                    <Field className="self-stretch" orientation="vertical">
-                      {
-                        <>
-                          <FieldLabel>{t("gym.class.reason")}</FieldLabel>
-                          <Input
-                            className="h-9 self-stretch"
-                            defaultValue={reason}
-                            {...reasonInput}
-                          />
-                        </>
-                      }
-                    </Field>
-                  }
+                  <Field className="self-stretch" orientation="vertical" need="optional">
+                    <FieldLabel>{t("gym.class.membersReason")}</FieldLabel>
+                    <Input className="h-9 self-stretch" maxLength={200} {...membersReasonInput} />
+                    <FieldDescription>{t("gym.class.membersReasonLine")}</FieldDescription>
+                  </Field>
+                  <Field className="self-stretch" orientation="vertical">
+                    <FieldLabel>{t("gym.class.reason")}</FieldLabel>
+                    <Input className="h-9 self-stretch" defaultValue={reason} {...reasonInput} />
+                  </Field>
                   <DialogFooter>
                     {
                       <>

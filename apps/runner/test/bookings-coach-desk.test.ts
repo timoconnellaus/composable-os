@@ -397,7 +397,7 @@ describe("who reads a class type (stage 102, the owner 2026-12-22)", () => {
     const closed = await create(TYPE, { name, staffOnly: true });
     const who = await member("Reader");
     const other = await member("Other");
-    // One they can book: its name, order, stream and ages, and no more.
+    // One they can book: what the timetable says of it, and no more.
     for (const ctx of [guest, as(who)]) {
       const open = await read(type, ctx);
       expect(open.values.name).toEqual(expect.any(String));
@@ -405,7 +405,12 @@ describe("who reads a class type (stage 102, the owner 2026-12-22)", () => {
         "agesFrom",
         "agesIn",
         "agesTo",
+        "askFirst",
+        "labels",
         "name",
+        // What it needs first (stage 157).
+        "needs",
+        "online",
         "order",
         "stream",
       ]);

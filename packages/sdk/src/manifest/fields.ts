@@ -29,6 +29,8 @@ export const FIELD_FORMATS = [
   // with the fields `addressFields` names as its other parts. Nothing more is checked: each part
   // keeps its own type and format.
   "address",
+  // A web address people are sent to (ADR 2141): checked, only http or https.
+  "web",
 ] as const;
 
 /** The other parts of an address, by the field of the same object that holds each (ADR 1690). */
@@ -46,6 +48,7 @@ export const FORMAT_TYPES: Record<FieldFormat, readonly FieldTypeName[]> = {
   region: ["text"],
   postcode: ["text"],
   address: ["text"],
+  web: ["url"],
 };
 
 export const fieldManifestSchema = z.object({
@@ -75,6 +78,10 @@ export const fieldManifestSchema = z.object({
   restricted: z.string().max(80).optional(),
   // A file field (ADR 0834, amended 2026-12-16): an agent may read its bytes on a test environment.
   agentReads: z.literal("testEnvironment").optional(),
+  // A file field a member's own file goes in (stage 150, ADR 2100), and who among the staff opens a
+  // private one.
+  members: z.enum(["shared", "private"]).optional(),
+  readers: z.string().max(80).optional(),
   to: z.string().max(80).optional(),
   many: z.boolean().optional(),
   expression: z.string().max(2000).optional(),

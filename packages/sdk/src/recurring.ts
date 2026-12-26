@@ -54,7 +54,8 @@ export const RECURRING_HORIZON_MAX = 366;
  *   ended: nothing more is made, and its future records go.
  * - `closures` (optional) is another of this extension's objects whose records are date ranges
  *   (`from`, `until`, both date fields, inclusive) in which nothing is made and records already
- *   made are cancelled.
+ *   made are cancelled. `copy` (optional, stage 154) fills fields of each record it cancels from
+ *   the closure's, `{ membersReason: "membersReason" }`: what those booked are told of why.
  * - `horizonDays` (default 56): how far ahead records are made.
  * - `horizonAtLeast` (optional): another of this extension's objects and a number field of it in
  *   days (a class type's booking window): the horizon is never less than the largest value any
@@ -87,7 +88,13 @@ export interface RecurringScheduleSpec {
   copy?: Readonly<Record<string, string>>;
   cancel: string;
   ended?: { field: string; in: readonly string[] };
-  closures?: { object: string; from: string; until: string; at?: string };
+  closures?: {
+    object: string;
+    from: string;
+    until: string;
+    at?: string;
+    copy?: Readonly<Record<string, string>>;
+  };
   horizonDays?: number;
   horizonAtLeast?: { object: string; field: string };
   horizonSetting?: string;
@@ -137,6 +144,10 @@ export const recurringManifestSchema = z
         from: fieldName,
         until: fieldName,
         at: fieldName.optional(),
+        copy: z
+          .record(fieldName, fieldName)
+          .refine((copy) => Object.keys(copy).length <= 5, "At most 5 copied fields")
+          .optional(),
       })
       .strict()
       .optional(),
@@ -408,6 +419,16 @@ export function checkObjectRecurring(
           `${path}.closures.at`,
           `"${c.at}" must be a relation of ${c.object} to many locations`,
         );
+      }
+      for (const [target, source] of Object.entries(c.copy ?? {})) {
+        const to = own(generated, target);
+        const from = own(closure, source);
+        if (!to || !from || to.type !== from.type || to.type === "formula" || into.has(target)) {
+          contract(
+            `${path}.closures.copy.${target}`,
+            `"${source}" of ${c.object} must be of the same type as ${generatedName}.${target}, a field the host does not already fill`,
+          );
+        }
       }
     }
   }

@@ -32,7 +32,7 @@ import type { ObjectDefinition } from "../fields/types.ts";
 import { homeOf } from "../locations/home.ts";
 import { byLocationFields, everyValue } from "../locations/values.ts";
 import type { HandlerContext } from "../operation.ts";
-import { anywayCleared, assertPersonLetsPast, rulesIn } from "../records/anyway.ts";
+import { entryAsked, idIn, textIn } from "../records/entry-asked.ts";
 import { callerOf, type Mover } from "../records/transitions.ts";
 import { pathReader, UNREADABLE } from "../records/windows.ts";
 import { isTimezone, loadGeneralSettings } from "../settings.ts";
@@ -82,7 +82,7 @@ async function shortName(db: Db, personId: string): Promise<string> {
 }
 
 /** The same; null for someone not saved yet: a walk-in made in this very write. */
-async function savedName(db: Db, personId: string): Promise<string | null> {
+export async function savedName(db: Db, personId: string): Promise<string | null> {
   const row = await db
     .selectFrom("core_person")
     .select(["given_name", "display_name"])
@@ -93,7 +93,7 @@ async function savedName(db: Db, personId: string): Promise<string | null> {
 }
 
 /** Whether the caller is the person asked about: they are told "you", not their name. */
-function isSelf(ctx: HandlerContext, personId: string): boolean {
+export function isSelf(ctx: HandlerContext, personId: string): boolean {
   const caller = callerOf(ctx);
   return caller.kind === "customer" && caller.personId === personId;
 }
@@ -183,30 +183,9 @@ async function judge(ctx: HandlerContext, asked: Asked): Promise<void> {
   });
 }
 
-const idIn = (value: unknown): string | null => {
-  if (typeof value === "string") return value || null;
-  if (value && typeof value === "object" && "id" in value) {
-    return String((value as { id: unknown }).id) || null;
-  }
-  return null;
-};
-
-const textIn = (value: unknown): string | null =>
-  typeof value === "string" && value.trim() ? value.trim() : null;
-
-const NOTHING_SET: Record<string, unknown> = {};
-
 /**
- * Checks a record that declares `agesOf` as it enters a state it lists, for every actor:
- *
- * - a caller's own: made in one, moved into one, or in one while its person, what it is for or its
- *   day changes;
- * - the host's own only where a person is still being told: a place held while they pay
- *   (`sellable.moves.held`, before any money moves), and a place given to the next on a waitlist
- *   (they were asked when they joined it; a date corrected since is caught, and the next is tried).
- *   What a paid order books or grants was asked when the order started, and is never refused after.
- *
- * A record the import makes is someone moving over, and is not asked.
+ * Checks a record that declares `agesOf` as it enters a state it lists, for every actor, at the
+ * moments `entryAsked` gives (records/entry-asked.ts).
  *
  * Returns the values the host sets with the write: what someone was let past, emptied once the
  * record is for someone or something else.
@@ -219,47 +198,9 @@ export async function enforceAgesEntry(
   by: Mover,
   options: { written: Record<string, unknown>; imported?: boolean },
 ): Promise<Record<string, unknown>> {
+  const { asked, past, cleared } = entryAsked(ctx, object, before, after, by, options);
   const spec = object.agesOf;
-  const states = object.states;
-  if (!spec || !states || (options.imported && before === null)) return NOTHING_SET;
-  // Someone let past was let past for one thing on one day. When who it is for, what it is for or
-  // its day changes, what was kept no longer counts and is taken off the record, unless this very
-  // write is a person letting them past again.
-  const moved =
-    before !== null &&
-    [spec.person, spec.of.split(".")[0], spec.on?.split(".")[0]].some(
-      (name) => name && String(idIn(before[name]) ?? "") !== String(idIn(after[name]) ?? ""),
-    );
-  const again = rulesIn(spec.anyway ? options.written[spec.anyway] : null).size > 0;
-  const stale = moved && !again;
-  const cleared = stale ? anywayCleared(object, spec.anyway) : NOTHING_SET;
-  const field = states.field;
-  const to = textIn(after[field]);
-  const from = textIn(before?.[field]);
-  if (to === null) return cleared;
-  const held = object.sellable?.moves?.held;
-  const waiting = object.claims?.waitlist?.state;
-  const counts = (state: string | null) =>
-    state !== null &&
-    (spec.enter.includes(state) ||
-      object.claims?.held.includes(state) === true ||
-      object.claims?.confirmed.includes(state) === true);
-  if (!counts(to)) return cleared;
-  const created = before === null;
-  const past = rulesIn(spec.anyway && !stale ? after[spec.anyway] : null);
-  // Who was let past, and by whom, is a person's word: checked whenever the record says so anew.
-  const had = rulesIn(spec.anyway ? before?.[spec.anyway] : null);
-  if ((moved && again) || [...past].some((rule) => !had.has(rule))) assertPersonLetsPast(ctx);
-  if (by === "host") {
-    const paying = created && to === held;
-    const promoted = !created && from !== null && from === waiting && to !== from;
-    if (!paying && !promoted) return cleared;
-  } else if (!created) {
-    // Between two states that both hold the place it is the same booking, unless who it is for,
-    // what it is for or its day moved.
-    const entered = from !== to && spec.enter.includes(to) && (!counts(from) || from === waiting);
-    if (!entered && !moved) return cleared;
-  }
+  if (!asked || !spec) return cleared;
   const reader = pathReader(ctx, object, after);
   const target = targetOf(object, spec.of);
   if (!target?.ages) return cleared;
@@ -276,26 +217,36 @@ export async function enforceAgesEntry(
     await read(`${spec.of}.${ages.in}`),
     target.titleField ? await read(`${spec.of}.${target.titleField}`) : null,
   ];
-  const personId = idIn(after[spec.person]);
-  // Only a visitor's held place has nobody yet; anything else with no person is refused elsewhere.
-  if (!personId && to !== held) return cleared;
   await judge(ctx, {
-    personId,
+    personId: idIn(after[spec.person]),
     title: textIn(title) ?? target.label,
     own: ageRange(youngest, oldest, unit),
     past,
-    day: async () => {
-      const at = spec.on ? textIn(await read(spec.on)) : ctx.now;
-      if (at && /^\d{4}-\d{2}-\d{2}$/.test(at)) return at;
-      const zone = spec.zone ? textIn(await read(spec.zone)) : null;
-      return businessDayAt(ctx.db, at ?? ctx.now, zone && isTimezone(zone) ? zone : null);
-    },
+    day: () => dayOfEntry(ctx, object, after),
   });
   return cleared;
 }
 
+/** The day a record that declares `agesOf` asks an age on: the class's, in the class's own zone. */
+export async function dayOfEntry(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  after: Record<string, unknown>,
+): Promise<string> {
+  const spec = object.agesOf;
+  const reader = pathReader(ctx, object, after);
+  const read = async (path: string) => {
+    const value = await reader.read(path);
+    return value === UNREADABLE ? null : textIn(value);
+  };
+  const at = spec?.on ? await read(spec.on) : ctx.now;
+  if (at && /^\d{4}-\d{2}-\d{2}$/.test(at)) return at;
+  const zone = spec?.zone ? await read(spec.zone) : null;
+  return businessDayAt(ctx.db, at ?? ctx.now, zone && isTimezone(zone) ? zone : null);
+}
+
 /** The object a path of one or two relations ends at. */
-function targetOf(object: ObjectDefinition, path: string): ObjectDefinition | null {
+export function targetOf(object: ObjectDefinition, path: string): ObjectDefinition | null {
   let on: ObjectDefinition | undefined = object;
   for (const part of path.split(".")) {
     const to: string | undefined = on?.fields.find((f) => f.name === part)?.options?.to;

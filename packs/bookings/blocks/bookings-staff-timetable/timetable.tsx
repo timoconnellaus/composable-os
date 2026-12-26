@@ -30,6 +30,7 @@ import {
 import type { BookingsHooks, RulePassed } from "@composable-os/pack-bookings/client";
 import {
   classTime,
+  missingLabel,
   ordinal,
   streamHex,
   takenLabel,
@@ -37,6 +38,7 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useEffect, useState } from "react";
+import { DeskGear } from "../bookings-one-to-one-parts/class-gear.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui-dialog/dialog.tsx";
 import {
@@ -64,6 +66,7 @@ import {
 import { SideDock } from "../ui-side-dock/side-dock.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { type CardHooks, ClassCard } from "./class-card.tsx";
+import { OneClassPanel } from "./class-details.tsx";
 import { AddAtSlot, ClassesSetup, type SetupHooks, type Slot, setupAt } from "./classes.tsx";
 import { type Closed, CloseGym, type CloseHooks, stillOnLine } from "./close-gym.tsx";
 import { StaffTimetableView, type StaffTimetableViewProps } from "./timetable-view.tsx";
@@ -264,6 +267,7 @@ export function sheetProps(
     bookSomeoneIn?: () => void;
     rowMenu?: (booking: Booking, at: { x: number; y: number }) => void;
     reason?: { value: string; change: (value: string) => void };
+    membersReason?: { value: string; change: (value: string) => void };
     member?: {
       options: Person[];
       value: string | null;
@@ -313,6 +317,7 @@ export function sheetProps(
     // When they booked is not on the host's list yet (stage 96 step 7's Status).
     fact2: "",
     onHold: b.onHold === true,
+    missing: missingLabel(list.needs, b),
     divider: i > 0,
     ...(BOOKED.has(b.state ?? "") && press(b) ? { workRowPress: press(b) } : {}),
   });
@@ -378,7 +383,7 @@ export function sheetProps(
           ? `From ${name}, ${when}.${next ? ` The place there goes to ${next}, 1st on the waitlist.` : ""}`
           : dialog === "book"
             ? `${when}. The class is full, so ${chosen?.name ?? "they"} join${chosen ? "s" : ""} the waitlist, ${ordinal(waiting.length + 1)}.`
-            : `The ${booked.length} people booked and the ${waiting.length} waiting are cancelled with the class, with your reason. Their places count against no one's week.`,
+            : `The ${booked.length} people booked and the ${waiting.length} waiting are cancelled with the class and told. Their places count against no one's week.`,
     itemSheetOnOpenChange: (open: boolean) => {
       if (!open) on.close?.();
     },
@@ -409,7 +414,11 @@ export function sheetProps(
     keepClassPress: { onClick: () => on.ask?.({ dialog: null }) },
     closePress: { onClick: () => on.ask?.({ dialog: null }) },
     cancelAndTellPress: {
-      disabled: on.busy || (on.reason?.value.trim().length ?? 0) < 3,
+      // What members read does for staff too, when nothing more is written for them.
+      disabled:
+        on.busy ||
+        Math.max(on.reason?.value.trim().length ?? 0, on.membersReason?.value.trim().length ?? 0) <
+          3,
       onClick: () => on.cancelClass?.(),
     },
     reason: on.reason?.value ?? "",
@@ -418,7 +427,12 @@ export function sheetProps(
       defaultValue: undefined,
       value: on.reason?.value ?? "",
       onChange: (event) => on.reason?.change(event.target.value),
-      "aria-label": "Reason",
+      "aria-label": t("gym.class.reason"),
+    },
+    membersReasonInput: {
+      value: on.membersReason?.value ?? "",
+      onChange: (event) => on.membersReason?.change(event.target.value),
+      "aria-label": t("gym.class.membersReason"),
     },
     addToWaitlistPress: { disabled: on.busy || !on.member?.value, onClick: () => on.book?.() },
     movePress: {
@@ -477,6 +491,8 @@ type SheetHooks = Pick<
   | "useFindPeople"
   | "useCancelClass"
   | "useAddBirthDate"
+  | "useGearPaid"
+  | "useCurrency"
 >;
 
 /**
@@ -537,6 +553,7 @@ function WeekWithSheet({
   const [sheet, setSheet] = useState<Sheet>({ dialog: null });
   const [menu, setMenu] = useState<{ booking: Booking; x: number; y: number } | null>(null);
   const [reason, setReason] = useState("");
+  const [membersReason, setMembersReason] = useState("");
   const [query, setQuery] = useState("");
   const [member, setMember] = useState<string | null>(null);
   const [moveTo, setMoveTo] = useState<string | null>(null);
@@ -656,10 +673,15 @@ function WeekWithSheet({
       book: () => member && addToWaitlist(member),
       cancelClass: () =>
         void done(
-          cancelClass.mutateAsync({ classId, reason: reason.trim() }),
+          cancelClass.mutateAsync({
+            classId,
+            reason: reason.trim() || membersReason.trim(),
+            ...(membersReason.trim() ? { membersReason: membersReason.trim() } : {}),
+          }),
           "The class is cancelled.",
         ),
       reason: { value: reason, change: setReason },
+      membersReason: { value: membersReason, change: setMembersReason },
       member: {
         options: found.data?.people ?? [],
         value: member,
@@ -676,6 +698,9 @@ function WeekWithSheet({
         change: setMoveTo,
       },
     }),
+    sheetMore: (
+      <DeskGear bookings={bookings} list={list.data} onChanged={() => void list.refetch?.()} />
+    ),
   } as StaffTimetableViewProps;
   return (
     <>
@@ -770,6 +795,8 @@ export function StaffTimetable({
   // The day the gym is being closed from, or a closed day that was pressed.
   const [closing, setClosing] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
+  // The class whose own note, labels and link are open beside the week.
+  const [editing, setEditing] = useState<string | null>(null);
   // An empty time pressed on the week, and where: a class is added there.
   const [slot, setSlot] = useState<(Slot & { x: number; y: number }) | null>(null);
   const here = at ? { location: at.id } : {};
@@ -789,7 +816,9 @@ export function StaffTimetable({
       bookings.useAddClass &&
       bookings.useAddStream &&
       bookings.useRemoveStream &&
-      bookings.useChangeClass,
+      bookings.useChangeClass &&
+      bookings.useAddOneOff &&
+      bookings.useAddLabel,
   );
   const pickPlace = (value: string) => {
     setPlace(value === EVERYWHERE ? null : value);
@@ -830,6 +859,7 @@ export function StaffTimetable({
         setOpened(null);
         setPressed(null);
         setSlot(null);
+        setEditing(null);
       }}
     >
       <ToggleGroupItem value="calendar" className="px-3 max-md:min-h-11">
@@ -870,6 +900,7 @@ export function StaffTimetable({
     setOpened(null);
     setPressed(null);
     setSlot(null);
+    setEditing(null);
     setChosen(next <= today && today < addDays(next, 7) ? today : next);
   };
   const sheets = Boolean(
@@ -882,6 +913,7 @@ export function StaffTimetable({
       bookings.useCancelClass,
   );
   const cards = Boolean(sheets && bookings.useCoaches && bookings.useChangeClass);
+  const edited = reads.flatMap((r) => r.data?.classes ?? []).find((k) => k.id === editing);
   const klass = reads.flatMap((r) => r.data?.classes ?? []).find((k) => k.id === pressed?.classId);
   const desk = links ? () => links.go(links.screen("desk")) : undefined;
   // On the desk a class opens its card beside it; on a phone, its class list.
@@ -973,8 +1005,8 @@ export function StaffTimetable({
         monday={monday}
         today={today}
         classes={shown}
-        snug={Boolean(opened || slot)}
-        current={opened ?? pressed?.classId ?? null}
+        snug={Boolean(opened || slot || edited)}
+        current={opened ?? editing ?? pressed?.classId ?? null}
         {...(open ? { onOpen: open } : {})}
         onChanged={refetchAll}
         closed={closedDays}
@@ -983,6 +1015,7 @@ export function StaffTimetable({
         onAdd={(date, starts, at) => {
           setOpened(null);
           setPressed(null);
+          setEditing(null);
           setSlot((was) => ({ ...(was ?? at), n: (was?.n ?? 0) + 1, date, starts }));
         }}
         {...(phone ? { day: chosen } : {})}
@@ -1053,6 +1086,19 @@ export function StaffTimetable({
             onClose={() => setSlot(null)}
           />
         ) : null}
+        {edited && setup ? (
+          <OneClassPanel
+            key={edited.id}
+            bookings={bookings as SetupHooks}
+            klass={edited}
+            onDone={(words) => {
+              setEditing(null);
+              setSaid(words);
+              refetchAll();
+            }}
+            onClose={() => setEditing(null)}
+          />
+        ) : null}
       </SideDock>
       {closing && closes ? (
         <CloseGym
@@ -1083,8 +1129,19 @@ export function StaffTimetable({
           at={pressed.chip}
           onOpen={() => {
             setPressed(null);
+            setEditing(null);
             setOpened(klass.id);
           }}
+          {...(setup
+            ? {
+                onEdit: () => {
+                  setPressed(null);
+                  setOpened(null);
+                  setSlot(null);
+                  setEditing(klass.id);
+                },
+              }
+            : {})}
           onChanged={() => {
             for (const r of reads) void r.refetch?.();
             setChanges((n) => n + 1);

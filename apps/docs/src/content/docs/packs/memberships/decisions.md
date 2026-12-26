@@ -31,8 +31,13 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2111](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2111-what-a-member-agreed-is-kept-on-their-subscription.md) | What a member agreed is kept on their subscription, and the host makes the move |
 | [ADR 2112](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2112-one-payment-day.md) | One payment day for everybody, by holding the first charge |
 | [ADR 2113](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2113-a-plan-paid-once-upfront-is-an-order.md) | A plan paid once, upfront, is an order |
-| [ADR 2281](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2281-where-a-plan-works.md) | Where a plan works |
-| [ADR 2282](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2282-a-persons-home-location.md) | A Person's home location |
-| [ADR 2283](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2283-a-price-of-its-own-at-a-location.md) | A price of its own at a location |
+| [ADR 2170](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2170-a-thing-says-what-it-needs-and-a-pack-says-what-can-be-needed.md) | A thing says what it needs, and a pack says what can be needed |
+| [ADR 2171](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2171-needs-are-asked-where-ages-are.md) | Needs are asked where ages are, and nowhere else |
+| [ADR 2182](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2182-a-plan-counts-room-bookings-apart.md) | A plan includes chosen rooms, counted apart from its classes |
+| [ADR 2200](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2200-joining-fees-are-records-and-taken-with-the-first-payment.md) | Joining fees are records, taken with the first payment |
+| [ADR 2231](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2231-a-parent-buys-and-the-child-holds.md) | A parent buys, and the child holds it |
+| [ADR 2233](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2233-a-child-too-old-for-their-plan.md) | A child too old for their plan |
+| [ADR 2300](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2300-one-rule-for-who-can-have-something.md) | One rule for who can have something |
+| [ADR 2302](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2302-an-offer-on-a-membership.md) | An offer on a membership |
 
 The specification is stage 32's, [32-memberships.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/32-memberships.md).

@@ -28,6 +28,7 @@ import { OneToOnesScreen } from "../blocks/bookings-native-one-to-ones/one-to-on
 import { OneToOneSetup } from "../blocks/bookings-one-to-one-setup/setup.tsx";
 import { OneToOnes } from "../blocks/bookings-one-to-ones/one-to-ones.tsx";
 import type { BookingsOperations } from "../client/index.ts";
+import { signsFirst } from "./pressing.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 wearWords(true);
@@ -377,6 +378,22 @@ describe.each([
     says("Your date of birth");
     await press("Move to");
     says("4:00");
+  });
+
+  it("a parent who has not signed for a child is asked to, with nothing booked", async () => {
+    await open({
+      "me.family.statement": { statement: "I am Leo's parent or guardian." },
+      "x.bookings.bookOneToOne": () => {
+        throw signsFirst("Leo");
+      },
+    });
+    await press("Personal training30");
+    await press("Leo");
+    await press("See times");
+    await press("6:30");
+    await press("Book");
+    says("I am Leo's parent or guardian.");
+    saysNo("Booked");
   });
 
   it("on hold: the host's words, on the page where they pressed Book", async () => {

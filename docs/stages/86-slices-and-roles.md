@@ -376,6 +376,9 @@ of a fixed-role account reads the same answer.
 
 ### Part C: links across the top, with dots
 
+**Replaced 2026-12-26** by one side menu ([ADR 2700](../adr/2700-one-side-menu-behind-a-switch.md)) for a business
+whose switch is on. This part holds for the rest until each is moved.
+
 - **The top bar** (`routes/_app.tsx`'s header) holds, left to right: the business's name, Today,
   the slice links in the product's order, search, Ask AI and the account menu. The open slice's
   link is marked (`aria-current`).

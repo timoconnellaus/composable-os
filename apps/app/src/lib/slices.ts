@@ -6,7 +6,7 @@
 import type { MyPlaces } from "@composable-os/core";
 import { type CosName, cosName } from "@composable-os/ui/lib/cos-name";
 import { useRouterState } from "@tanstack/react-router";
-import { type Place, useMyPlaces, useWhere, type Where } from "./places.ts";
+import { type Place, useMyPlaces, usePlaceWhere, type Where } from "./places.ts";
 import { useOp } from "./query.ts";
 
 export type MySlice = MyPlaces["slices"][number];
@@ -222,7 +222,7 @@ export function useToday() {
 export function useSliceWhere(): { menu: SliceMenu | null; where: SliceWhere | null } {
   const mine = useMyPlaces();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const here = useWhere();
+  const here = usePlaceWhere();
   if (!mine.data) return { menu: null, where: null };
   return { menu: mine.data, where: sliceAt(mine.data, here, pathname) };
 }

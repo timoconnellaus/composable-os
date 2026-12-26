@@ -93,3 +93,9 @@ takes the client's advisory lock first, at `READ COMMITTED` (stage 67, "Writes, 
 lock"). Its triggers are ported to PL/pgSQL with the same rule codes. Postgres fires triggers
 recursively, so a ported trigger guards its re-entry with `pg_trigger_depth()`, and `INSERT OR
 REPLACE` does not exist there (`packages/db/postgres/README.md`, "Porting a trigger").
+
+## Amended 2026-12-25 (stage 186, ADR 2460)
+
+Whoever takes a shift must also hold the certificates it needs, whether or not the business lets a
+rosterer go on without them. Those who don't aren't told of the offer. Someone who works at other
+locations only is refused the take ([ADR 2461](2461-managers-and-where-people-work.md)). See [ADR 2460](2460-certificates-staff-hold-and-work-that-needs-them.md).

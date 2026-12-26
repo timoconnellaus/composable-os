@@ -442,6 +442,15 @@ const REFUSALS: Refusal[] = [
         { rule: "checkout_open" },
       ),
   },
+  // An amount waiting for a next payment (migration 2400, ADR 2201): it was taken, taken off or
+  // given to the payment provider a moment before.
+  {
+    rules: ["core_pending_charge_settled"],
+    refuse: () =>
+      new ConflictError("This changed a moment ago, so nothing was done. Look again in a minute.", {
+        rule: "charge_changed",
+      }),
+  },
   // Credit and gift cards (migration 2350, ADR 2150): spent somewhere else a moment before, or
   // given a moment before by the same person.
   {
@@ -691,6 +700,15 @@ const REFUSALS: Refusal[] = [
         rule: "room_taken",
       }),
   },
+  // A thing taken by the place with no places left for this many at some moment of it (migration
+  // 2380, ADR 2180).
+  {
+    rules: ["core_thing_full"],
+    refuse: () =>
+      new ConflictError("There is no room left for that many then, so nothing was changed.", {
+        rule: "room_full",
+      }),
+  },
   // One client's booked shift over another of theirs that a batch committed meanwhile (migration
   // 1092, ADR 0763): the read before the write saw it free.
   {
@@ -721,6 +739,13 @@ const REFUSALS: Refusal[] = [
     refuse: () =>
       new ConflictError("They have the most allowed in a day, so nothing was changed.", {
         rule: "limit_in_day",
+      }),
+  },
+  {
+    rules: ["core_limit_in_week"],
+    refuse: () =>
+      new ConflictError("They have the most allowed in a week, so nothing was changed.", {
+        rule: "limit_in_week",
       }),
   },
   {
@@ -803,6 +828,28 @@ const REFUSALS: Refusal[] = [
         "A file to attach was attached or deleted a moment before, so nothing was saved. Try again.",
         { rule: "file_changed" },
       ),
+  },
+  // A member's daily pictures and their storage (migration 2300, ADR 2100), held at commit.
+  {
+    rules: ["core_member_file_day_full"],
+    refuse: () =>
+      new ValidationError("You've added 30 photos today. You can add more tomorrow.", {
+        rule: "member_file",
+        reason: "day_full",
+      }),
+  },
+  {
+    rules: ["core_member_file_person_full"],
+    refuse: () =>
+      new ValidationError("Your photos are using all their space. Delete some to add more.", {
+        rule: "member_file",
+        reason: "person_full",
+      }),
+  },
+  {
+    rules: ["core_member_file_fixed"],
+    refuse: () =>
+      new ConflictError("A file stays with the record it was added to", { rule: "file_fixed" }),
   },
   {
     rules: ["core_record_file_fixed"],
@@ -1413,6 +1460,15 @@ const REFUSALS: Refusal[] = [
   {
     rules: ["core_person_link_not_live"],
     refuse: () => new OperationError("not_found", "Not found", { object: "person" }),
+  },
+  // Two signatures for one child at once, or a link replaced as it was used (migration 2430).
+  {
+    rules: ["core_guardian_signing_not_open"],
+    unique: ["core_guardian_signing"],
+    refuse: () =>
+      new ConflictError("Someone else signed or sent a link at the same moment. Look again.", {
+        rule: "signing_moved",
+      }),
   },
   // A link whose other way round is live (migration 0650): never a two-way link.
   {

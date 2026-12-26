@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CLASS_TYPE_RULES } from "../client/index.ts";
+import { CLASS_TYPE_RULES, CLASS_TYPE_WHO } from "../client/index.ts";
 import bookings from "../index.ts";
 
 const BLOCK = join(import.meta.dirname, "../blocks/bookings-settings");
@@ -23,6 +23,6 @@ describe("Class settings", () => {
 
   it("a class type's own rules are the ones its Details leaves to them", () => {
     const covers = bookings.screens?.classTypeRules?.record?.covers;
-    expect([...(covers ?? [])].sort()).toEqual([...CLASS_TYPE_RULES].sort());
+    expect([...(covers ?? [])].sort()).toEqual([...CLASS_TYPE_RULES, ...CLASS_TYPE_WHO].sort());
   });
 });

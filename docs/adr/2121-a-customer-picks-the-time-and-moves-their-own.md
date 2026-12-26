@@ -35,3 +35,8 @@ the same moment they could cancel for free.
   they confirm. Staff can still give it back.
 - A gym that wants no moves by members has no switch for that yet. It can bring the late point
   forward.
+
+## Amended 2026-12-25 (stage 166, [ADR 2262](2262-a-customer-changes-a-booking-to-another-time.md))
+
+There is a switch now: a move may name a boolean setting (`customerIf`), and class bookings do. One
+to ones still have none.

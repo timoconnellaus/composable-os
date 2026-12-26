@@ -3,23 +3,30 @@
 // and the step that fixes it. The first that stops them is the one said, in this order:
 //
 //   a hold · what they have (a plan or pass that opens here, or a booking around now) · the hours it
-//   is open · when their plan gets in · nobody on: the plan, their age, the extra documents · the
-//   documents for getting in · money owed
+//   is open · when their plan gets in · what they must have first · nobody on: the plan, their age, the
+//   extra documents · the documents for getting in · money owed
+//
+// A booking with money still to pay opens nothing by itself (`personRules.came.paid`): where nothing
+// else lets them in, paying for it is what they are asked to do.
 //
 // What a business has not said stops nobody, with one exception: a code opens an empty building, so
 // for the code a location that has not said when staff are on is taken to have nobody on.
 import { flag } from "@composable-os/db";
 import { formatMinor } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
+import { savedName } from "../ages/enforce.ts";
 import { businessDayAt, personAgeOn } from "../ages/store.ts";
 import { agreementsDue } from "../agreements/due.ts";
 import { worksThere } from "../allowance/records.ts";
 import { NotFoundError } from "../errors.ts";
 import { homeOf, mainLocation } from "../locations/home.ts";
+import { refusalFor } from "../needs/enforce.ts";
+import { askedItems, needFacts } from "../needs/facts.ts";
 import { type HoursState, openOn, staffedOn, stateAt, type Weekly } from "../opening/hours.ts";
 import { hoursOf, type Place } from "../opening/load.ts";
 import type { HandlerContext } from "../operation.ts";
-import { daysBefore, overdueOf } from "../person-stops/computed.ts";
+import { loadOwingHold } from "../owing/hold-settings.ts";
+import { overdueOf } from "../person-stops/computed.ts";
 import { heldWordsNow, personMay } from "../person-stops/may.ts";
 import { inProductWords } from "../product.ts";
 import { viewColumnOf } from "../records/columns.ts";
@@ -51,6 +58,7 @@ export const DOOR_REASONS = [
   "plan_hours",
   "bookings_only",
   "staffed_only",
+  "needs",
   "birth_date_needed",
   "too_young",
   "sign_alone",
@@ -284,7 +292,24 @@ async function* reasonsFor(
   const staffFrom = here.staffed.now ? null : here.staffed.changesAt;
   const staffLine = staffFrom ? ` Staff are here ${from(staffFrom)}.` : "";
   // What they are booked into lets them in by itself, a little before it starts until it ends.
-  if (!booked.length) yield* planReasons();
+  if (!booked.some((b) => !b.unpaid)) {
+    const toPay = booked[0];
+    let onPlan = true;
+    for await (const reason of planReasons()) {
+      onPlan = false;
+      if (!toPay) {
+        yield reason;
+        continue;
+      }
+      yield says("owing", "message", `Pay for ${toPay.title} at the desk to get in.${staffLine}`, {
+        from: staffFrom,
+      });
+      break;
+    }
+    // Needs are asked of whoever comes in on a plan, with something booked still to pay for or not: a
+    // booking that lets them in, an induction say, was asked its own.
+    if (!toPay || onPlan) yield* needsReason();
+  }
 
   if (alone && here.door.aloneAge !== null) {
     const age = await personAgeOn(ctx.db, personId, await businessDayAt(ctx.db, now, zone));
@@ -323,21 +348,36 @@ async function* reasonsFor(
     );
   }
   if (here.door.owingDays !== null) {
-    const owed = (await overdueOf(ctx.db, [personId], daysBefore(now, here.door.owingDays))).get(
-      personId,
-    );
+    const { owingChildren } = await loadOwingHold(ctx.db);
+    const days = here.door.owingDays;
+    const owed = (await overdueOf(ctx.db, [personId], now, days, owingChildren)).get(personId);
     if (!owed) return;
-    const currency = owed.own[0]?.currency;
-    const amount = owed.own
-      .filter((o) => o.currency === currency)
-      .reduce((sum, o) => sum + o.amount, 0);
-    yield currency
-      ? says("owing", "pay", `You owe ${formatMinor(amount, currency)}. Pay it to get in.`)
+    const amounts = owed.map((o) => formatMinor(o.amount, o.currency)).join(" and ");
+    yield owed.length
+      ? says("owing", "pay", `You owe ${amounts}. Pay it to get in.`)
       : says(
           "owing",
           "message",
           "A payment for your plan is overdue. Message the {term:business}.",
         );
+  }
+
+  /** What the location asks people to have first (stage 157). */
+  async function* needsReason(): AsyncGenerator<DoorReason> {
+    const { needs } = here.door;
+    if (!needs || !askedItems(needs).length) return;
+    const today = await businessDayAt(ctx.db, now, zone);
+    const refusal = await refusalFor(ctx, await needFacts(ctx.db, [needs], [personId], today), {
+      title: needs.under === null ? "Getting in" : "getting in",
+      needs,
+      who: { personId, name: await savedName(ctx.db, personId), self: true },
+      toThem: true,
+      age: () => personAgeOn(ctx.db, personId, today),
+    });
+    if (!refusal) return;
+    yield refusal.rule === "birth_date_needed"
+      ? says("birth_date_needed", "birth_date", refusal.message)
+      : says("needs", refusal.from.length ? "book" : "message", refusal.message);
   }
 
   /** What their plans and passes, and the hours it is open, say. */
@@ -368,6 +408,14 @@ async function* reasonsFor(
     if (plan.getsIn === "bookings") {
       const next = upcoming[0];
       const at = next ? later(next.startsAt, -here.door.opensBefore * 60_000) : null;
+      if (next?.unpaid && at) {
+        return says(
+          "bookings_only",
+          "message",
+          `Pay for ${next.title} at the desk. The door then opens for you ${from(at)}.`,
+          { from: at },
+        );
+      }
       return next && at
         ? says(
             "bookings_only",

@@ -14,6 +14,7 @@ import {
 } from "@composable-os/ui/components/card";
 import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { NeedsPick } from "@composable-os/ui/components/needs-pick";
 import { OptionCard } from "@composable-os/ui/components/option-card";
 import { RadioGroup } from "@composable-os/ui/components/radio-group";
 import { SelectItem } from "@composable-os/ui/components/select";
@@ -58,6 +59,7 @@ const FIELDS = [
   "helpPhone",
   "defibrillator",
   "firstAid",
+  "needs",
 ] as const;
 
 interface PlanDraft {
@@ -84,6 +86,7 @@ export function draftOf(door: Door): Draft {
     helpPhone: door.helpPhone,
     defibrillator: door.defibrillator,
     firstAid: door.firstAid,
+    needs: door.needs,
     code: "",
     plans: Object.fromEntries(
       door.plans.map((p) => [
@@ -102,7 +105,7 @@ export function changeOf(door: Door, draft: Draft): Change | null {
   for (const field of FIELDS) {
     const value = draft[field];
     const now = typeof value === "string" ? blank(value) : value;
-    if (now !== door[field]) change[field] = now;
+    if (JSON.stringify(now) !== JSON.stringify(door[field])) change[field] = now;
   }
   const plans = door.plans.flatMap((p) => {
     const now = draft.plans[keyOf(p)];
@@ -237,6 +240,8 @@ function GettingInPage() {
 
 function DoorEditor({ door, isAdmin }: { door: Door; isAdmin: boolean }) {
   const save = useOpMutation("door.settings.update", { invalidates: ["door."] });
+  // Empty where nothing here can be needed (no levels pack), and then the line is not there.
+  const needed = useOp("needs.choices", {});
   const setCode = useOpMutation("door.code.set", { invalidates: ["door."] });
   // Null: nothing changed on this page, so what the host says is shown.
   const [edited, setEdited] = useState<Draft | null>(null);
@@ -392,6 +397,12 @@ function DoorEditor({ door, isAdmin }: { door: Door; isAdmin: boolean }) {
               disabled={!isAdmin}
             />
             <Documents titles={door.documents.door} none="They sign nothing extra." />
+            <NeedsPick
+              lists={needed.data?.lists ?? []}
+              value={draft.needs}
+              onChange={(needs) => edit({ needs })}
+              disabled={!isAdmin}
+            />
           </CardContent>
         </Card>
         <Card>

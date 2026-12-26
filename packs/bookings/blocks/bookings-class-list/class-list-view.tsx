@@ -14,6 +14,8 @@ export interface ClassListViewWorkRow {
   divider: boolean;
   /** Their bookings are on hold: said beside the name, never why (stage 146). */
   onHold?: boolean;
+  /** What the class needs that they do not have (any more): "Needs Reformer Intro" (stage 157). */
+  missing?: string | null;
 }
 
 export interface ClassListViewQueueGroup {
@@ -30,6 +32,8 @@ export interface ClassListViewField {
   line: string;
   checked: boolean;
   onHold?: boolean;
+  /** What the class needs that they do not have (any more): "Needs Reformer Intro" (stage 157). */
+  missing?: string | null;
 }
 
 export interface ClassListViewProps {
@@ -43,6 +47,24 @@ export interface ClassListViewProps {
   queueGroups: ClassListViewQueueGroup[];
   fields: ClassListViewField[];
   pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
+}
+
+/** What staff see beside a name: never why somebody is on hold, and what they are missing. */
+function Marks({ onHold, missing }: Pick<ClassListViewField, "onHold" | "missing">) {
+  return (
+    <>
+      {onHold ? (
+        <Badge className="phone:self-start" variant="warning">
+          {t("gym.bookings.onHold")}
+        </Badge>
+      ) : null}
+      {missing ? (
+        <Badge className="phone:self-start" variant="warning">
+          {missing}
+        </Badge>
+      ) : null}
+    </>
+  );
 }
 
 export function ClassListView({
@@ -96,9 +118,7 @@ export function ClassListView({
                           <div className="flex flex-col gap-1.5 items-start min-w-0 flex-1 overflow-hidden">
                             <div className="flex flex-wrap gap-2 items-center">
                               <FieldLabel>{field.name}</FieldLabel>
-                              {field.onHold && (
-                                <Badge variant="warning">{t("gym.bookings.onHold")}</Badge>
-                              )}
+                              <Marks onHold={field.onHold} missing={field.missing} />
                             </div>
                             <FieldDescription className="self-stretch">
                               {field.line}
@@ -128,12 +148,8 @@ export function ClassListView({
                     state="default"
                     divider={workRow.divider}
                     fact1={workRow.fact1}
-                    hasAction={workRow.onHold ?? false}
-                    action={
-                      <Badge className="phone:self-start" variant="warning">
-                        {t("gym.bookings.onHold")}
-                      </Badge>
-                    }
+                    hasAction={Boolean(workRow.onHold || workRow.missing)}
+                    action={<Marks onHold={workRow.onHold} missing={workRow.missing} />}
                     hasAttention={false}
                     hasFact1
                     hasFact2={false}

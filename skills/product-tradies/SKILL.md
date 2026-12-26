@@ -52,6 +52,14 @@ written in the private repository (ADR 1180), which is also where a deployed bus
 configuration goes; this repository holds the packs, the plans and made-up sample data only. What
 the definition must say is in the spec ("For the product definition").
 
+A business whose switch is on (`COS_SIDE_MENU`, off for everyone;
+[ADR 2700](../../docs/adr/2700-one-side-menu-behind-a-switch.md)) has the one side menu instead:
+Today, Inbox, Schedule, Jobs, Customers, Stock, Money, Team, Marketing, Reports and one Settings
+for the owner; the office has fewer, a tradie has Today and their time off, the stockroom adds
+Stock. It is `products/tradies/side-menu.ts` in the private repository, and a place added to the
+menu there is added to it too. Enquiries, quotes and past customers are one page until each board
+has its own.
+
 ## Words
 
 The trades words are in the glossary of [`docs/domains/trades.md`](../../docs/domains/trades.md#glossary).
@@ -100,7 +108,7 @@ after its job is paid. Jobs records it (`jobs.service`), and the Past customers 
 each customer, moves the card to Service due and texts only those who said yes to marketing. Each service that
 comes due sends its own reminder, though the card is on Service due already; a customer has at most
 one noted a week, and one marked Not needed sends none. The reminder ends with the page where they
-book (`{booking link}`, set in Settings, Routine email). A card says the job: its number (`J-1001`
+book (`{booking link}`, set in Settings, Messages). A card says the job: its number (`J-1001`
 up), the visit coming up and who goes, or the last job and what was paid; the board reads that from
 what Jobs declares ([ADR 1870](../../docs/adr/1870-an-objects-number-and-its-few-facts.md)). What
 the setup must hold is under "For the product definition" in stage 104.

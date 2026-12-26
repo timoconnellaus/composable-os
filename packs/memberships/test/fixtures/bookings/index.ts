@@ -28,6 +28,13 @@ export default defineExtension({
       titleField: "name",
       fields: { name: { type: "text", label: "Name", required: true } },
     },
+    // A room (stage 158): what a plan's `rooms` relate to. No room bookings here.
+    room: {
+      label: "Room",
+      plural: "Rooms",
+      titleField: "name",
+      fields: { name: { type: "text", label: "Name", required: true } },
+    },
     class: {
       label: "Class",
       plural: "Classes",

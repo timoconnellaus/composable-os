@@ -282,7 +282,7 @@ test("an admin changes a user's role", async ({ page, baseURL }) => {
   await expectNoHorizontalScroll(page);
   await role.click();
   await page.getByRole("option", { name: "Viewer" }).click();
-  await expect(page.getByText(`${name} is now viewer`)).toBeVisible();
+  await expect(page.getByText(`${name}'s role is now Viewer`)).toBeVisible();
 
   await page.reload();
   await expect(

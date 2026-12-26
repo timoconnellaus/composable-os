@@ -37,6 +37,8 @@ export const SUBSCRIPTION_TRIGGERS: readonly PaymentsSubscriptionTrigger[] = [
 ];
 
 const INTERVALS: readonly PaymentsInterval[] = ["week", "month", "year"];
+/** The most amounts one invoice is read with; the host puts far fewer on one. */
+const MAX_CHARGES = 100;
 const REF = /^[A-Za-z0-9_-]{1,255}$/;
 
 function obj(value: unknown): Record<string, unknown> | null {
@@ -162,6 +164,19 @@ export function invoiceOf(value: unknown): PaymentsInvoice | null {
     }
     tax = { amount: t.amount, country: country as string | null };
   }
+  // The amounts added to it (`addCharge`): all of them readable, or the invoice is not.
+  let charges: PaymentsInvoice["charges"];
+  if (i.charges !== undefined) {
+    if (!Array.isArray(i.charges) || i.charges.length > MAX_CHARGES) return null;
+    charges = [];
+    for (const value of i.charges) {
+      const c = obj(value);
+      const chargeId = refOrNull(c?.chargeId);
+      const chargeRef = refOrNull(c?.ref);
+      if (!c || !chargeId || !chargeRef || !minor(c.amount)) return null;
+      charges.push({ chargeId, ref: chargeRef, amount: c.amount });
+    }
+  }
   if (
     !ref ||
     paymentRef === undefined ||
@@ -192,6 +207,7 @@ export function invoiceOf(value: unknown): PaymentsInvoice | null {
     nextAttemptAt,
     hostedUrl,
     ...(tax ? { tax } : {}),
+    ...(charges?.length ? { charges } : {}),
   };
 }
 

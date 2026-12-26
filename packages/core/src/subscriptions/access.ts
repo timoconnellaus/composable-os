@@ -96,7 +96,8 @@ function givingSubscriptionSql(
   planObject: string,
   now: string,
 ): RawBuilder<{ id: string; plan_id: string }> {
-  // And a plan paid once, upfront (ADR 2113): the paid order's line, until its time is over.
+  // And a plan paid once, upfront (ADR 2113): the paid order's line, until its time is over. Bought
+  // for a child, it is the child's (ADR 2231).
   return sql<{ id: string; plan_id: string }>`(SELECT id, plan_id FROM core_subscription
     WHERE holder_person_id = ${personId}
       AND plan_object = ${planObject}
@@ -107,7 +108,7 @@ function givingSubscriptionSql(
     LIMIT 20)
     UNION ALL
     (SELECT o.id, l.record_id AS plan_id FROM core_order_line l JOIN core_order o ON o.id = l.order_id
-    WHERE o.person_id = ${personId}
+    WHERE coalesce(o.for_person_id, o.person_id) = ${personId}
       AND l.price_id IS NOT NULL
       AND l.object_type = ${planObject}
       AND o.state IN ('paid', 'partly_refunded')

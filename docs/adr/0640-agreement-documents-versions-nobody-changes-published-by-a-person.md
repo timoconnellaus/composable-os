@@ -158,3 +158,9 @@ shows the exact snapshot. Pictures were refused and links pinned to their addres
 
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands.
+
+## Amended 2026-12-25: numbers from settings
+
+A working copy may name a setting's number (`{free cancel time}`). Publishing writes the words it says
+that day, before the hash is taken, and a version still never changes. A paper in force whose number
+has changed since says so to staff ([ADR 2392](2392-numbers-in-the-businesss-own-words.md)).

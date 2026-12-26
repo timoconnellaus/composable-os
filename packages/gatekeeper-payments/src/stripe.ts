@@ -17,6 +17,7 @@ import type {
 import { verifySignatureHeader } from "./signature.js";
 import { SUBSCRIPTION_STATUSES, subscriptionEvent } from "./subscription-shape.js";
 import type {
+  PaymentsAddChargeInput,
   PaymentsCancelSubscriptionInput,
   PaymentsChangeSubscriptionInput,
   PaymentsCustomerEmailInput,
@@ -35,6 +36,7 @@ import type {
   PaymentsReader,
   PaymentsReaderAddress,
   PaymentsRegisterReaderInput,
+  PaymentsRemoveChargeInput,
   PaymentsRemoveReaderInput,
   PaymentsResumeSubscriptionInput,
   PaymentsSubscription,
@@ -308,6 +310,12 @@ export class StripeProvider implements PaymentProvider {
     form.set("payment_method_collection", "always");
     form.set("subscription_data[metadata][cos_subscription]", input.subscriptionId);
     if (input.firstPart) this.#firstPart(form, input, input.firstPart);
+    // A one-time line on a subscription's Checkout goes on the first invoice only, on trial too
+    // (docs.stripe.com/api/checkout/sessions/create, line_items; read 2026-12-25).
+    const next = input.firstPart && input.firstPart.amount > 0 ? 2 : 1;
+    for (const [i, fee] of (input.fees ?? []).entries()) {
+      onceLine(form, next + i, input, fee);
+    }
     form.set("subscription_data[billing_mode][type]", "flexible");
     if (input.trialDays !== undefined) {
       form.set("subscription_data[trial_period_days]", String(input.trialDays));
@@ -381,14 +389,84 @@ export class StripeProvider implements PaymentProvider {
     form.set("subscription_data[trial_end]", until);
     form.set("subscription_data[metadata][cos_starts]", until);
     if (part.amount === 0) return;
-    const line = "line_items[1]";
-    form.set(`${line}[price_data][currency]`, input.currency.toLowerCase());
-    form.set(`${line}[price_data][unit_amount]`, String(part.amount));
-    form.set(`${line}[price_data][product_data][name]`, part.description);
-    form.set(`${line}[quantity]`, "1");
+    onceLine(form, 1, input, part);
+  }
+
+  /**
+   * One amount on the subscription's next invoice (docs.stripe.com/api/invoiceitems/create, read
+   * 2026-12-25). An idempotency key is kept for a day at least, so an item already made for this
+   * charge is looked for first: a call cut off and made again days later adds nothing twice.
+   */
+  async addCharge(input: PaymentsAddChargeInput): Promise<{ ref: string }> {
+    const made = await this.#call(
+      "GET",
+      `/v1/invoiceitems?customer=${encodeURIComponent(input.customerRef)}&limit=100`,
+      undefined,
+      undefined,
+      STRIPE_BILLING_VERSION,
+    );
+    const items = Array.isArray(made.body.data) ? made.body.data.map(metadataOf) : [];
+    for (const item of items) {
+      const mark = metadataOf(item.metadata);
+      const ref = stringOrNull(item.id);
+      if (!ref || mark.cos_charge !== input.chargeId) continue;
+      if (mark.cos_subscription === input.subscriptionRef) return { ref };
+      // Made for a subscription that has ended since, which will never take it: off there, and on
+      // here. One already on an invoice is on that payment, so it is not asked for twice.
+      const { removed } = await this.removeCharge({ chargeId: input.chargeId, ref });
+      if (!removed) return { ref };
+    }
+    const form = new URLSearchParams();
+    form.set("customer", input.customerRef);
+    form.set("subscription", input.subscriptionRef);
+    form.set("amount", String(input.amount));
+    form.set("currency", input.currency.toLowerCase());
+    form.set("description", input.description);
+    form.set("discountable", "false");
+    form.set("metadata[cos_charge]", input.chargeId);
+    form.set("metadata[cos_subscription]", input.subscriptionRef);
     if (input.tax) {
-      form.set(`${line}[price_data][tax_behavior]`, "inclusive");
-      form.set(`${line}[price_data][product_data][tax_code]`, input.tax.taxCode);
+      form.set("tax_behavior", "inclusive");
+      form.set("tax_code", input.tax.taxCode);
+    }
+    const { body } = await this.#call(
+      "POST",
+      "/v1/invoiceitems",
+      form,
+      `cos-charge-${input.chargeId}-${input.subscriptionRef}`,
+      STRIPE_BILLING_VERSION,
+    );
+    const ref = stringOrNull(body.id);
+    if (!ref) throw new Error("Stripe answered the charge without an id.");
+    return { ref };
+  }
+
+  /** Only an item on no invoice, or on a draft, can be deleted: the read says why one was not. */
+  async removeCharge(input: PaymentsRemoveChargeInput): Promise<{ removed: boolean }> {
+    const path = `/v1/invoiceitems/${encodeURIComponent(input.ref)}`;
+    try {
+      await this.#call("DELETE", path, undefined, undefined, STRIPE_BILLING_VERSION);
+      return { removed: true };
+    } catch (error) {
+      if (!(error instanceof StripeCallError) || error.outcome !== "refused") throw error;
+      if (error.code === "resource_missing") return { removed: true };
+      let item: Record<string, unknown>;
+      try {
+        ({ body: item } = await this.#call(
+          "GET",
+          path,
+          undefined,
+          undefined,
+          STRIPE_BILLING_VERSION,
+        ));
+      } catch (read) {
+        if (read instanceof StripeCallError && read.code === "resource_missing") {
+          return { removed: true };
+        }
+        throw read;
+      }
+      if (idOf(item.invoice)) return { removed: false };
+      throw error;
     }
   }
 
@@ -889,7 +967,7 @@ export class StripeProvider implements PaymentProvider {
         undefined,
         STRIPE_BILLING_VERSION,
       );
-      const mapped = stripeInvoiceRead(body);
+      const mapped = stripeInvoiceRead(await this.#withEveryLine(body, read.invoiceRef));
       if (!mapped) return { ignored: "unreadable" };
       invoice = mapped;
     }
@@ -902,6 +980,22 @@ export class StripeProvider implements PaymentProvider {
       read.occurredAt,
     );
     return event ? { event } : { ignored: "unreadable" };
+  }
+
+  /** An invoice carries its first ten lines: one with more has them all read (up to 100). */
+  async #withEveryLine(
+    invoice: Record<string, unknown>,
+    ref: string,
+  ): Promise<Record<string, unknown>> {
+    if (metadataOf(invoice.lines).has_more !== true) return invoice;
+    const { body } = await this.#call(
+      "GET",
+      `/v1/invoices/${encodeURIComponent(ref)}/lines?limit=100`,
+      undefined,
+      undefined,
+      STRIPE_BILLING_VERSION,
+    );
+    return { ...invoice, lines: body };
   }
 
   /**
@@ -1616,8 +1710,25 @@ export function stripeInvoiceRead(body: Record<string, unknown>): PaymentsInvoic
     rows.find((row) => row.status === "paid" && row.is_default === true) ??
     rows.find((row) => row.status === "paid");
   const paymentRef = paidRow ? idOf(metadataOf(paidRow.payment).payment_intent) : null;
-  const lines = metadataOf(body.lines).data;
-  const period = metadataOf(metadataOf(Array.isArray(lines) ? lines[0] : undefined).period);
+  const data = metadataOf(body.lines).data;
+  const lines = Array.isArray(data) ? data.map(metadataOf) : [];
+  // The plan's own line says the period: a fee or a charge beside it has dates of its own. An
+  // upgrade's invoice has only proration lines, and the first of those says it.
+  const plan = lines.find((line) => {
+    const parent = metadataOf(line.parent);
+    return (
+      parent.type === "subscription_item_details" &&
+      metadataOf(parent.subscription_item_details).proration !== true
+    );
+  });
+  const period = metadataOf((plan ?? lines[0])?.period);
+  const charges = lines.flatMap((line) => {
+    const chargeId = stringOrNull(metadataOf(line.metadata).cos_charge);
+    const details = metadataOf(metadataOf(line.parent).invoice_item_details);
+    const item = idOf(details.invoice_item);
+    const amount = nonNegativeInteger(line.amount);
+    return chargeId && item && amount !== null ? [{ chargeId, ref: item, amount }] : [];
+  });
   const taxed = metadataOf(body.automatic_tax).enabled === true;
   const taxes = Array.isArray(body.total_taxes) ? body.total_taxes.map(metadataOf) : [];
   let tax: PaymentsInvoice["tax"];
@@ -1646,7 +1757,26 @@ export function stripeInvoiceRead(body: Record<string, unknown>): PaymentsInvoic
     nextAttemptAt: seconds(body.next_payment_attempt),
     hostedUrl: hosted?.startsWith("https://") && hosted.length <= 2000 ? hosted : null,
     ...(tax ? { tax } : {}),
+    ...(charges.length ? { charges } : {}),
   };
+}
+
+/** A line charged once, on the first invoice of a subscription's Checkout. */
+function onceLine(
+  form: URLSearchParams,
+  index: number,
+  input: Pick<SubscriptionCheckoutInput, "currency" | "tax">,
+  item: { amount: number; description: string },
+): void {
+  const line = `line_items[${index}]`;
+  form.set(`${line}[price_data][currency]`, input.currency.toLowerCase());
+  form.set(`${line}[price_data][unit_amount]`, String(item.amount));
+  form.set(`${line}[price_data][product_data][name]`, item.description);
+  form.set(`${line}[quantity]`, "1");
+  if (input.tax) {
+    form.set(`${line}[price_data][tax_behavior]`, "inclusive");
+    form.set(`${line}[price_data][product_data][tax_code]`, input.tax.taxCode);
+  }
 }
 
 /** The PaymentsEvent a Stripe event stands for, or null for one this gatekeeper ignores. */

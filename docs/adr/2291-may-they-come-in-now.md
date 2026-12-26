@@ -42,6 +42,10 @@ one answer, and the person must be told what to do about it.
   someone with no date of birth is asked for it.
 - An induction, a photo and what one person may do at the door are not reasons yet: the records they
   need were not on main when this was built.
+- **2026-12-25 (stage 158).** Something booked that has money still to pay lets nobody in by itself: an
+  object names its own money and when it was paid (`personRules.came.paid`), and a room booking does.
+  Where nothing else lets them in, the reason is `owing`: "Pay for Sauna at the desk to get in." A plan
+  that opens the door still does, and staff may let them past.
 - A business with no door settings goes on as it did: staff let people in.
 
 ## Note (2026-12-25): with more than one location (stage 168)
@@ -51,3 +55,9 @@ one answer, and the person must be told what to do about it.
 - A booking opens the door of the location it is at, and no other, and a check-in ticks only that.
 - With no location named, `door.may`, `me.getIn` and `me.getIn.code` answer for the person's home. The
   app asks about the location picked on Home or Book. Settings and Who's in now pick one at the top.
+
+## Amended 2026-12-25 (stage 157, ADR 2173)
+
+A location may ask for a level or a skill before somebody gets in: an induction. It is the reason `needs`,
+said after what their plan says and before a time with nobody on. It is not asked of somebody booked in
+now. A photo of the member is still not a reason.

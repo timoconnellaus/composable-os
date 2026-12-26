@@ -4,7 +4,8 @@
 // 1. New notices: core_notifications rows past a keyset cursor (created_at, id), lagging 30 s
 //    behind now so rows of batches still committing are not skipped, read through
 //    core_notifications_created_idx. Each goes to the external channels its recipient chose for
-//    its type (`routeNotification`), on the org connection the admin picked per channel.
+//    its type (`routeNotification`), on the org connection the admin picked per channel; one for
+//    their phone waits in the ledger for the pass that sends those (push.ts, ADR 2083).
 // 2. Escalation: "Approvals waiting" notices still unread `escalationMinutes` after they were
 //    written go out on `escalationChannels`, unless the notice already went out externally by
 //    preference or its change set has nothing pending any more. Escalations are not notices, so
@@ -26,8 +27,10 @@ import type { ModelRunner } from "../ai/client.ts";
 import { zonedTime } from "../automations/cron.ts";
 import { loadAutomationSettings } from "../automations/registry.ts";
 import { newId } from "../ids.ts";
+import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import { notificationHref } from "../operations/notification.ts";
 import { roleHasPermission } from "../principals.ts";
+import { pushTarget } from "../push/devices.ts";
 import { jsonList } from "../records/common.ts";
 import {
   type CallIntegration,
@@ -64,7 +67,10 @@ import {
   loadPreferences,
   type UserNotificationPreferences,
 } from "./preferences.ts";
+import { sendWaitingNoticePushes } from "./push.ts";
 import {
+  CONNECTION_CHANNELS,
+  type ConnectionChannelId,
   type DeliveryOutcome,
   EXTERNAL_CHANNELS,
   type ExternalChannelId,
@@ -91,6 +97,8 @@ export interface DeliveryDeps {
   /** The app's public origin (`https://crm.example.com`), for absolute links; null: no links. */
   appOrigin: string | null;
   callIntegration: CallIntegration;
+  /** The host's own calls, for alerts on phones; absent: none are sent. */
+  integrations?: IntegrationRuntime;
   /** The digest email's composer. Default: plainDigest. */
   composeDigest?: DigestComposer;
   /** Model roles for the digest's AI overview (`summarise`); none: the plain digest. */
@@ -215,7 +223,9 @@ async function loadRecipients(
 }
 
 interface Targets {
-  channels: Partial<Record<ExternalChannelId, NotificationChannel>>;
+  channels: Partial<Record<ConnectionChannelId, NotificationChannel>>;
+  /** Alerts on phones are set up here. */
+  push: boolean;
   email: ChannelTarget | null;
   problems: string[];
 }
@@ -224,8 +234,8 @@ async function resolveTargets(
   db: Kysely<CoreDatabase>,
   settings: DeliverySettings,
 ): Promise<Targets> {
-  const out: Targets = { channels: {}, email: null, problems: [] };
-  for (const channel of EXTERNAL_CHANNELS) {
+  const out: Targets = { channels: {}, push: false, email: null, problems: [] };
+  for (const channel of CONNECTION_CHANNELS) {
     const connectionId = settings[channel];
     if (!connectionId) continue;
     const resolved = await resolveChannelTarget(db, channel, connectionId);
@@ -309,7 +319,8 @@ async function deliverNew(
       if (!recipient) return;
       const notice = toNotificationRecord(row);
       const chosen = routeNotification(notice.type, preferences.get(row.user_id)?.channels).filter(
-        (c): c is ExternalChannelId => c !== "inApp" && Boolean(targets.channels[c]),
+        (c): c is ExternalChannelId =>
+          c !== "inApp" && (c === "push" ? targets.push : Boolean(targets.channels[c])),
       );
       if (!chosen.length) return;
       // Seen in the app already, or an approval nobody has to make any more: nothing to send.
@@ -319,13 +330,21 @@ async function deliverNew(
       const allowed = await disclosable(deps.db, notice);
       for (const channel of chosen) {
         const key = `n:${notice.id}:${channel}`;
+        if (channel === "push" && allowed) {
+          await claimDelivery(
+            deps.db,
+            { key, kind: "notification", channel, userId: recipient.id, status: "waiting" },
+            nowIso,
+          );
+          continue;
+        }
         report.notifications.push(
           allowed
             ? await deliverNotice(
                 deps,
                 notice,
                 recipient,
-                targets.channels[channel] as NotificationChannel,
+                targets.channels[channel as ConnectionChannelId] as NotificationChannel,
                 "notification",
                 key,
                 nowIso,
@@ -625,7 +644,7 @@ async function unreadNotices(
 }
 
 /**
- * One delivery tick. While no channel is configured it runs only the digest pass (in-app), which
+ * One delivery tick. While no channel is configured, and no alerts on phones, it runs only the digest pass (in-app), which
  * reads the settings, the cron state and the automation timezone and stops there outside the
  * digest window. Returns what it sent, for logs and tests.
  */
@@ -635,14 +654,39 @@ export async function runNotificationDelivery(deps: DeliveryDeps): Promise<Deliv
   const targets: Targets =
     settings.email || settings.slack
       ? await resolveTargets(deps.db, settings)
-      : { channels: {}, email: null, problems: [] };
+      : { channels: {}, push: false, email: null, problems: [] };
+  targets.push = Boolean(deps.integrations?.callAsHost) && (await pushTarget(deps.db)) !== null;
   report.problems.push(...targets.problems);
   const external = Object.keys(targets.channels).length > 0;
+  const nowIso = deps.now.toISOString();
   const state = await loadDeliveryState(deps.db);
   const before = JSON.stringify(state);
   const passes: [string, () => Promise<void>][] = [];
-  if (external) {
+  if (external || targets.push) {
     passes.push(["notifications", () => deliverNew(deps, targets, state, report)]);
+  }
+  if (targets.push) {
+    passes.push([
+      "alerts",
+      async () => {
+        report.notifications.push(
+          ...(await sendWaitingNoticePushes(
+            {
+              db: deps.db,
+              integrations: deps.integrations,
+              noticeOf: toNotificationRecord,
+              current: async (notice) =>
+                (await disclosable(deps.db, notice)) &&
+                (notice.type !== "approval.pending" ||
+                  (await stillPending(deps.db, notice.link, nowIso))),
+            },
+            nowIso,
+          )),
+        );
+      },
+    ]);
+  }
+  if (external) {
     passes.push(["escalation", () => escalate(deps, settings, targets, state, report)]);
   }
   // The daily digest also goes in-app, so it runs with no channel configured (ADR 0206).

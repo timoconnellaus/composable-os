@@ -9,7 +9,9 @@ import {
   ClockIcon,
   CopyIcon,
   DoorOpenIcon,
+  HandCoinsIcon,
   HomeIcon,
+  IdCardIcon,
   InboxIcon,
   LayoutDashboardIcon,
   type LucideIcon,
@@ -44,6 +46,7 @@ export interface NavItem {
     | "/organisations"
     | "/orders"
     | "/subscriptions"
+    | "/owing"
     | "/tasks"
     | "/automations"
     | "/notifications"
@@ -51,6 +54,7 @@ export interface NavItem {
     | "/approvals"
     | "/suggested-contacts"
     | "/duplicates"
+    | "/proofs"
     | "/trash"
     | "/settings"
     | "/settings/approval-policy"
@@ -115,6 +119,13 @@ export const MAIN_NAV: NavItem[] = [
     icon: RepeatIcon,
     keywords: ["members", "trials", "past due", "failing", "recurring", "plans", "cancel"],
   },
+  {
+    to: "/owing",
+    label: "Owes money",
+    icon: HandCoinsIcon,
+    keywords: ["debt", "failed payment", "overdue", "unpaid", "arrears", "late"],
+    permission: "subscriptions:manage",
+  },
   { to: "/tasks", label: "Tasks", icon: CheckSquareIcon, keywords: ["todo"] },
   {
     to: "/assistant",
@@ -145,6 +156,13 @@ export const MAIN_NAV: NavItem[] = [
     label: "Duplicates",
     icon: CopyIcon,
     keywords: ["merge", "dedupe", "same name", "possible duplicates", "clean up"],
+  },
+  {
+    to: "/proofs",
+    label: "Cards to check",
+    icon: IdCardIcon,
+    keywords: ["proof", "student", "senior", "concession", "price", "verify"],
+    permission: "proof:check",
   },
   { to: "/activity", label: "Activity", icon: ActivityIcon, keywords: ["timeline", "notes"] },
   { to: "/trash", label: "Trash", icon: Trash2Icon, keywords: ["deleted", "restore"] },
@@ -253,7 +271,17 @@ export const SETTINGS_NAV: NavItem[] = [
     to: "/settings/orders",
     label: "Order settings",
     icon: ShoppingBagIcon,
-    keywords: ["currency", "payments", "expiry", "part payment", "return sites", "settings"],
+    keywords: [
+      "currency",
+      "payments",
+      "failed payment",
+      "late",
+      "owed",
+      "expiry",
+      "part payment",
+      "return sites",
+      "settings",
+    ],
     adminOnly: true,
   },
   {

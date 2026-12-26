@@ -148,3 +148,9 @@ Postgres fires triggers recursively, so a ported trigger guards its re-entry wit
 `pg_trigger_depth()`, and `INSERT OR REPLACE` does not exist there
 (`packages/db/postgres/README.md`, "Porting a trigger"). D1's own limits no longer bind; the bounds
 set from them stay in the code as they are.
+
+## Amended 2026-12-25 (stage 186, ADR 2460)
+
+The write of a shift also checks the certificates its kind of work, or its person's role, needs. Where
+the business says one that is missing or out of date stops them, the write is refused with
+`rule: "certificate"`, and a series makes the date with nobody on it. See [ADR 2460](2460-certificates-staff-hold-and-work-that-needs-them.md).

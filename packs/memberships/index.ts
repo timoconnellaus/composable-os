@@ -34,15 +34,34 @@ import {
   ageFields,
   anywayFields,
   defineExtension,
+  NEEDS,
+  needsField,
+  WHO_CAN_FIELDS,
   WORKS_AT_FIELDS,
+  whoFields,
+  whoPlansField,
   worksAtFields,
 } from "@composable-os/sdk";
+import { membershipsAutomations } from "./automations.ts";
 import { membershipsDashboards } from "./dashboards.ts";
 import { buyPlan, plans, savePlan, staffPlans } from "./plan-tools.ts";
-import { buy, givePass, holdings, mine, passTypes, voidPass } from "./tools.ts";
+import { membershipsRoutineMail } from "./routine-mail.ts";
+import {
+  buy,
+  givePass,
+  holdings,
+  mine,
+  passTypes,
+  roomPlans,
+  roomPlansSave,
+  voidPass,
+} from "./tools.ts";
 
-/** Who a plan or pass is for by age, which anyone deciding on one reads (ADR 2041). */
-const AGE_READS = [AGES.from, AGES.to, AGES.in];
+/** Who a plan or a pass type is for, which anyone deciding on one reads: its ages (ADR 2041), and what somebody has first (ADR 2170). */
+const WHO_READS = [AGES.from, AGES.to, AGES.in, NEEDS.field];
+
+/** Who can have a plan, one of its prices or a pass (stage 170, ADR 2300). */
+const whoCanFields = () => ({ ...whoFields(), ...whoPlansField("memberships.plan") });
 
 /** Where a plan or a pass works, which anyone deciding on one reads (ADR 2281). */
 const WORKS_READS = [WORKS_AT_FIELDS.field, WORKS_AT_FIELDS.locations];
@@ -81,6 +100,13 @@ const PAY_NAMES = {
   date: "payDate",
   first: "payFirst",
 };
+
+/** What happens to a plan someone is getting too old for (stage 163, ADR 2233). */
+const TOO_OLD = [
+  { value: "move", label: "Move them to another plan" },
+  { value: "end", label: "End it" },
+  { value: "ask", label: "Ask the family" },
+];
 
 /** How a price is shown to members: by the week, or as it is paid. */
 const SHOW_AS = [
@@ -188,7 +214,7 @@ const limits = (readOnly: boolean) =>
   }) as const;
 
 /**
- * A plan's or a pass type's own booking window (stage 153, ADR 2130), read from the plan itself, not
+ * A plan's or a pass type's own booking rules (stage 153, ADR 2130), read from the plan itself, not
  * copied onto what it grants: a gym that opens booking further ahead does so for everyone on it.
  */
 const WINDOW = {
@@ -212,6 +238,15 @@ const WINDOW = {
     min: 0,
     max: 10_080,
     step: 1,
+    personApproves: true,
+  },
+  // The same class every week (stage 166, ADR 2260), where Bookings leaves it to chosen plans.
+  repeatsClasses: {
+    type: "boolean",
+    label: "Can repeat a class every week",
+    description:
+      "Asked only when the Class settings let chosen plans repeat a class. Then people on it can " +
+      "have the same class booked for them every week.",
     personApproves: true,
   },
 } as const;
@@ -252,6 +287,20 @@ const SPENDS_ON_SESSIONS = {
 };
 
 const SPENDS_ON = [SPENDS_ON_CLASSES, SPENDS_ON_SESSIONS];
+
+/**
+ * A room its member books for themselves (`bookings.roombooking`, stage 158), when their plan
+ * includes the room and works where it is. Counted on its own, so a sauna never uses up a class, and against the plan as it
+ * is now: a room added to a plan is every member's on it, new and old (ADR 2182).
+ */
+const SPENDS_ON_ROOMS = {
+  object: "bookings.roombooking",
+  when: [
+    { field: "roomId", in: "plan.rooms", empty: "none" as const },
+    { field: "placeId", worksAt: true as const },
+  ],
+  apart: { uses: "plan.roomUses", per: "week" as const },
+};
 
 const RUNNING = ["trialing", "active", "past_due", "unpaid", "paused"] as const;
 
@@ -295,11 +344,18 @@ export default defineExtension({
       "location.shown",
       "location.values.list",
       "location.values.set",
+      // Who else each is for, and the offers on it (stage 170, ADRs 2300 and 2302).
+      "person.whoFits",
+      "discount.onSale",
+      // What a plan or a pass needs first, and what staff may ask for (stage 157).
+      "needs.check",
+      "needs.choices",
       "order.start",
       // The member's own id and the children staff linked to them (ADR 0540).
       "me.family",
     ],
-    modules: ["ops"],
+    // routine-mail and email-send: the one email before an intro ends (routine-mail.ts).
+    modules: ["ops", "routine-mail", "email-send"],
   },
   objects: {
     plan: {
@@ -315,6 +371,10 @@ export default defineExtension({
       place: { key: "people", order: 30 },
       // Who may hold it, by age (stage 144, ADR 2041): the member's, never the payer's.
       ages: AGES,
+      // And by who they are: new here, with proof, a local, a family (stage 170, ADR 2300).
+      whoCan: WHO_CAN_FIELDS,
+      // A level or a skill they have first (stage 157, ADR 2170): the member, never the payer.
+      needs: NEEDS,
       fields: {
         title: { type: "text", label: "Title", required: true },
         summary: {
@@ -358,7 +418,29 @@ export default defineExtension({
         ...limits(false),
         ...worksAtFields(),
         ...WINDOW,
+        // Set beside the room, on Bookings' Rooms screen (roomPlansSave).
+        rooms: {
+          type: "relation",
+          label: "Rooms it includes",
+          to: "bookings.room",
+          many: true,
+          description:
+            "Rooms {term:customers} on this plan book at no extra cost. Empty: none. A change " +
+            "reaches everyone on the plan at once.",
+          personApproves: true,
+        },
+        roomUses: {
+          type: "number",
+          label: "Room bookings a week",
+          min: 1,
+          max: 100,
+          step: 1,
+          description: "All its rooms together. Empty: as often as each room allows.",
+          personApproves: true,
+        },
         ...ageFields(),
+        ...whoCanFields(),
+        ...needsField(),
         trialDays: {
           type: "number",
           label: "Free trial (days)",
@@ -411,6 +493,15 @@ export default defineExtension({
           step: 1,
         },
         payFirst: { type: "select", label: "The first payment is", options: PAY_FIRST_OPTIONS },
+        // When someone on it gets too old for it (ADR 2233): empty, as Ages and families says.
+        tooOld: {
+          type: "select",
+          label: "When someone is too old for it",
+          options: TOO_OLD,
+          description: "Empty: as Settings, Ages and families, says.",
+        },
+        tooOldPlan: { type: "relation", label: "The plan they move to", to: "memberships.plan" },
+        tooOldPrice: { type: "relation", label: "At this price", to: "memberships.price" },
         showAs: {
           type: "select",
           label: "Show its prices as",
@@ -436,7 +527,9 @@ export default defineExtension({
           "fromMinute",
           "untilMinute",
           ...WORKS_READS,
-          ...AGE_READS,
+          ...WHO_READS,
+          "rooms",
+          "roomUses",
           "trialDays",
           "opensDays",
           "closesMinutes",
@@ -462,10 +555,22 @@ export default defineExtension({
             length: "length",
             next: "next",
             shown: "shown",
+            // Where a price for some people goes once someone stops being one of them (ADR 2302).
+            after: "whoAfter",
             order: "position",
             saleWindow: { from: "saleFrom", until: "saleTo" },
           },
           payDay: { settings: PAY_NAMES, plan: PAY_NAMES },
+          tooOld: { what: "tooOld", plan: "tooOldPlan", price: "tooOldPrice" },
+          // Taken once with the first payment, each as its own line (stage 160, ADR 2200).
+          joiningFees: {
+            object: "fee",
+            plan: "plan",
+            price: "price",
+            name: "name",
+            amount: "amount",
+            order: "position",
+          },
           trialDays: "trialDays",
           // Staff pause a membership for a set time (decision 10, ADR 0531): nothing charged, no
           // classes, until the provider resumes it on its date.
@@ -520,6 +625,8 @@ export default defineExtension({
       description:
         "One price of a membership plan: how much, how often it is paid, how long it lasts and " +
         "the price it moves to after. A plan can have several, for the {term:customer} to choose from.",
+      // A price of its own for some people: $98, $88 with proof.
+      whoCan: WHO_CAN_FIELDS,
       fields: {
         title: {
           type: "text",
@@ -580,6 +687,15 @@ export default defineExtension({
             { value: "hidden", label: "No, staff only" },
           ],
         },
+        ...whoCanFields(),
+        whoAfter: {
+          type: "relation",
+          label: "If it stops being theirs",
+          to: "memberships.price",
+          description:
+            "The price they move to when their proof ends, or they stop being who it is for; they " +
+            "are told first. Empty: the plan's usual one.",
+        },
         saleFrom: { type: "datetime", label: "On sale from" },
         saleTo: { type: "datetime", label: "On sale until" },
       },
@@ -598,6 +714,31 @@ export default defineExtension({
           "saleTo",
         ],
         when: [{ field: "shown", in: ["shown"] }, { via: "plan" }],
+      },
+      indexes: [["plan"]],
+    },
+    // One joining fee of one plan, or of one of its prices (stage 160, ADR 2200). Not public: what
+    // someone is charged on joining is the host's answer for them (`subscription.quote`).
+    fee: {
+      label: "Joining fee",
+      plural: "Joining fees",
+      icon: "tag",
+      titleField: "name",
+      navigation: "none",
+      description:
+        "A fee taken once, with the first payment on a membership plan. A {term:customer} who " +
+        "moves between plans without a break is not charged it again.",
+      fields: {
+        name: { type: "text", label: "Name", required: true, maxLength: 60 },
+        plan: { type: "relation", label: "Plan", to: "memberships.plan", required: true },
+        price: {
+          type: "relation",
+          label: "Only with this price",
+          to: "memberships.price",
+          description: "Empty: with every price of the plan.",
+        },
+        amount: { type: "currency", label: "Amount", required: true, min: 0, byLocation: true },
+        position: { type: "number", label: "Order", min: 0, max: 1000, step: 1 },
       },
       indexes: [["plan"]],
     },
@@ -655,6 +796,8 @@ export default defineExtension({
       },
       worksAt: { ...WORKS_AT_FIELDS, follows: "plan" },
       states: { field: "status", initial: "active", moves: followMoves },
+      // Holding one is having been here, and being on its plan (stage 170, ADR 2300).
+      joined: { person: "person", live: RUNNING, until: "until", plan: "plan" },
       // A member reads their own; a parent or guardian staff linked to a child reads the child's
       // too, read only (ADR 0540): what the child has left to book with.
       customer: {
@@ -688,9 +831,13 @@ export default defineExtension({
           live: ["trialing", "active", "past_due"],
           // An unlimited plan: empty uses is unlimited here, and only here.
           emptyIsUnlimited: true,
-          spendsOn: SPENDS_ON,
+          spendsOn: [...SPENDS_ON, SPENDS_ON_ROOMS],
           // The plan's own booking window (ADR 2130), for as long as they hold it.
-          windows: { opensDays: "plan.opensDays", closesMinutes: "plan.closesMinutes" },
+          windows: {
+            opensDays: "plan.opensDays",
+            closesMinutes: "plan.closesMinutes",
+            repeats: "plan.repeatsClasses",
+          },
         },
       },
       timelineLinks: ["person"],
@@ -708,6 +855,10 @@ export default defineExtension({
         "intro offer, one per person.",
       place: { key: "people", order: 32 },
       ages: AGES,
+      // And by who they are: new here, with proof, a local, a family (stage 170, ADR 2300).
+      whoCan: WHO_CAN_FIELDS,
+      // A level or a skill they have first (stage 157, ADR 2170): the member, never the payer.
+      needs: NEEDS,
       fields: {
         title: { type: "text", label: "Title", required: true },
         summary: { type: "text", label: "What it gives, in a line" },
@@ -733,11 +884,21 @@ export default defineExtension({
         ...worksAtFields(),
         ...WINDOW,
         ...ageFields(),
+        ...whoCanFields(),
+        ...needsField(),
         onePerPerson: {
           type: "boolean",
           label: "Intro offer: one per person",
           description:
             "A person buys one of these once, across every pass type marked so, signed in.",
+        },
+        suggestPlan: {
+          type: "relation",
+          label: "Plan to suggest before it ends",
+          to: "memberships.plan",
+          description:
+            "Three days before the pass ends, its {term:customer} is emailed this plan, once. " +
+            "Empty: nothing is sent.",
         },
         status: { type: "select", label: "Status", default: "draft", options: ON_SALE },
       },
@@ -750,12 +911,13 @@ export default defineExtension({
           "price",
           "uses",
           "validDays",
+          "covers",
           "classTypes",
           "weekdays",
           "fromMinute",
           "untilMinute",
           ...WORKS_READS,
-          ...AGE_READS,
+          ...WHO_READS,
           "onePerPerson",
           "opensDays",
           "closesMinutes",
@@ -848,6 +1010,8 @@ export default defineExtension({
           { from: "active", to: "void", by: ["host"], tools: ["voidPass"], final: true },
         ],
       },
+      // So is a pass, but one refunded or given in error (stage 170, ADR 2300).
+      joined: { person: "person", states: ["active"], live: ["active"], until: "until" },
       // The pass type's ages (stage 144, ADR 2041), today, for a pass staff give by hand; a bought
       // one was asked when its order started.
       agesOf: { person: "person", of: "passtype", enter: ["active"], anyway: "anywayRules" },
@@ -886,7 +1050,11 @@ export default defineExtension({
           live: ["active"],
           spendsOn: SPENDS_ON,
           // The plan's own booking window (ADR 2130), for as long as they hold it.
-          windows: { opensDays: "passtype.opensDays", closesMinutes: "passtype.closesMinutes" },
+          windows: {
+            opensDays: "passtype.opensDays",
+            closesMinutes: "passtype.closesMinutes",
+            repeats: "passtype.repeatsClasses",
+          },
         },
       },
       timelineLinks: ["person"],
@@ -1083,6 +1251,14 @@ export default defineExtension({
   // plan. Off until a person sets it; what any law requires is the business's to confirm.
   settingsPlace: "people",
   settings: {
+    plansUrl: {
+      type: "text",
+      label: "Where your plans are",
+      description:
+        "The page on your site with your plans (https), linked from the email sent before an " +
+        "intro pass ends, when it is on your site (Settings → Routine email). Empty: no link.",
+      personApproves: true,
+    },
     // One payment day (stage 151, ADR 2112). It changes nothing for a member who has joined.
     payDay: {
       type: "select",
@@ -1129,11 +1305,15 @@ export default defineExtension({
         "whether a law asks for one, and how long, is for your lawyer. Shortening it never " +
         "shortens the period of someone who joined before.",
       default: 0,
+      // A paper states it as {cooling off time} (stage 179, ADR 2392).
+      says: { name: "cooling off time", as: "days" },
       min: 0,
       max: 30,
       personApproves: true,
     },
   },
+  routineMail: membershipsRoutineMail,
+  automations: membershipsAutomations,
   tools: {
     plans,
     passTypes,
@@ -1145,6 +1325,8 @@ export default defineExtension({
     voidPass,
     staffPlans,
     savePlan,
+    roomPlans,
+    roomPlansSave,
   },
   dashboards: membershipsDashboards,
   // Staff screens in the product's admin (stage 47, ADR 0660): a person's memberships and passes,
@@ -1179,6 +1361,20 @@ export default defineExtension({
       width: "wide",
       place: { key: "people", order: 30 },
       opens: ["staffPlans", "savePlan"],
+    },
+    // What a pass type needs first, on its own page (stage 157); a plan's is in the plan editor.
+    passTypeNeeds: {
+      label: "Who can have it",
+      block: "memberships-plan-editor",
+      export: "PassTypeNeeds",
+      width: "narrow",
+      writes: ["memberships.passtype"],
+      record: {
+        object: "memberships.passtype",
+        as: "passTypeId",
+        tab: "overview",
+        covers: [NEEDS.field],
+      },
     },
   },
   // Its section of My account (stage 48, ADR 0710): a member's memberships and passes, and a linked

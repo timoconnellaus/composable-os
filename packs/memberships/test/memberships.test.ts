@@ -37,6 +37,8 @@ const KNOWN = {
     "bookings.booking",
     "bookings.service",
     "bookings.appointment",
+    "bookings.room",
+    "bookings.roombooking",
   ],
 };
 
@@ -119,6 +121,9 @@ function hostWith(locations = [MAIN]): TestHost {
       // Nothing has a price or an age of its own at a location (stage 168).
       "location.values.at": () => ({ location: "loc_main", items: [] }),
       "location.shown": () => ({ items: locations, home: null }),
+      // Nobody is told apart and nothing is on offer (stage 170).
+      "person.whoFits": () => ({ personId: null, items: [] }),
+      "discount.onSale": () => ({ items: [] }),
       "public.list": (input) => ({
         items: [...(host.records.get(String(input.object))?.values() ?? [])].map((v) => ({
           id: v.id,
@@ -270,6 +275,10 @@ describe("the manifest", () => {
       "location.shown",
       "location.values.list",
       "location.values.set",
+      "person.whoFits",
+      "discount.onSale",
+      "needs.check",
+      "needs.choices",
       "order.start",
       "me.family",
     ]);
@@ -303,6 +312,8 @@ describe("the tools", () => {
             lengthUnit: "none",
             length: null,
             next: null,
+            who: { words: null, fits: true, needs: null, proofs: [] },
+            offer: null,
           },
         ],
       }),
@@ -311,6 +322,11 @@ describe("the tools", () => {
     expect(host.calls.map((c) => c.operation)).toEqual([
       "public.list",
       "public.list",
+      // The plan, its price, and the offers on both (stage 170).
+      "person.whoFits",
+      "person.whoFits",
+      "discount.onSale",
+      // What differs where they would join (stage 168).
       "location.values.at",
       "location.values.at",
       "location.shown",

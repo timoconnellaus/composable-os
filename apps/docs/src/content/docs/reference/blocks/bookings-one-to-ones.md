@@ -16,23 +16,27 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-one-to-ones` |
 | Files | `one-to-ones.tsx`, `book-one-to-one.tsx`, `my-one-to-one.tsx`, `LICENSE` |
-| Depends on | [bookings-one-to-one-parts](/reference/blocks/bookings-one-to-one-parts/), [ui-button](/reference/blocks/ui-button/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-item](/reference/blocks/ui-item/), [ui-select](/reference/blocks/ui-select/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [web-agree](/reference/blocks/web-agree/), [web-birth-date](/reference/blocks/web-birth-date/) |
+| Depends on | [bookings-one-to-one-parts](/reference/blocks/bookings-one-to-one-parts/), [ui-button](/reference/blocks/ui-button/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-item](/reference/blocks/ui-item/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [web-agree](/reference/blocks/web-agree/), [web-birth-date](/reference/blocks/web-birth-date/), [web-family](/reference/blocks/web-family/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings`, `lucide-react` |
 
 ## Operations it calls
 
 Through its hooks; the host decides what each caller may do.
 
-- [`location.shown`](/reference/operations/location/#locationshown)
 - [`x.bookings.oneToOnes`](/packs/bookings/tools/#onetoones)
 - [`x.bookings.oneToOneTimes`](/packs/bookings/tools/#onetoonetimes)
 - [`x.bookings.oneToOneCheck`](/packs/bookings/tools/#onetoonecheck)
 - [`x.bookings.bookOneToOne`](/packs/bookings/tools/#bookonetoone)
+- [`x.bookings.whatToBring`](/packs/bookings/tools/#whattobring)
+- [`x.bookings.changeGear`](/packs/bookings/tools/#changegear)
 - [`x.bookings.myOneToOnes`](/packs/bookings/tools/#myonetoones)
 - [`x.bookings.cancelOneToOne`](/packs/bookings/tools/#cancelonetoone)
 - [`x.bookings.moveOneToOne`](/packs/bookings/tools/#moveonetoone)
 - [`me.birthDate.set`](/reference/operations/me/#mebirthdateset)
 - [`me.family`](/reference/operations/me/#mefamily)
+- [`me.family.statement`](/reference/operations/me/#mefamilystatement)
+- [`me.family.sign`](/reference/operations/me/#mefamilysign)
+- [`me.family.askToSign`](/reference/operations/me/#mefamilyasktosign)
 - [`me.agreements.due`](/reference/operations/me/#meagreementsdue)
 - [`me.agreements.accept`](/reference/operations/me/#meagreementsaccept)
 

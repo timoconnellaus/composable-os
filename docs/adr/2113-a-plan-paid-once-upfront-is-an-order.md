@@ -32,3 +32,7 @@ period, and one missed stop charges a person for a second year.
   When one is built it reads these two dates.
 - A later check on who may buy a plan (age, hold) is called for an order's line with a `price_id` as
   well as for a subscription's start.
+
+**Amended 2026-12-25** ([ADR 2302](2302-an-offer-on-a-membership.md)): an offer on memberships may take
+money off a plan paid once upfront too, as an adjustment on its order, and who can have the plan and
+its price is asked when the order starts ([ADR 2300](2300-one-rule-for-who-can-have-something.md)).

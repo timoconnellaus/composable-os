@@ -485,7 +485,7 @@ describe("a bespoke product's menu", () => {
     const text = read(dir, "product.ts");
     expect(text).toContain("menu:");
     expect(text).toContain('"label": "Classes"');
-    expect(text).toContain('packs: ["bookings","content","courses"');
+    expect(text).toContain('packs: ["bookings","community","content","courses"');
     // And its staff theme (ADR 1041 as amended 2026-12-11), which the host and the phone wear.
     expect(text).toContain('theme: "Gym",');
     expect(copied.output).toContain("Its staff apps wear its theme too: Gym.");
@@ -572,7 +572,8 @@ describe("a bespoke product's menu", () => {
     });
     writeFileSync(
       join(dir, "product.ts"),
-      read(dir, "product.ts").replace('"staffmember": {', '"coach": {'),
+      // The word's own entry: the menu's roles have one of the same name.
+      read(dir, "product.ts").replace(/"staffmember": \{(?=\s*"one")/, '"coach": {'),
     );
     world.cf.calls.length = 0;
     const refused = await cos("deploy", "--skip-build", "--no-typecheck");
@@ -1912,6 +1913,8 @@ describe("blocks (criterion 10)", () => {
       "bookings.mine",
       "bookings.bookings",
       "bookings.oneToOnes",
+      "bookings.rooms",
+      "bookings.coaches",
       "memberships.memberships",
     ]);
     expect(wiring()).not.toContain("courses");

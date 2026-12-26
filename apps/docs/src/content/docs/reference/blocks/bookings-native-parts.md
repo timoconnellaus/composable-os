@@ -15,9 +15,9 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-native-parts` |
-| Files | `check-in-code.tsx`, `kiosk.tsx`, `assets/bee9d0edb11b05b0.png`, `LICENSE` |
+| Files | `check-in-code.tsx`, `kiosk.tsx`, `what-to-bring.tsx`, `assets/bee9d0edb11b05b0.png`, `LICENSE` |
 | Depends on | [native-base](/reference/blocks/native-base/) |
-| Packages | `lucide-react-native` |
+| Packages | `@composable-os/pack-bookings`, `lucide-react-native` |
 
 ## Operations it calls
 

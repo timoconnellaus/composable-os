@@ -9,9 +9,16 @@
 import type { ScreenLinks } from "@composable-os/client";
 import { dateIn, formatClock } from "@composable-os/client";
 import type { BookingsHooks, MarkResult } from "@composable-os/pack-bookings/client";
-import { classTime, ordinal, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
+import {
+  classTime,
+  missingLabel,
+  ordinal,
+  todayIn,
+  viewerTimeZone,
+} from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
+import { ClassGear } from "../bookings-one-to-one-parts/class-gear.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
@@ -91,10 +98,11 @@ function TodayClasses({
 const ON_LIST = new Set(["booked", "attended", "no_show"]);
 
 /** What a row says of a booking beside the name: came, did not come; nothing while booked. */
-function stateWords(state: string | null): string {
+function stateWords({ state, online }: { state: string | null; online: boolean }): string {
   if (state === "attended") return "Came";
   if (state === "no_show") return "Did not come";
-  return "";
+  // They are not in the room: nobody waits for them there (stage 154).
+  return online ? t("gym.classes.joiningOnline") : "";
 }
 
 /** The view's props from the host's list: the check-in on the class's own day, else the list. */
@@ -127,9 +135,10 @@ export function classListProps(
         workRows: booked.map((b, i) => ({
           id: b.id,
           title: name(b),
-          fact1: stateWords(b.state),
+          fact1: stateWords(b),
           divider: i > 0,
           onHold: b.onHold === true,
+          missing: missingLabel(list.needs, b),
         })),
       },
       ...(waiting.length
@@ -144,6 +153,7 @@ export function classListProps(
                 fact1: ordinal(i + 1),
                 divider: i > 0,
                 onHold: b.onHold === true,
+                missing: missingLabel(list.needs, b),
               })),
             },
           ]
@@ -153,10 +163,10 @@ export function classListProps(
       id: b.id,
       name: name(b),
       // When they were ticked, in the class's zone.
-      line:
-        b.state === "attended" && b.markedAt ? formatClock(b.markedAt, zone) : stateWords(b.state),
+      line: b.state === "attended" && b.markedAt ? formatClock(b.markedAt, zone) : stateWords(b),
       checked: b.state === "attended",
       onHold: b.onHold === true,
+      missing: missingLabel(list.needs, b),
       checkboxCheckbox: {
         checked: b.state === "attended",
         disabled: on.busy || !on.tick,
@@ -214,6 +224,9 @@ export function ClassList({
         </Button>
       ) : null}
       <ClassListView {...props} />
+      <div className="px-4 pb-4 empty:hidden">
+        <ClassGear list={list.data} />
+      </div>
       {/* Not designed yet: the host's answer after a tick, and who has a health note. */}
       {message ? (
         <p role="status" className="px-4">

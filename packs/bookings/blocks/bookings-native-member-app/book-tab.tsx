@@ -47,10 +47,21 @@ export function BookTab({
       </View>
     );
   }, [first, second, third, current.key, head.under]);
+  // From one part to another: the switch, and any other tab as the app opens it.
+  const within = useMemo<TabPartContext>(
+    () => ({
+      ...context,
+      open: (tab, id) => {
+        if (tab === "book" && [first, second, third].some((part) => part?.key === id)) setKey(id);
+        else context.open(tab, id);
+      },
+    }),
+    [context, first, second, third],
+  );
   const mine = useMemo(() => ({ ...head, under }), [head, under]);
   return (
     <TabHead key={current.key} value={mine}>
-      {current.render(context)}
+      {current.render(within)}
     </TabHead>
   );
 }

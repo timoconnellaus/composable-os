@@ -6,7 +6,7 @@ editUrl: false
 
 What the pages of a one to one are built from, for a member on the website and for staff: a page with its way back, one choice of a few as tiles, one of a list as rows, and a day's start times.
 
-<img class="cos-screen" src="/screens/bookings-one-to-one-parts.png" alt="bookings-one-to-one-parts, drawn with dummy data" width="480" height="394" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-one-to-one-parts.png" alt="bookings-one-to-one-parts, drawn with dummy data" width="480" height="1212" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 
@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-one-to-one-parts` |
-| Files | `parts.tsx`, `LICENSE` |
+| Files | `parts.tsx`, `what-to-bring.tsx`, `class-gear.tsx`, `LICENSE` |
 | Depends on | [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-toggle-group](/reference/blocks/ui-toggle-group/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings`, `lucide-react` |
 

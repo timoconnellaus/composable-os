@@ -14,6 +14,7 @@
     "typecheck": "wrangler types -c wrangler.test.jsonc --strict-vars=false --check && tsgo --noEmit && tsgo --noEmit -p tsconfig.node.json",
     "test": "node scripts/test.mjs",
     "test:e2e": "node ../../scripts/dev-setup.mjs && playwright test",
+    "test:e2e:side-menu": "node ../../scripts/dev-setup.mjs && playwright test --config playwright.side-menu.config.ts",
     "test:built": "node ../../scripts/dev-setup.mjs && node scripts/check-built-server-fns.mjs && node scripts/check-dev-only-absent.mjs --skip-build"
   },
   "dependencies": {
@@ -28,6 +29,7 @@
     "@composable-os/db": "workspace:*",
     "@composable-os/hosts": "workspace:*",
     "@composable-os/pack-bookings": "workspace:*",
+    "@composable-os/pack-community": "workspace:*",
     "@composable-os/pack-courses": "workspace:*",
     "@composable-os/pack-dailychecks": "workspace:*",
     "@composable-os/pack-invoicing": "workspace:*",
@@ -35,6 +37,7 @@
     "@composable-os/pack-knowledge": "workspace:*",
     "@composable-os/pack-levels": "workspace:*",
     "@composable-os/pack-memberships": "workspace:*",
+    "@composable-os/pack-offers": "workspace:*",
     "@composable-os/pack-programs": "workspace:*",
     "@composable-os/pack-rostering": "workspace:*",
     "@composable-os/pack-shop": "workspace:*",
@@ -42,6 +45,7 @@
     "@composable-os/pack-stockkeeping": "workspace:*",
     "@composable-os/pack-ticketing": "workspace:*",
     "@composable-os/pdf": "workspace:*",
+    "@composable-os/pictures": "workspace:*",
     "@composable-os/product": "workspace:*",
     "@composable-os/release": "workspace:*",
     "@composable-os/sandbox": "workspace:*",

@@ -543,7 +543,8 @@ What that means for the first client (build step 9):
 - **Subscriptions, trials and per-period orders** (stage 32, with the decisions recorded above).
 - Quizzes, assignments, SCORM, interactive video, live classes inside a course.
 - Certificates of completion.
-- Discussions, comments and community.
+- Discussions, comments and community. (Posts and comments among members came later, as their own
+  pack: [stage 149](149-community.md).)
 - Coupons, discounts and gift purchases (stage 34); "pick any three" bundles (stage 32's
   `allowance`).
 - Drip and lessons unlocked in order.

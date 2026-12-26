@@ -8,7 +8,8 @@
     "settings.get",
     "location.list",
     "location.values.list",
-    "location.values.set"
+    "location.values.set",
+    "needs.choices"
   ],
   "files": ["setup.tsx", "edit.tsx", "at-locations.tsx", "draft.ts", "preview.tsx", "LICENSE"],
   "dependsOn": [
@@ -19,6 +20,7 @@
     "ui-field",
     "ui-input",
     "ui-item",
+    "ui-needs-pick",
     "ui-page-layout",
     "ui-picker",
     "ui-select",

@@ -7,8 +7,13 @@
 import type {
   AcknowledgeNotices,
   ArchetypeMark,
+  BringManifest,
+  BringOfManifest,
   CalendarWord,
   DocumentRuleSpec,
+  FirstChoice,
+  GearManifest,
+  GivesManifest,
   PersonRulesManifest,
   WorksAtManifest,
 } from "@composable-os/sdk";
@@ -109,6 +114,9 @@ export interface ExtensionFieldOptions {
    * client read its file's bytes on a test environment only (`file.read`).
    */
   agentReads?: "testEnvironment";
+  /** A file field holding a member's file (stage 150, ADR 2100), and who opens a private one. */
+  members?: "shared" | "private";
+  readers?: string;
   /** A `record` format: the objects its id may be of (ADR 0023, amended 2026-11-30). */
   refersTo?: readonly string[];
   /** A `region` or `postcode` format: the country field it is of (ADR 0023, amended 2026-12-01). */
@@ -269,6 +277,25 @@ export interface ObjectDefinition {
     enter: readonly string[];
     anyway?: string;
   };
+  /** Extension objects: a thing people need, and what a record asks for (stage 179, ADR 2390). */
+  gear?: GearManifest;
+  bring?: BringManifest;
+  /** Extension objects: a record that keeps what its person said about the gear, as declared. */
+  bringOf?: BringOfManifest;
+  /** Extension objects: who can have it (stage 170, ADR 2300), local field names. */
+  whoCan?: { who: string; away: string; postcodes: string; proofs: string; plans?: string };
+  /** Extension objects: a record means its person has been here (ADR 2300), local field names. */
+  joined?: {
+    person: string;
+    states?: readonly string[];
+    live?: readonly string[];
+    until?: string;
+    plan?: string;
+  };
+  /** Extension objects: what someone must have first (stage 157, ADR 2170), its document field. */
+  needs?: { field: string };
+  /** Extension objects: a record is something that can be needed (ADR 2170), as declared. */
+  needed?: import("@composable-os/sdk").NeededManifest;
   /**
    * Extension objects: an agreement point (stage 44, ADR 0641), as declared (it names no field the
    * registry renames; `person` and `enter` are local names, read only from step 3 on).
@@ -320,6 +347,8 @@ export interface ObjectDefinition {
   unique?: readonly UniqueDefinition[];
   /** Limits on how many one Person holds (ADR 2131). */
   limits?: LimitsDefinition;
+  /** Extension objects: a place at one weekday and time every week, booked by the host (ADR 2260). */
+  repeats?: RepeatsDefinition;
   /** Extension objects: a weekly schedule generating records of another object (ADR 0500). */
   recurring?: RecurringDefinition;
   /** Extension objects: a shift, who works it, when and on what (stage 45, ADR 0621). */
@@ -354,6 +383,13 @@ export interface ObjectDefinition {
    * feed (stage 62, ADR 0891), as declared: paths from this object, read as the customer.
    */
   calendarEntry?: CalendarEntryDefinition;
+  /** Extension objects of a shipped pack: values given to its customer while live (ADR 2141). */
+  gives?: Readonly<Record<string, GivesManifest[string]>>;
+  /**
+   * Extension objects of a shipped pack: the object's part in its extension's circle, records
+   * people make for each other to read (stage 149, ADR 2090), as declared.
+   */
+  circle?: import("@composable-os/sdk").CircleManifest;
   /**
    * Extension objects of a shipped pack: the public-write door (stage 29, ADR 0720), a form the
    * public answers, the submission the host makes, or a destination a form may also make.
@@ -401,6 +437,8 @@ export interface ObjectDefinition {
    * customers. Enforced only at the visibility seam.
    */
   customer?: CustomerDeclaration;
+  /** Who on the staff looks after the Person each record is about (ADR 0831), when it says so. */
+  team?: TeamDeclaration;
   /**
    * What the public may read (ADR 0438): fields, of the records meeting a condition on a state.
    * Left out, the object does not exist for the public. Enforced only at the visibility seam.
@@ -501,6 +539,10 @@ export interface PublicCondition {
   readonly in?: readonly string[] | undefined;
   /** A boolean field of the record itself: ticked (true) or not, empty included (false). */
   readonly is?: boolean | undefined;
+  /** A select setting of the declaring extension (ADR 2140). */
+  readonly setting?: string | undefined;
+  /** Binds only those who are not signed in (public only, ADR 2140). */
+  readonly visitorsOnly?: true | undefined;
 }
 
 export interface PublicDeclaration {
@@ -525,13 +567,32 @@ export interface CustomerDeclaration {
   readonly requireAccess?: readonly string[] | undefined;
   /** Fields of `write` a customer sets only on create (ADR 0507). */
   readonly createOnly?: readonly string[] | undefined;
-  /** A customer may put their own records in the Trash through `my.delete` (ADR 0414, amended). */
-  readonly delete?: boolean | undefined;
+  /**
+   * A customer may put their own records in the Trash through `my.delete` (ADR 0414, amended);
+   * `"private"`: only those the object keeps private (ADR 2030).
+   */
+  readonly delete?: boolean | "private" | undefined;
   /**
    * The family link (ADR 0540): a customer's scope on this object is their own Person's records
    * or a live dependant's. Left out, a guardian reads nothing of a dependant's here.
    */
   readonly guardians?: GuardiansDeclaration | undefined;
+  /**
+   * Records only their customer and the staff who look after them now read (ADR 2030): every one
+   * (`true`), every one and for no staff at all (`"alone"`), or those whose select field holds one of the values. visibility/private.ts.
+   */
+  readonly private?:
+    | true
+    | "alone"
+    | { readonly field: string; readonly in: readonly string[] }
+    | undefined;
+}
+
+/** Who on the staff looks after the Person a record is about (`team`, ADR 0831). */
+export interface TeamDeclaration {
+  readonly person: string;
+  readonly staff: readonly string[];
+  readonly live?: { readonly field: string; readonly states: readonly string[] } | undefined;
 }
 
 /** What a guardian may do with a dependant's records of an object (ADR 0540). */
@@ -604,6 +665,14 @@ export interface DiscountDefinition {
   readonly totalUses?: string | undefined;
   readonly perPerson?: string | undefined;
   readonly minSpend?: string | undefined;
+  /** On a plan (stage 170, ADR 2302): how many first payments, and a family's steps. */
+  readonly payments?: string | undefined;
+  readonly steps?:
+    | { readonly second: string; readonly third: string; readonly later: string }
+    | undefined;
+  /** What is given instead of money off: in words, and a record the host grants. */
+  readonly gift?: string | undefined;
+  readonly giftRecord?: string | undefined;
 }
 
 /**
@@ -620,6 +689,8 @@ export type AllowanceDefinition =
       readonly spendsOn: readonly {
         readonly object: string;
         readonly when: readonly AllowanceConditionDefinition[];
+        /** Counted on its own, against this number of the holder's (ADR 2182). */
+        readonly apart?: { readonly uses: string; readonly per: "week" | "month" } | undefined;
       }[];
       readonly from?: string | undefined;
       readonly until?: string | undefined;
@@ -675,6 +746,8 @@ export interface CapacityDefinition {
   show: "exact" | "low" | "availability";
   /** `low`'s threshold. */
   lowAt?: number | undefined;
+  /** The extension's select setting that chooses `show`; `show` while it is empty (ADR 2140). */
+  showSetting?: string | undefined;
   releaseOnRefund: boolean;
 }
 
@@ -743,10 +816,14 @@ export interface SellableDefinition {
         coolingOff?: { setting: string } | undefined;
         /** The object holding the plan's prices (ADR 2110), by registry name, and its fields. */
         prices?: PlanPricesDefinition | undefined;
+        /** The object holding what someone pays once on joining (ADR 2200), and its fields. */
+        joiningFees?: JoiningFeesDefinition | undefined;
         /** One payment day for everybody (ADR 2112): the settings and the plan's own fields. */
         payDay?:
           | { settings: PayDayFieldsDefinition; plan?: PayDayFieldsDefinition | undefined }
           | undefined;
+        /** When its holder gets too old for it (ADR 2233): the plan's own fields. */
+        tooOld?: { what: string; plan: string; price?: string | undefined } | undefined;
       }
     | undefined;
   /** A boolean field: while true, a Person buys the record once across the object (ADR 0512). */
@@ -785,9 +862,21 @@ export interface PlanPricesDefinition {
   lengthUnit: string;
   length: string;
   next?: string | undefined;
+  /** The price somebody moves to when they stop being who this one is for (stage 170, ADR 2302). */
+  after?: string | undefined;
   shown?: string | undefined;
   order?: string | undefined;
   saleWindow?: { from?: string | undefined; until?: string | undefined } | undefined;
+}
+
+/** Where a plan's joining fees are (ADR 2200): the SDK's JoiningFeesSpec, `object` as above. */
+export interface JoiningFeesDefinition {
+  object: string;
+  plan: string;
+  price?: string | undefined;
+  name: string;
+  amount: string;
+  order?: string | undefined;
 }
 
 export interface PayDayFieldsDefinition {
@@ -895,6 +984,8 @@ export interface StatesDefinition {
     bindsStaff?: boolean | undefined;
     /** A customer's own window, in place of `window` (ADR 2121). */
     customerWindow?: WindowDefinition | undefined;
+    /** A boolean setting: off, a customer may not make it (ADR 2262). */
+    customerIf?: string | undefined;
   }[];
   /** Rules on every create (ADR 0503). */
   create?:
@@ -978,6 +1069,8 @@ export interface ClaimsDefinition {
   confirmed: readonly string[];
   /** A waitlist on the claimed record's places (ADR 0520). */
   waitlist?: WaitlistDefinition | undefined;
+  /** A tick box that has the record hold no place (ADR 2142), and when it may be ticked. */
+  unless?: { field: string; allowed: FirstChoice } | undefined;
 }
 
 /** The SDK's WaitlistSpec, with registry field names. */
@@ -1002,6 +1095,9 @@ export interface LimitsDefinition {
   inRow?: string | undefined;
   overlap?: string | undefined;
 }
+
+/** The SDK's RepeatsSpec as the host reads it: names are the declaring extension's own. */
+export type RepeatsDefinition = import("@composable-os/sdk").RepeatsManifest;
 
 /** The SDK's UniqueSpec: fields and states by name. */
 export interface UniqueDefinition {
@@ -1065,6 +1161,19 @@ export interface StaffedOpenDefinition {
   customer?: true | undefined;
 }
 
+/** The SDK's OccupiesOpenSpec (ADR 2181), with the registry name of what `length.by` names. */
+export interface OccupiesOpenDefinition {
+  person: string;
+  /** Fields of the thing, but for `length`: this record's relation to one of its lengths. */
+  when: string;
+  length: { by: string; field: string; of: string; object: string };
+  step?: string | undefined;
+  ahead?: string | undefined;
+  inDay?: string | undefined;
+  inWeek?: string | undefined;
+  inRow?: string | undefined;
+}
+
 /**
  * The SDK's OccupiesSpec (ADR 0765) with registry names: fields are the object's own, `thingObject`
  * is the registry name of what `thing` names, and a margin read through a relation (`via`) names
@@ -1078,7 +1187,12 @@ export interface OccupiesDefinition {
   live: readonly string[];
   before?: OccupiesMargin | undefined;
   after?: OccupiesMargin | undefined;
-  only?: string | undefined;
+  /** Boolean fields of the thing: it is claimed while one of them is on; left out, always. */
+  only?: readonly string[] | undefined;
+  /** How many people a record brings, the most that fit, and whether they share it (ADR 2180). */
+  people?: { field: string; most: string; shared: string } | undefined;
+  /** The thing's free times are customers' to book (ADR 2181). */
+  open?: OccupiesOpenDefinition | undefined;
   /** Live states the room calendar shows as provisional (ADR 0844); the claim is the same. */
   provisional?: readonly string[] | undefined;
   /**
@@ -1205,7 +1319,16 @@ export interface RecurringDefinition {
   cancel: string;
   ended?: { field: string; in: readonly string[] } | undefined;
   /** The closure object's registry name and its date fields. */
-  closures?: { object: string; from: string; until: string; at?: string | undefined } | undefined;
+  closures?:
+    | {
+        object: string;
+        from: string;
+        until: string;
+        at?: string | undefined;
+        /** Fields of each record a closure cancels, by the closure's field each is filled from. */
+        copy?: Readonly<Record<string, string>> | undefined;
+      }
+    | undefined;
   horizonDays: number;
   /** The horizon is never less than the largest value of this object's number field (days). */
   horizonAtLeast?: { object: string; field: string } | undefined;

@@ -1,13 +1,15 @@
 // One price in the plan editor (stage 151): the amount, how often it is paid and how long it lasts
 // in one line, what members see it as under it, and after a length whether it keeps going or moves
 // to another of the plan's prices.
-import { formatMajor, priceWords } from "@composable-os/client";
+import { priceWords } from "@composable-os/client";
 import {
+  afterChoices,
   amountOf,
   EVERY_CHOICES,
   everyLabel,
   everyOf,
   everyValue,
+  forSome,
   LENGTH_CHOICES,
   lengthLabel,
   lengthValue,
@@ -19,7 +21,7 @@ import {
   withHeld,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
-import { XIcon } from "lucide-react";
+import { PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { DifferentAt } from "../ui-different-at/different-at.tsx";
@@ -33,12 +35,19 @@ import {
   SelectValue,
 } from "../ui-select/select.tsx";
 import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
+import { type WhoChoice, WhoPick } from "../ui-who-pick/who-pick.tsx";
+import { AmountInput } from "./amount-input.tsx";
+
+/** What staff can pick from for "Who can have it": the plan's, and each price's. */
+export interface WhoChoices {
+  proofs: readonly WhoChoice[];
+  plans: readonly WhoChoice[];
+  proofsHref?: string | undefined;
+}
 
 const OTHER = "other";
 const KEEPS = "keeps";
-
-/** The currency's own sign, as an amount is written with it: "$". */
-const signOf = (currency: string | null) => formatMajor(0, currency).replace(/[\d.,\s]/g, "");
+const USUAL = "usual";
 
 export function PriceRow({
   form,
@@ -47,6 +56,7 @@ export function PriceRow({
   currency,
   locations,
   problem,
+  who,
   onChange,
   onRemove,
 }: {
@@ -58,10 +68,12 @@ export function PriceRow({
   /** Where it can be another amount; empty while there is one location. */
   locations: { id: string; name: string }[];
   problem?: string | undefined;
+  who: WhoChoices;
   onChange: (change: Partial<PriceForm>) => void;
   onRemove?: (() => void) | undefined;
 }) {
   const [other, setOther] = useState(false);
+  const [asks, setAsks] = useState(false);
   const n = at + 1;
   const once = price.unit === "once";
   const lengths = withHeld(LENGTH_CHOICES, price, lengthValue).filter(
@@ -70,6 +82,9 @@ export function PriceRow({
   const shownAs = shownAsWords(price, form.showAs, currency);
   const moves = movesToChoices(form, price).filter((p) => priceOf(p));
   const next = moves.find((p) => p.key === price.next);
+  const some = forSome(price);
+  const afters = some && !once ? afterChoices(form, price).filter((p) => priceOf(p)) : [];
+  const after = afters.find((p) => p.key === price.after);
   const wordsOf = (p: PriceForm) => {
     const typed = priceOf(p);
     return typed ? priceWords(typed.amount, currency, everyOf(typed)) : "";
@@ -81,11 +96,11 @@ export function PriceRow({
       data-cos="part:memberships.plan.price"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Amount
-          currency={currency}
+        <AmountInput
           label={t("gym.memberships.plans.amount", { n })}
-          problemId={problem ? errorId : undefined}
+          currency={currency}
           value={price.amount}
+          errorId={problem ? errorId : undefined}
           onChange={(amount) => onChange({ amount })}
         />
         <Select
@@ -184,10 +199,10 @@ export function PriceRow({
         onChange={(at) => onChange({ at })}
       >
         {({ value, set, label }) => (
-          <Amount
+          <AmountInput
             currency={currency}
             label={label}
-            problemId={problem && amountOf(value) === null ? errorId : undefined}
+            errorId={problem && amountOf(value) === null ? errorId : undefined}
             value={value}
             onChange={set}
           />
@@ -215,6 +230,54 @@ export function PriceRow({
           }
         />
       ) : null}
+      {some || asks ? (
+        <div className="flex flex-col items-start gap-2 border-t border-border pt-3">
+          <span className="text-sm font-medium">{t("gym.memberships.plans.who")}</span>
+          <WhoPick
+            value={price.who}
+            onChange={(next) => {
+              setAsks(true);
+              onChange({ who: { ...price.who, ...next } });
+            }}
+            proofs={who.proofs}
+            plans={who.plans}
+            proofsHref={who.proofsHref}
+          />
+          {afters.length ? (
+            <SettingSentence
+              control="pick"
+              before={t("gym.memberships.plans.whoAfter")}
+              hasAfter={false}
+              value={after ? wordsOf(after) : t("gym.memberships.plans.whoAfterUsual")}
+              selectTriggerProps={{
+                value: after?.key ?? USUAL,
+                onValueChange: (value) => onChange({ after: value === USUAL ? null : value }),
+              }}
+              selectTriggerChildren={
+                <>
+                  <SelectItem value={USUAL}>{t("gym.memberships.plans.whoAfterUsual")}</SelectItem>
+                  {afters.map((p) => (
+                    <SelectItem key={p.key} value={p.key}>
+                      {wordsOf(p)}
+                    </SelectItem>
+                  ))}
+                </>
+              }
+            />
+          ) : null}
+        </div>
+      ) : (
+        <Button
+          type="button"
+          variant="ghost"
+          className="-ml-3 self-start max-sm:h-11"
+          aria-label={t("gym.memberships.plans.whoN", { n })}
+          onClick={() => setAsks(true)}
+        >
+          <PlusIcon />
+          {t("gym.memberships.plans.who")}
+        </Button>
+      )}
       {onRemove ? (
         <Button
           type="button"
@@ -227,43 +290,6 @@ export function PriceRow({
           <XIcon />
         </Button>
       ) : null}
-    </div>
-  );
-}
-
-/** An amount of money as it is typed, its sign in the box. */
-function Amount({
-  currency,
-  label,
-  problemId,
-  value,
-  onChange,
-}: {
-  currency: string | null;
-  label: string;
-  /** What is wrong with it, by the id of the words. */
-  problemId: string | undefined;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <div className="relative w-28">
-      <span
-        className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground"
-        aria-hidden
-      >
-        {signOf(currency)}
-      </span>
-      <Input
-        className="pl-7 tabular-nums max-sm:h-11"
-        inputMode="decimal"
-        autoComplete="off"
-        aria-label={label}
-        aria-invalid={problemId ? true : undefined}
-        aria-describedby={problemId}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
     </div>
   );
 }

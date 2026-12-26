@@ -2,6 +2,8 @@
 //
 //   discount.check   staff, customers and the public   whether a promo code applies to a basket
 //                                                      and what it takes off; read-only
+//   discount.onSale  staff, customers and the public   what the offers that apply by themselves
+//                                                      take off things on sale; read-only
 //
 // The discount records themselves are a pack's (the Offers pack): staff read and change them
 // through the record operations. What a discount takes off an order is the host's, worked out when
@@ -9,10 +11,14 @@
 // holds nothing.
 import { z } from "zod";
 import { CODE_NOT_VALID, workOutDeal } from "../discounts/deal.ts";
+import { offersOnSale } from "../discounts/on-sale.ts";
+import { requireQuotable } from "../locations/home-move.ts";
 import { defineOperation } from "../operation.ts";
 import { priceLines } from "../orders/orders.ts";
 import { loadOrderCurrency, noOrderCurrency } from "../orders/settings.ts";
 import { callerOf } from "../records/transitions.ts";
+import { planLine } from "../subscriptions/prices.ts";
+import { ownOrDependant, requireSeen } from "./ages.ts";
 import { codeSchema, orderStartInput } from "./order.ts";
 
 export const discountCheck = defineOperation({
@@ -70,11 +76,15 @@ export const discountCheck = defineOperation({
     const caller = ctx.principal;
     const worked = await workOutDeal(
       ctx.db,
-      priced.map((line) => ({
-        ...line,
-        delivery: Boolean(line.delivery),
-        plan: Boolean(line.upfront),
-      })),
+      await Promise.all(
+        priced.map(async (line) => ({
+          ...line,
+          delivery: Boolean(line.delivery),
+          plan: line.upfront
+            ? await planLine(ctx.db, line.object, line.recordId, line.upfront.priceId, currency)
+            : false,
+        })),
+      ),
       caller.kind === "customer"
         ? { personId: caller.personId, placedAs: "customer" }
         : { personId: null, placedAs: caller.kind === "staff" ? "staff" : "public" },
@@ -110,4 +120,61 @@ export const discountCheck = defineOperation({
   },
 });
 
-export const discountOperations = [discountCheck] as const;
+/** The most things one call asks about. */
+const ON_SALE_MAX = 100;
+
+export const discountOnSale = defineOperation({
+  name: "discount.onSale",
+  description:
+    "What the offers that apply by themselves take off things on sale, for a list of them: the " +
+    "usual price and the price with the one offer that is best for this person, and for a plan " +
+    "how many first payments it is on (null: every payment). Only things with an offer are " +
+    "answered. A visitor is told of offers for anyone. A signed-in customer asks for themselves or " +
+    "someone they act for; staff name a person. What a purchase comes to is order.quote's and " +
+    "subscription.quote's. Amounts are in the currency's minor unit. Read-only.",
+  input: z.object({
+    object: z.string().min(1).max(81).describe("What is sold, e.g. memberships.plan"),
+    ids: z.array(z.string().min(1).max(64)).min(1).max(ON_SALE_MAX),
+    personId: z.string().min(1).max(64).optional().describe("Who it is for (per_…)"),
+    location: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe(
+        "The home location to price them at; left out, the person's own, else the main one",
+      ),
+  }),
+  output: z.object({
+    items: z.array(
+      z.object({
+        id: z.string(),
+        priceId: z.string().nullable().describe("The plan's price it is on; null: its own price"),
+        title: z.string().describe("The offer"),
+        usual: z.number(),
+        amount: z.number().describe("With the offer; 0: free, for so many payments"),
+        payments: z.number().nullable().describe("Of a plan's first payments; null: every one"),
+        gift: z.string().nullable().describe("What is given free with it"),
+      }),
+    ),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["staff", "customer", "public"],
+  publicLimit: { tier: "read" },
+  hostInternal: true,
+  mcp: { idempotent: true },
+  async handler(input, ctx) {
+    const caller = callerOf(ctx);
+    let personId = input.personId ?? null;
+    if (caller.kind === "customer") {
+      personId = (await ownOrDependant(ctx, input.personId)).personId;
+    } else if (caller.kind === "public") personId = null;
+    else if (personId) await requireSeen(ctx, personId);
+    await requireQuotable(ctx, input.location);
+    const { object, ids, location } = input;
+    return { items: await offersOnSale(ctx, object, ids, personId, location) };
+  },
+});
+
+export const discountOperations = [discountCheck, discountOnSale] as const;

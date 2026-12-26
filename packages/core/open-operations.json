@@ -58,6 +58,16 @@
       "toolOnly": true
     },
     {
+      "name": "bring.options",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "capacity.entry",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",
@@ -72,6 +82,20 @@
       "perAddress": {
         "tier": "read"
       }
+    },
+    {
+      "name": "circle.replies",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
+      "name": "circle.standing",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
     },
     {
       "name": "contact.stop",
@@ -210,6 +234,25 @@
         "perCaller": {},
         "group": "code",
         "guesses": "code"
+      }
+    },
+    {
+      "name": "discount.onSale",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
+      "name": "extensionSettings.mine",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true,
+      "perAddress": {
+        "tier": "read"
       }
     },
     {
@@ -514,6 +557,66 @@
       "risk": "read"
     },
     {
+      "name": "me.family.add",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.family.askToSign",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.family.keepParent",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.family.remove",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.family.sign",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.family.signIn",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.family.statement",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.family.tooOldAnswer",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.family.tooOldOptions",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.family.view",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "me.get",
       "audiences": ["customer"],
       "risk": "read"
@@ -549,7 +652,25 @@
       "hostInternal": true
     },
     {
+      "name": "me.phone.alerts",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "me.phone.check",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.phone.register",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.phone.remove",
       "audiences": ["customer"],
       "risk": "write",
       "hostInternal": true
@@ -576,6 +697,30 @@
       "name": "me.portal",
       "audiences": ["customer"],
       "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.postcode.get",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.postcode.set",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.proof.list",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.proof.send",
+      "audiences": ["customer"],
+      "risk": "write",
       "hostInternal": true
     },
     {
@@ -637,6 +782,11 @@
       "risk": "read"
     },
     {
+      "name": "my.given",
+      "audiences": ["customer"],
+      "risk": "read"
+    },
+    {
       "name": "my.list",
       "audiences": ["customer"],
       "risk": "read"
@@ -646,6 +796,15 @@
       "audiences": ["customer"],
       "risk": "write",
       "toolOnly": true
+    },
+    {
+      "name": "needs.check",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
+      }
     },
     {
       "name": "openingHours.now",
@@ -789,9 +948,72 @@
       }
     },
     {
+      "name": "owing.get",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "person.agesFit",
       "audiences": ["staff", "customer"],
       "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "person.whoFits",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
+      "name": "photo.checkUpload",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "photo.delete",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "photo.open",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "photo.profile.get",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "photo.profile.remove",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "photo.serve",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "photo.takeDown",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "photo.upload",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
       "hostInternal": true
     },
     {
@@ -849,6 +1071,22 @@
       }
     },
     {
+      "name": "repeat.may",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "rooms.free",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "screen.current",
       "audiences": ["device"],
       "risk": "read",
@@ -897,6 +1135,36 @@
       "audiences": ["staff", "customer"],
       "risk": "read",
       "hostInternal": true
+    },
+    {
+      "name": "signing.sign",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "write",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "write",
+        "addressCounts": "invalid"
+      }
+    },
+    {
+      "name": "signing.view",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read",
+        "addressCounts": "invalid"
+      }
+    },
+    {
+      "name": "staffing.certificates.shown",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true,
+      "perAddress": {
+        "tier": "read"
+      }
     },
     {
       "name": "staffing.free",
@@ -983,7 +1251,8 @@
       "perAddress": {
         "tier": "read",
         "perCaller": {},
-        "group": "subscription.quote"
+        "group": "subscription.quote",
+        "guesses": "code"
       }
     },
     {
@@ -1000,7 +1269,8 @@
       "perAddress": {
         "tier": "write",
         "perCaller": {},
-        "group": "subscription.start"
+        "group": "subscription.start",
+        "guesses": "code"
       }
     },
     {
@@ -1016,13 +1286,40 @@
       "hostInternal": true
     },
     {
+      "name": "wording.numbers",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
+      "name": "x.bookings.askPlace",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.book",
       "audiences": ["customer"],
       "risk": "write",
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.bookDates",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.bookOneToOne",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.bookRoom",
       "audiences": ["customer"],
       "risk": "write",
       "pack": "bookings"
@@ -1049,6 +1346,30 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.cancelRoom",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.change",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.changeGear",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.changeOptions",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.classGet",
       "audiences": ["customer", "public"],
       "risk": "read",
@@ -1058,7 +1379,40 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.coaches",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.coachPage",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.family",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.houseRules",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.joinLink",
       "audiences": ["customer"],
       "risk": "read",
       "pack": "bookings"
@@ -1082,7 +1436,19 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.moveRoom",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.myOneToOnes",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.myRooms",
       "audiences": ["customer"],
       "risk": "read",
       "pack": "bookings"
@@ -1112,9 +1478,75 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.repeatFollow",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.repeatFor",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.repeats",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.repeatSet",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.repeatSkip",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.repeatStop",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.roomCheck",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.rooms",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.roomTimes",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.screenClasses",
       "audiences": ["device"],
       "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.takeBackAsk",
+      "audiences": ["customer"],
+      "risk": "write",
       "pack": "bookings"
     },
     {
@@ -1125,6 +1557,105 @@
         "tier": "read"
       },
       "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.whatToBring",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "bookings"
+    },
+    {
+      "name": "x.community.askAgain",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.block",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.blocked",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.comment",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.comments",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.feed",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.groups",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.join",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.leave",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.like",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.report",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.rulesRead",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.takeBack",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.unblock",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.write",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
     },
     {
       "name": "x.content.categories",
@@ -1307,6 +1838,12 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.goalSet",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.history",
       "audiences": ["staff", "customer"],
       "risk": "read",
@@ -1355,6 +1892,30 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.ownBank",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.ownDelete",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.ownSave",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.ownTraining",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.progress",
       "audiences": ["staff", "customer"],
       "risk": "read",
@@ -1388,6 +1949,18 @@
       "name": "x.programs.today",
       "audiences": ["staff", "customer"],
       "risk": "read",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.workoutDelete",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.workoutSave",
+      "audiences": ["customer"],
+      "risk": "write",
       "pack": "programs"
     },
     {

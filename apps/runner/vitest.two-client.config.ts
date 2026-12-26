@@ -33,6 +33,8 @@ const config = defineWorkersTestConfig({
         COS_HOST_ENVIRONMENT: "live",
         COS_BINDING_KEY: "two-client-suite-binding-key-0123456789abcdef",
         TURNSTILE_SECRET_KEY: "",
+        // Packs in the host process share it between clients (ADR 2600; in-host.test.ts).
+        COS_IN_HOST_PACKS: "deals",
       },
     }),
   }),

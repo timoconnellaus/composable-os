@@ -3,6 +3,7 @@
 
 import { z } from "zod";
 import { automationManifestSchema } from "../automation.ts";
+import { SAID_NAME } from "../bring-words.ts";
 import {
   HOST_MODULES,
   PAGE_WIDTHS,
@@ -257,6 +258,15 @@ export const settingManifestSchema = z.object({
   personApproves: z.boolean().optional(),
   // Stage 168 (ADR 2280): a location may have its own value of it.
   byLocation: z.boolean().optional(),
+  // The name a business's own words state it by (ADR 2392).
+  says: z
+    .object({
+      name: z.string().regex(SAID_NAME, "two to six words in small letters").max(60),
+      as: z.enum(["minutes", "days", "number"]),
+      fields: z.array(z.string().max(81)).max(5).optional(),
+    })
+    .strict()
+    .optional(),
 });
 export type SettingManifest = z.infer<typeof settingManifestSchema>;
 
@@ -307,6 +317,7 @@ export const screenManifestSchema = z
     writes: z.array(z.string().max(81)).max(10).optional(),
     // Other packs whose hooks the screen is given (ADR 1385).
     uses: z.array(z.string().max(30)).max(5).optional(),
+    usesIfInstalled: z.array(z.string().max(30)).max(5).optional(),
     record: z
       .object({
         object: z.string().min(1).max(81),

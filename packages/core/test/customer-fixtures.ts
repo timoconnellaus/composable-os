@@ -1,3 +1,4 @@
+import { GEAR, GEAR_CHOICES, gearChoiceFields, gearFields, knowField } from "@composable-os/sdk";
 import { CompiledQuery, sql } from "kysely";
 import { z } from "zod";
 import { fieldStorage, objectTableOf } from "../src/extensions/schema.ts";
@@ -71,6 +72,11 @@ export const ASSIGNMENT = `${SHOP}.assignment`;
 export const SESSION = `${SHOP}.session`;
 export const LOG = `${SHOP}.log`;
 /**
+ * Stage 143 (ADR 2030): a customer's own workout, private to them and the staff who look after
+ * them now. Only its customer makes one.
+ */
+export const WORKOUT = `${SHOP}.workout`;
+/**
  * Stage 28 (ADR 0442): a post, publishable, that the public reads by its slug: only its published
  * version, only the declared fields. Its working copy, a draft and an unpublished one are hidden.
  */
@@ -90,6 +96,13 @@ export const DAY = `${SHOP}.day`;
 export const BAND = `${SHOP}.band`;
 export const GRADE = `${SHOP}.grade`;
 export const BADGE = `${SHOP}.badge`;
+/**
+ * Stage 179 (ADR 2390): an outing (as a booking is), what its trip needs (as a class does), and the
+ * gear somebody said they would borrow for it.
+ */
+export const KIT = `${SHOP}.kit`;
+export const TRIP = `${SHOP}.trip`;
+export const OUTING = `${SHOP}.outing`;
 
 const PLAN_SCHEMA = {
   root: {
@@ -358,6 +371,67 @@ export async function installShop(): Promise<void> {
             guardians: { when: { via: "band", field: "see", in: ["yes"] } },
           },
         },
+        kit: {
+          label: "Kit",
+          plural: "Kits",
+          titleField: "name",
+          fields: { name: { type: "text", label: "Name", required: true }, ...gearFields() },
+          gear: GEAR,
+        },
+        trip: {
+          label: "Trip",
+          plural: "Trips",
+          titleField: "name",
+          fields: {
+            name: { type: "text", label: "Name", required: true },
+            startsAt: { type: "datetime", label: "Starts at" },
+            kit: { type: "relation", label: "Kit", to: `${SHOP}.kit`, many: true },
+            know: knowField(),
+            staffNote: { type: "text", label: "Staff note" },
+          },
+          bring: { gear: "kit", know: "know" },
+          customerVia: { from: `${SHOP}.outing`, field: "trip", read: ["name", "startsAt"] },
+        },
+        outing: {
+          label: "Outing",
+          plural: "Outings",
+          titleField: "note",
+          fields: {
+            note: { type: "text", label: "Note" },
+            person: { type: "relation", label: "Person", to: "person" },
+            madeBy: { type: "relation", label: "Made by", to: "person", readOnly: true },
+            trip: { type: "relation", label: "Trip", to: `${SHOP}.trip` },
+            state: {
+              type: "select",
+              label: "State",
+              options: [
+                { value: "going", label: "Going" },
+                { value: "off", label: "Off" },
+              ],
+            },
+            staffNote: { type: "text", label: "Staff note" },
+            ...gearChoiceFields(),
+          },
+          states: {
+            field: "state",
+            initial: "going",
+            moves: [{ from: "going", to: "off", by: ["customer", "staff"] }],
+          },
+          customer: {
+            field: "person",
+            read: ["person", "note", "trip", "state", "gear", "gearDue", "gearPaid"],
+            write: ["note", "trip", "gear"],
+            createOnly: ["trip"],
+            guardians: { write: true, madeBy: "madeBy" },
+          },
+          bringOf: {
+            person: "person",
+            of: ["trip"],
+            at: "trip.startsAt",
+            ...GEAR_CHOICES,
+            enter: ["going"],
+          },
+        },
         supplier: {
           label: "Supplier",
           plural: "Suppliers",
@@ -416,6 +490,28 @@ export async function installShop(): Promise<void> {
           signedIn: {
             read: ["name", "kind", "assignment", "plan"],
             when: { via: "assignment", field: "kind", in: ["class"] },
+          },
+        },
+        workout: {
+          label: "Workout",
+          plural: "Workouts",
+          titleField: "label",
+          fields: {
+            label: { type: "text", label: "Label", required: true },
+            person: { type: "relation", label: "Person", to: "person" },
+            minutes: { type: "number", label: "Minutes" },
+            source: {
+              type: "select",
+              label: "Source",
+              options: [{ value: "own", label: "Own" }],
+            },
+          },
+          customer: {
+            field: "person",
+            read: ["label", "minutes", "source"],
+            write: ["label", "minutes", "source"],
+            createOnly: ["source"],
+            private: { field: "source", in: ["own"] },
           },
         },
         log: {
@@ -623,6 +719,33 @@ export async function createCustomer(
     new Date().toISOString(),
   );
   customer.secrets.push(stop, `HoldWords-${tag}`, `HoldNote-${tag}`);
+  // Proof, and where they live (stage 170, ADR 2301): theirs, and the staff's who check it.
+  const at = new Date().toISOString();
+  await rawSql.run(
+    "INSERT INTO core_proof_kind (id, name, lasts, months, state, created_at, updated_at) VALUES ('prf_fixture', 'Fixture student', 'months', 12, 'open', ?, ?) ON CONFLICT DO NOTHING",
+    at,
+    at,
+  );
+  await rawSql.run(
+    "INSERT INTO core_person_proof (id, person_id, kind_id, state, sent_by, sent_at, good_until, decided_at, words) VALUES (?, ?, 'prf_fixture', 'refused', 'person', ?, NULL, ?, ?)",
+    `ppf_${tag}`,
+    person.id,
+    at,
+    at,
+    `ProofWords-${tag}`,
+  );
+  // Twelve characters is the longest a postcode may be; the end of the tag is what differs.
+  const postcode = `PC${tag
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(-10)}`;
+  await rawSql.run(
+    "INSERT INTO core_person_postcode (person_id, postcode, given_by, set_at) VALUES (?, ?, 'person', ?)",
+    person.id,
+    postcode,
+    at,
+  );
+  customer.secrets.push(`ppf_${tag}`, `ProofWords-${tag}`, postcode);
   // Getting in (stage 169, ADRs 2290 and 2292): why staff let them past, and what stopped them.
   const [visit, doorEvent] = [`vis_${tag}`, `dre_${tag}`];
   const now = new Date().toISOString();
@@ -705,6 +828,32 @@ async function giveFamily(
       `Holding${who}-${tag}`,
       `HoldingStaff${who}-${tag}`,
     );
+    // An outing, and the kit for its trip that they said they would borrow.
+    const kit = await make(KIT, {
+      name: `Kit${who}-${tag}`,
+      must: true,
+      borrow: true,
+      borrowPrice: 3,
+    });
+    const trip = await make(TRIP, {
+      name: `Trip${who}-${tag}`,
+      startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+      kit: [kit],
+      know: { lines: [{ text: `Know${who}-${tag}` }] },
+      staffNote: `TripStaff${who}-${tag}`,
+    });
+    await make(OUTING, {
+      note: `Outing${who}-${tag}`,
+      person: owner,
+      trip,
+      gear: { items: [{ item: kit, way: "borrow" }] },
+      staffNote: `OutingStaff${who}-${tag}`,
+    });
+    customer.secrets.push(
+      ...["Kit", "Know", "Trip", "TripStaff", "Outing", "OutingStaff"].map(
+        (word) => `${word}${who}-${tag}`,
+      ),
+    );
     // A grade in a band guardians see, and one in a band they do not.
     for (const see of ["yes", "no"]) {
       const name = `${who}-${see}-${tag}`;
@@ -775,6 +924,17 @@ async function givePrograms(
     reps: secretNumber(),
     coachNote: `LogCoach-${tag}`,
   });
+  // Theirs alone to make, so it is made as they make it (stage 143).
+  const workout = { label: `Workout-${tag}`, minutes: secretNumber(), source: "own" };
+  const made = await invoker.invokeByName(
+    "fixture.myCreate",
+    { object: WORKOUT, values: workout },
+    outside(customer.principal),
+  );
+  const { id } = made as { id: string };
+  customer.records[WORKOUT] = [id];
+  customer.values[WORKOUT] = workout;
+  customer.secrets.push(id, workout.label, String(workout.minutes));
   customer.secrets.push(
     `Assignment-${tag}`,
     `Goal-${tag}`,
@@ -957,11 +1117,39 @@ export async function createSupplier(
 }
 
 /** The rows of a customer's records and their Person, exactly as stored. */
+/**
+ * A customer's own files (stage 150, ADR 2100): a private one on no record yet and their profile
+ * picture. Rows only: the host is asked for them, never for their bytes.
+ */
+export async function givePhotos(customer: Customer): Promise<void> {
+  const tag = customer.principal.customerId.slice("cus_".length);
+  customer.records.memberFile = [];
+  for (const use of ["private", "profile"]) {
+    const id = `mfl_${use}${tag}`;
+    await rawSql.run(
+      "INSERT INTO core_member_file (id, use, person_id, customer_id, type, width, height, key, bytes, small_key, small_bytes, attached_at, created_at) VALUES (?, ?, ?, ?, 'image/jpeg', 4, 4, ?, 10, ?, 5, ?, ?)",
+      id,
+      use,
+      customer.principal.personId,
+      customer.principal.customerId,
+      `members/${id}`,
+      `members/${id}-small`,
+      use === "profile" ? new Date().toISOString() : null,
+      new Date().toISOString(),
+    );
+    customer.records.memberFile.push(id);
+    customer.secrets.push(id);
+  }
+}
+
 export async function snapshot(customer: Customer): Promise<string> {
   const rows: unknown[] = [];
   for (const [object, ids] of Object.entries(customer.records)) {
-    const table = (objectTableOf(object) ??
-      BASE_TABLES[object as keyof typeof BASE_TABLES]) as string;
+    const table = (
+      object === "memberFile"
+        ? "core_member_file"
+        : (objectTableOf(object) ?? BASE_TABLES[object as keyof typeof BASE_TABLES])
+    ) as string;
     for (const id of ids) {
       rows.push(await rawSql.first(`SELECT * FROM ${table} WHERE id = ?`, id));
     }
@@ -996,6 +1184,11 @@ export async function snapshot(customer: Customer): Promise<string> {
   // Their dates of birth (stage 144): given once by them or their parent, by nobody else.
   for (const id of [customer.principal.personId, ...customer.dependants]) {
     rows.push(await rawSql.first("SELECT * FROM core_person_birth_date WHERE person_id = ?", id));
+    // Their proof and postcode (stage 170), the same.
+    rows.push(
+      await rawSql.all("SELECT * FROM core_person_proof WHERE person_id = ? ORDER BY id", id),
+      await rawSql.first("SELECT * FROM core_person_postcode WHERE person_id = ?", id),
+    );
   }
   rows.push(
     await rawSql.all(
@@ -1018,7 +1211,10 @@ const recordOut = z.object({
   id: z.string(),
   values: z.record(z.string(), z.unknown()),
 });
-const valuesIn = z.record(z.string().max(80), z.union([z.string(), z.number(), z.null()]));
+const valuesIn = z.record(
+  z.string().max(80),
+  z.union([z.string(), z.number(), z.boolean(), z.null()]),
+);
 const customerOnly = {
   permission: "records:read",
   audiences: ["customer"],

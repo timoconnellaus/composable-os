@@ -33,9 +33,16 @@ import type { RoutineMailModule, RoutineSendResult } from "./routine-mail.ts";
 
 type HostFn = (...args: unknown[]) => Promise<unknown>;
 
+/** How the host is asked for a unit: `work` answers whether the pack's code finished. */
+export type Together = (work: (call: HostFn) => Promise<boolean>) => Promise<unknown>;
+
 /** The raw `codemode:*` modules, as imported in the entry module. */
 export interface RawHostModules {
-  ops?: { call: HostFn };
+  ops?: {
+    call: HostFn;
+    /** `ctx.together` (ADR 2601), a `Together`: only a pack running in the host process has it. */
+    together?: HostFn;
+  };
   storage?: { get: HostFn; set: HostFn; del: HostFn; list: HostFn };
   log?: { write: HostFn };
   ai?: { summarise: HostFn; extract: HostFn; classify: HostFn };
@@ -123,6 +130,35 @@ export function buildContext(
         },
       }
     : absent("ops");
+  const opsOver = (call: HostFn): OpsModule => ({
+    call: async (operation, input) => unwrap(await call(operation, input ?? {})) as never,
+  });
+  const together: ExtensionContext["together"] = async (work) => {
+    if (!raw.ops) return missing("ops");
+    const open = raw.ops.together as Together | undefined;
+    if (!open) {
+      throw new OpsCallError(
+        "forbidden",
+        "Several things are saved together only by a pack running in the host process, and this " +
+          "one runs in the sandbox. Nothing was saved.",
+      );
+    }
+    let done: { value: Awaited<ReturnType<typeof work>> } | undefined;
+    let thrown: { error: unknown } | undefined;
+    const reply = await open(async (call) => {
+      try {
+        done = { value: await work(opsOver(call)) };
+        return true;
+      } catch (error) {
+        thrown = { error };
+        return false;
+      }
+    });
+    // The pack's own failure says more than that the unit was undone for it.
+    if (thrown) throw (thrown as { error: unknown }).error;
+    unwrap(reply);
+    return (done as { value: Awaited<ReturnType<typeof work>> }).value;
+  };
   const storage: StorageModule = raw.storage
     ? {
         get: (key) => raw.storage?.get(key) as Promise<never>,
@@ -177,6 +213,7 @@ export function buildContext(
     gatekeeper: gatekeeper as ExtensionContext["gatekeeper"],
     routineMail,
     live,
+    together,
     ...(caller ? { caller: Object.freeze({ ...caller }) as StartedBy } : {}),
   };
 }
@@ -363,7 +400,22 @@ export async function runAutomation(
   let current: string | null = null;
   const ops = raw.ops;
   const tagged: RawHostModules = ops
-    ? { ...raw, ops: { call: (operation, input) => ops.call(operation, input, { step: current }) } }
+    ? {
+        ...raw,
+        ops: {
+          call: (operation, input) => ops.call(operation, input, { step: current }),
+          ...(ops.together
+            ? {
+                together: (work: unknown) =>
+                  (ops.together as Together)((call) =>
+                    (work as Parameters<Together>[0])((operation, input) =>
+                      call(operation, input, { step: current }),
+                    ),
+                  ),
+              }
+            : {}),
+        },
+      }
     : raw;
   const ctx = buildAutomationContext(extension, tagged, request.event, pending, () => current);
   const step = {

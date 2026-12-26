@@ -87,6 +87,8 @@ it("every read view is rec_<object>, and none keeps the old prefix (stage 20)", 
     "rec_person",
     // Stage 168 (migration 2480): each person's home location, for reports.
     "rec_person_location",
+    // Stage 170 (migration 2500): the kinds of proof a business takes.
+    "rec_proof_kind",
     "rec_publish_version",
     "rec_quote",
     "rec_record_tag",

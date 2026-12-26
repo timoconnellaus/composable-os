@@ -13,7 +13,7 @@
 //   - the door role (`roles`, ADR 0436): check tickets in and read events, ticket types and
 //     tickets, and nothing else.
 // The tools in tools.ts compose the host's operations and add no rules of their own.
-import { defineExtension } from "@composable-os/sdk";
+import { defineExtension, knowField, WHO_CAN_FIELDS, whoFields } from "@composable-os/sdk";
 import { ticketingAutomations } from "./automations.ts";
 import { ticketingDashboards } from "./dashboards.ts";
 import { ticketingRoutineMail } from "./routine-mail.ts";
@@ -25,6 +25,9 @@ import {
   salesSummary,
   undoCheckIn,
 } from "./tools.ts";
+
+/** Who can buy a ticket: anyone on a plan, not chosen plans, which are another pack's. */
+const { plans: _plans, ...BUYERS } = WHO_CAN_FIELDS;
 
 export default defineExtension({
   id: "ticketing",
@@ -51,8 +54,12 @@ export default defineExtension({
       "query.sql",
       "public.list",
       "capacity.get",
+      // Who each ticket type is for, and the offer on it (stage 170).
+      "person.whoFits",
+      "discount.onSale",
       "extensionSettings.list",
       "order.settings.get",
+      "wording.numbers",
     ],
     modules: ["ops", "routine-mail", "email-send"],
   },
@@ -141,7 +148,10 @@ export default defineExtension({
             "How many people the event holds across all its ticket types. Empty: no limit " +
             "beyond each ticket type's own.",
         },
+        // Lines worth knowing before it (stage 179): on its page, on a ticket and in the reminder.
+        goodToKnow: knowField(),
       },
+      bring: { know: "goodToKnow" },
       states: {
         field: "status",
         initial: "draft",
@@ -155,7 +165,17 @@ export default defineExtension({
       capacity: { places: "places" },
       // The public reads an event while it is on sale (ADR 0438): what its page shows.
       public: {
-        read: ["name", "startsAt", "endsAt", "timezone", "venue", "description", "image", "status"],
+        read: [
+          "name",
+          "startsAt",
+          "endsAt",
+          "timezone",
+          "venue",
+          "description",
+          "image",
+          "status",
+          "goodToKnow",
+        ],
         when: { field: "status", in: ["on_sale"] },
       },
       // A ticket's holder reads its event whatever the event's state (ADR 0439): an ended
@@ -163,7 +183,7 @@ export default defineExtension({
       customerVia: {
         from: "ticketing.ticket",
         field: "event",
-        read: ["name", "startsAt", "endsAt", "timezone", "venue", "status"],
+        read: ["name", "startsAt", "endsAt", "timezone", "venue", "status", "goodToKnow"],
       },
       indexes: [["status", "startsAt"], ["startsAt"]],
     },
@@ -202,7 +222,11 @@ export default defineExtension({
           description: "Set with a balance due date to let buyers pay a deposit now.",
         },
         balanceDue: { type: "date", label: "Balance due" },
+        ...whoFields(),
       },
+      // Who can buy one (stage 170, ADR 2300): the buyer, whom the host knows. No ages here: a
+      // parent buys a child's ticket, and an order doesn't say who will come.
+      whoCan: BUYERS,
       capacity: { places: "places", pool: "event", show: "low", lowAt: 10 },
       // Where agreement may be needed (stage 44, ADR 0641): nothing is attached by default, so a
       // ticket sells as before until the business attaches a document (a waiver) to "event". The
@@ -431,7 +455,7 @@ export default defineExtension({
       label: "Where buyers see their tickets",
       description:
         "The page on your site or app where a signed-in buyer sees their tickets. Linked from the " +
-        "tickets email, with ?order=<id>, when it is on your site (Settings → Routine email).",
+        "tickets email, with ?order=<id>, when it is on your site (Settings → Messages).",
       // The link in every buyer's email: a person's to change.
       personApproves: true,
     },
@@ -440,7 +464,7 @@ export default defineExtension({
       label: "Where buyers pay a balance",
       description:
         "The page where a signed-in buyer pays what is owed on an order. Linked from the balance " +
-        "reminders, with ?order=<id>, when it is on your site (Settings → Routine email).",
+        "reminders, with ?order=<id>, when it is on your site (Settings → Messages).",
       personApproves: true,
     },
   },

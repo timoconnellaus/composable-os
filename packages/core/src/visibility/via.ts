@@ -132,7 +132,7 @@ export function customerViaScope(object: ObjectDefinition, personId: string): Vi
     throw new Error(`${object.name}: invalid customerVia declaration: ${problems.join("; ")}`);
   }
   // What every signed-in customer (ADR 0447) or the public may read of it: one or the other.
-  const shared = signedInScope(object) ?? publicScope(object);
+  const shared = signedInScope(object) ?? publicScope(object, true);
   const reached = new Set(["id", ...declared.read]);
   const open = new Set(shared ? ["id", ...shared.declaration.read] : []);
   const fields = object.fields.filter((f) => reached.has(f.name) || open.has(f.name));

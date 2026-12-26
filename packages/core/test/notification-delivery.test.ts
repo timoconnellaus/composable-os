@@ -152,7 +152,7 @@ describe("preferences and admin settings (operations)", () => {
   it("defaults to in-app only, merges changes per type and is scoped to the caller", async () => {
     const initial = await invoke("notification.preferences", {}, ctx(member));
     expect(initial.digest).toBe(false);
-    expect(initial.available).toEqual({ email: false, slack: false });
+    expect(initial.available).toEqual({ email: false, slack: false, push: false });
     expect(initial.types.find((t) => t.type === "approval.pending")).toMatchObject({
       label: "Approvals waiting",
       channels: [],
@@ -263,6 +263,7 @@ describe("preferences and admin settings (operations)", () => {
     expect((await invoke("notification.preferences", {}, ctx(member))).available).toEqual({
       email: true,
       slack: true,
+      push: false,
     });
   });
 

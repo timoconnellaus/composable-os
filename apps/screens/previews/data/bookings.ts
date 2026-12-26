@@ -31,8 +31,16 @@ function staffClass(c: Partial<StaffClass> & Pick<StaffClass, "id" | "title">): 
     available: 16,
     state: "scheduled",
     staffOnly: false,
+    needsFirst: false,
+    askFirst: false,
     ages: null,
     weekly: true,
+    standsInFor: null,
+    membersReason: null,
+    notes: null,
+    wetPlace: null,
+    labels: [],
+    online: { own: null, mode: "in_person", link: null },
     ...c,
   };
 }
@@ -83,10 +91,55 @@ export const monday: Out<"x.bookings.day"> = {
   ],
 };
 
+/** Who has asked for a place in a class nobody books themselves. */
+export const placeAsks: Out<"x.bookings.placeAsks"> = {
+  asks: [
+    {
+      id: "ask_1",
+      person: { id: "p_7", name: "Priya Nair" },
+      classId: "cls_38",
+      title: "Masters Weightlifting",
+      startsAt: at("20:15"),
+      timeZone: TIME_ZONE,
+      places: { status: "available", available: 3 },
+      askedAt: at("08:10"),
+    },
+  ],
+};
+
+/** What a class type or a one to one can need first. */
+export const needsLists: Out<"needs.choices"> = {
+  lists: [
+    {
+      of: "levels.level",
+      label: "Levels",
+      id: "set_belts",
+      title: "Belts",
+      ordered: true,
+      items: ["White belt", "Orange belt", "Yellow belt", "Green belt"].map((title, i) => ({
+        id: `lvl_${i + 1}`,
+        title,
+      })),
+    },
+    {
+      of: "levels.skill",
+      label: "Skills",
+      id: null,
+      title: null,
+      ordered: false,
+      items: [
+        { id: "skl_basics", title: "Barbell Basics" },
+        { id: "skl_reformer", title: "Reformer Intro" },
+      ],
+    },
+  ],
+};
+
 const person = (id: string, name: string) => ({ id, name });
 
 export const hiitRoster: Out<"x.bookings.roster"> = {
   class: monday.classes[0] as StaffClass,
+  needs: "Needs Barbell Basics",
   bookings: [
     {
       id: "bk_1",
@@ -96,7 +149,10 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: "Sam Rivera",
       promotedAt: null,
       healthNote: false,
+      online: false,
       onHold: false,
+      gear: [],
+      missing: false,
     },
     {
       id: "bk_2",
@@ -106,7 +162,10 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: "Sam Rivera",
       promotedAt: null,
       healthNote: true,
+      online: false,
       onHold: false,
+      gear: [],
+      missing: false,
     },
     {
       id: "bk_3",
@@ -116,7 +175,10 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: null,
       promotedAt: null,
       healthNote: false,
+      online: false,
       onHold: true,
+      gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "borrow" }],
+      missing: false,
     },
     {
       id: "bk_4",
@@ -126,7 +188,10 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: null,
       promotedAt: null,
       healthNote: false,
+      online: false,
       onHold: false,
+      gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "buy" }],
+      missing: true,
     },
     {
       id: "bk_5",
@@ -136,7 +201,10 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: "Sam Rivera",
       promotedAt: null,
       healthNote: false,
+      online: false,
       onHold: false,
+      gear: [],
+      missing: false,
     },
     {
       id: "bk_6",
@@ -146,9 +214,13 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: null,
       promotedAt: null,
       healthNote: false,
+      online: false,
       onHold: false,
+      gear: [],
+      missing: false,
     },
   ],
+  gearLine: "1 to borrow, 1 to buy",
 };
 
 // --- The member's week (the timetable, the drop-in) ------------------------------------------------
@@ -163,7 +235,7 @@ function memberClass(
     staffMember: string;
     room: string;
     left: number | null;
-  },
+  } & Partial<Omit<MemberClass, "staffMember" | "room">>,
 ): MemberClass {
   const date = dayAfter(c.day);
   const startsAt = at(c.from, date);
@@ -173,6 +245,9 @@ function memberClass(
     classType: c.title,
     stream: STREAM_OF[c.title ?? ""] ?? null,
     ages: null,
+    needs: null,
+    askFirst: false,
+    asked: null,
     startsAt,
     endsAt: at(c.to, date),
     timeZone: TIME_ZONE,
@@ -195,75 +270,279 @@ function memberClass(
     },
     // A cancel is free until four hours before.
     cancelBy: new Date(Date.parse(startsAt) - 4 * 3_600_000).toISOString(),
+    state: "scheduled",
+    running: false,
+    cancelled: null,
+    standsInFor: null,
+    labels: [],
+    online: null,
+    wetPlace: null,
+    ...Object.fromEntries(
+      Object.entries(c).filter(([key]) =>
+        [
+          "state",
+          "cancelled",
+          "standsInFor",
+          "labels",
+          "online",
+          "notes",
+          "wetPlace",
+          "needs",
+          "askFirst",
+        ].includes(key),
+      ),
+    ),
     // Booking opens two days before, at 8:00 am, so the last day's class is not open yet.
     opensAt: c.day > 2 ? at("08:00", dayAfter(c.day - 2)) : null,
   };
 }
 
-export const week: Out<"x.bookings.timetable"> = {
-  classes: [
-    memberClass({
-      id: "cls_4",
-      title: "Evening Spin",
-      day: 0,
-      from: "18:00",
-      to: "18:45",
-      staffMember: "Sam Rivera",
-      room: "Bike room",
-      left: 5,
-    }),
-    memberClass({
-      id: "cls_5",
-      title: "Morning HIIT",
-      day: 1,
-      from: "06:30",
-      to: "07:15",
-      staffMember: "Sam Rivera",
-      room: "Studio 1",
-      left: 2,
-    }),
-    memberClass({
-      id: "cls_6",
-      title: "Mobility Flow",
-      day: 1,
-      from: "12:15",
-      to: "13:00",
-      staffMember: "Priya Shah",
-      room: "Studio 2",
-      left: 11,
-    }),
-    memberClass({
-      id: "cls_7",
-      title: "Strength Foundations",
-      day: 2,
-      from: "07:00",
-      to: "08:00",
-      staffMember: "Alex Chen",
-      room: "Studio 1",
-      left: 0,
-    }),
-    memberClass({
-      id: "cls_8",
-      title: "Boxing Basics",
-      day: 2,
-      from: "18:30",
-      to: "19:30",
-      staffMember: "Dani Moreau",
-      room: "Studio 1",
-      left: 7,
-    }),
-    memberClass({
-      id: "cls_9",
-      title: "Lunchtime Yoga",
-      day: 3,
-      from: "12:15",
-      to: "13:00",
-      staffMember: "Priya Shah",
-      room: "Studio 2",
-      left: 9,
-    }),
-  ],
-};
+/** An online class's times: the link opens a quarter of an hour before. */
+const onlineFrom = (from: string, to: string, day = 0, only = false) => ({
+  only,
+  opensAt: new Date(Date.parse(at(from, dayAfter(day))) - 15 * 60_000).toISOString(),
+  closesAt: at(to, dayAfter(day)),
+});
+
+const label = (name: string) => ({ id: `lbl_${name}`, name });
+
+/** The timetable as the host answers it, for what was asked: these days, this filter. */
+export function timetableOf(classes: MemberClass[]) {
+  return (input: unknown): Out<"x.bookings.timetable"> => {
+    const asked = (input ?? {}) as {
+      day?: string;
+      days?: number;
+      limit?: number;
+      classTypes?: string[];
+      staffMembers?: string[];
+      labels?: string[];
+      times?: string[];
+      online?: boolean;
+    };
+    const date = (c: MemberClass) => String(c.startsAt).slice(0, 10);
+    const inWindow = classes.filter(
+      (c) => !asked.day || (date(c) >= asked.day && date(c) < dayAfter(asked.days ?? 1, asked.day)),
+    );
+    const part = (c: MemberClass) => {
+      const hour = Number(String(c.startsAt).slice(11, 13));
+      return hour < 11 ? "morning" : hour < 16 ? "midday" : "evening";
+    };
+    const any = (wanted: string[] | undefined, has: (string | null | undefined)[]) =>
+      !wanted?.length || has.some((one) => Boolean(one && wanted.includes(one)));
+    const matching = inWindow.filter(
+      (c) =>
+        any(asked.classTypes, [c.classType]) &&
+        any(asked.staffMembers, [c.staffMember?.id]) &&
+        any(
+          asked.labels,
+          c.labels.map((one) => one.id),
+        ) &&
+        any(asked.times, [part(c)]) &&
+        (!asked.online || c.online !== null),
+    );
+    const named = (all: ({ id: string; name: string | null } | null)[]) =>
+      [
+        ...new Map(all.flatMap((one) => (one?.name ? [[one.id, { ...one, name: one.name }]] : []))),
+      ].map(([id, one]) => ({ id, name: one.name }));
+    const page = matching.slice(0, asked.limit ?? 50);
+    return {
+      classes: page,
+      total: matching.length,
+      next: page.length < matching.length ? page.length : null,
+      dates: [...new Set(matching.map(date))].map((one) => ({
+        date: one,
+        classes: matching.filter((c) => date(c) === one).length,
+      })),
+      choices: {
+        classTypes: named(inWindow.map((c) => ({ id: String(c.classType), name: c.title }))),
+        staffMembers: named(inWindow.map((c) => c.staffMember)),
+        labels: named(inWindow.flatMap((c) => c.labels)),
+        online: inWindow.some((c) => c.online !== null),
+      },
+    };
+  };
+}
+
+/** The member's day in the mock-up (.kim/mockups/gym/classes, "book"), and the next one. */
+export const busyDay: MemberClass[] = [
+  memberClass({
+    id: "cls_30",
+    title: "Kids Gymnastics",
+    day: 0,
+    from: "16:00",
+    to: "16:45",
+    staffMember: "Ruth Adeyemi",
+    room: "The floor",
+    left: 6,
+  }),
+  memberClass({
+    id: "cls_31",
+    title: "Strength Foundations",
+    day: 0,
+    from: "17:30",
+    to: "18:30",
+    staffMember: "Jonah Reyes",
+    room: "The floor",
+    left: 4,
+    labels: [label("Beginner")],
+  }),
+  memberClass({
+    id: "cls_32",
+    title: "Reformer",
+    day: 0,
+    from: "17:30",
+    to: "18:20",
+    staffMember: "Sam Okafor",
+    standsInFor: { id: "co_mia", name: "Mia Laurent" },
+    room: "Studio",
+    left: 0,
+    labels: [label("Low impact")],
+  }),
+  memberClass({
+    id: "cls_33",
+    title: "Mobility Flow",
+    day: 0,
+    from: "18:30",
+    to: "19:30",
+    staffMember: "Sam Okafor",
+    room: "Studio",
+    left: 9,
+    labels: [label("Low impact"), label("Silent")],
+    online: onlineFrom("18:30", "19:30"),
+    notes: "Bring a jumper, we're outside.",
+    wetPlace: "The studio",
+  }),
+  memberClass({
+    id: "cls_34",
+    title: "Spin",
+    day: 0,
+    from: "19:30",
+    to: "20:15",
+    staffMember: "Mia Laurent",
+    room: "Bike room",
+    left: 12,
+    state: "cancelled",
+    cancelled: {
+      reason: "Mia is away today.",
+      next: { id: "cls_36", startsAt: at("17:30", dayAfter(1)), timeZone: TIME_ZONE },
+    },
+  }),
+  memberClass({
+    id: "cls_37",
+    title: "Barbell Strength",
+    day: 0,
+    from: "20:00",
+    to: "21:00",
+    staffMember: "Jonah Reyes",
+    room: "The floor",
+    left: 5,
+    needs: {
+      words: "Needs Barbell Basics",
+      met: false,
+      message: "Barbell Strength needs Barbell Basics first.",
+      from: [{ object: "bookings.classtype", id: "ct_basics", title: "Barbell Basics" }],
+    },
+  }),
+  memberClass({
+    id: "cls_38",
+    title: "Masters Weightlifting",
+    day: 0,
+    from: "20:15",
+    to: "21:15",
+    staffMember: "Tess Moran",
+    room: "Studio",
+    left: 3,
+    askFirst: true,
+  }),
+  memberClass({
+    id: "cls_35",
+    title: "Strength Foundations",
+    day: 1,
+    from: "06:00",
+    to: "07:00",
+    staffMember: "Jonah Reyes",
+    room: "The floor",
+    left: 7,
+    labels: [label("Beginner")],
+  }),
+  memberClass({
+    id: "cls_36",
+    title: "Spin",
+    day: 1,
+    from: "17:30",
+    to: "18:15",
+    staffMember: "Tess Moran",
+    room: "Bike room",
+    left: 11,
+  }),
+];
+
+const weekClasses: MemberClass[] = [
+  memberClass({
+    id: "cls_4",
+    title: "Evening Spin",
+    day: 0,
+    from: "18:00",
+    to: "18:45",
+    staffMember: "Sam Rivera",
+    room: "Bike room",
+    left: 5,
+  }),
+  memberClass({
+    id: "cls_5",
+    title: "Morning HIIT",
+    day: 1,
+    from: "06:30",
+    to: "07:15",
+    staffMember: "Sam Rivera",
+    room: "Studio 1",
+    left: 2,
+  }),
+  memberClass({
+    id: "cls_6",
+    title: "Mobility Flow",
+    day: 1,
+    from: "12:15",
+    to: "13:00",
+    staffMember: "Priya Shah",
+    room: "Studio 2",
+    left: 11,
+  }),
+  memberClass({
+    id: "cls_7",
+    title: "Strength Foundations",
+    day: 2,
+    from: "07:00",
+    to: "08:00",
+    staffMember: "Alex Chen",
+    room: "Studio 1",
+    left: 0,
+  }),
+  memberClass({
+    id: "cls_8",
+    title: "Boxing Basics",
+    day: 2,
+    from: "18:30",
+    to: "19:30",
+    staffMember: "Dani Moreau",
+    room: "Studio 1",
+    left: 7,
+  }),
+  memberClass({
+    id: "cls_9",
+    title: "Lunchtime Yoga",
+    day: 3,
+    from: "12:15",
+    to: "13:00",
+    staffMember: "Priya Shah",
+    room: "Studio 2",
+    left: 9,
+  }),
+];
+
+export const week: Out<"x.bookings.timetable"> = timetableOf(weekClasses)({});
+/** The same week, answering what is asked for: a day, a filter. */
+export const weekAsked = timetableOf(weekClasses);
 
 /** Whom the member acts for (`me.family`, which the Bookings blocks read). */
 export const family: Out<"me.family"> = {
@@ -294,6 +573,9 @@ function myBooking(id: string, klass: MemberClass): MyBooking {
     cancelBy: klass.startsAt
       ? new Date(Date.parse(klass.startsAt) - 3_600_000).toISOString()
       : null,
+    changeBy: klass.startsAt
+      ? new Date(Date.parse(klass.startsAt) - 3_600_000).toISOString()
+      : null,
     dropInOrderId: null,
     classId: klass.id,
     title: klass.title,
@@ -305,6 +587,9 @@ function myBooking(id: string, klass: MemberClass): MyBooking {
     staffMember: klass.staffMember?.name ?? null,
     room: klass.room?.name ?? null,
     stream: klass.stream,
+    cancelledReason: null,
+    standsInFor: null,
+    online: null,
   };
 }
 
@@ -347,8 +632,17 @@ export const foundPeople: Out<"x.bookings.findPeople"> = {
   ],
 };
 
+/** A class type with nothing of its own to say online or in labels. */
+const HERE_ONLY = {
+  labels: [] as string[],
+  online: "in_person" as const,
+  onlineLink: null,
+  offWebsite: false,
+};
+
 /** The gym's streams with the classes in them, as the timetable's Classes view reads them. */
 export const streams: Out<"x.bookings.streams"> = {
+  labels: [label("Beginner"), label("Low impact"), label("Women only"), label("Silent")],
   streams: [
     {
       id: "str_strength",
@@ -359,6 +653,7 @@ export const streams: Out<"x.bookings.streams"> = {
         {
           id: "ct_squat",
           name: "Squat and hinge",
+          ...HERE_ONLY,
           ages: { from: 16, to: null, in: "years" },
           times: [
             {
@@ -384,6 +679,10 @@ export const streams: Out<"x.bookings.streams"> = {
         {
           id: "ct_hips",
           name: "Morning Mobility",
+          ...HERE_ONLY,
+          labels: [label("Beginner").id, label("Low impact").id],
+          online: "also",
+          onlineLink: "https://video.example.com/mobility",
           ages: null,
           times: [
             {
@@ -401,6 +700,7 @@ export const streams: Out<"x.bookings.streams"> = {
         {
           id: "ct_shoulders",
           name: "Shoulders and spine",
+          ...HERE_ONLY,
           ages: null,
           times: [
             {
@@ -426,6 +726,7 @@ export const streams: Out<"x.bookings.streams"> = {
         {
           id: "ct_balance",
           name: "Balance",
+          ...HERE_ONLY,
           ages: null,
           times: [
             {
@@ -450,7 +751,7 @@ export const streams: Out<"x.bookings.streams"> = {
             },
           ],
         },
-        { id: "ct_press", name: "Press", ages: null, times: [] },
+        { id: "ct_press", name: "Press", ...HERE_ONLY, ages: null, times: [] },
       ],
     },
   ],
@@ -458,6 +759,7 @@ export const streams: Out<"x.bookings.streams"> = {
     {
       id: "ct_open",
       name: "Open gym",
+      ...HERE_ONLY,
       ages: null,
       times: [
         {

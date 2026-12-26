@@ -24,6 +24,8 @@ import { ValidationError } from "../errors.ts";
 import { FIELD_TYPE_REGISTRY } from "../fields/field-types.ts";
 import { getObject } from "../fields/index.ts";
 import type { FieldDefinition, ObjectDefinition, StagesDefinition } from "../fields/types.ts";
+import { loadGeneralSettings } from "../settings.ts";
+import { localDay } from "../time/local.ts";
 import { type Reader, visibleSource } from "../visibility/index.ts";
 import { viewColumnOf } from "./columns.ts";
 import { jsonList } from "./common.ts";
@@ -221,6 +223,8 @@ const STAGE_MOVERS: readonly Mover[] = ["staff", "host"];
 /** Where a write leaves a record, with the stage record the values follow. */
 interface StagePlacement extends Placement {
   stage: StageInfo;
+  /** What the closed date takes when the record enters this stage: null in an open one. */
+  closed: string | null;
 }
 
 const stageRef = (stage: StageInfo) => ({ id: stage.id, title: stage.title, type: stage.type });
@@ -246,6 +250,13 @@ export function stagesLifecycle(
       stage: stage ? stageRef(stage) : null,
       ...(by ? { by: [...by] } : {}),
     });
+
+  /** Now, as the closed date holds it: the moment, or the business's day when it is a date. */
+  const closedNow = async (ctx: TransitionWrite["ctx"]) => {
+    const field = object.fields.find((f) => f.name === stages.closedDate);
+    if (field?.fieldType === "datetime") return ctx.now;
+    return localDay(ctx.now, (await loadGeneralSettings(ctx.db)).timezone).date;
+  };
 
   return {
     form: "stages",
@@ -334,8 +345,10 @@ export function stagesLifecycle(
       }
 
       const left = beforeStage ? (loaded.get(beforeStage) ?? null) : null;
+      const closes = stages.closedDate && stage.type !== "open" && stage.id !== beforeStage;
       return {
         stage,
+        closed: closes ? await closedNow(ctx) : null,
         fromId: beforeStage,
         from: left ? stageRef(left) : null,
         to: stageRef(stage),
@@ -344,16 +357,12 @@ export function stagesLifecycle(
         group: () => (group ? ((after[group] as string | null | undefined) ?? null) : stage.group),
       };
     },
-    follow(write, { stage }, moved) {
-      const { ctx, before, written, after, changed, set } = write;
+    follow(write, { stage, closed }, moved) {
+      const { before, written, after, changed, set } = write;
       if (stages.status && (moved || after[stages.status] !== stage.type)) {
         set(stages.status, stage.type);
       }
-      if (stages.closedDate && moved) {
-        const field = object.fields.find((f) => f.name === stages.closedDate);
-        const now = field?.fieldType === "datetime" ? ctx.now : ctx.now.slice(0, 10);
-        set(stages.closedDate, stage.type === "open" ? null : now);
-      }
+      if (stages.closedDate && moved) set(stages.closedDate, closed);
       if (stages.probability) {
         const { field, overridden } = stages.probability;
         let isOverridden = before?.[overridden] === true;

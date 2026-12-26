@@ -132,7 +132,12 @@ export function Rows({
 }
 
 /** What is known of one, line by line. */
-export function Facts({ facts }: { facts: readonly { label: string; value: string }[] }) {
+export function Facts({
+  facts,
+}: {
+  /** `href` makes the value a link: the coach's own page. */
+  facts: readonly { label: string; value: string; href?: string | undefined }[];
+}) {
   return (
     <dl className="divide-y rounded-md border text-sm">
       {facts
@@ -140,7 +145,15 @@ export function Facts({ facts }: { facts: readonly { label: string; value: strin
         .map((fact) => (
           <div key={fact.label} className="flex flex-wrap justify-between gap-x-4 px-4 py-3">
             <dt className="text-muted-foreground">{fact.label}</dt>
-            <dd className="font-medium">{fact.value}</dd>
+            <dd className="font-medium">
+              {fact.href ? (
+                <a href={fact.href} className="underline underline-offset-4">
+                  {fact.value}
+                </a>
+              ) : (
+                fact.value
+              )}
+            </dd>
           </div>
         ))}
     </dl>

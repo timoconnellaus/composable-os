@@ -252,6 +252,9 @@ Each kind has its own file, wired into `defineExtension` (Deals: the last keys o
   can also run at once: a move two people may make together (a check-in) passes `from` to
   `record.update`, so the host makes it once and refuses the other with a `conflict` the tool
   reports (Ticketing: `checkIn`). Reading the state first and then writing is the race itself.
+  `ctx.together` saves several calls all or none (ADR 2601), but only for a pack this release runs
+  in the host process, and a tool that uses it no longer works in the sandbox. Do not use it in an
+  extension that is installed or written by AI: there it throws and saves nothing.
 - **An automation takes only the steps it declared.** An undeclared step name fails the run, and
   an undeclared write or notification is flagged; the declarations are what people approve.
 - **Side effects go inside `step.do`.** `run` is replayed from the start on every resume, and

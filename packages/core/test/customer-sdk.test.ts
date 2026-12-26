@@ -205,6 +205,14 @@ describe("the generic writes are for tools only", () => {
       "access.check",
       // Stage 152 (ADR 2122): what the caller holds that could pay, for a pack's booking tool.
       "allowance.options",
+      // Stage 179 (ADR 2390): what a record asks people to bring, from a pack's tool.
+      "bring.options",
+      // Stage 149 (ADR 2090): a circle, posts people make for each other: whether the caller takes
+      // part, and how many replies a post has, for a pack's tool.
+      "circle.replies",
+      "circle.standing",
+      // Stage 143 (ADR 2031): the calling pack's own settings.
+      "extensionSettings.mine",
       // Stage 29 step 2 (ADR 0720): the public-write door, a pack's form opened and answered.
       "intake.open",
       "intake.submit",
@@ -216,6 +224,10 @@ describe("the generic writes are for tools only", () => {
       "order.startHeld",
       "public.get",
       "public.list",
+      // Stage 158 (ADR 2181): when a room can be booked, from a pack's tool (Bookings' roomTimes).
+      "rooms.free",
+      // Stage 186 (ADR 2460): the certificates a coach shows, from a pack's tool.
+      "staffing.certificates.shown",
       // Stage 49 step 4 (ADR 0763): free times, from a pack's tool (Bookings' freeTimes).
       "staffing.free",
       // Stage 31a (ADR 0504): the dry run of a requested move (a member's cancel).

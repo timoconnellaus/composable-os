@@ -33,6 +33,27 @@ List the typed settings every active extension declares, with their current valu
 | `items[].values` | map of string or number or boolean or null | yes |   |   |
 | `items[].updatedAt` | string or null | yes |   |   |
 
+## extensionSettings.mine
+
+From a tool: the current values of the calling extension's own settings (defaults where unset), for a tool that customers and visitors may call. Never another extension's. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer`, `public` |
+| Also | called only from a tool's run (`toolOnly`); host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `values` | map of string or number or boolean or null | yes |   |   |
+
 ## extensionSettings.update
 
 Change an extension's settings (admins). Values are checked against the types the extension declares; null resets one to its default. Returns the settings.

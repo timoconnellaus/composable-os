@@ -65,7 +65,7 @@ import {
 } from "../public-limits.ts";
 import { resolveInputFilter } from "../relative.ts";
 import { type MarkedChange, markStatements } from "../routine-mail/marks.ts";
-import { orgReader } from "../visibility/index.ts";
+import { orgReader, orgReaderFor } from "../visibility/index.ts";
 import { recordAccess } from "../visibility/records.ts";
 import {
   assertVisibleWrites,
@@ -81,6 +81,7 @@ import {
   defaultSummary,
   errorForAudit,
   laterOf,
+  mergeReadAudit,
   readCountHour,
   redactInput,
 } from "./audit.ts";
@@ -99,6 +100,7 @@ import type {
   DeviceInvocationContext,
   OutsideInvocationContext,
 } from "./context.ts";
+import { isPrivateChange, PRIVATE_DIFF } from "./private-changes.ts";
 
 /** The plain members of a host context, without its throwing getters. */
 function pick(host: HandlerContext) {
@@ -306,11 +308,24 @@ function outsideError(error: unknown): OperationError {
   ) {
     return typed;
   }
-  // The time a customer booked, taken a moment before (migrations 0811, 1092 and 1095, ADR 0763):
+  // A member's own day or space for photos, used up by another of their uploads at the same moment
+  // (migration 2300, ADR 2100): told so, as the check before it would have. The business's own
+  // storage full: only that none can be added now.
+  const reason = (typed.details as { reason?: unknown })?.reason;
+  if (
+    typed.code === "invalid_input" &&
+    (typed.details as { rule?: unknown })?.rule === "member_file"
+  ) {
+    return typed;
+  }
+  if (typed.code === "invalid_input" && reason === "storage_full") {
+    return new ValidationError("Photos can't be added right now. Let the staff know.", { reason });
+  }
+  // The time a customer booked, taken a moment before (migrations 0811, 1092, 1095 and 2380, ADR 0763):
   // the one answer a time that is not free gets, never whether it was the person or the room.
   if (
     typed.code === "conflict" &&
-    ["double_booked", "room_taken", "not_free_time"].includes(
+    ["double_booked", "room_taken", "room_full", "not_free_time"].includes(
       String((typed.details as { rule?: unknown })?.rule),
     )
   ) {
@@ -678,6 +693,11 @@ export async function invokeOutside<O extends AnyOperation>(
   // What the host itself writes with, on the caller's behalf: the real database and write queue.
   // It is given to the seam's write helpers and to `hostInternal` operations, and to nothing else.
   const checkedBySeam = new Set<RecordChange>();
+  const hostReader =
+    principal.kind === "customer"
+      ? orgReaderFor(ctx.db.query, principal.personId)
+      : orgReader(ctx.db.query);
+  let readAudit: Record<string, unknown> | null = null;
   const host: HandlerContext = {
     operation: op.name,
     get actor() {
@@ -690,7 +710,8 @@ export async function invokeOutside<O extends AnyOperation>(
     // `public`.
     user: { id: subjectId ?? "public", email: "", name: actor, role: "viewer" },
     // The host's own reads while it writes (the row before, a relation's target) are org-wide.
-    principal: orgReader(ctx.db.query).principal,
+    // Of the private records (ADR 2030), the caller's own alone.
+    principal: hostReader.principal,
     // Who the write is really for: the lifecycle engine names them as the mover (ADR 0426).
     onBehalfOf: principal,
     origin,
@@ -699,7 +720,7 @@ export async function invokeOutside<O extends AnyOperation>(
     db: ctx.db.query,
     floor: ctx.floor ?? {},
     grantedPermissions: [],
-    records: recordAccess(orgReader(ctx.db.query)),
+    records: recordAccess(hostReader),
     write: (...statements) => {
       writes.push(...statements);
     },
@@ -784,6 +805,22 @@ export async function invokeOutside<O extends AnyOperation>(
         principal.kind === "device" &&
         ctx.media
           ? { media: ctx.media }
+          : {}),
+        // Members' photos (ADR 2100): where they are kept, the bytes sent and what signs an
+        // address, for their own operations only; and the row that says a private one was opened.
+        ...(op.name.startsWith("photo.")
+          ? {
+              ...(ctx.media ? { media: ctx.media } : {}),
+              ...(ctx.upload ? { upload: ctx.upload } : {}),
+              ...(ctx.photoLinks ? { photoLinks: ctx.photoLinks } : {}),
+              ...(isRead
+                ? {
+                    auditRead: (summary: Record<string, unknown>) => {
+                      readAudit = mergeReadAudit(readAudit, summary);
+                    },
+                  }
+                : {}),
+            }
           : {}),
         // The pack tool whose run made this call (ADR 0414), from the runner.
         ...(ctx.tool ? { callingTool: { ...ctx.tool } } : {}),
@@ -894,7 +931,14 @@ export async function invokeOutside<O extends AnyOperation>(
   const statements: (Compilable | CompiledQuery)[] = [...writes, ...(device?.statements ?? [])];
   const changeRows: { o: string; r: string; a: string; d: string }[] = [];
   const marked: MarkedChange[] = [];
+  // A private record's change is audited without what it says, and nothing else hears of it.
+  const open = changes.filter((change) => !isPrivateChange(change));
   for (const change of changes) {
+    if (!open.includes(change)) {
+      const d = JSON.stringify(PRIVATE_DIFF);
+      changeRows.push({ o: change.object, r: change.id, a: change.action, d });
+      continue;
+    }
     const diff = change.diff ?? diffRecords(change.before, change.after);
     const timeline = timelineActivity(op.name, change, diff);
     if (timeline) host.postActivity(timeline);
@@ -912,21 +956,21 @@ export async function invokeOutside<O extends AnyOperation>(
         subjectId,
         now,
       )),
-      ...signalStatements({ db: ctx.db.query }, changes, {
+      ...signalStatements({ db: ctx.db.query }, open, {
         standing: principal.kind === "customer" ? "customer" : "public",
         bulk: false,
         now,
       }),
-      ...(await tallyStatements(ctx.db.query, changes, { bulk: false, now })),
+      ...(await tallyStatements(ctx.db.query, open, { bulk: false, now })),
     );
   }
   statements.push(...activities);
   const embedding =
     isRead || SELF_ENQUEUEING.has(op.name) || (ctx.events && ctx.embedViaEvents)
       ? null
-      : embeddingQueueStatement(ctx.db.query, changes, now);
+      : embeddingQueueStatement(ctx.db.query, open, now);
   if (embedding) statements.push(embedding);
-  if (!isRead) statements.push(...contentGenerationWrites(changes, now));
+  if (!isRead) statements.push(...contentGenerationWrites(open, now));
 
   if (!isRead) {
     const summary =
@@ -939,8 +983,15 @@ export async function invokeOutside<O extends AnyOperation>(
     );
   }
 
+  if (readAudit) {
+    // A private file opened by the person it belongs to (ADR 2100): its own row, ids only.
+    statements.push(
+      outsideAuditInsert(ctx.db, { ...base, gate: "auto", outcome: "ok", result: readAudit }),
+    );
+  }
+
   let events: AutomationQueueMessage[] = [];
-  if (ctx.events && changes.length) {
+  if (ctx.events && open.length) {
     const eventOrigin = eventOriginOf({
       actor,
       userId: subjectId ?? "",
@@ -949,14 +1000,14 @@ export async function invokeOutside<O extends AnyOperation>(
       auditId,
       bulk: false,
     });
-    events = recordEventMessages(auditId, now, eventOrigin, changes);
+    events = recordEventMessages(auditId, now, eventOrigin, open);
     statements.push(...ctx.events.statements(ctx.db, events, now));
   }
   if (!isRead && ctx.inBatch) {
     statements.push(...ctx.inBatch({ kind: "applied", output, deferred: Boolean(deferred) }));
   }
   // Its live topics, a notice each in this batch, as on a staff call (stage 74).
-  const topics = isRead ? [] : announcedTopics(changes, relayed, false);
+  const topics = isRead ? [] : announcedTopics(open, relayed, false);
   if (topics.length && ctx.events?.announce) statements.push(...ctx.events.announce(topics));
 
   if (statements.length) {
@@ -991,7 +1042,7 @@ export async function invokeOutside<O extends AnyOperation>(
     try {
       ctx.onCommitted({
         operation: op.name,
-        changes: changes.map(({ object, id, action }) => ({ object, id, action })),
+        changes: open.map(({ object, id, action }) => ({ object, id, action })),
         embeddingsQueued: Boolean(embedding),
         topics,
       });

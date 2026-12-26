@@ -12,7 +12,7 @@ Each tool is called as `x.memberships.<tool>`. Its description is the one a mode
 
 ### plans
 
-The membership plans on sale, in the business's order: each plan's title, group, a line on what it gives, description, its prices (how much, in the major unit of `currency`, how often it is paid, how long its contract is and the price it moves to after), classes per week or month (null: unlimited), the class types, days and times it allows, and the days of its free trial. Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId. A plan with no price here has one only the business can give: say to contact them. What a price comes to for one person, today and after, is subscription.quote's; whether they get the trial is the host's, when they subscribe (subscription.start). Read-only.
+The membership plans on sale, in the business's order: each plan's title, group, a line on what it gives, description, its prices (how much, in the major unit of `currency`, how often it is paid, how long its contract is and the price it moves to after), classes per week or month (null: unlimited), the class types, days and times it allows, and the days of its free trial. Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId; a plan and each price say who else they are for (`who`: new people, people with proof), and a price the offer on it. A plan with no price here has one only the business can give: say to contact them. What a price comes to for one person, today and after, is subscription.quote's; whether they get the trial is the host's, when they subscribe (subscription.start). Read-only.
 
 |  |  |
 | --- | --- |
@@ -24,7 +24,6 @@ The membership plans on sale, in the business's order: each plan's title, group,
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `personId` | string |   | min length 1, max length 64 | Whose ages to go by: a child linked to them; left out, the signed-in customer's own |
-| `location` | string |   | min length 1, max length 64 | The location to price it at; left out, their home location, else the main one |
 
 #### Output
 
@@ -35,8 +34,6 @@ The membership plans on sale, in the business's order: each plan's title, group,
 | `plans[].weekdays` | array of string | yes |   | 1 Monday to 7 Sunday; empty: every day |
 | `plans[].fromMinute` | number or null | yes |   | Classes starting at or after, minutes after midnight |
 | `plans[].untilMinute` | number or null | yes |   | Classes starting before, minutes after midnight |
-| `plans[].worksAt` | `"every"`, `"home"`, `"chosen"` | yes |   | Where it works: every location, the member's home, or the ones in `locations` |
-| `plans[].locations` | array of string | yes |   | With `chosen`: location ids |
 | `plans[].id` | string | yes |   |   |
 | `plans[].title` | string or null | yes |   |   |
 | `plans[].summary` | string or null | yes |   |   |
@@ -60,9 +57,36 @@ The membership plans on sale, in the business's order: each plan's title, group,
 | `plans[].prices[].next.count` | number | yes |   | Paid every this many of `unit`: 2 with week is every 2 weeks |
 | `plans[].prices[].next.lengthUnit` | `"none"`, `"weeks"`, `"months"`, `"payments"` | yes |   | What its length is counted in; `none`: no contract |
 | `plans[].prices[].next.length` | number or null | yes |   | How long it lasts, in `lengthUnit` |
+| `plans[].prices[].who` | object | yes |   | Who this price is for, beside who the plan is for |
+| `plans[].prices[].who.words` | string or null | yes |   | Who it is for: "new people", "people with proof (Senior)"; null: anyone |
+| `plans[].prices[].who.fits` | boolean | yes |   | Whether it is for the person asked about; a visitor signs in first |
+| `plans[].prices[].who.needs` | `"sign_in"`, `"proof"`, `"proof_waiting"`, `"postcode"` or null | yes |   | When it does not fit, what would open it: sign_in, proof (send it), proof_waiting (being checked), postcode; null: it is for other people |
+| `plans[].prices[].who.proofs` | array of object | yes |   | The kinds of proof it takes |
+| `plans[].prices[].who.proofs[].id` | string | yes |   |   |
+| `plans[].prices[].who.proofs[].name` | string | yes |   |   |
+| `plans[].prices[].offer` | object or null | yes |   | The offer that applies by itself, if there is one. What is charged is the quote's |
+| `plans[].prices[].offer.title` | string | yes |   |   |
+| `plans[].prices[].offer.usual` | number | yes |   | Without it, in the minor unit |
+| `plans[].prices[].offer.amount` | number | yes |   | With it, in the minor unit |
+| `plans[].prices[].offer.payments` | number or null | yes |   | Of a plan's first payments, then `usual`; null: every one, while it is theirs |
+| `plans[].prices[].offer.gift` | string or null | yes |   | What is given free with it |
 | `plans[].ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "18 and over"; null when for everyone |
-| `plans[].fits` | boolean or null | yes |   | Whether it is for the person asked about; null when that is not known |
-| `plans[].locationNames` | array of string or null | yes |   | The names of the `locations` it works at (empty unless `chosen`); null while the business has one location, when where it works is not worth saying |
+| `plans[].fits` | boolean or null | yes |   | Whether it is for the person asked about by age; null when that is not known |
+| `plans[].needs` | object or null | yes |   | A level or a skill somebody has before they can have it; null when nothing |
+| `plans[].needs.words` | string | yes |   | What it needs first: "Needs Induction" |
+| `plans[].needs.met` | boolean or null | yes |   | Whether they have it; null when that is not known |
+| `plans[].needs.message` | string or null | yes |   | When they do not: why, in words |
+| `plans[].needs.from` | array of object | yes |   | Where they get it. Empty: they ask the business |
+| `plans[].needs.from[].object` | string | yes |   | bookings.classtype, bookings.service |
+| `plans[].needs.from[].id` | string | yes |   |   |
+| `plans[].needs.from[].title` | string | yes |   |   |
+| `plans[].who` | object | yes |   |   |
+| `plans[].who.words` | string or null | yes |   | Who it is for: "new people", "people with proof (Senior)"; null: anyone |
+| `plans[].who.fits` | boolean | yes |   | Whether it is for the person asked about; a visitor signs in first |
+| `plans[].who.needs` | `"sign_in"`, `"proof"`, `"proof_waiting"`, `"postcode"` or null | yes |   | When it does not fit, what would open it: sign_in, proof (send it), proof_waiting (being checked), postcode; null: it is for other people |
+| `plans[].who.proofs` | array of object | yes |   | The kinds of proof it takes |
+| `plans[].who.proofs[].id` | string | yes |   |   |
+| `plans[].who.proofs[].name` | string | yes |   |   |
 | `for` | object or null | yes |   | Who `fits` is about; null for a visitor |
 | `for.personId` | string | yes |   |   |
 | `for.name` | string | yes |   |   |
@@ -72,7 +96,7 @@ The membership plans on sale, in the business's order: each plan's title, group,
 
 ### passTypes
 
-The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for from the day it is bought (null: it does not expire), the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId. Read-only.
+The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for from the day it is bought (null: it does not expire), the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId, who else it is for (`who`) and the offer on it. Read-only.
 
 |  |  |
 | --- | --- |
@@ -84,7 +108,6 @@ The passes on sale, bought once: class packs, drop-ins and intro offers. Each on
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `personId` | string |   | min length 1, max length 64 | Whose ages to go by: a child linked to them; left out, the signed-in customer's own |
-| `location` | string |   | min length 1, max length 64 | The location to price it at; left out, their home location, else the main one |
 
 #### Output
 
@@ -95,8 +118,6 @@ The passes on sale, bought once: class packs, drop-ins and intro offers. Each on
 | `passTypes[].weekdays` | array of string | yes |   | 1 Monday to 7 Sunday; empty: every day |
 | `passTypes[].fromMinute` | number or null | yes |   | Classes starting at or after, minutes after midnight |
 | `passTypes[].untilMinute` | number or null | yes |   | Classes starting before, minutes after midnight |
-| `passTypes[].worksAt` | `"every"`, `"home"`, `"chosen"` | yes |   | Where it works: every location, the member's home, or the ones in `locations` |
-| `passTypes[].locations` | array of string | yes |   | With `chosen`: location ids |
 | `passTypes[].id` | string | yes |   |   |
 | `passTypes[].title` | string or null | yes |   |   |
 | `passTypes[].summary` | string or null | yes |   |   |
@@ -106,8 +127,28 @@ The passes on sale, bought once: class packs, drop-ins and intro offers. Each on
 | `passTypes[].validDays` | number or null | yes |   |   |
 | `passTypes[].onePerPerson` | boolean | yes |   |   |
 | `passTypes[].ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "18 and over"; null when for everyone |
-| `passTypes[].fits` | boolean or null | yes |   | Whether it is for the person asked about; null when that is not known |
-| `passTypes[].locationNames` | array of string or null | yes |   | The names of the `locations` it works at (empty unless `chosen`); null while the business has one location, when where it works is not worth saying |
+| `passTypes[].fits` | boolean or null | yes |   | Whether it is for the person asked about by age; null when that is not known |
+| `passTypes[].needs` | object or null | yes |   | A level or a skill somebody has before they can have it; null when nothing |
+| `passTypes[].needs.words` | string | yes |   | What it needs first: "Needs Induction" |
+| `passTypes[].needs.met` | boolean or null | yes |   | Whether they have it; null when that is not known |
+| `passTypes[].needs.message` | string or null | yes |   | When they do not: why, in words |
+| `passTypes[].needs.from` | array of object | yes |   | Where they get it. Empty: they ask the business |
+| `passTypes[].needs.from[].object` | string | yes |   | bookings.classtype, bookings.service |
+| `passTypes[].needs.from[].id` | string | yes |   |   |
+| `passTypes[].needs.from[].title` | string | yes |   |   |
+| `passTypes[].who` | object | yes |   |   |
+| `passTypes[].who.words` | string or null | yes |   | Who it is for: "new people", "people with proof (Senior)"; null: anyone |
+| `passTypes[].who.fits` | boolean | yes |   | Whether it is for the person asked about; a visitor signs in first |
+| `passTypes[].who.needs` | `"sign_in"`, `"proof"`, `"proof_waiting"`, `"postcode"` or null | yes |   | When it does not fit, what would open it: sign_in, proof (send it), proof_waiting (being checked), postcode; null: it is for other people |
+| `passTypes[].who.proofs` | array of object | yes |   | The kinds of proof it takes |
+| `passTypes[].who.proofs[].id` | string | yes |   |   |
+| `passTypes[].who.proofs[].name` | string | yes |   |   |
+| `passTypes[].offer` | object or null | yes |   | The offer that applies by itself, if there is one. What is charged is the quote's |
+| `passTypes[].offer.title` | string | yes |   |   |
+| `passTypes[].offer.usual` | number | yes |   | Without it, in the minor unit |
+| `passTypes[].offer.amount` | number | yes |   | With it, in the minor unit |
+| `passTypes[].offer.payments` | number or null | yes |   | Of a plan's first payments, then `usual`; null: every one, while it is theirs |
+| `passTypes[].offer.gift` | string or null | yes |   | What is given free with it |
 | `for` | object or null | yes |   | Who `fits` is about; null for a visitor |
 | `for.personId` | string | yes |   |   |
 | `for.name` | string | yes |   |   |
@@ -129,9 +170,10 @@ Start an order for one pass (a class pack, a drop-in or an intro offer). A signe
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `passTypeId` | string | yes | min length 1, max length 64 |   |
+| `code` | string |   | min length 1, max length 64 | A promo code, as the buyer typed it |
 | `email` | string |   | max length 320 | A guest's email address |
+| `forPersonId` | string |   | min length 1, max length 64 | The child it is for, linked to the signed-in parent buying it: the parent pays |
 | `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are (each { versionId, typedName, signature?, answers? }); the host checks and records them. A signed-in customer agrees first. |
-| `location` | string |   | min length 1, max length 64 | The home location of a buyer who has none yet: whose price they pay |
 
 #### Output
 
@@ -158,9 +200,10 @@ Start an order for a membership plan at a price paid once, upfront (a price whos
 | --- | --- | --- | --- | --- |
 | `planId` | string | yes | min length 1, max length 64 |   |
 | `priceId` | string | yes | min length 1, max length 64 |   |
+| `code` | string |   | min length 1, max length 64 | A promo code, as the buyer typed it |
 | `email` | string |   | max length 320 | A guest's email address |
+| `forPersonId` | string |   | min length 1, max length 64 | The child it is for, linked to the signed-in parent buying it: the parent pays |
 | `agreements` | array of map of any |   | at most 20 | A guest only: their acceptances of what is due, passed on to the host as they are |
-| `location` | string |   | min length 1, max length 64 | The home location of a buyer who has none yet: whose price they pay |
 
 #### Output
 
@@ -196,9 +239,6 @@ The signed-in customer's own memberships and passes: each one's title, state, wh
 | `holdings[].weekdays` | array of string | yes |   | 1 Monday to 7 Sunday; empty: every day |
 | `holdings[].fromMinute` | number or null | yes |   | Classes starting at or after, minutes after midnight |
 | `holdings[].untilMinute` | number or null | yes |   | Classes starting before, minutes after midnight |
-| `holdings[].worksAt` | `"every"`, `"home"`, `"chosen"` | yes |   | Where it works: every location, the member's home, or the ones in `locations` |
-| `holdings[].locations` | array of string | yes |   | With `chosen`: location ids |
-| `holdings[].locationNames` | array of string or null | yes |   | The names of the `locations` it works at (empty unless `chosen`); null while the business has one location, when where it works is not worth saying |
 | `holdings[].id` | string | yes |   |   |
 | `holdings[].kind` | `"membership"`, `"pass"` | yes |   |   |
 | `holdings[].title` | string or null | yes |   |   |
@@ -239,9 +279,6 @@ For staff: one person's memberships and passes, with their state, what each allo
 | `holdings[].weekdays` | array of string | yes |   | 1 Monday to 7 Sunday; empty: every day |
 | `holdings[].fromMinute` | number or null | yes |   | Classes starting at or after, minutes after midnight |
 | `holdings[].untilMinute` | number or null | yes |   | Classes starting before, minutes after midnight |
-| `holdings[].worksAt` | `"every"`, `"home"`, `"chosen"` | yes |   | Where it works: every location, the member's home, or the ones in `locations` |
-| `holdings[].locations` | array of string | yes |   | With `chosen`: location ids |
-| `holdings[].locationNames` | array of string or null | yes |   | The names of the `locations` it works at (empty unless `chosen`); null while the business has one location, when where it works is not worth saying |
 | `holdings[].id` | string | yes |   |   |
 | `holdings[].kind` | `"membership"`, `"pass"` | yes |   |   |
 | `holdings[].title` | string or null | yes |   |   |
@@ -260,7 +297,7 @@ For staff: one person's memberships and passes, with their state, what each allo
 
 ### givePass
 
-Give a person a pass by hand, free, with the reason: a pass type's classes, or fewer if given (never more), valid from now for the type's days, as the host works them out for a pass bought. An intro offer given this way is the person's one: refused if they have had it. Recorded as given by staff, with who gave it and why. A person on the staff only (never the assistant or an automation), with the memberships:passes permission. Refused for someone outside the pass type's ages, unless `anyway` lets them past. Returns the pass.
+Give a person a pass by hand, free, with the reason: a pass type's classes, or fewer if given (never more), valid from now for the type's days, as the host works them out for a pass bought. An intro offer given this way is the person's one: refused if they have had it. Recorded as given by staff, with who gave it and why. A person on the staff only (never the assistant or an automation), with the memberships:passes permission. Refused for someone outside the pass type's ages or without what it needs first, unless `anyway` lets them past. Returns the pass.
 
 |  |  |
 | --- | --- |
@@ -277,8 +314,8 @@ Give a person a pass by hand, free, with the reason: a pass type's classes, or f
 | `passTypeId` | string | yes | min length 1, max length 64 |   |
 | `reason` | string | yes | min length 3, max length 500 |   |
 | `uses` | integer |   | ≥ 1, ≤ 1000 | Fewer classes than the pass type gives; default: the type's |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 10 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
@@ -318,7 +355,7 @@ Void a pass by hand, with the reason: it pays for no more classes; classes alrea
 
 ### staffPlans
 
-For staff: every membership plan, on sale, draft or no longer sold, in the business's order, with what it includes, its payment day, every price (hidden ones too) and how many people hold it now. Prices are in the major unit of `currency`. Read-only.
+For staff: every membership plan, on sale, draft or no longer sold, in the business's order, with what it includes, its payment day, every price (hidden ones too), its joining fees and how many people hold it now. Prices are in the major unit of `currency`. Read-only.
 
 |  |  |
 | --- | --- |
@@ -356,8 +393,21 @@ No fields.
 | `plans[].agesFrom` | number or null | yes |   |   |
 | `plans[].agesTo` | number or null | yes |   |   |
 | `plans[].agesIn` | `"years"`, `"months"` | yes |   |   |
-| `plans[].worksAt` | `"every"`, `"home"`, `"chosen"` | yes |   |   |
-| `plans[].locations` | array of string | yes |   |   |
+| `plans[].whoCan` | array of `"new"`, `"returning"`, `"locals"`, `"proof"`, `"families"`, `"members"` | yes |   |   |
+| `plans[].whoAway` | number or null | yes |   |   |
+| `plans[].whoPostcodes` | string or null | yes |   |   |
+| `plans[].whoProofs` | array of string | yes |   |   |
+| `plans[].whoPlans` | array of string | yes |   |   |
+| `plans[].tooOld` | `"move"`, `"end"`, `"ask"` or null | yes |   |   |
+| `plans[].tooOldPlan` | string or null | yes |   |   |
+| `plans[].tooOldPrice` | string or null | yes |   |   |
+| `plans[].needs` | object or null | yes |   | A level or a skill somebody has first; null: nothing |
+| `plans[].needs.match` | `"all"`, `"any"` | yes |   |   |
+| `plans[].needs.under` | number or null | yes |   |   |
+| `plans[].needs.items` | array of object | yes |   |   |
+| `plans[].needs.items[].of` | string | yes |   |   |
+| `plans[].needs.items[].id` | string | yes |   |   |
+| `plans[].needs.items[].upTo` | string |   |   |   |
 | `plans[].prices` | array of object | yes |   |   |
 | `plans[].prices[].amount` | number | yes |   | In the major unit of `currency` |
 | `plans[].prices[].unit` | `"week"`, `"month"`, `"year"`, `"once"` | yes |   | Paid by the week, month or year; `once`: paid upfront |
@@ -365,21 +415,26 @@ No fields.
 | `plans[].prices[].lengthUnit` | `"none"`, `"weeks"`, `"months"`, `"payments"` | yes |   | What its length is counted in; `none`: no contract |
 | `plans[].prices[].length` | number or null | yes |   | How long it lasts, in `lengthUnit` |
 | `plans[].prices[].id` | string | yes |   |   |
-| `plans[].prices[].at` | array of object | yes |   | The locations where it is not the usual amount |
-| `plans[].prices[].at[].location` | string | yes | min length 1, max length 64 |   |
-| `plans[].prices[].at[].amount` | number | yes | ≥ 0, ≤ 1000000 | In the major unit |
 | `plans[].prices[].nextId` | string or null | yes |   | The plan's price it moves to after its length |
 | `plans[].prices[].shown` | boolean | yes |   | Members see it; false: only staff |
+| `plans[].prices[].whoCan` | array of `"new"`, `"returning"`, `"locals"`, `"proof"`, `"families"`, `"members"` | yes |   |   |
+| `plans[].prices[].whoAway` | number or null | yes |   |   |
+| `plans[].prices[].whoPostcodes` | string or null | yes |   |   |
+| `plans[].prices[].whoProofs` | array of string | yes |   |   |
+| `plans[].prices[].whoPlans` | array of string | yes |   |   |
+| `plans[].prices[].whoAfterId` | string or null | yes |   | The plan's price they move to once it is not theirs; null: the usual one |
 | `plans[].prices[].saleFrom` | string or null | yes |   |   |
 | `plans[].prices[].saleTo` | string or null | yes |   |   |
-| `locations` | array of object | yes |   | Where a plan can work; empty while the business has one location |
-| `locations[].id` | string | yes |   |   |
-| `locations[].name` | string | yes |   |   |
+| `plans[].fees` | array of object | yes |   | Taken once, with the first payment |
+| `plans[].fees[].id` | string | yes |   |   |
+| `plans[].fees[].name` | string | yes |   |   |
+| `plans[].fees[].amount` | number | yes |   | In the major unit of `currency` |
+| `plans[].fees[].priceId` | string or null | yes |   | The one price it is charged with; null: every price |
 | `currency` | string or null | yes |   | The currency prices are in (ISO 4217), the deployment's one; null until it is set |
 
 ### savePlan
 
-For staff: save a membership plan with all of its prices, a new one or one there is. Give the whole plan: a field left out is emptied, and a price left out is removed. Changing or removing a price changes nothing for people who joined at it: they keep what they agreed to. Each price says how much, how often (every 2 weeks: week and 2; once: paid upfront for its length), its contract (12 months; none), and, by its place in the list, the price it moves to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff only, and a plan showing none says to contact the business. For a person with the memberships:plans permission; anyone else's waits for a person to approve. Returns the plan's id.
+For staff: save a membership plan with all of its prices and joining fees, a new one or one there is. Give the whole plan: a field left out is emptied, and a price or a fee left out is removed. A joining fee is taken once, with the first payment, and never from someone moving between plans; one with `price` goes with that price only. Changing or removing a price changes nothing for people who joined at it: they keep what they agreed to. Each price says how much, how often (every 2 weeks: week and 2; once: paid upfront for its length), its contract (12 months; none), and, by its place in the list, the price it moves to by itself after. `status` on_sale puts the plan on sale, last, once every price is saved; draft keeps it to staff; retired stops selling it. A price that is not shown is sold by staff only, and a plan showing none says to contact the business. For a person with the memberships:plans permission; anyone else's waits for a person to approve. Returns the plan's id.
 
 |  |  |
 | --- | --- |
@@ -412,8 +467,21 @@ For staff: save a membership plan with all of its prices, a new one or one there
 | `agesFrom` | integer or null |   | default `null` | The youngest it is for; null: no youngest |
 | `agesTo` | integer or null |   | default `null` | The oldest it is for, included; null: no oldest |
 | `agesIn` | `"years"`, `"months"` |   | default `"years"` | What both ages are in; months for little ones |
-| `worksAt` | `"every"`, `"home"`, `"chosen"` |   |   | Where it works; left out, as it is (a new plan: every location) |
-| `locations` | array of string |   | at most 100 | With `chosen`: the locations it works at |
+| `whoCan` | array of `"new"`, `"returning"`, `"locals"`, `"proof"`, `"families"`, `"members"` |   | at most 6, default `[]` | Who can have it, more than one: new (never a plan, a pass or a class), returning (away whoAway months), locals (whoPostcodes), proof (whoProofs), families, members (whoPlans). Empty: anyone |
+| `whoAway` | integer or null |   | default `null` |   |
+| `whoPostcodes` | string or null |   | default `null` |   |
+| `whoProofs` | array of string |   | at most 50, default `[]` | The kinds of proof taken; empty: any |
+| `whoPlans` | array of string |   | at most 50, default `[]` | On these plans; empty: any |
+| `tooOld` | `"move"`, `"end"`, `"ask"` or null |   | default `null` | On the birthday that makes someone too old for it: move them to tooOldPlan at tooOldPrice, end it, or ask the family; null: as Settings, Ages and families, says |
+| `tooOldPlan` | string or null |   | default `null` | With move: the plan they move to |
+| `tooOldPrice` | string or null |   | default `null` | With move: that plan's price |
+| `needs` | object or null |   |   | A level or a skill somebody has first; null: nothing. Left out, it stays |
+| `needs.match` | `"all"`, `"any"` |   | default `"all"` | All of the items, or any one |
+| `needs.under` | integer or null |   | default `null` | Only people under this age need it; null: everyone |
+| `needs.items` | array of object | yes | at least 1, at most 10 |   |
+| `needs.items[].of` | string | yes | min length 1, max length 81 | The object: levels.level, levels.skill |
+| `needs.items[].id` | string | yes | min length 1, max length 64 |   |
+| `needs.items[].upTo` | string |   | min length 1, max length 64 | For a level: no higher than this one |
 | `status` | `"draft"`, `"on_sale"`, `"retired"` |   | default `"draft"` |   |
 | `prices` | array of object | yes | at most 12 |   |
 | `prices[].id` | string |   | min length 1, max length 64 | One of the plan's prices to change; left out, a new price |
@@ -424,9 +492,17 @@ For staff: save a membership plan with all of its prices, a new one or one there
 | `prices[].length` | integer or null |   | default `null` |   |
 | `prices[].next` | integer or null |   | default `null` | The place in this list (from 0) of the price it moves to; null: none |
 | `prices[].shown` | boolean |   | default `true` |   |
-| `prices[].at` | array of object |   | at most 100 | The locations where it is another amount; left out, those stay as they are. People pay the price of their home location |
-| `prices[].at[].location` | string | yes | min length 1, max length 64 |   |
-| `prices[].at[].amount` | number | yes | ≥ 0, ≤ 1000000 | In the major unit |
+| `prices[].whoCan` | array of `"new"`, `"returning"`, `"locals"`, `"proof"`, `"families"`, `"members"` |   | at most 6, default `[]` | Who can have it, more than one: new (never a plan, a pass or a class), returning (away whoAway months), locals (whoPostcodes), proof (whoProofs), families, members (whoPlans). Empty: anyone |
+| `prices[].whoAway` | integer or null |   | default `null` |   |
+| `prices[].whoPostcodes` | string or null |   | default `null` |   |
+| `prices[].whoProofs` | array of string |   | at most 50, default `[]` | The kinds of proof taken; empty: any |
+| `prices[].whoPlans` | array of string |   | at most 50, default `[]` | On these plans; empty: any |
+| `prices[].whoAfter` | integer or null |   | default `null` | The place in this list of the price they move to once this one is not theirs; null: the plan's usual one |
+| `fees` | array of object |   | at most 10, default `[]` | Joining fees, in the order members see them |
+| `fees[].id` | string |   | min length 1, max length 64 | One of the plan's fees to change; left out, a new fee |
+| `fees[].name` | string | yes | min length 1, max length 60 | What members see: Joining fee, Key |
+| `fees[].amount` | number | yes | &gt; 0, ≤ 100000 | In the major unit |
+| `fees[].price` | integer or null |   | default `null` | The place in `prices` (from 0) of the only price it goes with; null: all |
 
 #### Output
 
@@ -436,9 +512,74 @@ For staff: save a membership plan with all of its prices, a new one or one there
 | `status` | `"draft"`, `"on_sale"`, `"retired"` | yes |   |   |
 | `priceIds` | array of string | yes |   |   |
 
+### roomPlans
+
+Which membership plans include which rooms, for the Rooms set-up screen: each plan with the rooms its members book at no extra cost, and how many bookings a week. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `memberships:plans` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `plans` | array of object | yes |   |   |
+| `plans[].id` | string | yes |   |   |
+| `plans[].title` | string | yes |   |   |
+| `plans[].onSale` | boolean | yes |   |   |
+| `plans[].roomIds` | array of string | yes |   | The rooms it includes |
+| `plans[].uses` | number or null | yes |   | Room bookings a week, all its rooms together; null: any number |
+
+### roomPlansSave
+
+Say which membership plans include a room, and how many room bookings a week each of them gives (all its rooms together). Every plan left out no longer includes it. It reaches everyone on the plan at once; what is booked already stays. A person at the screen only: what a plan gives is never set by the assistant or other code.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `memberships:plans` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `roomId` | string | yes | min length 1, max length 64 |   |
+| `plans` | array of object | yes | at most 100 |   |
+| `plans[].id` | string | yes | min length 1, max length 64 |   |
+| `plans[].uses` | integer or null |   | default `null` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"saved"` | yes |   |   |
+| `plans` | array of object | yes |   |   |
+| `plans[].id` | string | yes |   |   |
+| `plans[].title` | string | yes |   |   |
+| `plans[].onSale` | boolean | yes |   |   |
+| `plans[].roomIds` | array of string | yes |   | The rooms it includes |
+| `plans[].uses` | number or null | yes |   | Room bookings a week, all its rooms together; null: any number |
+
 ## Automations
 
-None.
+### passEnding
+
+**Suggest a plan before an intro ends.** Three days before a pass ends, when its pass type says which plan to suggest, emails its customer that plan. Once for each pass, and not when they have a membership, a pass that goes on longer, or the plan is not for them. Routine email: What comes after an intro.
+
+|  |  |
+| --- | --- |
+| Trigger | dateRelative on memberships.pass, field until |
+| Steps | `decide` Read what they have and the plan to suggest; `send` Email the customer (and their guardians) |
+| Gatekeepers | `email-send` |
 
 ## Dashboards
 
@@ -454,11 +595,11 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`order.settings.get`](/reference/operations/order/#ordersettingsget)
 - [`allowance.list`](/reference/operations/allowance/#allowancelist)
 - [`person.agesFit`](/reference/operations/person/#personagesfit)
-- [`location.values.at`](/reference/operations/location/#locationvaluesat)
-- [`location.shown`](/reference/operations/location/#locationshown)
-- [`location.values.list`](/reference/operations/location/#locationvalueslist)
-- [`location.values.set`](/reference/operations/location/#locationvaluesset)
+- [`person.whoFits`](/reference/operations/person/#personwhofits)
+- [`discount.onSale`](/reference/operations/discount/#discountonsale)
+- [`needs.check`](/reference/operations/needs/#needscheck)
+- [`needs.choices`](/reference/operations/needs/#needschoices)
 - [`order.start`](/reference/operations/order/#orderstart)
 - [`me.family`](/reference/operations/me/#mefamily)
 
-Host modules it asks for: `ops`.
+Host modules it asks for: `ops`, `routine-mail`, `email-send`.

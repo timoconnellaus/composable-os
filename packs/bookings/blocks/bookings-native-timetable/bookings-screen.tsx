@@ -2,33 +2,50 @@
 // drawn by ClassesView; a booking opens on its own page (ClassView) to cancel it. Both views are
 // written by hand to match the mock-up the owner agreed (ADR 1770). Cancelling is
 // cancel-booking.ts, which the calendar's own page for a booking uses too.
+// A class the business cancelled stays until its day has passed, with what it wrote for its
+// members. One joined online has its link here once it is open (stage 154).
 // Not designed yet, so the old way stays: loading and a failed load. Not built:
-// a place that came free and why the gym cancelled a class (the host does not say yet).
+// a place that came free.
 import { dateIn, formatDay, say, todayIn } from "@composable-os/client";
 import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/client";
 import {
   bookedAtLabel,
   cancelByLabel,
+  cancelledWords,
   classTime,
+  coachOf,
+  hasPlace,
+  isShownBooking,
   lengthAndCoach,
+  linkLine,
   timeAndTitle,
+  useBring,
   waitlistPlace,
   whereLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
+import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
 import { useBookingCancel } from "./cancel-booking.ts";
+import { useClassLink, useClock, withLink } from "./class-link.tsx";
 import { ClassView, type ClassViewFact } from "./class-view.tsx";
 import { ClassesView, type ClassesViewDay, type ClassesViewRow } from "./classes-view.tsx";
 
-type Hooks = Pick<BookingsHooks, "useMyBookings" | "useCancel" | "useLeaveWaitlist">;
+type Hooks = Pick<
+  BookingsHooks,
+  | "useMyBookings"
+  | "useCancel"
+  | "useLeaveWaitlist"
+  | "useJoinLink"
+  | "useWhatToBring"
+  | "useChangeGear"
+>;
 
-/** The states of a booking that still holds (or waits for) a place. */
-const LIVE = new Set(["booked", "waiting", "pending"]);
+const NOTHING_TO_DO = { actions: [] };
 
 /** How long the list says what just happened. */
 const NOTICE_MS = 8000;
@@ -58,12 +75,12 @@ export function bookingDays(
   const today: ClassesViewRow[] = [];
   const later: ClassesViewRow[] = [];
   for (const b of bookings) {
-    if (!LIVE.has(b.state ?? "")) continue;
+    if (!isShownBooking(b)) continue;
     const isToday = dateIn(b.startsAt, b.timeZone) === todayIn(b.timeZone);
     (isToday ? today : later).push({
       id: b.id,
       title: isToday ? timeAndTitle(b) : `${dayOf(b)}, ${timeAndTitle(b)}`,
-      detail: lengthAndCoach(b, b.staffMember, b.stream?.name, b.location?.name),
+      detail: lengthAndCoach(b, coachOf(b), b.stream?.name, b.location?.name),
       status: statusOf(b),
       mine: b.classState !== "cancelled" && b.state !== "pending",
       onPress: () => open(b),
@@ -76,13 +93,18 @@ export function bookingDays(
 }
 
 /** A booking's facts on its own page: who and where, when it was booked, the free cancel. */
-export function bookingFacts(booking: MyBooking): ClassViewFact[] {
+export function bookingFacts(booking: MyBooking, now = Date.now()): ClassViewFact[] {
   const facts: ClassViewFact[] = [];
   const add = (label: string, value: string | null | undefined) => {
     if (value) facts.push({ label, value });
   };
-  add(t("gym.bookings.coach"), booking.staffMember);
-  add(t("gym.bookings.where"), whereLabel(booking));
+  add(t("gym.bookings.coach"), coachOf(booking, true));
+  if (booking.classState === "cancelled") return facts;
+  if (booking.online?.joining) add(t("gym.bookings.yourPlace"), t("gym.classes.joiningOnline"));
+  else add(t("gym.bookings.where"), whereLabel(booking));
+  if (booking.online) {
+    add(t("gym.classes.online"), linkLine(booking.online, booking.timeZone, now));
+  }
   if (booking.state === "waiting") {
     add(t("gym.bookings.yourPlace"), waitlistPlace(booking.position));
     return facts;
@@ -126,8 +148,16 @@ export function BookingsScreen({
   }, [notice]);
 
   // A booking that is over (cancelled, left) has no page: the list is shown.
-  const opened = mine.data?.bookings.find((b) => b.id === openId && LIVE.has(b.state ?? ""));
+  const opened = mine.data?.bookings.find((b) => b.id === openId && isShownBooking(b));
   useWholeScreen(Boolean(opened));
+  const now = useClock();
+  const link = useClassLink(bookings, opened && hasPlace(opened) ? opened : null, now);
+  const bring = useBring(
+    { useState },
+    bookings,
+    opened && opened.classState !== "cancelled" ? { bookingId: opened.id } : null,
+    { locked: Date.parse(opened?.startsAt ?? "") <= now },
+  );
 
   if (!mine.data)
     return (
@@ -154,10 +184,18 @@ export function BookingsScreen({
           }}
           className={opened.title ?? "Class"}
           when={classTime(opened)}
-          facts={bookingFacts(opened)}
+          facts={bookingFacts(opened, now)}
+          notice={opened.classState === "cancelled" ? { title: cancelledWords(opened) } : null}
           problem={cancelling.problemOf(opened)}
-          {...cancelling.footOf(opened)}
-        />
+          {...(opened.classState === "cancelled"
+            ? NOTHING_TO_DO
+            : withLink(
+                { ...(bring.line ? { line: bring.line } : {}), ...cancelling.footOf(opened) },
+                link,
+              ))}
+        >
+          <WhatToBring bring={bring} />
+        </ClassView>
       ) : (
         <ClassesView
           title={title}

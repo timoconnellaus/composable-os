@@ -25,7 +25,9 @@ import { resolveFieldPath } from "./states.ts";
  * - `came`: the state that says the Person came (stage 169, ADR 2290). A record entering it is a
  *   visit; leaving it takes the visit back. The host may move a record of `enter` into it when its
  *   Person checks in at the door. `ends`: when what is booked is over, a datetime beside `at`. `at`:
- *   the record's own field for when, which the host fills as it moves it.
+ *   the record's own field for when, which the host fills as it moves it. `paid`: the record's own
+ *   money and when it was paid; while there is money and no payment, it does not open the door
+ *   (ADR 2291), and they may still be marked as here.
  *
  * A shipped pack's declaration only.
  */
@@ -37,7 +39,7 @@ export interface PersonRulesSpec {
   what?: readonly string[];
   cancel?: string;
   anyway?: string;
-  came?: { state: string; ends: string; at?: string };
+  came?: { state: string; ends: string; at?: string; paid?: { amount: string; at: string } };
 }
 
 const path = z.string().min(1).max(122);
@@ -53,7 +55,15 @@ export const personRulesManifestSchema = z
     what: z.array(path).min(1).max(4).optional(),
     cancel: state.optional(),
     anyway: local.optional(),
-    came: z.object({ state, ends: path, at: local.optional() }).strict().optional(),
+    came: z
+      .object({
+        state,
+        ends: path,
+        at: local.optional(),
+        paid: z.object({ amount: local, at: local }).strict().optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type PersonRulesManifest = z.infer<typeof personRulesManifestSchema>;
@@ -113,6 +123,13 @@ export function checkObjectPersonRules(
     }
     if (rules.came.at !== undefined && own(rules.came.at)?.type !== "datetime") {
       contract(`${at}.came.at`, `"${rules.came.at}" must be a datetime field of ${name}`);
+    }
+    const { paid } = rules.came;
+    if (paid && own(paid.amount)?.type !== "currency") {
+      contract(`${at}.came.paid`, `"${paid.amount}" must be a currency field of ${name}`);
+    }
+    if (paid && own(paid.at)?.type !== "datetime") {
+      contract(`${at}.came.paid`, `"${paid.at}" must be a datetime field of ${name}`);
     }
   }
   if (rules.zone !== undefined && resolveFieldPath(m, object, rules.zone)?.type !== "timezone") {

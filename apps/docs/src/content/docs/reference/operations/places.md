@@ -68,3 +68,49 @@ No fields.
 | `platform[].icon` | string | yes |   |   |
 | `platform[].route` | string | yes |   |   |
 | `leftOut` | array of string | yes |   |   |
+| `side` | object |   |   |   |
+| `side.areas` | array of object | yes |   |   |
+| `side.areas[].key` | string | yes |   |   |
+| `side.areas[].label` | string | yes |   |   |
+| `side.areas[].icon` | string or null | yes |   |   |
+| `side.areas[].line` | boolean | yes |   |   |
+| `side.areas[].pages` | array of object | yes | at least 1 |   |
+| `side.areas[].pages[].key` | string | yes |   |   |
+| `side.areas[].pages[].label` | string | yes |   |   |
+| `side.areas[].pages[].icon` | string or null | yes |   |   |
+| `side.areas[].pages[].group` | string or null | yes |   |   |
+| `side.areas[].pages[].tabs` | array of object | yes |   |   |
+| `side.areas[].pages[].tabs[].key` | string | yes |   |   |
+| `side.areas[].pages[].tabs[].label` | string | yes |   |   |
+| `side.areas[].pages[].tabs[].parts` | array of object | yes | at least 1 |   |
+| `side.areas[].pages[].tabs[].parts[].kind` | `"screen"`, `"list"`, `"core"` | yes |   |   |
+| `side.areas[].pages[].tabs[].parts[].ref` | string | yes |   |   |
+| `side.areas[].pages[].tabs[].parts[].label` | string | yes |   |   |
+| `side.areas[].pages[].tabs[].parts[].route` | string | yes |   |   |
+| `side.areas[].pages[].tabs[].keywords` | array of string | yes |   |   |
+| `side.areas[].pages[].words` | array of string | yes |   |   |
+| `side.areas[].settings` | object or null | yes |   |   |
+| `side.areas[].settings.label` | string | yes |   |   |
+| `side.areas[].settings.route` | string | yes |   |   |
+| `side.areas[].packs` | array of string | yes |   |   |
+| `side.add` | array of object | yes |   |   |
+| `side.add[].key` | string | yes |   |   |
+| `side.add[].label` | string | yes |   |   |
+| `side.add[].icon` | string | yes |   |   |
+| `side.add[].create` | `"person"`, `"organisation"`, `"task"` or null | yes |   |   |
+| `side.add[].route` | string or null | yes |   |   |
+| `side.add[].form` | boolean | yes |   |   |
+| `side.bar` | array of string | yes |   |   |
+| `side.more` | boolean | yes |   |   |
+| `side.settings` | object or null | yes |   |   |
+| `side.settings.route` | string | yes |   |   |
+| `side.settings.back` | string | yes |   |   |
+| `side.settings.groups` | array of object | yes |   |   |
+| `side.settings.groups[].label` | string | yes |   |   |
+| `side.settings.groups[].entries` | array of object | yes |   |   |
+| `side.settings.groups[].entries[].label` | string | yes |   |   |
+| `side.settings.groups[].entries[].route` | string | yes |   |   |
+| `side.settings.groups[].entries[].words` | array of string | yes |   |   |
+| `side.settings.groups[].entries[].under` | array of object | yes |   |   |
+| `side.settings.groups[].entries[].under[].label` | string | yes |   |   |
+| `side.settings.groups[].entries[].under[].route` | string | yes |   |   |

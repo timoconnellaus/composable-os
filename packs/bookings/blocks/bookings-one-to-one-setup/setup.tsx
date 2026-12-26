@@ -20,7 +20,10 @@ import type { LocationHooks } from "./at-locations.tsx";
 import { blankDraft, type Draft, draftOf } from "./draft.ts";
 import { EditOneToOne } from "./edit.tsx";
 
-type Hooks = Pick<BookingsHooks, "useOneToOneSetup" | "useOneToOneSave" | "useCurrency"> &
+type Hooks = Pick<
+  BookingsHooks,
+  "useOneToOneSetup" | "useOneToOneSave" | "useCurrency" | "useNeedsChoices"
+> &
   LocationHooks;
 
 /** Who can book it, and what stops them. */

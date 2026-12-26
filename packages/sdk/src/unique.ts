@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { ExtensionManifest, ObjectManifest } from "./manifest.ts";
 
 /**
- * One uniqueness rule: no two live records with the same values of `fields` (one to four
+ * One uniqueness rule: no two live records with the same values of `fields` (one to five
  * single-valued fields of this object; a record with any of them empty is not counted) while
  * their state (the object's `states` field) is one of `states`. Left without `states`, every
  * live record counts. The database refuses a second record, or a move back into a counted state,
@@ -43,7 +43,7 @@ export const uniqueManifestSchema = z
   .array(
     z
       .object({
-        fields: z.array(z.string().max(40)).min(1).max(4),
+        fields: z.array(z.string().max(40)).min(1).max(5),
         states: z.array(z.string().min(1).max(100)).min(1).max(20).optional(),
         fold: z.boolean().optional(),
         whenEmpty: z.string().max(40).optional(),
