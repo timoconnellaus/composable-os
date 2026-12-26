@@ -33,7 +33,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "bc0aa47707518a06"
+    "fingerprint": "6d1503c1178d7ef9"
   },
   "bookings-native-check-in": {
     "skin": "native",
@@ -51,7 +51,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "c3c7ad10b58b462a"
+    "fingerprint": "aa58de865f5a518d"
   },
   "bookings-native-one-to-ones": {
     "skin": "native",
@@ -75,7 +75,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "7f8fe5e3df08d5d7"
+    "fingerprint": "1aa1a3e8db3fcba6"
   },
   "bookings-one-to-one-parts": {
     "skin": "web",
@@ -105,7 +105,7 @@
     "skin": "web",
     "width": 1280,
     "height": 808,
-    "fingerprint": "017983ab2c6498ea"
+    "fingerprint": "f4791c2349ae1a44"
   },
   "bookings-room-setup": {
     "skin": "web",
@@ -135,13 +135,13 @@
     "skin": "web",
     "width": 1280,
     "height": 808,
-    "fingerprint": "aea8bc8609ed6075"
+    "fingerprint": "b3376dcc7190b715"
   },
   "bookings-timetable": {
     "skin": "web",
     "width": 1280,
     "height": 792,
-    "fingerprint": "f342e2df8eec4107"
+    "fingerprint": "e1a9eff694bf03f8"
   },
   "bookings-today": {
     "skin": "web",

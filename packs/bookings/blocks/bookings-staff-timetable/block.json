@@ -8,6 +8,8 @@
     "x.bookings.cancelFor",
     "x.bookings.move",
     "x.bookings.bookFor",
+    "x.bookings.offerPlace",
+    "x.bookings.moveUpWaitlist",
     "x.bookings.findPeople",
     "x.bookings.cancelClass",
     "record.list",

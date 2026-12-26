@@ -7582,8 +7582,7 @@ export const fixture = {
     title: "Bodyweight",
     description: "Wed 9 Dec, 5:30 to 6:30 pm · Tess Walker · The floor",
     when: "Wed 4:30 pm",
-    summary:
-      "From Bodyweight, Wed 9 Dec, 5:30 pm. Priya Raman is next in line for Kirra's place.",
+    summary: "From Bodyweight, Wed 9 Dec, 5:30 pm. Priya Raman is next in line for Kirra's place.",
     name3: "Kirra",
     className: "Bodyweight",
     count9: 16,

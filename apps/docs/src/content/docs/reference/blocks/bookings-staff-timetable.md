@@ -28,6 +28,8 @@ Through its hooks; the host decides what each caller may do.
 - [`x.bookings.cancelFor`](/packs/bookings/tools/#cancelfor)
 - [`x.bookings.move`](/packs/bookings/tools/#move)
 - [`x.bookings.bookFor`](/packs/bookings/tools/#bookfor)
+- [`x.bookings.offerPlace`](/packs/bookings/tools/#offerplace)
+- [`x.bookings.moveUpWaitlist`](/packs/bookings/tools/#moveupwaitlist)
 - [`x.bookings.findPeople`](/packs/bookings/tools/#findpeople)
 - [`x.bookings.cancelClass`](/packs/bookings/tools/#cancelclass)
 - [`record.list`](/reference/operations/record/#recordlist)
