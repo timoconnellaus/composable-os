@@ -95,10 +95,10 @@ ADRs 2360 to 2369, migrations 2560 to 2569. No migration was needed: the objects
 
 ## Status
 
-- **Step 1** — built — PR #PRNUM — Private records sent to a coach who may answer, who is on leave, the crisis line, a coach's name in a message
+- **Step 1** — built — PR #1358 — Private records sent to a coach who may answer, who is on leave, the crisis line, a coach's name in a message
 
-- **Step 2** — built — PR #PRNUM — The pack's objects, settings, tools, alerts, missed and excused
+- **Step 2** — built — PR #1358 — The pack's objects, settings, tools, alerts, missed and excused
 
-- **Step 3** — built — PR #PRNUM — The phone's screens; the photo and the crisis line's call are not tried on a real phone
+- **Step 3** — built — PR #1358 — The phone's screens; the photo and the crisis line's call are not tried on a real phone
 
-- **Step 4** — built — PR #PRNUM — The coach's screens, the items on Today, the demo and the docs
+- **Step 4** — built — PR #1358 — The coach's screens, the items on Today, the demo and the docs
