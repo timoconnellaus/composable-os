@@ -118,6 +118,4 @@ What the build settled or left:
   there after their visit was given back.
 - The email that a class was used goes only where too many can stop somebody. Without that rule or a fee,
   members get no new email.
-- A class the business cancels after it started, when part of a price already came back as credit, needs
-  the rest given back by hand.
 - Fees need the business's currency to be set.

@@ -762,6 +762,8 @@ export const bookingsRoutineMail = {
         choice: {
           refund:
             "The money paid for it goes back to the card it was paid with, once the {term:business} approves the refund: you will get an email when it has been made.",
+          rest: "Part of what was paid came back as credit when it was cancelled late. The rest goes back to the card it was paid with, once the {term:business} approves the refund.",
+          credit: "What was paid for it has already come back as credit.",
           unpaid: "Nothing was charged.",
           membership: "Nothing was used from your membership or pass.",
         },

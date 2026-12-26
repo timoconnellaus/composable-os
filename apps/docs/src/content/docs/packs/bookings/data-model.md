@@ -1281,6 +1281,7 @@ One person's place in one class.
 | `missOutcome` | `select` | What it cost |   | one of `used`, `fee`, `free`, `none`, `let_off`; read-only | Set by the host once what was booked has started, or is over. |
 | `missFee` | `number` | Fee |   | read-only | What was charged for it, in the business's currency. |
 | `missCredit` | `number` | Came back as credit |   | read-only | The part of its price that came back as credit, in the business's currency. |
+| `missFree` | `boolean` | Told it was a free one |   | read-only | Whoever cancelled it late read that it was one of the year's free ones. |
 | `missWhy` | `select` | Why nothing was counted |   | one of `waitlist`, `taken`, `changed`, `rebooked`; read-only |   |
 | `letOffReason` | `text` | Why they were let off |   | read-only |   |
 | `letOffAt` | `datetime` | Let off at |   | read-only |   |

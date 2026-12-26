@@ -30,8 +30,25 @@ import { creditExpiry } from "../stored-value/expiry.ts";
 import { ensureCredit, issue } from "../stored-value/ledger.ts";
 import { addLocalDays, localDateStart, localParts } from "../time/local.ts";
 import { isChild } from "../visibility/guardians.ts";
-import { columnOf, freeOnes, missesNow, payerOf, settledCount, unsettledGuard } from "./count.ts";
-import { type Booked, kindOf, major, numberOf, readBooked, textOf } from "./rule.ts";
+import {
+  columnOf,
+  freeOnes,
+  missesNow,
+  payerOf,
+  queueOutcomeStill,
+  settledCount,
+  unsettledGuard,
+} from "./count.ts";
+import {
+  anyFee,
+  type Booked,
+  creditGiven,
+  kindOf,
+  major,
+  numberOf,
+  readBooked,
+  textOf,
+} from "./rule.ts";
 import { liftStop, liveStop, occasionOf, undoFee } from "./undo.ts";
 
 type Values = Record<string, unknown>;
@@ -153,12 +170,13 @@ export async function settleMiss(
           before: missedAt,
           zone,
           kind,
-          fees: Boolean(fee || booked.missedFee || booked.steps.some((s) => s.fee)),
+          fees: Boolean(fee) || anyFee(booked),
           except: id,
         })
       : null;
   let outcome: MissOutcome = "used";
-  if (free && free.used < free.allowed) {
+  // Told it was a free one, it is one, whatever the business has changed since.
+  if (values.missFree === true || (free && free.used < free.allowed)) {
     outcome = "free";
     await save({ ...none, missOutcome: outcome }, true);
   } else if (fee && personId) {
@@ -298,15 +316,13 @@ export async function letOffMiss(
   }
   const { rule } = booked;
   queueStillInState(ctx, object, id, state);
+  queueOutcomeStill(ctx, object, id, values.missOutcome);
   const charged = values.missOutcome === "fee";
   if (charged) await undoFee(ctx, object, id, values, `Let off: ${reason}`);
   const lifted = await liftStop(ctx, object, id, booked);
   // Part of the price came back as credit when they cancelled: the rest does now, once.
   const { currency, personId } = booked;
-  const part =
-    values.missOutcome === "used" && currency
-      ? toMinorUnits(numberOf(values.missCredit), currency)
-      : null;
+  const part = currency ? toMinorUnits(creditGiven(values), currency) : null;
   const priceField = object.sellable?.price;
   const price =
     part && priceField && currency ? toMinorUnits(numberOf(values[priceField]), currency) : null;
@@ -329,8 +345,7 @@ export async function letOffMiss(
     {
       missOutcome: "let_off",
       missFee: null,
-      missCredit:
-        rest > 0 && currency && price ? major(price, currency) : (values.missCredit ?? null),
+      missCredit: rest > 0 && currency && price ? major(price, currency) : creditGiven(values),
       missWhy: null,
       letOffReason: reason,
       letOffAt: ctx.now,

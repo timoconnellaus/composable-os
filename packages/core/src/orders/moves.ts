@@ -33,6 +33,7 @@ import {
 import { getObject, listObjects } from "../fields/index.ts";
 import type { MovesDefinition, ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
+import { creditGiven } from "../misses/rule.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { type HandlerContext, type RecordChange, recordHostChange } from "../operation.ts";
 import { createRecord, updateRecord } from "../operations/record.ts";
@@ -454,7 +455,8 @@ function oweRefund(
   recordId: string,
   entered: string,
   reason: string,
-  payment?: { paymentRef: string; amount: number },
+  /** One payment alone; with no payment named, that much of the whole order. */
+  payment?: { paymentRef: string | null; amount: number },
 ): void {
   ctx.write(
     ctx.db
@@ -977,7 +979,17 @@ const recordMoves: MoveHook = async (ctx, move) => {
     return;
   }
   if (order.state !== "paid") return;
-  oweRefund(ctx, order.id, move.object, move.id, to, `${move.object.label}: ${label}`);
+  const reason = `${move.object.label}: ${label}`;
+  // A late cancel gave part of the price back as credit, and they keep it (ADR 2240): only the
+  // rest is owed.
+  const credit = toMinorUnits(move.before ? creditGiven(move.before) : null, order.currency);
+  if (!credit) return oweRefund(ctx, order.id, move.object, move.id, to, reason);
+  const amount = order.total - credit;
+  if (amount <= 0) return;
+  oweRefund(ctx, order.id, move.object, move.id, to, `${reason} (part came back as credit)`, {
+    paymentRef: null,
+    amount,
+  });
 };
 
 onRecordMove("order", orderMoves);

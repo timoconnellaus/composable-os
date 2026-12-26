@@ -401,6 +401,22 @@ const credit = async (who: string) =>
       )
     )?.n ?? 0,
   );
+/** The database, with `meanwhile` committed just before the first write planned on it commits. */
+function crossedBy(meanwhile: () => Promise<unknown>): typeof db {
+  let fired = false;
+  return Object.create(db, {
+    batch: {
+      value: async (...args: Parameters<typeof db.batch>) => {
+        if (!fired) {
+          fired = true;
+          await meanwhile();
+        }
+        return db.batch(...args);
+      },
+    },
+  });
+}
+
 /** A plan with a payment coming, so a fee waits for it. */
 async function plan(who: string, payer = who) {
   await rawSql.run(
@@ -604,6 +620,29 @@ describe("what it costs", () => {
     expect((await charges(who)).map((c) => c.amount)).toEqual([1000]);
   });
 
+  it("a free one they were told of stays free, whatever the business has changed since", async () => {
+    await setting({ lateFee: 10 });
+    const who = await person();
+    await plan(who);
+    const { id, starts } = await miss(who, 0);
+    await setting({ lateFee: 10, freeCount: 0 });
+    await sweep(starts);
+    expect(await values(id)).toMatchObject({ missOutcome: "free", state: "late_back" });
+    expect(await charges(who)).toEqual([]);
+    expect(await used(who)).toBe(0);
+  });
+
+  it("told of a fee, it may still turn out to be a free one", async () => {
+    await setting({ lateFee: 10, freeCount: 0 });
+    const who = await person();
+    await plan(who);
+    const { id, starts } = await miss(who, 0);
+    await setting({ lateFee: 10, freeCount: 1 });
+    await sweep(starts);
+    expect((await values(id)).missOutcome).toBe("free");
+    expect(await charges(who)).toEqual([]);
+  });
+
   it("with no fee and nothing set, the class is used and nothing else happens", async () => {
     const who = await person();
     const { id, starts } = await miss(who, 0);
@@ -665,8 +704,43 @@ describe("what it costs", () => {
     });
   });
 
+  it("put right while it is being settled: refused, then the fee comes off", async () => {
+    await setting({ noShowFee: 20, freeCount: 0 });
+    const who = await person();
+    await plan(who);
+    const id = await book(await klass(CLASS_AT), who);
+    await to(id, "no_show", plus(CLASS_AT, 10 * MINUTE));
+    const now = plus(CLASS_AT, 90 * MINUTE);
+    const attended = (over = db) =>
+      fixtures.invoke(
+        "fixture.missMove",
+        { id, by: "staff", values: { state: "attended" } },
+        at(now, { db: over }),
+      );
+    expect((await refusal(attended(crossedBy(() => sweep(now))))).code).toBe("conflict");
+    expect(await values(id)).toMatchObject({ state: "no_show", missOutcome: "fee" });
+    await attended();
+    expect((await charges(who)).map((c) => c.state)).toEqual(["removed"]);
+  });
+
   describe("letting them off", () => {
     beforeEach(() => setting({ lateFee: 10, freeCount: 0, most: 3 }));
+
+    it("while it is being settled: refused, then the fee comes off", async () => {
+      const who = await person();
+      await plan(who);
+      const { id, starts } = await miss(who, 0);
+      const crossed = invoke(
+        "misses.letOff",
+        { object: BOOKING, id, reason: "Car broke down" },
+        { ...tool(starts), db: crossedBy(() => sweep(starts)) },
+      );
+      expect((await refusal(crossed)).code).toBe("conflict");
+      expect((await values(id)).missOutcome).toBe("fee");
+      expect((await charges(who)).map((c) => c.state)).toEqual(["waiting"]);
+      expect(await letOff(id, starts)).toMatchObject({ fee: 10, visit: true });
+      expect((await charges(who)).map((c) => c.state)).toEqual(["removed"]);
+    });
 
     it("before the payment: the fee comes off, the class goes back and it stops counting", async () => {
       const who = await person();

@@ -555,7 +555,11 @@ export const classCancelled = defineAutomation({
       }
       return bookings.map((booking) => {
         const order = text(booking.values.dropInOrder);
-        const money = order ? (paid.get(order) ? "refund" : "unpaid") : "membership";
+        // Cancelled late before the class was, with part of the price, or all of it, back as credit.
+        const credit = Number(booking.values.missCredit ?? 0);
+        const back =
+          credit <= 0 ? "refund" : credit < Number(booking.values.dropInPrice) ? "rest" : "credit";
+        const money = order ? (paid.get(order) ? back : "unpaid") : "membership";
         return {
           record: booking.id,
           message: "cancelled",

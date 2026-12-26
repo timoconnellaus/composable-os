@@ -11,9 +11,12 @@ import type { HandlerContext } from "../operation.ts";
 import { toMinorUnits } from "../orders/settings.ts";
 import { pathReader, UNREADABLE } from "../records/windows.ts";
 import { orgReader } from "../visibility/index.ts";
+import { freeOnes, queueOutcomeStill } from "./count.ts";
 import {
+  anyFee,
   type Booked,
   costOf,
+  creditGiven,
   instantOf,
   kindOf,
   major,
@@ -53,6 +56,7 @@ const CLEAR: Values = {
   missOutcome: null,
   missFee: null,
   missCredit: null,
+  missFree: null,
   missWhy: null,
 };
 
@@ -79,6 +83,25 @@ export async function cancelRefusal(
         times: { closesAt: since, cancelRule: true as const },
       }
     : null;
+}
+
+/** Whether a late cancel made now is one of the year's free ones: what the person has just read. */
+async function isFreeOne(
+  ctx: Pick<HandlerContext, "db" | "now">,
+  object: ObjectDefinition,
+  id: string,
+  booked: Booked,
+): Promise<boolean> {
+  if (!booked.charged || !booked.personId) return false;
+  const free = await freeOnes(ctx, object, booked.rule, booked.settings, {
+    personId: booked.personId,
+    at: ctx.now,
+    zone: booked.zone,
+    kind: "late",
+    fees: anyFee(booked),
+    except: id,
+  });
+  return free !== null && free.used < free.allowed;
 }
 
 /** What the host sets with a write that makes, moves or settles a booking of a `cancelRule`. */
@@ -112,6 +135,8 @@ export async function enforceCancelRule(
     after.bookedStart === before.bookedStart ? {} : { bookedStart: after.bookedStart };
   if (from === to) return kept;
   const was = kindOf(rule, from);
+  // What it came to is undone, or kept, as it was read here: not one settled in between.
+  if (was && before.missedAt) queueOutcomeStill(ctx, object, id, before.missOutcome);
   const kind = to === rule.late ? "late" : to === rule.missed ? "missed" : null;
   if (kind) {
     const booked = await readBooked(ctx, object, after);
@@ -132,6 +157,7 @@ export async function enforceCancelRule(
       credit && currency && object.sellable
         ? toMinorUnits(numberOf(after[object.sellable.price]), currency)
         : null;
+    const why = neverCounts(object, booked);
     return {
       ...kept,
       ...CLEAR,
@@ -139,7 +165,8 @@ export async function enforceCancelRule(
       missFee: fee && currency ? major(fee, currency) : null,
       missCredit:
         price && credit && currency ? major(Math.round((price * credit) / 100), currency) : null,
-      missWhy: neverCounts(object, booked),
+      missFree: kind === "late" && !why && (await isFreeOne(ctx, object, id, booked)) ? true : null,
+      missWhy: why,
     };
   }
   // Put right: they were there after all, or the business cancelled it. A visit given back
@@ -152,7 +179,8 @@ export async function enforceCancelRule(
       const booked = await readBooked(ctx, object, before);
       if (booked) await undo?.liftStop(ctx, object, id, booked);
     }
-    return { ...kept, ...CLEAR };
+    // Credit they were given stays theirs, and stays on the record: a refund leaves it out.
+    return { ...kept, ...CLEAR, missCredit: creditGiven(before) };
   }
   return kept;
 }

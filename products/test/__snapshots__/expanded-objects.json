@@ -2702,6 +2702,12 @@
         "readOnly": true,
         "type": "number"
       },
+      "missFree": {
+        "description": "Whoever cancelled it late read that it was one of the year's free ones.",
+        "label": "Told it was a free one",
+        "readOnly": true,
+        "type": "boolean"
+      },
       "missWhy": {
         "label": "Why nothing was counted",
         "options": [

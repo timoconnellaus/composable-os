@@ -178,6 +178,12 @@ export function cancelRuleFields() {
       description: "The part of its price that came back as credit, in the business's currency.",
       readOnly: true,
     },
+    missFree: {
+      type: "boolean",
+      label: "Told it was a free one",
+      description: "Whoever cancelled it late read that it was one of the year's free ones.",
+      readOnly: true,
+    },
     missWhy: {
       type: "select",
       label: "Why nothing was counted",
@@ -206,6 +212,7 @@ export const CANCEL_RULE_FIELDS = [
   "missOutcome",
   "missFee",
   "missCredit",
+  "missFree",
   "missWhy",
   "letOffReason",
   "letOffAt",

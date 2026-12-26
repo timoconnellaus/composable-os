@@ -83,13 +83,29 @@ export async function requestDueRefund(
       ? ((await refundablePayments(ctx, order.id)).find((p) => p.paymentRef === due.payment_ref)
           ?.refundable ?? 0)
       : null;
-    const amount = left !== null && due.amount ? Math.min(due.amount, left) : undefined;
+    // Part of a whole order (the rest came back as credit): less what staff refunded meanwhile.
+    const part =
+      due.amount && !due.payment_ref
+        ? due.amount -
+          (order.total -
+            (await refundablePayments(ctx, order.id, "applied")).reduce(
+              (sum, p) => sum + p.refundable,
+              0,
+            ))
+        : null;
+    if (part !== null && part <= 0) {
+      const note = "Everything owed on this order has been refunded or asked for";
+      mark("skipped", note);
+      return { state: "skipped", refunds: [], note };
+    }
+    const amount = part ?? (left !== null && due.amount ? Math.min(due.amount, left) : undefined);
     const asked = await requestRefund(ctx, order, {
       reason: due.reason,
       // What credit paid goes back at once: no money leaves the business.
       credit: true,
       refundId: (n) => `${prefix}${n}`,
       ...(due.payment_ref ? { paymentRef: due.payment_ref } : {}),
+      ...(part === null ? {} : { outcome: "applied" as const }),
       ...(amount ? { amount } : {}),
     });
     if (asked.refunds.some((r) => r.pendingActionId === null)) {

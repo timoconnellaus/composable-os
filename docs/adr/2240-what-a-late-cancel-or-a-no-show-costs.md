@@ -24,7 +24,8 @@ see must be the number they pay.
 2. **One reading of it** (`packages/core/src/misses/rule.ts`) answers the preview, the write and the
    settling. A pack or a screen never works the cost out.
 3. **What was quoted is kept.** The booking is written with the fee and the credit it was told about.
-   Settling reads those, not the settings of the day. The screen sends the fee it showed (`expectFee`), and
+   Settling reads those, not the settings of the day. So is that it was a free one: it is settled as one,
+   even when the business has since given fewer. The screen sends the fee it showed (`expectFee`), and
    a cancel that would cost more is refused, to ask again.
 4. **Counts are read from the bookings.** No table holds a number that could drift. Free ones and misses
    are counted each time, so letting someone off changes them by itself. No migration is needed: the fields

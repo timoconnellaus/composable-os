@@ -19,6 +19,7 @@ import { invoke } from "../invoke.ts";
 import { columnOf, freeOnes, missesNow } from "../misses/count.ts";
 import { cancelClosed } from "../misses/enforce.ts";
 import {
+  anyFee,
   type Booked,
   costOf,
   freeUntil,
@@ -181,7 +182,7 @@ export const missesPreview = defineOperation({
     const until = freeUntil(booked);
     const late = until !== null && ctx.now >= until;
     const why = late ? neverCounts(object, booked) : null;
-    const fees = Boolean(booked.missedFee || booked.steps.some((s) => s.fee));
+    const fees = anyFee(booked);
     const { free, tooMany } = await countsOf(host, object, booked, booked.personId, {
       kind: "late",
       fees,

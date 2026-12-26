@@ -208,6 +208,10 @@ export function neverCounts(object: ObjectDefinition, booked: Booked): MissReaso
   return null;
 }
 
+/** Whether a fee applies to this booking at all: what an empty count of free ones means. */
+export const anyFee = (booked: Booked): boolean =>
+  Boolean(booked.missedFee || booked.steps.some((s) => s.fee));
+
 /** What it costs before free ones are counted: the fee, and the part of the price given back. */
 export function costOf(
   booked: Booked,
@@ -218,6 +222,15 @@ export function costOf(
   const step = cancelStepAt(booked.steps, at);
   return { fee: step?.fee ?? null, credit: step?.credit ?? null };
 }
+
+/**
+ * The part of a booking's price that has come back as credit, in the major unit: what the record
+ * says once it is settled. Before that it is only what would come back.
+ */
+export const creditGiven = (values: Values): number | null =>
+  values.missOutcome === "used" || values.missOutcome === "let_off"
+    ? numberOf(values.missCredit) || null
+    : null;
 
 /** Whether a state is a late cancel's or a no-show's, its visit given back or not. */
 export const kindOf = (rule: CancelRule, state: string | null): MissKind | null =>

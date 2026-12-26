@@ -396,6 +396,16 @@ describe("a change or a cancellation by the gym", () => {
             dropInOrder: "ord_1",
           }),
           booking({ id: "bkg_u", person: null, state: "cancelled_by_us", dropInOrder: "ord_2" }),
+          // Cancelled late first: half the price came back as credit, or, let off, all of it.
+          ...[12.5, 25].map((missCredit) =>
+            booking({
+              id: `bkg_credit_${missCredit}`,
+              state: "cancelled_by_us",
+              dropInOrder: "ord_1",
+              dropInPrice: 25,
+              missCredit,
+            }),
+          ),
           booking({ id: "bkg_x", person: "per_bob", state: "cancelled" }),
         ],
       },
@@ -418,6 +428,18 @@ describe("a change or a cancellation by the gym", () => {
       },
       { kind: "cancellation", record: "bkg_d", message: "cancelled", values: { money: "refund" } },
       { kind: "cancellation", record: "bkg_u", message: "cancelled", values: { money: "unpaid" } },
+      {
+        kind: "cancellation",
+        record: "bkg_credit_12.5",
+        message: "cancelled",
+        values: { money: "rest" },
+      },
+      {
+        kind: "cancellation",
+        record: "bkg_credit_25",
+        message: "cancelled",
+        values: { money: "credit" },
+      },
     ]);
   });
 });
