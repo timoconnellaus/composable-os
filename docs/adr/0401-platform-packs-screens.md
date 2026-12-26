@@ -90,3 +90,9 @@ Staff use a pack's screens **in the product's admin**, on the host's address: a 
 declares them (`screens`), the admin builds them in and lists for each person only those the host
 lets them open. A company's web app still never serves staff, so staff and customer sessions stay
 on separate hostnames. See [ADR 0660](0660-pack-screens-in-the-admin.md).
+
+## Amendment proposed 2026-12-26, not in force (stage 200)
+
+[ADR 2800](2800-a-member-connects-their-own-ai-agent.md) would add one page on the host's address where a
+customer proves who they are with an emailed code, for one consent to one AI app. No customer session is
+made there, so the staff's and customers' sessions still never share a hostname.
