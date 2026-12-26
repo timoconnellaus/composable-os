@@ -11,13 +11,9 @@
     "x.programs.scans",
     "x.programs.scanAdd",
     "x.programs.scanRemove",
-    "x.programs.clientScanAdd",
-    "x.programs.clientScanRemove",
     "x.programs.targets",
     "x.programs.targetSave",
     "x.programs.targetRemove",
-    "x.programs.clientTargetSave",
-    "x.programs.clientTargetRemove",
     "settings.timezone",
     "photo.checkUpload",
     "photo.open"

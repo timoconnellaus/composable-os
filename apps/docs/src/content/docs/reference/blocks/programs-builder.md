@@ -61,5 +61,9 @@ Through its hooks; the host decides what each caller may do.
 - [`x.programs.keyDateSet`](/packs/programs/tools/#keydateset)
 - [`record.unpublish`](/reference/operations/record/#recordunpublish)
 - [`media.list`](/reference/operations/media/#medialist)
+- [`x.programs.clientScanAdd`](/packs/programs/tools/#clientscanadd)
+- [`x.programs.clientScanRemove`](/packs/programs/tools/#clientscanremove)
+- [`x.programs.clientTargetSave`](/packs/programs/tools/#clienttargetsave)
+- [`x.programs.clientTargetRemove`](/packs/programs/tools/#clienttargetremove)
 
 Source: [packs/programs/blocks/programs-builder](https://github.com/timoconnellaus/composable-os/tree/main/packs/programs/blocks/programs-builder).

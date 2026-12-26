@@ -31,13 +31,9 @@ Through its hooks; the host decides what each caller may do.
 - [`x.programs.scans`](/packs/programs/tools/#scans)
 - [`x.programs.scanAdd`](/packs/programs/tools/#scanadd)
 - [`x.programs.scanRemove`](/packs/programs/tools/#scanremove)
-- [`x.programs.clientScanAdd`](/packs/programs/tools/#clientscanadd)
-- [`x.programs.clientScanRemove`](/packs/programs/tools/#clientscanremove)
 - [`x.programs.targets`](/packs/programs/tools/#targets)
 - [`x.programs.targetSave`](/packs/programs/tools/#targetsave)
 - [`x.programs.targetRemove`](/packs/programs/tools/#targetremove)
-- [`x.programs.clientTargetSave`](/packs/programs/tools/#clienttargetsave)
-- [`x.programs.clientTargetRemove`](/packs/programs/tools/#clienttargetremove)
 - [`settings.timezone`](/reference/operations/settings/#settingstimezone)
 
 Source: [packs/programs/blocks/programs-native-progress](https://github.com/timoconnellaus/composable-os/tree/main/packs/programs/blocks/programs-native-progress).
