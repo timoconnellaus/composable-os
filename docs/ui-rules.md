@@ -8,8 +8,8 @@ website and in its app. They were agreed with the owner on 2026-11-30.
 - What a mockup is compared with before the owner sees it, and every correction the owner has given
   on one, is in [`.kim/design-rules`](../.kim/design-rules/rules.md).
 - What a finished screen must have, by kind of screen, is in [screen-standards.md](screen-standards.md).
-- A finding no rule covers adds a rule: a PR to this file, with the owner's agreement. Rules are
-  numbered in order and a number is never reused.
+- A finding no rule covers adds a rule: a PR to this file, with the owner's agreement. A
+  retired rule's number is never reused.
 
 Each rule has the rule in one line, why it holds, how to check a screen against it, an example, and
 its source. Most sources are Nielsen's 10 usability heuristics; the rest are named on the rule.
