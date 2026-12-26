@@ -30475,7 +30475,7 @@
     },
     {
       "name": "x.programs.resultRemove",
-      "description": "Take back a result of a test or a workout: to the Trash, where staff can restore it. A member takes back their own, staff a person's. For staff the approval policy may hold it for a person: `waiting` says so. (Extension tool from Programs 0.1.0.)",
+      "description": "Take back a result of a test or a workout: to the Trash, where staff can restore it. A member takes back their own, but not in a test only coaches add to; staff take back a person's. For staff the approval policy may hold it for a person: `waiting` says so. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "customer"

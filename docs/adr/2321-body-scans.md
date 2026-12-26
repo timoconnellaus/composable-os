@@ -13,7 +13,8 @@ measurements out of scope: the owner decided on 2026-12-25 that they are in, tur
    its own). A scan keeps each number with the name and unit it had, so renaming one or unticking it
    changes no old scan.
 3. **Off until the gym turns it on**, with a warning on the setting that this is health information
-   and to talk to a lawyer first (issue #1155). A second setting lets members add their own. Turned
+   and to talk to a lawyer first (issue #1155). A second setting lets members add their own. A person
+   turns on either: an assistant's change waits for one (`personApproves`). Turned
    off, or for somebody now marked under 18, nothing new is added and what is there can still be read
    and deleted by the person.
 4. **A person reads the numbers off the picture.** No AI sees a scan, its file or its numbers.

@@ -142,6 +142,13 @@ describe("tests and results", () => {
     const [row] = (await h.member<Tests>("tests")).tests;
     expect(row).toMatchObject({ best: { text: "8:42" }, latest: { text: "8:48" } });
     expect(row?.results).toHaveLength(2);
+    // Changed by the member, it is theirs: the coach is named on it no more.
+    await h.member("resultSave", { testId: ROW, value: 528, date: "2026-02-20" });
+    expect(h.rows("programs.result")[1]).toMatchObject({
+      recordedAs: "self",
+      recordedBy: null,
+      recordedByName: null,
+    });
     expect(await h.coach("resultRemove", { resultId: last.id })).toEqual({
       removed: true,
       waiting: false,
@@ -169,6 +176,12 @@ describe("tests and results", () => {
 });
 
 describe("body scans", () => {
+  it("are turned on by a person, an assistant's change waiting for one", () => {
+    for (const name of ["bodyScans", "memberScans"] as const) {
+      expect(programs.settings?.[name]).toMatchObject({ default: false, personApproves: true });
+    }
+  });
+
   const scan = { key: KEY, numbers: [{ id: WEIGHT, value: 68.4 }] };
 
   it("are added by either, read with the names they had, and deleted by either", async () => {

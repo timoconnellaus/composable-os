@@ -2201,7 +2201,7 @@ Save a person's result: of one of the gym's tests (testId), or of a whole sessio
 
 ### resultRemove
 
-Take back a result of a test or a workout: to the Trash, where staff can restore it. A member takes back their own, staff a person's. For staff the approval policy may hold it for a person: `waiting` says so.
+Take back a result of a test or a workout: to the Trash, where staff can restore it. A member takes back their own, but not in a test only coaches add to; staff take back a person's. For staff the approval policy may hold it for a person: `waiting` says so.
 
 |  |  |
 | --- | --- |

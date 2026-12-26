@@ -1762,7 +1762,8 @@ export default defineExtension({
       ],
       default: "2.5",
     },
-    // Off for a real gym until a lawyer has looked at scans as health information (issue #1155).
+    // Off for a real gym until a lawyer has looked at scans as health information (issue #1155),
+    // so a person turns either on: an assistant's change waits for one (ADR 2321).
     bodyScans: {
       type: "boolean",
       label: "Body scans",
@@ -1771,12 +1772,14 @@ export default defineExtension({
         "lawyer before you turn this on. Only the {term:customer} and their coach see one, and " +
         "nobody under 18 has any.",
       default: false,
+      personApproves: true,
     },
     memberScans: {
       type: "boolean",
       label: "{Term:customers} add their own scans",
       description: "Off, only their coach adds them.",
       default: false,
+      personApproves: true,
     },
     ownWorkouts: {
       type: "boolean",

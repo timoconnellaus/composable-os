@@ -290,6 +290,9 @@ export const resultSave = defineTool({
       "date",
       "note",
       "recordedAs",
+      // Only ever cleared: a result the member changes is theirs, not the coach's any more.
+      "recordedBy",
+      "recordedByName",
       "resultKey",
     ],
   },
@@ -356,7 +359,8 @@ export const resultSave = defineTool({
       date: day,
       note: input.note || null,
       recordedAs: caller ? "staff" : "self",
-      ...(caller ? { recordedBy: caller.userId, recordedByName: caller.name } : {}),
+      recordedBy: caller?.userId ?? null,
+      recordedByName: caller?.name ?? null,
     };
     const call = ops(ctx);
     const again = async () => {
@@ -387,7 +391,8 @@ export const resultSave = defineTool({
 export const resultRemove = defineTool({
   description:
     "Take back a result of a test or a workout: to the Trash, where staff can restore it. A " +
-    "member takes back their own, staff a person's. For staff the approval policy may hold it " +
+    "member takes back their own, but not in a test only coaches add to; staff take back a " +
+    "person's. For staff the approval policy may hold it " +
     "for a person: `waiting` says so.",
   input: z.object({ resultId: id }),
   output: z.object({ removed: z.boolean(), waiting: z.boolean() }),
@@ -395,6 +400,17 @@ export const resultRemove = defineTool({
   audiences: ["staff", "customer"],
   permission: COACH,
   async handler(input, ctx) {
+    if (isCustomer(ctx)) {
+      const of = text((await get(ctx, RESULT, input.resultId)).values.test);
+      const test = of
+        ? (await list(ctx, TEST, { filter: { field: "id", op: "eq", value: of }, limit: 1 }))
+            .items[0]
+        : null;
+      if (test && testOf(test).coachesOnly) {
+        const { name } = testOf(test);
+        throw new OpsCallError("forbidden", `Only your coach can delete your result for ${name}`);
+      }
+    }
     try {
       await ctx.ops.call(ops(ctx).remove, { object: RESULT, id: input.resultId });
       return { removed: true, waiting: false };

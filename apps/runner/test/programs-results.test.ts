@@ -247,6 +247,11 @@ describe("tests", () => {
       staff(coach),
     );
     expect(theirs).toMatchObject({ text: "9 reps", recordedByName: "Tess Walker" });
+    // Nor may she delete it: she could not put it back.
+    expect(await said(run("x.programs.resultRemove", { resultId: theirs.id }, as(ana)))).toContain(
+      "Only your coach",
+    );
+    expect((await tests(ana)).tests.find((t) => t.id === pullups)?.results).toHaveLength(1);
     // Not for someone they don't coach.
     const refused = await refusal(
       run(
@@ -256,6 +261,25 @@ describe("tests", () => {
       ),
     );
     expect(refused.code).toMatch(/not_found|forbidden|extension_error/);
+  });
+
+  it("a coach's result the member changes is the member's, with the coach's name gone", async () => {
+    const day = { testId: row, date: "2026-09-07" };
+    const theirs = await run<Result>(
+      "x.programs.resultSave",
+      { ...day, value: 570, personId: ana.personId },
+      staff(coach),
+    );
+    expect(theirs.recordedByName).toBe("Tess Walker");
+    const hers = await save(ana, { ...day, value: 565 });
+    expect(hers).toMatchObject({ id: theirs.id, value: 565, recordedByName: null });
+    const kept = await run<{ values: Record<string, unknown> }>(
+      "record.get",
+      { object: RESULT, id: theirs.id },
+      staff(admin),
+    );
+    expect(kept.values.recordedBy ?? null).toBeNull();
+    await run("x.programs.resultRemove", { resultId: hers.id }, as(ana));
   });
 
   it("no result of a day still to come, and only numbers the measure takes", async () => {
@@ -361,6 +385,16 @@ describe("goals", () => {
     for (const who of [admin, desk]) expect(await read(who)).not.toContain(words);
     expect(await read(coach, { actor: "assistant" })).not.toContain(words);
     expect(await goals(bea)).toEqual([]);
+    // The coach takes back one they set, for good.
+    const wrong = "Swim the bay";
+    await run(
+      "x.programs.clientTargetSave",
+      { ...input, key: "goal_swim_001", words: wrong },
+      staff(coach),
+    );
+    const swim = (await goals(ana)).find((g) => g.words === wrong);
+    await run("x.programs.clientTargetRemove", { goalId: swim?.id }, staff(coach));
+    expect((await goals(ana)).map((g) => g.words)).not.toContain(wrong);
     for (const who of [admin, desk]) {
       expect(
         (
@@ -390,6 +424,20 @@ describe("body scans", () => {
     weight = page.items.find((n) => n.values.name === "Weight")?.id ?? "";
     expect(await scans(ana)).toMatchObject({ state: "off", mayAdd: false, scans: [] });
     expect(await said(clientAdd(coach))).toContain("turned off");
+    // A person turns them on: an assistant's or an MCP client's change waits, an admin's own too.
+    for (const actor of ["assistant", "mcp"] as const) {
+      for (const values of [{ bodyScans: true }, { memberScans: true }]) {
+        const waits = await refusal(
+          run(
+            "extensionSettings.update",
+            { extension: "programs", values },
+            staff(admin, { actor }),
+          ),
+        );
+        expect(waits.code).toBe("pending_approval");
+      }
+    }
+    expect(await scans(ana)).toMatchObject({ state: "off", mayAdd: false });
     await settings({ bodyScans: true });
     const now = await scans(ana);
     expect(now).toMatchObject({ state: "on", mayAdd: false });
@@ -435,6 +483,25 @@ describe("body scans", () => {
       const kept = await rawSql.all<Record<string, unknown>>(`SELECT * FROM ${table}`);
       expect(JSON.stringify(kept)).not.toContain(String(WEIGHT));
     }
+  });
+
+  it("the coach deletes one added by mistake, under the cautious policy too", async () => {
+    const wrong = { key: "scan_tess_003", date: "2026-11-02" };
+    await clientAdd(coach, wrong);
+    const added = (await clientScans(coach)).scans.find((s) => s.date === wrong.date);
+    const policy = (value: string) =>
+      rawSql.run("UPDATE core_settings SET value = ? WHERE key = 'approval_policy'", value);
+    const before = await rawSql.all<{ value: unknown }>(
+      "SELECT value FROM core_settings WHERE key = 'approval_policy'",
+    );
+    await policy(JSON.stringify({ preset: "cautious" }));
+    try {
+      await run("x.programs.clientScanRemove", { scanId: added?.id }, staff(coach));
+    } finally {
+      const was = before[0]?.value;
+      await policy(typeof was === "string" ? was : JSON.stringify(was));
+    }
+    expect((await scans(ana)).scans.map((s) => s.date)).toEqual(["2026-10-05", "2026-12-07"]);
   });
 
   it("nobody under 18 has any", async () => {
