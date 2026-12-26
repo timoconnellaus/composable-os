@@ -255,6 +255,7 @@ async function klass(values: Record<string, unknown> = {}) {
     endsAt: at(2, 10),
     timezone: "UTC",
     places: 1,
+    location: MAIN_LOCATION_ID,
     ...values,
   });
 }
@@ -817,6 +818,7 @@ describe("with the gym's other rules", { timeout: 60_000 }, () => {
       endsAt: at(9, 10),
       timezone: "UTC",
       places: 10,
+      location: MAIN_LOCATION_ID,
     });
     const picks = { gear: [{ item: towel, way: "borrow" }] };
     const held = await pay(priya, id, picks);
