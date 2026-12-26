@@ -18,7 +18,18 @@
     "order.toPay",
     "order.applyGiftCard",
     "order.removeGiftCard",
-    "me.birthDate.set"
+    "me.birthDate.set",
+    "x.bookings.repeats",
+    "x.bookings.repeatFor",
+    "x.bookings.repeatSet",
+    "x.bookings.repeatSkip",
+    "x.bookings.repeatStop",
+    "x.bookings.repeatFollow",
+    "x.bookings.changeOptions",
+    "x.bookings.change",
+    "me.family.statement",
+    "me.family.sign",
+    "me.family.askToSign"
   ],
   "files": [
     "timetable.tsx",
@@ -26,14 +37,16 @@
     "class-link.ts",
     "my-bookings.tsx",
     "my-bookings-view.tsx",
+    "weekly.tsx",
     "LICENSE"
   ],
   "dependsOn": [
+    "bookings-parts",
     "ui-alert",
     "ui-button",
     "web-agree",
     "web-birth-date",
-    "ui-select",
+    "ui-switch",
     "ui-field",
     "ui-empty-state",
     "ui-dialog",
@@ -43,7 +56,8 @@
     "ui-queue",
     "ui-toggle-group",
     "ui-utils",
-    "web-pay"
+    "web-pay",
+    "web-family"
   ],
   "packages": {
     "@composable-os/client": "*",

@@ -55,3 +55,9 @@ subscription has `failing_since`, from which access is counted (`PAST_DUE_GRACE_
    screens?
 2. May a member pause by themselves, as a setting a business turns on?
 3. Store the card's brand and last four digits, or keep only the button?
+
+## Amended 2026-12-25 (stage 160)
+"A payment failed" is built ([ADR 2202](2202-what-happens-when-a-payment-fails.md)). The host keeps the
+failed payment as owed, with the day of the next try and the provider's page to pay it on, so the member
+sees the amount with **Pay now** and **Change card**. The business chooses a fee, when bookings go on
+hold and when staff are told.

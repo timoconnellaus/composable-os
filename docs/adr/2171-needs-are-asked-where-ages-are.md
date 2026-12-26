@@ -29,6 +29,12 @@ paid for.
 7. **Nothing already paid for is refused**, and a booking made stays when a skill runs out. The class's
    list says who no longer has it.
 
+**2026-12-26, after stages 163, 166 and 170 reached main.** When something is bought, who can have it
+(ADR 2300) is asked after ages and before needs; a parent's signature (ADR 2232) comes after needs and
+before agreements. A class booked every week is made by the host, whose own records are not asked, so
+`repeat.take` asks ages and needs itself each week. A week refused for one of them is told once, like
+nothing left to pay with, and staff see why for as long as it lasts.
+
 ## Consequences
 
 - A level ticked a moment ago counts at once: it is read in the booking's own transaction.

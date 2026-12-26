@@ -9,6 +9,7 @@ import {
   type InvocationContext,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
+  runRepeatsDue,
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -395,6 +396,114 @@ describe("with levels", () => {
     await done(priya.personId, induction);
     expect(await start()).toBeTruthy();
     expect(await buy()).toBeTruthy();
+  });
+
+  it("who can have it is asked first; a parent buying for a child is asked what the child has", async () => {
+    const pass = await create("memberships.passtype", {
+      title: "Local kids pass",
+      price: 20,
+      uses: 5,
+      validDays: 60,
+      status: "on_sale",
+      whoCan: ["locals"],
+      whoPostcodes: "2261",
+      needs: { items: [{ of: SKILL, id: induction }] },
+    });
+    const parent = await member("parent");
+    const child = await person("Ava", 6);
+    await run("person.link.add", { guardianId: parent.personId, dependantId: child }, staff());
+    // The parent has it; the child does not.
+    await done(parent.personId, induction);
+    const buy = () =>
+      run("x.memberships.buy", { passTypeId: pass, forPersonId: child }, as(parent));
+    expect((await failure(buy())).details).toMatchObject({ details: { rule: "who_can" } });
+    await run(
+      "record.update",
+      { object: "memberships.passtype", id: pass, values: { whoCan: [] } },
+      staff(),
+    );
+    const refused = await failure(buy());
+    expect(refused.details).toMatchObject({ details: { rule: "needs" } });
+    expect(refused.message).toContain("Local kids pass needs Induction first.");
+    const shown = await run<{ passTypes: { id: string; needs: { met: boolean } | null }[] }>(
+      "x.memberships.passTypes",
+      { personId: child },
+      as(parent),
+    );
+    expect(shown.passTypes.find((one) => one.id === pass)?.needs).toMatchObject({ met: false });
+
+    // The same for a class booked for the child, on its page and when it is pressed.
+    const id = await klass(floor);
+    await give(child);
+    const line = async (extra: Record<string, unknown>) =>
+      (
+        await run<{ classes: { id: string; needs: { met: boolean } }[] }>(
+          "x.bookings.timetable",
+          { classTypes: [floor], ...extra },
+          as(parent),
+        )
+      ).classes.find((one) => one.id === id)?.needs.met;
+    expect(await line({ forPersonId: child })).toBe(false);
+    expect(await line({})).toBe(true);
+    expect(await book(parent, id, { forPersonId: child })).toMatchObject({ reason: "needs" });
+    await done(child, induction);
+    expect(await book(parent, id, { forPersonId: child })).toMatchObject({ result: "booked" });
+    expect(await buy()).toBeTruthy();
+  });
+
+  it("a class booked every week asks again each week, and says why when it is not booked", async () => {
+    const day = (days: number, hour: number) =>
+      new Date(Math.floor(Date.now() / DAY + days) * DAY + hour * HOUR).toISOString();
+    const on = (days: number) =>
+      create("bookings.class", {
+        classType: sparring,
+        startsAt: day(days, 10),
+        endsAt: day(days, 11),
+        timezone: "UTC",
+        places: 10,
+      });
+    await run(
+      "extensionSettings.update",
+      { extension: "bookings", values: { opensDays: 14, repeatAllowed: "everyone" } },
+      staff(),
+    );
+    const [first] = [await on(2), await on(9), await on(16), await on(23)];
+    const theo = await member("theo");
+    const set = () => run<Out>("x.bookings.repeatSet", { classId: first }, as(theo));
+    await atBelt(theo.personId, "Yellow");
+    expect(await set()).toMatchObject({ result: "refused", reason: "needs" });
+    await atBelt(theo.personId, "Green");
+    expect(await set()).toMatchObject({ result: "set" });
+    const tick = (days: number) =>
+      runRepeatsDue(db, { clock: () => new Date(Date.parse(day(days, 10)) + 60_000), max: 200 });
+    const booked = async () =>
+      (
+        await run<{ items: unknown[] }>(
+          "record.list",
+          {
+            object: "bookings.booking",
+            filter: { field: "person", op: "eq", value: theo.personId },
+          },
+          staff(),
+        )
+      ).items.length;
+    const repeat = async () =>
+      (
+        await run<{ repeats: { notBooked: { reason: string } | null }[] }>(
+          "x.bookings.repeats",
+          {},
+          as(theo),
+        )
+      ).repeats[0];
+    expect(await booked()).toBe(2);
+    await atBelt(theo.personId, "Yellow");
+    await tick(2);
+    expect(await booked()).toBe(2);
+    expect((await repeat())?.notBooked).toMatchObject({ reason: "needs" });
+    await atBelt(theo.personId, "Green");
+    await tick(9);
+    expect(await booked()).toBe(3);
+    expect((await repeat())?.notBooked).toBeNull();
   });
 
   it("staff booking somebody with nothing that pays, or nothing left, are told why", async () => {

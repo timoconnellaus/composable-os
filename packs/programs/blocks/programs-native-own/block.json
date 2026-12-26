@@ -1,0 +1,28 @@
+{
+  "name": "programs-native-own",
+  "pack": "programs",
+  "skin": "native",
+  "operations": [
+    "x.programs.ownTraining",
+    "x.programs.ownBank",
+    "x.programs.ownSave",
+    "x.programs.ownDelete",
+    "x.programs.workoutSave",
+    "x.programs.workoutDelete",
+    "x.programs.goalSet"
+  ],
+  "files": [
+    "own-flow.tsx",
+    "own-parts.tsx",
+    "workout-view.tsx",
+    "picker-view.tsx",
+    "finished-view.tsx",
+    "saved-view.tsx",
+    "start-sheet.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": ["native-base"],
+  "packages": {
+    "@composable-os/pack-programs": "*"
+  }
+}

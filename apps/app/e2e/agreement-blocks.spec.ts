@@ -527,7 +527,7 @@ test("a parent agrees for their child on My agreements, and books the child a cl
     // Then the child's booking goes through: the parent picks them on the timetable.
     await screen.goto(block("bookings-timetable", "Timetable"));
     const timetable = screen.getByRole("region", { name: "Timetable" });
-    await choose(timetable.getByLabel("Booking for"), new RegExp(childName));
+    await choose(timetable.getByLabel("Who is it for?"), new RegExp(childName));
     await onItsDay(timetable, klass.startsAt);
     await timetable.getByRole("button", { name: `Book ${klass.name}` }).click();
     await expect(timetable.getByRole("status")).toContainText("Booked for");

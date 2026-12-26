@@ -2,6 +2,7 @@
 // and until when it can be changed. The same run as the phone's (useRoomBooking), so both say and
 // ask the same; what is free, covered and charged is the host's. Nothing is paid here: someone who
 // must pay does so at the business, where it allows that.
+import { type SigningHooks, signingHooksOf } from "@composable-os/client";
 import type {
   BookableRoom,
   BookingsHooks,
@@ -37,12 +38,14 @@ import { Button } from "../ui-button/button.tsx";
 import { FieldError, FieldTitle } from "../ui-field/field.tsx";
 import { MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
+import { SignStep } from "../web-family/sign-step.tsx";
 import { RoomTimes } from "./room-times.tsx";
 
 export type BookRoomHooks = Pick<
   BookingsHooks,
   "useFamily" | "useRoomTimes" | "useRoomCheck" | "useBookRoom" | "useGiveBirthDate"
->;
+> &
+  Partial<SigningHooks>;
 
 export function BookRoom({
   bookings,
@@ -89,6 +92,27 @@ export function BookRoom({
           onGiven={() => void run.confirm()}
           onCancel={run.notNow}
         />
+      </Page>
+    );
+  }
+  if (run.sign) {
+    const signing = signingHooksOf(bookings);
+    return (
+      <Page
+        key="sign"
+        back={t("gym.room.checkAndBook")}
+        onBack={run.notNow}
+        title={room.name}
+        problem={signing ? null : run.sign.message}
+      >
+        {signing ? (
+          <SignStep
+            asked={run.sign}
+            hooks={signing}
+            onSigned={() => run.confirm()}
+            onCancel={run.notNow}
+          />
+        ) : null}
       </Page>
     );
   }

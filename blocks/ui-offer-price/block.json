@@ -1,0 +1,14 @@
+{
+  "name": "ui-offer-price",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "offer-price.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {}
+}

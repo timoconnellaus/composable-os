@@ -30,6 +30,7 @@ import { Markdown, MarkdownEditor } from "../markdown.tsx";
 import { Empty, Item, OwnerField, PrimaryToggle } from "../record/details-parts.tsx";
 import { PersonBirthDate } from "./person-birth-date.tsx";
 import { draftToUpdate, isEmptyUpdate, type PersonDraft, toDraft } from "./person-draft.ts";
+import { PersonProof } from "./person-proof.tsx";
 
 export interface PersonDetailsCardProps {
   person: Person;
@@ -141,6 +142,11 @@ function DetailsView({ person, readOnly }: { person: Person; readOnly?: boolean 
         )}
       </Item>
       <PersonBirthDate personId={person.id} readOnly={readOnly} />
+      <PersonProof
+        personId={person.id}
+        name={person.givenName || person.displayName}
+        readOnly={readOnly}
+      />
       <Item label="Location">{person.location ?? <Empty />}</Item>
       <Item label="Time zone">
         {person.timezone ? (

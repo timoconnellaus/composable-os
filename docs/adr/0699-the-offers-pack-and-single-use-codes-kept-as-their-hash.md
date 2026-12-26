@@ -168,3 +168,6 @@ write by a non-person waits is taken out.
     write of hashes nobody holds. The tool could refuse up front under such a floor.
   - **M5, the `objects` check**: a typo in the pack's own name (`membership.passtype`) is not
     caught, only an unknown object of a pack beside it that was installed for the check.
+
+**Amended 2026-12-25** (stage 170): the pack has a screen, Offers, with an editor (`saveOffer`, a tool a
+person approves). On screens a discount is an **offer**; the object's name, `offers.discount`, stands.

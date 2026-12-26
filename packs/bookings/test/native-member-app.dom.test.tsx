@@ -49,6 +49,7 @@ import {
   BOOKINGS_HOOKS_CALL,
   type BookingsOperations,
   createBookingsHooks,
+  type MyBooking,
 } from "../client/index.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -936,6 +937,134 @@ describe("the gym's phone app", () => {
       await giveDate();
       says(refused);
       saysNo(`Booked: ${spin}`);
+    });
+  });
+
+  describe("a class every week (stage 166)", () => {
+    const spin = "Evening Spin";
+    /** The host: Spin on a Monday, which may repeat; `theirs` once it is booked. */
+    function gym({ theirs = false, repeatId = null as string | null } = {}) {
+      const calls: [string, unknown][] = [];
+      const on = { theirs, repeatId };
+      const noting =
+        (name: string, answer: () => unknown) =>
+        (input: unknown): never => {
+          calls.push([name, input]);
+          return answer() as never;
+        };
+      const answers: Answers<BookingsOperations> = {
+        "x.bookings.mine": () => ({
+          bookings: on.theirs
+            ? [
+                {
+                  ...(myWeek.bookings[0] as MyBooking),
+                  id: "bk_spin",
+                  classId: "cls_4",
+                  title: spin,
+                },
+              ]
+            : [],
+        }),
+        "x.bookings.repeatFor": () => ({
+          weekday: 1,
+          minute: 18 * 60,
+          may: true,
+          repeatId: on.repeatId,
+          held: on.theirs ? 2 : 0,
+          dates: ["2026-03-02", "2026-03-09", "2026-03-16"].map((day, i) => ({
+            classId: i ? `cls_4_${i}` : "cls_4",
+            startsAt: `${day}T18:00:00.000Z`,
+          })),
+        }),
+        "x.bookings.book": noting("book", () => {
+          on.theirs = true;
+          return { result: "booked", bookingId: "bk_spin" };
+        }),
+        "x.bookings.repeatSet": noting("set", () => {
+          on.repeatId = "rpt_1";
+          return { result: "set", repeatId: "rpt_1", weekday: 1, minute: 18 * 60, dates: [] };
+        }),
+        "x.bookings.repeatStop": noting("stop", () => {
+          on.repeatId = null;
+          return { result: "stopped", cancelled: 0, kept: 2 };
+        }),
+        "x.bookings.bookDates": noting("dates", () => ({
+          dates: [
+            { classId: "cls_4", startsAt: null, result: "booked", message: null },
+            {
+              classId: "cls_4_2",
+              startsAt: "2026-03-16T18:00:00.000Z",
+              result: "refused",
+              message: "Your pass has no classes left.",
+            },
+          ],
+        })),
+      };
+      return { calls, answers };
+    }
+    const openSpin = async (answers: Answers<BookingsOperations>) => {
+      await open(answers);
+      await press("Book");
+      await press(spin);
+    };
+
+    it("switched on before booking, one press books it and every week after", async () => {
+      const host = gym();
+      await openSpin(host.answers);
+      says("Books itself each week");
+      await press("Every Monday");
+      saysNo("Book class");
+      await press("Book every Monday");
+      expect(host.calls).toEqual([
+        ["book", { classId: "cls_4" }],
+        ["set", { classId: "cls_4" }],
+      ]);
+      says(`${spin}, every Monday 6:00 pm`);
+      // Undo gives back the lot.
+      await press("Undo");
+      expect(host.calls.at(-1)).toEqual(["stop", { repeatId: "rpt_1", keep: false }]);
+    });
+
+    it("on a class of theirs it is set at the press, and stopping asks first", async () => {
+      const host = gym({ theirs: true });
+      await openSpin(host.answers);
+      await press("Every Monday");
+      expect(host.calls).toEqual([["set", { classId: "cls_4" }]]);
+      await press("Every Monday");
+      says("Stop every Monday?");
+      await press("Keep the 2 already booked");
+      expect(host.calls.at(-1)).toEqual(["stop", { repeatId: "rpt_1", keep: true }]);
+      says("No more every Monday");
+    });
+
+    it("books the next dates in one go, and says which could not be", async () => {
+      const host = gym();
+      await openSpin(host.answers);
+      says("3 Mondays are open to book now");
+      await press("Book the next dates");
+      // One left out.
+      await press("Mon 9 Mar, 6:00 pm");
+      await press("Book 2 dates");
+      expect(host.calls).toEqual([["dates", { classIds: ["cls_4", "cls_4_2"] }]]);
+      says("1 date booked. 1 date not booked. Mon 16 Mar: Your pass has no classes left.");
+    });
+
+    it("a class that cannot repeat has no switch", async () => {
+      const host = gym();
+      await openSpin({
+        ...host.answers,
+        "x.bookings.repeatFor": {
+          weekday: 1,
+          minute: 1080,
+          may: false,
+          repeatId: null,
+          held: 0,
+          dates: [],
+        },
+      });
+      says("Book class");
+      saysNo("Every Monday");
+      saysNo("Book the next dates");
     });
   });
 });

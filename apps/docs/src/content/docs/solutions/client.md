@@ -9,6 +9,7 @@ A company's own product lives in its own repository, made with `cos create` or a
 | Pack | What it is |
 | --- | --- |
 | [Bookings](/packs/bookings/) | A timetable of classes made from weekly series, rooms and staff members, and the bookings customers make and cancel within the business's rules, by class type. |
+| [Community](/packs/community/) | Your customers and your business post, comment and like, to everyone or a group. |
 | [Content](/packs/content/) | Blog posts and their categories: staff write and schedule them, a person publishes them, and the public reads what was published, on the web and in the app. |
 | [Courses](/packs/courses/) | Video courses sold one at a time or in bundles, watched lesson by lesson, with progress. |
 | [Daily checklists](/packs/dailychecks/) | Checklists done on their own: opening, closing and cleaning, due on set days by a set time, ticked off by whoever may do them, with how each day went for those who manage them. |
@@ -23,7 +24,7 @@ A company's own product lives in its own repository, made with `cos create` or a
 | [Levels and skills](/packs/levels/) | Levels people move up through in order (belts, swim levels, beginner to advanced) and single skills (an induction, a licence): what each takes, where each person is, and what is left. |
 | [Lifecycle stage](/packs/lifecycle/) | A lifecycle stage on every person (subscriber, lead, marketing qualified, sales qualified, opportunity, customer, evangelist, other), tracked on the timeline, with a board of people by stage. |
 | [Memberships](/packs/memberships/) | Membership plans, each with its own prices, and class passes bought once, with what each allows and what a member has left. |
-| [Offers](/packs/offers/) | Discounts the host applies when it prices an order: promo codes for a campaign, batches of single-use codes, members' prices and customer rates, each with its dates, limits and who it is for, made live by a person. |
+| [Offers](/packs/offers/) | Offers the host applies when it prices an order or a membership: money off or something free, for new people, locals, families or people with proof, by itself or with a promo code, each with its dates and limits, made live by a person. |
 | [Pipelines](/packs/pipelines/) | Boards a business names itself: steps in its own order, a card for each person that moves by hand or when something another pack names happens to them, and the sources people arrive from. |
 | [Programs](/packs/programs/) | An exercise bank, programs built from it as one layout (weeks, sessions, blocks, items, levels, typed sets), published versions, assignments to a person or a class type as dated sessions, and a log of every set against its target. |
 | [Reviews](/packs/reviews/) | Asks people for a review at the right moment, shows only the reviews their authors agreed to show and a person approved, exactly as written, and keeps what an unhappy customer says privately to the people the business chose. |

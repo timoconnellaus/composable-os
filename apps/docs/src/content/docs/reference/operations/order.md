@@ -832,6 +832,7 @@ Price a basket without starting an order: the host's price of each line, the del
 | `delivery.address.postcode` | string |   | max length 20 |   |
 | `delivery.address.country` | string | yes | pattern `^[A-Za-z]{2}$` |   |
 | `code` | string |   | min length 1, max length 64 | A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason. |
+| `forPersonId` | string |   | min length 1, max length 64 | Who holds what it gives, when not the buyer: a child linked to the signed-in parent buying it, or anyone staff name. The buyer pays |
 
 ### Output
 
@@ -1563,7 +1564,7 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | Risk | `write` |
 | Audiences | `staff`, `customer`, `public` |
 | Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
-| Staff-only input | `anyway` |
+| Staff-only input | `anyway`, `leaveOutFees` |
 
 ### Input
 
@@ -1576,6 +1577,7 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | `lines[].priceId` | string |   | min length 1, max length 64 | A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start) |
 | `pay` | `"full"`, `"deposit"` |   | default `"full"` | full: pay the whole price now. deposit: pay the deposit now and the balance by its due date, when every line offers a deposit. |
 | `email` | string |   | max length 320 | The buyer's email address. Required when the caller is not a signed-in customer; a signed-in customer's order uses their account's address and must not pass one. |
+| `forPersonId` | string |   | min length 1, max length 64 | Who holds what it gives, when not the buyer: a child linked to the signed-in parent buying it, or anyone staff name. The buyer pays |
 | `agreements` | array of object |   | at most 20 | A visitor without an account only: what they agreed to on the way to paying, one entry per document the host says is due (each document's current version, the name they typed, a signature for a document agreed to by drawing, every answer for a health form). A signed-in customer agrees first (me.agreements.accept); staff never agree for anyone. |
 | `agreements[].versionId` | string | yes | min length 1, max length 64 | The version's id (agv_…) the visitor read |
 | `agreements[].typedName` | string | yes | min length 1, max length 200 | The name the person typed beside the box: personal data, never shown to an AI |
@@ -1587,8 +1589,8 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | `agreements[].answers[].key` | string | yes | min length 1, max length 40 |   |
 | `agreements[].answers[].yes` | boolean | yes |   |   |
 | `agreements[].answers[].note` | string |   | max length 1000 |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 11 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 | `code` | string |   | min length 1, max length 64 | A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason. |
 | `delivery` | object |   |   | How the goods get to the buyer, when the order has goods (records sold as goods): one delivery option (posted, collected, or taken now in person) and, to post, the address. Required with goods, refused without. The host prices it (free over an amount when the option says so) and works out from it whether the order is online or in person; each goods line must be sold there. |
@@ -1602,6 +1604,7 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | `delivery.address.region` | string |   | max length 100 | State, county or province |
 | `delivery.address.postcode` | string |   | max length 20 |   |
 | `delivery.address.country` | string | yes | pattern `^[A-Za-z]{2}$` |   |
+| `leaveOutFees` | array of string |   | at most 10 | Staff only: joining fees of a plan paid once that this person is not charged, by id |
 
 ### Output
 

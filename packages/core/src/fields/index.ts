@@ -16,6 +16,7 @@ export * from "./option-value.ts";
 export * from "./order.ts";
 export { organisationObject } from "./organisation.ts";
 export { personObject } from "./person.ts";
+export * from "./proof.ts";
 export { taskObject } from "./task.ts";
 export * from "./types.ts";
 

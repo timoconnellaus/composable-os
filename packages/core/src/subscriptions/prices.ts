@@ -19,6 +19,7 @@ import { toMinorUnits } from "../orders/settings.ts";
 import type { Principal } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { type AnyRow, buyableSource, orgReader, visibleSource } from "../visibility/index.ts";
+import { type WhoCanValues, whoCanIn } from "../who-can/enforce.ts";
 
 export type PriceInterval = "week" | "month" | "year";
 export type LengthUnit = "weeks" | "months" | "payments";
@@ -149,6 +150,9 @@ const readerOf =
 /** A price as the plan's records say, with what the sale window needs. */
 interface PriceRow {
   id: string;
+  /** Who it is for, when only for some people (stage 170), and the price they move to after. */
+  who: WhoCanValues | null;
+  after: string | null;
   price: PlanPrice | { problem: string };
   window: { from: unknown; until: unknown };
 }
@@ -182,8 +186,13 @@ async function readRows(
   for (const row of raw) {
     const read = readerOf(object, row);
     const id = String(row.id);
+    const values = Object.fromEntries(object.fields.map((f) => [f.name, read(f.name)]));
+    const who = whoCanIn(object, values);
+    const after = read(declared.after);
     rows.set(id, {
       id,
+      who: who.who.length ? who : null,
+      after: after == null || after === "" ? null : String(after),
       price: readPrice(declared, id, read, currency),
       window: { from: read(declared.saleWindow?.from), until: read(declared.saleWindow?.until) },
     });
@@ -226,21 +235,85 @@ function withNext(price: PlanPrice, next: PlanPrice | null): PlanPrice | { probl
 /** Whether a sale window's ends (a record's own values) let it be sold now. */
 export type PriceWindow = (from: unknown, until: unknown) => boolean;
 
-/** The prices of a plan `buyer` may choose now, in the order the business set. */
+/** The prices of a plan `buyer` may choose now, in the order the business set; `forSome`: not anybody's. */
 export async function planPrices(
   db: Kysely<CoreDatabase>,
   plan: ObjectDefinition,
   planId: string,
   options: { currency: string; buyer?: Principal | undefined; onSale: PriceWindow },
-): Promise<PlanPrice[]> {
+): Promise<(PlanPrice & { forSome: boolean })[]> {
   const { rows, buyable } = await readRows(db, plan, planId, options.currency, options.buyer);
   return [...rows.values()]
     .flatMap((r) =>
       "problem" in r.price || !buyable.has(r.id) || !options.onSale(r.window.from, r.window.until)
         ? []
-        : [r.price],
+        : [{ ...r.price, forSome: r.who !== null }],
     )
     .sort((a, b) => a.position - b.position || a.amount - b.amount);
+}
+
+/** A plan's price as a record who-can-have-it is asked of; none for a plan with one price of its own. */
+export function priceItem(
+  plan: string,
+  priceId: string | null | undefined,
+): { object: string; id: string }[] {
+  const object = getObject(plan);
+  const found = object ? pricesOf(object) : null;
+  return found && priceId ? [{ object: found.object.name, id: priceId }] : [];
+}
+
+/** How a deal sees a plan paid upfront: `"set"` when its price is only for some people. */
+export async function planLine(
+  db: Kysely<CoreDatabase>,
+  plan: string,
+  planId: string,
+  priceId: string | null,
+  currency: string,
+): Promise<true | "set"> {
+  const object = getObject(plan);
+  return object && (await priceForSome(db, object, planId, priceId, currency)) ? "set" : true;
+}
+
+/** A price only some people can have, and what they pay once they stop being one of them. */
+export interface PriceForSome {
+  who: WhoCanValues;
+  object: ObjectDefinition;
+  /** The price the business chose, else the plan's usual one; null: there is none to move to. */
+  after: PlanPrice | null;
+}
+
+/**
+ * Who `priceId` is for, when only for some people; null when it is anybody's. The usual price is the
+ * first one, in the order the business set, that is anybody's, goes on, and is paid as often; else
+ * the first that goes on.
+ */
+export async function priceForSome(
+  db: Kysely<CoreDatabase>,
+  plan: ObjectDefinition,
+  planId: string,
+  priceId: string | null | undefined,
+  currency: string,
+): Promise<PriceForSome | null> {
+  const found = pricesOf(plan);
+  if (!found || !priceId) return null;
+  const { rows } = await readRows(db, plan, planId, currency, undefined);
+  const row = rows.get(priceId);
+  if (!row?.who || "problem" in row.price) return null;
+  const { every } = row.price;
+  const goesOn = (r: PriceRow | undefined): PlanPrice | null =>
+    r && !r.who && !("problem" in r.price) && r.price.every && !r.price.next && r.price.amount > 0
+      ? r.price
+      : null;
+  const chosen = row.after ? goesOn(rows.get(row.after)) : null;
+  const usual = [...rows.values()]
+    .flatMap((r) => goesOn(r) ?? [])
+    .sort(
+      (a, b) => Number(b.shown) - Number(a.shown) || a.position - b.position || a.amount - b.amount,
+    );
+  const alike = usual.find(
+    (p) => p.every?.interval === every?.interval && p.every?.count === every?.count,
+  );
+  return { who: row.who, object: found.object, after: chosen ?? alike ?? usual[0] ?? null };
 }
 
 /**

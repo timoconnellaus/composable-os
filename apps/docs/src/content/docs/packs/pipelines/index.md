@@ -64,7 +64,7 @@ words a business starts with come from its product's setup, and the business cha
 - A step's text can hold a detail of the record that brought the card there (the type of service
   that is due), where the pack that keeps the record offers one. The host fills it as the text is
   sent. It can also hold the page where a customer books (`{booking link}`), once the business has
-  set it in Settings, Routine email. With nothing to fill a detail, the text is not sent and
+  set it in Settings, Messages. With nothing to fill a detail, the text is not sent and
   Follow-ups says why.
 - A card only moves forward by itself. Something that happens to a person moves their open card
   to the next step that names it. It starts a card only on a pipeline whose first step names it,

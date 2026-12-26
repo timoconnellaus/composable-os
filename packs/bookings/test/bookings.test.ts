@@ -147,6 +147,8 @@ describe("bookings pack (test host)", () => {
       "class",
       "closure",
       "booking",
+      // Stage 166 (ADR 2260): the same class every week.
+      "repeat",
       // Stage 157 (ADR 2172): somebody asking for a place, in a class type that is asked for.
       "ask",
       // Stage 49 step 5 (ADR 0764): one-to-one sessions (test/appointments.test.ts).
@@ -262,7 +264,11 @@ describe("bookings pack (test host)", () => {
       waiting: ["staff", "customer", "host"],
       pending: ["host"],
     });
-    expect(states?.requests).toEqual({ cancel: ["cancelled", "late_cancelled"] });
+    expect(states?.requests).toEqual({
+      cancel: ["cancelled", "late_cancelled"],
+      // Until when a member may change it to another time (stage 166).
+      change: ["moved"],
+    });
     const into = (to: string) => states?.moves.filter((m) => m.to === to) ?? [];
     // A customer cancels in time only until "late from", late only until the start (ADR 0493's
     // warning: a customer's cancel after the class must not return a use).
@@ -283,7 +289,7 @@ describe("bookings pack (test host)", () => {
       expect(move.window !== undefined || move.from === "waiting").toBe(true);
     }
     // No customer move lands in a state later steps own.
-    for (const state of ["waiting", "pending", "attended", "no_show", "moved", "cancelled_by_us"]) {
+    for (const state of ["waiting", "pending", "attended", "no_show", "cancelled_by_us"]) {
       expect(into(state).some((m) => m.by.includes("customer"))).toBe(false);
     }
   });
@@ -322,6 +328,9 @@ describe("bookings pack (test host)", () => {
       "capacity.get",
       "capacity.entry",
       "capacity.clashes",
+      // A class every week (stage 166): who may set one, and what is left on the pack paying.
+      "repeat.may",
+      "repeat.left",
       "duplicate.check",
       "waitlist.position",
       "me.family",
@@ -427,6 +436,16 @@ describe("bookings pack (test host)", () => {
       ["moveRoom", ["customer"], "write"],
       // A paired screen reads today's classes from the timetable file: times, names, coaches.
       ["screenClasses", ["device"], "read"],
+      // Stage 166: a class every week, dates in one go, and changing to another time.
+      ["repeats", ["customer"], "read"],
+      ["repeatFor", ["customer"], "read"],
+      ["repeatSet", ["customer"], "write"],
+      ["bookDates", ["customer"], "write"],
+      ["repeatSkip", ["customer"], "write"],
+      ["repeatStop", ["customer"], "write"],
+      ["repeatFollow", ["customer"], "write"],
+      ["changeOptions", ["customer"], "read"],
+      ["change", ["customer"], "write"],
     ]);
     // A parent or guardian staff linked reads and books for the child (ADR 0540).
     expect(m.objects.booking?.customer?.guardians).toEqual({ write: true, madeBy: "madeBy" });
@@ -1278,10 +1297,18 @@ describe("bookings pack (test host)", () => {
       window: { from: "class.startsAt" },
       bindsStaff: true,
     });
+    // A member's own until their cancel would be late, where the business allows it (ADR 2262).
     expect(moves.find((x) => x.to === "moved")).toMatchObject({
-      by: ["staff"],
+      by: ["staff", "customer"],
       window: { until: "class.startsAt" },
       bindsStaff: true,
+      customerWindow: {
+        until: {
+          at: "class.startsAt",
+          minutesBefore: { field: "class.classType.lateMinutes", setting: "lateMinutes" },
+        },
+      },
+      customerIf: "changeAllowed",
     });
     expect(booking?.after).toEqual([
       {

@@ -48,7 +48,7 @@ export interface NeedRefusal {
 }
 
 /** What something needs, as it stands on its own; null when it asks for nothing here. */
-export function wordsOf(facts: NeedFacts, needs: Needs): string | null {
+export function neededWords(facts: NeedFacts, needs: Needs): string | null {
   const names = askedItems(needs).flatMap((item) => itemName(facts, item) ?? []);
   return names.length ? needsWords(needs, names) : null;
 }
@@ -184,7 +184,7 @@ async function judge(
     ...who,
     signIn: !personId && callerOf(ctx).kind === "public",
     title,
-    words: wordsOf(facts, needs) ?? "",
+    words: neededWords(facts, needs) ?? "",
     from: refusal.rule === NEEDS_RULE ? refusal.from : null,
   });
 }

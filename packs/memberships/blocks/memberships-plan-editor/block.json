@@ -7,6 +7,7 @@
     "x.memberships.savePlan",
     "record.list",
     "needs.choices",
+    "proof.kinds",
     "record.get",
     "record.update"
   ],
@@ -14,6 +15,8 @@
     "plans-and-passes.tsx",
     "plan-editor.tsx",
     "price-row.tsx",
+    "joining-fees.tsx",
+    "amount-input.tsx",
     "plan-preview.tsx",
     "pass-type-needs.tsx",
     "LICENSE"
@@ -33,7 +36,8 @@
     "ui-skeleton",
     "ui-textarea",
     "ui-toggle-group",
-    "ui-utils"
+    "ui-utils",
+    "ui-who-pick"
   ],
   "packages": {
     "@composable-os/client": "*",

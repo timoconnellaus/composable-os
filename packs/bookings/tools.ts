@@ -45,29 +45,29 @@ import {
   usedUp,
 } from "./rules.ts";
 
-const CLASS = "bookings.class";
-const BOOKING = "bookings.booking";
+export const CLASS = "bookings.class";
+export const BOOKING = "bookings.booking";
 const STAFF_MEMBER = "bookings.staffmember";
 const ROOM = "bookings.room";
-const CLASS_TYPE = "bookings.classtype";
+export const CLASS_TYPE = "bookings.classtype";
 const STREAM = "bookings.stream";
 const SERIES = "bookings.series";
 const CLOSURE = "bookings.closure";
 const LABEL = "bookings.label";
 
-interface RecordShape {
+export interface RecordShape {
   id: string;
   title?: string | null;
   values: Record<string, unknown>;
   createdAt?: string | null;
 }
 
-interface ListShape {
+export interface ListShape {
   items: RecordShape[];
   nextCursor?: string | null;
 }
 
-type Ctx = ExtensionContext;
+export type Ctx = ExtensionContext;
 
 export const text = (value: unknown): string | null =>
   value === null || value === undefined || value === "" ? null : String(value);
@@ -76,7 +76,7 @@ export const num = (value: unknown): number | null =>
 export const flag = (value: unknown): boolean => value === true || value === 1 || value === "1";
 
 /** A class's own time zone: its times are this zone's (ADR 0460). */
-const timeZone = z
+export const timeZone = z
   .string()
   .nullable()
   .describe("The class's IANA time zone: show its times in this zone.");
@@ -115,7 +115,7 @@ const waitlist = z
   .nullable()
   .describe("The class's waitlist, as the host tells anyone; null when the host gave none");
 
-const forPerson = z
+export const forPerson = z
   .string()
   .min(1)
   .max(64)
@@ -125,7 +125,7 @@ const forPerson = z
       "The child's own membership or pass pays, never the parent's.",
   );
 
-const classOutput = z.object({
+export const classOutput = z.object({
   id: z.string(),
   title: z.string().nullable().describe("The class's name (its class type's, unless renamed)"),
   classType: z.string().nullable(),
@@ -343,7 +343,7 @@ const labelIds = (klass: RecordShape, types: Map<string, Record<string, unknown>
 const agesOf = (type: Record<string, unknown> | undefined) =>
   type ? ageWords(ageRange(type.agesFrom, type.agesTo, type.agesIn)) : null;
 
-async function describeClasses(
+export async function describeClasses(
   ctx: Ctx,
   classes: RecordShape[],
   person?: string,
@@ -648,7 +648,7 @@ async function whoRefusal(ctx: Ctx, error: unknown, classId: string): Promise<Re
 }
 
 /** A host refusal as a member can be told it, or the error itself when it is not one. */
-function refusalOf(
+export function refusalOf(
   error: unknown,
   what: "book" | "cancel",
   expect?: "cancelled" | "late_cancelled",
@@ -661,6 +661,8 @@ function refusalOf(
   // what is due inline (the agreements entry in @composable-os/client reads it) and, for a
   // change, asks again and tries once more. Never dressed up as "changed".
   if (rule === "agreements_due" || rule === "agreements_changed") throw error;
+  // A parent or guardian signs first (ADR 2232): back as it is too, and their screen answers it.
+  if (rule === "guardian_signs") throw error;
   const person = personRuleOf(error);
   if (person) {
     return { result: "refused", detail: null, opensAt: null, closesAt: null, ...person };
@@ -766,7 +768,7 @@ function refusalOf(
 
 // --- The timetable (members and the public) --------------------------------------------------------
 
-const DAY = 86_400_000;
+export const DAY = 86_400_000;
 
 /** The parts of the day a member filters by, by the class's own clock. */
 const DAY_PARTS = ["morning", "midday", "evening"] as const;
@@ -1074,7 +1076,7 @@ export const waiting = z.object({
 });
 
 /** Where a waiting booking stands, as the host says (their own only, for a member). */
-async function positionOf(ctx: Ctx, bookingId: string) {
+export async function positionOf(ctx: Ctx, bookingId: string) {
   const at = await ctx.ops.call<{ position: number | null; waiting: number | null }>(
     "waitlist.position",
     { object: BOOKING, id: bookingId },
@@ -1090,7 +1092,7 @@ async function positionOf(ctx: Ctx, bookingId: string) {
  * (decision 7: they are passed over at promotion if they still cannot pay). A place that came
  * free between the two is booked (once).
  */
-async function bookOrWait(
+export async function bookOrWait(
   ctx: Ctx,
   operation: "my.create" | "record.create",
   values: Record<string, unknown>,
@@ -1191,7 +1193,7 @@ const waitingMessage = (position: number | null) =>
     : `The class is full: you are number ${position} on its waitlist. If a place frees in time, you are moved in and it is paid from your membership or pass then.`;
 
 /** What bookOrWait made, as book and bookFor answer it: booked, or waiting with where they stand. */
-async function answerOf(
+export async function answerOf(
   ctx: Ctx,
   classId: string,
   { made, waiting: queued }: { made: RecordShape; waiting: boolean },
@@ -1543,7 +1545,7 @@ export const cancel = defineTool({
  * start less its late-cancel time): null once a cancel would be late, or when it cannot be
  * cancelled at all.
  */
-async function cancelInTimeUntil(ctx: Ctx, bookingId: string): Promise<string | null> {
+export async function cancelInTimeUntil(ctx: Ctx, bookingId: string): Promise<string | null> {
   try {
     const resolved = await ctx.ops.call<{ state: string; until?: string | null }>("state.resolve", {
       object: BOOKING,
@@ -1554,6 +1556,22 @@ async function cancelInTimeUntil(ctx: Ctx, bookingId: string): Promise<string | 
   } catch (error) {
     if (error instanceof OpsCallError) return null;
     throw error;
+  }
+}
+
+/**
+ * Whether the business lets members change a booking at all (its setting), as the host answers for
+ * one of theirs. Until when is the cancel's own time: both are free until the same moment.
+ */
+async function mayChange(ctx: Ctx, bookingId: string | undefined): Promise<boolean> {
+  if (!bookingId) return false;
+  try {
+    await ctx.ops.call("state.resolve", { object: BOOKING, id: bookingId, request: "change" });
+    return true;
+  } catch (error) {
+    if (!(error instanceof OpsCallError)) throw error;
+    // Too late for this one says nothing of the others; turned off is every one of them.
+    return detailsOf(error).rule === "state_window_closed";
   }
 }
 
@@ -1642,7 +1660,8 @@ export const mine = defineTool({
     "waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the " +
     "membership or pass it spent from, and its class (name, start and end in its own time " +
     "zone, staff member, room, the stream it is in, whether it still runs), when it was booked and, while cancelling is in " +
-    "time, until when (cancelBy; later a cancel is late). With personId, a child's the business linked to " +
+    "time, until when (cancelBy; later a cancel is late), and until when it can be changed to " +
+    "another time (changeBy). With personId, a child's the business linked to " +
     "them instead (see family). Only their own and their children's bookings exist here. " +
     "Read-only.",
   input: z.object({
@@ -1679,6 +1698,13 @@ export const mine = defineTool({
           .describe(
             "While booked: until when a cancel is in time and gives the class back (ISO 8601), as " +
               "the host says; null once a cancel would be late, or when not booked",
+          ),
+        changeBy: z
+          .string()
+          .nullable()
+          .describe(
+            "While booked: until when they may change it to another time for free (ISO 8601; see " +
+              "changeOptions); null once it is too late, or where the business has it turned off",
           ),
         dropInOrderId: z
           .string()
@@ -1723,7 +1749,7 @@ export const mine = defineTool({
     const bookedIds = items.filter((b) => b.values.state === "booked").map((b) => b.id);
     // The stream each class is in, as the timetable shows it (ADR 1350).
     const streams = await streamsOf(ctx, "public.list", types);
-    const [staffMembers, rooms, waitingAt, inTimeUntil] = await Promise.all([
+    const [staffMembers, rooms, waitingAt, inTimeUntil, changes] = await Promise.all([
       byIds(
         ctx,
         "public.list",
@@ -1739,6 +1765,7 @@ export const mine = defineTool({
       Promise.all(waitingIds.map((id) => positionOf(ctx, id))),
       // Until when a cancel is in time: the host's answer for each booked one (its windows).
       Promise.all(bookedIds.map((id) => cancelInTimeUntil(ctx, id))),
+      mayChange(ctx, bookedIds[0]),
     ]);
     const cancelBy = new Map(bookedIds.map((id, i) => [id, inTimeUntil[i] ?? null]));
     // When each online class's link opens, for the bookings that are given it.
@@ -1769,6 +1796,7 @@ export const mine = defineTool({
           holderId: text(booking.values.holder),
           bookedAt: text(booking.createdAt),
           cancelBy: cancelBy.get(booking.id) ?? null,
+          changeBy: changes ? (cancelBy.get(booking.id) ?? null) : null,
           dropInOrderId: text(booking.values.dropInOrder),
           classId,
           title: text(klass.title),
@@ -4186,6 +4214,8 @@ export function appointmentRefusalOf(
   const rule = typeof details.rule === "string" ? details.rule : "";
   // What must be agreed first goes back as it is (stage 44, ADR 0644), as for a class.
   if (rule === "agreements_due" || rule === "agreements_changed") throw error;
+  // A parent or guardian signs first (ADR 2232): back as it is too, and their screen answers it.
+  if (rule === "guardian_signs") throw error;
   const person = personRuleOf(error);
   if (person) return { result: "refused", detail: null, state: null, ...person };
   const aged = agesRefusalOf(error);

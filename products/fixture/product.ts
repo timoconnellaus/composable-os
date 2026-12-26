@@ -114,7 +114,7 @@ export const fixture = defineProduct({
         key: "payments",
         label: "Payments",
         icon: "credit-card",
-        holds: [{ core: "orders" }, { core: "subscriptions" }],
+        holds: [{ core: "orders" }, { core: "subscriptions" }, { core: "owing" }],
       },
       { key: "reports", label: "Reports", icon: "chart-column", holds: [{ core: "dashboards" }] },
       { key: "settings", label: "Settings", icon: "settings", holds: [{ core: "settings" }] },
@@ -178,6 +178,7 @@ export const fixture = defineProduct({
     // The timetable screen is the way in to classes (stage 96 step 7).
     leaves: [
       "bookings.class",
+      "bookings.repeat",
       "bookings.ask",
       "bookings/oneToOnes",
       "bookings/oneToOneSetup",

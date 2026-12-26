@@ -44,7 +44,12 @@ const DECLARED: Record<string, PublicLimit> = {
   "order.start": { tier: "write", perCaller: {}, group: "order.start", guesses: "code" },
   "order.startHeld": { tier: "write", perCaller: {}, group: "order.start", guesses: "code" },
   "order.checkout": { tier: "write", perCaller: { by: "id" }, group: "order.checkout" },
-  "subscription.start": { tier: "write", perCaller: {}, group: "subscription.start" },
+  "subscription.start": {
+    tier: "write",
+    perCaller: {},
+    group: "subscription.start",
+    guesses: "code",
+  },
   "order.quote": { tier: "read", guesses: "code" },
   "discount.check": { tier: "read", perCaller: {}, group: "code", guesses: "code" },
   "order.applyCode": { tier: "write", perCaller: { by: "id" }, group: "code", guesses: "code" },

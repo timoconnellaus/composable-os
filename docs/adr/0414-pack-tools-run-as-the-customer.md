@@ -3,6 +3,10 @@
 Status: accepted, 2026-11-20 (stage 22 review, built in step 6). Builds part of
 [ADR 0402](0402-staff-and-customers.md) on [ADR 0413](0413-outside-handlers-have-no-raw-database.md).
 
+Amended 2026-12-25 by [ADR 2030](2030-records-only-their-customer-and-their-coach-read.md): on a record
+the object keeps private, a tool's `customerFields` may also set a read-only field after the record is
+made, since nobody else writes it.
+
 ## Context
 ADR 0402 decided that a customer changes records only through a tool a pack opens to them. A
 tool is extension code. Until now extension code called operations as the extension, with the

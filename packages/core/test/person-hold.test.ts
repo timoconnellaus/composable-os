@@ -751,13 +751,17 @@ describe("money owed", () => {
       NOW,
     );
     // Off to start: a business already running keeps today's behaviour.
-    expect(await run("person.hold.settings.get", {}, staff())).toEqual({ owingDays: null });
+    expect(await run("person.hold.settings.get", {}, staff())).toEqual({
+      owingDays: null,
+      owingChildren: false,
+      owingEntry: false,
+    });
     expect((await personMay(db.query, personId, NOW)).book).toBe(true);
     await run("person.hold.settings.update", { owingDays: 7 }, staff());
     try {
       const error = await refusal(bookOwn(who, k));
       expect(error.message).toBe(
-        "Bookings are on hold. A payment is overdue. Pay it in your account and you can book again.",
+        "Bookings are on hold. $5.00 is owed. Pay it in your account and you can book again.",
       );
       expect(error.details.steps).toEqual(["pay"]);
       // They may still come in: only bookings stop.

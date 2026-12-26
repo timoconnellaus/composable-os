@@ -23,6 +23,7 @@ import {
   memoryRateLimit,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
+  runRepeatsDue,
   runWaitlistDue,
 } from "@composable-os/core";
 import { flag } from "@composable-os/db";
@@ -48,6 +49,8 @@ const BOOKING = "bookings.booking";
 const AUTOMATIONS = [
   "bookingConfirmed",
   "waitlistPassedOver",
+  "weeklyBooking",
+  "weeklyClassMoved",
   "placeFree",
   "classChanged",
   "classCancelled",
@@ -317,6 +320,81 @@ describe("the waiting list (criterion 5's emails)", () => {
     expect((await mailTo(first.email)).map((m) => m.subject)).toEqual([
       expect.stringMatching(/^Booked: /),
     ]);
+  });
+});
+
+describe("a class every week, and a change of time (stage 166)", { timeout: 60_000 }, () => {
+  /**
+   * Two weeks of one class at one time, set to be booked every week from the first. In 10 minutes
+   * booking opens for the second, and the host books a repeat's place 15 minutes before that.
+   */
+  async function weekly(label: string, uses: number, inMs = 10 * MINUTE) {
+    const kind = await create("bookings.classtype", { name: unique("Mobility") });
+    const first = await klass(kind, inMs);
+    const startsAt = new Date(Date.parse(String((await get(CLASS, first)).startsAt)) + 7 * DAY);
+    const second = await create(CLASS, {
+      classType: kind,
+      startsAt: startsAt.toISOString(),
+      endsAt: new Date(startsAt.getTime() + HOUR).toISOString(),
+      timezone: ZONE,
+      places: 10,
+    });
+    const who = await member(label);
+    await givePass(who.personId, uses);
+    const set = await run<Out>("x.bookings.repeatSet", { classId: first }, as(who));
+    expect(set.result).toBe("set");
+    await mailsOnce(who.email, 1);
+    const tick = () => runRepeatsDue(db, { events: sink, max: 200 });
+    return { who, kind, first, second, repeatId: set.repeatId as string, tick };
+  }
+
+  it("a week with nothing left to pay for it is told, with the reason", async () => {
+    const { who, repeatId, tick } = await weekly("weeklyout", 1);
+    await tick();
+    await finished("weeklyBooking", repeatId);
+    const mails = await mailsOnce(who.email, 2);
+    const told = mails.find((m) => m.subject.startsWith("Not booked: "));
+    expect(told?.text).toContain("there are no classes left on the membership or pass");
+  });
+
+  it("a week booked is a confirmation, and two left on the pass is said once", async () => {
+    const { who, repeatId, tick } = await weekly("weeklytwo", 4);
+    await tick();
+    await finished("weeklyBooking", repeatId);
+    const mails = await mailsOnce(who.email, 3);
+    expect(mails.map((m) => m.subject.split(":")[0]).sort()).toEqual([
+      "Booked",
+      "Booked",
+      "Two classes left on your pass",
+    ]);
+  });
+
+  it("a member's own change says it changed, never that the business moved it", async () => {
+    const { who, kind, first } = await weekly("changer", 5, 2 * DAY);
+    const other = await klass(kind, 3 * DAY);
+    const { items } = await run<{ items: { id: string }[] }>(
+      "record.list",
+      {
+        object: BOOKING,
+        filter: {
+          and: [
+            { field: "person", op: "eq", value: who.personId },
+            { field: "class", op: "eq", value: first },
+          ],
+        },
+      },
+      staff(),
+    );
+    const done = await run<Out>(
+      "x.bookings.change",
+      { bookingId: items[0]?.id, toClassId: other },
+      as(who),
+    );
+    expect(done.result).toBe("changed");
+    const mails = await mailsOnce(who.email, 2);
+    const told = mails.find((m) => m.subject.startsWith("Booking changed: "));
+    expect(told?.text).toContain("Your booking has changed from");
+    expect(told?.attachments).toHaveLength(2);
   });
 });
 

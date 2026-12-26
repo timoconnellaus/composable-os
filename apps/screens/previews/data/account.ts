@@ -15,13 +15,16 @@ import {
   createAccountHooks,
   createAgreementsHooks,
   type DeletePreview,
+  type FamilyView,
   type MyRecord,
+  type TooOldOption,
 } from "@composable-os/client";
 import {
   MEMBERSHIPS_HOOKS_CALL,
   type MembershipsOperations,
 } from "@composable-os/pack-memberships/client";
 import { at, dayAfter, fakeClient, react } from "../../src/fake.ts";
+import { forAnyone } from "./memberships.ts";
 
 type Out<N extends keyof AccountOperations> = AccountOperations[N]["output"];
 type AgreementsOut<N extends keyof AgreementsOperations> = AgreementsOperations[N]["output"];
@@ -51,6 +54,96 @@ export const family: AccountFamily = {
   ],
   guardians: [],
 };
+
+const NO_SIGN_IN = { may: false, has: false, email: null, from: 13 };
+
+/** Her children: Leo about to be too old for Junior, and Maya, who still has to be signed for. */
+export const familyView: FamilyView = {
+  mayAdd: true,
+  children: [
+    {
+      personId: LEO,
+      firstName: "Leo",
+      name: "Leo Okafor",
+      age: 12,
+      plans: [
+        {
+          title: "Junior",
+          subscriptionId: "sub_leo",
+          state: "on",
+          endsAt: null,
+          yours: true,
+          price: {
+            amount: 1800,
+            currency: "GBP",
+            interval: "week",
+            intervalCount: 1,
+            nextAt: at("09:00", dayAfter(3)),
+          },
+        },
+      ],
+      next: {
+        title: "Junior Gymnastics",
+        startsAt: at("16:00", dayAfter(1)),
+        timeZone: "Europe/London",
+      },
+      signing: { state: "signed", by: "Hannah Okafor" },
+      turns18On: null,
+      kept: false,
+      signIn: { ...NO_SIGN_IN },
+      waiting: [],
+    },
+    {
+      personId: "per_maya",
+      firstName: "Maya",
+      name: "Maya Okafor",
+      age: 6,
+      plans: [],
+      next: null,
+      signing: { state: "needed", by: null },
+      turns18On: null,
+      kept: false,
+      signIn: { ...NO_SIGN_IN },
+      waiting: [],
+    },
+  ],
+  checking: [],
+  tooOld: [
+    {
+      id: "old_leo",
+      subscriptionId: "sub_leo",
+      personId: LEO,
+      firstName: "Leo",
+      planTitle: "Junior",
+      age: 13,
+      birthday: "2026-03-24",
+      what: "ask",
+      happensOn: "2026-03-24",
+      toPlanTitle: null,
+      price: null,
+      yours: true,
+      answered: false,
+      says: "Leo turns 13 on 24 March. That is too old for Junior.",
+    },
+  ],
+  self: {
+    signing: { state: "none", by: null },
+    turns18On: null,
+    parents: [],
+    mayChoose: false,
+  },
+};
+
+export const tooOldOptions: TooOldOption[] = [
+  {
+    planId: "plan_teens",
+    planTitle: "Teens",
+    priceId: "price_teens",
+    amount: 2200,
+    interval: "week",
+    intervalCount: 1,
+  },
+];
 
 /** Where she is signed in; `current` says which one the picture is taken from. */
 export function sessions(current: "browser" | "device"): Out<"me.sessions.list"> {
@@ -595,11 +688,13 @@ export const memberships: {
             lengthUnit: "none",
             length: null,
             next: null,
+            ...forAnyone,
           },
         ],
         uses: null,
         ages: null,
         fits: true,
+        who: forAnyone.who,
         needs: null,
         per: null,
         trialDays: 7,
@@ -625,11 +720,13 @@ export const memberships: {
             lengthUnit: "none",
             length: null,
             next: null,
+            ...forAnyone,
           },
         ],
         uses: null,
         ages: null,
         fits: true,
+        who: forAnyone.who,
         needs: null,
         per: null,
         trialDays: 7,
@@ -667,6 +764,19 @@ export const attention: Out<"me.attention"> = {
   days: 7,
   items: [
     {
+      key: "card_failing:subscription:sub_maya:per_hannah",
+      kind: "card_failing",
+      person: { id: HANNAH, name: "Hannah Okafor", self: true },
+      record: { object: "subscription", id: "sub_maya", title: "Juniors membership, Maya Okafor" },
+      at: at("08:00", "2026-02-20"),
+      amount: 3000,
+      currency: "GBP",
+      usesLeft: null,
+      link: null,
+      payUrl: "https://pay.example.com/invoice",
+      stopsBookings: true,
+    },
+    {
       key: "agree:agreement:agr_waiver:per_leo",
       kind: "agree",
       person: { id: LEO, name: "Leo Okafor", self: false },
@@ -676,6 +786,8 @@ export const attention: Out<"me.attention"> = {
       currency: null,
       usesLeft: null,
       link: null,
+      payUrl: null,
+      stopsBookings: false,
     },
     {
       key: "balance_due:order:ord_camp:per_hannah",
@@ -687,6 +799,8 @@ export const attention: Out<"me.attention"> = {
       currency: "GBP",
       usesLeft: null,
       link: null,
+      payUrl: null,
+      stopsBookings: false,
     },
     {
       key: "pass_expiring:memberships.pass:pas_ten:per_hannah",
@@ -698,6 +812,8 @@ export const attention: Out<"me.attention"> = {
       currency: null,
       usesLeft: 3,
       link: null,
+      payUrl: null,
+      stopsBookings: false,
     },
     {
       key: "trial_ending:subscription:sub_mobility:per_hannah",
@@ -709,6 +825,23 @@ export const attention: Out<"me.attention"> = {
       currency: "GBP",
       usesLeft: null,
       link: null,
+      payUrl: null,
+      stopsBookings: false,
+    },
+  ],
+};
+
+/** What they pay next, with a late cancel on it, and what they owe (stage 160): `owing.get`. */
+export const owing: Out<"owing.get"> = {
+  next: [
+    {
+      subscriptionId: "sub_unlimited",
+      title: "Unlimited membership",
+      at: "2026-03-28T00:00:00.000Z",
+      currency: "GBP",
+      plan: 6500,
+      charges: [{ id: "pch_1", title: "Late cancel (Bouldering, Tue 24 Feb)", amount: 800 }],
+      total: 7300,
     },
   ],
 };
@@ -761,6 +894,7 @@ export function accountHooks(current: "browser" | "device") {
     fakeClient<AccountOperations>(ACCOUNT_HOOKS_CALL, {
       "me.portal": portal,
       "me.attention": attention,
+      "owing.get": owing,
       "me.deleteAccount": deletePreview,
       "me.email.change": { newEmail: "hannah@okafor.example.com", expiresAt: at("09:45") },
       "me.get": me,
@@ -768,6 +902,11 @@ export function accountHooks(current: "browser" | "device") {
       "me.sessions.list": sessions(current),
       "me.contact.choices": contactChoices,
       "me.family": family,
+      "me.family.view": familyView,
+      "me.family.tooOldOptions": { options: tooOldOptions, currency: "GBP" },
+      "me.family.statement": ({ personId }) => ({
+        statement: `I'm ${personId === LEO ? "Leo" : "Maya"}'s parent or guardian and I agree for them to join.`,
+      }),
       "my.list": myList,
       "subscription.list": subscriptions,
     }),

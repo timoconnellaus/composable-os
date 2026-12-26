@@ -12,6 +12,7 @@ import {
   type OutsideInvocationContext,
   paymentsTarget,
   refreshSchemaRegistry,
+  runOwingDue,
   runPlanPriceSweep,
   stepPretendSubscription,
 } from "@composable-os/core";
@@ -22,12 +23,13 @@ import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { executionContext } from "./execution-context.ts";
-import { createAdmin, db, host, newCustomer, run, unique } from "./helpers.ts";
+import { createAdmin, db, host, newCustomer, refusal, run, unique } from "./helpers.ts";
 import { waitDelivered } from "./jobs.ts";
 import { filesByName, packFiles } from "./pack-files.ts";
 
 const files: Record<string, Record<string, string>> = {
   memberships: packFiles("memberships"),
+  offers: packFiles("offers"),
   bookings: filesByName(
     import.meta.glob<string>("../../../packs/memberships/test/fixtures/bookings/*.ts", {
       query: "?raw",
@@ -43,6 +45,7 @@ const shippedHost: ExtensionHost = {
   shipped: async () => [
     ...(await host.shipped()).filter((s) => !OURS.has(s.id)),
     { id: "memberships", version: "0.1.0" },
+    { id: "offers", version: "0.1.0" },
     { id: "bookings", version: "0.0.1" },
   ],
   commitShipped: (id) =>
@@ -162,7 +165,7 @@ beforeAll(async () => {
   admin = await createAdmin();
   await setPreset("balanced");
   await refreshSchemaRegistry(db.query);
-  for (const id of ["bookings", "memberships"]) {
+  for (const id of ["bookings", "memberships", "offers"]) {
     await run("extension.install", { id, shipped: true }, staff());
   }
   await refreshSchemaRegistry(db.query);
@@ -287,4 +290,168 @@ describe("a plan with several prices, through the fake provider", () => {
     );
     expect(subscriptions?.n).toBe(0);
   }, 60_000);
+
+  // Stage 160: the pack's joining fees, an amount added by staff, and a payment that fails.
+  it("takes $75 to join with the first $62, then $62, then an added $10 once", async () => {
+    const { planId, priceIds } = await run<{ planId: string; priceIds: string[] }>(
+      "x.memberships.savePlan",
+      {
+        title: unique("Joining "),
+        status: "on_sale",
+        prices: [
+          { amount: 62, unit: "week", count: 2 },
+          { amount: 50, unit: "week", count: 2, lengthUnit: "months", length: 12 },
+        ],
+        fees: [{ name: "Joining fee", amount: 75, price: 0 }],
+      },
+      staff(),
+    );
+    const quote = (priceId: string | undefined) =>
+      run<{ today: number; fees: { title: string; amount: number }[] }>(
+        "subscription.quote",
+        { plan: { object: PLAN, id: planId }, priceId },
+        guest,
+      );
+    expect(await quote(priceIds[0])).toMatchObject({ fees: [{ amount: 7500 }] });
+    // The 12 month price has none.
+    expect((await quote(priceIds[1])).fees).toEqual([]);
+
+    const { member, id } = await join("fees", planId, priceIds[0] as string);
+    expect((await orders(id))[0]).toMatchObject({ total: 13_700, period_flag: null });
+    await renew(id, 1);
+    expect((await orders(id))[1]).toMatchObject({ total: 6200, period_flag: null });
+
+    const personId = (await subscription(id))?.payer_person_id as string;
+    await run("charge.add", { personId, title: "Late cancel (Spin)", amount: 1000 }, staff());
+    const next = async () =>
+      (await run<{ next: { total: number }[] }>("owing.get", {}, outside(member))).next[0]?.total;
+    expect(await next()).toBe(7200);
+    await runOwingDue({ crm: db, integrations });
+    await renew(id, 2);
+    expect((await orders(id)).map((o) => [o.total, o.period_flag])).toEqual([
+      [13_700, null],
+      [6200, null],
+      [7200, null],
+      [6200, null],
+    ]);
+  }, 120_000);
+
+  it("keeps a failed payment as owed until the card works", async () => {
+    const { planId, priceIds } = await savePlan("Late ", [{ amount: 64, unit: "week", count: 2 }]);
+    const { member, id } = await join("late", planId, priceIds[0] as string);
+    const owed = async () =>
+      (
+        await run<{ owed: { amount: number; attempts: number }[] }>(
+          "owing.get",
+          {},
+          outside(member),
+        )
+      ).owed;
+    const step = async (what: "fail" | "recover") =>
+      stepPretendSubscription(
+        integrations,
+        await paymentsTarget(db.query),
+        (await subscription(id))?.provider_ref as string,
+        what,
+      );
+    expect(await owed()).toEqual([]);
+    await step("fail");
+    await waitDelivered(
+      async () => expect(await owed()).toMatchObject([{ amount: 6400, attempts: 1 }]),
+      WAIT,
+    );
+    await step("recover");
+    await waitDelivered(async () => expect(await owed()).toEqual([]), WAIT);
+    expect((await orders(id)).map((o) => o.total)).toEqual([6400, 6400]);
+  }, 120_000);
+});
+
+// Stage 170 (ADRs 2300 to 2303), through both packs' own tools and the fake provider.
+describe("an offer on a plan, through the fake provider", () => {
+  const offer = (values: Record<string, unknown>) =>
+    run<{ id: string; state: string }>(
+      "x.offers.saveOffer",
+      { appliesTo: [PLAN], live: true, ...values },
+      staff(),
+    );
+  const quote = (member: CustomerPrincipal, planId: string, priceId: string) =>
+    run<{ today: number; payments: { amount: number }[]; offer: { title: string } | null }>(
+      "subscription.quote",
+      { plan: { object: PLAN, id: planId }, priceId },
+      outside(member),
+    );
+
+  it("takes the better of two off the first two payments, then charges the usual one", async () => {
+    const { planId, priceIds } = await savePlan("Unlimited ", [
+      { amount: 50, unit: "week", count: 1 },
+    ]);
+    const priceId = priceIds[0] as string;
+    const half = await offer({
+      name: unique("Half price start "),
+      kind: "percent",
+      percent: 50,
+      payments: 2,
+      plans: [planId],
+      whoCan: ["new"],
+    });
+    await offer({
+      name: unique("A dollar off "),
+      kind: "amount",
+      amount: 1,
+      payments: 3,
+      plans: [planId],
+    });
+
+    const { member, id } = await join("offer", planId, priceId);
+    await renew(id, 3);
+    const all = await orders(id);
+    expect(all.map((o) => [o.total, o.period_flag])).toEqual([
+      [2500, null],
+      [2500, null],
+      [5000, null],
+      [5000, null],
+    ]);
+    const used = await rawSql.all<{ source_id: string }>(
+      "SELECT DISTINCT a.source_id FROM core_order_adjustment a JOIN core_order o ON o.id = a.order_id WHERE o.subscription_id = ?",
+      id,
+    );
+    expect(used).toEqual([{ source_id: half.id }]);
+    // No longer new: the offer for anyone is what is left for them.
+    const again = await quote(member, planId, priceId);
+    expect(again).toMatchObject({ today: 4900 });
+  }, 120_000);
+
+  it("refuses an intro plan to a past member, and to them under a second address", async () => {
+    const { planId, priceIds } = await run<{ planId: string; priceIds: string[] }>(
+      "x.memberships.savePlan",
+      {
+        title: unique("Intro "),
+        status: "on_sale",
+        whoCan: ["new"],
+        prices: [{ amount: 30, unit: "week", count: 1 }],
+      },
+      staff(),
+    );
+    const priceId = priceIds[0] as string;
+    const { member } = await join("intro", planId, priceId);
+    const start = (who: CustomerPrincipal) =>
+      run(
+        "subscription.start",
+        { plan: { object: PLAN, id: planId }, priceId, returnUrl: RETURN },
+        outside(who),
+      );
+    expect(await refusal(start(member))).toMatchObject({ details: { rule: "who_can" } });
+
+    const second = (await newCustomer(staff(), "second")).principal;
+    const born = "1994-03-02";
+    for (const who of [member, second]) {
+      await rawSql.run(
+        "UPDATE core_person SET name_key = ? WHERE id = ?",
+        `same-${member.personId}`,
+        who.personId,
+      );
+      await run("person.birthDate.set", { personId: who.personId, birthDate: born }, staff());
+    }
+    expect(await refusal(start(second))).toMatchObject({ details: { rule: "who_can" } });
+  }, 120_000);
 });

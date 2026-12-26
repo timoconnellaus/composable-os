@@ -28,7 +28,8 @@
     "ui-input",
     "ui-radio-group",
     "web-agree",
-    "web-pay"
+    "web-pay",
+    "web-who-can"
   ],
   "packages": {
     "@composable-os/client": "*",

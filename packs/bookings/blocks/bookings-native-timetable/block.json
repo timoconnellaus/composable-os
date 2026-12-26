@@ -12,13 +12,22 @@
     "x.bookings.takeBackAsk",
     "x.bookings.cancel",
     "x.bookings.leaveWaitlist",
+    "x.bookings.repeatFor",
+    "x.bookings.repeatSet",
+    "x.bookings.repeatSkip",
+    "x.bookings.repeatStop",
+    "x.bookings.repeatFollow",
+    "x.bookings.bookDates",
     "x.bookings.joinLink",
     "me.birthDate.set",
     "me.agreements.due",
     "me.agreements.accept",
     "me.agreements.asked",
     "me.agreements.ask",
-    "me.agreements.askBusiness"
+    "me.agreements.askBusiness",
+    "me.family.statement",
+    "me.family.sign",
+    "me.family.askToSign"
   ],
   "files": [
     "timetable-screen.tsx",
@@ -29,9 +38,10 @@
     "cancel-booking.ts",
     "classes-view.tsx",
     "class-view.tsx",
+    "repeat-parts.tsx",
     "LICENSE"
   ],
-  "dependsOn": ["native-agree", "native-base", "native-birth-date"],
+  "dependsOn": ["native-agree", "native-base", "native-birth-date", "native-family"],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*",

@@ -42,3 +42,35 @@ Check a promo code against a basket before an order is started: whether it appli
 | `lines[].discount` | number | yes |   | What it takes off this line |
 | `better` | boolean | yes |   | A price that applies by itself takes more off: that would be the deal instead |
 | `reason` | string |   |   | Staff only: why it does not apply |
+
+## discount.onSale
+
+What the offers that apply by themselves take off things on sale, for a list of them: the usual price and the price with the one offer that is best for this person, and for a plan how many first payments it is on (null: every payment). Only things with an offer are answered. A visitor is told of offers for anyone. A signed-in customer asks for themselves or someone they act for; staff name a person. What a purchase comes to is order.quote's and subscription.quote's. Amounts are in the currency's minor unit. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer`, `public` |
+| Also | host-internal (`hostInternal`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 | What is sold, e.g. memberships.plan |
+| `ids` | array of string | yes | at least 1, at most 100 |   |
+| `personId` | string |   | min length 1, max length 64 | Who it is for (per_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].priceId` | string or null | yes |   | The plan's price it is on; null: its own price |
+| `items[].title` | string | yes |   | The offer |
+| `items[].usual` | number | yes |   |   |
+| `items[].amount` | number | yes |   | With the offer; 0: free, for so many payments |
+| `items[].payments` | number or null | yes |   | Of a plan's first payments; null: every one |
+| `items[].gift` | string or null | yes |   | What is given free with it |

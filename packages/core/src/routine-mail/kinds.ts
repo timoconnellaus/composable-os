@@ -1,5 +1,5 @@
 import { jsonColumn } from "@composable-os/db";
-import { channelsOf, type RoutineMailKindManifest } from "@composable-os/sdk";
+import { channelsOf, essentialOf, type RoutineMailKindManifest } from "@composable-os/sdk";
 import { sql } from "kysely";
 import { extensionLabel } from "../extensions/label.ts";
 import { inProductWords } from "../product.ts";
@@ -23,22 +23,27 @@ export interface RoutineKind {
   packOn: boolean;
   /** Declared by the host itself (ADR 0670): asked for by host code, off until an admin turns it on. */
   host: boolean;
-  /** Text and push, each declared by the kind and switched on by a human admin. */
-  channels: { text: boolean; push: boolean };
+  /**
+   * Text and push, each declared by the kind and switched on by a human admin; email, unless one
+   * switched it off for an optional kind that goes by text or push instead.
+   */
+  channels: { email: boolean; text: boolean; push: boolean };
 }
 
-/** A kind's text and push: declared, and switched on in the settings. */
+/**
+ * A kind's text and push: declared, and switched on in the settings. Its email is on unless the
+ * settings switch it off, the kind is optional, and it still goes one other way.
+ */
 export function channelSwitches(
   id: string,
   spec: RoutineMailKindManifest,
   settings: RoutineMailSettings,
-): { text: boolean; push: boolean } {
+): { email: boolean; text: boolean; push: boolean } {
   const declared = new Set(channelsOf(spec));
   const on = settings.channels[id] ?? {};
-  return {
-    text: declared.has("text") && on.text === true,
-    push: declared.has("push") && on.push === true,
-  };
+  const text = declared.has("text") && on.text === true;
+  const push = declared.has("push") && on.push === true;
+  return { email: on.email !== false || essentialOf(spec) || !(text || push), text, push };
 }
 
 /** Every kind a shipped, active extension declares, and the host's own, with whether it is on now. */

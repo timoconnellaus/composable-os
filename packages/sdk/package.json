@@ -16,7 +16,8 @@
     "./screen-version": "./src/screen-version.ts",
     "./testing": "./src/testing.ts",
     "./text-count": "./src/text-count.ts",
-    "./calendar-file": "./src/calendar-file.ts"
+    "./calendar-file": "./src/calendar-file.ts",
+    "./who-words": "./src/who-words.ts"
   },
   "scripts": {
     "typecheck": "tsgo --noEmit",

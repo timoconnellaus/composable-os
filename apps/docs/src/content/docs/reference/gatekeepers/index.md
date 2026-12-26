@@ -17,5 +17,6 @@ Extension code runs with no network of its own. External access goes only throug
 | [google](/reference/gatekeepers/google/) | `google` |   | Google Calendar: Google's OAuth and the Calendar API's reads, run as a module of the connections process. |
 | [microsoft](/reference/gatekeepers/microsoft/) | `microsoft` |   | Outlook calendars: Microsoft's sign-in and Microsoft Graph's calendar reads, run as a module of the connections process. |
 | [payments](/reference/gatekeepers/payments/) |   |   | Payments through a provider's hosted page: the provider code (Stripe and the fake provider), its routes and guards, run as a module of the connections process. |
+| [push](/reference/gatekeepers/push/) |   |   | Alerts to the business's own phone app: the provider interface, the fake provider, and one real provider that reaches both phone platforms, run as a module of the connections process. |
 | [text](/reference/gatekeepers/text/) |   |   | Text messages through the business's own text provider account: the provider interface, the fake provider, the webhook route and the words' rules, run as a module of the connections process. |
 | [webhook](/reference/gatekeepers/webhook/) | `webhook` |   | Inbound webhooks: verifies each provider's signature and delivers typed events to the event log, as a module of the connections process. |

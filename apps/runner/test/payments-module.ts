@@ -246,6 +246,8 @@ export type SessionMethod =
   | "pauseSubscription"
   | "unpauseSubscription"
   | "voidPendingUpdate"
+  | "addCharge"
+  | "removeCharge"
   | "openPortal"
   | "updateCustomerEmail"
   | "registerReader"

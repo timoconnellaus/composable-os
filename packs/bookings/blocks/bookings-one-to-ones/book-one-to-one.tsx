@@ -1,7 +1,8 @@
 // Booking a one to one on the website, in three pages: what and with whom, a time, then what pays
 // and what cancelling costs. The same run as the phone's (useOneToOneBooking), so both say and ask
 // the same; what is offered, free, covered and charged is the host's.
-import type { AgreementsHooks } from "@composable-os/client";
+
+import { type AgreementsHooks, type SigningHooks, signingHooksOf } from "@composable-os/client";
 import type {
   BookingsHooks,
   OneToOneBooked,
@@ -37,6 +38,7 @@ import { FieldError } from "../ui-field/field.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
+import { SignStep } from "../web-family/sign-step.tsx";
 
 /** How many days the strip shows: as far as the host is asked for times. */
 const STRIP_DAYS = 28;
@@ -44,7 +46,8 @@ const STRIP_DAYS = 28;
 export type BookOneToOneHooks = Pick<
   BookingsHooks,
   "useFamily" | "useOneToOneTimes" | "useOneToOneCheck" | "useBookOneToOne" | "useGiveBirthDate"
->;
+> &
+  Partial<SigningHooks>;
 export type OneToOneAgreements = Pick<AgreementsHooks, "useDue" | "useAccept">;
 
 export function BookOneToOne({
@@ -99,6 +102,27 @@ export function BookOneToOne({
           onGiven={() => void run.confirm()}
           onCancel={run.notNow}
         />
+      </Page>
+    );
+  }
+  if (run.sign) {
+    const signing = signingHooksOf(bookings);
+    return (
+      <Page
+        key="sign"
+        back={t("gym.oneToOne.checkAndBook")}
+        onBack={run.notNow}
+        title={service.title}
+        problem={signing ? null : run.sign.message}
+      >
+        {signing ? (
+          <SignStep
+            asked={run.sign}
+            hooks={signing}
+            onSigned={() => run.confirm()}
+            onCancel={run.notNow}
+          />
+        ) : null}
       </Page>
     );
   }

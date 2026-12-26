@@ -20,10 +20,17 @@
 // A class for some ages needs a date of birth (stage 144): with none held, it is asked for on its
 // own screen, once, and the booking goes on.
 //
+// A child may need a parent's signature before their first booking (stage 163, ADR 2232): the parent
+// signs on a screen of its own and the booking goes on; a child booking alone gives a parent's email.
+//
+// "Every Tuesday" on a class's page (stage 166; .kim/mockups/gym/classes/, "class-rep") books it each
+// week from then on: pressed before booking, the foot books both at once; on a class of theirs it
+// is set at the press, and turning it off asks what becomes of those already booked. "Book the next
+// dates" books several in one go. Every week is in the room: joining online is one class at a time.
+//
 // What is filtered is the host's to answer, over every class in the days shown. The filter is kept
 // on the phone. An online class's link is asked for only by whoever is booked, once it is open.
 //
-// Not designed yet, so the old screen's way stays: booking for a child.
 // Not built: a class the membership does not cover (the host says so only when a booking is
 // refused) and classes kept while there is no signal.
 import {
@@ -39,6 +46,10 @@ import {
   namesInWords,
   purchaseErrorWords,
   type RefusedDocument,
+  type SigningHooks,
+  type SigningRefusal,
+  signingHooksOf,
+  signingRefusal,
   withAgreements,
 } from "@composable-os/client";
 import type {
@@ -56,6 +67,7 @@ import {
   classLength,
   classLine,
   classTime,
+  everyDay,
   inTheWay,
   linkOpen,
   type NeedsPlace,
@@ -65,23 +77,26 @@ import {
   startsLabel,
   streamHex,
   useClassFinder,
+  useWeeklyBooking,
   waitingFor,
   waitlistCloses,
   waitlistOpen,
   waitlistPlace,
+  weekdayName,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useRef, useState } from "react";
 import { AppState, View } from "react-native";
 import { AgreementStep } from "../native-agree/agreement-step.tsx";
 import type { AskHooks, AskWords } from "../native-agree/ask-guardian.tsx";
-import { Button } from "../native-base/button.tsx";
-import { Text } from "../native-base/text.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
 import { BirthDateStep } from "../native-birth-date/birth-date-step.tsx";
+import { SignStep } from "../native-family/sign-step.tsx";
+import { WhoFor } from "../native-family/who-for.tsx";
 import { useClassLink, useClock, withLink } from "./class-link.tsx";
-import { ClassView, type ClassViewAction } from "./class-view.tsx";
+import { ClassView, type ClassViewAction, type ClassViewProps } from "./class-view.tsx";
 import { FilterSheet } from "./filter-sheet.tsx";
+import { DatesPage, StopSheet } from "./repeat-parts.tsx";
 import {
   TimetableView,
   type TimetableViewProps,
@@ -100,7 +115,14 @@ type Hooks = Pick<
   | "useFamily"
   | "useJoinLink"
   | "useGiveBirthDate"
->;
+  | "useRepeatFor"
+  | "useRepeatSet"
+  | "useRepeatSkip"
+  | "useRepeatStop"
+  | "useRepeatFollow"
+  | "useBookDates"
+> &
+  Partial<SigningHooks>;
 
 /** The agreements hooks the inline step uses; with the ask ones, a child can ask a parent. */
 export type TimetableAgreements = Pick<AgreementsHooks, "useDue" | "useAccept"> & Partial<AskHooks>;
@@ -155,6 +177,9 @@ const CANCEL_FAILED = "We could not cancel that just now. Check the connection a
 
 /** When the member's own bookings could not be read. */
 const NOT_LOADED = "We could not load your bookings.";
+
+/** Cancelled, or begun: nothing to have every week from this one. */
+const isPast = (klass: TimetableClass) => klass.state === "cancelled" || klass.running;
 
 /** How long the list says what just happened. */
 const NOTICE_MS = 8000;
@@ -284,7 +309,7 @@ export function TimetableScreen({
   // the class it was refused for (none: an Undo's, from the list).
   const [notice, setNotice] = useState<{
     message: string;
-    undo?: { bookingId: string; klass: TimetableClass };
+    undo?: () => void;
   } | null>(null);
   // The class being booked from its row.
   const [bookingId, setBookingId] = useState<string | null>(null);
@@ -311,8 +336,22 @@ export function TimetableScreen({
     press: Press;
     who: Who;
   } | null>(null);
+  // Who a parent or guardian has to sign for first (ADR 2232), for which class.
+  const [signs, setSigns] = useState<{
+    klass: TimetableClass;
+    asked: SigningRefusal;
+    press: Press;
+    who: Who;
+  } | null>(null);
+  const signing = signingHooksOf(bookings);
   const forPerson: Who = chosen ? { id: chosen.personId, name: chosen.name } : null;
   const [toast, setToast] = useState<string | null>(null);
+  // The class whose "Every Tuesday" was switched on before it is booked: the foot books both.
+  const [everyWeek, setEveryWeek] = useState<string | null>(null);
+  const [datesOpen, setDatesOpen] = useState(false);
+  const offered = bookings.useRepeatFor(
+    openId ? { classId: openId, ...(chosen ? { forPersonId: chosen.personId } : {}) } : null,
+  );
   const [asking, setAsking] = useState(false);
   // A member under 18: whom they can ask to agree for them, and what they asked already.
   const { useAsked, useAsk } =
@@ -337,7 +376,24 @@ export function TimetableScreen({
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const reload = () => Promise.all([find.refetch(), mine.refetch?.(), guardian.refetch?.()]);
+  const reload = () =>
+    Promise.all([
+      find.refetch(),
+      mine.refetch?.(),
+      guardian.refetch?.(),
+      ...(shown.current.openId ? [offered.refetch?.()] : []),
+    ]);
+  const weekly = useWeeklyBooking({ useState }, bookings, {
+    // On the class's page while it is open; on the list, with what takes it back, once it is not.
+    said: (message, undo) => {
+      if (shown.current.openId) setToast(message);
+      else setNotice({ message, ...(undo ? { undo } : {}) });
+    },
+    stale: () => {
+      setEveryWeek(null);
+      void reload();
+    },
+  });
   // A parent agrees on their own phone, and the member comes back to this one.
   const fresh = useRef(reload);
   fresh.current = reload;
@@ -358,6 +414,9 @@ export function TimetableScreen({
     setProblem(null);
     setAsked(null);
     setToast(null);
+    setEveryWeek(null);
+    setDatesOpen(false);
+    weekly.clear();
   };
   /** Back to the list, unless the member has since opened another class. */
   const close = (classId: string) => setOpenId((id) => (id === classId ? null : id));
@@ -394,14 +453,31 @@ export function TimetableScreen({
       );
     } catch (error) {
       setNeeds(null);
+      const sign = signingRefusal(error);
+      if (
+        sign &&
+        signing &&
+        shown.current.openId === from &&
+        shown.current.personId === (who?.id ?? null)
+      ) {
+        // Asked from its row: the way back is the class.
+        setOpenId(klass.id);
+        setDue(null);
+        setSigns({ klass, asked: sign, press, who });
+        return;
+      }
+      setSigns(null);
       await refused(
-        purchaseErrorWords(error) ?? "We could not book that just now. Try again soon.",
+        sign?.message ||
+          purchaseErrorWords(error) ||
+          "We could not book that just now. Try again soon.",
         false,
       );
       return;
     }
     // Whatever the answer, a date of birth given a moment ago is behind them.
     setNeeds(null);
+    setSigns(null);
     if (outcome.kind === "due") {
       // Only while the class is still open, for the same person: a late answer never takes over
       // what the member has moved on to.
@@ -438,6 +514,7 @@ export function TimetableScreen({
       return;
     }
     setDue(null);
+    const repeating = everyWeek === klass.id;
     if (result.result === "booked") {
       // Back on the list, which says so and takes it back at one press. Joining online with the
       // link open already, the class's page stays: it has the link now.
@@ -447,8 +524,14 @@ export function TimetableScreen({
           className: who ? `${name} for ${who.name}` : name,
           when: startsLabel(klass),
         }),
-        undo: { bookingId: result.bookingId, klass },
+        undo: () => void undoBooking({ bookingId: result.bookingId, klass }),
       });
+    }
+    // Every week too: said in place of the booking, and taken back whole.
+    if (repeating) {
+      if (result.result === "booked") shown.current = { ...shown.current, openId: null };
+      await weekly.set(klass.id, name, klass.timeZone, who?.id);
+      return;
     }
     // Waiting: the page now says their place on the waitlist.
     void reload();
@@ -686,7 +769,7 @@ export function TimetableScreen({
   useEffect(() => {
     if (passed && now) void fresh.current().catch(() => undefined);
   }, [passed, now]);
-  useWholeScreen(Boolean(opened || due || needs));
+  useWholeScreen(Boolean(opened || due || needs || signs));
 
   /** "Cancel booking", which asks the host what it costs first. */
   const cancelIt = (klass: TimetableClass, bookingId: string): ClassViewAction => ({
@@ -696,8 +779,68 @@ export function TimetableScreen({
     onPress: () => void askCancel(klass, bookingId),
   });
 
-  /** What the foot of an opened class offers, and the line that goes with it. */
+  /** "Every Tuesday" on a class's page; nothing where it cannot repeat, or while a cancel is asked. */
+  function repeatOf(klass: TimetableClass): ClassViewProps["repeat"] {
+    const offer = offered.data;
+    if (!offer || !mine.data || asked || isPast(klass)) return null;
+    if (!offer.may && !offer.repeatId) return null;
+    const { repeatId } = offer;
+    const theirs =
+      bookingFor(klass.id, mine.data.bookings) ?? waitingFor(klass.id, mine.data.bookings);
+    if (!repeatId && theirs?.online?.joining) return null;
+    return {
+      label: everyDay(offer),
+      detail: t("gym.repeat.booksItself"),
+      on: Boolean(repeatId) || everyWeek === klass.id,
+      disabled: weekly.busy || book.isPending,
+      onChange: (on) => {
+        setToast(null);
+        if (repeatId) weekly.askStop({ repeatId, weekday: offer.weekday, held: offer.held });
+        else if (theirs) {
+          void weekly.set(klass.id, klass.title ?? "Class", klass.timeZone, forPerson?.id);
+        } else setEveryWeek(on ? klass.id : null);
+      },
+    };
+  }
+
+  /** "Book the next dates", where more than one is open; a repeat books them already. */
+  function datesOf(klass: TimetableClass): NonNullable<ClassViewProps["rows"]> {
+    const offer = offered.data;
+    if (!offer || asked || isPast(klass) || offer.repeatId || offer.dates.length < 2) return [];
+    return [
+      {
+        label: t("gym.repeat.datesRow"),
+        line: t("gym.repeat.datesRowLine", {
+          count: offer.dates.length,
+          day: weekdayName(offer.weekday),
+        }),
+        onPress: () => {
+          clear();
+          setDatesOpen(true);
+        },
+      },
+    ];
+  }
+
+  /** The foot of an opened class: what a press would do, every week too once that is on. */
   function footOf(klass: TimetableClass): { line?: string; actions: ClassViewAction[] } {
+    const foot = classFoot(klass);
+    const offer = offered.data;
+    if (everyWeek !== klass.id || !offer || foot.actions.length) return foot;
+    // Not open yet, or full with its waitlist closed: the weeks after it are still theirs to set.
+    return {
+      actions: [
+        {
+          label: t("gym.repeat.bookEvery", { day: weekdayName(offer.weekday) }),
+          busy: weekly.busy,
+          onPress: () =>
+            void weekly.set(klass.id, klass.title ?? "Class", klass.timeZone, forPerson?.id),
+        },
+      ],
+    };
+  }
+
+  function classFoot(klass: TimetableClass): { line?: string; actions: ClassViewAction[] } {
     const booking = bookingFor(klass.id, mine.data?.bookings);
     const waiting = waitingFor(klass.id, mine.data?.bookings);
     if (asked && asked.classId === klass.id) {
@@ -781,18 +924,23 @@ export function TimetableScreen({
     const full = klass.places.status === "sold_out";
     // Here or online: which one is theirs to say.
     const also = Boolean(klass.online && !klass.online.only);
-    const joinOnline: ClassViewAction[] = also
-      ? [
-          {
-            label: t("gym.classes.joinOnline"),
-            quiet: true,
-            busy: book.isPending || mine.isPending,
-            onPress: () => void bookIt(klass, "online", forPerson),
-          },
-        ]
-      : [];
+    const repeating = everyWeek === klass.id;
+    const joinOnline: ClassViewAction[] =
+      also && !repeating
+        ? [
+            {
+              label: t("gym.classes.joinOnline"),
+              quiet: true,
+              busy: book.isPending || mine.isPending,
+              onPress: () => void bookIt(klass, "online", forPerson),
+            },
+          ]
+        : [];
     const bookClass: ClassViewAction = {
-      label: t(also ? "gym.classes.bookHere" : "gym.app.class.bookClass"),
+      label:
+        repeating && offered.data
+          ? t("gym.repeat.bookEvery", { day: weekdayName(offered.data.weekday) })
+          : t(also ? "gym.classes.bookHere" : "gym.app.class.bookClass"),
       // Until the member's own bookings are read, a class of theirs would look unbooked.
       busy: book.isPending || mine.isPending,
       onPress: () => void bookIt(klass, "book", forPerson),
@@ -837,24 +985,18 @@ export function TimetableScreen({
     };
   }
 
-  // Who is booked for: the member, or a child linked to them. Not designed yet (ADR 0540).
-  const chooser =
-    people.length > 1 ? (
-      <View>
-        <Text>Booking for</Text>
-        {people.map((person) => (
-          <Button
-            key={person.personId}
-            label={person.self ? "Me" : person.name}
-            quiet={(chosen?.personId ?? null) !== (person.self ? null : person.personId)}
-            onPress={() => {
-              setPersonId(person.self ? null : person.personId);
-              clear();
-            }}
-          />
-        ))}
-      </View>
-    ) : null;
+  // Who is booked for: the member, or a child linked to them (ADR 0540).
+  const children = people.filter((p) => !p.self);
+  const chooser = children.length ? (
+    <WhoFor
+      people={children}
+      value={chosen?.personId ?? null}
+      onChange={(id) => {
+        setPersonId(id);
+        clear();
+      }}
+    />
+  ) : null;
 
   if (needs)
     return (
@@ -865,6 +1007,18 @@ export function TimetableScreen({
         back={needs.klass.title ?? "Class"}
         onBack={() => setNeeds(null)}
         onGiven={() => bookIt(needs.klass, needs.press, needs.who)}
+      />
+    );
+
+  if (signs && signing)
+    return (
+      <SignStep
+        key={`${signs.klass.id}:${signs.asked.personId}`}
+        asked={signs.asked}
+        hooks={signing}
+        back={signs.klass.title ?? "Class"}
+        onBack={() => setSigns(null)}
+        onSigned={() => bookIt(signs.klass, signs.press, signs.who)}
       />
     );
 
@@ -888,6 +1042,24 @@ export function TimetableScreen({
           words: askWords(),
         }}
         onAgreed={() => bookIt(due.klass, due.press, due.who, true)}
+      />
+    );
+
+  if (opened && datesOpen && offered.data)
+    return (
+      <DatesPage
+        bookings={bookings}
+        offer={offered.data}
+        className={opened.title ?? "Class"}
+        zone={opened.timeZone}
+        forPersonId={forPerson?.id}
+        onBack={() => setDatesOpen(false)}
+        onBooked={(said) => {
+          setDatesOpen(false);
+          setOpenId(null);
+          setNotice({ message: said });
+          void reload();
+        }}
       />
     );
 
@@ -933,7 +1105,9 @@ export function TimetableScreen({
           )}
           notice={noticeOf(opened)}
           toast={toast}
-          problem={refusedHere && !refusedHere.agreed ? refusedHere.text : null}
+          problem={(refusedHere && !refusedHere.agreed ? refusedHere.text : null) ?? weekly.problem}
+          repeat={repeatOf(opened)}
+          rows={datesOf(opened)}
           {...footOf(opened)}
         />
       ) : (
@@ -957,9 +1131,7 @@ export function TimetableScreen({
             problem?.text ??
             (!timetable.data && timetable.error
               ? t("gym.classes.notLoaded")
-              : mine.data || mine.isPending
-                ? null
-                : NOT_LOADED)
+              : (weekly.problem ?? (mine.data || mine.isPending ? null : NOT_LOADED)))
           }
           {...(!timetable.data && timetable.error
             ? { onAgain: () => void reload().catch(() => undefined) }
@@ -971,7 +1143,13 @@ export function TimetableScreen({
               ? {
                   message: notice.message,
                   ...(undo
-                    ? { action: t("gym.app.undo"), onAction: () => void undoBooking(undo) }
+                    ? {
+                        action: t("gym.app.undo"),
+                        onAction: () => {
+                          setNotice(null);
+                          undo();
+                        },
+                      }
                     : {}),
                 }
               : null
@@ -985,6 +1163,7 @@ export function TimetableScreen({
           clear();
         }}
       />
+      <StopSheet steps={weekly} />
     </View>
   );
 }

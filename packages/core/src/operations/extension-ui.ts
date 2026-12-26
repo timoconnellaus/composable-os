@@ -503,6 +503,35 @@ export const extensionSettingsList = defineOperation({
   },
 });
 
+/**
+ * The settings of the extension whose tool asks, and of no other (stage 143, ADR 2031): a member's
+ * call follows a setting of its pack (whether members may make their own workouts) without
+ * `extensionSettings.list`, which is staff's. The host names the extension, never the input, and
+ * what of it the member hears is the tool's own reviewed answer.
+ */
+export const extensionSettingsMine = defineOperation({
+  name: "extensionSettings.mine",
+  description:
+    "From a tool: the current values of the calling extension's own settings (defaults where " +
+    "unset), for a tool that customers may call. Never another extension's. Read-only.",
+  input: z.object({}).strict(),
+  output: z.object({ values: z.record(z.string(), settingValue) }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["staff", "customer"],
+  toolOnly: true,
+  // Reads one row of core_extension_settings, which the visibility seam does not cover (ADR 0413).
+  hostInternal: true,
+  mcp: { expose: false },
+  async handler(_input, ctx) {
+    const id = ctx.callingTool?.extension ?? ctx.extension?.id;
+    const ext = id ? (await activeManifests(ctx)).find((e) => e.id === id) : undefined;
+    if (!ext) throw new ValidationError("Only an active extension's own tool may ask");
+    const stored = await storedSettings(ctx, [ext.id]);
+    return { values: describeSettings(ext, stored.get(ext.id)).values };
+  },
+});
+
 export const extensionSettingsUpdate = defineOperation({
   name: "extensionSettings.update",
   description:
@@ -594,5 +623,6 @@ export const extensionSettingsUpdate = defineOperation({
 export const extensionUiOperations = [
   viewRecordViews,
   extensionSettingsList,
+  extensionSettingsMine,
   extensionSettingsUpdate,
 ] as const;

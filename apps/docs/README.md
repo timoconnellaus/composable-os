@@ -49,11 +49,8 @@ the pages; `scripts/generate.mjs` writes or checks them.
   `docs/overview.md`, or the guide in `docs/guides/` it touches), runs `generate` and commits what
   it writes. A PR that adds a block adds its preview (`apps/screens/previews/<block>.tsx`); one
   that changes a block, its pack's `client/` or a preview runs `shoot` and commits the pictures.
-- **Nothing under `src/content/docs/`, `src/sidebar.json` or `public/llms.txt` is edited by hand.**
-  Change the source and run `generate`.
-- **A pack without an overview** is on `overviewsPending` in `docs.config.mjs`. The list only
-  shrinks: a new pack gets its overview in the PR that adds it, and a pack whose overview is written
-  leaves the list in the same PR.
+- **The packs on `overviewsPending`** in `docs.config.mjs` were there before the rule: a new pack
+  isn't added to it, it gets its overview in the PR that adds it.
 - **An overview** has front matter (`title`, `summary`, `stage`, `spec`, `adrs`) and the sections
   "What it is for", "Concepts", "How the pieces fit", "Main flows" and "What is built", in that
   order. It documents what the code does, plainly: no status badges or caveats.
@@ -61,10 +58,6 @@ the pages; `scripts/generate.mjs` writes or checks them.
   inside identifiers, fails the check, except on the glossary and Planned, whose sources
   (`CONTEXT.md`, the roadmap) name a client: there it becomes "the first client". A price in
   hand-written text (a currency sign or code, or "dollars") fails the check.
-- **Every block has a picture**, current: the check fails on a block with no preview in
-  `apps/screens/previews/` or a picture drawn before its block or preview last changed. Draw them
-  with `pnpm --filter @composable-os/screens shoot` and commit what it writes; `public/screens/` is
-  never edited by hand either.
 - **No repository-wide counts** on generated pages: two pull requests that each add an operation
   would both write the same new number, which merges cleanly and leaves the page stale.
 - **The look** follows the marketing site (ADR 0465) where Starlight allows: Poppins, navy and

@@ -48,6 +48,12 @@ export function termFields(object: DiscountObject): string[] {
     d.totalUses,
     d.perPerson,
     d.minSpend,
+    d.payments,
+    ...Object.values(d.steps ?? {}),
+    d.gift,
+    d.giftRecord,
+    ...Object.values(object.whoCan ?? {}),
+    ...(object.ages ? [object.ages.from, object.ages.to, object.ages.in] : []),
   ];
   return [...new Set(named.filter((f): f is string => typeof f === "string"))];
 }

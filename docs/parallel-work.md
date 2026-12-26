@@ -125,20 +125,15 @@ here is what made parallel PRs conflict.
 | DI | 1890–1899 | 1320–1329 | Stage 98, Text history and the message writer (spec `docs/stages/98-text-history-and-the-message-writer.md`, agreed 2026-12-22, `timoconnellaus/text-messages-build`): ADR 1320 written; each step's numbers are in its Status | in flight |
 | DL | 1950–1969 | 1370–1379 | Stage 103, Pipelines, follow-ups and campaigns (spec `docs/stages/103-pipelines-follow-ups-and-campaigns.md`, agreed 2026-12-22, `timoconnellaus/gym-crm-build`): ADR 1370 written, ADR 1020 amended; each step's numbers are in its Status (blocks DJ and DK are left for the stages numbered 101 and 102 on other branches) | in flight |
 | DJ | 1910–1929 | — | Stage 105, a review comment's picture kept as a record file (`stage-98-pictures`): migration 1910 lets a record file belong to an extension's record (a field of type `file`); ADRs 0834 and 1332 amended 2026-12-16 | in flight |
+| GC | 2290–2299 | 2090–2099 | Stage 149, Community (spec `docs/stages/149-community.md`, agreed 2026-12-25, `claude/project-thread-wjckkh`): ADR 2090; no migrations | in flight |
 | PH | 2800–2809 (none used) | 2600–2609 | Our own packs in the host process, and several saves as one unit (issue #1326) | in flight |
 | GYM | 2200+10×NN to +9 | 2000+10×NN to +9 | The gym app plan, one row for all its pieces: piece NN is stage 140+NN, with migrations 2200+10×NN to 2209+10×NN and ADRs 2000+10×NN to 2009+10×NN (piece 05 is stage 145, migrations 2250–2259, ADRs 2050–2059). A piece adds no row of its own; its numbers are in its spec's Status | in flight |
 
-**`core_write_guard` remakes come in order.** Each kind added drops and recreates the table and its
-trigger, carrying every earlier kind. Stage 44 step 2's remake (migration 0851, kind `agreements`)
-comes first. Stage 45 step 2 needed no guard kind (its time claim is a table and triggers of its
-own, migration 0811). Stage 45 step 3 needed none either (its offers decide the take's race
-with a trigger of their own, migration 0812), so **migration 0852, reserved for that remake, is
-released** back to block AX. The next remake, whoever makes it, carries `agreements` and every
-earlier kind forward and must sort after 0851 (a fresh database applies migrations in number
-order, so a lower-numbered remake would be dropped by 0851's).
+**A migration that replaces a trigger's function carries everything already in it** (in
+`core_write_guard_check`, every kind), and sorts after the last migration that replaced it: a fresh
+database runs them in number order, so the later number wins.
 
-Migrations 0390–0399 and ADRs 0353–0399 are unclaimed. Add more blocks of ten as needed. `CORE_SCHEMA_VERSION` is generated from the migration files
-(`packages/db/scripts/schema-version.mjs`): adding a migration is only adding its file.
+Migrations 0390–0399 and ADRs 0353–0399 are unclaimed. Add more blocks of ten as needed.
 
 **Packs** (`packs/<id>/`, like Deals) need no core migrations: their tables come from the
 schema reconciler. They are the easiest work to run in parallel.
@@ -148,7 +143,6 @@ Avoid these unless your build is the one named, because another build is changin
 
 | Area | Reserved for |
 | --- | --- |
-| `person.erase`, `organisation.erase`, `records/erase.ts`, `assistant/erase.ts`, sync ingest's suppression check | Erase completeness. Held by stage 65 step 10 (`feat/stage-65-erase-merge`, erase, merge and removal of the booking system's copy) until it merges |
 | Visibility and permissions anywhere | Stage 14, once it starts |
 
 Remove a row when its build merges.

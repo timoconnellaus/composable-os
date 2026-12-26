@@ -12,7 +12,12 @@
     "me.agreements.accept",
     "agreement.guestVersions",
     "me.family",
-    "me.birthDate.set"
+    "me.birthDate.set",
+    "me.proof.send",
+    "me.postcode.set",
+    "me.family.statement",
+    "me.family.sign",
+    "me.family.askToSign"
   ],
   "files": ["plans.tsx", "LICENSE"],
   "dependsOn": [
@@ -26,8 +31,9 @@
     "ui-radio-group",
     "web-agree",
     "web-birth-date",
-    "ui-select",
-    "ui-alert"
+    "web-who-can",
+    "ui-alert",
+    "web-family"
   ],
   "packages": {
     "@composable-os/client": "*",

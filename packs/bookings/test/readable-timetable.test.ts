@@ -13,9 +13,13 @@ const STAFF = { kind: "staff", userId: "usr_desk", name: "Desk" } as const;
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-/** Two days from now at an hour of the clock in Sydney (UTC+10 or +11: found by trying both). */
+/** So many days from today in Sydney, at an hour of its clock (UTC+10 or +11: found by trying both). */
 const inSydney = (days: number, hour: number): string => {
-  const base = Math.floor((Date.now() + days * DAY) / DAY) * DAY;
+  // Sydney's own day, not UTC's: they differ until late morning there.
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(
+    new Date(Date.now() + days * DAY),
+  );
+  const base = Date.parse(`${day}T00:00:00Z`);
   for (const offset of [10, 11]) {
     const at = new Date(base + (hour - offset) * HOUR);
     const local = new Intl.DateTimeFormat("en-GB", {

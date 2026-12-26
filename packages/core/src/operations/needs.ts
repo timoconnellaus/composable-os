@@ -14,7 +14,7 @@ import { savedName } from "../ages/enforce.ts";
 import { birthDatesOf, businessDayAt } from "../ages/store.ts";
 import { NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
-import { refusalFor, wordsOf } from "../needs/enforce.ts";
+import { neededWords, refusalFor } from "../needs/enforce.ts";
 import { neededObjects, neededRecords, needFacts, needsOfRecords } from "../needs/facts.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { isLiveDependant } from "../visibility/guardians.ts";
@@ -174,7 +174,7 @@ export const needsCheck = defineOperation({
     };
     const items = [];
     for (const [id, { title, needs }] of found) {
-      const words = needs ? wordsOf(facts, needs) : null;
+      const words = needs ? neededWords(facts, needs) : null;
       if (!needs || !words) {
         items.push(nothing(people)(id));
         continue;
