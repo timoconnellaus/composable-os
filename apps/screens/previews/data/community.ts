@@ -1,6 +1,7 @@
 // Dummy data the Community previews share: one studio's feed, its groups, and what was reported.
 import type { CommunityOperations } from "@composable-os/pack-community/client";
 import { at, dayAfter } from "../../src/fake.ts";
+import { pictureUrl } from "./content.ts";
 
 type Out<K extends keyof CommunityOperations> = CommunityOperations[K]["output"];
 type Post = Out<"x.community.feed">["posts"][number];
@@ -282,4 +283,27 @@ export const settings: Out<"extensionSettings.list"> = {
       },
     },
   ],
+};
+
+export const photosToCheck: Out<"photo.toCheck"> = {
+  items: [
+    {
+      id: "mfl_1",
+      url: pictureUrl("mfl_1", 1600),
+      smallUrl: null,
+      object: "community.post",
+      record: "pst_7",
+      askedAt: at("08:20"),
+      askedByName: "Ava Moreno",
+      addedBy: { id: "per_tom", name: "Tom Ferreira" },
+      hidden: true,
+    },
+  ],
+};
+
+export const photoSettings: Out<"photo.settings.get"> = {
+  childrenMayShare: false,
+  warning:
+    "Ask a lawyer before you turn this on. The law on children's photos is different from place to " +
+    "place, and you may need a parent's written yes for every child.",
 };

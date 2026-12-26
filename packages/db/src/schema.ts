@@ -2424,6 +2424,8 @@ export interface CoreRoutineMailTable {
    * is sent (JSON), never the token.
    */
   form_link: Defaulted<string | null>;
+  /** Migration 2280 (ADR 2081): the push row a text waits for ("text only without the app"). */
+  after_push_id: Defaulted<string | null>;
   created_at: string;
   updated_at: string;
 }
@@ -3740,15 +3742,30 @@ export interface CoreBlobDeletionTable {
 }
 
 /**
+ * Migration 2280 (stage 148, ADR 2080): a phone the business's app is signed in on, one per device
+ * session, which says whose it is. The token never leaves the host but to the push gatekeeper.
+ */
+export interface CorePushDeviceTable {
+  id: string;
+  session_id: string;
+  platform: "ios" | "android";
+  token: string;
+  token_hash: string;
+  app_version: Defaulted<string | null>;
+  created_at: string;
+  seen_at: string;
+}
+
+/**
  * Migration 0172: one external delivery (email / Slack), keyed for exactly-once sending. Migration
  * 0210 (ADR 0206) adds `inApp` for a daily digest that went to the app only.
  */
 export interface CoreNotificationDeliveryTable {
   key: string;
   kind: "notification" | "escalation" | "digest" | "route";
-  channel: "email" | "slack" | "inApp";
+  channel: "email" | "slack" | "push" | "inApp";
   user_id: string | null;
-  status: "sending" | "sent" | "pending" | "failed" | "skipped";
+  status: "waiting" | "sending" | "sent" | "pending" | "failed" | "skipped";
   detail: string | null;
   created_at: string;
 }
@@ -6159,6 +6176,7 @@ export interface CoreDatabase {
   core_screen_version_hold: CoreScreenVersionHoldTable;
   core_screen_day: CoreScreenDayTable;
   core_device_session: CoreDeviceSessionTable;
+  core_push_device: CorePushDeviceTable;
   core_user_invite: CoreUserInviteTable;
   core_native_handoff: CoreNativeHandoffTable;
   core_email_confirmation: CoreEmailConfirmationTable;

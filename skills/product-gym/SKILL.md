@@ -140,10 +140,12 @@ the sidebar with its settings link, then the places across the business. The own
 - **Members**: Members (everyone, levels (`levels/people`: who is at each level of a set and who is ready; a
   class's own are the "Levels" tab beside its list, and a person's are on their page), pipelines, campaigns, memberships to sort, memberships, passes), Inbox and Community; Member
   settings. **Community** (stage 149, ADR 2090; mock-ups `.kim/mockups/gym/community/`) holds To
-  check (what members reported, for admins and whoever they give `community:check` to; it also
-  shows on Today while something waits), Posts, Groups and Settings. Members' posts ship off, and
+  check (what members reported, for admins and whoever they give `community:check` to, and photos
+  someone in them wants down, for whoever holds `photos:check` too; it also shows on Today while
+  something waits), Posts, Groups and Settings. Members' posts ship off, and
   its settings say to have a lawyer look first: the age people join in from, and who answers for
-  what members post. The gym posts from **Your posts** (now or at a time, pinned until a day). The
+  what members post. They also hold the host's switch for children sharing photos, off. The gym posts
+  from **Your posts** (now or at a time, pinned until a day). The
   member app's Home is the pack's `community-native-feed` (stage 156, ADRs 2160 to 2162; mock-ups
   `.kim/mockups/gym/home-feed/`): the Content pack's News, the gym's posts and members' in one list,
   under the next booking. **What others see**, in Account, has a member's three switches, all off to
@@ -343,6 +345,10 @@ The reasons are written elsewhere; read them, do not copy them here.
   and app (no price or Buy in the app); a review is its writer's and shows once a person at the gym
   publishes it; a member keeps their own date and people start and move on without staff; a block
   from the library says "Library" or "Changed for Nina".
+- [ADR 2080](../../docs/adr/2080-alerts-to-the-businesss-own-app.md) and
+  [2082](../../docs/adr/2082-the-ways-a-message-goes.md): alerts on members' phones from the gym's own
+  app, with the gym's own keys. Settings, Messages ticks App, Email and Text for each kind and sets
+  quiet hours (9 pm to 7 am to start with); a cancelled class and a place that came free go at once.
 - [Stage 79's spec](../../docs/stages/79-places-and-presets.md).
 - The mockups in [`.kim/mockups/`](../../.kim/mockups/).
 
@@ -404,6 +410,9 @@ it on, and a lawyer looks first: leave it off, and keep its warning wherever the
 
 ## Where things live
 
+- Alerts on the phone (stage 148) are built against a fake sender and not tried on a real phone: that
+  waits for a gym with its own Apple and Google keys. The gym's member app has no `mobile.app.alerts`
+  until then.
 - `products/gym/product.ts`: packs, menu, glossary (its words), `words` for what a pack names neutrally, theme.
 - `products/gym/setup.ts` also holds what a gym's Pipelines start from (ADR 1370 as amended
   2026-12-22): six moves (what moves a card, each naming Bookings' or Memberships' journey

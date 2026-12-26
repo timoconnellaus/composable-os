@@ -161,7 +161,7 @@ the host's operations and add no rules of their own.
   phone's calendar app can follow (`calendarEntry`).
 - Messages are automations that email members through the `email-send` gatekeeper on what the
   host did, as [routine mail](/packs/bookings/messages/) an admin can turn off. A member's reply
-  goes to the reply address an admin sets on Settings → Your business → Routine email, if one is set.
+  goes to the reply address an admin sets on Settings → Your business → Messages, if one is set.
 - **Feedback after a class** is routine mail too (`feedback`, a follow-up a member can stop with
   one tap): a few hours after a member is ticked as come (`feedbackMinutes`, 3 hours by default),
   when a Forms form answered by personal link is chosen (`feedbackForm`, its address), the host

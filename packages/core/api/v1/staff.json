@@ -70724,7 +70724,7 @@
     },
     {
       "name": "messages.textSpend",
-      "description": "This month's spend on texts (ADR 0672): the segments sent, the estimate the limit is counted with (segments times the price per segment set in Settings → Routine email), what the text provider reported, and the month's limit. Amounts in minor units of the business's currency. Admins only. Read-only.",
+      "description": "This month's spend on texts (ADR 0672): the segments sent, the estimate the limit is counted with (segments times the price per segment set in Settings → Messages), what the text provider reported, and the month's limit. Amounts in minor units of the business's currency. Admins only. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -72044,7 +72044,7 @@
     },
     {
       "name": "notification.preferences",
-      "description": "Your notification preferences: for each notification type, whether it also reaches you by email or Slack DM (in-app is always on), whether you get the daily digest in the app (digestInApp, on by default) and by email (digest), and which channels an admin has set up. Read-only.",
+      "description": "Your notification preferences: for each notification type, whether it also reaches you by email, Slack DM or an alert on your phone (in-app is always on), whether you get the daily digest in the app (digestInApp, on by default) and by email (digest), and which channels an admin has set up. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -72089,7 +72089,8 @@
                     "type": "string",
                     "enum": [
                       "email",
-                      "slack"
+                      "slack",
+                      "push"
                     ]
                   }
                 }
@@ -72117,11 +72118,15 @@
               },
               "slack": {
                 "type": "boolean"
+              },
+              "push": {
+                "type": "boolean"
               }
             },
             "required": [
               "email",
-              "slack"
+              "slack",
+              "push"
             ],
             "additionalProperties": false
           }
@@ -72589,7 +72594,7 @@
     },
     {
       "name": "notification.setPreferences",
-      "description": "Change your notification preferences: `channels` maps a notification type to the external channels it should also reach you on (`email`, `slack`; an empty list means in-app only; types you leave out keep their setting), `digest` turns the daily email digest on or off and `digestInApp` the daily digest in the app. Only your own preferences change.",
+      "description": "Change your notification preferences: `channels` maps a notification type to the external channels it should also reach you on (`email`, `slack`, `push` for your phone; an empty list means in-app only; types you leave out keep their setting), `digest` turns the daily email digest on or off and `digestInApp` the daily digest in the app. Only your own preferences change.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -72622,7 +72627,8 @@
                 "type": "string",
                 "enum": [
                   "email",
-                  "slack"
+                  "slack",
+                  "push"
                 ]
               }
             }
@@ -72670,7 +72676,8 @@
                     "type": "string",
                     "enum": [
                       "email",
-                      "slack"
+                      "slack",
+                      "push"
                     ]
                   }
                 }
@@ -72698,11 +72705,15 @@
               },
               "slack": {
                 "type": "boolean"
+              },
+              "push": {
+                "type": "boolean"
               }
             },
             "required": [
               "email",
-              "slack"
+              "slack",
+              "push"
             ],
             "additionalProperties": false
           }
@@ -95569,6 +95580,122 @@
       ]
     },
     {
+      "name": "phone.alerts",
+      "description": "Whether alerts on phones are set up here, and whether they can reach the phone this call was made from. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "The business has set up alerts on its app"
+          },
+          "registered": {
+            "type": "boolean",
+            "description": "Alerts can reach the phone this call was made from"
+          }
+        },
+        "required": [
+          "available",
+          "registered"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "phone.register",
+      "description": "Turns on your notifications for the phone your app is on. Called by the app itself, once you have allowed alerts. Which kinds reach your phone is in notification.setPreferences. Signing out turns them off for that phone.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android"
+            ]
+          },
+          "token": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 4096,
+            "pattern": "^[A-Za-z0-9_:-]+$",
+            "description": "The token the phone platform gave the app"
+          },
+          "appVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "platform",
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "registered": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "registered"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "phone.alerts"
+      ]
+    },
+    {
+      "name": "phone.remove",
+      "description": "Turns off your notifications for the phone your app is on. Your other phones keep theirs.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "removed"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "phone.alerts"
+      ]
+    },
+    {
       "name": "photo.checkUpload",
       "description": "Whether a photo or private file of this size may be added now: whose it is, whether you may share pictures, 30 a day and 500 MB for each customer, and the business's storage. The upload route asks it before reading the file. Read-only.",
       "risk": "read",
@@ -96156,7 +96283,7 @@
     },
     {
       "name": "photo.toCheck",
-      "description": "The photos someone in them asked to be taken down and nobody has checked yet, the oldest first (at most 50): which record each is on, when and by whom it was asked, whether it is hidden, and addresses to look at it by. Read-only.",
+      "description": "The photos someone in them asked to be taken down and nobody has checked yet, the oldest first (at most 50): which record each is on, who added it, when and by whom it was asked, whether it is hidden, and addresses to look at it by. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -96239,6 +96366,40 @@
                     "null"
                   ]
                 },
+                "askedByName": {
+                  "description": "Their name; null when they are gone",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "addedBy": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The person who added it, with no name when they are in the Trash; null for one the business added"
+                },
                 "hidden": {
                   "type": "boolean"
                 }
@@ -96255,6 +96416,8 @@
                 "record",
                 "askedAt",
                 "askedBy",
+                "askedByName",
+                "addedBy",
                 "hidden"
               ],
               "additionalProperties": false
@@ -111303,6 +111466,10 @@
               "null"
             ]
           },
+          "alertsReady": {
+            "type": "boolean",
+            "description": "Alerts to phones are set up on this deployment; without it a push goes to no one"
+          },
           "textOnlyWithoutApp": {
             "type": "boolean",
             "description": "A customer reached by a push on the business's app is not also texted"
@@ -111393,6 +111560,7 @@
           "siteOrigin",
           "bookingPage",
           "replyTo",
+          "alertsReady",
           "textOnlyWithoutApp",
           "quietHours",
           "quietZone",
@@ -111633,7 +111801,7 @@
     },
     {
       "name": "routineMail.settings.update",
-      "description": "Turn a pack's routine email on (packs: { bookings: true }: its kinds then send without approval; off, each is an ordinary send the policy decides), turn one kind on or off (kinds: { 'bookings.reminder': false }: off sends nothing and queues nothing), or set the business's own site, the only place routine email links to (siteOrigin, an https origin; null removes the links), the page on it where a customer books (bookingPage, a path such as /book: what {booking link} says in a text; null: none), the business's own reply address routine email carries as its Reply-To (replyTo; null: none), the organisation's daily limit (orgDailyCap), the receipts' own daily limit (receiptDailyCap) or how long the log is kept (retentionMonths). Switch a kind's text or push on (channels: { 'bookings.reminder': { push: true } }, only channels the kind declares), whether a customer reached by push is also texted (textOnlyWithoutApp), or quiet hours, when texts and pushes wait (quietHours: { start: '21:00', end: '07:00' }; the same start and end: none) and the time zone they are read in (quietZone, e.g. 'Europe/London'), or the name every text begins with (senderName, at most 30 characters). A text or push cannot be switched on until quietZone is set, nor a text until senderName is. Texts: the month's limit (textLimitMinor, in minor units of the business's currency; 0 sends none), what one segment costs (textSegmentPriceMinor, from the provider's price list), and the countries texts may go to (textCountries, ISO codes, the business's own first). Only what you pass changes. Admins only, and only a human can call it: AI assistants, MCP clients, automations and extensions are refused.",
+      "description": "Turn a pack's routine email on (packs: { bookings: true }: its kinds then send without approval, and by the app beside email where alerts are set up and quietZone is; off, each is an ordinary send the policy decides), turn one kind on or off (kinds: { 'bookings.reminder': false }: off sends nothing and queues nothing), or set the business's own site, the only place routine email links to (siteOrigin, an https origin; null removes the links), the page on it where a customer books (bookingPage, a path such as /book: what {booking link} says in a text; null: none), the business's own reply address routine email carries as its Reply-To (replyTo; null: none), the organisation's daily limit (orgDailyCap), the receipts' own daily limit (receiptDailyCap) or how long the log is kept (retentionMonths). Switch a kind's text or push on (channels: { 'bookings.reminder': { push: true } }, only channels the kind declares; email: false, for an optional kind, sends no email of it to anyone its text or push can reach), whether a customer reached by push is also texted (textOnlyWithoutApp), or quiet hours, when texts and pushes wait (quietHours: { start: '21:00', end: '07:00' }; the same start and end: none) and the time zone they are read in (quietZone, e.g. 'Europe/London'), or the name every text begins with (senderName, at most 30 characters). A text or push cannot be switched on until quietZone is set, nor a text until senderName is. Texts: the month's limit (textLimitMinor, in minor units of the business's currency; 0 sends none), what one segment costs (textSegmentPriceMinor, from the provider's price list), and the countries texts may go to (textCountries, ISO codes, the business's own first). Only what you pass changes. Admins only, and only a human can call it: AI assistants, MCP clients, automations and extensions are refused.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -111719,6 +111887,9 @@
             "additionalProperties": {
               "type": "object",
               "properties": {
+                "email": {
+                  "type": "boolean"
+                },
                 "text": {
                   "type": "boolean"
                 },

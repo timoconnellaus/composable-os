@@ -4,7 +4,7 @@
 // (ADR 0560), never anyone the pack names. The words are these: the host fills each slot from the
 // booking and its class, checks every value it puts in (a class title or a member's name that
 // holds a link, an address or markup is held for a person), and links only to the gym's own site
-// (Settings → Routine email). The automations (automations.ts) say which kind and message, about
+// (Settings → Messages). The automations (automations.ts) say which kind and message, about
 // which booking, and pass only the choices, moments and flags declared here. An admin can turn
 // any kind off.
 //
@@ -12,7 +12,8 @@
 // on the channels a human admin switches on for it. A text or push is pointless once the class has
 // started (`until`), and the timetable screen of the app is what a push opens. A member may turn
 // off reminders and waiting list news; the rest are essential (their email always goes). A
-// cancellation is urgent: it may go during quiet hours when the class starts before they end.
+// cancellation, and a place that came free, are urgent: their push does not wait for quiet hours to
+// end (ADR 2082), and their text does not when the class starts before then.
 import type { RoutineMailSpec, RoutineSlotSpec } from "@composable-os/sdk";
 
 /** What every message reads of the booking's class, and the link to the member's bookings. */
@@ -523,6 +524,8 @@ export const bookingsRoutineMail = {
         ].join("\n"),
         textMessage: "A place came free: you are booked into {class}, {day} at {time}.",
         push: { title: "You're in, {day}", body: "{class} at {time}." },
+        // Someone who waited wants to know now, whatever the hour (ADR 2082).
+        urgent: true,
         guardian: {
           subject: "You're in: {class} ({member})",
           text: [
@@ -630,6 +633,7 @@ export const bookingsRoutineMail = {
         ].join("\n"),
         textMessage: "A place is free on {class}, {day} at {time}. Whoever books it first gets it.",
         push: { title: "A place is free", body: "{short} at {time}: whoever books first gets it." },
+        urgent: true,
         guardian: {
           subject: "A place is free: {class} ({member})",
           text: [

@@ -159,8 +159,12 @@ describe("default closed (criterion 1)", () => {
       "me.getIn.code",
       // On hold (stage 146, ADR 2060): may they, or a live dependant, book now, from core tables.
       "me.may",
+      "me.phone.alerts",
       // Stage 30 step 3 (ADR 0673): checking one of their own numbers by a code sent to it.
       "me.phone.check",
+      // Stage 148 (ADR 2080): alerts on the phone their own app is on.
+      "me.phone.register",
+      "me.phone.remove",
       "me.phone.startCheck",
       "me.pin.clear",
       "me.pin.set",
@@ -670,8 +674,12 @@ describe("the closed handler context (ADR 0413)", () => {
       "me.getIn.code",
       // On hold (stage 146, ADR 2060): may they, or a live dependant, book now, from core tables.
       "me.may",
+      "me.phone.alerts",
       // Stage 30 step 3 (ADR 0673): the check's own rows, and the code sent after the commit.
       "me.phone.check",
+      // Stage 148 (ADR 2080): alerts on the phone their own app is on.
+      "me.phone.register",
+      "me.phone.remove",
       "me.phone.startCheck",
       "me.pin.clear",
       "me.pin.set",

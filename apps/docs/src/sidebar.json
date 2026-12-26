@@ -1416,6 +1416,9 @@
             "slug": "reference/operations/personcode"
           },
           {
+            "slug": "reference/operations/phone"
+          },
+          {
             "slug": "reference/operations/photo"
           },
           {

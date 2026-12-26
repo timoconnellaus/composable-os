@@ -7,6 +7,7 @@ import { createElement } from "react";
 import type {
   CheckItemViewProps,
   CheckRow,
+  PhotoViewProps,
 } from "../../../../packs/community/blocks/community-check/check-view.tsx";
 import {
   type FeedSheet,
@@ -95,6 +96,12 @@ const rows: CheckRow[] = [
     line: "Dean Harrow · Run Club · 20 minutes ago · 2 reports",
   },
   {
+    key: "photo-mfl_1",
+    name: "Tom Ferreira",
+    why: t("community.check.inPhoto"),
+    line: "Tom Ferreira · Today, 8:20 am",
+  },
+  {
     key: "post-pst_9",
     name: "Tess Walker",
     why: reasonLabel("spam"),
@@ -119,6 +126,14 @@ const settings: SettingsViewProps = {
   onHideAfter: none,
   onWho: none,
   onEdit: none,
+  childPhotos: {
+    on: false,
+    // The host's own words (CHILDREN_SHARE_WARNING, packages/core/src/operations/photo.ts).
+    warning:
+      "Ask a lawyer before you turn this on. The law on children's photos is different from place to " +
+      "place, and you may need a parent's written yes for every child.",
+  },
+  onChildPhotos: none,
 };
 
 const opened: CheckItemViewProps = {
@@ -146,6 +161,26 @@ const opened: CheckItemViewProps = {
   onRemove: none,
   onPutBack: none,
   onPause: none,
+};
+
+const photo: PhotoViewProps = {
+  onBack: none,
+  picture: pictureUrl("mfl_1", 1600),
+  broken: false,
+  onBroken: none,
+  onReload: none,
+  why: [
+    t("community.check.photoAsked", { name: "Ava Moreno", when: "today, 8:20 am" }),
+    t("community.check.photoHidden"),
+  ],
+  addedBy: { name: "Tom Ferreira", first: "Tom" },
+  onPerson: none,
+  onWhere: none,
+  asking: false,
+  onAsk: none,
+  busy: null,
+  onRemove: none,
+  onPutBack: none,
 };
 
 export const fixture = {
@@ -180,6 +215,7 @@ export const fixture = {
   },
   toCheck: { rows, more: toCheck.more, onOpen: none },
   opened,
+  photo,
   settings,
   settingsOff: { ...settings, on: false },
 };

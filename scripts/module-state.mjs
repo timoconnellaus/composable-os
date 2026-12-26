@@ -454,6 +454,18 @@ export const MODULE_STATE = {
     "the SDK's test harness's id counter; never in a Worker",
   ],
 
+  "packages/gatekeeper-push/src/fake.ts#ledger": [
+    "independent",
+    "the fake push provider's phones (what they showed): development and tests only, never on a host of many clients (ADR 2080)",
+  ],
+  "packages/gatekeeper-push/src/direct.ts#tokens": [
+    "independent",
+    "the signed tokens for Apple and Google, by the key they were made with (two keys never share one); the provider is never on a host of many clients (ADR 2080)",
+  ],
+  "packages/gatekeeper-push/src/direct.ts#sessions": [
+    "independent",
+    "Apple's open connection by its address: a socket, no record; each call carries its own token",
+  ],
   "packages/gatekeeper-text/src/fake.ts#ledger": [
     "independent",
     "the fake text provider's phones (what it sent, the codes): development and tests only, never on a host of many clients (ADR 0616)",

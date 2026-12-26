@@ -60,7 +60,7 @@ export const PURPOSE_REQUIRED_MESSAGE =
 /** A stoppable send with nowhere for its stop link to point. */
 export const STOP_LINK_NEEDS_SITE_MESSAGE =
   "Refused: a follow-up or news and offers email carries a stop link on the business's site, and " +
-  "no site is set (Settings → Routine email). Nothing was sent or queued.";
+  "no site is set (Settings → Messages). Nothing was sent or queued.";
 
 /** Who is sending, for consent: a person's own message, or anyone else's. */
 export type SenderStanding = "staff" | "other";

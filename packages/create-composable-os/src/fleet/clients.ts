@@ -1370,7 +1370,7 @@ export async function hostnameCommand(
     }
     if (row.surface === "staff") {
       ctx.io.out(
-        `  Links in ${id}'s routine emails and texts use the address in its Settings, Routine email: if that is an old address, an admin of ${id} changes it to https://${hostname}.`,
+        `  Links in ${id}'s routine emails and texts use the address in its Settings, Messages: if that is an old address, an admin of ${id} changes it to https://${hostname}.`,
       );
     }
     await awaitReachable(ctx, [hostname]);

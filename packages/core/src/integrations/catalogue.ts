@@ -96,6 +96,15 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     scopes: ["org"],
   },
   {
+    vendor: "push",
+    title: "Phone alerts",
+    description:
+      "Send alerts to the phones people are signed in to your app on, with your own Apple and " +
+      "Google keys. Keys stay in the gatekeeper; nothing but the host's own messages can send one.",
+    connect: "auto",
+    scopes: ["org"],
+  },
+  {
     vendor: "fake",
     title: "Fake provider (development)",
     description: "A fake OAuth provider with a mailbox and calendar, for development and tests.",

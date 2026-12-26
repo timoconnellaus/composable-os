@@ -1065,8 +1065,7 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   140 characters), and say whether its email is essential, its purpose, whether it is urgent and its
   moment. Each recipient gets a row per channel, held for what its own words show; text and push
   are off per kind until a human admin switches them on, and a Person is reached through one seam
-  (`routine-mail/reach.ts`: a textable number, a registered device; until stage 30 step 4 nobody
-  has a device, so a push row is `no_channel`). Quiet hours
+  (`routine-mail/reach.ts`: a textable number, a phone they are signed in to the app on). Quiet hours
   ([ADR 0676](adr/0676-quiet-hours-and-urgent-messages.md)) hold texts and pushes, never email,
   until the business's window ends; the runner's minute cron releases them or marks them
   `expired`. **Host kinds** (`core.<name>`) are declared in core and asked for by host code
@@ -1089,6 +1088,19 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   texts over (one pool of 500 pending at the gatekeeper; a full pool leaves them ready). Verified
   receipts settle a row `delivered` or `failed`; STOP and START, read at the gatekeeper, keep the
   number on the suppression list (`core_contact_suppression`: salted hashes, kept after erase).
+- **Alerts on the phone** ([ADR 2080](adr/2080-alerts-to-the-businesss-own-app.md), stage 148): a
+  routine message's push and a staff notice go through `gatekeeper-push`, a module of the connections
+  process that calls Apple's and Google's push services with the business's own keys (one provider
+  interface, a fake, the keys only in that process's settings). Only the host's queues use it (`push`,
+  `staff-push`). `core_push_device` is one phone per device session, registered by the app itself
+  (`me.phone.register`, `phone.register`) and deleted with the session. `routine-mail/pushes.ts` claims
+  a push, asks the consent register again and sends it to each phone once under one key, at most 20 a
+  day to a person. A text waits for its push
+  ([ADR 2081](adr/2081-a-text-waits-for-the-alert.md)). An urgent push goes through quiet hours, and an
+  admin ticks the ways each kind goes ([ADR 2082](adr/2082-the-ways-a-message-goes.md)). Staff pick
+  their notices in Settings, Notifications ([ADR 2083](adr/2083-staff-notices-on-their-phone.md),
+  `notifications/push.ts`). In the app (`templates/client/apps/mobile/src/alerts.ts`) the phone's own
+  question comes after a first booking, never on opening, and a pressed alert opens the booking.
 - **A person's texts as one history** ([ADR 1320](adr/1320-a-persons-texts-as-one-history.md),
   stage 98): every text to and from a person is a row of `core_text_message`, its own table and
   not an Activity, with what sent it (the person, staff, a campaign, a follow-up, a program) and
@@ -1151,7 +1163,8 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   is exempt.
 - **Gatekeepers we wrote**: `gatekeeper-email-send` (its transport is Amazon SES v2 in Sydney,
   `sesTransport`, signed with the box's role, since stage 71),
-  `gatekeeper-webhook`, `gatekeeper-payments`, `gatekeeper-text` (texts, above) and
+  `gatekeeper-webhook`, `gatekeeper-payments`, `gatekeeper-text` (texts, above),
+  `gatekeeper-push` (alerts, above) and
   `gatekeeper-email-send` (modules of the connections process since stage 73 steps 3 to 6, no
   longer Workers), `gatekeeper-google` and `gatekeeper-microsoft` (the calendars, ours since stage
   73 step 8, in place of the vendored Workers). The vendored inbound `gatekeeper-email` is a module
@@ -3060,7 +3073,7 @@ migration 1010's trigger fails it when it is already used or expired, so of two 
 commits. Every refusal is one answer; opening a link uses nothing; `link` is redacted from the audit
 log. Erase deletes links with their Person (the cascade); merge moves them to the survivor. A
 routine kind declaring `receipt: true` (about an intake submission, the form's fields and the
-business's name from Settings → Your business → Routine email only) goes to whoever sent the answers: their sign-in
+business's name from Settings → Your business → Messages only) goes to whoever sent the answers: their sign-in
 address, whoever answered the link (`used_by`: the token's recipient or the signed-in customer),
 or the address they typed, which may carry the public's mark (the amendment to ADR 0590); never for
 staff's answers, spam or an anonymous form; the fourth in a day to one mailbox is kept

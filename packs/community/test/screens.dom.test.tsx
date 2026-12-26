@@ -17,7 +17,7 @@ import { type FeedPhotos, NO_PHOTOS } from "../blocks/community-native-feed/phot
 import { SeenScreen } from "../blocks/community-native-seen/seen-screen.tsx";
 import { PostsScreen } from "../blocks/community-posts/posts-screen.tsx";
 import { CommunitySettings } from "../blocks/community-settings/settings-screen.tsx";
-import type { CommunityHooks, Feed, WhatOthersSee } from "../client/index.ts";
+import type { CommunityHooks, Feed, PhotoToCheck, WhatOthersSee } from "../client/index.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -513,6 +513,7 @@ describe("To check", () => {
   const checking = () =>
     hooksOf({
       useToCheck: { items: [ITEM], more: false },
+      usePhotosToCheck: { items: [] },
       useCheckItem: {
         item: ITEM,
         around: [{ id: "cmt_1", name: "Dean H", words: "Too slow", at: ITEM.at, this: true }],
@@ -536,9 +537,83 @@ describe("To check", () => {
   it("is on Today only while something waits", async () => {
     await draw(<ToCheckToday community={checking().hooks} />);
     expect(words()).toContain("Dean Harrow · Run Club · 20 minutes ago");
-    const none = hooksOf({ useToCheck: { items: [], more: false } });
+    const none = hooksOf({
+      useToCheck: { items: [], more: false },
+      usePhotosToCheck: { items: [] },
+    });
     await draw(<ToCheckToday community={none.hooks} />);
     expect(words()).toBe("");
+  });
+
+  const PHOTO: PhotoToCheck = {
+    id: "mfl_1",
+    url: "/api/v1/photos/mfl_1?size=large",
+    smallUrl: null,
+    object: "community.post",
+    record: "pst_1",
+    askedAt: "2026-03-02T09:20:00Z",
+    askedByName: "Ava Moreno",
+    addedBy: { id: "per_tom", name: "Tom Ferreira" },
+    hidden: true,
+  };
+  const withPhoto = (refuse = {}) =>
+    hooksOf(
+      { useToCheck: { items: [ITEM], more: false }, usePhotosToCheck: { items: [PHOTO] } },
+      refuse,
+    );
+
+  it("lists a photo someone in it wants down, and puts it back", async () => {
+    const { hooks, made } = withPhoto();
+    await draw(<ToCheckScreen community={hooks} />);
+    expect(words()).toContain("Tom Ferreira · 10 minutes ago");
+    expect(words()).toContain("Dean Harrow");
+    const row = [...document.querySelectorAll<HTMLElement>("button")].find((one) =>
+      one.textContent?.includes("Someone in this photo wants it down"),
+    );
+    await act(async () => row?.click());
+    expect(words()).toContain("Ava Moreno is in this photo and asked for it to come down");
+    expect(document.querySelector("img")?.getAttribute("src")).toBe(PHOTO.url);
+    await press("Put it back");
+    expect(made).toEqual([["usePutPhotoBack", { id: "mfl_1" }]]);
+    expect(words()).toContain("The photo is back");
+  });
+
+  it("deletes a photo only after saying it can't be undone", async () => {
+    const { hooks, made } = withPhoto();
+    await draw(<ToCheckScreen community={hooks} recordId="photo-mfl_1" />);
+    await press("Delete photo");
+    expect(made).toEqual([]);
+    expect(document.body.textContent).toContain("you can't undo it");
+    const sure = [...document.querySelectorAll<HTMLElement>("[role=dialog] button")].find(
+      (one) => one.textContent === "Delete photo",
+    );
+    await act(async () => sure?.click());
+    expect(made).toEqual([["useRemovePhoto", { id: "mfl_1" }]]);
+    expect(words()).toContain("The photo is deleted.");
+  });
+
+  it("offers a photo that did not load again", async () => {
+    await draw(<ToCheckScreen community={withPhoto().hooks} recordId="photo-mfl_1" />);
+    await act(async () => void document.querySelector("img")?.dispatchEvent(new Event("error")));
+    expect(document.querySelector("img")).toBeNull();
+    await press("Load it again");
+    expect(document.querySelector("img")).not.toBeNull();
+  });
+
+  it("shows the posts to someone who may not look at photos", async () => {
+    const { hooks } = checking();
+    const some = {
+      ...hooks,
+      useToCheck: hooks.useToCheck,
+      usePhotosToCheck: () => ({
+        data: undefined,
+        isPending: false,
+        error: Object.assign(new Error("No"), { code: "forbidden" }),
+      }),
+    } as unknown as CommunityHooks;
+    await draw(<ToCheckToday community={some} />);
+    expect(words()).toContain("Dean Harrow · Run Club · 20 minutes ago");
+    expect(words()).not.toContain("No");
   });
 });
 
@@ -557,5 +632,26 @@ describe("the settings", () => {
     await press("Turn on");
     expect(made).toEqual([["useSaveSettings", { extension: "community", values: { on: true } }]]);
     expect(words()).not.toContain("Have a lawyer look");
+  });
+
+  it("turns children's photos on beside the host's warning, for whoever may set it", async () => {
+    const values = { on: true };
+    const settings = { items: [{ extension: "community", values }] };
+    const { hooks, made } = hooksOf({
+      useSettings: settings,
+      usePhotoSettings: { childrenMayShare: false, warning: "Ask a lawyer first." },
+      useSavePhotoSettings: { childrenMayShare: true, warning: "Ask a lawyer first." },
+    });
+    await draw(<CommunitySettings community={hooks} />);
+    expect(words()).toContain("Ask a lawyer first.");
+    const toggle = [...document.querySelectorAll<HTMLElement>('[role="switch"]')].at(-1);
+    expect(toggle?.getAttribute("aria-checked")).toBe("false");
+    await act(async () => toggle?.click());
+    expect(made).toEqual([["useSavePhotoSettings", { childrenMayShare: true }]]);
+    expect(
+      [...document.querySelectorAll('[role="switch"]')].at(-1)?.getAttribute("aria-checked"),
+    ).toBe("true");
+    await draw(<CommunitySettings key="no" community={hooksOf({ useSettings: settings }).hooks} />);
+    expect(words()).not.toContain("Children can share photos");
   });
 });

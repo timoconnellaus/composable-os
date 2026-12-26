@@ -404,7 +404,8 @@ describe("a row per channel", { timeout: 60_000 }, () => {
     expect(statuses[withApp.who.personId]).toEqual([
       ["email", "ready", ""],
       ["push", "ready", ""],
-      ["text", "no_channel", "reached by push (text only without the app)"],
+      // Until the push is taken or refused (ADR 2081).
+      ["text", "waiting", ""],
     ]);
     expect(statuses[withMobile.who.personId]).toEqual([
       ["email", "ready", ""],
@@ -597,7 +598,7 @@ describe("quiet hours (ADR 0676)", { timeout: 60_000 }, () => {
     expect(await status(textOf(later))).toBe("ready");
   });
 
-  it("an urgent cancellation of a 6am class at 5am pushes at once; of a class days away it waits until 7am", async () => {
+  it("an urgent cancellation at 5am pushes at once, of a 6am class and of one days away (ADR 2082)", async () => {
     const fiveAm = new Date(local(1, "05:00")).toISOString();
     const soon = await booking(
       "urgent-soon",
@@ -618,16 +619,13 @@ describe("quiet hours (ADR 0676)", { timeout: 60_000 }, () => {
       );
       out[b.bookingId] = (await rowsOf(b.bookingId, runId)).map((r) => [r.channel, r.status]);
     }
-    expect(out[soon.bookingId]).toEqual([
-      ["email", "ready"],
-      ["push", "ready"],
-      ["text", "no_channel"],
-    ]);
-    expect(out[nextWeek.bookingId]).toEqual([
-      ["email", "ready"],
-      ["push", "waiting"],
-      ["text", "no_channel"],
-    ]);
+    for (const b of [soon, nextWeek]) {
+      expect(out[b.bookingId]).toEqual([
+        ["email", "ready"],
+        ["push", "ready"],
+        ["text", "waiting"],
+      ]);
+    }
   });
 });
 
