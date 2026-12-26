@@ -1,20 +1,19 @@
-import { Pressable, StyleSheet, View } from "react-native";
-import { Text } from "./text.tsx";
+// A setting that is on or off, with its words: the whole row is the press, and the switch beside
+// them is drawn in the brand's colour when on. A screen reader hears a switch. Written by hand
+// from the agreed gym mock-ups (.kim/mockups/gym/own-workouts, "Keep it to do again"; ADR 1770).
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { theme } from "./theme.ts";
 
-/**
- * A choice that is on or off and takes effect at the press: its words, an optional line under
- * them, and the switch. The whole row is the press, and a screen reader hears a switch.
- */
 export function SwitchRow({
   label,
-  line,
+  detail,
   on,
   onChange,
   divider = false,
 }: {
+  /** What it does when on: "Keep it to do again". */
   label: string;
-  line?: string | null;
+  detail?: string | null;
   on: boolean;
   onChange: (on: boolean) => void;
   /** A line over it, for every row of a list but the first. */
@@ -23,21 +22,17 @@ export function SwitchRow({
   return (
     <Pressable
       accessibilityRole="switch"
-      accessibilityLabel={label}
+      accessibilityLabel={detail ? `${label}. ${detail}` : label}
       aria-checked={on}
       onPress={() => onChange(!on)}
       style={[styles.row, divider ? styles.divider : null]}
     >
       <View style={styles.words}>
-        <Text size="body">{label}</Text>
-        {line ? (
-          <Text tone="muted" size="small">
-            {line}
-          </Text>
-        ) : null}
+        <Text style={styles.label}>{label}</Text>
+        {detail ? <Text style={styles.detail}>{detail}</Text> : null}
       </View>
       <View style={[styles.track, on ? styles.trackOn : null]}>
-        <View style={[styles.knob, on ? styles.knobOn : null]} />
+        <View style={[styles.thumb, on ? styles.thumbOn : null]} />
       </View>
     </Pressable>
   );
@@ -47,25 +42,40 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
+    alignSelf: "stretch",
     gap: 12,
-    minHeight: 60,
-    paddingHorizontal: 14,
+    minHeight: 56,
     paddingVertical: theme.space.sm,
+    paddingHorizontal: theme.space.md,
   },
   divider: { borderTopWidth: 1, borderTopColor: theme.color.border },
   words: { flex: 1, minWidth: 0, gap: 2 },
-  // Off is an outline and on is filled, so the two differ by more than their colour.
-  track: {
-    width: 50,
-    height: 30,
-    flexShrink: 0,
-    justifyContent: "center",
-    paddingHorizontal: 3,
-    borderRadius: 15,
-    borderWidth: 2,
-    borderColor: theme.color.muted,
+  label: {
+    fontFamily: theme.font.family,
+    fontSize: theme.font.body,
+    lineHeight: 20,
+    fontWeight: "600",
+    color: theme.color.text,
   },
-  trackOn: { backgroundColor: theme.color.primary, borderColor: theme.color.primary },
-  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: theme.color.muted },
-  knobOn: { alignSelf: "flex-end", backgroundColor: theme.color.onPrimary },
+  detail: {
+    fontFamily: theme.font.family,
+    fontSize: theme.font.small,
+    lineHeight: 17,
+    color: theme.color.muted,
+  },
+  track: {
+    width: 48,
+    height: 28,
+    flexShrink: 0,
+    padding: 2,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: theme.color.muted,
+    backgroundColor: theme.color.background,
+    justifyContent: "center",
+  },
+  trackOn: { borderColor: theme.color.primary, backgroundColor: theme.color.primary },
+  thumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: theme.color.muted },
+  // Its place says it as well as its colour.
+  thumbOn: { alignSelf: "flex-end", backgroundColor: theme.color.onPrimary },
 });

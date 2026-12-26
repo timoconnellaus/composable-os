@@ -222,7 +222,7 @@ export const objectManifestSchema = z.object({
       write: z.array(z.string().max(40)).max(100),
       requireAccess: z.array(z.string().max(40)).max(10).optional(),
       createOnly: z.array(z.string().max(40)).max(100).optional(),
-      delete: z.boolean().optional(),
+      delete: z.union([z.boolean(), z.literal("private")]).optional(),
       guardians: z
         .object({
           write: z.boolean().optional(),
@@ -231,6 +231,18 @@ export const objectManifestSchema = z.object({
           when: whenSchema.optional(),
         })
         .strict()
+        .optional(),
+      private: z
+        .union([
+          z.literal(true),
+          z.literal("alone"),
+          z
+            .object({
+              field: z.string().max(40),
+              in: z.array(z.string().min(1).max(100)).min(1).max(20),
+            })
+            .strict(),
+        ])
         .optional(),
     })
     .strict()

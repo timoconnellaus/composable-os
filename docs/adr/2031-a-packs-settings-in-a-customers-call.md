@@ -1,0 +1,21 @@
+# ADR 2031: A pack's own settings in a customer's call
+
+Status: accepted, 2026-12-25 (stage 143). Builds on ADRs
+[0058](0058-record-tabs-panels-and-extension-settings.md), [0402](0402-staff-and-customers.md) and
+[0414](0414-pack-tools-run-as-the-customer.md).
+
+## Context
+
+A pack's tool called by a customer reaches `my.*` and a few more operations. Its pack's settings were
+staff's to read (`extensionSettings.list`), so a tool could not follow one: whether members may make
+their own workouts, or the weekly goal they begin with. The host's behaviours read settings
+themselves, but these two are the pack's own rules and no behaviour's.
+
+## Decision
+
+`extensionSettings.mine` answers the calling pack's own settings, with their defaults. It is open to
+`staff` and `customer`, and only from inside a tool (`toolOnly`): the host names the pack from the run,
+never from the input, so there is no way to ask for another pack's. What a customer hears of a setting
+is what the pack's reviewed tool answers.
+
+A setting's value is never a secret (secrets are environment only), so no setting is marked as readable.

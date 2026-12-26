@@ -40,6 +40,11 @@ adds to another pack's object is read by customers only when it says `readWith`:
 `signedIn` or `customerVia`, on exactly the records that declaration opens (Programs' session
 number on Bookings' weekly class).
 
+A customer's record can be **private** (`customer.private`,
+[ADR 2030](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2030-records-only-their-customer-and-their-coach-read.md)): a workout a gym member
+recorded themselves. They read it, and the staff account that looks after them now, and to all other
+staff, an admin included, it does not exist.
+
 ## A customer's call
 
 A call for a customer or the public carries a principal and no staff user. It takes its own short

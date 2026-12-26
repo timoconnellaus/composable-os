@@ -35,6 +35,7 @@ import { blocked, feed, groups } from "./data/community.ts";
 import { pictureUrl } from "./data/content.ts";
 import { newsAnswers } from "./data/news.ts";
 import { hoursNow } from "./data/opening-hours.ts";
+import { ownBank, ownTraining } from "./data/own-workouts.ts";
 import { photos } from "./data/photos.ts";
 import { listRead, progress, today } from "./data/programs.ts";
 
@@ -44,6 +45,8 @@ const programs = createProgramsHooks(
   fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
     "settings.timezone": { timezone: "Australia/Sydney", chosen: true },
     "x.programs.today": today,
+    "x.programs.ownTraining": ownTraining,
+    "x.programs.ownBank": ownBank,
     "x.programs.startsMine": { today: "2027-01-13", waiting: [], later: [] },
     "x.programs.progress": progress,
     "my.list": listRead,
