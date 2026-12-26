@@ -26,6 +26,10 @@ export interface BookedNow {
   opens: boolean;
   /** There is money to pay for it and it has not been paid: it does not open the door by itself. */
   unpaid: boolean;
+  /** The adult who comes with them (`agesOf.adult`), who checks in first; null: nobody named. */
+  adult: { personId: string | null; name: string } | null;
+  /** An adult is asked for as it is booked, so what it says of one is the answer. */
+  asksAdult: boolean;
 }
 
 /** The most bookings of one person around now that are read. */
@@ -124,6 +128,8 @@ export async function bookedBetween(
         marked: came && (!rules.came.at || Boolean(values[rules.came.at])),
         opens: !came && (await mayTick(ctx, object, values)),
         unpaid: unpaidBy(rules.came.paid, values),
+        adult: adultOf(object, values),
+        asksAdult: object.agesOf?.adult !== undefined,
       });
     }
   }
@@ -135,6 +141,14 @@ function unpaidBy(
   values: Record<string, unknown>,
 ): boolean {
   return paid !== undefined && Number(values[paid.amount] ?? 0) > 0 && !values[paid.at];
+}
+
+function adultOf(object: ObjectDefinition, values: Record<string, unknown>): BookedNow["adult"] {
+  const spec = object.agesOf?.adult;
+  const name = spec ? values[spec.name] : null;
+  if (!spec || typeof name !== "string" || !name) return null;
+  const person = values[spec.with];
+  return { personId: typeof person === "string" && person ? person : null, name };
 }
 
 function columnOf(object: ObjectDefinition, name: string | undefined): string | null {

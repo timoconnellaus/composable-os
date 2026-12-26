@@ -282,6 +282,11 @@ export function madeValues(t: RepeatTarget, repeat: Repeat, on: string, state?: 
     [def.link]: repeat.id,
     [makes.states?.field as string]: state ?? makes.states?.initial,
     ...(madeBy && madeByField ? { [madeByField]: madeBy } : {}),
+    ...Object.fromEntries(
+      (def.copies ?? [])
+        .filter((name) => (repeat.values[name] ?? null) !== null)
+        .map((name) => [name, repeat.values[name]]),
+    ),
   };
 }
 

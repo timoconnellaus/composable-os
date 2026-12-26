@@ -4,6 +4,7 @@
 // The pipeline runs this on every change a customer's or the public's call recorded, before
 // anything is committed, so an operation's handler never checks whose record it is.
 import type { CompiledQuery } from "kysely";
+import { adultField } from "../ages/adults.ts";
 import { diffRecords } from "../diff.ts";
 import { ForbiddenError, NotFoundError, OperationError, ValidationError } from "../errors.ts";
 import { getObject, isCoreObject } from "../fields/index.ts";
@@ -253,8 +254,11 @@ async function assertRelationsVisible(
   object: ObjectDefinition,
   values: Record<string, unknown>,
 ): Promise<void> {
+  // The adult who comes with a child is no record the caller reads: the host asks that they are the
+  // caller, or linked to that child (`assertAdultNamed`, ADR 2270), on every write naming one.
+  const adult = adultField(object)?.adult;
   for (const [name, value] of Object.entries(values)) {
-    if (value === null || value === undefined) continue;
+    if (value === null || value === undefined || name === adult) continue;
     const field = object.fields.find((f) => f.name === name);
     const to = field?.fieldType === "relation" ? field.options?.to : undefined;
     if (!to) continue;

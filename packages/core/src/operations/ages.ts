@@ -4,6 +4,7 @@
 //   person.birthDate.set   staff (records:write), a person only: record, change or remove it
 //   person.ages            staff (records:read), a person only: today's ages of a page of People
 //   person.agesFit         staff and customers: which of some records' ages fit a Person
+//   ages.adults            anyone: what some records ask of an adult with a child, and who can come
 //   ages.settings          staff: the youngest who may join, and under what age a parent signs
 //   ages.updateSettings    admins, a person only: change them
 //   me.birthDate.get/set   a signed-in customer's own, or their dependant's: given once
@@ -15,9 +16,13 @@
 import type { AgeRange } from "@composable-os/sdk";
 import { ageWords, withinAges } from "@composable-os/sdk";
 import { z } from "zod";
+import { adultRulesOf, adultsOf } from "../ages/adults.ts";
 import { ageOn, birthDateSchema } from "../ages/dates.ts";
 import { agesInForce, agesOfRecords } from "../ages/enforce.ts";
 import {
+  adultMostSchema,
+  adultPlaceSchema,
+  adultUnderSchema,
   joinFromSchema,
   loadAgeSettings,
   queueAgeSettings,
@@ -246,6 +251,73 @@ export const personAgesFit = defineOperation({
   },
 });
 
+const dayGiven = z.iso.date().describe("The day it is on, YYYY-MM-DD, as its own clock has it");
+
+export const agesAdults = defineOperation({
+  name: "ages.adults",
+  description:
+    "What some records with ages (class types, rooms) ask of an adult with a child: under what age " +
+    "one must be with them (null for no age), how many children one adult can bring, whether the " +
+    "adult needs a place of their own, and the business's own words ticked before booking. With " +
+    "personId and day, for a customer about themselves or someone they act for, or a person on " +
+    "the staff: whether that person needs one that day (null with no date of birth), and the " +
+    "adults linked to them who can be named. Read-only.",
+  input: z.object({
+    object: z.string().min(1).max(81).describe("The object, e.g. x.bookings.classtype"),
+    ids: z.array(z.string().min(1).max(64)).min(1).max(200),
+    personId: personId.optional().describe("Who it is for"),
+    day: dayGiven.optional(),
+  }),
+  output: z.object({
+    items: z.array(
+      z.object({
+        id: z.string(),
+        under: z.number().int().nullable(),
+        most: z.number().int(),
+        place: z.boolean(),
+        tick: z.string().nullable(),
+        needed: z.boolean().nullable().describe("They need one that day; null when not known"),
+      }),
+    ),
+    adults: z.array(z.object({ personId: z.string(), name: z.string(), self: z.boolean() })),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["staff", "customer", "public"],
+  hostInternal: true,
+  mcp: { idempotent: true },
+  async handler(input, ctx) {
+    const object = getObject(input.object);
+    if (!object?.ages) {
+      throw new ValidationError(`${input.object} has no ages`, { object: input.object });
+    }
+    let who: string | null = null;
+    if (input.personId !== undefined || input.day !== undefined) {
+      if (ctx.principal.kind === "customer") {
+        who = (await ownOrDependant(ctx, input.personId)).personId;
+      } else if (input.personId && isStaffPersonsCall(ctx)) {
+        // An age on any day is a date of birth, asked for a day at a time: a person only.
+        await requireSeen(ctx, input.personId);
+        who = input.personId;
+      } else {
+        throw new ForbiddenError("Only the person, someone who acts for them or staff may ask");
+      }
+    }
+    const held = who ? await birthDateOf(ctx.db, who) : null;
+    const age = held && input.day ? ageOn(held.birthDate, input.day) : null;
+    const rules = await adultRulesOf(ctx.db, object, input.ids);
+    const caller = ctx.principal.kind === "customer" ? ctx.principal.personId : null;
+    return {
+      items: [...rules].map(([id, rule]) => ({
+        id,
+        ...rule,
+        needed: rule.under === null ? false : age === null ? null : age < rule.under,
+      })),
+      adults: who ? await adultsOf(ctx.db, who, caller) : [],
+    };
+  },
+});
+
 // --- Settings ----------------------------------------------------------------------------------
 
 const ageSettingsSchema = z.object({
@@ -258,6 +330,9 @@ const ageSettingsSchema = z.object({
   tooOld: tooOldSchema,
   tellWeeks: tellWeeksSchema,
   signInFrom: signInFromSchema,
+  adultUnder: adultUnderSchema,
+  adultMost: adultMostSchema,
+  adultPlace: adultPlaceSchema,
 });
 
 /** What the caller named: a setting left out keeps its value. */
@@ -272,8 +347,9 @@ export const agesSettings = defineOperation({
     "The business's choices about ages and families: the youngest who may join (null for any age), " +
     "the age under which a parent or guardian signs first (16 or 18), whether parents may add " +
     "children, whether a parent signs before a child joins, what happens when someone is too old " +
-    "for their plan and how many weeks before they are told, and the youngest with a sign-in of " +
-    "their own. With what can have ages of its own. Read-only.",
+    "for their plan and how many weeks before they are told, the youngest with a sign-in of " +
+    "their own, and under what age an adult must be with a child (null for no age), how many " +
+    "children one adult can bring and whether the adult needs a place. With what can have ages of its own. Read-only.",
   input: z.object({}),
   output: ageSettingsSchema.extend({
     things: z
@@ -397,6 +473,7 @@ export const agesOperations = [
   personBirthDateSet,
   personAges,
   personAgesFit,
+  agesAdults,
   agesSettings,
   agesUpdateSettings,
   meBirthDateGet,

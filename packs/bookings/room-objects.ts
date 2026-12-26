@@ -3,7 +3,15 @@
 // declared here: what shares the room and what takes it whole (`occupies.people`), the times it can
 // be booked and the most one person has of it (`occupies.open`), what pays (`allowance`), and until
 // when a cancel or a move is free (the states' windows).
-import { AGES, ageFields, anywayFields, type FieldSpec, type ObjectSpec } from "@composable-os/sdk";
+import {
+  AGES_ADULT_READS,
+  adultFields,
+  adultWithFields,
+  ageFields,
+  anywayFields,
+  type FieldSpec,
+  type ObjectSpec,
+} from "@composable-os/sdk";
 
 /** What a booked room's bookings hold it in: booked, and once they have come. */
 const LIVE = ["booked", "attended"];
@@ -96,6 +104,8 @@ export const roomBookingFields = {
   // staff; {term:customers} only where it is theirs to book, which the host sees to first.
   owable: { type: "formula", label: "Booked now, paid for later", expression: "true" },
   ...ageFields(),
+  // An adult with a child (stage 167, ADR 2270): counted among the people when they need a place.
+  ...adultFields(),
 } as const satisfies Record<string, FieldSpec>;
 
 /** What anyone reads of a room, before they book it. Its name and hours were public already. */
@@ -109,9 +119,7 @@ export const ROOM_READ = [
   "most",
   "changeMinutes",
   "payThere",
-  AGES.from,
-  AGES.to,
-  AGES.in,
+  ...AGES_ADULT_READS,
 ];
 
 const price = (label: string, description: string) =>
@@ -333,6 +341,8 @@ export const roomObjects = {
         readOnly: true,
         description: "Read by staff only.",
       },
+      // Who comes with the child it is for (stage 167, ADR 2270).
+      ...adultWithFields(),
       ...anywayFields(),
     },
     states: {
@@ -424,6 +434,16 @@ export const roomObjects = {
       zone: "timezone",
       enter: ["booked"],
       anyway: "anywayRules",
+      adult: {
+        with: "adult",
+        name: "adultName",
+        states: LIVE,
+        same: "room",
+        starts: "startsAt",
+        ends: "endsAt",
+        people: "people",
+      },
+      tick: "ticked",
     },
     // On hold, or limited in what they can book, rooms included (stage 146, ADR 2060).
     personRules: {
@@ -453,9 +473,23 @@ export const roomObjects = {
         "owes",
         "amount",
         "paidAt",
+        "adult",
+        "adultName",
+        "ticked",
       ],
-      write: ["room", "length", "startsAt", "endsAt", "people", "state", "holder"],
-      createOnly: ["room", "length", "startsAt", "endsAt", "people", "holder"],
+      write: [
+        "room",
+        "length",
+        "startsAt",
+        "endsAt",
+        "people",
+        "state",
+        "holder",
+        "adult",
+        "adultName",
+        "ticked",
+      ],
+      createOnly: ["room", "length", "startsAt", "endsAt", "people", "holder", "ticked"],
       guardians: { write: true, madeBy: "madeBy" },
     },
     calendarEntry: {

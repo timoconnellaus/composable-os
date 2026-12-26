@@ -5,7 +5,11 @@
 // one for members and one for everyone else, more for each extra person, and others at chosen times.
 // They work it out, show it, and write it on the booking; no money moves here.
 import {
+  ADULT_REFUSALS,
   AGE_RULES,
+  adultRefusal,
+  adultRefusalOf,
+  adultValues,
   agesRefusal,
   agesRefusalOf,
   defineTool,
@@ -29,6 +33,7 @@ import {
   ROOM,
 } from "./one-to-ones.ts";
 import { byIds, detailsOf, familyOf, flag, localOf, num, personRuleOf, text } from "./tools.ts";
+import { adultOn, adultShown, withInput, withOf } from "./with-adult.ts";
 
 export const ROOM_BOOKING = "bookings.roombooking";
 export const ROOM_LENGTH = "bookings.roomlength";
@@ -461,6 +466,7 @@ export const roomRefused = z.object({
       "in_day",
       "in_week",
       ...AGE_RULES,
+      ...ADULT_REFUSALS,
       "on_hold",
       "limited",
       "nothing_pays",
@@ -476,7 +482,10 @@ export const roomRefused = z.object({
       "taken: the room is not free then, `times` are what is left that day. overlap, in_row, " +
         "in_day, in_week: a limit of the room's on one person. ages: they are too young or too " +
         "old for it. birth_date_needed: it has ages and no date of birth is held; the customer " +
-        "gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is " +
+        "gives it once (see ages), then tries again. adult_needed: an adult must be with them (see " +
+        "adult); ask who, then book with adult, and with both of them in `people` where the adult " +
+        "needs a place (adult_place). adult_full, adult_is_child: choose another adult. " +
+        "tick_needed: the business's words (adult.tick) are ticked first. on_hold, limited: their bookings are on hold, or it is " +
         "outside what they can book, as `message` says; staff may let them past these and the " +
         "ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it " +
         "cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. " +
@@ -487,6 +496,7 @@ export const roomRefused = z.object({
   detail: z.string().nullable(),
   times: z.array(roomTime).describe("With taken: the times left that day"),
   ages: agesRefusal.optional(),
+  adult: adultRefusal.optional(),
 });
 export type RoomRefused = z.infer<typeof roomRefused>;
 
@@ -533,6 +543,10 @@ export function roomRefusalOf(
   const stays = what === "move" ? " This booking stays as it is." : "";
   const aged = agesRefusalOf(error);
   if (aged) return { ...noRoom(aged.reason, `${aged.message}${stays}`, { code }), ages: aged.ages };
+  const adult = adultRefusalOf(error);
+  if (adult) {
+    return { ...noRoom(adult.reason, `${adult.message}${stays}`, { code }), adult: adult.adult };
+  }
   const stopped = personRuleOf(error);
   if (stopped) return noRoom(stopped.reason, `${stopped.message}${stays}`, { code });
   if (error.code === "not_found") {
@@ -841,6 +855,7 @@ export const bookRoom = defineTool({
       .min(0)
       .optional()
       .describe("What they were told there is to pay; refused when it has changed"),
+    ...withInput,
   }),
   output: z.union([roomBooked, roomRefused]),
   risk: "write",
@@ -889,6 +904,7 @@ export const bookRoom = defineTool({
           people: input.people,
           ...(amount > 0 ? { amount } : {}),
           ...(input.payThere ? { owes: true } : input.holderId ? { holder: input.holderId } : {}),
+          ...adultValues(input),
         },
         ...(input.personId ? { forPersonId: input.personId } : {}),
       });
@@ -927,6 +943,7 @@ const mineOut = z.object({
     .string()
     .nullable()
     .describe("While booked: until when it can be cancelled or moved; null once it cannot be"),
+  adult: adultShown,
   open: z.boolean().describe("The room is still booked by {term:customers}, so it can be moved"),
 });
 
@@ -1002,6 +1019,7 @@ export const myRooms = defineTool({
           owes: toPay(v),
           freeUntil:
             v.state === "booked" ? freeUntilOf(startsAt, num(room.changeMinutes) ?? 0) : null,
+          adult: adultOn(v),
           open: flag(room.bookable),
         };
       }),
@@ -1112,6 +1130,7 @@ export const moveRoom = defineTool({
           endsAt: new Date(Date.parse(starts) + minutesOf(v) * MINUTE).toISOString(),
           people,
           movedFrom: own.id,
+          ...withOf(v),
           ...(amount ? { amount } : {}),
           ...(text(v.paidAt) ? { paidAt: text(v.paidAt) } : {}),
         },
