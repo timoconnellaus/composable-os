@@ -1,6 +1,6 @@
 # Stage 156: The Home feed
 
-Read first: [`AGENTS.md`](../../AGENTS.md); stages [141](141-five-tabs-and-home.md),
+Read first: [`AGENTS.md`](../../AGENTS.md); stages [141](141-five-tabs-and-one-look.md),
 [149](149-community.md) and [150](150-members-photos.md); ADRs
 [2160](../adr/2160-people-choose-to-be-shown-to-each-other.md),
 [2161](../adr/2161-one-feed-read-where-it-is-kept.md),

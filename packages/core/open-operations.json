@@ -1134,6 +1134,12 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.going",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.joinLink",
       "audiences": ["customer"],
       "risk": "read",
@@ -1311,6 +1317,12 @@
       "pack": "community"
     },
     {
+      "name": "x.community.showMe",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
       "name": "x.community.takeBack",
       "audiences": ["customer"],
       "risk": "write",
@@ -1320,6 +1332,12 @@
       "name": "x.community.unblock",
       "audiences": ["customer"],
       "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.whatOthersSee",
+      "audiences": ["customer"],
+      "risk": "read",
       "pack": "community"
     },
     {

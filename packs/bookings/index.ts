@@ -2735,8 +2735,8 @@ export default defineExtension({
       type: "boolean",
       label: "Who's going on a class",
       description:
-        "A class shows the pictures and first names of {term:customers} who chose to be on class " +
-        "lists, to people who can book it. Nobody is on one until they turn it on, and a child " +
+        "A class shows the picture, first name and initial of {term:customers} who chose to be on " +
+        "class lists, to people who can book it. Nobody is on one until they turn it on, and a child " +
         "never is.",
       default: true,
       personApproves: true,
