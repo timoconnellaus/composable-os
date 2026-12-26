@@ -15,7 +15,7 @@ import {
   locationOf,
   type MySide,
   nextTrail,
-  pageWords,
+  pageLabel,
   type Step,
   sideAt,
   wordsAt,
@@ -57,7 +57,7 @@ const keyOf = (state: unknown, href: string): string =>
 const short = (label: string) =>
   label.length > LABEL_MAX ? `${label.slice(0, LABEL_MAX - 1).trimEnd()}…` : label;
 
-const same = (a: string, b: string) => a.replace(/\/$/, "") === b.replace(/\/$/, "");
+export const sameAddress = (a: string, b: string) => a.replace(/\/$/, "") === b.replace(/\/$/, "");
 
 /**
  * Where the page is among the areas, and the words a step back to it has: a page left before it
@@ -66,7 +66,7 @@ const same = (a: string, b: string) => a.replace(/\/$/, "") === b.replace(/\/$/,
 function stepFrom(side: MySide, href: string, drawn: string | undefined): Step | null {
   const at = locationOf(href);
   const title = () =>
-    drawn && same(drawn, at.pathname)
+    drawn && sameAddress(drawn, at.pathname)
       ? document.querySelector("#main [data-page-title]")?.textContent?.trim()
       : undefined;
   const words = wordsAt(side, at) ?? title();
@@ -132,7 +132,7 @@ export function useTrail(): readonly Step[] {
   const kept = useRef<{ whose: string; steps: readonly Step[] }>({ whose, steps: [] });
   // The address changes before the page does: the page that is leaving keeps the way back it had.
   // One with nothing kept (the first page opened) has none, whatever page was drawn before it.
-  if (pathname && same(address, pathname)) {
+  if (pathname && sameAddress(address, pathname)) {
     kept.current = { whose, steps: trails.get(key) ?? [] };
   }
   return kept.current.whose === whose ? kept.current.steps : [];
@@ -150,11 +150,10 @@ export function useWayBack(own: () => Step | null): Step | null {
   if (last) return last;
   const step = own();
   if (!step) return null;
-  const where = sideAt(side, locationOf(step.href));
-  if (where?.kind === "area" && where.exact) {
-    return { ...step, label: pageWords(where.page, where.tab) };
-  }
-  return step;
+  const at = locationOf(step.href);
+  const where = sideAt(side, at);
+  const label = where?.kind === "area" && where.exact ? pageLabel(where.page, where.tab, at) : null;
+  return label ? { ...step, label } : step;
 }
 
 /**
@@ -169,7 +168,7 @@ export function useAddAsked(open: () => void): void {
     select: (s) =>
       (s.location.state as MoveState).add === true &&
       pathname !== undefined &&
-      same(s.location.pathname, pathname),
+      sameAddress(s.location.pathname, pathname),
   });
   const ref = useRef(open);
   ref.current = open;

@@ -305,6 +305,7 @@ export function RosterWeekView({
         {!empty && (
           <PageHeader
             className="self-stretch max-md:hidden"
+            dated
             title={weekTitle}
             count={false}
             actions={
@@ -326,6 +327,7 @@ export function RosterWeekView({
         {!empty && (
           <PageHeader
             className="self-stretch md:hidden"
+            dated
             title={t("trade.roster.week.titlePhone", {
               weekStart: formatDay(weekStart, { year: false }),
             })}
@@ -343,11 +345,17 @@ export function RosterWeekView({
           />
         )}
         {empty && (
-          <PageHeader className="self-stretch max-md:hidden" title={weekTitle} count={false} />
+          <PageHeader
+            className="self-stretch max-md:hidden"
+            dated
+            title={weekTitle}
+            count={false}
+          />
         )}
         {empty && (
           <PageHeader
             className="self-stretch md:hidden"
+            dated
             title={t("trade.roster.week.titlePhone", {
               weekStart: formatDay(weekStart, { year: false }),
             })}

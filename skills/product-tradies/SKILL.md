@@ -58,7 +58,7 @@ Today, Inbox, Schedule, Jobs, Customers, Stock, Money, Team, Marketing, Reports 
 for the owner; the office has fewer, a tradie has Today and their time off, the stockroom adds
 Stock. It is `products/tradies/side-menu.ts` in the private repository, and a place added to the
 menu there is added to it too. Enquiries, quotes and past customers are one page until each board
-has its own.
+has its own. A page's title is its name in that menu (Agencies, not Organisations).
 
 ## Words
 

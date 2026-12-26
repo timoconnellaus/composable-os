@@ -162,10 +162,18 @@ export const Route = createFileRoute("/_app")({
   },
   // The shell's reads, started before it renders: the menu, the screens and the objects every
   // generic page needs. In the browser only, and never waited on: the shell draws its own
-  // skeletons, and pages wait for what they need in their own loaders.
+  // skeletons, and pages wait for what they need in their own loaders. The one side menu names the
+  // open page (ADR 2700), so with it on the server waits for the menu: a title does not change
+  // once the page is up.
   loader: ({ context }) => {
-    if (typeof window === "undefined") return;
-    const { queryClient, user, packRole } = context;
+    const { queryClient, user, packRole, sideMenu } = context;
+    if (typeof window === "undefined") {
+      if (!sideMenu) return;
+      return readMyPlaces(queryClient, user.id).then(
+        () => undefined,
+        () => undefined,
+      );
+    }
     void readMyPlaces(queryClient, user.id).catch(() => undefined);
     void readMyScreens(queryClient, user.id).catch(() => undefined);
     // A fixed-role account reads no schema (its role is refused it).
