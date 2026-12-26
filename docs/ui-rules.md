@@ -509,7 +509,8 @@ area with nothing for it is left out.
 A menu that stays put is learned once.
 
 **Check:** no role has more than twelve areas, Settings among them, or an area more than six pages.
-No area has the name of a page. An added pack puts pages in the areas there are. A number beside an
+No area has the name of a page. A page's title is its name in the menu, and none of its tabs says
+that name again. An added pack puts pages in the areas there are. A number beside an
 area is the number of rows found there. On a phone up to five places are along the foot (U46), the
 open area's pages are a row under the bar, and Menu, last along the foot, holds everything. A page
 reached from another has a link back that names it.

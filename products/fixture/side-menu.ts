@@ -19,6 +19,7 @@ export const sideMenu: SideMenu = {
             { core: "tasks" },
             { core: "approvals", label: "Waiting for you" },
           ],
+          words: ["approvals"],
         },
       ],
     },
@@ -38,7 +39,7 @@ export const sideMenu: SideMenu = {
           key: "timetable",
           label: "Timetable",
           holds: [
-            { screen: "bookings/timetable" },
+            { screen: "bookings/timetable", label: "Calendar" },
             { screen: "bookings/classList" },
             { screen: "bookings/desk", label: "Book someone in" },
           ],
@@ -59,7 +60,7 @@ export const sideMenu: SideMenu = {
           key: "everyone",
           label: "Everyone",
           holds: [
-            { core: "people", label: "Everyone" },
+            { core: "people", label: "All" },
             { label: "To review", parts: [{ core: "suggestedContacts" }, { core: "duplicates" }] },
           ],
           words: ["people", "contacts"],
@@ -69,7 +70,7 @@ export const sideMenu: SideMenu = {
           key: "memberships",
           label: "Memberships",
           holds: [
-            { list: "memberships.membership" },
+            { list: "memberships.membership", label: "All" },
             { list: "memberships.pass" },
             { screen: "memberships/plans" },
           ],
@@ -104,7 +105,7 @@ export const sideMenu: SideMenu = {
         {
           key: "texts",
           label: "Texts",
-          holds: [{ screen: "jobs/texts" }, { screen: "jobs/savedMessages" }],
+          holds: [{ screen: "jobs/texts", label: "Chats" }, { screen: "jobs/savedMessages" }],
           words: ["messages"],
         },
       ],

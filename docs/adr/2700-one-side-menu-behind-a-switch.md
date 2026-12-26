@@ -62,6 +62,21 @@ its staff must see no change until the business chooses it.
 10. **Search finds a page by its name, its area, the lists on it and its old names,** and a setting
    by its own name although the menu has one line for several (`under` in the answer).
 
+**Amended 2026-12-27** (#1383, #1378), with the switch on only:
+
+11. **A page is called what the menu calls it.** The frame gives the open page its name
+    (`PageFrameContext`, `name`), and `PageHeader` shows it where the title is one of the page's
+    earlier names: a tab's, a list's, its place's or one of the page's `words`. The page's first
+    tab has the page's name, any other its own. A list the menu opens on one view ("Orders to
+    send") has that name on that view only. A board chosen from several keeps the choice as its
+    title. A title that says the days shown (`dated`) goes beside the name. The server reads the
+    menu before it draws, so a title doesn't change once the page is up. A way back says the same.
+12. **No tab says its page's name again.** On a phone the tabs are a row under the area's pages. A
+    product names a page's first tab for what it shows ("Calendar", "All", "By day"). The product
+    check refuses a tab given its page's own name, on a page of several tabs in an area of several
+    pages.
+13. **Search lists an address once**, by its name in the menu, and its other names find it too.
+
 ## Consequences
 
 - With the switch off the answer has no `side` and is otherwise the same, which a test holds for

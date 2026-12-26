@@ -44,6 +44,7 @@ import {
   findResults,
   locationOf,
   type MySide,
+  onePerAddress,
   type SideResult,
   sideAt,
   sideResults,
@@ -132,12 +133,10 @@ export function SideSearch({
     enabled: open && records !== null && debounced.length > 0,
     staleTime: 10_000,
   });
-  const known = useMemo(() => {
-    const menu = side ? sideResults(side, olderNames) : [];
-    // Some have no page: Add's own forms, the keyboard shortcuts.
-    const routes = new Set(menu.map((r) => r.route));
-    return [...menu, ...others.filter((r) => !r.route || !routes.has(r.route))];
-  }, [side, others]);
+  const known = useMemo(
+    () => onePerAddress([...(side ? sideResults(side, olderNames) : []), ...others]),
+    [side, others],
+  );
   const order: Record<SideResult["kind"], number> = { page: 0, settings: 1, add: 2, other: 3 };
   const pages = findResults(known, typed).sort((a, b) => order[a.kind] - order[b.kind]);
   // While the next words are asked for, only what still answers them stays: Enter opens the first.

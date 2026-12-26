@@ -23,6 +23,7 @@ export const sideMenu: SideMenu = {
             { screen: "core/door" },
             { screen: "core/desk" },
           ],
+          words: ["approvals"],
         },
       ],
     },
@@ -49,7 +50,7 @@ export const sideMenu: SideMenu = {
           key: "timetable",
           label: "Timetable",
           holds: [
-            { screen: "bookings/timetable" },
+            { screen: "bookings/timetable", label: "Calendar" },
             { screen: "bookings/classList" },
             { screen: "bookings/desk", label: "Book someone in" },
             { list: "bookings.booking" },
@@ -73,13 +74,16 @@ export const sideMenu: SideMenu = {
         {
           key: "rooms",
           label: "Rooms",
-          holds: [{ screen: "bookings/roomDay" }, { list: "bookings.roombooking" }],
+          holds: [
+            { screen: "bookings/roomDay", label: "By day" },
+            { list: "bookings.roombooking" },
+          ],
           words: ["room bookings"],
         },
         {
           key: "events",
           label: "Events",
-          holds: [{ list: "ticketing.event" }, { list: "ticketing.ticket" }],
+          holds: [{ list: "ticketing.event", label: "All" }, { list: "ticketing.ticket" }],
         },
       ],
     },
@@ -93,7 +97,7 @@ export const sideMenu: SideMenu = {
           key: "everyone",
           label: "Everyone",
           holds: [
-            { core: "people", label: "Everyone" },
+            { core: "people", label: "All" },
             { list: "memberships.membership" },
             { list: "memberships.pass" },
             { core: "proofs", label: "Cards to check" },
@@ -111,7 +115,7 @@ export const sideMenu: SideMenu = {
         {
           key: "plans",
           label: "Plans and passes",
-          holds: [{ screen: "memberships/plans" }, { screen: "offers/offers" }],
+          holds: [{ screen: "memberships/plans", label: "Plans" }, { screen: "offers/offers" }],
           words: ["prices", "memberships", "passes"],
         },
         {
@@ -148,7 +152,7 @@ export const sideMenu: SideMenu = {
           key: "courses",
           label: "Courses",
           holds: [
-            { list: "courses.course" },
+            { list: "courses.course", label: "All" },
             { list: "courses.bundle" },
             { list: "courses.enrolment", label: "Students" },
           ],
@@ -239,11 +243,11 @@ export const sideMenu: SideMenu = {
           key: "roster",
           label: "Roster",
           holds: [
-            { screen: "rostering/roster" },
+            { screen: "rostering/roster", label: "Shifts" },
             { screen: "rostering/home" },
             { screen: "rostering/patterns" },
           ],
-          words: ["shifts", "patterns", "who works"],
+          words: ["shifts", "patterns", "who works", "home"],
         },
         { key: "timeOff", label: "Time off", holds: [{ screen: "rostering/timeOff" }] },
         { key: "pay", label: "Pay", holds: [{ screen: "rostering/pay" }] },
@@ -256,13 +260,19 @@ export const sideMenu: SideMenu = {
         {
           key: "checklists",
           label: "Checklists",
-          holds: [{ screen: "rostering/checklists" }, { screen: "dailychecks/history" }],
+          holds: [
+            { screen: "rostering/checklists", label: "All" },
+            { screen: "dailychecks/history" },
+          ],
           words: ["checklist history"],
         },
         {
           key: "procedures",
           label: "Procedures",
-          holds: [{ list: "knowledge.procedure" }, { screen: "knowledge/readStatus" }],
+          holds: [
+            { list: "knowledge.procedure", label: "All" },
+            { screen: "knowledge/readStatus" },
+          ],
           words: ["read status"],
         },
       ],
@@ -276,7 +286,7 @@ export const sideMenu: SideMenu = {
           key: "equipmentPage",
           label: "Equipment",
           holds: [
-            { list: "equipment.item", label: "Equipment" },
+            { list: "equipment.item", label: "All" },
             { list: "equipment.fault" },
             { list: "equipment.maintenance" },
             { list: "equipment.plan" },
@@ -345,7 +355,7 @@ export const sideMenu: SideMenu = {
           key: "toRead",
           label: "To read",
           holds: [
-            { screen: "knowledge/toRead" },
+            { screen: "knowledge/toRead", label: "Unread" },
             { screen: "knowledge/procedures", label: "All procedures" },
           ],
         },

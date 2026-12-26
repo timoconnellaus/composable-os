@@ -34,10 +34,11 @@ import {
 } from "@composable-os/ui/components/side-shell";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { COS_ATTRIBUTE, cosName, named } from "@composable-os/ui/lib/cos-name";
-import { useRouterState } from "@tanstack/react-router";
+import { useMatches, useRouterState } from "@tanstack/react-router";
 import { MenuIcon, SearchIcon, SettingsIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { useKeepTrail, useTrail, useWayBack } from "#/lib/back-trail";
+import { sameAddress, useKeepTrail, useTrail, useWayBack } from "#/lib/back-trail";
+import { olderNames } from "#/lib/nav-unplaced";
 import { type Place, placeIcon, useWhere } from "#/lib/places";
 import {
   areaAt,
@@ -45,6 +46,7 @@ import {
   locationOf,
   type MySide,
   type MySideArea,
+  pageName,
   pageRoute,
   type SideWhere,
   sideAt,
@@ -446,7 +448,7 @@ function PhoneFoot({
   );
 }
 
-/** What the frame's page heads show: its area's settings, and the way back (page-layout.tsx). */
+/** What the frame's page heads show: the menu's name, its area's settings, the way back (page-layout.tsx). */
 function PageFrame({ where, children }: { where: SideWhere | null; children: ReactNode }) {
   const settings = where?.kind === "area" && where.exact ? where.area.settings : null;
   const wayBack = useWayBack(() => null);
@@ -454,8 +456,21 @@ function PageFrame({ where, children }: { where: SideWhere | null; children: Rea
   const label = wayBack?.label;
   const route = settings?.route;
   const words = settings?.label;
+  const page = where?.kind === "area" && where.exact ? where.page : null;
+  const tab = where?.kind === "area" ? where.tab : null;
+  const at = useRouterState({ select: (s) => s.location.href });
+  const drawn = useMatches({ select: (matches) => matches.at(-1)?.pathname });
+  const next = useMemo(
+    () => (page && tab ? pageName(page, tab, locationOf(at), olderNames) : null),
+    [at, page, tab],
+  );
+  // The address changes before the page does: the page that is leaving keeps its name.
+  const kept = useRef(next);
+  if (drawn && sameAddress(drawn, locationOf(at).pathname)) kept.current = next;
+  const name = kept.current;
   const value = useMemo(
     () => ({
+      ...(name ? { name } : {}),
       ...(route && words
         ? {
             settings: (
@@ -482,7 +497,7 @@ function PageFrame({ where, children }: { where: SideWhere | null; children: Rea
           }
         : {}),
     }),
-    [href, label, route, words],
+    [href, label, name, route, words],
   );
   return (
     <PageFrameContext.Provider value={value}>
