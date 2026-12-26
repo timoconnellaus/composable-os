@@ -56,6 +56,7 @@ import { homeOf } from "../locations/home.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
 import { addPendingCharge } from "../owing/charges.ts";
+import { holdsPermission } from "../principals.ts";
 import { jsonList } from "../records/common.ts";
 import { SYSTEM_USER } from "../users.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
@@ -651,6 +652,7 @@ export const doorKeyList = defineOperation({
   output: z.object({
     cards: z.boolean().describe("Cards and fobs open doors here"),
     codes: z.boolean().describe("People have codes of their own here"),
+    manages: z.boolean().describe("You may give and stop them (people:cards)"),
     price: z.object({ amount: z.number(), currency: z.string() }).nullable(),
     items: z.array(keyOut),
   }),
@@ -681,6 +683,7 @@ export const doorKeyList = defineOperation({
     return {
       cards: on && door.byCard,
       codes: on && door.byCode,
+      manages: holdsPermission(ctx.user, ctx.permissionGrants, "people:cards"),
       price: currency ? { amount, currency } : null,
       items: rows.map((row) => ({
         id: row.id,

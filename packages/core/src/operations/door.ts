@@ -61,6 +61,7 @@ import { type Weekly, weeklySchema } from "../opening/hours.ts";
 import { storedHours } from "../opening/load.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { hostView } from "../orders/moves.ts";
+import { loadOrderCurrency } from "../orders/settings.ts";
 import { CHECKIN_ROLE } from "../pack-roles.ts";
 import { identifyPerson } from "../people-codes/identify.ts";
 import { holdsPermission } from "../principals.ts";
@@ -181,6 +182,7 @@ export const doorSettingsGet = defineOperation({
       .nullable()
       .describe("When the code was last set, and by whom; null: none is set"),
     plans: z.array(planOut),
+    currency: z.string().nullable().describe("What the prices of cards are in; null: none is set"),
     hoursSet: z.object({ open: z.boolean(), staffed: z.boolean() }),
     documents: z.object({
       door: z.array(z.string()).describe("What must be signed before getting in"),
@@ -192,7 +194,7 @@ export const doorSettingsGet = defineOperation({
   mcp: { idempotent: true },
   async handler(input, ctx) {
     const id = await requireLocation(ctx, input.location);
-    const [place, door, set, hours, sign, signAlone] = await Promise.all([
+    const [place, door, set, hours, sign, signAlone, currency] = await Promise.all([
       ctx.db
         .selectFrom("core_location")
         .select(["id", "name", "timezone"])
@@ -203,6 +205,7 @@ export const doorSettingsGet = defineOperation({
       storedHours(ctx, id),
       attachedDocuments(ctx.db, DOOR_POINT),
       attachedDocuments(ctx.db, ALONE_POINT),
+      loadOrderCurrency(ctx.db),
     ]);
     const plans: z.infer<typeof planOut>[] = [];
     for (const source of planSources()) {
@@ -236,6 +239,7 @@ export const doorSettingsGet = defineOperation({
       code: codeSetAt ? { setAt: codeSetAt, setBy: by?.name ?? null } : null,
       plans,
       hoursSet: { open: hours.open !== null, staffed: hours.staffed !== null },
+      currency,
       documents: { door: sign.map((d) => d.title), alone: signAlone.map((d) => d.title) },
     };
   },
