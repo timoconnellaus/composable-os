@@ -74,6 +74,43 @@
       }
     },
     {
+      "name": "chat.get",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "chat.markRead",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "chat.mine",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "chat.report",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "chat.send",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "circle.chats",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
       "name": "circle.replies",
       "audiences": ["staff", "customer"],
       "risk": "read",
@@ -1261,6 +1298,24 @@
       "pack": "community"
     },
     {
+      "name": "x.community.chat",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.chatAlerts",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.chats",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "community"
+    },
+    {
       "name": "x.community.comment",
       "audiences": ["customer"],
       "risk": "write",
@@ -1303,6 +1358,18 @@
       "pack": "community"
     },
     {
+      "name": "x.community.likeMessage",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.readChat",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
       "name": "x.community.report",
       "audiences": ["customer"],
       "risk": "write",
@@ -1315,6 +1382,12 @@
       "pack": "community"
     },
     {
+      "name": "x.community.say",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
       "name": "x.community.takeBack",
       "audiences": ["customer"],
       "risk": "write",
@@ -1322,6 +1395,12 @@
     },
     {
       "name": "x.community.unblock",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "community"
+    },
+    {
+      "name": "x.community.unsend",
       "audiences": ["customer"],
       "risk": "write",
       "pack": "community"

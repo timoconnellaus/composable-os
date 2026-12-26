@@ -196,6 +196,47 @@ export function createChatOutbox({
   });
 }
 
+/** Every platform has these; this package is written for no one of them. */
+const { setTimeout, clearTimeout } = globalThis as unknown as {
+  setTimeout: (run: () => void, ms: number) => unknown;
+  clearTimeout: (timer: unknown) => void;
+};
+
+/** How long a message waits before it is tried again with no chat open. */
+export const CHAT_RETRY_MS = 15_000;
+
+/**
+ * Sends what waits while the app is open, whichever screen is shown; an open chat also tries with
+ * each answer it reads. Returns the way to stop.
+ */
+export function keepSending(outbox: ChatOutbox, every = CHAT_RETRY_MS): () => void {
+  let timer: unknown = null;
+  let stopped = false;
+  const later = () => {
+    if (stopped || timer || !outbox.entries().some((entry) => entry.refusal === null)) return;
+    timer = setTimeout(() => {
+      timer = null;
+      void outbox
+        .flush()
+        .catch(() => undefined)
+        .then(later);
+    }, every);
+  };
+  const stop = outbox.subscribe(later);
+  void outbox.ready().then(later, () => undefined);
+  return () => {
+    stopped = true;
+    stop();
+    if (timer) clearTimeout(timer);
+  };
+}
+
+/** Takes every message not sent yet off the phone: whoever signs in next never sends them. */
+export async function forgetChats(outbox: ChatOutbox): Promise<void> {
+  await outbox.ready();
+  await Promise.all(outbox.entries().map((entry) => outbox.dismiss(entry.id)));
+}
+
 /** A new message's own name: 21 letters and digits, made on the phone. */
 export function chatKey(random: () => number = Math.random): string {
   const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";

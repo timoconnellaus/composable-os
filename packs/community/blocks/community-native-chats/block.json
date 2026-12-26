@@ -15,7 +15,7 @@
     "x.community.leave",
     "x.community.rulesRead"
   ],
-  "files": ["chats-button.tsx", "chats-screen.tsx", "group-chat.tsx", "LICENSE"],
+  "files": ["chats-button.tsx", "chats-part.tsx", "chats-screen.tsx", "group-chat.tsx", "LICENSE"],
   "dependsOn": ["native-base", "native-chat", "native-photos", "community-native-feed"],
   "packages": {
     "@composable-os/client": "*",

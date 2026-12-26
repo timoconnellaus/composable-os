@@ -12,6 +12,7 @@
 //   book           what can be booked beside classes (one to ones, rooms), up to two
 //   calendar       the Calendar tab's screen, in place of the member's bookings
 //   training       the Training tab's screen (the Programs pack's `TrainingTab`)
+//   chats          the way to Chats across from Home's title, and the screen it opens
 //   trainingParts  cards and sections under the training (a member's levels)
 //
 // What must be agreed to before a booking is agreed to on the way to it, from "Book class"
@@ -43,6 +44,17 @@ export type MemberTab = "home" | "book" | "calendar" | "training" | "account";
 /** What a tab's screen is handed: where it is opened at, and the ways on from it. */
 export type MemberTabContext = AppTabContext<MemberTab>;
 
+/** Chats, from the pack that has them: opened from Home's title, or by an alert (`at`). */
+export interface ChatsPart {
+  /** Across from Home's title: how many messages are new. */
+  button: (onPress: () => void) => ReactNode;
+  /** The list, or the chat `at` names, over Home. It draws its own `Screen` and way back. */
+  screen: (context: { at?: string | undefined; back: string; onBack: () => void }) => ReactNode;
+}
+
+/** Home opened at the list of chats. */
+const CHATS = "chats";
+
 /** The packs' sections of the account which are tabs here: Calendar and Training. */
 const ARE_TABS = new Set(["bookings.mine", "bookings.bookings", "programs.training"]);
 
@@ -55,6 +67,7 @@ export function memberTabs({
   home = [],
   book = [],
   calendar,
+  chats,
   training,
   trainingParts = [],
   bookings,
@@ -75,6 +88,8 @@ export function memberTabs({
    * opens the booking `at` names, and goes to Book with `open("book")`.
    */
   calendar?: (context: MemberTabContext & { bookLabel: string }) => ReactNode;
+  /** The Community pack's `chatsPart`. Without it Home has no way to Chats. */
+  chats?: ChatsPart;
   /** The Training tab's screen, which draws its own `Screen`: the Programs pack's `TrainingTab`. */
   training: ReactNode;
   /** Under the training, where its screen has `TabParts`: the member's levels. */
@@ -124,14 +139,23 @@ export function memberTabs({
       icon: House,
       ownScreen: true,
       parts: home,
-      render: ({ open }) => (
-        <HomeScreen
-          bookings={bookings}
-          onOpenBooking={(id) => open("calendar", id)}
-          onBook={() => open("book")}
-          bookLabel={bookLabel}
-        />
-      ),
+      render: ({ open, at }) =>
+        chats && at ? (
+          chats.screen({ at, back: t("gym.app.titleHome"), onBack: () => open("home") })
+        ) : (
+          <HomeScreen
+            bookings={bookings}
+            onOpenBooking={(id) => open("calendar", id)}
+            onBook={() => open("book")}
+            bookLabel={bookLabel}
+          />
+        ),
+      ...(chats
+        ? {
+            headerRight: ({ open, at }: MemberTabContext) =>
+              at ? null : chats.button(() => open("home", CHATS)),
+          }
+        : {}),
     },
     {
       key: "book",
@@ -217,24 +241,36 @@ export function memberTabs({
   // Across from every tab's title. The host says whether there is a button.
   const withGetIn = (tab: AppTab<MemberTab>): AppTab<MemberTab> => ({
     ...tab,
-    headerRight: ({ show, open }) => (
-      <GetInButton
-        door={door}
-        show={show}
-        back={tab.label}
-        agreements={account.agreements}
-        birthDate={bookings}
-        {...(hours ? { hours } : {})}
-        {...(Qr
-          ? { ownCode: (onBack) => <CheckIn bookings={bookings} Qr={Qr} onBack={onBack} /> }
-          : {})}
-        steps={{
-          pay: () => open("account"),
-          book: () => open("book"),
-          plans: () => open("account"),
-        }}
-      />
-    ),
+    headerRight: (context) => {
+      const { show, open } = context;
+      const own = tab.headerRight?.(context);
+      const getIn = (
+        <GetInButton
+          door={door}
+          show={show}
+          back={tab.label}
+          agreements={account.agreements}
+          birthDate={bookings}
+          {...(hours ? { hours } : {})}
+          {...(Qr
+            ? { ownCode: (onBack) => <CheckIn bookings={bookings} Qr={Qr} onBack={onBack} /> }
+            : {})}
+          steps={{
+            pay: () => open("account"),
+            book: () => open("book"),
+            plans: () => open("account"),
+          }}
+        />
+      );
+      return own ? (
+        <>
+          {getIn}
+          {own}
+        </>
+      ) : (
+        getIn
+      );
+    },
   });
   const [first, ...rest] = tabs;
   return [withGetIn(first), ...rest.map(withGetIn)];

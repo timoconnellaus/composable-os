@@ -87,7 +87,8 @@ export const WORDS: Record<string, string> = {
   "community.chat.yourStaff": "Your {term:staffmember}",
   "community.chat.was": "Closed",
   "community.chat.parents": "Parents and {term:staffmembers}",
-  "community.chat.parentsLine": "Parents and {term:staffmembers} are in this chat. Children aren't.",
+  "community.chat.parentsLine":
+    "Parents and {term:staffmembers} are in this chat. Children aren't.",
   "community.chat.hereFor": "You're here for {name}",
   "community.chat.people": "{count} people",
   "community.chat.onePerson": "1 person",

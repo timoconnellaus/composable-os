@@ -15,6 +15,7 @@ import { phoneAlerts, tookAPlace } from "./src/alerts.ts";
 import { AppShell } from "./src/blocks/native-app/app-shell.tsx";
 import { theme } from "./src/blocks/native-base/theme.ts";
 import { forgetCalendar } from "./src/calendar.ts";
+import { forgetChats } from "./src/chats.ts";
 import { hostSession, mediaUrlFor } from "./src/host.ts";
 import { useAppLink } from "./src/link.ts";
 import { keepLook } from "./src/look.ts";
@@ -85,11 +86,13 @@ function Shell({ session, alerts, queryClient }: Running) {
   const signedOut = useCallback(() => {
     queryClient.clear();
     void forgetCalendar().catch(() => undefined);
+    void forgetChats().catch(() => undefined);
     void alerts.signedOut();
   }, [queryClient, alerts]);
   const signedIn = useCallback(() => {
     // The last person's session may have run out with nobody signing them out.
     void forgetCalendar().catch(() => undefined);
+    void forgetChats().catch(() => undefined);
     refresh();
   }, [refresh]);
   return (
