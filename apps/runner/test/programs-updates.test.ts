@@ -403,7 +403,7 @@ describe("weekly updates", { timeout: 120_000 }, () => {
       ).not.toBeNull();
     }
     // An assistant working for the coach reads none, by the tool or the records.
-    const assistant = staff(tess, { actor: "ai" });
+    const assistant = staff(tess, { actor: "assistant" });
     expect(await refused(run("x.programs.updates", {}, assistant))).not.toBeNull();
     const byAi = await run<unknown>(
       "record.list",
