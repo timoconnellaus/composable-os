@@ -359,6 +359,26 @@ describe("the most there may be", () => {
   });
 });
 
+describe("two kinds of ticket with nobody named", () => {
+  it("are one for the buyer and one for somebody else, but each event is its own", async () => {
+    const { event, type } = await onSale();
+    const second = await create(TYPE, { event, name: "Dinner", price: 20 });
+    const elsewhere = await onSale();
+    const buyer = await createBuyer(admin, unique("kinds"));
+    const order = await run<{ id: string }>(
+      "order.start",
+      { lines: [type, second, elsewhere.type].map((id) => ({ object: TYPE, id, quantity: 1 })) },
+      as(buyer),
+    );
+    const rows = await rawSql.all<{ kind: string }>(
+      "SELECT p.kind FROM core_order_person p JOIN core_order_line l ON l.id = p.line_id " +
+        "WHERE p.order_id = ? ORDER BY l.position",
+      order.id,
+    );
+    expect(rows.map((row) => row.kind)).toEqual(["self", "guest", "self"]);
+  });
+});
+
 describe("a group of six", () => {
   it("is one payment and six people, and each guest signs for themselves", async () => {
     const waiver = await publishAgreement((name, input) => run(name, input, staff()), "waiver", {

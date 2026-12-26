@@ -28,6 +28,7 @@ import {
 } from "@composable-os/sdk";
 import { ticketingAutomations } from "./automations.ts";
 import { ticketingDashboards } from "./dashboards.ts";
+import { callOff, messageEveryone, tellMe, whoIsComing } from "./events.ts";
 import { ticketingRoutineMail } from "./routine-mail.ts";
 import {
   checkIn,
@@ -69,6 +70,13 @@ export default defineExtension({
       // Who each ticket type is for, and the offer on it (stage 170).
       "person.whoFits",
       "discount.onSale",
+      // What each ticket costs, when it opens and what giving one up gives back; who is coming; and
+      // giving everybody theirs back when an event is called off (stage 183).
+      "order.prices",
+      "order.people",
+      "order.pullOut",
+      // Admins are told of a ticket to a called-off event that nothing could pay back.
+      "notification.send",
       "extensionSettings.list",
       "order.settings.get",
       "wording.numbers",
@@ -234,6 +242,21 @@ export default defineExtension({
           label: "Raising money for",
           description:
             "Who gifts go to. With it, anybody booking may give something on top, on its own line.",
+        },
+        // What everybody going was last told, and why it was called off (events.ts): the words of the
+        // messages the host sends them.
+        message: {
+          type: "text",
+          label: "Last message to everyone going",
+          readOnly: true,
+        },
+        messageAt: { type: "datetime", label: "Last message sent", readOnly: true },
+        offReason: { type: "text", label: "Why it was called off", readOnly: true },
+        offRefunds: {
+          type: "boolean",
+          label: "Money goes back",
+          readOnly: true,
+          description: "Set by calling the event off: everything paid goes back.",
         },
         // Lines worth knowing before it (stage 179): on its page, on a ticket and in the reminder.
         goodToKnow: knowField(),
@@ -451,6 +474,73 @@ export default defineExtension({
       customerVia: { from: "ticketing.ticket", field: "tickettype", read: ["name"] },
       indexes: [["event"]],
     },
+    // "Tell me" (stage 183): somebody who can't have one yet, told once when they can. The host looks
+    // every minute (ADR 2450), so a place given up, refunded or added all count.
+    ask: {
+      label: "Told when there's a ticket",
+      plural: "Told when there's a ticket",
+      icon: "bell",
+      titleField: "name",
+      titleDefault: { from: ["person", "tickettype"] },
+      navigation: "settings",
+      place: { key: "events" },
+      description: "Somebody who asked to be told when a ticket can be had. It keeps no place.",
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        event: { type: "relation", label: "Event", to: "ticketing.event", required: true },
+        tickettype: {
+          type: "relation",
+          label: "Ticket type",
+          to: "ticketing.tickettype",
+          required: true,
+        },
+        state: {
+          type: "select",
+          label: "State",
+          options: [
+            { value: "waiting", label: "Waiting for a place" },
+            { value: "soon", label: "Waiting for it to go on sale" },
+            { value: "sooner", label: "Waiting for it to go on sale to people on a plan" },
+            { value: "told", label: "Told" },
+            { value: "stopped", label: "Taken back" },
+          ],
+        },
+      },
+      states: {
+        field: "state",
+        initial: "waiting",
+        create: { in: { soon: ["customer"], sooner: ["customer"] } },
+        moves: [
+          { from: ["waiting", "soon", "sooner"], to: "told", by: ["host"], final: true },
+          {
+            from: ["waiting", "soon", "sooner"],
+            to: "stopped",
+            by: ["staff", "customer", "host"],
+            final: true,
+          },
+        ],
+        after: [
+          { from: "waiting", to: "told", ifFree: { of: "tickettype" } },
+          { from: "soon", to: "told", at: "tickettype.onSaleFrom" },
+          { from: "sooner", to: "told", at: "tickettype.membersFrom" },
+        ],
+        // Nobody is told of an event that is over or called off.
+        follows: {
+          relation: "event",
+          when: { ended: "stopped", cancelled: "stopped" },
+          from: ["waiting", "soon", "sooner"],
+        },
+      },
+      unique: [{ fields: ["person", "tickettype"], states: ["waiting", "soon", "sooner"] }],
+      customer: {
+        field: "person",
+        read: ["event", "tickettype", "state"],
+        write: ["event", "tickettype", "state"],
+        createOnly: ["event", "tickettype"],
+      },
+      indexes: [["person", "state"], ["state"], ["event", "state"]],
+    },
     ticket: {
       label: "Ticket",
       plural: "Tickets",
@@ -538,7 +628,13 @@ export default defineExtension({
         inlineStep: true,
       },
       // The holder reads their ticket's event, type, code and state, and changes nothing.
-      customer: { field: "holder", read: ["event", "tickettype", "code", "state"], write: [] },
+      // A child's ticket is their parent's or guardian's to show as well.
+      customer: {
+        field: "holder",
+        read: ["event", "tickettype", "code", "state"],
+        write: [],
+        guardians: {},
+      },
       // In the holder's own calendar (stage 62 step 2, ADR 0891): the event's name, venue and
       // times while the ticket is valid or used. A void ticket drops out on the next fetch.
       calendarEntry: {
@@ -682,9 +778,20 @@ export default defineExtension({
       read: ["ticketing.event", "ticketing.tickettype", "ticketing.ticket"],
     },
   },
-  tools: { eventsOnSale, orderStart, myTickets, salesSummary, checkIn, undoCheckIn },
+  tools: {
+    eventsOnSale,
+    orderStart,
+    myTickets,
+    tellMe,
+    salesSummary,
+    whoIsComing,
+    checkIn,
+    undoCheckIn,
+    messageEveryone,
+    callOff,
+  },
   // Its section of My account (stage 48, ADR 0710): the tickets a buyer holds, shown once they hold
-  // one. A child's ticket stays the child's: a ticket does not open to guardians.
+  // one, with their children's.
   portal: {
     tickets: {
       label: "My tickets",

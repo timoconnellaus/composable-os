@@ -20,6 +20,10 @@ import {
 export const EVENT = "ticketing.event";
 export const TICKET_TYPE = "ticketing.tickettype";
 export const TICKET = "ticketing.ticket";
+/** Somebody who asked to be told when a ticket type can be had (events.ts). */
+export const ASK = "ticketing.ask";
+/** Its states while they have not been told. */
+export const ASKING = ["waiting", "soon", "sooner"];
 
 /** A record as record.get, record.list, my.list and public.list return it. */
 export interface HostRecord {
@@ -83,6 +87,42 @@ async function goodToKnow(ctx: ExtensionContext, values: readonly unknown[]): Pr
   return values.map((v) => knowWords([v], numbers));
 }
 
+interface HostPrice {
+  id: string;
+  member: number | null;
+  somePlans: boolean;
+  yours: number | null;
+  opensAt: string | null;
+  over: boolean;
+  pullOut: { gives: "money" | "credit" | "nothing"; part: number; until: string }[] | null;
+}
+
+/** What the host says of each ticket type's price, for this caller. */
+async function pricesOf(ctx: ExtensionContext, ids: string[]): Promise<Map<string, HostPrice>> {
+  if (!ids.length) return new Map();
+  const { items } = await ctx.ops.call<{ items: HostPrice[] }>("order.prices", {
+    object: TICKET_TYPE,
+    ids,
+  });
+  return new Map(items.map((item) => [item.id, item]));
+}
+
+/** The ticket types of an event this caller asked to be told about. */
+async function asksOf(ctx: ExtensionContext, event: string): Promise<Set<string | null>> {
+  if (ctx.caller?.kind !== "customer") return new Set();
+  const { items } = await ctx.ops.call<HostPage>("my.list", {
+    object: ASK,
+    filter: {
+      and: [
+        { field: "event", op: "eq", value: event },
+        { field: "state", op: "in", value: ASKING },
+      ],
+    },
+    limit: 50,
+  });
+  return new Set(items.map((item) => text(item.values.tickettype)));
+}
+
 export const eventsOnSale = defineTool({
   description:
     "The events on sale now, soonest first, each with its ticket types (name, price and its " +
@@ -108,6 +148,15 @@ export const eventsOnSale = defineTool({
         image: z.string().nullable(),
         know,
         availability,
+        most: z
+          .object({
+            each: z.number().nullable(),
+            booking: z.number().nullable(),
+            guests: z.number().nullable(),
+          })
+          .describe("Places for one person, on one booking, and guests brought; null: no limit"),
+        friend: z.boolean().describe("A place can go to a friend: message the business"),
+        cause: z.string().nullable().describe("Who a gift on top goes to; null: none is asked"),
         ticketTypes: z.array(
           z.object({
             id: z.string(),
@@ -121,6 +170,37 @@ export const eventsOnSale = defineTool({
             deposit: z.number().nullable(),
             balanceDue: z.string().nullable(),
             availability,
+            members: z
+              .number()
+              .nullable()
+              .describe(
+                "What people on a plan pay, in the MINOR unit; null: the same as everybody",
+              ),
+            somePlans: z.boolean().describe("Only some plans get that price"),
+            yours: z
+              .number()
+              .nullable()
+              .describe("What this caller pays for one of their own, in the MINOR unit"),
+            opensAt: z.string().nullable().describe("When this caller may buy it, if not yet"),
+            over: z.boolean().describe("Its sale is over"),
+            pullOut: z
+              .array(
+                z.object({
+                  gives: z.enum(["money", "credit", "nothing"]),
+                  part: z.number().describe("Of what was paid, as a percent"),
+                  until: z.string(),
+                }),
+              )
+              .nullable()
+              .describe("What giving a ticket up gives back, first step first"),
+            payWhat: z
+              .object({
+                least: z.number().nullable(),
+                suggested: z.number().nullable(),
+              })
+              .nullable()
+              .describe("The buyer says what they pay: the least and what to suggest, major unit"),
+            asked: z.boolean().describe("This caller asked to be told when they can have one"),
             who: whoOut,
             offer: offerOut,
           }),
@@ -162,9 +242,11 @@ export const eventsOnSale = defineTool({
         places(EVENT, event.id),
       ]);
       const ids = types.items.map((type) => type.id);
-      const [who, offer] = await Promise.all([
+      const [who, offer, prices, asks] = await Promise.all([
         whoFor(ctx, TICKET_TYPE, ids),
         offersOn(ctx, TICKET_TYPE, ids),
+        pricesOf(ctx, ids),
+        asksOf(ctx, event.id),
       ]);
       const v = event.values;
       out.push({
@@ -178,6 +260,9 @@ export const eventsOnSale = defineTool({
         image: text(v.image),
         know: lines[i] ?? [],
         availability: eventPlaces,
+        most: { each: num(v.mostEach), booking: num(v.mostFamily), guests: num(v.mostGuests) },
+        friend: v.friend === true,
+        cause: text(v.cause) || null,
         ticketTypes: await Promise.all(
           types.items.map(async (type) => ({
             id: type.id,
@@ -192,6 +277,17 @@ export const eventsOnSale = defineTool({
             deposit: num(type.values.depositAmount),
             balanceDue: text(type.values.balanceDue),
             availability: await places(TICKET_TYPE, type.id),
+            members: prices.get(type.id)?.member ?? null,
+            somePlans: prices.get(type.id)?.somePlans ?? false,
+            yours: prices.get(type.id)?.yours ?? null,
+            opensAt: prices.get(type.id)?.opensAt ?? null,
+            over: prices.get(type.id)?.over ?? false,
+            pullOut: prices.get(type.id)?.pullOut ?? null,
+            payWhat:
+              type.values.payWhat === true
+                ? { least: num(type.values.payLeast), suggested: num(type.values.paySuggested) }
+                : null,
+            asked: asks.has(type.id),
             who: who(type.id),
             offer: offer(type.id),
           })),
@@ -268,6 +364,36 @@ export const orderStart = defineTool({
         z.object({
           ticketTypeId: z.string().min(1).max(64).describe("The ticket type (its record id)"),
           quantity: z.number().int().min(1).max(100).default(1),
+          people: z
+            .array(
+              z.object({
+                personId: z.string().min(1).max(64).optional(),
+                name: z.string().trim().min(1).max(80).optional(),
+                email: z.string().trim().max(320).optional(),
+              }),
+            )
+            .min(1)
+            .max(100)
+            .optional()
+            .describe(
+              "Who each ticket is for, instead of a quantity: {} the buyer, { personId } a child " +
+                "of theirs, { name, email? } a guest. Each gets a ticket of their own, and a guest " +
+                "their own link to sign what is due",
+            ),
+          amount: z
+            .number()
+            .int()
+            .min(0)
+            .optional()
+            .describe(
+              "What they pay for each, minor unit: only where the type is pay what you like",
+            ),
+          gift: z
+            .number()
+            .int()
+            .min(1)
+            .optional()
+            .describe("Something on top for the event's cause, minor unit"),
         }),
       )
       .min(1)
@@ -298,7 +424,9 @@ export const orderStart = defineTool({
       lines: input.lines.map((line) => ({
         object: TICKET_TYPE,
         id: line.ticketTypeId,
-        quantity: line.quantity,
+        ...(line.people ? { people: line.people } : { quantity: line.quantity }),
+        ...(line.amount === undefined ? {} : { amount: line.amount }),
+        ...(line.gift === undefined ? {} : { gift: line.gift }),
       })),
       pay: input.pay,
       ...(input.email === undefined ? {} : { email: input.email }),
@@ -316,6 +444,7 @@ export const orderStart = defineTool({
       deposit: order.deposit ?? null,
       balanceDueAt: order.balanceDueAt ?? null,
       expiresAt: order.expiresAt ?? null,
+      // A gift on top is a line of the host's own, about no ticket type.
       lines: order.lines.map((line) => ({
         id: line.id,
         ticketTypeId: line.recordId,
@@ -660,15 +789,29 @@ async function balanceOwing(
   return { amount: order.balance, currency: order.currency, dueAt: order.balanceDueAt ?? null };
 }
 
-const checkInInput = z.object({
-  code: z.string().trim().min(1).max(64).describe("The code on the ticket, as scanned"),
-});
+const checkInInput = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("The code on the ticket, as scanned"),
+    ticketId: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("The ticket, for somebody ticked in from the list of who is coming"),
+  })
+  .refine((input) => Boolean(input.code) !== Boolean(input.ticketId), "Give a code or a ticket");
 
 async function checkInHandler(
   input: z.output<typeof checkInInput>,
   ctx: ExtensionContext,
 ): Promise<CheckInResult> {
-  const code = normaliseCode(input.code);
+  const code = normaliseCode(input.code ?? "");
   const unknown: CheckInResult = {
     result: "unknown",
     accepted: false,
@@ -676,10 +819,12 @@ async function checkInHandler(
     ticket: null,
     balanceOwing: null,
   };
-  if (!CODE_RE.test(code)) return unknown;
+  if (!input.ticketId && !CODE_RE.test(code)) return unknown;
   const found = await ctx.ops.call<HostPage>("record.list", {
     object: TICKET,
-    filter: { field: "code", op: "eq", value: code },
+    filter: input.ticketId
+      ? { field: "id", op: "eq", value: input.ticketId }
+      : { field: "code", op: "eq", value: code },
     limit: 1,
   });
   const record = found.items[0];
@@ -736,7 +881,7 @@ async function checkInHandler(
 
 export const checkIn = defineTool({
   description:
-    "Check a ticket in at the door by its code. A valid ticket is marked used and accepted; a " +
+    "Check a ticket in at the door by its code, or by its id from the list of who is coming. A valid ticket is marked used and accepted; a " +
     "used one is refused with who checked it in and when; a void (cancelled or refunded) one " +
     "and an unknown code are refused with their own reasons. A ticket whose order still has a " +
     "balance owing is accepted, and the result says how much. Safe to call twice: the second " +

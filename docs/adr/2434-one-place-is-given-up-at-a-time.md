@@ -20,7 +20,9 @@ before, credit until two days before, then nothing.
    credit had paid goes back as credit. For what was paid in cash, admins are told to pay it back.
 5. **The order stays paid while somebody on it is still coming**, even when all its money has gone back.
 6. **Only the buyer or staff** give a place up. Staff may give more than the steps do. When the business
-   calls the event off, everything comes back whatever the steps say.
+   calls the event off, everything comes back whatever the steps say. A pack's automation may record that
+   without `orders:refund`, as a class the business cancels does (ADR 0560): it chooses no amount, and a
+   person with that permission still approves the money.
 7. **A free place can be given up until the event starts**, with or without steps.
 
 ## Considered

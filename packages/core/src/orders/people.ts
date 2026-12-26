@@ -50,6 +50,7 @@ export interface LinePerson {
 export const PEOPLE_RULE = "people_limit";
 
 const GUEST_NAME_MAX = 80;
+const NOBODY_NAMED: LinePerson = { kind: "guest", personId: null, name: null, email: null };
 
 interface Buyer {
   /** The order's Person; null for a visitor, whoever their address matches. */
@@ -87,8 +88,7 @@ export async function peopleOf(
     email: null,
   };
   if (!line.people) {
-    const guest: LinePerson = { kind: "guest", personId: null, name: null, email: null };
-    return Array.from({ length: line.quantity }, (_, unit) => (unit ? guest : first));
+    return Array.from({ length: line.quantity }, (_, unit) => (unit ? NOBODY_NAMED : first));
   }
   const seen = new Set<string>();
   const once = (key: string, words: string) => {
@@ -136,18 +136,34 @@ export async function peopleOf(
   return out;
 }
 
-/** The lines, each knowing who its places are for. */
+/**
+ * The lines, each knowing who its places are for. The buyer has one place at one thing: with two
+ * kinds of ticket to an event and nobody named, the first is theirs and the rest are for others.
+ */
 export async function withPeople<
-  L extends { object: string; quantity: number; people?: readonly NamedPerson[] | undefined },
+  L extends {
+    object: string;
+    id: string;
+    quantity: number;
+    people?: readonly NamedPerson[] | undefined;
+  },
 >(
   ctx: HandlerContext,
   lines: readonly L[],
   buyer: Buyer,
 ): Promise<(Omit<L, "people"> & { who?: LinePerson[] })[]> {
   const out: (Omit<L, "people"> & { who?: LinePerson[] })[] = [];
+  const placed = new Set<string>();
   for (const [index, line] of lines.entries()) {
     const { people: _people, ...rest } = line;
     const who = await peopleOf(ctx, line, index, buyer);
+    const object = getObject(line.object);
+    if (who && object && lines.length > 1) {
+      const { of } = await limitsOf(ctx.db, object, line.id);
+      const at = `${of.object}\u0000${of.id}`;
+      if (!line.people && placed.has(at)) who[0] = { ...NOBODY_NAMED };
+      if (who.some((one) => one.kind !== "guest")) placed.add(at);
+    }
     out.push(who ? { ...rest, who, quantity: who.length } : rest);
   }
   return out;

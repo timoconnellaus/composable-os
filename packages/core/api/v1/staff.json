@@ -82334,7 +82334,7 @@
     },
     {
       "name": "order.prices",
-      "description": "What things on sale cost, for a list of them: what everybody pays, what people on a plan pay, and what the person asked about would pay for one now. A visitor pays what everybody pays. A signed-in customer asks for themselves or someone they act for; staff name a person. Before any offer (discount.onSale); what a purchase comes to is order.quote's. Plans are not answered. Amounts are in the currency's minor unit; 0 is free. Read-only.",
+      "description": "What things on sale cost, for a list of them: what everybody pays, what people on a plan pay, and what the person asked about would pay for one now, when they may buy it, and what giving it up gives back. A visitor pays what everybody pays. A signed-in customer asks for themselves or someone they act for; staff name a person. Before any offer (discount.onSale); what a purchase comes to is order.quote's. Plans are not answered. Amounts are in the currency's minor unit; 0 is free. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -82436,6 +82436,55 @@
                     }
                   ],
                   "description": "What this person pays for one"
+                },
+                "opensAt": {
+                  "description": "When this person may buy it, while that is still to come",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "over": {
+                  "type": "boolean",
+                  "description": "It is no longer on sale"
+                },
+                "pullOut": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "gives": {
+                            "type": "string",
+                            "enum": [
+                              "money",
+                              "credit",
+                              "nothing"
+                            ]
+                          },
+                          "part": {
+                            "type": "number",
+                            "description": "Of what was paid, as a percent"
+                          },
+                          "until": {
+                            "type": "string",
+                            "description": "When this step is over (ISO 8601)"
+                          }
+                        },
+                        "required": [
+                          "gives",
+                          "part",
+                          "until"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What giving one up gives back, first step first; null or empty: ask staff"
                 }
               },
               "required": [
@@ -82443,7 +82492,10 @@
                 "price",
                 "member",
                 "somePlans",
-                "yours"
+                "yours",
+                "opensAt",
+                "over",
+                "pullOut"
               ],
               "additionalProperties": false
             }
@@ -220082,8 +220134,56 @@
       "pack": "stockkeeping"
     },
     {
+      "name": "x.ticketing.callOff",
+      "description": "Call an event off. Everybody with a ticket is told why, their tickets stop working, and all that was paid goes back to who paid it, whatever the event's own steps say. Card refunds wait for a person's approval, as every refund does. It can't be undone. (Extension tool from Ticketing 0.1.0.)",
+      "risk": "destructive",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Why, in words the people going read"
+          }
+        },
+        "required": [
+          "eventId",
+          "reason"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "calledOff": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "calledOff"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.ticketing.salesSummary",
+        "x.ticketing.whoIsComing"
+      ],
+      "pack": "ticketing"
+    },
+    {
       "name": "x.ticketing.checkIn",
-      "description": "Check a ticket in at the door by its code. A valid ticket is marked used and accepted; a used one is refused with who checked it in and when; a void (cancelled or refunded) one and an unknown code are refused with their own reasons. A ticket whose order still has a balance owing is accepted, and the result says how much. Safe to call twice: the second scan reports the first. Two scanners at once: one is accepted, the other told. (Extension tool from Ticketing 0.1.0.)",
+      "description": "Check a ticket in at the door by its code, or by its id from the list of who is coming. A valid ticket is marked used and accepted; a used one is refused with who checked it in and when; a void (cancelled or refunded) one and an unknown code are refused with their own reasons. A ticket whose order still has a balance owing is accepted, and the result says how much. Safe to call twice: the second scan reports the first. Two scanners at once: one is accepted, the other told. (Extension tool from Ticketing 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -220097,11 +220197,14 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "The code on the ticket, as scanned"
+          },
+          "ticketId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The ticket, for somebody ticked in from the list of who is coming"
           }
         },
-        "required": [
-          "code"
-        ],
         "additionalProperties": {}
       },
       "output": {
@@ -220274,7 +220377,55 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "x.ticketing.salesSummary"
+        "x.ticketing.salesSummary",
+        "x.ticketing.whoIsComing"
+      ],
+      "pack": "ticketing"
+    },
+    {
+      "name": "x.ticketing.messageEveryone",
+      "description": "Tell everybody going to one event something: a gate that moved, what to bring. One short line in your words, with the event's name and time around it, by email, text or app alert as each person has them. To everybody with a ticket that is still good. (Extension tool from Ticketing 0.1.0.)",
+      "risk": "destructive",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "eventId",
+          "message"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "sent"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.ticketing.salesSummary",
+        "x.ticketing.whoIsComing"
       ],
       "pack": "ticketing"
     },
@@ -220564,8 +220715,193 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "x.ticketing.salesSummary"
+        "x.ticketing.salesSummary",
+        "x.ticketing.whoIsComing"
       ],
+      "pack": "ticketing"
+    },
+    {
+      "name": "x.ticketing.whoIsComing",
+      "description": "Everybody with a ticket to one event, by name: which ticket, whether they are ticked in, and for a guest somebody booked for, whether they have signed. For the list at the door and for 'who is coming'. Tickets given up or cancelled are counted, not listed. Read-only. (Extension tool from Ticketing 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "eventId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "startsAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "endsAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "timeZone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "venue": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "places": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "message": {
+                "description": "What everyone going was last told",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "messageAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "startsAt",
+              "endsAt",
+              "timeZone",
+              "venue",
+              "status",
+              "places",
+              "message",
+              "messageAt"
+            ],
+            "additionalProperties": false
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ticketId": {
+                  "type": "string"
+                },
+                "personId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "ticketType": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "self",
+                        "child",
+                        "guest"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Null: not booked by name"
+                },
+                "toSign": {
+                  "type": "boolean",
+                  "description": "A guest who has not signed from their link yet"
+                },
+                "cameAt": {
+                  "description": "When they were ticked in",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "ticketId",
+                "personId",
+                "name",
+                "ticketType",
+                "kind",
+                "toSign",
+                "cameAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "waiting": {
+            "type": "number",
+            "description": "People who asked to be told"
+          },
+          "more": {
+            "type": "boolean",
+            "description": "There are more than the list shows"
+          }
+        },
+        "required": [
+          "event",
+          "people",
+          "waiting",
+          "more"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "ticketing"
     }
   ]

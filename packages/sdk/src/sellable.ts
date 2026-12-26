@@ -99,7 +99,7 @@ export interface GrantSpec {
 export interface SellableSpec {
   price: string;
   currency?: string;
-  /** `membersFrom`: a date for people on a plan, who may buy from it before `from` (ADR 2433). */
+  /** `membersFrom`: a date for people on a plan, who may buy from it before `from` (ADR 2430). */
   saleWindow?: { from?: string; until?: string; membersFrom?: string };
   maxPerOrder?: string;
   deposit?: { amount: string; balanceDue: string };

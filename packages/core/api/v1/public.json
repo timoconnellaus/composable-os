@@ -3673,7 +3673,7 @@
     },
     {
       "name": "order.prices",
-      "description": "What things on sale cost, for a list of them: what everybody pays, what people on a plan pay, and what the person asked about would pay for one now. A visitor pays what everybody pays. A signed-in customer asks for themselves or someone they act for; staff name a person. Before any offer (discount.onSale); what a purchase comes to is order.quote's. Plans are not answered. Amounts are in the currency's minor unit; 0 is free. Read-only.",
+      "description": "What things on sale cost, for a list of them: what everybody pays, what people on a plan pay, and what the person asked about would pay for one now, when they may buy it, and what giving it up gives back. A visitor pays what everybody pays. A signed-in customer asks for themselves or someone they act for; staff name a person. Before any offer (discount.onSale); what a purchase comes to is order.quote's. Plans are not answered. Amounts are in the currency's minor unit; 0 is free. Read-only.",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",
@@ -3767,9 +3767,56 @@
                     }
                   ],
                   "description": "What this person pays for one"
+                },
+                "opensAt": {
+                  "description": "When this person may buy it, while that is still to come",
+                  "type": ["string", "null"]
+                },
+                "over": {
+                  "type": "boolean",
+                  "description": "It is no longer on sale"
+                },
+                "pullOut": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "gives": {
+                            "type": "string",
+                            "enum": ["money", "credit", "nothing"]
+                          },
+                          "part": {
+                            "type": "number",
+                            "description": "Of what was paid, as a percent"
+                          },
+                          "until": {
+                            "type": "string",
+                            "description": "When this step is over (ISO 8601)"
+                          }
+                        },
+                        "required": ["gives", "part", "until"],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What giving one up gives back, first step first; null or empty: ask staff"
                 }
               },
-              "required": ["id", "price", "member", "somePlans", "yours"],
+              "required": [
+                "id",
+                "price",
+                "member",
+                "somePlans",
+                "yours",
+                "opensAt",
+                "over",
+                "pullOut"
+              ],
               "additionalProperties": false
             }
           }
@@ -12272,6 +12319,31 @@
                   "required": ["status"],
                   "additionalProperties": false
                 },
+                "most": {
+                  "type": "object",
+                  "properties": {
+                    "each": {
+                      "type": ["number", "null"]
+                    },
+                    "booking": {
+                      "type": ["number", "null"]
+                    },
+                    "guests": {
+                      "type": ["number", "null"]
+                    }
+                  },
+                  "required": ["each", "booking", "guests"],
+                  "additionalProperties": false,
+                  "description": "Places for one person, on one booking, and guests brought; null: no limit"
+                },
+                "friend": {
+                  "type": "boolean",
+                  "description": "A place can go to a friend: message the business"
+                },
+                "cause": {
+                  "description": "Who a gift on top goes to; null: none is asked",
+                  "type": ["string", "null"]
+                },
                 "ticketTypes": {
                   "type": "array",
                   "items": {
@@ -12322,6 +12394,80 @@
                         },
                         "required": ["status"],
                         "additionalProperties": false
+                      },
+                      "members": {
+                        "description": "What people on a plan pay, in the MINOR unit; null: the same as everybody",
+                        "type": ["number", "null"]
+                      },
+                      "somePlans": {
+                        "type": "boolean",
+                        "description": "Only some plans get that price"
+                      },
+                      "yours": {
+                        "description": "What this caller pays for one of their own, in the MINOR unit",
+                        "type": ["number", "null"]
+                      },
+                      "opensAt": {
+                        "description": "When this caller may buy it, if not yet",
+                        "type": ["string", "null"]
+                      },
+                      "over": {
+                        "type": "boolean",
+                        "description": "Its sale is over"
+                      },
+                      "pullOut": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "gives": {
+                                  "type": "string",
+                                  "enum": ["money", "credit", "nothing"]
+                                },
+                                "part": {
+                                  "type": "number",
+                                  "description": "Of what was paid, as a percent"
+                                },
+                                "until": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["gives", "part", "until"],
+                              "additionalProperties": false
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "What giving a ticket up gives back, first step first"
+                      },
+                      "payWhat": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "least": {
+                                "type": ["number", "null"]
+                              },
+                              "suggested": {
+                                "type": ["number", "null"]
+                              }
+                            },
+                            "required": ["least", "suggested"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The buyer says what they pay: the least and what to suggest, major unit"
+                      },
+                      "asked": {
+                        "type": "boolean",
+                        "description": "This caller asked to be told when they can have one"
                       },
                       "who": {
                         "type": "object",
@@ -12414,6 +12560,14 @@
                       "deposit",
                       "balanceDue",
                       "availability",
+                      "members",
+                      "somePlans",
+                      "yours",
+                      "opensAt",
+                      "over",
+                      "pullOut",
+                      "payWhat",
+                      "asked",
                       "who",
                       "offer"
                     ],
@@ -12432,6 +12586,9 @@
                 "image",
                 "know",
                 "availability",
+                "most",
+                "friend",
+                "cause",
                 "ticketTypes"
               ],
               "additionalProperties": false
@@ -12471,6 +12628,44 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 100
+                },
+                "people": {
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "personId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "email": {
+                        "type": "string",
+                        "maxLength": 320
+                      }
+                    },
+                    "additionalProperties": {}
+                  },
+                  "description": "Who each ticket is for, instead of a quantity: {} the buyer, { personId } a child of theirs, { name, email? } a guest. Each gets a ticket of their own, and a guest their own link to sign what is due"
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "What they pay for each, minor unit: only where the type is pay what you like"
+                },
+                "gift": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "Something on top for the event's cause, minor unit"
                 }
               },
               "required": ["ticketTypeId"],

@@ -670,6 +670,9 @@ describe("the staff side (step 4)", () => {
     expect(Object.keys(manifest.automations)).toEqual([
       "ticketsByEmail",
       "eventReminder",
+      "canBookNow",
+      "eventMessage",
+      "eventCalledOff",
       "eventEnded",
       "balanceReminders",
     ]);

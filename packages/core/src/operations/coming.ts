@@ -273,8 +273,12 @@ export const orderPullOut = defineOperation({
       });
     }
     const choosing = staff && (input.calledOff || input.give !== undefined);
+    // A pack's automation says what is owed once staff call something off, as a class the business
+    // cancels does (ADR 0560). It chooses no amount, and a person still approves the money.
+    const owing =
+      ctx.origin.surface === "automation" && input.calledOff && input.give === undefined;
     if (choosing) {
-      if (!holdsPermission(ctx.user, ctx.permissionGrants, "orders:refund")) {
+      if (!owing && !holdsPermission(ctx.user, ctx.permissionGrants, "orders:refund")) {
         throw new ForbiddenError("Giving money back needs the permission to refund orders", {
           permission: "orders:refund",
         });

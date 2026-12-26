@@ -2159,6 +2159,12 @@
         "tier": "write"
       },
       "pack": "ticketing"
+    },
+    {
+      "name": "x.ticketing.tellMe",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "ticketing"
     }
   ]
 }

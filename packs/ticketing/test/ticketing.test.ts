@@ -47,14 +47,18 @@ describe("ticketing pack (test host)", () => {
   it("passes the contract and formula checks, and declares its objects and the door role", () => {
     const h = host();
     expect(h.issues).toEqual([]);
-    expect(Object.keys(h.manifest.objects)).toEqual(["event", "tickettype", "ticket"]);
+    expect(Object.keys(h.manifest.objects)).toEqual(["event", "tickettype", "ask", "ticket"]);
     expect(Object.keys(h.manifest.tools)).toEqual([
       "eventsOnSale",
       "orderStart",
       "myTickets",
+      "tellMe",
       "salesSummary",
+      "whoIsComing",
       "checkIn",
       "undoCheckIn",
+      "messageEveryone",
+      "callOff",
     ]);
     expect(h.manifest.tools.orderStart?.audiences).toEqual(["customer", "public"]);
     expect(h.manifest.tools.eventsOnSale).toMatchObject({
@@ -85,6 +89,7 @@ describe("ticketing pack (test host)", () => {
     expect(h.manifest.objects.ticket?.customer).toEqual({
       field: "holder",
       read: ["event", "tickettype", "code", "state"],
+      guardians: {},
       write: [],
     });
     expect(h.manifest.objects.tickettype?.sellable?.grants?.object).toBe("ticket");
@@ -337,6 +342,19 @@ describe("eventsOnSale (test host)", () => {
             : { status: "low", available: 3 },
         "person.whoFits": () => ({ items: [] }),
         "discount.onSale": () => ({ items: [] }),
+        "order.prices": () => ({
+          items: [
+            {
+              id: "tt1",
+              member: 0,
+              somePlans: false,
+              yours: 0,
+              opensAt: null,
+              over: false,
+              pullOut: [],
+            },
+          ],
+        }),
       },
     });
     const out = await h.runTool<{ events: Record<string, unknown>[] }>(
@@ -357,6 +375,11 @@ describe("eventsOnSale (test host)", () => {
             currency: "AUD",
             deposit: 100,
             availability: { status: "low", available: 3 },
+            // What people on a plan pay, and this caller, as the host worked it out.
+            members: 0,
+            yours: 0,
+            payWhat: null,
+            asked: false,
           }),
         ],
       }),

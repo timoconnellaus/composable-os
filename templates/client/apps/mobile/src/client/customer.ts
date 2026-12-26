@@ -829,12 +829,12 @@ export type Operations = {
     output: { people: ({ id: string; orderId: string; kind: ("self") | ("child") | ("guest"); personId: (string) | (null); name: (string) | (null); state: ("held") | ("going"); record: ({ object: string; id: string }) | (null); link: ("none") | ("to_share") | ("emailed") | ("signed") })[] };
   };
   /**
-   * What things on sale cost, for a list of them: what everybody pays, what people on a plan pay, and what the person asked about would pay for one now. A visitor pays what everybody pays. A signed-in customer asks for themselves or someone they act for; staff name a person. Before any offer (discount.onSale); what a purchase comes to is order.quote's. Plans are not answered. Amounts are in the currency's minor unit; 0 is free. Read-only.
+   * What things on sale cost, for a list of them: what everybody pays, what people on a plan pay, and what the person asked about would pay for one now, when they may buy it, and what giving it up gives back. A visitor pays what everybody pays. A signed-in customer asks for themselves or someone they act for; staff name a person. Before any offer (discount.onSale); what a purchase comes to is order.quote's. Plans are not answered. Amounts are in the currency's minor unit; 0 is free. Read-only.
    */
   "order.prices": {
     kind: "query";
     input: { object: string; ids: string[]; personId?: string; location?: string };
-    output: { currency: (string) | (null); items: ({ id: string; price: (number) | (null); member: (number) | (null); somePlans: boolean; yours: (number) | (null) })[] };
+    output: { currency: (string) | (null); items: ({ id: string; price: (number) | (null); member: (number) | (null); somePlans: boolean; yours: (number) | (null); opensAt: (string) | (null); over: boolean; pullOut: (({ gives: ("money") | ("credit") | ("nothing"); part: number; until: string })[]) | (null) })[] };
   };
   /**
    * Give one bought place up (a ticket): it is void, its place is free, and the buyer gets back what order.pullOutQuote says. A signed-in customer gives up what they bought, with `expect` what they were shown: refused (rule pull_out_changed) when it is something else by now. Staff may choose what it gives (`give`, the whole price; needs orders:refund), and say it was called off (`calledOff`): then everything goes back, any gift too. Money back is a refund that a person approves; credit is there at once.
