@@ -1472,6 +1472,46 @@ describe("bookings pack (test host)", () => {
     expect(untold.map((l) => l.bookings[0]?.onHold)).toEqual([null, null]);
   });
 
+  it("a coach reads that a waiter was passed over, and only the front desk why", async () => {
+    const read = async (tool: string, reason: string, held: boolean) => {
+      const h = host({
+        "record.list": (input) =>
+          input.object === "bookings.booking"
+            ? {
+                items: [
+                  {
+                    id: "bkg_1",
+                    values: {
+                      class: "cls_1",
+                      person: "per_ann",
+                      state: "waiting",
+                      passedOverReason: reason,
+                    },
+                  },
+                ],
+                nextCursor: null,
+              }
+            : { items: [], nextCursor: null },
+        "person.may": () => ({
+          items: [{ personId: "per_ann", book: !held, comeIn: true, words: null }],
+        }),
+      });
+      const list = await h.runTool<{ bookings: { passedOver: string | null }[] }>(
+        tool,
+        { classId: "cls_1" },
+        { caller: STAFF },
+      );
+      return list.bookings[0]?.passedOver;
+    };
+    for (const reason of ["no_uses_left", "not_covered", "no_holder", "limited", "ages"]) {
+      expect(await read("roster", reason, false)).toBe("other");
+      expect(await read("classList", reason, false)).toBe(reason);
+    }
+    expect(await read("roster", "on_hold", true)).toBe("on_hold");
+    // The hold has ended since: the list no longer says it, so neither does this.
+    expect(await read("roster", "on_hold", false)).toBe("other");
+  });
+
   it("move makes the new booking naming the old one, so the host moves both in one batch", async () => {
     const h = host();
     expect(

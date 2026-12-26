@@ -3533,6 +3533,16 @@ function waitlistOf(values: Record<string, unknown>): z.infer<typeof waitlistFac
   };
 }
 
+/**
+ * What a coach is told of a waiter who was passed over: that they were, and that they are on hold
+ * where the list says so already. What they hold, or lack, is the front desk's to read.
+ */
+const passedOverForCoach = (
+  reason: string | null,
+  onHoldNow: boolean,
+): "on_hold" | "other" | null =>
+  reason === null ? null : reason === "on_hold" && onHoldNow ? "on_hold" : "other";
+
 /** When a waiter's turn is: staff moved them up, else when they joined (ADR 2252). */
 const turnOf = (booking: RecordShape) =>
   text(booking.values.queuedAt) ?? text(booking.createdAt) ?? "";
@@ -3902,8 +3912,9 @@ export const roster = defineTool({
   description:
     "A class's list for its staff member: the class (as on the day view) and every booking of it with " +
     "the person's name and its state (booked, ticked, not come, waiting with the next one " +
-    "first, cancelled…), whether they were asked about a place and what they said, who marked it " +
-    "and when. Nothing about what anyone paid with. Read-only.",
+    "first, cancelled…), whether they were asked about a place and what they said, or that a free " +
+    "place could not be theirs (never why, but for on hold), who marked it and when. Nothing " +
+    "about what anyone paid with or holds. Read-only.",
   input: z.object({ classId: z.string().min(1).max(64) }),
   output: z.object({
     class: staffClass,
@@ -3916,9 +3927,12 @@ export const roster = defineTool({
         markedBy: z.string().nullable().describe("The name of who marked it"),
         promotedAt: z.string().nullable().describe("When they were moved in from the waitlist"),
         passedOver: z
-          .string()
+          .enum(["on_hold", "other"])
           .nullable()
-          .describe("While waiting: why a free place could not be theirs, as the host's code"),
+          .describe(
+            "While waiting: a free place could not be theirs. on_hold as onHold says it; any other " +
+              "reason is the front desk's to read (see classList)",
+          ),
         waitlist: waitlistFacts,
         healthNote,
         online: z.boolean().describe("They join online, and take no place in the room"),
@@ -3948,7 +3962,10 @@ export const roster = defineTool({
           markedAt: text(booking.values.markedAt),
           markedBy: text(booking.values.markedByName),
           promotedAt: text(booking.values.promotedAt),
-          passedOver: text(booking.values.passedOverReason),
+          passedOver: passedOverForCoach(
+            text(booking.values.passedOverReason),
+            Boolean(held && personId && held.has(personId)),
+          ),
           waitlist: waitlistOf(booking.values),
           healthNote: notes && personId ? notes.has(personId) : null,
           online: flag(booking.values.online),

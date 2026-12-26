@@ -34,11 +34,14 @@ import {
 } from "../capacity/waitlist.ts";
 import {
   answerGuard,
+  closedOn,
   type OfferRules,
   offeringWaitlists,
   offerRules,
+  type UntoldRecord,
   unansweredAsks,
   untold,
+  untoldRecords,
 } from "../capacity/waitlist-offers.ts";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors.ts";
 import type { GateFloor } from "../gate.ts";
@@ -563,29 +566,48 @@ export async function runWaitlistDue(
     }
   }
 
+  /** Who may be told now of a place open on a record: the business's way, the hour, and closed or not. */
+  const tellable = async (t: ReturnType<typeof requireWaitlist>, on: string) => {
+    if (await closedOn(db.query, t, on)) return [];
+    const rules = await rulesOf(t, on);
+    const kinds: ("waiting" | "watching")[] = [];
+    // A free place before the cut-off is everyone's only where the business says so: where the
+    // next is moved in or asked, one is free because nobody waiting could take it.
+    const open = rules.way === "all" || !(await beforeCutoffOn(t, on));
+    if (open && (rules.way === "next" || !rules.quiet)) kinds.push("waiting");
+    if (!rules.quiet) kinds.push("watching");
+    return kinds;
+  };
+
   for (const t of offering) {
     try {
-      for (const one of await untold(db.query, t, now(), maxTold)) {
-        const rules = await rulesOf(t, one.on);
-        if (one.kind === "waiting") {
-          // A free place before the cut-off is everyone's only where the business says so: where
-          // the next is moved in or asked, one is free because nobody waiting could take it.
-          if (rules.way !== "all" && (await beforeCutoffOn(t, one.on))) continue;
-          if (rules.way !== "next" && rules.quiet) continue;
-        } else if (rules.quiet) continue;
-        try {
-          await invoke("waitlist.tell", { object: one.object, id: one.id, on: one.on }, ctx);
-          result.told += 1;
-        } catch (error) {
-          // They left, turned it off, or the class closed, between the read and the write.
-          if (refusalOf(error).rule === "waitlist") continue;
-          result.failed += 1;
-          console.error("waitlist: somebody could not be told of a free place", {
-            object: one.object,
-            id: one.id,
-            error: messageOf(error),
-          });
+      let left = maxTold;
+      let after: UntoldRecord | undefined;
+      while (left > 0) {
+        const page = await untoldRecords(db.query, t, now(), { after, limit: maxTold });
+        for (const { on } of page) {
+          if (left <= 0) break;
+          const kinds = await tellable(t, on);
+          if (!kinds.length) continue;
+          for (const one of await untold(db.query, t, now(), { on, kinds, limit: left })) {
+            left -= 1;
+            try {
+              await invoke("waitlist.tell", { object: one.object, id: one.id, on: one.on }, ctx);
+              result.told += 1;
+            } catch (error) {
+              // They left, turned it off, or the class closed, between the read and the write.
+              if (refusalOf(error).rule === "waitlist") continue;
+              result.failed += 1;
+              console.error("waitlist: somebody could not be told of a free place", {
+                object: one.object,
+                id: one.id,
+                error: messageOf(error),
+              });
+            }
+          }
         }
+        after = page.at(-1);
+        if (page.length < maxTold) break;
       }
     } catch (error) {
       result.failed += 1;

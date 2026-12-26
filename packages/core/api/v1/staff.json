@@ -148263,7 +148263,7 @@
     },
     {
       "name": "x.bookings.roster",
-      "description": "A class's list for its staff member: the class (as on the day view) and every booking of it with the person's name and its state (booked, ticked, not come, waiting with the next one first, cancelled…), whether they were asked about a place and what they said, who marked it and when. Nothing about what anyone paid with. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "A class's list for its staff member: the class (as on the day view) and every booking of it with the person's name and its state (booked, ticked, not come, waiting with the next one first, cancelled…), whether they were asked about a place and what they said, or that a free place could not be theirs (never why, but for on hold), who marked it and when. Nothing about what anyone paid with or holds. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -148614,11 +148614,19 @@
                   ]
                 },
                 "passedOver": {
-                  "description": "While waiting: why a free place could not be theirs, as the host's code",
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "on_hold",
+                        "other"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "While waiting: a free place could not be theirs. on_hold as onHold says it; any other reason is the front desk's to read (see classList)"
                 },
                 "waitlist": {
                   "anyOf": [

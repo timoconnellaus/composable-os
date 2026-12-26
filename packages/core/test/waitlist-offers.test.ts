@@ -195,7 +195,8 @@ const STARTS = local("18:00");
 const NOW = local("10:00", 9);
 const plus = (iso: string, minutes: number) =>
   new Date(Date.parse(iso) + minutes * 60_000).toISOString();
-const tick = (now: string) => runWaitlistDue(db, { clock: () => new Date(now) });
+const tick = (now: string, maxTold?: number) =>
+  runWaitlistDue(db, { clock: () => new Date(now), ...(maxTold ? { maxTold } : {}) });
 const system = (now: string) =>
   context(admin, {
     clock: () => new Date(now),
@@ -589,6 +590,41 @@ describe("only told (the bell)", () => {
     expect((await values(off, BELL)).toldAt).toBeNull();
     // Theirs rang too: they had cancelled.
     expect((await values(inIt, BELL)).toldAt).toBe(plus(NOW, 1));
+  });
+
+  it("a cancelled class's bells are left alone: nothing is tried, and nothing is written", async () => {
+    const { k, booked } = await full(0);
+    const id = await bell(k, await person());
+    await invoke("record.update", { object: KLASS, id: k, values: { off: true } }, at(NOW));
+    await move(booked, "cancelled");
+    const tries = async () =>
+      (
+        await rawSql.first<{ n: number }>(
+          "SELECT CAST(count(*) AS int) AS n FROM core_audit WHERE operation = 'waitlist.tell'",
+        )
+      )?.n;
+    const before = await tries();
+    expect(await tick(NOW)).toMatchObject({ told: 0, failed: 0 });
+    expect(await tick(plus(NOW, 1))).toMatchObject({ told: 0, failed: 0 });
+    expect(await tries()).toBe(before);
+    expect((await values(id, BELL)).toldAt).toBeNull();
+  });
+
+  it("people who are not to be told yet never keep others from being told", async () => {
+    // A sooner class that books its next person in: three wait beside a free place they could not
+    // have, and it is not theirs to be told of before the cut-off.
+    const sooner = await full(3, { way: "next", startsAt: plus(STARTS, -240) });
+    const later = await full(0, { startsAt: plus(STARTS, -180) });
+    const id = await bell(later.k, await person());
+    await rawSql.run(
+      "UPDATE core_capacity SET places = 2 WHERE object_type = ? AND record_id = ?",
+      KLASS,
+      sooner.k,
+    );
+    await move(later.booked, "cancelled");
+    expect(await tick(NOW, 1)).toMatchObject({ told: 1 });
+    expect((await values(id, BELL)).toldAt).not.toBeNull();
+    expect((await values(sooner.waiting[0] as string)).toldAt).toBeNull();
   });
 });
 

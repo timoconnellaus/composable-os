@@ -18,7 +18,7 @@ import { CompiledQuery } from "kysely";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
-import { type PathReader, pathReader, windowNumber } from "../records/windows.ts";
+import { type PathReader, pathReader, staffOnlySet, windowNumber } from "../records/windows.ts";
 import { isTimezone, loadGeneralSettings } from "../settings.ts";
 import { localParts } from "../time/local.ts";
 import { orgReader } from "../visibility/index.ts";
@@ -199,32 +199,40 @@ function watchOf(t: WaitlistTarget): WatchTable | null {
   return on && person && active && toldAt ? { object, on, person, active, toldAt } : null;
 }
 
+/** Which of the people to tell are asked for. */
+type ToldKind = ToTell["kind"];
+
 /**
- * Who has not been told of a place that is free now on a record that has not started, soonest
- * start first. Somebody told once is told again only when another place came free since: a claim
- * on the record was given back after they were told. Whoever last answered no is not told (they
- * are asked about the next place, where the business asks), nor is anyone with a place already.
+ * SQL: who has not been told of a place that is free now on a record that has not started, as rows
+ * of `kind, id, on_id, starts, turn`. Somebody told once is told again only when another place came
+ * free since: a claim on the record was given back after they were told. Whoever last answered no
+ * is not told (they are asked about the next place, where the business asks), nor is anyone with a
+ * place already. `on` keeps it to one record.
  */
-export async function untold(
-  db: HandlerContext["db"],
+function untoldSql(
   t: WaitlistTarget,
   now: string,
-  limit: number,
-): Promise<ToTell[]> {
+  { kinds, on }: { kinds: readonly ToldKind[]; on?: string },
+): { text: string; params: unknown[] } | null {
   const { until } = t.waitlist;
   const at = (typeof until === "string" ? until : until.at).split(".")[1];
   const claimed = getObject(t.claims.object);
   const starts = claimed?.fields.find((f) => f.name === at)?.column;
-  if (!claimed || !starts || !t.offers) return [];
-  const free = (on: string) =>
-    `JOIN ${ident(claimed.source)} k ON k.id = ${on} AND k.${ident(starts)} > CAST(? AS timestamptz) JOIN core_capacity c ON c.object_type = ? AND c.record_id = k.id AND (c.places IS NULL OR c.held + c.taken < c.places)`;
+  if (!claimed || !starts || !t.offers) return null;
+  const free = (onSql: string) =>
+    `JOIN ${ident(claimed.source)} k ON k.id = ${onSql} AND k.${ident(starts)} > CAST(? AS timestamptz)${on === undefined ? "" : " AND k.id = ?"} JOIN core_capacity c ON c.object_type = ? AND c.record_id = k.id AND (c.places IS NULL OR c.held + c.taken < c.places)`;
+  const freeParams = [now, ...(on === undefined ? [] : [on]), t.claims.object];
   const since = (told: string) =>
     `(${told} IS NULL OR ${told} < (SELECT max(r.released_at) FROM core_capacity_claim r WHERE r.object_type = c.object_type AND r.record_id = c.record_id AND r.state = 'released'))`;
-  const parts = [
-    `SELECT 'waiting' AS kind, w.id, k.id AS on_id, k.${ident(starts)} AS starts, ${orderSql(t)} AS turn FROM ${ident(t.source)} w ${free(`w.${ident(t.onColumn)}`)} WHERE w.${ident(t.stateColumn)} = ? AND ${since(`w.${ident(t.offers.toldAt)}`)} AND coalesce(w.${ident(t.offers.answer)}, '') != 'no'`,
-  ];
-  const params: unknown[] = [now, t.claims.object, t.waitlist.state];
-  const watch = watchOf(t);
+  const parts: string[] = [];
+  const params: unknown[] = [];
+  if (kinds.includes("waiting")) {
+    parts.push(
+      `SELECT 'waiting' AS kind, w.id, k.id AS on_id, k.${ident(starts)} AS starts, ${orderSql(t)} AS turn FROM ${ident(t.source)} w ${free(`w.${ident(t.onColumn)}`)} WHERE w.${ident(t.stateColumn)} = ? AND ${since(`w.${ident(t.offers.toldAt)}`)} AND coalesce(w.${ident(t.offers.answer)}, '') != 'no'`,
+    );
+    params.push(...freeParams, t.waitlist.state);
+  }
+  const watch = kinds.includes("watching") ? watchOf(t) : null;
   const personField = t.object.customer?.field;
   const person = t.object.fields.find((f) => f.name === personField)?.column;
   if (watch && person) {
@@ -232,20 +240,71 @@ export async function untold(
     parts.push(
       `SELECT 'watching' AS kind, b.id, k.id AS on_id, k.${ident(starts)} AS starts, b.created_at AS turn FROM ${ident(watch.object.source)} b ${free(`b.${ident(watch.on)}`)} WHERE b.${ident(watch.active)} AND ${since(`b.${ident(watch.toldAt)}`)} AND NOT EXISTS (SELECT 1 FROM ${ident(t.source)} w WHERE w.${ident(t.onColumn)} = k.id AND w.${ident(person)} = b.${ident(watch.person)} AND w.${ident(t.stateColumn)} IN (${taking.map(() => "?").join(", ")}))`,
     );
-    params.push(now, t.claims.object, ...taking);
+    params.push(...freeParams, ...taking);
   }
-  const { rows } = await db.executeQuery<{ kind: ToTell["kind"]; id: string; on_id: string }>(
+  return parts.length ? { text: parts.join(" UNION ALL "), params } : null;
+}
+
+/** Where a page of `untoldRecords` ended. */
+export interface UntoldRecord {
+  on: string;
+  starts: string;
+}
+
+/**
+ * The records somebody has not been told of a free place on, soonest start first, a page at a
+ * time. Which of them may be told now is decided for each record (the business's way, quiet hours,
+ * whether it is closed), so those who may not are never in the way of the others.
+ */
+export async function untoldRecords(
+  db: HandlerContext["db"],
+  t: WaitlistTarget,
+  now: string,
+  { after, limit }: { after: UntoldRecord | undefined; limit: number },
+): Promise<UntoldRecord[]> {
+  const q = untoldSql(t, now, { kinds: ["waiting", "watching"] });
+  if (!q) return [];
+  const { rows } = await db.executeQuery<{ on_id: string; at: string }>(
     CompiledQuery.raw(
-      `SELECT kind, id, on_id FROM (${parts.join(" UNION ALL ")}) q ORDER BY starts, on_id, turn, id LIMIT ?`,
-      [...params, limit],
+      `SELECT on_id, CAST(starts AS text) AS at FROM (SELECT DISTINCT on_id, starts FROM (${q.text}) q) r${after ? " WHERE (starts, on_id) > (CAST(? AS timestamptz), ?)" : ""} ORDER BY starts, on_id LIMIT ?`,
+      [...q.params, ...(after ? [after.starts, after.on] : []), limit],
     ),
   );
+  return rows.map((r) => ({ on: r.on_id, starts: r.at }));
+}
+
+/** Who on one record has not been told of the place free on it, of the kinds asked for. */
+export async function untold(
+  db: HandlerContext["db"],
+  t: WaitlistTarget,
+  now: string,
+  options: { on: string; kinds: readonly ToldKind[]; limit: number },
+): Promise<ToTell[]> {
+  const q = untoldSql(t, now, options);
+  if (!q) return [];
+  const { rows } = await db.executeQuery<{ kind: ToldKind; id: string }>(
+    CompiledQuery.raw(`SELECT kind, id FROM (${q.text}) q ORDER BY turn, id LIMIT ?`, [
+      ...q.params,
+      options.limit,
+    ]),
+  );
+  const watched = watchOf(t)?.object.name;
   return rows.map((r) => ({
-    object: r.kind === "waiting" ? t.object.name : (watch as WatchTable).object.name,
+    object: r.kind === "waiting" ? t.object.name : (watched as string),
     id: r.id,
-    on: r.on_id,
+    on: options.on,
     kind: r.kind,
   }));
+}
+
+/** Whether what a waitlist's places are for is closed: cancelled, or done. */
+export async function closedOn(
+  db: HandlerContext["db"],
+  t: WaitlistTarget,
+  on: string,
+): Promise<boolean> {
+  const reader = pathReader(orgReader(db), t.object, { [t.claims.on]: on });
+  return staffOnlySet(reader, t.object.states?.create?.closed);
 }
 
 /** The waitlist whose places `object`'s records only want to be told of, with its own fields. */

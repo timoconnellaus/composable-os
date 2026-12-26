@@ -24,6 +24,7 @@ import {
   answerGuard,
   askGuard,
   beforeFirst,
+  closedOn,
   heldForNobody,
   watchedWaitlist,
 } from "../capacity/waitlist-offers.ts";
@@ -32,7 +33,6 @@ import type { WaitlistOffersDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { hostView } from "../orders/moves.ts";
-import { pathReader, staffOnlySet } from "../records/windows.ts";
 import { orgReader } from "../visibility/index.ts";
 import { loadRecord, type RecordOutput, updateRecord } from "./record.ts";
 import { requireExtensionObject } from "./record-shape.ts";
@@ -297,9 +297,7 @@ export const waitlistTell = defineOperation({
     const watched = watchedWaitlist(input.object);
     const t = watched ?? requireOffers(input.object).t;
     const offers = t.waitlist.offers as WaitlistOffersDefinition;
-    const closed = t.object.states?.create?.closed;
-    const reader = pathReader(orgReader(ctx.db), t.object, { [t.claims.on]: input.on });
-    if (await staffOnlySet(reader, closed)) {
+    if (await closedOn(ctx.db, t, input.on)) {
       throw refuse("closed", "What the place is for is closed");
     }
     if (watched && offers.watch) {

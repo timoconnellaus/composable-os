@@ -876,7 +876,7 @@ A class's list for staff: the class (as on the day view) and every booking of it
 
 ### roster
 
-A class's list for its staff member: the class (as on the day view) and every booking of it with the person's name and its state (booked, ticked, not come, waiting with the next one first, cancelled…), whether they were asked about a place and what they said, who marked it and when. Nothing about what anyone paid with. Read-only.
+A class's list for its staff member: the class (as on the day view) and every booking of it with the person's name and its state (booked, ticked, not come, waiting with the next one first, cancelled…), whether they were asked about a place and what they said, or that a free place could not be theirs (never why, but for on hold), who marked it and when. Nothing about what anyone paid with or holds. Read-only.
 
 |  |  |
 | --- | --- |
@@ -937,7 +937,7 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `bookings[].markedAt` | string or null | yes |   |   |
 | `bookings[].markedBy` | string or null | yes |   | The name of who marked it |
 | `bookings[].promotedAt` | string or null | yes |   | When they were moved in from the waitlist |
-| `bookings[].passedOver` | string or null | yes |   | While waiting: why a free place could not be theirs, as the host's code |
+| `bookings[].passedOver` | `"on_hold"`, `"other"` or null | yes |   | While waiting: a free place could not be theirs. on_hold as onHold says it; any other reason is the front desk's to read (see classList) |
 | `bookings[].waitlist` | object or null | yes |   | Asked about a place, or told of one; null when neither |
 | `bookings[].waitlist.askedAt` | string or null | yes |   | When they were last asked if they want a place |
 | `bookings[].waitlist.answerBy` | string or null | yes |   | Until when they may say yes, or could |

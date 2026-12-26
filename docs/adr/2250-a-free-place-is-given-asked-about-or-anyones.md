@@ -36,10 +36,15 @@ somebody to pass the place on when no answer comes, at a sensible hour.
    counter settles: one gets it, and the others are told it is gone and stay on the waitlist.
 8. **A bell is not a waiter.** `offers.watch` names an object of the pack for somebody who only wants
    to know when a place opens. It holds no place in line, spends nothing and counts towards no limit.
+   Who may be told is decided for each class before its people are read, so a cancelled class, or
+   one whose places go to the next person, never uses up a minute's messages.
 9. **Times the host works out may go in routine mail.** "Say yes by 11:20 am" is a sum of a person's
    setting and the clock. ADR 0590 holds a value nobody stands behind, so the two times of a waitlist
    (`waitlistTimes`) are allowed on the waiter's own record, and only there. In return the contract
    check refuses a pack whose lengths of time an AI could set (`personApproves`).
+
+10. **A coach reads that someone was passed over, never what they lack.** The front desk's list has
+    the reason. "On hold" is said to a coach where the list says it already (ADR 2060).
 
 ## Considered
 
