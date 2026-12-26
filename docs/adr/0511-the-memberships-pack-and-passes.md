@@ -111,3 +111,8 @@ A membership plan's price is no longer a field of the plan paid every month: `me
 records hold it, and the upgrade gave each plan one with what it had, every month and no contract. The
 pack gains the payment day and "show prices by the week" settings, the plan editor in place of the
 general form, and the plans list and plan page that show each price.
+
+## Amended 2026-12-26 (stage 182, [ADR 2420](2420-when-a-pass-starts.md))
+A pass type may say when its days start (`grants.valid.starts`): bought, the first booking, the first
+visit or when staff say. Its days are then whole local days, ending at midnight. A type with nothing set keeps
+the rule above.
