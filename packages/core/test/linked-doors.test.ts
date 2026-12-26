@@ -866,8 +866,16 @@ describe("opening a door", () => {
     const several = () => staff("door.linked.events", { several: true });
     const { items } = await several();
     expect(items).toMatchObject([{ people: 2, person: { id }, door: { name: "Front door" } }]);
+    // On Today, with the time, until someone has looked.
+    const today = async () =>
+      (await staff("today.get", {})).items.find((i: Any) => i.key === "host.doorEntries");
+    expect(await today()).toMatchObject({ value: 1, state: "attention" });
+    expect((await staff("today.rows", { key: "host.doorEntries" })).items).toMatchObject([
+      { detail: expect.stringMatching(/^Front door, .*10:01/), record: { object: "person", id } },
+    ]);
     await staff("door.linked.looked", { id: items[0].id });
     expect((await several()).items).toEqual([]);
+    expect(await today()).toBeUndefined();
     expect(await rawSql.all("SELECT id FROM core_person_stop WHERE person_id = ?", id)).toEqual([]);
   });
 });

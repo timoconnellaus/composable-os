@@ -768,6 +768,44 @@ export async function createCustomer(
     now,
   );
   customer.secrets.push(visit, doorEvent, `VisitReason-${tag}`, `DoorReason-${tag}`);
+  // The doors that open by themselves (stage 190, ADRs 2501 and 2503): their card, what the doors
+  // were told of them, and an entry.
+  const [door, key, entry] = [`drl_${tag}`, `drk_${tag}`, `dle_${tag}`];
+  await rawSql.run(
+    `INSERT INTO core_linked_door (id, connection_id, provider_door, name, location_id, created_at, updated_at)
+     VALUES (?, 'con_none', ?, 'Side door', ?, ?, ?)`,
+    door,
+    tag,
+    MAIN_LOCATION_ID,
+    now,
+    now,
+  );
+  await rawSql.run(
+    `INSERT INTO core_door_key (id, person_id, kind, label, value_hmac, given_at)
+     VALUES (?, ?, 'card', ?, ?, ?)`,
+    key,
+    person.id,
+    `Label-${tag}`,
+    `Hmac-${tag}`,
+    now,
+  );
+  await rawSql.run(
+    "INSERT INTO core_door_entry (person_id, due_at, told) VALUES (?, ?, ?)",
+    person.id,
+    now,
+    `{"mark":"Told-${tag}","keys":["${key}"]}`,
+  );
+  await rawSql.run(
+    `INSERT INTO core_linked_door_event (id, door_id, what, person_id, key_id, how, reason, at)
+     VALUES (?, ?, 'refused', ?, ?, 'card', ?, ?)`,
+    entry,
+    door,
+    person.id,
+    key,
+    `Refused-${tag}`,
+    now,
+  );
+  customer.secrets.push(key, entry, `Label-${tag}`, `Hmac-${tag}`, `Told-${tag}`, `Refused-${tag}`);
   await givePrograms(admin, customer, person.id, tag);
   if (options.family) await giveFamily(admin, customer, person.id, tag);
   return customer;
@@ -1169,7 +1207,7 @@ export async function snapshot(customer: Customer): Promise<string> {
     ),
   );
   // And when they came in (ADR 2290).
-  for (const table of ["core_visit", "core_door_event"]) {
+  for (const table of ["core_visit", "core_door_event", "core_door_key", "core_linked_door_event"]) {
     rows.push(
       await rawSql.all(
         `SELECT * FROM ${table} WHERE person_id = ? ORDER BY id`,
@@ -1177,6 +1215,13 @@ export async function snapshot(customer: Customer): Promise<string> {
       ),
     );
   }
+  // And what the doors were told of them (ADR 2501).
+  rows.push(
+    await rawSql.first(
+      "SELECT * FROM core_door_entry WHERE person_id = ?",
+      customer.principal.personId,
+    ),
+  );
   // Their children and the links (ADR 0540): no one else's call may change them either.
   for (const id of customer.dependants) {
     rows.push(await rawSql.first("SELECT * FROM core_person WHERE id = ?", id));
