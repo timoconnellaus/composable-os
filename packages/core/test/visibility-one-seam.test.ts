@@ -188,6 +188,13 @@ const WHY = {
    */
   who: "who can have something: family facts and the name of one settled Person, and whose card waits",
   /**
+   * Warnings (stage 180, ADR 2400): the given names of the caller's own Person and of a child
+   * linked to them now, beside their own warnings; and for `people:hold` staff, whose words an
+   * answer is and what the Person last paid, after the Person was read through the seam.
+   */
+  warnings:
+    "warnings: whose a warning or an answer is, for them, their parent or people:hold staff",
+  /**
    * The accounting outbox's runner (stage 61 step 6, ADR 1660), org-wide with no caller: an issued
    * invoice or credit note it sends to the books, its lines and its bill-to as printed, which the
    * `rec_*` views do not carry (the bill-to's own columns; lines are no object).
@@ -341,6 +348,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Stage 30 step 3 (ADR 0673): a member's check of a number reads their own Person's phones (the
   // principal's, never one from input), to send a code only to a number on their record.
   "operations/me-phone.ts": [1, WHY.part],
+  "operations/me-warnings.ts": [1, WHY.warnings],
+  "operations/warning.ts": [2, WHY.warnings],
   "operations/organisation.ts": [9, WHY.write],
   // Stage 35 step 8 (ADR 1640): the deposit invoice of the quote a link opened, and the number
   // of the quote an invoice a link opened came from.

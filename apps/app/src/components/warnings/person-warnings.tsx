@@ -18,7 +18,7 @@ import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 import { ErrorState } from "#/components/empty-state";
 import { useBusinessZone, useHoldAccess } from "#/components/people/hold-access";
-import { formatDate } from "#/lib/format";
+import { holdDay } from "#/lib/format";
 import { useOp } from "#/lib/query";
 import { FeeSheet } from "./fee-sheet";
 import { WarningSheet } from "./warning-sheet";
@@ -71,22 +71,26 @@ export function PersonWarnings({ personId, name }: { personId: string; name: str
           <ul className="divide-y" aria-label="Warnings">
             {items.map((warning) => (
               <li key={warning.id}>
-                <button
-                  type="button"
-                  className="flex min-h-11 w-full items-center gap-3 rounded-sm py-2 text-left hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-ring"
+                <Button
+                  variant="ghost"
+                  className="h-auto min-h-11 w-full justify-start gap-3 whitespace-normal px-0 py-2 text-left has-[>svg]:px-0"
                   onClick={() => setOpen(warning.id)}
                 >
                   <span className="grid min-w-0 flex-1 gap-0.5">
                     <span className="break-words font-medium">{titleOf(warning)}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {[didWords(warning, zone), formatDate(warning.givenAt), warning.givenBy?.name]
+                    <span className="font-normal text-xs text-muted-foreground">
+                      {[
+                        didWords(warning, zone),
+                        holdDay(warning.givenAt, zone),
+                        warning.givenBy?.name,
+                      ]
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
                   </span>
                   {warning.waiting ? <Badge variant="warning">They answered</Badge> : null}
                   <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

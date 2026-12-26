@@ -94,4 +94,7 @@ location only (a class has no location on main until stage 168); a message as a 
 
 ## Status
 
-- **Steps 1 to 4** — building
+- **Step 1** — in progress — branch `claude/project-thread-gsbyt2`
+- **Step 2** — in progress — branch `claude/project-thread-gsbyt2`
+- **Step 3** — in progress — branch `claude/project-thread-gsbyt2`
+- **Step 4** — in progress — branch `claude/project-thread-gsbyt2`

@@ -1753,3 +1753,71 @@ Change your own name or primary phone, as a signed-in customer. Only the fields 
 | `familyName` | string or null | yes |   |   |
 | `primaryEmail` | string or null | yes |   |   |
 | `primaryPhone` | string or null | yes |   |   |
+
+## me.warning.answer
+
+Tell the business your side of a warning you were given, or a child linked to you was. Staff who may put people on hold read it and can answer.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The warning (wrn_…) |
+| `words` | string | yes | min length 1, max length 2000 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+
+## me.warnings
+
+The warnings, suspensions and set fees you were given, as a signed-in customer, or a child linked to you was, the newest first: which house rule, what you were told, until when, whether it was taken back, and what you and the business said since. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].person` | object | yes |   |   |
+| `items[].person.id` | string | yes |   |   |
+| `items[].person.name` | string | yes |   |   |
+| `items[].person.self` | boolean | yes |   |   |
+| `items[].does` | `"warn"`, `"suspend"`, `"end"`, `"fee"` | yes |   |   |
+| `items[].about` | string or null | yes |   | The house rule, or the fee's name |
+| `items[].told` | string or null | yes |   |   |
+| `items[].at` | string | yes |   |   |
+| `items[].from` | string or null | yes |   |   |
+| `items[].until` | string or null | yes |   | When a suspension ends; null: when staff say |
+| `items[].live` | boolean | yes |   | It stops them booking and coming in now |
+| `items[].over` | boolean | yes |   | A suspension that has ended |
+| `items[].fee` | object or null | yes |   |   |
+| `items[].fee.amount` | number | yes |   |   |
+| `items[].fee.currency` | string | yes |   |   |
+| `items[].takenBackAt` | string or null | yes |   |   |
+| `items[].mayAnswer` | boolean | yes |   |   |
+| `items[].messages` | array of object | yes |   |   |
+| `items[].messages[].mine` | boolean | yes |   |   |
+| `items[].messages[].words` | string | yes |   |   |
+| `items[].messages[].at` | string | yes |   |   |

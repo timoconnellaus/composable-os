@@ -411,7 +411,8 @@ export async function grantable(
     "subscriptions:manage":
       "End or keep going {term:customers}' subscriptions, and see and ask for what they owe",
     "people:link": "Link a parent or guardian to a child, and end the link",
-    "people:hold": "Put someone's bookings on hold, limit what they can book, give warnings, and see why",
+    "people:hold":
+      "Put someone's bookings on hold, limit what they can book, give warnings, and see why",
     "proof:check": "Check the cards and other proof people send for a price",
     "practitioners:manage": "Invite outside practitioners and end their accounts",
     "screens:upload": "Upload and seal versions of the screens, and see them (publishing is apart)",

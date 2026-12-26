@@ -33,7 +33,8 @@ const mine: Out<"me.warnings"> = {
         },
         {
           mine: false,
-          words: "Thanks for telling us. Visitors need to sign in at the desk first. Call in and we'll talk it over.",
+          words:
+            "Thanks for telling us. Visitors need to sign in at the desk first. Call in and we'll talk it over.",
           at: at("09:28"),
         },
       ],

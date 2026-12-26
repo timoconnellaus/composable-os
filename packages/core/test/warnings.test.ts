@@ -471,6 +471,19 @@ describe("a warning", () => {
     const other = await createBuyer(admin, unique("other"));
     expect((await mine(other)).items).toEqual([]);
   });
+
+  it("is a part of the account only for someone who can read one: never for one only written down", async () => {
+    const shown = async (buyer: Buyer) =>
+      (await run<{ sections: { key: string }[] }>("me.portal", {}, as(buyer))).sections.some(
+        (s) => s.key === "warnings",
+      );
+    const buyer = await createBuyer(admin, "shown");
+    await give(idOf(buyer), "note");
+    expect(await shown(buyer)).toBe(false);
+    await give(idOf(buyer), "warn");
+    expect(await shown(buyer)).toBe(true);
+    expect(await shown(await createBuyer(admin, "stranger"))).toBe(false);
+  });
 });
 
 describe("a suspension", () => {

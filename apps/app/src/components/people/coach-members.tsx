@@ -94,6 +94,7 @@ const STATE_WORDS: Record<string, string> = {
   waiting: "Waiting list",
   cancelled: "Cancelled",
   late_cancelled: "Cancelled late",
+  lost: "Cancelled",
   cancelled_by_us: "Class cancelled",
   excused: "Excused",
   moved: "Moved",

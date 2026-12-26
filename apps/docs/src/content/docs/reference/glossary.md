@@ -3559,7 +3559,35 @@ A person who can't book, or can't come in, or neither, until a day or until staf
 `people:hold` read, what it covers, and who set and ended it. Several can be live, and the latest end
 wins. Money owed is the same thing worked out by the host, with no row. A held person can still open
 their account, pay and read messages. Staff may **book anyway**, with a reason kept on the booking.
-_Avoid_: blocked, banned, stopped, suspended, frozen (a membership is paused, which is about money)
+_Avoid_: blocked, banned, stopped, suspended (only where a warning made the hold), frozen (a membership
+is paused, which is about money)
+
+### Warning
+
+(stage 180, ADR 2400)
+
+A record of something a person did against a business's rules, and what the business did about it: only
+written down, warned, suspended, their membership ended, or a **set fee** added (`core_warning`). The
+business's **steps** say what follows the 1st time, the 2nd and so on, and a warning older than the
+business's months doesn't **count**. The person reads the message and can answer; what happened, as staff
+wrote it, is only for staff with `people:hold`. Staff can **take it back**, which undoes what it did.
+_Avoid_: strike, offence, penalty, violation, infraction
+
+### Suspended
+
+(stage 180)
+
+On hold because of a warning: can't book or get in until a day, or until staff end it. Their bookings in
+that time are given back, **lost** (cancelled, and what paid for them isn't returned) or kept.
+_Avoid_: banned; barred (a membership that was ended and "can't join again" is its own thing)
+
+### Set fee
+
+(stage 180)
+
+A fee on the business's own list, with a name and an amount, that staff add to a person with a note. It
+is a **waiting charge**, and the person is told first.
+_Avoid_: fine, penalty, surcharge
 
 ### Visit
 

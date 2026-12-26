@@ -140,5 +140,6 @@ Every operation in the core registry, grouped by the first part of its name. Any
 - [`visit`](/reference/operations/visit/)
 - [`voice`](/reference/operations/voice/)
 - [`waitlist`](/reference/operations/waitlist/)
+- [`warning`](/reference/operations/warning/)
 - [`widget`](/reference/operations/widget/)
 - [`wording`](/reference/operations/wording/)

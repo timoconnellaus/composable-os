@@ -128,7 +128,9 @@ function WarningForm({
     ...(note.trim() ? { note: note.trim() } : {}),
     ...(photoId ? { photoId } : {}),
   };
-  const leave = () => navigate({ to: "/people/$id", params: { id: personId } });
+  // Back to the tab their warnings are on.
+  const leave = () =>
+    navigate({ to: "/people/$id", params: { id: personId }, search: { tab: "overview" } });
 
   function choose(next: Does | "note") {
     if (next === "note") void writeDown();

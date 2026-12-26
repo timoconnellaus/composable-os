@@ -1,6 +1,6 @@
 // The words of warnings, suspensions and set fees on the staff's screens (stage 180).
 import type { CoreOutput } from "@composable-os/core";
-import { formatDate, holdDay } from "#/lib/format";
+import { holdDay } from "#/lib/format";
 import { formatMoney } from "#/lib/money";
 
 export type Warning = CoreOutput<"warning.list">["items"][number];
@@ -67,7 +67,7 @@ export function didWords(warning: Warning, zone: string | undefined): string {
     case "fee":
       return warning.fee ? `Fee, ${formatMoney(warning.fee.amount, warning.fee.currency)}` : "Fee";
     case "suspend":
-      if (warning.endedAt) return `Suspended, ended early on ${formatDate(warning.endedAt)}`;
+      if (warning.endedAt) return `Suspended, ended early on ${holdDay(warning.endedAt, zone)}`;
       if (!warning.until) return "Suspended until you end it";
       return `${warning.live ? "Suspended until" : "Was suspended until"} ${holdDay(warning.until, zone)}`;
     case "end": {

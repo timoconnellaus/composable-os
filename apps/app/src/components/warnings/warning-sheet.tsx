@@ -12,7 +12,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { formatDate, formatDateTime } from "#/lib/format";
+import { formatDateTime, holdDay } from "#/lib/format";
 import { callOp } from "#/lib/operations";
 import { errorMessage, invalidateOps, useOp, useOpMutation } from "#/lib/query";
 import { CHANGES, sayUnpaid } from "./warning-banner";
@@ -130,7 +130,7 @@ export function WarningSheet({
           <DetailItem
             label="Taken back"
             value={[
-              [warning.takenBack.by?.name, formatDate(warning.takenBack.at)]
+              [warning.takenBack.by?.name, holdDay(warning.takenBack.at, zone)]
                 .filter(Boolean)
                 .join(", "),
               warning.takenBack.why,

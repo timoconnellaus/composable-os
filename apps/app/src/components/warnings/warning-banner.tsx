@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { useBusinessZone } from "#/components/people/hold-access";
 import { holdDay } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
-import { titleOf, type Warning } from "./words";
+import type { Warning } from "./words";
 
 /** What ending or taking back a suspension, or letting someone back, changes on their page. */
 export const CHANGES = ["person.", "record.", "extension.", "subscription.", "owing."];
@@ -60,9 +60,9 @@ export function WarningBanner({
     <Alert variant="warning" role="status">
       <CirclePauseIcon aria-hidden />
       <AlertTitle className="line-clamp-none">{title}</AlertTitle>
-      {live ? (
+      {live?.about ? (
         <AlertDescription className="text-warning-foreground">
-          <p>{titleOf(live)}</p>
+          <p>{live.about}</p>
         </AlertDescription>
       ) : null}
       {live && list.data?.mayDecide ? (

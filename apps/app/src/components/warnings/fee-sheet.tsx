@@ -95,13 +95,13 @@ export function FeeSheet({
     >
       <Form
         id="set-fee"
-        className="grid gap-4"
+        className="grid grid-cols-1 gap-4"
         onSubmit={(event) => {
           event.preventDefault();
           void onAdd();
         }}
       >
-        <Field need="required" missing="Pick a fee" className="grid gap-2">
+        <Field need="required" missing="Pick a fee" className="grid grid-cols-1 gap-2">
           <FieldLabel htmlFor="fee-pick">Which fee</FieldLabel>
           <Select
             value={id}
