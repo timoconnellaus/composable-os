@@ -1465,7 +1465,7 @@ export const cancel = defineTool({
         return {
           ...refusal,
           reason: "changed" as const,
-          message: "It is now too late to cancel in time. Cancelling now keeps the class used.",
+          message: "Cancelling is late now. Look again at what it does before you cancel.",
         };
       }
       return refusal;

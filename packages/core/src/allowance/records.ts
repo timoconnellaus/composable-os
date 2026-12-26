@@ -17,7 +17,7 @@
 // against the counters as they are plus what the same call has already spent or given back.
 
 import { flag } from "@composable-os/db";
-import { CompiledQuery } from "kysely";
+import { CompiledQuery, sql } from "kysely";
 import { sortedJson } from "../ai/sorted-json.ts";
 import {
   type AllowanceRefusalDetails,
@@ -484,37 +484,53 @@ export interface Candidate {
   waiting: Waiting | null;
 }
 
-/** What a waiting holder already pays for, by its times: where its days will have to reach. */
+/**
+ * What a waiting holder already pays for that can still begin its days, by its times: where they
+ * will have to reach. Only what is still to come: something its person missed, or left too late to
+ * have it back, keeps its use and starts nothing. `except`: a use this write gives back.
+ */
 async function waitingFor(
   ctx: DbContext,
   def: HolderDefinition,
   holder: RecordRef,
   values: Values,
+  except: string | null,
 ): Promise<Waiting | null> {
   const waiting = waitingOf(def, values);
   if (!waiting) return null;
-  const row = await ctx.db
-    .selectFrom("core_allowance_use")
-    .select((eb) => [eb.fn.min("at").as("first"), eb.fn.max("at").as("last")])
-    .where("object_type", "=", holder.object)
-    .where("record_id", "=", holder.id)
-    .where("returned_at", "is", null)
-    .executeTakeFirst();
-  return { ...waiting, first: iso(row?.first), last: iso(row?.last) };
+  const times: string[] = [];
+  for (const name of new Set(def.spendsOn.map((s) => s.object))) {
+    const spender = getObject(name);
+    const state = spender?.fields.find((f) => f.name === spender.states?.field);
+    const column = state ? viewColumnOf(state) : null;
+    const spends = spender ? spenderOf(spender) : null;
+    if (!spender || !spends || !column) continue;
+    const { rows } = await sql<{ first: string | null; last: string | null }>`
+      SELECT min(u.at) AS first, max(u.at) AS last FROM core_allowance_use u
+      JOIN ${sql.raw(spender.source)} s ON s.id = u.spender_id
+      WHERE u.object_type = ${holder.object} AND u.record_id = ${holder.id}
+        AND u.returned_at IS NULL AND u.spender_type = ${name}
+        AND u.id IS DISTINCT FROM CAST(${except} AS text)
+        AND s.${sql.raw(column)} IN (${sql.join(spends.spendIn)})`.execute(ctx.db);
+    for (const time of [iso(rows[0]?.first), iso(rows[0]?.last)]) if (time) times.push(time);
+  }
+  times.sort();
+  return { ...waiting, first: times[0] ?? null, last: times.at(-1) ?? null };
 }
 
 /**
  * The Person's holders that may pay for `spender`: one indexed query of their terms (by Person
  * and object), then each holder's record by id for its conditions. Any state: the reasons are
- * wanted.
+ * wanted. `except`: a use this write gives back, so it holds a waiting one to nothing.
  */
 export async function holdersOf(
   ctx: DbContext,
   spender: ObjectDefinition,
   personId: string,
+  except: string | null = null,
 ): Promise<Candidate[]> {
   const objects = payingObjects(spender);
-  return objects.length ? theirHolders(ctx, objects, personId, spender) : [];
+  return objects.length ? theirHolders(ctx, objects, personId, spender, except) : [];
 }
 
 /** The Person's holders of these objects, whatever they are for. */
@@ -523,6 +539,7 @@ export async function theirHolders(
   objects: readonly ObjectDefinition[],
   personId: string,
   spender?: ObjectDefinition,
+  except: string | null = null,
 ): Promise<Candidate[]> {
   const rows = (await ctx.db
     .selectFrom("core_allowance")
@@ -550,7 +567,13 @@ export async function theirHolders(
       id: row.record_id,
       values: { ...values, ...(await relatedTerms(ctx, object, on, values)) },
       terms: fromTermsRow(row),
-      waiting: await waitingFor(ctx, def, { object: object.name, id: row.record_id }, values),
+      waiting: await waitingFor(
+        ctx,
+        def,
+        { object: object.name, id: row.record_id },
+        values,
+        except,
+      ),
     });
   }
   return out;
@@ -909,7 +932,7 @@ async function spendFor(
     .executeTakeFirst();
   if (!alive) throw refusal({ rule: "allowance", reason: "not_live" });
   const asked = unitsOf(def, values);
-  const candidates = await holdersOf(ctx, object, person);
+  const candidates = await holdersOf(ctx, object, person, options.movedFrom);
   const judged = await Promise.all(
     candidates.map(async (c) => {
       const apart = apartOf(c, object, values);
@@ -943,7 +966,7 @@ async function spendFor(
       record: c.id,
       ...(typeof title === "string" && title ? { title } : {}),
       ...(reason === "not_covered"
-        ? { covers: await (await import("./covers.ts")).whatCovers(ctx, object, values) }
+        ? { covers: await (await import("./covers.ts")).whatCovers(ctx, object, values, person) }
         : {}),
     });
   };

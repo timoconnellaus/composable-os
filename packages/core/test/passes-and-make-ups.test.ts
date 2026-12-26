@@ -153,7 +153,11 @@ function fixture(id: string): ExtensionManifest {
           firstDay: { type: "number", label: "First day ahead" },
           kinds: { type: "relation", label: "Kinds", to: `${id}.kind`, many: true },
           state: { type: "select", label: "State", options: options("on_sale", "off") },
+          agesFrom: { type: "number", step: 1, label: "From age" },
+          agesTo: { type: "number", step: 1, label: "To age" },
+          agesIn: { type: "select", label: "In", options: options("years", "months") },
         },
+        ages: { from: "agesFrom", to: "agesTo", in: "agesIn" },
         public: {
           read: ["name", "price", "uses", "days", "starts", "firstDay"],
           when: { field: "state", in: ["on_sale"] },
@@ -295,7 +299,7 @@ function fixture(id: string): ExtensionManifest {
           state: {
             type: "select",
             label: "State",
-            options: options("booked", "attended", "late", "cancelled", "ours"),
+            options: options("booked", "attended", "late", "missed", "cancelled", "ours"),
           },
         },
         states: {
@@ -304,6 +308,7 @@ function fixture(id: string): ExtensionManifest {
           moves: [
             { from: "booked", to: "cancelled", by: ["staff"] },
             { from: "booked", to: "late", by: ["staff"] },
+            { from: "booked", to: "missed", by: ["staff"] },
             { from: ["booked", "cancelled"], to: "ours", by: ["staff"], final: true },
             { from: "booked", to: "attended", by: ["staff"] },
           ],
@@ -470,6 +475,43 @@ describe("when a pass's days start (ADR 2420)", () => {
     });
   });
 
+  it("at the first visit: what they missed or left holds no later class to its date", async () => {
+    await settings({ makeUps: "chosen", notice: 240, most: 2, over: "at_once", useBy: "never" });
+    const now = "2026-10-05T00:00:00.000Z";
+    const [soon, later] = ["2026-10-05T05:00:00.000Z", "2026-12-20T05:00:00.000Z"];
+    for (const state of ["late", "missed", "cancelled"]) {
+      const who = await person();
+      const id = await pass(who, { starts: "visit", days: 30, uses: 10 }, now);
+      const first = await book(who, soon, {}, now);
+      // While it is still to come, it does.
+      expect(await refused(book(who, later, { holder: id }, now))).toMatchObject({
+        reason: "past_days",
+      });
+      // Said late: too late for a make-up, but for the one cancelled in time.
+      const when = state === "cancelled" ? now : "2026-10-05T04:00:00.000Z";
+      await move(first, state, when);
+      expect(await used(id), state).toBe(1);
+      expect(await makeUpsOf(who)).toHaveLength(state === "cancelled" ? 1 : 0);
+      await book(who, later, { holder: id }, now);
+      expect(await get(PASS, id)).toMatchObject({ from: null });
+    }
+    await settings({});
+  });
+
+  it("at the first visit: a class put on another day takes its booking with it", async () => {
+    const now = "2026-10-05T00:00:00.000Z";
+    const who = await person();
+    const id = await pass(who, { starts: "visit", days: 30, uses: 10 }, now);
+    const moved = await klass("2026-10-06T00:00:00.000Z");
+    await create(VISIT, { name: unique("Visit"), person: who, klass: moved }, now);
+    await invoke(
+      "record.update",
+      { object: KLASS, id: moved, values: { startsAt: "2026-12-20T00:00:00.000Z" } },
+      at(now),
+    );
+    expect(await used(id)).toBe(1);
+  });
+
   it("at the first booking: that day, whenever the class is", async () => {
     const who = await person();
     const id = await pass(who, { starts: "booking", days: 14 }, "2026-09-01T01:00:00.000Z");
@@ -620,6 +662,45 @@ describe("make-ups (ADR 2422)", () => {
     ).toMatchObject({ gives: false, why: "most", most: 2, over: "at_once" });
   });
 
+  it("one staff give by hand takes nobody's place in the most", async () => {
+    await settings(ON);
+    const who = await person();
+    await weekly(who);
+    for (const name of ["One", "Two"]) {
+      const values = { name, person: who, uses: 1, kinds: [spin] };
+      await invoke("test.create", { object: MAKEUP, values }, at(NOW));
+    }
+    await move(await book(who, hours(5), {}, NOW), "cancelled", NOW);
+    expect(await makeUpsOf(who)).toHaveLength(3);
+  });
+
+  it("one that paid is judged by its own notice, whatever the state does for a pass", async () => {
+    await settings(ON);
+    const who = await person();
+    await weekly(who, { uses: 1 });
+    await move(await book(who, hours(5), {}, NOW), "cancelled", NOW);
+    const [holder] = (await makeUpsOf(who)) as [string];
+    // Late for the pass, in time for a make-up: theirs again.
+    const early = await book(who, hours(6), { holder }, NOW);
+    expect(
+      await invoke("allowance.makeUp", { object: VISIT, id: early, to: "late" }, at(NOW)),
+    ).toMatchObject({ gives: false, own: true, why: "back" });
+    await move(early, "late", NOW);
+    expect(await used(holder)).toBe(0);
+    expect(await invoke("allowance.makeUp", { object: VISIT, id: early }, at(NOW))).toMatchObject({
+      own: true,
+      why: "back",
+    });
+    // In time for the pass, too late for a make-up: used.
+    const near = await book(who, hours(3), { holder }, NOW);
+    expect(
+      await invoke("allowance.makeUp", { object: VISIT, id: near, to: "cancelled" }, at(NOW)),
+    ).toMatchObject({ gives: false, own: true, why: "too_late", notice: 240 });
+    await move(near, "cancelled", NOW);
+    expect(await used(holder)).toBe(1);
+    expect(await makeUpsOf(who)).toEqual([holder]);
+  });
+
   it("only where the business gives them, and never for what cost no class", async () => {
     await settings(ON);
     const cases: [Row, string, string][] = [
@@ -725,6 +806,26 @@ describe("what a pass covers (ADR 2423)", () => {
       expect(no.message).toContain(name);
     }
     expect(await used(id)).toBe(0);
+  });
+
+  it("names nothing this person could not buy by age", async () => {
+    const barre = await create(KIND, { name: "Barre" });
+    const [kids, adults] = [unique("Kids barre"), unique("Barre ten")];
+    const on = { price: 20, uses: 5, kinds: [barre], state: "on_sale", agesIn: "years" };
+    await create(PASSTYPE, { name: kids, ...on, agesFrom: 5, agesTo: 12 });
+    await create(PASSTYPE, { name: adults, ...on, agesFrom: 16 });
+    const named = async (born: string | null) => {
+      const who = await person();
+      if (born) {
+        await invoke("person.birthDate.set", { personId: who, birthDate: born }, at());
+      }
+      await pass(who, { name: "Spin ten", uses: 10, kinds: [spin] });
+      return (await refused(book(who, hours(5), {}, NOW, barre))).covers;
+    };
+    expect(await named("1990-03-02")).toEqual([adults]);
+    expect(await named("2018-03-02")).toEqual([kids]);
+    // Nobody's age is guessed: one with an oldest age may be the children's.
+    expect(await named(null)).toEqual([adults]);
   });
 });
 

@@ -25,11 +25,13 @@ more class, to use by a day the business sets.
    late cancel for the plan may still be in time for a make-up.
 6. **The most** is counted over those held now, those given this month, or those given this term. The
    write holds it: the cancel locks the person's row and counts again, so two at once can't
-   give one too many. The one that loses is refused whole and may be sent again.
+   give one too many. The one that loses is refused whole and may be sent again. One staff add by hand
+   is not counted.
 7. **By when:** the end of next month from the class's date, the last day of the term it falls in, so many days
    after it, or never. Between terms, or with no terms set, the end of next month.
 8. **A make-up cancelled in time is theirs again,** the same one with the same last day; too late, it
-   is used.
+   is used. In time here is the make-ups' own notice, whatever the class's late-cancel time says for a
+   pass, and what they are told names the make-up.
 9. **Never both by another way.** Once a make-up is given for a booking, nothing gives its class back:
    not the business cancelling the class later, not letting off a late cancel.
 10. **Staff add or take one off with a reason,** through a tool only a person with the permission may call. Its

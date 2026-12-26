@@ -319,6 +319,43 @@ describe("a make-up", () => {
     expect((await get("bookings.makeup", String(done.makeUp?.id))).person).toBe(child.personId);
   });
 
+  it("that paid for a class goes back by its own notice, and what is said names it", async () => {
+    const paid = async (hoursAhead: number) => {
+      const who = await member("paid");
+      const { makeUpId } = await run<{ makeUpId: string }>(
+        "x.bookings.makeUpGive",
+        { personId: who.personId, classTypeIds: [strength], lastDay: null, reason: "Flooded" },
+        staff(),
+      );
+      const booked = await book(who, await klass(hoursAhead), { holderId: makeUpId });
+      expect(booked).toMatchObject({ result: "booked", holderId: makeUpId });
+      const preview = await cancel(who, booked.bookingId, false);
+      const done = await cancel(who, booked.bookingId);
+      return { preview, done, left: (await makeUpsOf(who)).map((m) => m.id), makeUpId };
+    };
+    // Late for a pass (12 hours), in time for a make-up (4 hours).
+    await settings({ ...ON, lateMinutes: 720 });
+    const early = await paid(5);
+    expect(early.preview.message).toBe("Your make-up class goes back to you.");
+    expect(early.done).toMatchObject({
+      result: "late_cancelled",
+      makeUp: null,
+      message: "Cancelled. Your make-up class is yours again.",
+    });
+    expect(early.left).toEqual([early.makeUpId]);
+    // In time for a pass (1 hour), too late for a make-up.
+    await settings(ON);
+    const near = await paid(3);
+    expect(near.preview.message).toBe(
+      "Your make-up class will be used. You get it back up to 4 hours before.",
+    );
+    expect(near.done).toMatchObject({
+      result: "cancelled",
+      message: "Cancelled. Your make-up class is used.",
+    });
+    expect(near.left).toEqual([]);
+  });
+
   it("staff take one off with a reason, and it pays for nothing more", async () => {
     const who = await member("off-by-staff");
     const { makeUpId } = await run<{ makeUpId: string }>(

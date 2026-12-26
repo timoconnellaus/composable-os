@@ -114,6 +114,7 @@ Tool-only (a pack's tool): the make-up that goes with a booking. For one still h
 | --- | --- | --- | --- | --- |
 | `gives` | boolean | yes |   |   |
 | `id` | string or null | yes |   | The make-up, once it is given |
+| `own` | boolean | yes |   | What paid is a make-up itself: `back`, it is theirs again; `too_late`, it is used |
 | `until` | string or null | yes |   | The moment it ends; null: it does not |
 | `why` | `"off"`, `"too_late"`, `"most"`, `"back"`, `"nothing"` or null | yes |   | back: what paid gets it back instead. nothing: no use was spent |
 | `notice` | number or null | yes |   | For too_late: the minutes before that it needs |

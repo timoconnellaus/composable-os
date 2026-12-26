@@ -103,14 +103,27 @@ async function countedFrom(ctx: HandlerContext, spec: Spec, over: unknown, zone:
   return new Date(localDateStart({ year, month, day }, zone)).toISOString();
 }
 
-/** The Person's make-ups that count towards the most, as SQL for a read and for the guard. */
-function counted(ctx: HandlerContext, held: ObjectDefinition, person: string, from: string | null) {
+/**
+ * The Person's make-ups that count towards the most, as SQL for a read and for the guard: those a
+ * cancel gave. One a person on the staff gave by hand has no source, and takes nobody's place.
+ */
+function counted(
+  ctx: HandlerContext,
+  spec: Spec,
+  held: ObjectDefinition,
+  person: string,
+  from: string | null,
+) {
   const table = objectTableOf(held.name);
-  if (!table) throw new Error(`make-ups: ${held.name} has no table`);
+  const field = held.fields.find((f) => f.name === spec.source);
+  const source = field ? viewColumnOf(field) : null;
+  if (!table || !source) throw new Error(`make-ups: ${held.name} has no table or no source`);
   const theirs = sql`FROM core_allowance a JOIN ${sql.raw(table)} t ON t.id = a.record_id
     LEFT JOIN core_allowance_period p ON p.object_type = a.object_type
       AND p.record_id = a.record_id AND p.period = 'total'
-    WHERE a.object_type = ${held.name} AND a.person_id = ${person} AND a.live AND NOT a.trashed`;
+    WHERE a.object_type = ${held.name} AND a.person_id = ${person} AND a.live AND NOT a.trashed
+      AND EXISTS (SELECT 1 FROM ${sql.raw(held.source)} s
+        WHERE s.id = a.record_id AND s.${sql.raw(source)} IS NOT NULL)`;
   return from === null
     ? sql`${theirs} AND (a.valid_until IS NULL OR a.valid_until > ${ctx.now})
         AND coalesce(p.used, 0) < a.uses`
@@ -158,6 +171,12 @@ async function judge(
   if (!def || !spec) return said(none("off"));
   const reader = pathReader(ctx, object, values);
   const setting = (name: string) => reader.setting(name);
+  const { at } = await readSpender(ctx, object, def, values, { needAt: false });
+  const notice = count(await setting(spec.notice)) ?? 0;
+  const inTime = Date.parse(at) - Date.parse(ctx.now) >= notice * 60_000;
+  // Paid by a make-up: said in time it is theirs again, never a second one, and too late it is used
+  // (point 8). Its own notice decides, whatever the state does for a pass, and with make-ups off too.
+  if (open.object === spec.object) return said(none(inTime ? "back" : "too_late", { notice }));
   const on = await setting(spec.on.setting);
   const kind = await reader.read(spec.kind);
   if ((on !== "all" && on !== "chosen") || typeof kind !== "string" || !kind) {
@@ -166,16 +185,11 @@ async function judge(
   if (on === "chosen" && (await reader.read(`${spec.kind}.${spec.on.field}`)) !== true) {
     return said(none("off"));
   }
-  const { at } = await readSpender(ctx, object, def, values, { needAt: false });
-  const notice = count(await setting(spec.notice)) ?? 0;
   const person = String(values[def.person] ?? "");
   const paid: Candidate | undefined = (await holdersOf(ctx, object, person)).find(
     (c) => c.id === open.record,
   );
   if (!paid) return said(none("nothing"));
-  const inTime = Date.parse(at) - Date.parse(ctx.now) >= notice * 60_000;
-  // A make-up they said in time they can't use is theirs again, never a second one.
-  if (paid.object.name === spec.object) return said(none(inTime ? "back" : "too_late", { notice }));
   const allowed = spec.held ? paid.def.windows?.[spec.held] : undefined;
   if (allowed && (await pathReader(ctx, paid.object, paid.values).read(allowed)) === false) {
     return said(none("off"));
@@ -200,7 +214,7 @@ async function judge(
   if (most !== null) {
     const { rows } = await sql<{
       n: string;
-    }>`SELECT count(*) AS n ${counted(ctx, held, person, from)}`.execute(ctx.db);
+    }>`SELECT count(*) AS n ${counted(ctx, spec, held, person, from)}`.execute(ctx.db);
     if (Number(rows[0]?.n ?? 0) >= most) {
       return said(none("most", { most, over: typeof over === "string" ? over : "at_once" }));
     }
@@ -211,6 +225,35 @@ async function judge(
     answer: { gives: true, until, kinds: [...new Set([kind, ...also])], within: within || null },
     from,
     most,
+  };
+}
+
+/**
+ * What became of the make-up that paid for a record its person has cancelled: theirs again, or
+ * used. Null when something else paid.
+ */
+export async function makeUpSpent(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+): Promise<{ back: boolean; until: string | null } | null> {
+  const spec = spenderOf(object)?.makeUp;
+  if (!spec) return null;
+  const row = await ctx.db
+    .selectFrom("core_allowance_use as u")
+    .innerJoin("core_allowance as a", (join) =>
+      join.onRef("a.object_type", "=", "u.object_type").onRef("a.record_id", "=", "u.record_id"),
+    )
+    .select(["u.object_type", "u.returned_at", "a.valid_until"])
+    .where("u.spender_type", "=", object.name)
+    .where("u.spender_id", "=", id)
+    .orderBy("u.spent_at", "desc")
+    .orderBy("u.id", "desc")
+    .executeTakeFirst();
+  if (row?.object_type !== spec.object) return null;
+  return {
+    back: row.returned_at !== null,
+    until: row.valid_until ? new Date(row.valid_until).toISOString() : null,
   };
 }
 
@@ -248,7 +291,7 @@ export async function settleMakeUp(
   if (!spec.in.includes(move.to)) return move.returning;
   const { answer, from, most } = await judge(ctx, object, values, move.open, move.returning);
   if (!answer.gives) {
-    return move.returning || (move.open.object === spec.object && answer.why === "back");
+    return move.open.object === spec.object ? answer.why === "back" : move.returning;
   }
   const held = getObject(spec.object) as ObjectDefinition;
   const holds = holderOf(held);
@@ -259,7 +302,7 @@ export async function settleMakeUp(
       sql`SELECT 1 FROM core_person WHERE id = ${person} FOR UPDATE`.compile(ctx.db),
       sql`INSERT INTO core_limit_guard (object_type, record_id, rule, most, others)
         SELECT ${held.name}, ${ref.id}, 'at_once', CAST(${most} AS bigint), count(*)
-        ${counted(ctx, held, person, from)}`.compile(ctx.db),
+        ${counted(ctx, spec, held, person, from)}`.compile(ctx.db),
     );
   }
   const { createRecord } = await import("../operations/record-create.ts");

@@ -256,6 +256,8 @@ export type MakeUpGiven = z.infer<typeof makeUpGiven>;
 interface MakeUpAnswer {
   gives: boolean;
   id: string | null;
+  /** A make-up paid for the class: it goes back, or is used. */
+  own: boolean;
   until: string | null;
   why: "off" | "too_late" | "most" | "back" | "nothing" | null;
   notice: number | null;
@@ -284,8 +286,8 @@ export const mostWords = (most: number, over: MakeUpAnswer["over"]): string =>
 
 /**
  * What saying they can't come gives, beside what the cancel itself does: the make-up, or why there
- * is none where the business gives them. `replaces`: the make-up is in place of the class, so the
- * sentence is said instead of the one about the class going back or staying used.
+ * is none where the business gives them. For a class a make-up paid for, what becomes of that one.
+ * `replaces`: said instead of the sentence about the class going back or staying used.
  */
 export async function makeUpFor(
   ctx: Ctx,
@@ -306,14 +308,29 @@ export async function makeUpFor(
     if (error instanceof OpsCallError) return none;
     throw error;
   }
+  // Its last day is counted by the business's own clock.
+  const zone = answer.until
+    ? (await ctx.ops.call<{ timezone: string }>("settings.timezone", {})).timezone
+    : null;
   if (answer.gives) {
-    // Its last day is counted by the business's own clock.
-    const zone = answer.until
-      ? (await ctx.ops.call<{ timezone: string }>("settings.timezone", {})).timezone
-      : null;
     return {
       makeUp: { id: answer.id, until: answer.until },
       says: `${done ? "You've got" : "You'll get"} a make-up class.${lastDayWords(answer.until, zone)}`,
+      replaces: true,
+    };
+  }
+  if (answer.own && answer.why === "back") {
+    return {
+      ...none,
+      says: `${done ? "Your make-up class is yours again." : "Your make-up class goes back to you."}${lastDayWords(answer.until, zone)}`,
+      replaces: true,
+    };
+  }
+  if (answer.own && answer.why === "too_late") {
+    const need = answer.notice ? ` You get it back up to ${before(answer.notice)} before.` : "";
+    return {
+      ...none,
+      says: done ? "Your make-up class is used." : `Your make-up class will be used.${need}`,
       replaces: true,
     };
   }

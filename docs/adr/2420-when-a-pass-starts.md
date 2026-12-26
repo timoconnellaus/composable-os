@@ -26,7 +26,8 @@ passes for one to 30 days in a row with the first day picked.
 5. **What a waiting pass pays for** must fit the days it will have: for `visit`, everything booked with
    it within so many days of the earliest; for `booking`, within so many days of today. Beyond that the
    refusal is `past_days`. One staff start pays for nothing until they do (`not_started`), and lets
-   nobody in at a door.
+   nobody in at a door. Only what is still to come counts: a class its person missed, or cancelled late or
+   for a make-up, keeps its use and starts nothing, so it holds no later class to its date.
 6. **One that has started is used before one that has not.** Among those started, the one that ends
    first, as before. The member may name another.
 7. **Staff start a pass, or move its days, with a reason,** through a tool only a person with the

@@ -10,7 +10,7 @@
 // seam has said the caller may see the holder.
 import { MAKE_UPS_OVER } from "@composable-os/sdk";
 import { z } from "zod";
-import { makeUpAnswer, makeUpOf } from "../allowance/make-ups.ts";
+import { makeUpAnswer, makeUpOf, makeUpSpent } from "../allowance/make-ups.ts";
 import { periodOf } from "../allowance/periods.ts";
 import { holderOf, keyingAt, payOptions, spenderOf, storedTerms } from "../allowance/records.ts";
 import { NotFoundError, ValidationError } from "../errors.ts";
@@ -289,6 +289,11 @@ export const allowanceMakeUp = defineOperation({
   output: z.object({
     gives: z.boolean(),
     id: z.string().nullable().describe("The make-up, once it is given"),
+    own: z
+      .boolean()
+      .describe(
+        "What paid is a make-up itself: `back`, it is theirs again; `too_late`, it is used",
+      ),
     until: z.string().nullable().describe("The moment it ends; null: it does not"),
     why: z
       .enum(["off", "too_late", "most", "back", "nothing"])
@@ -309,15 +314,22 @@ export const allowanceMakeUp = defineOperation({
     if (!object || !spenderOf(object)) throw new NotFoundError("object", input.object);
     // The seam decides whether the caller may see it: a customer's own, or their child's.
     await ctx.records.get(object.name, input.id);
-    const nothing = { id: null, until: null, notice: null, most: null, over: null };
+    const nothing = { id: null, own: false, until: null, notice: null, most: null, over: null };
     const given = await makeUpOf(ctx, object, input.id);
     if (given) return { ...nothing, gives: true, ...given, why: null };
+    const spent = await makeUpSpent(ctx, object, input.id);
+    if (spent && !input.to) {
+      const why = spent.back ? ("back" as const) : ("too_late" as const);
+      return { ...nothing, gives: false, own: true, until: spent.until, why };
+    }
     const answer = input.to ? await makeUpAnswer(ctx, object, input.id, input.to) : null;
     if (!answer) return { ...nothing, gives: false, why: "off" as const };
     if (answer.gives) return { ...nothing, gives: true, until: answer.until, why: null };
     return {
       ...nothing,
       gives: false,
+      own: spent !== null,
+      until: spent?.until ?? null,
       why: answer.why,
       notice: answer.notice ?? null,
       most: answer.most ?? null,
