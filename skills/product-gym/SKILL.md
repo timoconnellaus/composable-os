@@ -117,7 +117,7 @@ the sidebar with its settings link, then the places across the business. The own
   **Rooms** (`bookings/roomSetup`, stage 158, ADRs 2180 to 2183) is the next page there: each room opened
   for members to book, whole or by the place, its hours, lengths, prices (members, others, an extra
   person, chosen days and times), limits, when it is free to change, ages and the plans that include it,
-  beside a member's phone. Off for every room until the gym opens it. A pass does not include a room.
+  beside a member's phone. Off for every room until the gym opens it. A pass type can include rooms.
   A paid or included room booking opens the door for the person it is for, and nobody extra.
 - **Programs**: Programs (the Programs pack's builder, `programs/builder`: the list, and a
   program opens in it to be edited where it stands; there is no generic list of programs), the
@@ -207,6 +207,17 @@ sends a photo of their card from the app or shows it at the desk, and the photo 
 suggest, emailed once three days before the pass ends. A gym starts with no offers and no kinds of proof. In the
 demo: Student and Senior, a student price on Two a week, five offers, and three people who just joined
 (`demo/offers.ts`). Say "offer", never discount or promotion, and never "free" without what follows it.
+
+**Passes and make-up classes** (stage 182, ADRs 2420 to 2424): a pass type says when its days start (the day
+it's bought or a first day the buyer picks, the first booking, the first visit, or the day we start it), how many
+days in a row, what it covers (classes, one to ones, rooms) and how many each thing takes. It ends at midnight on
+its last day. A pass that hasn't started says what starts it. Staff start one, move its days with a reason, and
+give another to follow it, from the member's Payments tab. **Make-up classes** are off until a gym turns them on in
+Class settings: which class types, how long before, the most one person has, and the last day to use one
+(end of next month, end of term, or so many days). A make-up is that person's alone: never a brother's or
+sister's. When a pass would outlast a make-up the class goes back on the pass instead. In the demo:
+a 3-day pass, a 21-day starter, Foundations, two day passes (one for people on a plan) and a make-up for Leo
+(`demo/passes.ts`). Say "make-up class", never credit or token; "last day", never expiry.
 
 **On hold** (stage 146, ADRs 2060 to 2063): from a member's Bookings tab, staff with `people:hold`
 put them on hold (a page that shows what it does first, with the email they get) or limit what they

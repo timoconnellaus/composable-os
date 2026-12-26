@@ -820,6 +820,7 @@ Price a basket without starting an order: the host's price of each line, the del
 | `lines[].id` | string | yes | min length 1, max length 64 | The record to buy |
 | `lines[].quantity` | integer |   | ≥ 1, ≤ 1000, default `1` |   |
 | `lines[].priceId` | string |   | min length 1, max length 64 | A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start) |
+| `lines[].firstDay` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today |
 | `delivery` | object |   |   | The delivery option chosen, and to post, the address (its country decides whether the option posts there). Left out, the quote says one is needed when there are goods. |
 | `delivery.object` | string | yes | min length 1, max length 80 | The delivery option's object |
 | `delivery.id` | string | yes | min length 1, max length 64 | The delivery option chosen |
@@ -1575,6 +1576,7 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | `lines[].id` | string | yes | min length 1, max length 64 | The record to buy |
 | `lines[].quantity` | integer |   | ≥ 1, ≤ 1000, default `1` |   |
 | `lines[].priceId` | string |   | min length 1, max length 64 | A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start) |
+| `lines[].firstDay` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today |
 | `pay` | `"full"`, `"deposit"` |   | default `"full"` | full: pay the whole price now. deposit: pay the deposit now and the balance by its due date, when every line offers a deposit. |
 | `email` | string |   | max length 320 | The buyer's email address. Required when the caller is not a signed-in customer; a signed-in customer's order uses their account's address and must not pass one. |
 | `forPersonId` | string |   | min length 1, max length 64 | Who holds what it gives, when not the buyer: a child linked to the signed-in parent buying it, or anyone staff name. The buyer pays |

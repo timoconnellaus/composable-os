@@ -365,6 +365,7 @@ export const gym = defineProduct({
           "bookings.classtype",
           "bookings.staffmember",
           "bookings.closure",
+          "bookings.term",
           "levels.set",
         ],
         screens: ["bookings/oneToOneSetup", "bookings/roomSetup"],

@@ -49,7 +49,14 @@ Bookings'. It needs no Programs.
   is copied from the plan or pass type onto what it grants, and nobody but the host changes it.
 
 - **Rooms**: a plan may include rooms members book (`rooms`), with so many bookings a week or month
-  (`roomUses`), counted apart from its classes. A pass does not include a room.
+  (`roomUses`), counted apart from its classes. A pass pays for rooms when its
+  type says so, for every room or the ones it names, from the same count as its classes.
+- **When a pass's days start** (`startsOn`): the day it is bought or a first day the buyer picks
+  (`firstDayAhead`), the first booking, the first visit, or the day staff start it, with a last day to
+  start (`startWithinMonths`). It ends at the end of its last day, by the business's own clock. A pass
+  type with none of this lasts from the minute it is bought, as before.
+- **How many uses one thing takes** (`sessionUses`): "2 classes or 1 one to one each week" is one count of
+  2, where a one to one takes 2.
 - **Ages**: a plan or a pass type may be for some ages (6 to 12, 18 and over). It goes by the age of
   the person who will hold it, never of who pays.
 - **[Who can have it](/capabilities/who-can-have-it/)**: a plan, one of its prices or a pass type may be for some
@@ -57,6 +64,7 @@ Bookings'. It needs no Programs.
   for students also says what they pay once it stops being theirs.
 - **Plan to suggest**: a pass type may name a plan. Three days before the pass ends its holder is emailed
   that plan, once, unless they have a membership or a longer pass, or it is not for them.
+- **A pass running out**: told 14 days before its last day and 3, with a link to book.
 
 ## How the pieces fit
 
@@ -107,7 +115,8 @@ too. Where they sit is the client's preset's (the gym's Members), each place a f
    of the `overview` tab, and the lists of their memberships and passes are sections of the
    `payments` tab (ADR 1000).
 5. **Give or void a pass by hand.** A person on the staff with `memberships:passes` gives a pass
-   (`givePass`, with what its type pays for) or voids one (`voidPass`).
+   (`givePass`, with what its type pays for) or voids one (`voidPass`), starts one that waits for staff
+   or moves its days, with a reason (`movePass`), and gives another that starts the day after one ends.
 6. **Change, pause or cool off a membership.** A member upgrades or downgrades, or moves to another
    price (one paid at another time starts when what is paid runs out); staff pause it for
    a set time; a new member ends it within the cooling-off days for a refund a person approves.
@@ -132,7 +141,8 @@ whether they pay for classes, one-to-one sessions or both, and which services, a
 appointments spend them. Stage 151 adds plan prices, the plan editor and
 the phone app's plans screen, which sends the member to the website to join. Stage 160 adds joining
 fees. Stage 170 adds who can have a plan, a price or a pass, offers on them, and the email before an
-intro ends. Not in the code: showing members
+intro ends. Stage 182 adds when a pass's days start, days in a row, rooms on a pass, how many uses one
+thing takes and the messages before a pass runs out. Not in the code: showing members
 what a pass pays for in sessions (stage 49's step 6), the memberships import, notice to
 leave, and prices for some locations. The prices have run on the pretend payment provider
 only, never on a real Stripe account.

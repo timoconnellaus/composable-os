@@ -37,5 +37,8 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2233](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2233-a-child-too-old-for-their-plan.md) | A child too old for their plan |
 | [ADR 2300](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2300-one-rule-for-who-can-have-something.md) | One rule for who can have something |
 | [ADR 2302](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2302-an-offer-on-a-membership.md) | An offer on a membership |
+| [ADR 2420](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2420-when-a-pass-starts.md) | When a pass's days start |
+| [ADR 2421](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2421-how-many-uses-one-thing-takes.md) | How many uses one thing takes |
+| [ADR 2423](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2423-a-refusal-names-what-would-pay.md) | A refusal names what would pay |
 
 The specification is stage 32's, [32-memberships.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/32-memberships.md).

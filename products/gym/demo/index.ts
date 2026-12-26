@@ -27,6 +27,7 @@ import { familySteps } from "./family.ts";
 import { levelSteps } from "./levels.ts";
 import { holdSteps, memberSteps, members } from "./members.ts";
 import { offerSteps } from "./offers.ts";
+import { passSteps } from "./passes.ts";
 import { paymentSteps } from "./payments.ts";
 import { roomSteps } from "./rooms.ts";
 import { calledOff, plannedClasses, thisWeekSteps, timetableSteps } from "./timetable.ts";
@@ -67,6 +68,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...waitingSteps(),
     ...paymentSteps(random(o.seed + 1), people),
     ...offerSteps(o),
+    ...passSteps(o),
   ];
 }
 
@@ -77,8 +79,8 @@ export const gym: DemoDataset = {
     "About 180 members with memberships and passes, a weekly timetable with eight weeks of " +
     "classes and attendance and two weeks booked ahead, a parent with two children, children " +
     "working through their belts, programs, courses, an event, a shop, " +
-    "the team's roster, equipment, procedures, a form and tasks, and offers with a price for " +
-    "students; and memberships, orders and " +
+    "the team's roster, equipment, procedures, a form and tasks, offers with a price for " +
+    "students, and day passes; and memberships, orders and " +
     "tickets paid through a pretend payment provider when no real one is connected.",
   gaps: [
     "The Inbox is empty: it fills from email the business receives.",
@@ -104,6 +106,16 @@ export const gym: DemoDataset = {
     ],
     // Stopped first, so that nothing more is booked while the demo is cleared.
     "bookings.repeat": [{ field: "state", from: ["active", "asking"], to: "ended" }],
+    "bookings.makeup": [
+      {
+        field: "state",
+        from: ["ready"],
+        call: {
+          op: "x.bookings.makeUpTakeOff",
+          input: { makeUpId: "$id", reason: "Demo data cleared" },
+        },
+      },
+    ],
     "bookings.appointment": [{ field: "state", from: ["booked"], to: "cancel" }],
     "memberships.pass": [
       {

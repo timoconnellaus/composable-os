@@ -1,7 +1,7 @@
 # Stage 182: Passes and make-up classes
 
 Read first: [`AGENTS.md`](../../AGENTS.md), [`CONTEXT.md`](../../CONTEXT.md) (Pass, Allowance, Make-up),
-stages [32b](32b-memberships.md) and [153](153-booking-rules.md), ADRs
+stages [32](32-memberships.md) and [153](153-when-and-how-much-people-book.md), ADRs
 [0493](../adr/0493-the-allowance-behaviour.md),
 [0494](../adr/0494-which-holder-pays-and-what-happens-to-uses.md),
 [0511](../adr/0511-the-memberships-pack-and-passes.md) and
