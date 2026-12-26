@@ -2325,6 +2325,16 @@ kept on the record. `person.hold.*` and `person.limit.*` need `people:hold` and 
 `person.may` answers other staff, packs and an AI without why; `me.may` answers a customer. The
 runner's minute step sends the emails of a hold, and nothing else waits for it.
 
+**Warnings** ([ADRs 2400](adr/2400-a-warning-is-a-record-and-the-steps-are-the-businesss.md) to 2402,
+`packages/core/src/warnings/`). `warning.give` writes a `core_warning` and does what staff chose: a hold
+of the kind `suspended`, the end of a membership, or neither. `warning.preview` says first what that
+does, and which of the business's steps comes next. `personRules` also names how the object's bookings
+are lost (`lose`) and made again (`again`), and an object with `houseRules` is what a warning can be
+about. `warning.takeBack` undoes the hold, the paused payments and the fee. A set fee is a waiting charge.
+Suspending, ending and taking back are for an owner unless the setting lets managers. The private note
+and photo go to staff with `people:hold` alone; `me.warnings` gives a customer, or a child's parent, the
+message and the answers.
+
 **Timed moves** ([ADR 0550](adr/0550-timed-moves-and-a-cancel-that-races-a-booking.md),
 `packages/core/src/operations/timed-moves.ts`). `states.after: [{ from, to, at, minutesAfter?,
 ifAnyIn? }]`: once `at` (a datetime of the record or one relation away) plus `minutesAfter` has

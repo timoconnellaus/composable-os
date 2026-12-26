@@ -153,6 +153,8 @@ export interface ObjectDefinitionJson {
   healthNotes?: { list: string; person: string };
   /** Records that book a Person (stage 146, ADR 2060), as declared. */
   personRules?: PersonRulesManifest;
+  /** Its records are the business's house rules (stage 180, ADR 2400), as declared. */
+  houseRules?: true;
   states?: StatesManifest;
   /** The journey signals declared on it (stage 53, ADR 0802), resolved. */
   signals?: ObjectSignal[];
@@ -1877,6 +1879,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.needed ? { needed: object.definition.needed } : {}),
       ...(object.definition.healthNotes ? { healthNotes: object.definition.healthNotes } : {}),
       ...(object.definition.personRules ? { personRules: object.definition.personRules } : {}),
+      ...(object.definition.houseRules ? { houseRules: object.definition.houseRules } : {}),
       ...(restricted.length ? { restricted } : {}),
       ...(object.definition.states ? { states: object.definition.states } : {}),
       ...(object.definition.signals?.length ? { signals: object.definition.signals } : {}),

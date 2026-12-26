@@ -1148,6 +1148,30 @@
         ]
       },
       {
+        "label": "Warnings, suspensions and set fees",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/warnings"
+          },
+          {
+            "slug": "capabilities/warnings/operations"
+          },
+          {
+            "slug": "capabilities/warnings/permissions"
+          },
+          {
+            "slug": "capabilities/warnings/behaviours"
+          },
+          {
+            "slug": "capabilities/warnings/screens"
+          },
+          {
+            "slug": "capabilities/warnings/decisions"
+          }
+        ]
+      },
+      {
         "label": "Who can have it",
         "collapsed": true,
         "items": [
@@ -1588,6 +1612,9 @@
           },
           {
             "slug": "reference/operations/waitlist"
+          },
+          {
+            "slug": "reference/operations/warning"
           },
           {
             "slug": "reference/operations/widget"

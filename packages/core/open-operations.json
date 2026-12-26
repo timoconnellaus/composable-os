@@ -705,6 +705,18 @@
       "risk": "write"
     },
     {
+      "name": "me.warning.answer",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.warnings",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "media.play",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",

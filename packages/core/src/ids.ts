@@ -107,6 +107,10 @@ export const ID_PREFIXES = {
   /** A hold on a Person, and one email of it (stage 146, ADR 2060). */
   personStop: "pst",
   personStopMail: "psm",
+  /** A warning, a message about it and an email of it (stage 180, ADR 2400). */
+  warning: "wrn",
+  warningMessage: "wms",
+  warningMail: "wml",
   /** What a parent asked of their family, a parent's signing, a birthday too old for a plan, and one email about them (stage 163). */
   familyRequest: "fmr",
   guardianSigning: "gsg",

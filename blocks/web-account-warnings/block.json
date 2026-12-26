@@ -1,0 +1,11 @@
+{
+  "name": "web-account-warnings",
+  "pack": null,
+  "skin": "web",
+  "operations": ["me.warnings", "me.warning.answer"],
+  "files": ["warnings.tsx", "LICENSE"],
+  "dependsOn": ["ui-button", "ui-field", "ui-textarea"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

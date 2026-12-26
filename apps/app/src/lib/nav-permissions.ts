@@ -14,6 +14,7 @@
 // - `subscriptions:manage`: pausing their payments while they are on hold.
 // - `orders:discount`: giving a person credit and taking it back, sending a gift card again.
 // - `orders:payments`: paying an order with the person's credit at the desk.
+// - `orders:refund`: paying some of the last payment back when a membership is ended.
 // - `finance:read`: what is owed in credit.
 export const NAV_PERMISSIONS = [
   "inbox:read",
@@ -25,6 +26,7 @@ export const NAV_PERMISSIONS = [
   "subscriptions:manage",
   "orders:discount",
   "orders:payments",
+  "orders:refund",
   "finance:read",
 ] as const;
 export type NavPermission = (typeof NAV_PERMISSIONS)[number];

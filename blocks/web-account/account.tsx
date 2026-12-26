@@ -1,7 +1,7 @@
 // My account (stage 48), for the web: the signed-in customer's own area, one page of sections.
 // The base sections come with it: Calendar (everything booked, with `calendar` given) and Phone
 // calendar (its link for a calendar app, with `hostUrl` given too), Orders, credit (only for someone
-// who has some, or where there are gift cards), Agreements, Family, Payment method (only for someone who
+// who has some, or where there are gift cards), warnings (only for someone given one), Agreements, Family, Payment method (only for someone who
 // pays a subscription), Your details, Contact preferences (stage 30) and Sign-in and devices. The
 // packs' sections are passed in `sections`, each the pack's own block, and take their place by
 // `order` (a pack's come first).
@@ -31,6 +31,7 @@ import {
   type CalendarHooks,
   type FamilyHooks,
   portalSections,
+  type WarningsHooks,
 } from "@composable-os/client";
 import { type ComponentType, createElement, type ReactNode, useMemo } from "react";
 import { NeedsAttention } from "../web-account-attention/attention.tsx";
@@ -42,6 +43,7 @@ import { SignInAndDevices } from "../web-account-devices/devices.tsx";
 import { YourFamily } from "../web-account-family/family.tsx";
 import { YourOrders } from "../web-account-orders/orders.tsx";
 import { PaymentMethod } from "../web-account-payment/payment.tsx";
+import { YourWarnings } from "../web-account-warnings/warnings.tsx";
 import { YourCalendar } from "../web-calendar/calendar.tsx";
 import { CalendarLink } from "../web-calendar/calendar-link.tsx";
 import { MyAgreements } from "../web-my-agreements/my-agreements.tsx";
@@ -109,6 +111,7 @@ export function MyAccount({
   account,
   agreements,
   credit,
+  warnings,
   calendar,
   hostUrl,
   book,
@@ -126,6 +129,8 @@ export function MyAccount({
    * Without them the section is not shown and an order is paid on the provider's page alone.
    */
   credit?: YourCreditHooks & PayHooks;
+  /** The warning hooks (`createWarningsHooks`). Without them the section is not shown. */
+  warnings?: WarningsHooks;
   /** The customer's calendar (`createCalendarHooks`). Left out, the page has no Calendar. */
   calendar?: CalendarHooks;
   /** The host's own address, which the link for a calendar app starts with. */
@@ -168,6 +173,7 @@ export function MyAccount({
       : {}),
     orders: () => <YourOrders account={account} credit={credit} returnUrl={returnUrl} />,
     ...(credit ? { credit: () => <YourCredit credit={credit} /> } : {}),
+    ...(warnings ? { warnings: () => <YourWarnings warnings={warnings} /> } : {}),
     agreements: () => <MyAgreements agreements={agreements} />,
     family: () => <YourFamily account={account} />,
     payment: () => <PaymentMethod account={account} returnUrl={returnUrl} />,

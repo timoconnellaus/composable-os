@@ -34,6 +34,8 @@
     "me.calendarFeed.status",
     "me.calendarFeed.rotate",
     "me.calendarFeed.revoke",
+    "me.warnings",
+    "me.warning.answer",
     "credit.mine",
     "giftCard.add"
   ],
@@ -49,6 +51,7 @@
     "native-account-family",
     "native-account-orders",
     "native-account-payment",
+    "native-account-warnings",
     "native-base",
     "native-my-agreements"
   ],

@@ -1050,6 +1050,7 @@
         "type": "number"
       }
     },
+    "houseRules": true,
     "icon": "list-checks",
     "label": "House rule",
     "navigation": "none",
@@ -1335,7 +1336,8 @@
       "says": {
         "attended": "came",
         "cancelled": "cancelled",
-        "cancelled_by_us": "called_off"
+        "cancelled_by_us": "called_off",
+        "lost": "called_off"
       },
       "starts": "startsAt",
       "title": "room.name",
@@ -1448,6 +1450,10 @@
           {
             "label": "Cancelled by the {term:business}",
             "value": "cancelled_by_us"
+          },
+          {
+            "label": "Lost while on hold",
+            "value": "lost"
           },
           {
             "label": "Moved",
@@ -1720,6 +1726,21 @@
       "thing": "room"
     },
     "personRules": {
+      "again": [
+        "person",
+        "room",
+        "length",
+        "startsAt",
+        "endsAt",
+        "timezone",
+        "people",
+        "amount",
+        "paidAt",
+        "owes",
+        "madeBy",
+        "note",
+        "gear"
+      ],
       "anyway": "anywayRules",
       "at": "startsAt",
       "came": {
@@ -1734,6 +1755,7 @@
       "enter": [
         "booked"
       ],
+      "lose": "lost",
       "person": "person",
       "what": [
         "room"
@@ -1799,6 +1821,21 @@
           ],
           "final": true,
           "from": "booked",
+          "to": "cancelled_by_us"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "from": "booked",
+          "to": "lost"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "lost",
           "to": "cancelled_by_us"
         },
         {
@@ -2690,6 +2727,7 @@
         "cancelled_by_us": "called_off",
         "excused": "cancelled",
         "late_cancelled": "cancelled",
+        "lost": "called_off",
         "no_show": "missed",
         "pending": "to_pay",
         "waiting": "waiting"
@@ -2832,6 +2870,10 @@
           {
             "label": "Cancelled by the {term:business}",
             "value": "cancelled_by_us"
+          },
+          {
+            "label": "Lost while on hold",
+            "value": "lost"
           },
           {
             "label": "Moved",
@@ -3186,6 +3228,15 @@
       "class"
     ],
     "personRules": {
+      "again": [
+        "person",
+        "class",
+        "online",
+        "paidOtherwise",
+        "madeBy",
+        "note",
+        "gear"
+      ],
       "anyway": "anywayRules",
       "at": "class.startsAt",
       "came": {
@@ -3199,6 +3250,7 @@
         "waiting",
         "booked"
       ],
+      "lose": "lost",
       "person": "person",
       "what": [
         "class.classType"
@@ -3307,7 +3359,8 @@
           "pending",
           "attended",
           "no_show",
-          "late_cancelled"
+          "late_cancelled",
+          "lost"
         ],
         "relation": "class",
         "when": {
@@ -3477,9 +3530,17 @@
             "pending",
             "attended",
             "no_show",
-            "late_cancelled"
+            "late_cancelled",
+            "lost"
           ],
           "to": "cancelled_by_us"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "from": "booked",
+          "to": "lost"
         },
         {
           "bindsStaff": true,
@@ -4747,6 +4808,7 @@
         "excused": "cancelled",
         "expired": "cancelled",
         "late_cancelled": "cancelled",
+        "lost": "cancelled",
         "moved": "cancelled",
         "no_show": "done",
         "pending": "scheduled",
@@ -4811,6 +4873,7 @@
         "cancelled_by_us": "called_off",
         "excused": "cancelled",
         "late_cancelled": "cancelled",
+        "lost": "called_off",
         "no_show": "missed",
         "pending": "to_pay",
         "unpaid": "to_pay"
@@ -4958,6 +5021,10 @@
           {
             "label": "Cancelled by the business",
             "value": "cancelled_by_us"
+          },
+          {
+            "label": "Lost while on hold",
+            "value": "lost"
           },
           {
             "label": "Moved",
@@ -5279,6 +5346,21 @@
       "thing": "room"
     },
     "personRules": {
+      "again": [
+        "person",
+        "service",
+        "lengthOption",
+        "staffMember",
+        "room",
+        "startsAt",
+        "endsAt",
+        "timezone",
+        "paidOtherwise",
+        "owes",
+        "madeBy",
+        "note",
+        "gear"
+      ],
       "anyway": "anywayRules",
       "at": "startsAt",
       "came": {
@@ -5292,6 +5374,7 @@
         "unpaid",
         "booked"
       ],
+      "lose": "lost",
       "person": "person",
       "what": [
         "service"
@@ -5560,6 +5643,21 @@
           "tools": [
             "cancelAppointmentByUs"
           ]
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "from": "booked",
+          "to": "lost"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "lost",
+          "to": "cancelled_by_us"
         }
       ],
       "requests": {

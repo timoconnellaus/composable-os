@@ -1,13 +1,18 @@
 // Whether this account may put someone on hold and see why (`people:hold`, stage 146), and pause
-// their payments (`subscriptions:manage`): the session's navPermissions, never the role.
+// their payments (`subscriptions:manage`) or ask for a refund (`orders:refund`): the session's navPermissions, never the role.
 import { useRouteContext } from "@tanstack/react-router";
 import { useOp } from "#/lib/query";
 
-export function useHoldAccess(): { holds: boolean; pauses: boolean } {
+export function useHoldAccess(): {
+  holds: boolean;
+  pauses: boolean;
+  refunds: boolean;
+} {
   const { navPermissions } = useRouteContext({ from: "/_app" });
   return {
     holds: navPermissions.includes("people:hold"),
     pauses: navPermissions.includes("subscriptions:manage"),
+    refunds: navPermissions.includes("orders:refund"),
   };
 }
 

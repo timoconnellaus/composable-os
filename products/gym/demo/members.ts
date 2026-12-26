@@ -374,3 +374,45 @@ export function holdSteps(o: DemoOptions, list: Member[]): DemoStep[] {
     },
   ];
 }
+
+/** Two warned (stage 180): one a first time, one a second time and suspended for a while. */
+export function warningSteps(o: DemoOptions, list: Member[]): DemoStep[] {
+  const regulars = list.filter(
+    (m) =>
+      m.habit === "regular" && m.holding?.kind === "membership" && m.holding.status === "active",
+  );
+  // The last of them: the first are on hold, limited and at the door.
+  const [suspended, warned] = regulars.reverse();
+  if (!suspended || !warned) return [];
+  const warn = (key: string, member: Member, note: string): DemoStep => ({
+    key,
+    op: "warning.give",
+    input: {
+      personId: ref(member.key),
+      does: "warn",
+      note,
+      message:
+        "Please put your weights back when you're done, so the next person can find them. This is a " +
+        "warning. If you see it differently, tell us your side in your account, under Warnings.",
+    },
+  });
+  return [
+    warn("warning:one", warned, "Left two plates and a bar on the floor after the 6 am class."),
+    warn("warning:two", suspended, "Plates left on the floor again."),
+    {
+      key: "warning:suspended",
+      op: "warning.give",
+      input: {
+        personId: ref(suspended.key),
+        does: "suspend",
+        until: addDays(o.anchor, 9),
+        // Their bookings stay, so the demo's classes keep the people it put on them.
+        bookings: "keep",
+        note: "Held the side door open for two people who aren't members.",
+        message:
+          "You let people in who aren't members, so you're suspended for a while and can't book or " +
+          "come in. If you see it differently, tell us your side in your account, under Warnings.",
+      },
+    },
+  ];
+}

@@ -494,6 +494,11 @@ export interface ObjectSpec {
    * book now (on hold, or limited) before one is made, whoever makes it. Shipped extensions only.
    */
   personRules?: PersonRulesSpec;
+  /**
+   * The object's records are the business's house rules (stage 180, ADR 2400): staff pick one when
+   * they give somebody a warning, and its title is copied to it.
+   */
+  houseRules?: true;
   /** A fixed state machine (see StatesSpec, ADR 0425). An object has stages or states, not both. */
   states?: StatesSpec;
   /**

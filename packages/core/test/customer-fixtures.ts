@@ -719,6 +719,33 @@ export async function createCustomer(
     new Date().toISOString(),
   );
   customer.secrets.push(stop, `HoldWords-${tag}`, `HoldNote-${tag}`);
+  // Warnings (stage 180, ADR 2400): one they were given and answered, one only written down.
+  const given = new Date().toISOString();
+  for (const [id, does, told] of [
+    [`wrn_${tag}`, "warn", `WarningTold-${tag}`],
+    [`wrn_note_${tag}`, "note", null],
+  ] as const) {
+    await rawSql.run(
+      "INSERT INTO core_warning (id, person_id, does, about, note, told, given_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      id,
+      person.id,
+      does,
+      `WarningAbout-${id}`,
+      `WarningNote-${id}`,
+      told,
+      given,
+    );
+    customer.secrets.push(id, `WarningAbout-${id}`, `WarningNote-${id}`);
+  }
+  await rawSql.run(
+    "INSERT INTO core_warning_message (id, warning_id, by_staff, author_id, words, at) VALUES (?, ?, false, ?, ?, ?)",
+    `wms_${tag}`,
+    `wrn_${tag}`,
+    person.id,
+    `WarningSide-${tag}`,
+    given,
+  );
+  customer.secrets.push(`wms_${tag}`, `WarningTold-${tag}`, `WarningSide-${tag}`);
   // Proof, and where they live (stage 170, ADR 2301): theirs, and the staff's who check it.
   const at = new Date().toISOString();
   await rawSql.run(

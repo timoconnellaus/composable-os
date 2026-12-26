@@ -178,7 +178,7 @@ export async function queueEraseAgreements(
   if (!personIds.length) return none;
   const people = list(personIds);
 
-  const [own, approvals] = await Promise.all([
+  const [own, approvals, warned] = await Promise.all([
     sql<{ n: number }>`SELECT count(*) AS n FROM core_agreement_acceptance
       WHERE (person_id IN ${people} OR agent_person_id IN ${people}) AND erased_at IS NULL`.execute(
       ctx.db,
@@ -205,6 +205,9 @@ export async function queueEraseAgreements(
       -- An email to them about money owed (ADR 2202).
       UNION SELECT w.pending_action_id FROM core_owing_mail w
       WHERE w.person_id IN ${people} AND w.pending_action_id IS NOT NULL`.execute(ctx.db),
+    // An email about a warning of theirs (ADR 2400).
+    sql<{ id: string }>`SELECT DISTINCT pending_action_id AS id FROM core_warning_mail
+      WHERE person_id IN ${people} AND pending_action_id IS NOT NULL`.execute(ctx.db),
   ]);
   const guests = await buyerAcceptances(ctx, personIds, addresses);
   // Their dependants (any family link of theirs, live or ended; read before erase deletes the
@@ -243,7 +246,7 @@ export async function queueEraseAgreements(
   }
   const unpaid = guests.filter((g) => g.unpaid).map((g) => g.id);
   const unsettled = guests.filter((g) => !g.unpaid && g.paidUnsettled).map((g) => g.id);
-  const turnedDown = approvals.rows.map((r) => r.id);
+  const turnedDown = [...approvals.rows, ...warned.rows].map((r) => r.id);
 
   if (turnedDown.length) {
     const ids = list(turnedDown);

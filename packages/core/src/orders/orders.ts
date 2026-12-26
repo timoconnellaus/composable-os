@@ -66,6 +66,7 @@ import {
   type VisibleSource,
   visibleSource,
 } from "../visibility/index.ts";
+import { enforceMayJoin } from "../warnings/bar.ts";
 import { enforceWhoPurchase } from "../who-can/enforce.ts";
 import { type Adjusted, type AdjustmentShare, applyAdjustments } from "./adjustments.ts";
 import {
@@ -850,6 +851,13 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
   }
 
   const id = input.id ?? newId("order");
+  // Nobody the business said can't join again buys a pass (stage 180, ADR 2402).
+  await enforceMayJoin(
+    ctx,
+    lines.map((line) => line.object),
+    participant,
+    { visitor: input.placedAs === "public" },
+  );
   // Nobody buys what is not for their age (stage 144, ADR 2041), before anything they must agree
   // to. A visitor is nobody the host knows, whoever the address matches: they sign in first.
   await enforceAgesPurchase(

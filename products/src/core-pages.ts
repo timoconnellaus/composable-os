@@ -78,6 +78,8 @@ export const CORE_RECORD_SECTIONS = {
     },
     // Whether they could come in now, and when they came (ADR 2290).
     { id: "getting-in", tab: "bookings", label: "Getting in", order: 6, needs: "bookings" },
+    // Which house rules they broke and what followed (ADR 2400).
+    { id: "warnings", tab: "overview", label: "Warnings", order: 85, needs: "bookings" },
     { id: "timeline", tab: "messages", label: "Notes and calls", order: 10 },
     { id: "conversations", tab: "messages", label: "Conversations", order: 20 },
     { id: "subscriptions", tab: "payments", label: "Recurring payments", order: 90 },

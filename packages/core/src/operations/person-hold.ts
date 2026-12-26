@@ -57,7 +57,7 @@ import { isLiveDependant } from "../visibility/guardians.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 
 const personId = z.string().min(1).max(64).describe("The person (per_…)");
-const localDate = z
+export const localDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .describe("A day (YYYY-MM-DD) in the business's time: it ends as that day begins");
@@ -66,7 +66,7 @@ const RIGHT = "people:hold" as const;
 const ADMIN_ONLY = { actors: ["human"] as const, mcp: { expose: false } };
 
 /** A live Person's name, or not found. */
-async function requirePerson(ctx: HandlerContext, id: string): Promise<string> {
+export async function requirePerson(ctx: HandlerContext, id: string): Promise<string> {
   const row = await ctx.db
     .selectFrom(visibleSource(ctx, "person"))
     .select(["id", "display_name", "given_name"])
@@ -77,7 +77,10 @@ async function requirePerson(ctx: HandlerContext, id: string): Promise<string> {
 }
 
 /** The moment a day begins in the business's time; it must be later than today. */
-async function endOf(ctx: HandlerContext, until: string | undefined): Promise<string | null> {
+export async function endOf(
+  ctx: HandlerContext,
+  until: string | undefined,
+): Promise<string | null> {
   if (until === undefined) return null;
   const date = parseLocalDate(until);
   if (!date) throw new ValidationError("That is not a date", { field: "until" });
@@ -191,7 +194,7 @@ export const meMay = defineOperation({
 
 // --- A hold ---------------------------------------------------------------------------------------
 
-const bookingOut = z.object({
+export const bookingOut = z.object({
   object: z.string(),
   id: z.string(),
   title: z.string(),
@@ -305,6 +308,12 @@ export const personHoldStart = defineOperation({
   ...ADMIN_ONLY,
   async handler(input, ctx) {
     await requirePerson(ctx, input.personId);
+    if (input.kind === "suspended") {
+      throw new ValidationError("Give a warning to suspend someone", {
+        field: "kind",
+        rule: "hold_by_warning",
+      });
+    }
     const until = await endOf(ctx, input.until);
     let cancelled = 0;
     if (input.cancelBookings?.length) {
@@ -373,6 +382,17 @@ export const personHoldEnd = defineOperation({
     if (!row) throw new NotFoundError("hold", input.id);
     if (row.ended_at || (row.ends_at && row.ends_at <= ctx.now)) {
       throw new ConflictError("This has already ended.", { rule: "person_hold_ended" });
+    }
+    const warning = await ctx.db
+      .selectFrom("core_warning")
+      .select("id")
+      .where("stop_id", "=", input.id)
+      .executeTakeFirst();
+    if (warning) {
+      throw new ConflictError("This came from a warning. End it from their warnings.", {
+        rule: "hold_by_warning",
+        warning: warning.id,
+      });
     }
     ctx.write(
       ctx.db

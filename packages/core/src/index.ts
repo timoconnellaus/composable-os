@@ -599,4 +599,6 @@ export * from "./visibility/index.ts";
 export { getVisible, listVisible, type VisibleRecord } from "./visibility/records.ts";
 export * from "./visibility/stock.ts";
 export { assertVisibleWrites } from "./visibility/writes.ts";
+export { sendWarningMail } from "./warnings/mail.ts";
+export { runWarningSweep } from "./warnings/sweep.ts";
 export * from "./who-can/index.ts";

@@ -193,6 +193,9 @@ describe("default closed (criterion 1)", () => {
       "me.sessions.revoke",
       "me.signOut",
       "me.update",
+      // Stage 180 (ADR 2400): their own warnings and a child's, and their side of one.
+      "me.warning.answer",
+      "me.warnings",
       // Stage 42 (ADR 0476): a token for a video a record they may read shows them.
       "media.play",
       // Stage 28 (ADR 0444): a picture published content shows.
@@ -751,6 +754,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "me.sessions.list",
       "me.sessions.revoke",
       "me.signOut",
+      "me.warning.answer",
+      "me.warnings",
       // Stage 42 (ADR 0476) and stage 28 (ADR 0444): they read which records show an item.
       "media.play",
       "media.serve",

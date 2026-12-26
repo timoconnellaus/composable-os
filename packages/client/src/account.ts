@@ -575,6 +575,8 @@ export const BASE_SECTIONS = [
   { key: "orders", label: "Orders", order: 60 },
   // In the product's words from the host ("Gym credit"); shown only once the host lists it.
   { key: "credit", label: "Credit", order: 65 },
+  // Only for someone who was given one, or whose child was.
+  { key: "warnings", label: "Warnings", order: 67 },
   { key: "agreements", label: "Agreements", order: 70 },
   { key: "family", label: "Family", order: 80 },
   { key: "payment", label: "Payment method", order: 85 },
@@ -587,10 +589,10 @@ export const BASE_SECTIONS = [
 
 /**
  * The base sections not every customer has: nothing shows one before the host lists it
- * (`me.portal`). Credit is for someone who has some, or where there are gift cards; the calendar's
- * two are for a business whose packs have things to book.
+ * (`me.portal`). Credit is for someone who has some, or where there are gift cards; warnings for
+ * someone who was given one; the calendar's two are for a business whose packs have things to book.
  */
-const WHEN_LISTED = ["payment", "credit", "calendar", "calendarLink"];
+const WHEN_LISTED = ["payment", "credit", "warnings", "calendar", "calendarLink"];
 
 export type BaseSectionKey = (typeof BASE_SECTIONS)[number]["key"];
 

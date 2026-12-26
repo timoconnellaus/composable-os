@@ -77,3 +77,7 @@ then adds the place and the time.
 
 Needs (a level, a skill) come after ages and before agreements in the order of refusals. `needs` is a rule
 staff may pass with "Book anyway", with or without a reason, as ages are.
+
+Amended 2026-12-26 (stage 180, [ADR 2400](2400-a-warning-is-a-record-and-the-steps-are-the-businesss.md)):
+a hold of the kind `suspended` is made and ended by its warning, never by `person.hold.start` and
+`person.hold.end`.

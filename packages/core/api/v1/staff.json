@@ -138950,6 +138950,1818 @@
       ]
     },
     {
+      "name": "warning.end",
+      "description": "End a suspension now, before its day: they can book and come in again and payments start again. It still counts, and bookings it cancelled stay cancelled. They are told it is over. An owner's, unless the business lets managers.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The warning (wrn_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "description": "The plan"
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "why": {
+                  "description": "Why not, when it could not",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "title",
+                "ok",
+                "why"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "payments"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "warning.list",
+        "warning.preview",
+        "warning.rules",
+        "warning.settings.get"
+      ]
+    },
+    {
+      "name": "warning.give",
+      "description": "Do something about someone who broke a house rule: only write it down (note: they are not told), warn them, suspend them (they can't book or come in from now until a day), end their membership from a day, or add a set fee to their next payment. What happened and the photo are private to staff with people:hold; the message is emailed to them, or to a child's parents or guardians, and stays in their account, where they can answer. Read warning.preview first and give back the ids of the bookings it listed. Suspending and ending a membership are an owner's unless the business lets managers. A person decides, never an AI.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "rule": {
+            "description": "The house rule it is about (warning.rules); left out: something else",
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 81
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "object",
+              "id"
+            ]
+          },
+          "until": {
+            "description": "A suspension: when it ends. Left out: until staff end it",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "from": {
+            "description": "Ending a membership: from when. Left out: today",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "bookings": {
+            "default": "give_back",
+            "description": "The bookings in a suspension: cancelled with their uses given back, lost, or kept",
+            "type": "string",
+            "enum": [
+              "give_back",
+              "lose",
+              "keep"
+            ]
+          },
+          "payments": {
+            "default": "stop",
+            "description": "Payments while suspended",
+            "type": "string",
+            "enum": [
+              "stop",
+              "go"
+            ]
+          },
+          "barred": {
+            "default": false,
+            "description": "Ending a membership: they can't join again",
+            "type": "boolean"
+          },
+          "fee": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "The set fee's id"
+              },
+              "minutes": {
+                "description": "How long, where it counts",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1440
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "does": {
+            "type": "string",
+            "enum": [
+              "note",
+              "warn",
+              "suspend",
+              "end",
+              "fee"
+            ]
+          },
+          "note": {
+            "description": "Private: what happened",
+            "type": "string",
+            "maxLength": 4000
+          },
+          "photoId": {
+            "description": "Private: a photo just sent to /api/v1/photos as this person's private file",
+            "type": "string",
+            "maxLength": 64
+          },
+          "message": {
+            "description": "What they are told; needed unless it is a note",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "bookingIds": {
+            "default": [],
+            "description": "The ids of every booking the preview listed",
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        },
+        "required": [
+          "personId",
+          "does"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bookings": {
+            "type": "number",
+            "description": "How many were cancelled or lost"
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "description": "The plan"
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "why": {
+                  "description": "Why not, when it could not",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "title",
+                "ok",
+                "why"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Each plan they hold: ok when its payments stop, or it ends"
+          },
+          "charge": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string"
+                  },
+                  "orderId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "state",
+                  "orderId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A set fee: waiting for their next payment, or ordered: an order to pay"
+          }
+        },
+        "required": [
+          "id",
+          "until",
+          "bookings",
+          "payments",
+          "charge"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "warning.list",
+        "warning.preview",
+        "warning.rules",
+        "warning.settings.get"
+      ]
+    },
+    {
+      "name": "warning.giveBack",
+      "description": "Book again one booking that a warning since taken back had cancelled, under the rules every booking staff make meets. Refused, saying why, when somebody else has the place, when they have booked something else then, or when it has started. For a person on the staff with people:hold.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The warning (wrn_…)"
+          },
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81
+          },
+          "bookingId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "bookingId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The new booking"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "warning.list",
+        "warning.preview",
+        "warning.rules",
+        "warning.settings.get"
+      ]
+    },
+    {
+      "name": "warning.letBack",
+      "description": "Let someone join again after their membership was ended with 'can't join again': they can buy a plan or a pass, book and come in. An owner's, unless the business lets managers.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The warning (wrn_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "warning.list",
+        "warning.preview",
+        "warning.rules",
+        "warning.settings.get"
+      ]
+    },
+    {
+      "name": "warning.list",
+      "description": "Someone's warnings, suspensions and set fees, the newest first: which house rule, what happened (private), what they were told and said back, who did it, what it did and what was taken back. For a person on the staff with people:hold only. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "does": {
+                  "type": "string",
+                  "enum": [
+                    "note",
+                    "warn",
+                    "suspend",
+                    "end",
+                    "fee"
+                  ]
+                },
+                "about": {
+                  "description": "The house rule's words then, or the fee's name",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "description": "Private: what happened",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "photo": {
+                  "description": "Private: a photo of it (photo.open)",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "told": {
+                  "description": "What they were told; null: nobody was",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "givenBy": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "givenAt": {
+                  "type": "string"
+                },
+                "counts": {
+                  "type": "boolean",
+                  "description": "It counts towards the next step"
+                },
+                "from": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "until": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "live": {
+                  "type": "boolean",
+                  "description": "A suspension or an ending that stops them now"
+                },
+                "endedAt": {
+                  "description": "When staff ended a suspension early",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ending": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "due",
+                        "done"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "due: the membership has still to end"
+                },
+                "barred": {
+                  "type": "boolean",
+                  "description": "They can't join again because of this one"
+                },
+                "fee": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "number"
+                        },
+                        "currency": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "waiting",
+                                "ordered",
+                                "taken",
+                                "removed"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "orderId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "currency",
+                        "state",
+                        "orderId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "bookings": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "startsAt": {
+                        "type": "string"
+                      },
+                      "zone": {
+                        "type": "string"
+                      },
+                      "how": {
+                        "type": "string",
+                        "enum": [
+                          "given_back",
+                          "lost"
+                        ]
+                      },
+                      "againId": {
+                        "description": "The booking made in its place",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "object",
+                      "id",
+                      "title",
+                      "startsAt",
+                      "zone",
+                      "how",
+                      "againId"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "messages": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "byStaff": {
+                        "type": "boolean"
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "words": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "byStaff",
+                      "name",
+                      "words",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "waiting": {
+                  "type": "boolean",
+                  "description": "They wrote last: nobody has answered"
+                },
+                "takenBack": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "string"
+                        },
+                        "by": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "why": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "by",
+                        "why"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "does",
+                "about",
+                "note",
+                "photo",
+                "told",
+                "givenBy",
+                "givenAt",
+                "counts",
+                "from",
+                "until",
+                "live",
+                "endedAt",
+                "ending",
+                "barred",
+                "fee",
+                "bookings",
+                "messages",
+                "waiting",
+                "takenBack"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "mayDecide": {
+            "type": "boolean",
+            "description": "You may take one back and let them join again"
+          }
+        },
+        "required": [
+          "items",
+          "mayDecide"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "warning.preview",
+      "description": "Before giving someone a warning: which time this is inside the months the business counts, what its steps say, and whether you may do that yourself. With `does`, also what that would do: the bookings in that time, which payments stop, who is told, and the message, which may be changed. Changes nothing. For a person on the staff with people:hold.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "rule": {
+            "description": "The house rule it is about (warning.rules); left out: something else",
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 81
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "object",
+              "id"
+            ]
+          },
+          "until": {
+            "description": "A suspension: when it ends. Left out: until staff end it",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "from": {
+            "description": "Ending a membership: from when. Left out: today",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "bookings": {
+            "default": "give_back",
+            "description": "The bookings in a suspension: cancelled with their uses given back, lost, or kept",
+            "type": "string",
+            "enum": [
+              "give_back",
+              "lose",
+              "keep"
+            ]
+          },
+          "payments": {
+            "default": "stop",
+            "description": "Payments while suspended",
+            "type": "string",
+            "enum": [
+              "stop",
+              "go"
+            ]
+          },
+          "barred": {
+            "default": false,
+            "description": "Ending a membership: they can't join again",
+            "type": "boolean"
+          },
+          "fee": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "The set fee's id"
+              },
+              "minutes": {
+                "description": "How long, where it counts",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1440
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "does": {
+            "description": "Left out: only which time, and the step",
+            "type": "string",
+            "enum": [
+              "note",
+              "warn",
+              "suspend",
+              "end",
+              "fee"
+            ]
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "child": {
+            "type": "boolean",
+            "description": "The person is a child: their parents or guardians are told"
+          },
+          "tells": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Who gets the message; empty when no address is held"
+          },
+          "nth": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Which time this is"
+          },
+          "months": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "step": {
+            "type": "object",
+            "properties": {
+              "does": {
+                "type": "string",
+                "enum": [
+                  "warn",
+                  "suspend",
+                  "end",
+                  "ask"
+                ],
+                "description": "ask: staff ask an owner"
+              },
+              "days": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 366
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "bookings": {
+                "default": "give_back",
+                "type": "string",
+                "enum": [
+                  "give_back",
+                  "lose",
+                  "keep"
+                ]
+              },
+              "until": {
+                "description": "The day (YYYY-MM-DD) that suspension would end",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "does",
+              "days",
+              "bookings",
+              "until"
+            ],
+            "additionalProperties": false
+          },
+          "mayDecide": {
+            "type": "boolean",
+            "description": "You may suspend and end a membership; else ask an owner"
+          },
+          "paymentsMayGo": {
+            "type": "boolean"
+          },
+          "barred": {
+            "type": "boolean",
+            "description": "They can't join again, from an earlier warning"
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bookings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "zone": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "title",
+                "startsAt",
+                "zone"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "description": "The plan"
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "why": {
+                  "description": "Why not, when it could not",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "title",
+                "ok",
+                "why"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Each plan they hold: ok when its payments stop"
+          },
+          "lastPaid": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "orderId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "left": {
+                    "type": "number",
+                    "description": "What can still be paid back, in minor units"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "paidAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "orderId",
+                  "title",
+                  "left",
+                  "currency",
+                  "paidAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ending a membership: their last payment"
+          },
+          "fee": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "currency": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "amount",
+                  "currency"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "child",
+          "tells",
+          "nth",
+          "months",
+          "step",
+          "mayDecide",
+          "paymentsMayGo",
+          "barred",
+          "until",
+          "from",
+          "bookings",
+          "payments",
+          "lastPaid",
+          "fee",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "warning.reply",
+      "description": "Answer what someone said about a warning. They read it in their account and are emailed it (a child's parents or guardians are). For a person on the staff with people:hold.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The warning (wrn_…)"
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "id",
+          "words"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "warning.list",
+        "warning.preview",
+        "warning.rules",
+        "warning.settings.get"
+      ]
+    },
+    {
+      "name": "warning.rules",
+      "description": "The business's house rules, to say which one a warning is about. For a person on the staff with people:hold. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "title"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "warning.settings.get",
+      "description": "What happens when someone breaks a house rule: what follows the 1st time, the 2nd and so on, how many months a warning counts, whether payments stop while someone is suspended, the set fees, and who may suspend. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "does": {
+                  "type": "string",
+                  "enum": [
+                    "warn",
+                    "suspend",
+                    "end",
+                    "ask"
+                  ],
+                  "description": "ask: staff ask an owner"
+                },
+                "days": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 366
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "bookings": {
+                  "default": "give_back",
+                  "type": "string",
+                  "enum": [
+                    "give_back",
+                    "lose",
+                    "keep"
+                  ]
+                }
+              },
+              "required": [
+                "does",
+                "days",
+                "bookings"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "months": {
+            "description": "Older than this does not count; null: all of it does",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "payments": {
+            "type": "string",
+            "enum": [
+              "stop",
+              "go"
+            ],
+            "description": "go: staff may let payments go on while suspended"
+          },
+          "who": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "managers"
+            ],
+            "description": "Who may suspend, end a membership and take one back"
+          },
+          "fees": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]{1,40}$"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000,
+                  "description": "In minor units, tax included"
+                },
+                "minutes": {
+                  "default": null,
+                  "description": "The amount is for each so many minutes; null: once",
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1440
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "amount",
+                "minutes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "currency": {
+            "description": "The business's currency; null: it sells nothing yet",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "steps",
+          "months",
+          "payments",
+          "who",
+          "fees",
+          "currency"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "warning.settings.update",
+      "description": "Set what follows when someone breaks a house rule (1 to 10 steps, the last one repeating), how many months a warning counts (null: for ever), whether staff may let payments go on while someone is suspended, the set fees, and whether managers may suspend. Warnings already given stay as they are. Ask a lawyer before setting fees or taking payments from someone suspended. Admins only, and only a human can call it.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "does": {
+                  "type": "string",
+                  "enum": [
+                    "warn",
+                    "suspend",
+                    "end",
+                    "ask"
+                  ],
+                  "description": "ask: staff ask an owner"
+                },
+                "days": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 366
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "bookings": {
+                  "default": "give_back",
+                  "type": "string",
+                  "enum": [
+                    "give_back",
+                    "lose",
+                    "keep"
+                  ]
+                }
+              },
+              "required": [
+                "does"
+              ]
+            }
+          },
+          "months": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 60
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payments": {
+            "type": "string",
+            "enum": [
+              "stop",
+              "go"
+            ]
+          },
+          "who": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "managers"
+            ]
+          },
+          "fees": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]{1,40}$"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000,
+                  "description": "In minor units, tax included"
+                },
+                "minutes": {
+                  "default": null,
+                  "description": "The amount is for each so many minutes; null: once",
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1440
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "amount"
+              ]
+            }
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "does": {
+                  "type": "string",
+                  "enum": [
+                    "warn",
+                    "suspend",
+                    "end",
+                    "ask"
+                  ],
+                  "description": "ask: staff ask an owner"
+                },
+                "days": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 366
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "bookings": {
+                  "default": "give_back",
+                  "type": "string",
+                  "enum": [
+                    "give_back",
+                    "lose",
+                    "keep"
+                  ]
+                }
+              },
+              "required": [
+                "does",
+                "days",
+                "bookings"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "months": {
+            "description": "Older than this does not count; null: all of it does",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "payments": {
+            "type": "string",
+            "enum": [
+              "stop",
+              "go"
+            ],
+            "description": "go: staff may let payments go on while suspended"
+          },
+          "who": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "managers"
+            ],
+            "description": "Who may suspend, end a membership and take one back"
+          },
+          "fees": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]{1,40}$"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000,
+                  "description": "In minor units, tax included"
+                },
+                "minutes": {
+                  "default": null,
+                  "description": "The amount is for each so many minutes; null: once",
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1440
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "amount",
+                "minutes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "currency": {
+            "description": "The business's currency; null: it sells nothing yet",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "steps",
+          "months",
+          "payments",
+          "who",
+          "fees",
+          "currency"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "warning.list",
+        "warning.preview",
+        "warning.rules",
+        "warning.settings.get"
+      ]
+    },
+    {
+      "name": "warning.sweep",
+      "description": "The host's hourly step for memberships the business ends: on the day set, what is still booked is cancelled and the payment provider is asked to end the plan, again each hour until it has. The host's own cron only.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ended": {
+            "type": "number"
+          },
+          "waiting": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ended",
+          "waiting"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "warning.list",
+        "warning.preview",
+        "warning.rules",
+        "warning.settings.get"
+      ]
+    },
+    {
+      "name": "warning.takeBack",
+      "description": "Take back a warning, a suspension, the ending of a membership or a set fee: it no longer counts, they can book and come in again, payments start again, a fee not paid yet comes off, and what lost bookings used is given back. They are told (not for something only written down). Answers which bookings can be made again: ask warning.giveBack for each. A membership that has already ended stays ended. An owner's, unless the business lets managers.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The warning (wrn_…)"
+          },
+          "why": {
+            "description": "Private: why it was taken back",
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "bookings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "zone": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "title",
+                "startsAt",
+                "zone"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Still ahead: ask warning.giveBack for each"
+          },
+          "refunded": {
+            "type": "number",
+            "description": "How many were paid for one by one, whose money goes back"
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "description": "The plan"
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "why": {
+                  "description": "Why not, when it could not",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "title",
+                "ok",
+                "why"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Each plan paused by it: ok when its payments start"
+          },
+          "fee": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "paid"
+                    ]
+                  },
+                  "orderId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "state",
+                  "orderId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "paid: refund the order instead"
+          },
+          "stillEnded": {
+            "type": "boolean",
+            "description": "Their membership has already ended: they join again"
+          }
+        },
+        "required": [
+          "id",
+          "bookings",
+          "refunded",
+          "payments",
+          "fee",
+          "stillEnded"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "warning.list",
+        "warning.preview",
+        "warning.rules",
+        "warning.settings.get"
+      ]
+    },
+    {
       "name": "widget.describe",
       "description": "Turn a plain-language description (\"tasks by status as a bar chart\") into a widget spec with the `build` model role, then validate and preview it. Nothing is saved. Says the AI is not configured when the deployment has no model.",
       "risk": "read",

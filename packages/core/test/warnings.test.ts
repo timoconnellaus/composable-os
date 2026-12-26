@@ -1,0 +1,753 @@
+// Stage 180 (ADRs 2400 to 2402): warnings, suspensions and set fees in the host, on a fixture plan
+// whose payments a small provider keeps. The bookings a suspension takes and gives back are on the
+// shipped Bookings pack: apps/runner/test/bookings-warnings.test.ts. The clock is each test's own.
+//
+// What is checked, by the spec's "Done when":
+//   - a 3rd warning inside 12 months offers a suspension, one inside 13 does not once the first is old
+//   - a suspended parent's child keeps their payments, and may still book
+//   - what happened, its photo and who gave it never reach the person, an AI or other staff
+//   - a membership the business ends, ends on its day; "can't join again" holds until let back
+//   - a set fee waits for the next payment, is told first, and comes off when taken back
+import { jsonColumn } from "@composable-os/db";
+import { validateManifest } from "@composable-os/sdk";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  type ActingUser,
+  addPeriods,
+  memoryEventSink,
+  newId,
+  type ProviderInvoice,
+  type ProviderSubscription,
+  runWarningSweep,
+  sendPersonStopMail,
+  sendWarningMail,
+} from "../src/index.ts";
+import { personMay } from "../src/person-stops/may.ts";
+import { monthsBefore } from "../src/warnings/store.ts";
+import { rawSql } from "./database.ts";
+import { extId, reconcile } from "./extension-helpers.ts";
+import { context, createUser, db, unique } from "./helpers.ts";
+import { type Buyer, CURRENCY, createBuyer, outside, refusal, run } from "./order-fixtures.ts";
+import { paymentsDouble } from "./payments-double.ts";
+import { planPricesFixture } from "./plan-prices-fixture.ts";
+
+const GYM = extId("warnings");
+const PLAN = `${GYM}.plan`;
+const RULE = `${GYM}.houserule`;
+const NOTE = "Fixture private note 4e81";
+const TUESDAY = "2027-02-02T09:00:00.000Z";
+const DAY = 86_400_000;
+const FOB = { id: "lost-fob", name: "Lost fob", amount: 2500, minutes: null };
+const LATE = { id: "late-pick-up", name: "Late pick-up", amount: 1500, minutes: 15 };
+
+let events: ReturnType<typeof memoryEventSink>;
+const payments = paymentsDouble(() => events);
+const { runtime, gw } = payments;
+let admin: ActingUser;
+let manager: ActingUser;
+let coach: ActingUser;
+let priya: Buyer;
+let rule: { object: string; id: string };
+let bought: { plan: string; price: string };
+let now = TUESDAY;
+const clock = () => new Date(now);
+const plusDays = (iso: string, days: number) =>
+  new Date(Date.parse(iso) + days * DAY).toISOString();
+
+const staff = (user = admin) => context(user, { integrations: runtime, events, clock });
+const asManager = () => staff(manager);
+const as = (buyer: Buyer) => outside(buyer.principal, { integrations: runtime, events, clock });
+
+interface Preview {
+  nth: number;
+  step: { does: string; days: number | null; until: string | null };
+  mayDecide: boolean;
+  tells: string[];
+  child: boolean;
+  payments: { title: string; ok: boolean; why: string | null }[];
+  lastPaid: { left: number } | null;
+  fee: { title: string; amount: number } | null;
+  message: string | null;
+  barred: boolean;
+}
+interface Given {
+  id: string;
+  until: string | null;
+  payments: { title: string; ok: boolean; why: string | null }[];
+  charge: { state: string; orderId: string | null } | null;
+}
+interface Listed {
+  items: {
+    id: string;
+    does: string;
+    note: string | null;
+    counts: boolean;
+    live: boolean;
+    waiting: boolean;
+    ending: string | null;
+    barred: boolean;
+    messages: { byStaff: boolean; name: string; words: string }[];
+  }[];
+  mayDecide: boolean;
+}
+interface Mine {
+  items: {
+    id: string;
+    does: string;
+    person: { name: string; self: boolean };
+    about: string | null;
+    told: string | null;
+    live: boolean;
+    takenBackAt: string | null;
+    messages: { mine: boolean; words: string }[];
+  }[];
+}
+const preview = (personId: string, more: Record<string, unknown> = {}, ctx = staff()) =>
+  run<Preview>("warning.preview", { personId, ...more }, ctx);
+const give = (personId: string, does: string, more: Record<string, unknown> = {}, ctx = staff()) =>
+  run<Given>(
+    "warning.give",
+    { personId, does, rule, note: NOTE, ...(does === "note" ? {} : { message: "Told." }), ...more },
+    ctx,
+  );
+const list = (personId: string, ctx = staff()) => run<Listed>("warning.list", { personId }, ctx);
+const mine = (buyer: Buyer) => run<Mine>("me.warnings", {}, as(buyer));
+const settings = (change: Record<string, unknown>) =>
+  run("warning.settings.update", change, context(admin));
+const idOf = (buyer: Buyer) => buyer.principal.personId;
+const may = (person: string) => personMay(db.query, person, now);
+
+const event = async (
+  sub: ProviderSubscription,
+  trigger: "checkout_completed" | "invoice_paid" | "updated" | "deleted",
+  invoice?: ProviderInvoice,
+) =>
+  payments.deliver(
+    {
+      kind: "subscription",
+      provider: "fake",
+      eventId: `fevt_${unique("s")}`,
+      trigger,
+      subscription: sub,
+      ...(invoice ? { invoice } : {}),
+      occurredAt: now,
+    } as Parameters<typeof payments.deliver>[0],
+    clock,
+  );
+
+/** A running subscription: started, its page paid. */
+async function join(buyer: Buyer, more: Record<string, unknown> = {}) {
+  const { subscriptionId: id } = await run<{ subscriptionId: string }>(
+    "subscription.start",
+    {
+      plan: { object: PLAN, id: bought.plan },
+      priceId: bought.price,
+      returnUrl: "https://gym.example.com/account",
+      ...more,
+    },
+    as(buyer),
+  );
+  const sub: ProviderSubscription = {
+    provider: "fake",
+    ref: `fsub_${id}`,
+    customerRef: `fcus_${id}`,
+    subscriptionId: id,
+    status: "active",
+    amount: 6200,
+    currency: CURRENCY,
+    interval: "week",
+    intervalCount: 2,
+    cancelAtPeriodEnd: false,
+    cancelAt: null,
+    trialEnd: null,
+    currentPeriodStart: now,
+    currentPeriodEnd: addPeriods(now, "week", 2),
+    canceledAt: null,
+    endedAt: null,
+    endReason: null,
+    observedAt: now,
+  } as ProviderSubscription;
+  await event(sub, "checkout_completed");
+  await event({ ...sub, observedAt: plusDays(now, 0.0001) }, "invoice_paid", {
+    ref: `fin_${id}`,
+    status: "paid",
+    amountPaid: 6200,
+    amountDue: 6200,
+    currency: CURRENCY,
+    paymentRef: `fpi_${id}`,
+    periodStart: now,
+    periodEnd: sub.currentPeriodEnd,
+    billingReason: "subscription_create",
+    attemptCount: 1,
+    nextAttemptAt: null,
+    hostedUrl: null,
+  } as ProviderInvoice);
+  return { id, sub };
+}
+
+const calls = (method: string) =>
+  gw.changes.filter((c) => c.method === method).map((c) => c.request);
+const subState = async (id: string) =>
+  (await rawSql.first<{ state: string }>("SELECT state FROM core_subscription WHERE id = ?", id))
+    ?.state;
+const mailTo = (buyer: Buyer) =>
+  gw.emails.filter((m) => m.to.includes(buyer.email) && !/order/.test(m.subject));
+const send = async () => {
+  const deps = { db: db.query, integrations: runtime, clock };
+  await sendWarningMail(deps);
+  await sendPersonStopMail(deps);
+};
+const newChild = async (parent: Buyer) => {
+  const { id } = await run<{ id: string }>(
+    "person.create",
+    { givenName: "Leo", familyName: unique("Nair"), birthDate: "2017-05-01" },
+    staff(),
+  );
+  await run("person.link.add", { guardianId: idOf(parent), dependantId: id }, staff());
+  return id;
+};
+
+beforeAll(async () => {
+  [admin, manager, coach] = await Promise.all([
+    createUser("admin"),
+    createUser("member"),
+    createUser("member"),
+  ]);
+  await rawSql.run(
+    "UPDATE core_user SET granted_permissions = ? WHERE id = ?",
+    JSON.stringify(["people:hold"]),
+    manager.id,
+  );
+  const m = planPricesFixture(GYM);
+  (m.objects as Record<string, unknown>).houserule = {
+    label: "House rule",
+    plural: "House rules",
+    titleField: "rule",
+    fields: { rule: { type: "text", label: "Rule", required: true } },
+    houseRules: true,
+  };
+  expect(validateManifest(m).issues).toEqual([]);
+  await reconcile(m);
+  const at = new Date().toISOString();
+  await rawSql.run(
+    "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'runtime', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
+    GYM,
+    jsonColumn(m),
+    admin.id,
+    at,
+    at,
+  );
+  await run(
+    "order.settings.update",
+    { currency: CURRENCY, returnOrigins: ["https://gym.example.com"] },
+    context(admin),
+  );
+  await payments.connect(admin.id);
+  const connection = newId("connection");
+  await rawSql.run(
+    "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, 'email-send', 'org', ?, 'Mail', 'active', ?, ?, ?)",
+    connection,
+    admin.id,
+    JSON.stringify([
+      {
+        key: "k1",
+        url: "email-send://sender/gym%40example.com",
+        pattern: "email-send://sender/:address",
+        title: "Mail",
+        tsType: "X",
+        bindingName: "X",
+      },
+    ]),
+    at,
+    at,
+  );
+  await run("notification.updateDeliverySettings", { email: connection }, context(admin));
+  events = memoryEventSink();
+  const make = async (object: string, values: Record<string, unknown>) =>
+    (await run<{ id: string }>("record.create", { object: `${GYM}.${object}`, values }, staff()))
+      .id;
+  rule = { object: RULE, id: await make("houserule", { rule: "Put your weights away" }) };
+  const plan = await make("plan", { title: "Unlimited", status: "on_sale", uses: 3 });
+  bought = {
+    plan,
+    price: await make("price", {
+      title: "62",
+      plan,
+      amount: 62,
+      unit: "week",
+      count: 2,
+      lengthUnit: "none",
+      shown: "shown",
+    }),
+  };
+});
+
+beforeEach(async () => {
+  events = memoryEventSink();
+  now = TUESDAY;
+  priya = await createBuyer(admin, unique("priya"));
+  await settings({
+    steps: [{ does: "warn" }, { does: "warn" }, { does: "suspend", days: 14 }],
+    months: 12,
+    payments: "stop",
+    who: "owner",
+    fees: [FOB, LATE],
+  });
+});
+
+describe("the steps", () => {
+  it("offer a suspension the 3rd time in 12 months, and not once the first is too old", async () => {
+    const id = idOf(priya);
+    expect(await preview(id)).toMatchObject({ nth: 1, step: { does: "warn" }, mayDecide: true });
+    await give(id, "warn");
+    now = "2027-08-02T09:00:00.000Z";
+    await give(id, "warn");
+    // What was only written down does not count, nor does a fee.
+    await give(id, "note");
+    await give(id, "fee", { fee: { id: FOB.id } });
+    // Twelve months less a day after the first.
+    now = "2028-02-01T09:00:00.000Z";
+    expect(await preview(id)).toMatchObject({
+      nth: 3,
+      step: { does: "suspend", days: 14, until: "2028-02-15" },
+    });
+    // Thirteen months after it: the first no longer counts.
+    now = "2028-03-02T09:00:00.000Z";
+    expect(await preview(id)).toMatchObject({ nth: 2, step: { does: "warn" } });
+    expect((await list(id)).items.map((w) => [w.does, w.counts])).toEqual([
+      ["fee", false],
+      ["note", false],
+      ["warn", true],
+      ["warn", false],
+    ]);
+    await settings({ months: null });
+    expect(await preview(id)).toMatchObject({ nth: 3 });
+  });
+
+  it("repeat the last one, and leave out what was taken back", async () => {
+    const id = idOf(priya);
+    await settings({ steps: [{ does: "warn" }, { does: "ask" }] });
+    const first = await give(id, "warn");
+    await give(id, "warn");
+    await give(id, "warn");
+    expect(await preview(id)).toMatchObject({ nth: 4, step: { does: "ask" } });
+    await run("warning.takeBack", { id: first.id }, staff());
+    expect(await preview(id)).toMatchObject({ nth: 3 });
+  });
+
+  it("count months by the calendar", () => {
+    expect(monthsBefore("2027-03-31T10:00:00.000Z", 1)).toBe("2027-02-28T10:00:00.000Z");
+    expect(monthsBefore("2027-02-02T09:00:00.000Z", 12)).toBe("2026-02-02T09:00:00.000Z");
+  });
+
+  it("start as warn, warn, two weeks off, and are an owner's to change", async () => {
+    await rawSql.run("DELETE FROM core_settings WHERE key LIKE 'warning_%'");
+    expect(await run("warning.settings.get", {}, asManager())).toMatchObject({
+      steps: [{ does: "warn" }, { does: "warn" }, { does: "suspend", days: 14 }],
+      months: 12,
+      payments: "stop",
+      who: "owner",
+      fees: [],
+    });
+    expect((await refusal(run("warning.settings.update", { months: 6 }, asManager()))).code).toBe(
+      "forbidden",
+    );
+    const ai = context(admin, { actor: "mcp", origin: { surface: "mcp" } });
+    expect((await refusal(run("warning.settings.update", { months: 6 }, ai))).code).toBe(
+      "forbidden",
+    );
+  });
+});
+
+describe("a warning", () => {
+  it("is written ready in plain words, emailed, and read in their account with no private word", async () => {
+    const id = idOf(priya);
+    const ready = await preview(id, { does: "warn", rule });
+    expect(ready.message).toBe(
+      "This is about our house rule: Put your weights away. This is a warning. If you see it " +
+        "differently, tell us your side in your account, under Warnings.",
+    );
+    const { id: warning } = await give(id, "warn", { message: ready.message });
+    expect(await preview(id, { does: "warn", rule })).toMatchObject({
+      message: expect.stringContaining("If it happens again, you're suspended for 2 weeks."),
+    });
+    await give(id, "note");
+    await send();
+    expect(mailTo(priya)).toMatchObject([{ subject: "A warning", text: ready.message }]);
+    const { items } = await mine(priya);
+    // The one only written down is not theirs to read.
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      id: warning,
+      does: "warn",
+      about: "Put your weights away",
+      told: ready.message,
+      person: { self: true },
+    });
+    expect(JSON.stringify(items)).not.toContain(NOTE);
+    expect(JSON.stringify(items)).not.toContain(admin.id);
+    const audit = await rawSql.all("SELECT CAST(to_jsonb(a) AS text) AS row FROM core_audit a");
+    expect(JSON.stringify(audit)).not.toContain(NOTE);
+    // Nor does the timeline everybody reads say there was one.
+    const seen = await rawSql.all<{ subject: string }>(
+      "SELECT a.subject FROM core_activity a JOIN core_activity_links l ON l.activity_id = a.id WHERE l.record_id = ?",
+      id,
+    );
+    expect(JSON.stringify(seen)).not.toMatch(/warn/i);
+  });
+
+  it("is read and given by staff who may put people on hold, and by nobody else", async () => {
+    const id = idOf(priya);
+    await give(id, "warn", {}, asManager());
+    expect((await list(id, asManager())).items[0]).toMatchObject({ note: NOTE });
+    const others = [
+      staff(coach),
+      context(admin, { actor: "mcp", origin: { surface: "mcp" }, clock }),
+      context(admin, { actor: "assistant", clock }),
+    ];
+    for (const ctx of others) {
+      for (const [name, input] of [
+        ["warning.list", { personId: id }],
+        ["warning.preview", { personId: id }],
+        ["warning.give", { personId: id, does: "note" }],
+        ["warning.rules", {}],
+      ] as const) {
+        expect((await refusal(run(name, input, ctx))).code, name).toBe("forbidden");
+      }
+    }
+    // A customer has no way to ask for any of it.
+    expect((await refusal(run("warning.list", { personId: id }, as(priya)))).code).not.toBe("ok");
+  });
+
+  it("can be answered by them, and staff answer back", async () => {
+    const id = idOf(priya);
+    const { id: warning } = await give(id, "warn", {}, asManager());
+    const stranger = await createBuyer(admin, unique("sam"));
+    const answer = (who: Buyer, words = "It wasn't me") =>
+      run("me.warning.answer", { id: warning, words }, as(who));
+    expect((await refusal(answer(stranger))).code).toBe("not_found");
+    await answer(priya);
+    const told = await rawSql.all<{ user_id: string; title: string; body: string }>(
+      "SELECT user_id, title, body FROM core_notifications WHERE dedupe_key LIKE ?",
+      `warning.answer:${warning}%`,
+    );
+    expect(told.map((n) => n.user_id)).toContain(admin.id);
+    expect(JSON.stringify(told)).not.toContain("It wasn't me");
+    expect((await list(id)).items[0]).toMatchObject({
+      waiting: true,
+      messages: [{ byStaff: false, words: "It wasn't me" }],
+    });
+    await run("warning.reply", { id: warning, words: "Thanks, we'll look" }, asManager());
+    now = plusDays(now, 0.01);
+    await send();
+    expect(mailTo(priya).at(-1)).toMatchObject({ text: "Thanks, we'll look" });
+    expect((await mine(priya)).items[0]?.messages).toMatchObject([
+      { mine: true },
+      { mine: false, words: "Thanks, we'll look" },
+    ]);
+    for (let n = 0; n < 4; n++) await answer(priya, `More ${n}`);
+    expect((await refusal(answer(priya))).code).toBe("rate_limited");
+    // Something only written down cannot be found, and has nobody to answer.
+    const note = await give(id, "note");
+    expect(
+      (await refusal(run("me.warning.answer", { id: note.id, words: "Hi" }, as(priya)))).code,
+    ).toBe("not_found");
+    expect((await refusal(run("warning.reply", { id: note.id, words: "Hi" }, staff()))).code).toBe(
+      "conflict",
+    );
+  });
+
+  it("about a child goes to the parent, who reads and answers it", async () => {
+    const leo = await newChild(priya);
+    const ready = await preview(leo, { does: "warn", rule });
+    expect(ready).toMatchObject({ child: true });
+    expect(ready.tells).toHaveLength(1);
+    expect(ready.message).toContain("This is a warning for Leo.");
+    const { id } = await give(leo, "warn", { message: ready.message });
+    await send();
+    expect(mailTo(priya)).toMatchObject([{ subject: "A warning for Leo" }]);
+    expect((await mine(priya)).items).toMatchObject([{ id, person: { name: "Leo", self: false } }]);
+    await run("me.warning.answer", { id, words: "We'll talk to Leo" }, as(priya));
+    const other = await createBuyer(admin, unique("other"));
+    expect((await mine(other)).items).toEqual([]);
+  });
+
+  it("is a part of the account only for someone who can read one: never for one only written down", async () => {
+    const shown = async (buyer: Buyer) =>
+      (await run<{ sections: { key: string }[] }>("me.portal", {}, as(buyer))).sections.some(
+        (s) => s.key === "warnings",
+      );
+    const buyer = await createBuyer(admin, "shown");
+    await give(idOf(buyer), "note");
+    expect(await shown(buyer)).toBe(false);
+    await give(idOf(buyer), "warn");
+    expect(await shown(buyer)).toBe(true);
+    expect(await shown(await createBuyer(admin, "stranger"))).toBe(false);
+  });
+});
+
+describe("a suspension", () => {
+  it("stops booking, the door and what they hold, never their child's; ending it early starts all of it again", async () => {
+    const leo = await newChild(priya);
+    const own = await join(priya);
+    const childs = await join(priya, { holderPersonId: leo });
+    const ready = await preview(idOf(priya), { does: "suspend", until: "2027-02-16", rule });
+    expect(ready.payments).toEqual([{ title: "Unlimited", ok: true, why: null }]);
+    expect(ready.message).toBe(
+      "This is about our house rule: Put your weights away. You're suspended until Tue 16 Feb, " +
+        "and can't book or come in until then. Payments stop until then. Everything comes back " +
+        "by itself. If you see it differently, tell us your side in your account, under Warnings.",
+    );
+    const given = await give(idOf(priya), "suspend", { until: "2027-02-16" });
+    expect(given).toMatchObject({
+      until: "2027-02-16T00:00:00.000Z",
+      payments: [{ title: "Unlimited", ok: true }],
+    });
+    expect(calls("pauseSubscription").filter((c) => c.subscriptionId === own.id)).toMatchObject([
+      { until: "2027-02-16T00:00:00.000Z" },
+    ]);
+    expect(calls("pauseSubscription").filter((c) => c.subscriptionId === childs.id)).toEqual([]);
+    expect(await may(idOf(priya))).toMatchObject({ book: false, comeIn: false });
+    expect(await may(leo)).toMatchObject({ book: true, comeIn: true });
+    expect((await mine(priya)).items[0]).toMatchObject({ live: true, does: "suspend" });
+    // It is ended through its warning, which starts the payments again too.
+    const hold = await rawSql.first<{ stop_id: string }>(
+      "SELECT stop_id FROM core_warning WHERE id = ?",
+      given.id,
+    );
+    expect((await refusal(run("person.hold.end", { id: hold?.stop_id }, staff()))).code).toBe(
+      "conflict",
+    );
+    expect(
+      (
+        await refusal(
+          run("person.hold.start", { personId: idOf(priya), kind: "suspended" }, staff()),
+        )
+      ).code,
+    ).toBe("invalid_input");
+    await event({ ...own.sub, status: "paused", observedAt: plusDays(now, 0.01) }, "updated");
+    now = plusDays(now, 1);
+    const ended = await run<Given>("warning.end", { id: given.id }, staff());
+    expect(ended.payments).toEqual([{ title: "Unlimited", ok: true, why: null }]);
+    expect(calls("unpauseSubscription").filter((c) => c.subscriptionId === own.id)).toHaveLength(1);
+    expect(await may(idOf(priya))).toMatchObject({ book: true, comeIn: true });
+    // It still counts.
+    expect((await list(idOf(priya))).items[0]).toMatchObject({ counts: true, live: false });
+    await send();
+    expect(mailTo(priya).map((m) => m.subject)).toContain("You can book and come in again");
+    expect((await refusal(run("warning.end", { id: given.id }, staff()))).code).toBe("conflict");
+  });
+
+  it("is over by the clock, and tells them once", async () => {
+    await give(idOf(priya), "suspend", { until: "2027-02-16" });
+    await send();
+    now = "2027-02-15T23:59:00.000Z";
+    await send();
+    expect(await may(idOf(priya))).toMatchObject({ book: false });
+    expect(mailTo(priya)).toHaveLength(1);
+    now = "2027-02-16T00:01:00.000Z";
+    await send();
+    await send();
+    expect(await may(idOf(priya))).toMatchObject({ book: true });
+    expect(mailTo(priya).map((m) => m.subject)).toEqual([
+      "You're suspended",
+      "You can book and come in again",
+    ]);
+  });
+
+  it("is an owner's, unless managers may; letting payments go on is off until it is turned on", async () => {
+    const id = idOf(priya);
+    expect(await preview(id, {}, asManager())).toMatchObject({ mayDecide: false });
+    const until = { until: "2027-02-16" };
+    for (const does of ["suspend", "end"]) {
+      expect((await refusal(give(id, does, does === "end" ? {} : until, asManager()))).code).toBe(
+        "forbidden",
+      );
+    }
+    await settings({ who: "managers" });
+    const given = await give(id, "suspend", until, asManager());
+    await run("warning.takeBack", { id: given.id }, asManager());
+    expect((await refusal(give(id, "suspend", { ...until, payments: "go" }))).code).toBe(
+      "invalid_input",
+    );
+    await settings({ payments: "go" });
+    const own = await join(priya);
+    const before = calls("pauseSubscription").length;
+    await give(id, "suspend", { ...until, payments: "go" });
+    expect(calls("pauseSubscription")).toHaveLength(before);
+    expect(await subState(own.id)).toBe("active");
+  });
+
+  it("says which payments the provider would not stop, and is given all the same", async () => {
+    await join(priya);
+    gw.nextChange = "refused";
+    const given = await give(idOf(priya), "suspend", { until: "2027-02-16" });
+    expect(given.payments).toMatchObject([{ ok: false }]);
+    expect(given.payments[0]?.why).toBeTruthy();
+    expect(await may(idOf(priya))).toMatchObject({ book: false });
+  });
+});
+
+describe("taking one back", () => {
+  it("ends the hold, starts payments again and tells them so, once", async () => {
+    const own = await join(priya);
+    const given = await give(idOf(priya), "suspend", { until: "2027-02-16" });
+    await event({ ...own.sub, status: "paused", observedAt: plusDays(now, 0.01) }, "updated");
+    await send();
+    now = plusDays(now, 1);
+    const back = await run<{ payments: { ok: boolean }[] }>(
+      "warning.takeBack",
+      { id: given.id, why: "Wrong person" },
+      staff(),
+    );
+    expect(back.payments).toMatchObject([{ ok: true }]);
+    expect(await may(idOf(priya))).toMatchObject({ book: true, comeIn: true });
+    await send();
+    now = "2027-02-17T00:00:00.000Z";
+    await send();
+    expect(mailTo(priya).map((m) => m.subject)).toEqual([
+      "You're suspended",
+      "Taken back: the warning",
+    ]);
+    const [seen] = (await mine(priya)).items;
+    expect(seen?.takenBackAt).toBeTruthy();
+    expect(JSON.stringify(seen)).not.toContain("Wrong person");
+    expect((await refusal(run("warning.takeBack", { id: given.id }, staff()))).code).toBe(
+      "conflict",
+    );
+  });
+
+  it("before its email went sends neither", async () => {
+    const given = await give(idOf(priya), "warn");
+    await run("warning.takeBack", { id: given.id }, staff());
+    await send();
+    expect(mailTo(priya).map((m) => m.subject)).toEqual(["Taken back: the warning"]);
+  });
+});
+
+describe("a set fee", () => {
+  it("is for every part of its minutes, told first, on the next payment, and comes off again", async () => {
+    await join(priya);
+    const fee = { id: LATE.id, minutes: 40 };
+    const ready = await preview(idOf(priya), { does: "fee", fee });
+    expect(ready.fee).toMatchObject({ amount: 4500, title: "Late pick-up (40 minutes)" });
+    expect(ready.message).toContain("Late pick-up (40 minutes). It's added to your next payment");
+    const given = await give(idOf(priya), "fee", { fee, message: ready.message });
+    expect(given.charge).toMatchObject({ state: "waiting" });
+    const next = () =>
+      run<{ next: { total: number }[] }>("owing.get", {}, as(priya)).then((o) => o.next[0]?.total);
+    expect(await next()).toBe(10_700);
+    await send();
+    expect(mailTo(priya)).toMatchObject([{ subject: "A fee was added" }]);
+    expect((await mine(priya)).items[0]).toMatchObject({ does: "fee" });
+    const back = await run("warning.takeBack", { id: given.id }, staff());
+    expect(back).toMatchObject({ fee: { state: "off" } });
+    expect(await next()).toBe(6200);
+  });
+
+  it("is an order when no payment is coming, cancelled when taken back while unpaid", async () => {
+    const given = await give(idOf(priya), "fee", { fee: { id: FOB.id } });
+    expect(given.charge).toMatchObject({ state: "ordered" });
+    await run("warning.takeBack", { id: given.id }, staff());
+    expect(
+      await rawSql.first("SELECT state FROM core_order WHERE id = ?", given.charge?.orderId),
+    ).toMatchObject({ state: "cancelled" });
+  });
+
+  it("for a child is their parent's to pay, and none can be given until the business sets one", async () => {
+    const leo = await newChild(priya);
+    const given = await give(leo, "fee", { fee: { id: FOB.id } });
+    expect(
+      await rawSql.first(
+        "SELECT person_id, title FROM core_pending_charge WHERE id = (SELECT charge_id FROM core_warning WHERE id = ?)",
+        given.id,
+      ),
+    ).toMatchObject({ person_id: idOf(priya), title: "Lost fob, Leo" });
+    await settings({ fees: [] });
+    expect((await refusal(give(leo, "fee", { fee: { id: FOB.id } }))).code).toBe("invalid_input");
+    // Somebody who may not take money for the business cannot add one.
+    await settings({ fees: [FOB] });
+    expect((await refusal(give(leo, "fee", { fee: { id: FOB.id } }, asManager()))).code).toBe(
+      "forbidden",
+    );
+  });
+});
+
+describe("ending a membership", () => {
+  const start = (buyer: Buyer) => join(buyer);
+
+  it("today ends the payments at once; they can't join again until they are let back", async () => {
+    const own = await start(priya);
+    const ready = await preview(idOf(priya), { does: "end", barred: true });
+    expect(ready.lastPaid).toMatchObject({ left: 6200 });
+    expect(ready.message).toContain("We're ending your membership today");
+    expect(ready.message).toContain("You can't join again unless we say so.");
+    const given = await give(idOf(priya), "end", { barred: true });
+    expect(calls("cancelSubscription").filter((c) => c.subscriptionId === own.id)).toMatchObject([
+      { when: "now" },
+    ]);
+    expect((await list(idOf(priya))).items[0]).toMatchObject({ ending: "done", barred: true });
+    await event(
+      { ...own.sub, status: "canceled", endedAt: now, observedAt: plusDays(now, 0.01) },
+      "deleted",
+    );
+    expect(await may(idOf(priya))).toMatchObject({ book: false, bookFrom: null });
+    const again = await refusal(start(priya));
+    expect(again).toMatchObject({ code: "forbidden", details: { rule: "cant_join_again" } });
+    expect(again.message).toContain("You can't join again for now.");
+    await run("warning.letBack", { id: given.id }, staff());
+    expect(await may(idOf(priya))).toMatchObject({ book: true });
+    await start(priya);
+    expect((await refusal(run("warning.letBack", { id: given.id }, staff()))).code).toBe(
+      "conflict",
+    );
+  });
+
+  it("from a later day ends it on that day, tried each hour until the provider does", async () => {
+    const own = await start(priya);
+    const given = await give(idOf(priya), "end", { from: "2027-02-10" });
+    const sweep = () => runWarningSweep(db, { integrations: runtime, events, clock });
+    const asked = () => calls("cancelSubscription").filter((c) => c.subscriptionId === own.id);
+    expect(await may(idOf(priya))).toMatchObject({ book: true });
+    await sweep();
+    expect(asked()).toHaveLength(0);
+    now = "2027-02-10T00:07:00.000Z";
+    expect(await may(idOf(priya))).toMatchObject({ book: false });
+    gw.refuseCancelOf = own.id;
+    expect(await sweep()).toMatchObject({ waiting: 1 });
+    expect((await list(idOf(priya))).items[0]).toMatchObject({ ending: "due" });
+    gw.refuseCancelOf = undefined;
+    expect(await sweep()).toMatchObject({ ended: 1 });
+    expect((await list(idOf(priya))).items[0]).toMatchObject({ id: given.id, ending: "done" });
+    const n = asked().length;
+    await sweep();
+    expect(asked()).toHaveLength(n);
+  });
+
+  it("taken back before its day never ends it", async () => {
+    const own = await start(priya);
+    const given = await give(idOf(priya), "end", { from: "2027-02-10", barred: true });
+    expect(await run("warning.takeBack", { id: given.id }, staff())).toMatchObject({
+      stillEnded: false,
+    });
+    now = "2027-02-10T00:07:00.000Z";
+    await runWarningSweep(db, { integrations: runtime, events, clock });
+    expect(calls("cancelSubscription").filter((c) => c.subscriptionId === own.id)).toEqual([]);
+    expect(await may(idOf(priya))).toMatchObject({ book: true });
+  });
+});
+
+describe("a person merged or erased", () => {
+  it("keeps both sets of warnings, and loses them all when erased", async () => {
+    const other = await createBuyer(admin, unique("double"));
+    await give(idOf(priya), "warn");
+    await give(idOf(other), "warn");
+    await run("customer.disable", { id: other.principal.customerId }, staff());
+    await run("person.merge", { survivorId: idOf(priya), mergedId: idOf(other) }, staff());
+    expect(await preview(idOf(priya))).toMatchObject({ nth: 3 });
+    await run("person.erase", { id: idOf(priya) }, staff());
+    expect(
+      await rawSql.all("SELECT id FROM core_warning WHERE person_id = ?", idOf(priya)),
+    ).toEqual([]);
+  });
+});
