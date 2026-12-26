@@ -3607,6 +3607,32 @@ only to someone who may come in now, and to an admin who asks. Never in a messag
 answer. The button that shows it is **Get in**.
 _Avoid_: PIN (a Person's own), access code, tonight's code
 
+### Linked door
+
+(stage 190, ADRs 2500 and 2503)
+
+A door that opens by itself for a person who may come in (`core_linked_door`), through the business's lock
+company. It is at a location, may lead to a room, and is for everyone who can come in, some plans, people
+booked in its room, or people staff add. Off until a person says that people can always get out. The host
+can open one and can't lock one. Never opened by an AI.
+_Avoid_: smart lock, access point, turnstile, door (alone, in code: a sandbox's way in, above)
+
+### Door key
+
+(stage 190, ADR 2502)
+
+What a person holds that opens a linked door by itself (`core_door_key`): a card or fob, or a code of their
+own. People read "card", "fob" or "your own code". It is given, and **stopped** when it is lost or replaced.
+_Avoid_: credential, token, access card, key (alone, to a person)
+
+### Door list
+
+(stage 190, ADR 2501)
+
+What a linked door is told ahead: who may come in, when, with what (`core_door_entry`), so that it works
+with no internet. Worked out from "may they come in now", never by rules of its own.
+_Avoid_: access list, permissions, whitelist
+
 ### Booking limit
 
 (stage 146)

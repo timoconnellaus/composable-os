@@ -57,6 +57,10 @@ Notifications on for the iPhone app's id at Apple first, or the build is refused
 the project and holds no key that sends. The keys that send are the host's
 ([integrations.md](integrations.md)). Left out, the app never asks to show alerts.
 
+For linked doors opened from the phone (ADR 2503), add `doors: true` to `mobile.app`: the app then asks
+where the phone is when someone presses "Open the door". Say so in each store's privacy answers: the
+place is used for that press and kept nowhere. Left out, the app never asks.
+
 The staging app installs beside the live one: its own name, ids and scheme, its host the staging
 host. Each environment needs `hostname`: the app's host address is made from it. `pnpm cos client
 generate` writes `apps/mobile/src/blocks/brand.ts` from the colours.

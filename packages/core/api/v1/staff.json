@@ -44531,10 +44531,1214 @@
       },
       "invalidates": [
         "door.code.get",
+        "door.key.list",
+        "door.linked.events",
+        "door.linked.list",
+        "door.list.changes",
+        "door.list.work",
         "door.log",
         "door.may",
         "door.settings.get"
       ]
+    },
+    {
+      "name": "door.events.take",
+      "description": "Platform use only (the minute cron, as the host): what the lock company says happened, each taken once and in order. An entry is a visit; a refused try keeps the reason.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "connection": {
+            "type": "string"
+          },
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "events": {
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "door": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "what": {
+                  "type": "string",
+                  "enum": [
+                    "opened",
+                    "refused"
+                  ]
+                },
+                "person": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "key": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ref": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "people": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "door",
+                "at",
+                "what",
+                "person",
+                "key",
+                "ref",
+                "people"
+              ]
+            }
+          }
+        },
+        "required": [
+          "connection",
+          "after",
+          "events"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "taken": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "taken"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "door.code.get",
+        "door.key.list",
+        "door.linked.events",
+        "door.linked.list",
+        "door.list.changes",
+        "door.list.work",
+        "door.log",
+        "door.may",
+        "door.settings.get"
+      ]
+    },
+    {
+      "name": "door.key.give",
+      "description": "Give a person a card or a fob by its number. It opens what they may open, within a minute. Its price (the first, or the next) goes on their next payment unless charge is false. stops: an older card of theirs that stops now. The number is kept by the connection to the lock company only. Only a person can do this.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "number": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "As it is read or printed on the card"
+          },
+          "charge": {
+            "default": true,
+            "type": "boolean"
+          },
+          "stops": {
+            "default": [],
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        },
+        "required": [
+          "personId",
+          "number"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "charged": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "charged"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "door.code.get",
+        "door.key.list",
+        "door.linked.events",
+        "door.linked.list",
+        "door.list.changes",
+        "door.list.work",
+        "door.log",
+        "door.may",
+        "door.settings.get"
+      ]
+    },
+    {
+      "name": "door.key.list",
+      "description": "One person's cards, fobs and code for the doors that open by themselves, and what the next card would cost. Never a number or a code. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "cards": {
+            "type": "boolean",
+            "description": "Cards and fobs open doors here"
+          },
+          "codes": {
+            "type": "boolean",
+            "description": "People have codes of their own here"
+          },
+          "manages": {
+            "type": "boolean",
+            "description": "You may give and stop them (people:cards)"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "number"
+                  },
+                  "currency": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "amount",
+                  "currency"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "card",
+                    "code"
+                  ]
+                },
+                "label": {
+                  "description": "The last letters of a card's number; null for a code",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "givenAt": {
+                  "type": "string"
+                },
+                "givenBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "stoppedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "stoppedWhy": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "lost",
+                        "returned",
+                        "replaced",
+                        "stopped"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "label",
+                "givenAt",
+                "givenBy",
+                "stoppedAt",
+                "stoppedWhy"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "cards",
+          "codes",
+          "manages",
+          "price",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "door.key.stop",
+      "description": "Stop a person's card, fob or code: lost, handed back, or stopped. Every door the lock company can reach stops taking it at once; reached false: it can't be reached, and is told as soon as it can. Only a person can do this.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The card, fob or code (drk_…)"
+          },
+          "why": {
+            "type": "string",
+            "enum": [
+              "lost",
+              "returned",
+              "stopped"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "why"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "reached": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reached"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "door.code.get",
+        "door.key.list",
+        "door.linked.events",
+        "door.linked.list",
+        "door.list.changes",
+        "door.list.work",
+        "door.log",
+        "door.may",
+        "door.settings.get"
+      ]
+    },
+    {
+      "name": "door.linked.events",
+      "description": "What happened at the doors that open by themselves, newest first, for up to 90 days: who came in and how, and who was refused. several: only entries where more than one person came in and nobody has looked yet. Never a card's number or a code. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "door": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The door (drl_…)"
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "several": {
+            "default": false,
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "door": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "timezone": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "timezone"
+                  ],
+                  "additionalProperties": false
+                },
+                "what": {
+                  "type": "string",
+                  "enum": [
+                    "opened",
+                    "refused"
+                  ]
+                },
+                "person": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "how": {
+                  "type": "string",
+                  "enum": [
+                    "app",
+                    "card",
+                    "code",
+                    "tablet",
+                    "staff",
+                    "unknown"
+                  ]
+                },
+                "by": {
+                  "description": "Who on the staff opened it",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "description": "The code of what stopped them",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "people": {
+                  "description": "How many the door counted",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "door",
+                "what",
+                "person",
+                "how",
+                "by",
+                "reason",
+                "people",
+                "at"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "door.linked.find",
+      "description": "Ask the connected lock company which doors there are, and add the ones not listed yet, turned off. A door that is only a way out is named and never added: nobody is given entry to it. Only a person can do this.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "company": {
+            "type": "string"
+          },
+          "added": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "waysOut": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "company",
+          "added",
+          "waysOut"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "door.code.get",
+        "door.key.list",
+        "door.linked.events",
+        "door.linked.list",
+        "door.list.changes",
+        "door.list.work",
+        "door.log",
+        "door.may",
+        "door.settings.get"
+      ]
+    },
+    {
+      "name": "door.linked.list",
+      "description": "The doors that open by themselves: where each is, the room it leads to, who it opens for, whether it is on, and since when it can't be reached. company null: no lock company is connected. rooms is what a door can lead to. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "company": {
+            "description": "The connection to the lock company",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "doors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "location": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "timezone": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "timezone"
+                  ],
+                  "additionalProperties": false
+                },
+                "room": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "who": {
+                  "type": "string",
+                  "enum": [
+                    "anyone",
+                    "plans",
+                    "booked",
+                    "people"
+                  ]
+                },
+                "named": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "object",
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "The plans or the people it is for"
+                },
+                "live": {
+                  "type": "boolean"
+                },
+                "opens": {
+                  "type": "boolean",
+                  "description": "On, and doors are how people get in at its location"
+                },
+                "tablet": {
+                  "type": "boolean",
+                  "description": "A code held up to the check-in tablet opens it"
+                },
+                "position": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "lat": {
+                          "type": "number"
+                        },
+                        "lng": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "lat",
+                        "lng"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "nearMetres": {
+                  "type": "number"
+                },
+                "exitChecked": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "string"
+                        },
+                        "by": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "by"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "unreachedSince": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "location",
+                "room",
+                "who",
+                "named",
+                "live",
+                "opens",
+                "tablet",
+                "position",
+                "nearMetres",
+                "exitChecked",
+                "unreachedSince"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "company",
+          "doors",
+          "rooms"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "door.linked.looked",
+      "description": "Say that a person has looked at an entry where more than one person came in. It leaves Today. Nobody is warned by it.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The entry (dle_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "door.code.get",
+        "door.key.list",
+        "door.linked.events",
+        "door.linked.list",
+        "door.list.changes",
+        "door.list.work",
+        "door.log",
+        "door.may",
+        "door.settings.get"
+      ]
+    },
+    {
+      "name": "door.linked.update",
+      "description": "Change one door: its name, where it is, the room it leads to, who it opens for (anyone who may come in; some plans; people booked in its room; people staff add), how near a phone must be, and whether it is on. Turning it on needs exitChecked: a person has checked that people can always get out of it. Only a person can do this.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The door (drl_…)"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "who": {
+            "type": "string",
+            "enum": [
+              "anyone",
+              "plans",
+              "booked",
+              "people"
+            ]
+          },
+          "room": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "maxLength": 81
+                  },
+                  "id": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "named": {
+            "description": "The plans or the people it is for, every one of them",
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "maxLength": 81
+                },
+                "id": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "object",
+                "id"
+              ]
+            }
+          },
+          "position": {
+            "description": "Where the door is. With none, the app doesn't offer to open it",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "lat": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "lng": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  }
+                },
+                "required": [
+                  "lat",
+                  "lng"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nearMetres": {
+            "type": "integer",
+            "minimum": 20,
+            "maximum": 1000
+          },
+          "tablet": {
+            "type": "boolean"
+          },
+          "live": {
+            "type": "boolean"
+          },
+          "exitChecked": {
+            "description": "People can always get out, checked now",
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "door.code.get",
+        "door.key.list",
+        "door.linked.events",
+        "door.linked.list",
+        "door.list.changes",
+        "door.list.work",
+        "door.log",
+        "door.may",
+        "door.settings.get"
+      ]
+    },
+    {
+      "name": "door.list.changes",
+      "description": "Platform use only (the minute cron, as the host): whose way in may have changed since a moment, of the people the doors know, and a mark of everything that decides for all of them.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "since"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "mark": {
+            "type": "string"
+          },
+          "everybody": {
+            "type": "boolean"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "mark",
+          "everybody",
+          "people"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "door.list.work",
+      "description": "Platform use only (the minute cron, as the host): for some people, when each door opens for them in the next three days and with which of their keys.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "people"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "person": {
+                  "type": "string"
+                },
+                "keys": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "card",
+                          "code"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "doors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "door": {
+                        "type": "string"
+                      },
+                      "kinds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "card",
+                            "code"
+                          ]
+                        }
+                      },
+                      "times": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "string"
+                            },
+                            "until": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "until"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "door",
+                      "kinds",
+                      "times"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "person",
+                "keys",
+                "doors"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "door.log",
@@ -44819,6 +46023,52 @@
       "invalidates": []
     },
     {
+      "name": "door.open",
+      "description": "Open a door now, for whoever is at it. Kept with who opened it, and no visit. Only a person on the staff can do this: never an AI, an automation or code.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The door (drl_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "door.code.get",
+        "door.key.list",
+        "door.linked.events",
+        "door.linked.list",
+        "door.list.changes",
+        "door.list.work",
+        "door.log",
+        "door.may",
+        "door.settings.get"
+      ]
+    },
+    {
       "name": "door.settings.get",
       "description": "Read how people get in at a location: staff let them in, or one door code shown in the app; whether a code is set and since when (never the code); who may be there when nobody is on; and when each plan and pass gets in: open (any time it is open), staffed, hours (set times), bookings (only for what they have booked) or never. Read-only.",
       "risk": "read",
@@ -44864,9 +46114,34 @@
             "type": "string",
             "enum": [
               "staff",
-              "code"
+              "code",
+              "door"
             ],
-            "description": "staff: staff let people in; code: one door code, shown in the app to who may come in"
+            "description": "staff: staff let people in; code: one door code, shown in the app to who may come in; door: doors that open by themselves (door.linked.list), which only a person can choose"
+          },
+          "byApp": {
+            "type": "boolean",
+            "description": "Doors: people open them from the app"
+          },
+          "byCard": {
+            "type": "boolean",
+            "description": "Doors: people open them with a card or a fob"
+          },
+          "byCode": {
+            "type": "boolean",
+            "description": "Doors: people open them with a code of their own"
+          },
+          "firstKeyPrice": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Doors: a first card or fob, in minor units; 0: free"
+          },
+          "nextKeyPrice": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Doors: each card or fob after the first"
           },
           "remindWeeks": {
             "anyOf": [
@@ -45103,6 +46378,13 @@
               "additionalProperties": false
             }
           },
+          "currency": {
+            "description": "What the prices of cards are in; null: none is set",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "hoursSet": {
             "type": "object",
             "properties": {
@@ -45147,6 +46429,11 @@
         "required": [
           "location",
           "way",
+          "byApp",
+          "byCard",
+          "byCode",
+          "firstKeyPrice",
+          "nextKeyPrice",
           "remindWeeks",
           "opensBefore",
           "aloneAge",
@@ -45157,6 +46444,7 @@
           "needs",
           "code",
           "plans",
+          "currency",
           "hoursSet",
           "documents"
         ],
@@ -45185,9 +46473,34 @@
             "type": "string",
             "enum": [
               "staff",
-              "code"
+              "code",
+              "door"
             ],
-            "description": "staff: staff let people in; code: one door code, shown in the app to who may come in"
+            "description": "staff: staff let people in; code: one door code, shown in the app to who may come in; door: doors that open by themselves (door.linked.list), which only a person can choose"
+          },
+          "byApp": {
+            "type": "boolean",
+            "description": "Doors: people open them from the app"
+          },
+          "byCard": {
+            "type": "boolean",
+            "description": "Doors: people open them with a card or a fob"
+          },
+          "byCode": {
+            "type": "boolean",
+            "description": "Doors: people open them with a code of their own"
+          },
+          "firstKeyPrice": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Doors: a first card or fob, in minor units; 0: free"
+          },
+          "nextKeyPrice": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Doors: each card or fob after the first"
           },
           "remindWeeks": {
             "anyOf": [
@@ -45440,6 +46753,11 @@
       },
       "invalidates": [
         "door.code.get",
+        "door.key.list",
+        "door.linked.events",
+        "door.linked.list",
+        "door.list.changes",
+        "door.list.work",
         "door.log",
         "door.may",
         "door.settings.get"

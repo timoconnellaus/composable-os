@@ -11,12 +11,15 @@ Status: accepted, 2026-12-26 (stage 190). Builds on [ADR 2293](2293-the-check-in
    for nobody.
 3. **In the app** the host asks "may they come in" as the button is pressed, for that door. It asks where
    the phone is too, and refuses with "Move closer to the door" when it is further than the door says. A
-   door with no position isn't offered. The position is used for that one answer: it is in no table, log
+   phone that is unsure where it is gets that much more room, up to 50 metres. A door with no position isn't offered. The position is used for that one answer: it is in no table, log
    or audit row.
 4. **At the tablet** only a code or a card opens a door. A name and a PIN check someone in and open
    nothing. The person is judged as for a door nobody watches.
 5. **Staff** need the permission to check people in. It is kept with their name, and is no visit: they may
    be letting in a delivery.
+
+6. **An app says it opens doors** (`mobile.app.doors` in `product.ts`) before it is built to ask where a
+   phone is. It asks at the first press, never as it opens.
 
 ## Consequences
 

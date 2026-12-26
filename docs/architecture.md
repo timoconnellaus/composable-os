@@ -1177,7 +1177,8 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
 - **Gatekeepers we wrote**: `gatekeeper-email-send` (its transport is Amazon SES v2 in Sydney,
   `sesTransport`, signed with the box's role, since stage 71),
   `gatekeeper-webhook`, `gatekeeper-payments`, `gatekeeper-text` (texts, above),
-  `gatekeeper-push` (alerts, above) and
+  `gatekeeper-push` (alerts, above), `gatekeeper-doors` (linked doors; the host's queue `doors` only,
+  ADR 2500) and
   `gatekeeper-email-send` (modules of the connections process since stage 73 steps 3 to 6, no
   longer Workers), `gatekeeper-google` and `gatekeeper-microsoft` (the calendars, ours since stage
   73 step 8, in place of the vendored Workers). The vendored inbound `gatekeeper-email` is a module
@@ -2414,6 +2415,16 @@ object names in `personRules.came`. One with money of its own still to pay (`cam
 booking) opens nothing by itself. The door code (`core_door.code_enc`) is encrypted with the
 person-code keys and opened by `door.code.get` and `me.getIn.code` only. The app's nightly step
 deletes `core_door_event` rows older than 90 days and reminds admins to change the code.
+
+**Linked doors** ([ADRs 2500](adr/2500-doors-through-one-gatekeeper.md) to 2504; stage 190) are a third way
+in. `door/list.ts` asks `mayComeIn` at each moment its answer could change in the next 72 hours
+(`door/moments.ts`) and keeps the stretches with a yes as a person's entry (`core_door_entry`), for people
+with a card or code (`core_door_key`). The runner's minute step `doors` reads what changed since the last
+minute (`door/changed.ts`), works those people out again, sends only entries that differ through
+`gatekeeper-doors`, and takes what the doors say happened (`core_linked_door_event`, once each, in order):
+an opening is a visit, and more than one person for one entry is `host.doorEntries` on Today.
+`me.door.open`, `door.open` and a code held up to the tablet are judged as they are pressed. All of them are
+a person's: none is on MCP or open to an automation or a pack. No real lock company has a module yet.
 
 **`keepsHours` and opening hours** ([ADR 2050](adr/2050-opening-hours-and-special-days.md),
 [ADR 2051](adr/2051-a-thing-that-keeps-hours.md), `packages/core/src/opening/`; stage 145). A

@@ -22,13 +22,23 @@ would soon disagree with the first.
 4. **Within a minute.** Each minute the host reads what changed since the last: people whose own holds,
    plans, payments, documents, family or bookings changed, and whether anything that decides for everybody
    did. Those people are asked about again, one person's own change before a change for everybody.
-   Whatever that misses is caught within the hour, when everyone is asked again.
+   Whatever that misses is caught within six hours, when everyone is asked again.
 5. **Only what differs is sent.** Each person's entry has a count: one worked out before a change is never
    taken after it.
 6. **A door with no link** keeps its list. An entry runs for at least 48 hours, so an outage of two days
    stops nobody. After that the door closes by itself, by its own clock.
 
+7. **Only people with a live card or code are on a list.** Opening from the app, the tablet or the desk
+   is asked about as it happens, so nobody else needs working out ahead (`core_door_entry`).
+8. **Doors open only while the location's way in is "Linked doors".** Changed back, every entry there is
+   taken away within a minute.
+
 ## Consequences
+
+- One person costs about a tenth of a second and 60 reads, because the answers people share (the hours, a
+  plan's times, a document) are read once for each batch. The host spends up to about 40 seconds of each
+  minute on it, so a change for everybody reaches some 400 people with cards in the first minute and the
+  rest in the next ones. A change to one person goes first, and keeps to the minute.
 
 - Someone stopped while a door can't be reached keeps getting in there until it can. Staff see which door
   and since when, and admins are told after 15 minutes.

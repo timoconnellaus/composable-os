@@ -76,6 +76,8 @@ const OPENED = [
   // Stage 56 step 5 (ADR 1730): what the business shared with the caller, by the seam's rule.
   "me.documents.get",
   "me.documents.list",
+  "me.door.code",
+  "me.door.open",
   // Stage 48 (ADR 0712): changing the sign-in address.
   "me.email.change",
   "me.email.confirm",
@@ -167,6 +169,8 @@ describe("what this step opens", () => {
           // Stage 56 step 5 (ADR 1730): what the business shared with the caller, by the seam's rule.
           "me.documents.get",
           "me.documents.list",
+          "me.door.code",
+          "me.door.open",
           "me.email.change",
           "me.email.confirm",
           "me.family.add",

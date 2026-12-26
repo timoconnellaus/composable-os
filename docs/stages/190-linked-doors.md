@@ -15,7 +15,7 @@ and [168](168-more-than-one-location.md), ADR
 **Spec agreed (owner, 2026-12-25).** Piece 50 of the gym app plan. Numbers: migrations 2700 to 2709,
 ADRs 2500 to 2509.
 
-- **All steps** — in progress — Linked doors on a made-up lock company; migration 2700, ADRs 2500-2504
+- **All steps** — built — PR #PRNUM — Linked doors on a made-up lock company: the door's list, cards, fobs and codes, "Open the door" in the app, Settings, Doors, and more than one person for one entry on Today; migration 2700, ADRs 2500-2504
 
 ## Goal
 
@@ -75,7 +75,11 @@ Settings, Getting in: "Linked doors" is a third way people get in. Settings, Get
 - A door's position is needed before the app can open it: with none, "Open the door" isn't offered.
   A phone can lie about where it is, so this keeps honest people from opening it by mistake; it is not
   what keeps others out.
-- The settings page for doors, the cards on a person's page, and the doors on Who's in now had no
+- Only people with a card or code are worked out ahead. The app, the tablet and the desk ask as it happens.
+- The ways in and the prices of cards are on Getting in, beside the choice of linked doors, not on Doors.
+- The phone app asks where the phone is, so only an app whose `product.ts` says `mobile.app.doors` does it.
+  No product here says so yet.
+- The settings page for doors, the phone's buttons, the cards on a person's page, and the doors on Who's in now had no
   drawing. They are made from the parts of Getting in.
 
 ## Acceptance criteria
