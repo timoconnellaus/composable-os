@@ -84,11 +84,11 @@ Staff numbers for children (piece 33), free entry for the adult, and height and 
 
 Numbers used: ADRs 2270 to 2272. No migration.
 
-- **Step 1** — built — PR #PRNUM — The host: `ages.adult`, `agesOf.adult`, the tick, the adult's place in
+- **Step 1** — built — PR #1361 — The host: `ages.adult`, `agesOf.adult`, the tick, the adult's place in
   the child's batch, and the door
 
-- **Step 2** — built — PR #PRNUM — Bookings: class types, rooms, weekly bookings, paid classes, who comes
+- **Step 2** — built — PR #1361 — Bookings: class types, rooms, weekly bookings, paid classes, who comes
   and changing it
 
-- **Step 3** — built — PR #PRNUM — The website, the phone app, the desk, the class lists, the calendar,
+- **Step 3** — built — PR #1361 — The website, the phone app, the desk, the class lists, the calendar,
   and the settings of the business, a class type and a room
