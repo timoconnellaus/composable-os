@@ -56,7 +56,7 @@ test("a page is called what the menu calls it, from its first drawing", async ({
     ["/people", "Everyone"],
     ["/x/memberships.membership", "Memberships"],
     ["/s/bookings/timetable", "Timetable"],
-    ["/s/memberships/plans", "Plans"],
+    ["/s/memberships/plans", "Plans and passes"],
   ] as const) {
     await open(page, path);
     await expect(title).toHaveText(name);

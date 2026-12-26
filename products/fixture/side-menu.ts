@@ -74,7 +74,7 @@ export const sideMenu: SideMenu = {
             { list: "memberships.pass" },
             { screen: "memberships/plans" },
           ],
-          words: ["passes", "plans and passes"],
+          words: ["passes"],
         },
       ],
     },
