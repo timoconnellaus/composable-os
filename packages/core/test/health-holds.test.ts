@@ -915,6 +915,50 @@ describe("one that waits, and never starts", () => {
     expect(asked(id)).toHaveLength(1);
   });
 
+  it("fifty who stay held keep nobody behind them waiting", async () => {
+    const [stuck, rested, gone] = [
+      await buyer("stuck"),
+      await buyer("rested"),
+      await buyer("gone"),
+    ];
+    for (const who of [stuck, gone]) await answer(who, ["heart"]);
+    await answer(rested, ["knock"]);
+    const first = await waitingFor(stuck);
+    const behind = await waitingFor(rested);
+    const erased = await waitingFor(gone);
+    for (const each of [first, behind, erased]) await each.confirm();
+    // Fifty more like the first, all older than the two behind them.
+    const cols = await rawSql.all<Any>(
+      `SELECT column_name AS name FROM information_schema.columns
+       WHERE table_name = 'core_subscription' AND table_schema = current_schema()
+         AND column_name NOT IN ('id', 'provider_ref')`,
+    );
+    const rest = cols.map((c) => `"${c.name}"`).join(", ");
+    await rawSql.run(
+      `INSERT INTO core_subscription (id, provider_ref, ${rest})
+       SELECT 'held_' || n, 'held_ref_' || n, ${rest}
+       FROM core_subscription, generate_series(1, 50) AS n WHERE id = ?`,
+      first.id,
+    );
+    await rawSql.run(
+      `INSERT INTO core_health_wait (subscription_id, terms, state, created_at)
+       SELECT 'held_' || n, terms, 'waiting', created_at - interval '1 day'
+       FROM core_health_wait, generate_series(1, 50) AS n WHERE subscription_id = ?`,
+      first.id,
+    );
+    payments.gw.nextCancel = "throw";
+    await erase(gone);
+    // Fourteen days off, over by the clock: nobody decides anything.
+    await sweep(2);
+    expect(asked(behind.id)).toEqual([]);
+    await sweep(15);
+    expect(asked(behind.id).map(([method]) => method)).toEqual(["changeSubscription"]);
+    expect(await waitState(behind.id)).toBe("started");
+    expect(await waitState(erased.id)).toBe("over");
+    expect(asked(first.id)).toEqual([]);
+    expect(await waitState("held_1")).toBe("waiting");
+  });
+
   it("one set to end at the provider is not started when they are cleared", async () => {
     const who = await buyer();
     await answer(who, ["heart"]);

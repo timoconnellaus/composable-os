@@ -45,7 +45,7 @@ const START_SOON_MS = 5 * MINUTE;
 const ASK_AGAIN_MS = 60 * MINUTE;
 /** A page nobody finished within this long is not coming back. */
 const PAGE_OVER_MS = 3 * DAY;
-const WAITS_A_TICK = 50;
+const ASKS_A_TICK = 50;
 
 /** What was agreed at joining, for `joiningTerms` to count from the day they can train. */
 export interface WaitTerms {
@@ -143,7 +143,10 @@ interface Waiting {
   createdAt: string;
 }
 
-/** Those waiting whose subscription exists; `holder` for one Person's only. */
+/**
+ * Those waiting whose subscription exists, all of them: most are held, some for months, so a limit
+ * here would leave the ones behind them waiting too. `holder` for one Person's only.
+ */
 async function waitingRows(db: Db, holder?: string): Promise<Waiting[]> {
   const rows = await db
     .selectFrom("core_health_wait as w")
@@ -155,7 +158,6 @@ async function waitingRows(db: Db, holder?: string): Promise<Waiting[]> {
     // Those never asked first, then the longest ago: one the provider refuses holds up nobody.
     .orderBy(sql`w.asked_at NULLS FIRST`)
     .orderBy("w.created_at")
-    .limit(WAITS_A_TICK)
     .execute();
   return rows.map(({ w_terms, w_asked, w_created, ...sub }) => ({
     sub: sub as SubscriptionRow,
@@ -208,6 +210,9 @@ async function addFees(db: Db, sub: SubscriptionRow, fees: JoiningFee[], now: st
     .execute();
 }
 
+const askedLately = (row: Waiting, now: string) =>
+  row.askedAt !== null && plus(row.askedAt, ASK_AGAIN_MS) > now;
+
 /** Erase clears who is on one (ON DELETE SET NULL): it is ended, never started. */
 const withoutBoth = (sub: SubscriptionRow) => !sub.payer_person_id || !sub.holder_person_id;
 
@@ -223,7 +228,7 @@ const startable = (sub: SubscriptionRow) =>
 async function startOne(ctx: Asking, row: Waiting, now: string): Promise<boolean> {
   const { sub, terms } = row;
   if (!startable(sub)) return false;
-  if (row.askedAt && plus(row.askedAt, ASK_AGAIN_MS) > now) return false;
+  if (askedLately(row, now)) return false;
   const claimed = await ctx.db
     .updateTable("core_health_wait")
     .set({ asked_at: now })
@@ -348,29 +353,32 @@ export async function sweepHealthWaits(
   const held = await loadHealthHolds(ctx.db, holders, ctx.now);
   const start: Waiting[] = [];
   const over: Waiting[] = [];
+  const closed = { over: [] as string[], started: [] as string[] };
   for (const row of rows) {
     const { sub } = row;
-    if (sub.state === "ended" || sub.state === "expired") {
-      ctx.write(
-        ctx.db
-          .updateTable("core_health_wait")
-          .set({ state: "over" })
-          .where("subscription_id", "=", sub.id),
-      );
-    } else if (sub.state !== "trialing") {
-      ctx.write(
-        ctx.db
-          .updateTable("core_health_wait")
-          .set({ state: "started" })
-          .where("subscription_id", "=", sub.id),
-      );
-    } else if (withoutBoth(sub) || plus(row.createdAt, GIVE_UP_MS) <= ctx.now) {
+    if (sub.state !== "trialing") {
+      const ended = sub.state === "ended" || sub.state === "expired";
+      closed[ended ? "over" : "started"].push(sub.id);
+      continue;
+    }
+    // The provider is asked about so many a tick, and about the same one once an hour.
+    if (start.length + over.length >= ASKS_A_TICK || askedLately(row, ctx.now)) continue;
+    if (withoutBoth(sub) || plus(row.createdAt, GIVE_UP_MS) <= ctx.now) {
       // Also one whose erase could not reach the provider.
       over.push(row);
     } else if (startable(sub) && !held.has(sub.holder_person_id as string)) {
       if (row.askedAt) await tellNotStarted(ctx, sub);
       start.push(row);
     }
+  }
+  for (const state of ["over", "started"] as const) {
+    if (!closed[state].length) continue;
+    ctx.write(
+      ctx.db
+        .updateTable("core_health_wait")
+        .set({ state })
+        .where("subscription_id", "in", jsonList(closed[state])),
+    );
   }
   ctx.write(
     ctx.db
@@ -392,6 +400,12 @@ export async function sweepHealthWaits(
     let started = 0;
     for (const row of start) if (await startOne(ctx, row, ctx.now)) started += 1;
     for (const { sub } of over) {
+      // One that cannot be ended goes to the back, behind those not asked about yet.
+      await ctx.db
+        .updateTable("core_health_wait")
+        .set({ asked_at: ctx.now })
+        .where("subscription_id", "=", sub.id)
+        .execute();
       const ended = await askEraseEnd(
         ctx,
         { id: sub.id, provider: sub.provider, ref: sub.provider_ref },

@@ -32,6 +32,8 @@ they join, which day staff will clear them. The provider wants a date.
    whoever it is for, it ends at the provider at once, not at the end of a period nobody has paid for.
    If the provider could not be asked, the hourly step asks again to end it. One with nobody on either
    side, or already set to end, is never asked to start.
+9. **People who stay held keep nobody behind them waiting.** The step looks at everyone who waits and
+   limits only how many it asks the provider about.
 
 ## Consequences
 
