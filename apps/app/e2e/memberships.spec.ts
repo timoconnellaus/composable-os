@@ -238,7 +238,7 @@ test("a member buys a class pack and sees what it gives", async ({ page, browser
     await expect(
       memberPage
         .getByRole("region", { name: "My memberships" })
-        .getByText(/^Expires /)
+        .getByText(/^Use by /)
         .first(),
     ).toBeVisible();
     await member.close();
