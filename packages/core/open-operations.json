@@ -30,6 +30,15 @@
       }
     },
     {
+      "name": "ages.adults",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "agreement.guestVersions",
       "audiences": ["customer", "public"],
       "risk": "read",
@@ -1381,12 +1390,24 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.setAdult",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.timetable",
       "audiences": ["customer", "public"],
       "risk": "read",
       "perAddress": {
         "tier": "read"
       },
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.withAdult",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
       "pack": "bookings"
     },
     {

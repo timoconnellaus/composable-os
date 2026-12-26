@@ -8904,8 +8904,141 @@
       "invalidates": []
     },
     {
+      "name": "ages.adults",
+      "description": "What some records with ages (class types, rooms) ask of an adult with a child: under what age one must be with them (null for no age), how many children one adult can bring, whether the adult needs a place of their own, and the business's own words ticked before booking. With personId and day, for a customer about themselves or someone they act for, or a person on the staff: whether that person needs one that day (null with no date of birth), and the adults linked to them who can be named. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "The object, e.g. x.bookings.classtype"
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "personId": {
+            "description": "Who it is for",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "The day it is on, YYYY-MM-DD, as its own clock has it"
+          }
+        },
+        "required": [
+          "object",
+          "ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "under": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "most": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "place": {
+                  "type": "boolean"
+                },
+                "tick": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "needed": {
+                  "description": "They need one that day; null when not known",
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "under",
+                "most",
+                "place",
+                "tick",
+                "needed"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "adults": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "self": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "personId",
+                "name",
+                "self"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items",
+          "adults"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "ages.settings",
-      "description": "The business's choices about ages and families: the youngest who may join (null for any age), the age under which a parent or guardian signs first (16 or 18), whether parents may add children, whether a parent signs before a child joins, what happens when someone is too old for their plan and how many weeks before they are told, and the youngest with a sign-in of their own. With what can have ages of its own. Read-only.",
+      "description": "The business's choices about ages and families: the youngest who may join (null for any age), the age under which a parent or guardian signs first (16 or 18), whether parents may add children, whether a parent signs before a child joins, what happens when someone is too old for their plan and how many weeks before they are told, the youngest with a sign-in of their own, and under what age an adult must be with a child (null for no age), how many children one adult can bring and whether the adult needs a place. With what can have ages of its own. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -8973,6 +9106,33 @@
             "maximum": 18,
             "description": "The youngest who may have a sign-in of their own, in years"
           },
+          "adultUnder": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 18
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Under this age an adult must be with them, in years; null for no age"
+          },
+          "adultMost": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "How many children one adult can bring"
+          },
+          "adultPlace": {
+            "type": "string",
+            "enum": [
+              "stays",
+              "place"
+            ],
+            "description": "stays: the adult takes no place; place: they need one of their own"
+          },
           "things": {
             "type": "array",
             "items": {
@@ -9002,6 +9162,9 @@
           "tooOld",
           "tellWeeks",
           "signInFrom",
+          "adultUnder",
+          "adultMost",
+          "adultPlace",
           "things"
         ],
         "additionalProperties": false
@@ -9073,6 +9236,33 @@
             "minimum": 0,
             "maximum": 18,
             "description": "The youngest who may have a sign-in of their own, in years"
+          },
+          "adultUnder": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 18
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Under this age an adult must be with them, in years; null for no age"
+          },
+          "adultMost": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "How many children one adult can bring"
+          },
+          "adultPlace": {
+            "type": "string",
+            "enum": [
+              "stays",
+              "place"
+            ],
+            "description": "stays: the adult takes no place; place: they need one of their own"
           }
         },
         "additionalProperties": false
@@ -9134,6 +9324,33 @@
             "minimum": 0,
             "maximum": 18,
             "description": "The youngest who may have a sign-in of their own, in years"
+          },
+          "adultUnder": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 18
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Under this age an adult must be with them, in years; null for no age"
+          },
+          "adultMost": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "How many children one adult can bring"
+          },
+          "adultPlace": {
+            "type": "string",
+            "enum": [
+              "stays",
+              "place"
+            ],
+            "description": "stays: the adult takes no place; place: they need one of their own"
           }
         },
         "required": [
@@ -9143,11 +9360,15 @@
           "parentSigns",
           "tooOld",
           "tellWeeks",
-          "signInFrom"
+          "signInFrom",
+          "adultUnder",
+          "adultMost",
+          "adultPlace"
         ],
         "additionalProperties": false
       },
       "invalidates": [
+        "ages.adults",
         "ages.settings"
       ]
     },
@@ -44304,6 +44525,7 @@
                       "staffed_only",
                       "birth_date_needed",
                       "too_young",
+                      "with_adult",
                       "sign_alone",
                       "sign",
                       "owing"
@@ -83211,13 +83433,17 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 10,
+                "maxItems": 14,
                 "type": "array",
                 "items": {
                   "type": "string",
                   "enum": [
                     "ages",
                     "birth_date_needed",
+                    "adult_needed",
+                    "adult_full",
+                    "adult_place",
+                    "tick_needed",
                     "person_on_hold",
                     "person_limited",
                     "not_open",
@@ -83240,7 +83466,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           },
           "code": {
             "type": "string",
@@ -119159,13 +119385,17 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 10,
+                "maxItems": 14,
                 "type": "array",
                 "items": {
                   "type": "string",
                   "enum": [
                     "ages",
                     "birth_date_needed",
+                    "adult_needed",
+                    "adult_full",
+                    "adult_place",
+                    "tick_needed",
                     "person_on_hold",
                     "person_limited",
                     "not_open",
@@ -119188,7 +119418,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -121946,13 +122176,17 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 10,
+                "maxItems": 14,
                 "type": "array",
                 "items": {
                   "type": "string",
                   "enum": [
                     "ages",
                     "birth_date_needed",
+                    "adult_needed",
+                    "adult_full",
+                    "adult_place",
+                    "tick_needed",
                     "person_on_hold",
                     "person_limited",
                     "not_open",
@@ -121975,7 +122209,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           },
           "leaveOutFees": {
             "description": "Staff only: joining fees not charged to this person, by id",
@@ -136019,7 +136253,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 13,
+                "maxItems": 14,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -136034,6 +136268,7 @@
                     "staffed_only",
                     "birth_date_needed",
                     "too_young",
+                    "with_adult",
                     "sign_alone",
                     "sign",
                     "owing"
@@ -136089,6 +136324,7 @@
                       "staffed_only",
                       "birth_date_needed",
                       "too_young",
+                      "with_adult",
                       "sign_alone",
                       "sign",
                       "owing"
@@ -138891,13 +139127,17 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 10,
+                "maxItems": 14,
                 "type": "array",
                 "items": {
                   "type": "string",
                   "enum": [
                     "ages",
                     "birth_date_needed",
+                    "adult_needed",
+                    "adult_full",
+                    "adult_place",
+                    "tick_needed",
                     "person_on_hold",
                     "person_limited",
                     "not_open",
@@ -138920,7 +139160,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -139151,13 +139391,14 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
     {
       "name": "x.bookings.bookFor",
-      "description": "Staff book a person into a class: someone on file (`personId`; look them up with findPeople first), or a walk-in not on file yet (`newPerson`). A walk-in and their booking are made in one batch, so a refused booking leaves nobody behind; the platform's duplicate check runs first, and a match is answered (person_exists or possible_duplicates, with who) rather than made twice: book them, or pass confirmNew when you checked it is someone else. Staff are not bound by the booking windows, the limits on how much one person books or 'booked by staff only': when someone on file would pass a window or a limit the answer is confirm with each rule in words and nothing is booked; a person on the staff books them by asking again with those codes in anyway.rules (and a reason, if given). A class that was cancelled or is over, the places, one booking per person per class and the use it spends still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, a person on file is put on a full class's waitlist instead of being refused (it spends nothing until the host moves them in). Someone outside the class's ages, or with no date of birth where it has ages, is refused; `anyway` books them all the same, for a person on the staff only, kept on the booking. Audited. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff book a person into a class: someone on file (`personId`; look them up with findPeople first), or a walk-in not on file yet (`newPerson`). A walk-in and their booking are made in one batch, so a refused booking leaves nobody behind; the platform's duplicate check runs first, and a match is answered (person_exists or possible_duplicates, with who) rather than made twice: book them, or pass confirmNew when you checked it is someone else. Staff are not bound by the booking windows, the limits on how much one person books or 'booked by staff only': when someone on file would pass a window or a limit the answer is confirm with each rule in words and nothing is booked; a person on the staff books them by asking again with those codes in anyway.rules (and a reason, if given). A class that was cancelled or is over, the places, one booking per person per class and the use it spends still hold. With `paidAtDesk` it spends no use (they paid at the desk). With `waitlist`, a person on file is put on a full class's waitlist instead of being refused (it spends nothing until the host moves them in). Someone outside the class's ages, or with no date of birth where it has ages, is refused; `anyway` books them all the same, for a person on the staff only, kept on the booking. So is a child under the age an adult must be with them at, booked with no adult: where the adult needs a place, both are booked or neither. Audited. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -139235,13 +139476,17 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 10,
+                "maxItems": 14,
                 "type": "array",
                 "items": {
                   "type": "string",
                   "enum": [
                     "ages",
                     "birth_date_needed",
+                    "adult_needed",
+                    "adult_full",
+                    "adult_place",
+                    "tick_needed",
                     "person_on_hold",
                     "person_limited",
                     "not_open",
@@ -139264,12 +139509,36 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           },
           "online": {
             "default": false,
             "description": "Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without.",
             "type": "boolean"
+          },
+          "adult": {
+            "type": "object",
+            "properties": {
+              "personId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The adult on file: the caller, or another adult linked to that child"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "An adult not on file, by name"
+              }
+            },
+            "additionalProperties": false,
+            "description": "The adult coming with a child who is under the age one is needed at"
+          },
+          "ticked": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "The business's own words they ticked, exactly as given (tick)"
           }
         },
         "required": [
@@ -139391,10 +139660,16 @@
                   "most_at_once",
                   "ages",
                   "birth_date_needed",
+                  "adult_needed",
+                  "adult_is_child",
+                  "adult_full",
+                  "adult_place",
+                  "tick_needed",
+                  "adult_has_children",
                   "on_hold",
                   "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. adult_needed: they are under the age an adult must be with them at (see adult: who can come); ask who, then book with adult. adult_is_child: the one named is under 18. adult_full: that adult has as many children in the class as one can bring. adult_place: the adult needs a place too and cannot have one, so neither is booked. tick_needed: the business's words (adult.tick) are to be ticked first; book with ticked. adult_has_children: children are there with them (adult.children): cancel those too, or choose another adult first. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -139527,6 +139802,111 @@
                 ],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "adult": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who it is for: the child",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "under": {
+                    "description": "Under this age an adult comes with them",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "most": {
+                    "description": "How many children one adult can bring",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "place": {
+                    "type": "boolean",
+                    "description": "The adult needs a place of their own"
+                  },
+                  "adults": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "self": {
+                          "type": "boolean",
+                          "description": "The one asking"
+                        }
+                      },
+                      "required": [
+                        "personId",
+                        "name",
+                        "self"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Who can come with them; anyone else is named"
+                  },
+                  "tick": {
+                    "description": "For tick_needed: the words to tick",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "bookingId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "bookingId",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "For adult_has_children: the children there with them"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "under",
+                  "most",
+                  "place",
+                  "adults",
+                  "tick",
+                  "children"
+                ],
+                "additionalProperties": false,
+                "description": "For the refusals about the adult with a child, and a tick"
               }
             },
             "required": [
@@ -139598,7 +139978,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -139811,7 +140192,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -139874,7 +140256,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -139948,13 +140331,14 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
     {
       "name": "x.bookings.cancelFor",
-      "description": "Staff cancel a booking, decided by the host's clock as a customer's own cancel is: in time (`cancelled`, the use given back) until the class type's late-cancel time, late (`late_cancelled`, the use kept) after it, not at all once the class has started. With `keepUse` it is cancelled late whatever the time. To give a use back after the late point, a person uses returnUse. The place is given back either way. Only a booked booking can be cancelled; one that has moved on is reported as changed. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff cancel a booking, decided by the host's clock as a customer's own cancel is: in time (`cancelled`, the use given back) until the class type's late-cancel time, late (`late_cancelled`, the use kept) after it, not at all once the class has started. With `keepUse` it is cancelled late whatever the time. To give a use back after the late point, a person uses returnUse. The place is given back either way. Only a booked booking can be cancelled; one that has moved on is reported as changed. An adult children are there with is refused (adult_has_children) unless withChildren cancels theirs too. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -139975,6 +140359,11 @@
           "note": {
             "type": "string",
             "maxLength": 2000
+          },
+          "withChildren": {
+            "default": false,
+            "description": "Cancel the children there with them too (adult_has_children)",
+            "type": "boolean"
           }
         },
         "required": [
@@ -140043,10 +140432,16 @@
                   "most_at_once",
                   "ages",
                   "birth_date_needed",
+                  "adult_needed",
+                  "adult_is_child",
+                  "adult_full",
+                  "adult_place",
+                  "tick_needed",
+                  "adult_has_children",
                   "on_hold",
                   "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. adult_needed: they are under the age an adult must be with them at (see adult: who can come); ask who, then book with adult. adult_is_child: the one named is under 18. adult_full: that adult has as many children in the class as one can bring. adult_place: the adult needs a place too and cannot have one, so neither is booked. tick_needed: the business's words (adult.tick) are to be ticked first; book with ticked. adult_has_children: children are there with them (adult.children): cancel those too, or choose another adult first. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -140179,6 +140574,111 @@
                 ],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "adult": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who it is for: the child",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "under": {
+                    "description": "Under this age an adult comes with them",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "most": {
+                    "description": "How many children one adult can bring",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "place": {
+                    "type": "boolean",
+                    "description": "The adult needs a place of their own"
+                  },
+                  "adults": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "self": {
+                          "type": "boolean",
+                          "description": "The one asking"
+                        }
+                      },
+                      "required": [
+                        "personId",
+                        "name",
+                        "self"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Who can come with them; anyone else is named"
+                  },
+                  "tick": {
+                    "description": "For tick_needed: the words to tick",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "bookingId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "bookingId",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "For adult_has_children: the children there with them"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "under",
+                  "most",
+                  "place",
+                  "adults",
+                  "tick",
+                  "children"
+                ],
+                "additionalProperties": false,
+                "description": "For the refusals about the adult with a child, and a tick"
               }
             },
             "required": [
@@ -140207,7 +140707,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -140385,7 +140886,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -140774,6 +141276,37 @@
                 "online": {
                   "type": "boolean",
                   "description": "They join online, and take no place in the room"
+                },
+                "adult": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "personId",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The adult coming with them, by first name; null when nobody is needed"
+                },
+                "withChild": {
+                  "type": "boolean",
+                  "description": "There with a child, whose booking theirs goes with"
                 }
               },
               "required": [
@@ -140788,7 +141321,9 @@
                 "healthNote",
                 "onHold",
                 "passedOver",
-                "online"
+                "online",
+                "adult",
+                "withChild"
               ],
               "additionalProperties": false
             }
@@ -141054,7 +141589,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -141182,7 +141718,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -141498,7 +142035,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -141663,7 +142201,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -141929,7 +142468,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -142134,7 +142674,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -143412,7 +143953,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -143594,7 +144136,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -143793,7 +144336,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -143949,7 +144493,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -144105,7 +144650,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -144139,13 +144685,17 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 10,
+                "maxItems": 14,
                 "type": "array",
                 "items": {
                   "type": "string",
                   "enum": [
                     "ages",
                     "birth_date_needed",
+                    "adult_needed",
+                    "adult_full",
+                    "adult_place",
+                    "tick_needed",
                     "person_on_hold",
                     "person_limited",
                     "not_open",
@@ -144168,7 +144718,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -144247,10 +144797,16 @@
                   "most_at_once",
                   "ages",
                   "birth_date_needed",
+                  "adult_needed",
+                  "adult_is_child",
+                  "adult_full",
+                  "adult_place",
+                  "tick_needed",
+                  "adult_has_children",
                   "on_hold",
                   "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. adult_needed: they are under the age an adult must be with them at (see adult: who can come); ask who, then book with adult. adult_is_child: the one named is under 18. adult_full: that adult has as many children in the class as one can bring. adult_place: the adult needs a place too and cannot have one, so neither is booked. tick_needed: the business's words (adult.tick) are to be ticked first; book with ticked. adult_has_children: children are there with them (adult.children): cancel those too, or choose another adult first. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -144383,6 +144939,111 @@
                 ],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "adult": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who it is for: the child",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "under": {
+                    "description": "Under this age an adult comes with them",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "most": {
+                    "description": "How many children one adult can bring",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "place": {
+                    "type": "boolean",
+                    "description": "The adult needs a place of their own"
+                  },
+                  "adults": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "self": {
+                          "type": "boolean",
+                          "description": "The one asking"
+                        }
+                      },
+                      "required": [
+                        "personId",
+                        "name",
+                        "self"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Who can come with them; anyone else is named"
+                  },
+                  "tick": {
+                    "description": "For tick_needed: the words to tick",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "bookingId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "bookingId",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "For adult_has_children: the children there with them"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "under",
+                  "most",
+                  "place",
+                  "adults",
+                  "tick",
+                  "children"
+                ],
+                "additionalProperties": false,
+                "description": "For the refusals about the adult with a child, and a tick"
               }
             },
             "required": [
@@ -144542,6 +145203,111 @@
                 ],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "adult": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who it is for: the child",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "under": {
+                    "description": "Under this age an adult comes with them",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "most": {
+                    "description": "How many children one adult can bring",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "place": {
+                    "type": "boolean",
+                    "description": "The adult needs a place of their own"
+                  },
+                  "adults": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "self": {
+                          "type": "boolean",
+                          "description": "The one asking"
+                        }
+                      },
+                      "required": [
+                        "personId",
+                        "name",
+                        "self"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Who can come with them; anyone else is named"
+                  },
+                  "tick": {
+                    "description": "For tick_needed: the words to tick",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "bookingId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "bookingId",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "For adult_has_children: the children there with them"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "under",
+                  "most",
+                  "place",
+                  "adults",
+                  "tick",
+                  "children"
+                ],
+                "additionalProperties": false,
+                "description": "For the refusals about the adult with a child, and a tick"
               }
             },
             "required": [
@@ -144613,7 +145379,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -144660,13 +145427,17 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 10,
+                "maxItems": 14,
                 "type": "array",
                 "items": {
                   "type": "string",
                   "enum": [
                     "ages",
                     "birth_date_needed",
+                    "adult_needed",
+                    "adult_full",
+                    "adult_place",
+                    "tick_needed",
                     "person_on_hold",
                     "person_limited",
                     "not_open",
@@ -144689,7 +145460,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -144923,7 +145694,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -145128,7 +145900,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -145385,7 +146158,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -145704,7 +146478,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -145957,7 +146732,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -145989,6 +146765,30 @@
           "until": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "adult": {
+            "type": "object",
+            "properties": {
+              "personId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The adult on file: the caller, or another adult linked to that child"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "An adult not on file, by name"
+              }
+            },
+            "additionalProperties": false,
+            "description": "The adult coming with a child who is under the age one is needed at"
+          },
+          "ticked": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "The business's own words they ticked, exactly as given (tick)"
           }
         },
         "required": [
@@ -146062,10 +146862,16 @@
                   "most_at_once",
                   "ages",
                   "birth_date_needed",
+                  "adult_needed",
+                  "adult_is_child",
+                  "adult_full",
+                  "adult_place",
+                  "tick_needed",
+                  "adult_has_children",
                   "on_hold",
                   "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. adult_needed: they are under the age an adult must be with them at (see adult: who can come); ask who, then book with adult. adult_is_child: the one named is under 18. adult_full: that adult has as many children in the class as one can bring. adult_place: the adult needs a place too and cannot have one, so neither is booked. tick_needed: the business's words (adult.tick) are to be ticked first; book with ticked. adult_has_children: children are there with them (adult.children): cancel those too, or choose another adult first. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -146198,6 +147004,111 @@
                 ],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "adult": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who it is for: the child",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "under": {
+                    "description": "Under this age an adult comes with them",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "most": {
+                    "description": "How many children one adult can bring",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "place": {
+                    "type": "boolean",
+                    "description": "The adult needs a place of their own"
+                  },
+                  "adults": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "self": {
+                          "type": "boolean",
+                          "description": "The one asking"
+                        }
+                      },
+                      "required": [
+                        "personId",
+                        "name",
+                        "self"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Who can come with them; anyone else is named"
+                  },
+                  "tick": {
+                    "description": "For tick_needed: the words to tick",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "bookingId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "bookingId",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "For adult_has_children: the children there with them"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "under",
+                  "most",
+                  "place",
+                  "adults",
+                  "tick",
+                  "children"
+                ],
+                "additionalProperties": false,
+                "description": "For the refusals about the adult with a child, and a tick"
               }
             },
             "required": [
@@ -146226,7 +147137,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -146319,10 +147231,16 @@
                   "most_at_once",
                   "ages",
                   "birth_date_needed",
+                  "adult_needed",
+                  "adult_is_child",
+                  "adult_full",
+                  "adult_place",
+                  "tick_needed",
+                  "adult_has_children",
                   "on_hold",
                   "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. adult_needed: they are under the age an adult must be with them at (see adult: who can come); ask who, then book with adult. adult_is_child: the one named is under 18. adult_full: that adult has as many children in the class as one can bring. adult_place: the adult needs a place too and cannot have one, so neither is booked. tick_needed: the business's words (adult.tick) are to be ticked first; book with ticked. adult_has_children: children are there with them (adult.children): cancel those too, or choose another adult first. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -146455,6 +147373,111 @@
                 ],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "adult": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who it is for: the child",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "under": {
+                    "description": "Under this age an adult comes with them",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "most": {
+                    "description": "How many children one adult can bring",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "place": {
+                    "type": "boolean",
+                    "description": "The adult needs a place of their own"
+                  },
+                  "adults": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "self": {
+                          "type": "boolean",
+                          "description": "The one asking"
+                        }
+                      },
+                      "required": [
+                        "personId",
+                        "name",
+                        "self"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Who can come with them; anyone else is named"
+                  },
+                  "tick": {
+                    "description": "For tick_needed: the words to tick",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "bookingId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "bookingId",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "For adult_has_children: the children there with them"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "under",
+                  "most",
+                  "place",
+                  "adults",
+                  "tick",
+                  "children"
+                ],
+                "additionalProperties": false,
+                "description": "For the refusals about the adult with a child, and a tick"
               }
             },
             "required": [
@@ -146483,7 +147506,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -146749,10 +147773,16 @@
                   "most_at_once",
                   "ages",
                   "birth_date_needed",
+                  "adult_needed",
+                  "adult_is_child",
+                  "adult_full",
+                  "adult_place",
+                  "tick_needed",
+                  "adult_has_children",
                   "on_hold",
                   "limited"
                 ],
-                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. adult_needed: they are under the age an adult must be with them at (see adult: who can come); ask who, then book with adult. adult_is_child: the one named is under 18. adult_full: that adult has as many children in the class as one can bring. adult_place: the adult needs a place too and cannot have one, so neither is booked. tick_needed: the business's words (adult.tick) are to be ticked first; book with ticked. adult_has_children: children are there with them (adult.children): cancel those too, or choose another adult first. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -146885,6 +147915,111 @@
                 ],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "adult": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who it is for: the child",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "under": {
+                    "description": "Under this age an adult comes with them",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "most": {
+                    "description": "How many children one adult can bring",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "place": {
+                    "type": "boolean",
+                    "description": "The adult needs a place of their own"
+                  },
+                  "adults": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "self": {
+                          "type": "boolean",
+                          "description": "The one asking"
+                        }
+                      },
+                      "required": [
+                        "personId",
+                        "name",
+                        "self"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Who can come with them; anyone else is named"
+                  },
+                  "tick": {
+                    "description": "For tick_needed: the words to tick",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "bookingId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "bookingId",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "For adult_has_children: the children there with them"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "under",
+                  "most",
+                  "place",
+                  "adults",
+                  "tick",
+                  "children"
+                ],
+                "additionalProperties": false,
+                "description": "For the refusals about the adult with a child, and a tick"
               }
             },
             "required": [
@@ -146913,7 +148048,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -147082,6 +148218,12 @@
                   "in_week",
                   "ages",
                   "birth_date_needed",
+                  "adult_needed",
+                  "adult_is_child",
+                  "adult_full",
+                  "adult_place",
+                  "tick_needed",
+                  "adult_has_children",
                   "on_hold",
                   "limited",
                   "nothing_pays",
@@ -147093,7 +148235,7 @@
                   "changed",
                   "other"
                 ],
-                "description": "taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. adult_needed: an adult must be with them (see adult); ask who, then book with adult, and with both of them in `people` where the adult needs a place (adult_place). adult_full, adult_is_child: choose another adult. tick_needed: the business's words (adult.tick) are ticked first. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -147209,6 +148351,111 @@
                 ],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "adult": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who it is for: the child",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "under": {
+                    "description": "Under this age an adult comes with them",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "most": {
+                    "description": "How many children one adult can bring",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "place": {
+                    "type": "boolean",
+                    "description": "The adult needs a place of their own"
+                  },
+                  "adults": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "self": {
+                          "type": "boolean",
+                          "description": "The one asking"
+                        }
+                      },
+                      "required": [
+                        "personId",
+                        "name",
+                        "self"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Who can come with them; anyone else is named"
+                  },
+                  "tick": {
+                    "description": "For tick_needed: the words to tick",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "bookingId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "bookingId",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "For adult_has_children: the children there with them"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "under",
+                  "most",
+                  "place",
+                  "adults",
+                  "tick",
+                  "children"
+                ],
+                "additionalProperties": false,
+                "description": "For the refusals about the adult with a child, and a tick"
               }
             },
             "required": [
@@ -147237,7 +148484,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -147310,6 +148558,12 @@
                   "in_week",
                   "ages",
                   "birth_date_needed",
+                  "adult_needed",
+                  "adult_is_child",
+                  "adult_full",
+                  "adult_place",
+                  "tick_needed",
+                  "adult_has_children",
                   "on_hold",
                   "limited",
                   "nothing_pays",
@@ -147321,7 +148575,7 @@
                   "changed",
                   "other"
                 ],
-                "description": "taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. adult_needed: an adult must be with them (see adult); ask who, then book with adult, and with both of them in `people` where the adult needs a place (adult_place). adult_full, adult_is_child: choose another adult. tick_needed: the business's words (adult.tick) are ticked first. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -147437,6 +148691,111 @@
                 ],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "adult": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who it is for: the child",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "under": {
+                    "description": "Under this age an adult comes with them",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "most": {
+                    "description": "How many children one adult can bring",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "place": {
+                    "type": "boolean",
+                    "description": "The adult needs a place of their own"
+                  },
+                  "adults": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "self": {
+                          "type": "boolean",
+                          "description": "The one asking"
+                        }
+                      },
+                      "required": [
+                        "personId",
+                        "name",
+                        "self"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Who can come with them; anyone else is named"
+                  },
+                  "tick": {
+                    "description": "For tick_needed: the words to tick",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "bookingId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "bookingId",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "For adult_has_children: the children there with them"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "under",
+                  "most",
+                  "place",
+                  "adults",
+                  "tick",
+                  "children"
+                ],
+                "additionalProperties": false,
+                "description": "For the refusals about the adult with a child, and a tick"
               }
             },
             "required": [
@@ -147465,7 +148824,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -147760,13 +149120,17 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 10,
+                "maxItems": 14,
                 "type": "array",
                 "items": {
                   "type": "string",
                   "enum": [
                     "ages",
                     "birth_date_needed",
+                    "adult_needed",
+                    "adult_full",
+                    "adult_place",
+                    "tick_needed",
                     "person_on_hold",
                     "person_limited",
                     "not_open",
@@ -147789,7 +149153,31 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+          },
+          "adult": {
+            "type": "object",
+            "properties": {
+              "personId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The adult on file: the caller, or another adult linked to that child"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "An adult not on file, by name"
+              }
+            },
+            "additionalProperties": false,
+            "description": "The adult coming with a child who is under the age one is needed at"
+          },
+          "ticked": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "The business's own words they ticked, exactly as given (tick)"
           }
         },
         "required": [
@@ -147904,6 +149292,12 @@
                   "in_week",
                   "ages",
                   "birth_date_needed",
+                  "adult_needed",
+                  "adult_is_child",
+                  "adult_full",
+                  "adult_place",
+                  "tick_needed",
+                  "adult_has_children",
                   "on_hold",
                   "limited",
                   "nothing_pays",
@@ -147915,7 +149309,7 @@
                   "changed",
                   "other"
                 ],
-                "description": "taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. adult_needed: an adult must be with them (see adult); ask who, then book with adult, and with both of them in `people` where the adult needs a place (adult_place). adult_full, adult_is_child: choose another adult. tick_needed: the business's words (adult.tick) are ticked first. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -148031,6 +149425,111 @@
                 ],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "adult": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who it is for: the child",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "under": {
+                    "description": "Under this age an adult comes with them",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "most": {
+                    "description": "How many children one adult can bring",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "place": {
+                    "type": "boolean",
+                    "description": "The adult needs a place of their own"
+                  },
+                  "adults": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "self": {
+                          "type": "boolean",
+                          "description": "The one asking"
+                        }
+                      },
+                      "required": [
+                        "personId",
+                        "name",
+                        "self"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Who can come with them; anyone else is named"
+                  },
+                  "tick": {
+                    "description": "For tick_needed: the words to tick",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "bookingId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "bookingId",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "For adult_has_children: the children there with them"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "under",
+                  "most",
+                  "place",
+                  "adults",
+                  "tick",
+                  "children"
+                ],
+                "additionalProperties": false,
+                "description": "For the refusals about the adult with a child, and a tick"
               }
             },
             "required": [
@@ -148059,7 +149558,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -148099,13 +149599,17 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 10,
+                "maxItems": 14,
                 "type": "array",
                 "items": {
                   "type": "string",
                   "enum": [
                     "ages",
                     "birth_date_needed",
+                    "adult_needed",
+                    "adult_full",
+                    "adult_place",
+                    "tick_needed",
                     "person_on_hold",
                     "person_limited",
                     "not_open",
@@ -148128,7 +149632,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [
@@ -148246,6 +149750,12 @@
                   "in_week",
                   "ages",
                   "birth_date_needed",
+                  "adult_needed",
+                  "adult_is_child",
+                  "adult_full",
+                  "adult_place",
+                  "tick_needed",
+                  "adult_has_children",
                   "on_hold",
                   "limited",
                   "nothing_pays",
@@ -148257,7 +149767,7 @@
                   "changed",
                   "other"
                 ],
-                "description": "taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. adult_needed: an adult must be with them (see adult); ask who, then book with adult, and with both of them in `people` where the adult needs a place (adult_place). adult_full, adult_is_child: choose another adult. tick_needed: the business's words (adult.tick) are ticked first. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -148373,6 +149883,111 @@
                 ],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "adult": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who it is for: the child",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "under": {
+                    "description": "Under this age an adult comes with them",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "most": {
+                    "description": "How many children one adult can bring",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "place": {
+                    "type": "boolean",
+                    "description": "The adult needs a place of their own"
+                  },
+                  "adults": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "self": {
+                          "type": "boolean",
+                          "description": "The one asking"
+                        }
+                      },
+                      "required": [
+                        "personId",
+                        "name",
+                        "self"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Who can come with them; anyone else is named"
+                  },
+                  "tick": {
+                    "description": "For tick_needed: the words to tick",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "bookingId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "bookingId",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "For adult_has_children: the children there with them"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "under",
+                  "most",
+                  "place",
+                  "adults",
+                  "tick",
+                  "children"
+                ],
+                "additionalProperties": false,
+                "description": "For the refusals about the adult with a child, and a tick"
               }
             },
             "required": [
@@ -148401,7 +150016,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -148476,6 +150092,12 @@
                   "in_week",
                   "ages",
                   "birth_date_needed",
+                  "adult_needed",
+                  "adult_is_child",
+                  "adult_full",
+                  "adult_place",
+                  "tick_needed",
+                  "adult_has_children",
                   "on_hold",
                   "limited",
                   "nothing_pays",
@@ -148487,7 +150109,7 @@
                   "changed",
                   "other"
                 ],
-                "description": "taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
+                "description": "taken: the room is not free then, `times` are what is left that day. overlap, in_row, in_day, in_week: a limit of the room's on one person. ages: they are too young or too old for it. birth_date_needed: it has ages and no date of birth is held; the customer gives it once (see ages), then tries again. adult_needed: an adult must be with them (see adult); ask who, then book with adult, and with both of them in `people` where the adult needs a place (adult_place). adult_full, adult_is_child: choose another adult. tick_needed: the business's words (adult.tick) are ticked first. on_hold, limited: their bookings are on hold, or it is outside what they can book, as `message` says; staff may let them past these and the ages by naming `code` in anyway.rules. nothing_pays: no plan of theirs includes it then and it cannot be paid for (detail says why). too_late: past when it can be cancelled or moved. other: another of the business's rules, in `code` and `message` as the host gave them."
               },
               "message": {
                 "type": "string",
@@ -148603,6 +150225,111 @@
                 ],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "adult": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who it is for: the child",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "under": {
+                    "description": "Under this age an adult comes with them",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "most": {
+                    "description": "How many children one adult can bring",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "place": {
+                    "type": "boolean",
+                    "description": "The adult needs a place of their own"
+                  },
+                  "adults": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "self": {
+                          "type": "boolean",
+                          "description": "The one asking"
+                        }
+                      },
+                      "required": [
+                        "personId",
+                        "name",
+                        "self"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Who can come with them; anyone else is named"
+                  },
+                  "tick": {
+                    "description": "For tick_needed: the words to tick",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "bookingId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "bookingId",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "For adult_has_children: the children there with them"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "under",
+                  "most",
+                  "place",
+                  "adults",
+                  "tick",
+                  "children"
+                ],
+                "additionalProperties": false,
+                "description": "For the refusals about the adult with a child, and a tick"
               }
             },
             "required": [
@@ -148631,7 +150358,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -148795,6 +150523,61 @@
             "enum": [
               "years",
               "months"
+            ]
+          },
+          "adultUnder": {
+            "default": null,
+            "description": "Under this age an adult must be with them. 0: nobody; null: the usual setting",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 18
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "adultMost": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "adultPlace": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "stays",
+                  "place"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bookingTick": {
+            "default": null,
+            "description": "Words ticked before it is booked",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "photo": {
@@ -149023,7 +150806,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -149201,6 +150985,61 @@
                   "enum": [
                     "years",
                     "months"
+                  ]
+                },
+                "adultUnder": {
+                  "default": null,
+                  "description": "Under this age an adult must be with them. 0: nobody; null: the usual setting",
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 18
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "adultMost": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 20
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "adultPlace": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "stays",
+                        "place"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "bookingTick": {
+                  "default": null,
+                  "description": "Words ticked before it is booked",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "photo": {
@@ -149403,6 +151242,10 @@
                 "agesFrom",
                 "agesTo",
                 "agesIn",
+                "adultUnder",
+                "adultMost",
+                "adultPlace",
+                "bookingTick",
                 "photo",
                 "exclusive",
                 "lengths",
@@ -149619,7 +151462,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
       "pack": "bookings"
     },
@@ -149992,6 +151836,33 @@
                     "boolean",
                     "null"
                   ]
+                },
+                "adult": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "personId",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The adult coming with them, by first name; null when nobody is needed"
                 }
               },
               "required": [
@@ -150003,7 +151874,8 @@
                 "promotedAt",
                 "healthNote",
                 "online",
-                "onHold"
+                "onHold",
+                "adult"
               ],
               "additionalProperties": false
             }
@@ -150017,6 +151889,475 @@
       },
       "live": true,
       "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.setAdult",
+      "description": "Change which adult comes with a child on a booking made already: a class (kind class), one they have every week (weekly, with the classes already booked from it) or a room. adult is a linked adult's personId, or someone else's name. Where the adult needs a place, the new one's is booked and the other's given back, together. A {term:customer} changes their own and their children's; staff anyone's, and may pass a rule with anyway. `kept` are the weekly ones that stay as they were, because the new adult can't come to them. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "default": "class",
+            "type": "string",
+            "enum": [
+              "class",
+              "weekly",
+              "room"
+            ]
+          },
+          "bookingId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The booking, the weekly booking or the room booking"
+          },
+          "adult": {
+            "type": "object",
+            "properties": {
+              "personId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The adult on file: the caller, or another adult linked to that child"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "An adult not on file, by name"
+              }
+            },
+            "additionalProperties": false,
+            "description": "The adult coming with a child who is under the age one is needed at"
+          },
+          "anyway": {
+            "type": "object",
+            "properties": {
+              "rules": {
+                "minItems": 1,
+                "maxItems": 14,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ages",
+                    "birth_date_needed",
+                    "adult_needed",
+                    "adult_full",
+                    "adult_place",
+                    "tick_needed",
+                    "person_on_hold",
+                    "person_limited",
+                    "not_open",
+                    "closed",
+                    "overlap",
+                    "in_row",
+                    "most_in_day",
+                    "most_at_once"
+                  ]
+                },
+                "description": "The rules you were shown: each refusal's code. Any other rule still refuses"
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 300,
+                "description": "Why, in your words"
+              }
+            },
+            "required": [
+              "rules"
+            ],
+            "additionalProperties": false,
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+          }
+        },
+        "required": [
+          "bookingId",
+          "adult"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "changed"
+              },
+              "adult": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "personId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "personId",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The adult coming with them, by first name; null when nobody is needed"
+              },
+              "kept": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "bookingId": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "bookingId",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "result",
+              "adult",
+              "kept"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "not_open",
+                  "closed",
+                  "staff_only",
+                  "no_use",
+                  "already_booked",
+                  "full",
+                  "too_late",
+                  "not_found",
+                  "changed",
+                  "not_running",
+                  "person_exists",
+                  "possible_duplicates",
+                  "waitlist_closed",
+                  "no_drop_in",
+                  "ask_desk",
+                  "try_later",
+                  "not_online",
+                  "used_up",
+                  "overlap",
+                  "in_row",
+                  "most_in_day",
+                  "most_at_once",
+                  "ages",
+                  "birth_date_needed",
+                  "adult_needed",
+                  "adult_is_child",
+                  "adult_full",
+                  "adult_place",
+                  "tick_needed",
+                  "adult_has_children",
+                  "on_hold",
+                  "limited"
+                ],
+                "description": "used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. adult_needed: they are under the age an adult must be with them at (see adult: who can come); ask who, then book with adult. adult_is_child: the one named is under 18. adult_full: that adult has as many children in the class as one can bring. adult_place: the adult needs a place too and cannot have one, so neither is booked. tick_needed: the business's words (adult.tick) are to be ticked first; book with ticked. adult_has_children: children are there with them (adult.children): cancel those too, or choose another adult first. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+              },
+              "message": {
+                "type": "string"
+              },
+              "detail": {
+                "description": "The host's reason for an allowance refusal (no_uses_left, ended, not_covered…)",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "opensAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "closesAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "until": {
+                "description": "For on_hold and limited: until when, if known",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "anyway": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "person_on_hold",
+                      "person_limited"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For on_hold and limited: the code to name in anyway.rules to ask again, with a reason; null when the caller may not"
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "reasons"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "For person_exists and possible_duplicates: who is already on file"
+              },
+              "offer": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "planId",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "description": "For used_up: the plan on sale that covers the next most"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "adult": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who it is for: the child",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "under": {
+                    "description": "Under this age an adult comes with them",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "most": {
+                    "description": "How many children one adult can bring",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "place": {
+                    "type": "boolean",
+                    "description": "The adult needs a place of their own"
+                  },
+                  "adults": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "self": {
+                          "type": "boolean",
+                          "description": "The one asking"
+                        }
+                      },
+                      "required": [
+                        "personId",
+                        "name",
+                        "self"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Who can come with them; anyone else is named"
+                  },
+                  "tick": {
+                    "description": "For tick_needed: the words to tick",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "bookingId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "bookingId",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "For adult_has_children: the children there with them"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "under",
+                  "most",
+                  "place",
+                  "adults",
+                  "tick",
+                  "children"
+                ],
+                "additionalProperties": false,
+                "description": "For the refusals about the adult with a child, and a tick"
+              }
+            },
+            "required": [
+              "result",
+              "reason",
+              "message",
+              "detail",
+              "opensAt",
+              "closesAt"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "x.bookings.classList",
+        "x.bookings.coachOneToOne",
+        "x.bookings.coachOneToOnes",
+        "x.bookings.coachTimes",
+        "x.bookings.day",
+        "x.bookings.findPeople",
+        "x.bookings.oneToOneSetup",
+        "x.bookings.repeatsFor",
+        "x.bookings.roomDay",
+        "x.bookings.roomSetup",
+        "x.bookings.roomSlots",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams",
+        "x.bookings.withAdult"
+      ],
       "pack": "bookings"
     },
     {
@@ -150296,6 +152637,13 @@
                         ],
                         "description": "Who it is for; null for everyone"
                       },
+                      "adultUnder": {
+                        "description": "Its own: under this age an adult must be with them; 0 nobody, null the usual age",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
                       "times": {
                         "type": "array",
                         "items": {
@@ -150401,6 +152749,7 @@
                       "id",
                       "name",
                       "ages",
+                      "adultUnder",
                       "times",
                       "labels",
                       "online",
@@ -150485,6 +152834,13 @@
                     }
                   ],
                   "description": "Who it is for; null for everyone"
+                },
+                "adultUnder": {
+                  "description": "Its own: under this age an adult must be with them; 0 nobody, null the usual age",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
                 },
                 "times": {
                   "type": "array",
@@ -150591,6 +152947,7 @@
                 "id",
                 "name",
                 "ages",
+                "adultUnder",
                 "times",
                 "labels",
                 "online",
@@ -150809,8 +153166,129 @@
         "x.bookings.roomSlots",
         "x.bookings.roster",
         "x.bookings.staffMemberDay",
-        "x.bookings.streams"
+        "x.bookings.streams",
+        "x.bookings.withAdult"
       ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.withAdult",
+      "description": "Whether somebody needs an adult with them in a class or a room, by the age set on it, and who can come: the adults linked to them (self: the caller), or anyone else by name. Ask before booking a child: the answer goes to book, buy, bookFor, bookRoom or roomFor as `adult`. needed is null when no date of birth is held. A {term:customer} asks about themselves or a child linked to them; staff about anyone they see. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "classId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "roomId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A room, with the day it is for"
+          },
+          "day": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            ],
+            "description": "With roomId, YYYY-MM-DD"
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Who it is for; a {term:customer} leaves it out for themselves"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "under": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Under this age an adult is with them; null: none"
+          },
+          "most": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "How many children one adult can bring"
+          },
+          "place": {
+            "type": "boolean",
+            "description": "The adult needs a place too, booked with the child's"
+          },
+          "tick": {
+            "description": "The business's own words, ticked before booking",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "needed": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "adults": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "self": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "personId",
+                "name",
+                "self"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The adults linked to them, the caller first"
+          }
+        },
+        "required": [
+          "under",
+          "most",
+          "place",
+          "tick",
+          "needed",
+          "adults"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "bookings"
     },
     {
@@ -168697,13 +171175,17 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 10,
+                "maxItems": 14,
                 "type": "array",
                 "items": {
                   "type": "string",
                   "enum": [
                     "ages",
                     "birth_date_needed",
+                    "adult_needed",
+                    "adult_full",
+                    "adult_place",
+                    "tick_needed",
                     "person_on_hold",
                     "person_limited",
                     "not_open",
@@ -168726,7 +171208,7 @@
               "rules"
             ],
             "additionalProperties": false,
-            "description": "Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
+            "description": "Go ahead although a rule says no (their age, no date of birth, no adult with a child, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason."
           }
         },
         "required": [

@@ -111,6 +111,8 @@ function host(
       "public.list": list,
       // Open to everybody already (booking-rules.test.ts has when a class opens).
       "capacity.entry": () => ({ entries: [] }),
+      // Nobody needs an adult with them (stage 167).
+      "ages.adults": () => ({ items: [], adults: [] }),
       "capacity.get": (input) => {
         const row = classes.find((c) => c.id === input.id);
         const online = row?.online ?? TYPES.find((t) => t.id === row?.classType)?.online;

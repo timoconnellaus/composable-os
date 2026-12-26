@@ -582,6 +582,52 @@ describe("every week", () => {
       ),
     ).toMatchObject({ reason: "not_found" });
   });
+
+  it("takes who comes from the class already booked, when a week is made of it", async () => {
+    const { parent, leo } = await family();
+    const id = await klass(stays);
+    await book(parent, id, { forPersonId: leo, adult: { name: "Grandma Jo" } });
+    const set = await run<Out>(
+      "x.bookings.repeatSet",
+      { classId: id, forPersonId: leo },
+      as(parent),
+    );
+    expect(set).toMatchObject({ result: "set" });
+    expect(await values("bookings.repeat", set.repeatId as string)).toMatchObject({
+      adultName: "Grandma Jo",
+    });
+  });
+});
+
+describe("who comes, on their calendar and once they are gone", () => {
+  it("is said to the adult as themselves, to a child's other parent by first name", async () => {
+    const { parent, leo } = await family();
+    const sam = await member("sam", bornFor(41));
+    await run("person.update", { id: sam.personId, givenName: "Sam" }, staff());
+    await run("person.link.add", { guardianId: sam.personId, dependantId: leo }, staff());
+    const id = await klass(stays);
+    const made = await book(parent, id, {
+      forPersonId: leo,
+      adult: { personId: parent.personId },
+    });
+    const day = (days: number) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
+    const withOn = async (who: CustomerPrincipal) =>
+      (
+        await run<{ entries: { id: string; with: unknown }[] }>(
+          "me.calendar",
+          { from: day(-1), until: day(7) },
+          as(who),
+        )
+      ).entries.find((entry) => entry.id === made.bookingId)?.with;
+    expect(await withOn(parent)).toEqual({ self: true, name: "Priya" });
+    expect(await withOn(sam)).toEqual({ self: false, name: "Priya" });
+    // The adult erased: the child's place stays, and their name is gone from it.
+    await run("person.erase", { id: parent.personId, confirm: true }, staff());
+    const [kept] = await bookingsOn(id);
+    expect(kept).toMatchObject({ person: leo, state: "booked" });
+    expect(kept?.adult ?? null).toBeNull();
+    expect(kept?.adultName ?? "").not.toContain("Priya");
+  });
 });
 
 describe("what is ticked before booking", () => {

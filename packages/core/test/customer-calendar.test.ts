@@ -190,6 +190,8 @@ describe("what is in it", () => {
       place: null,
       who: "Tess Walker",
       person: { id: parent.principal.personId, self: true, name: null },
+      // Its object says nothing of an adult who comes too (stage 167).
+      with: null,
       state: "booked",
       // Where its pack shows it: the first of the sections that hold one.
       section: `${ext}.mine`,

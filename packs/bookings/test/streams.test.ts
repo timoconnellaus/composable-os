@@ -94,6 +94,7 @@ function host(records: Record<string, Row[]> = RECORDS) {
       },
       "capacity.get": () => ({ status: "available", available: 14, places: 14 }),
       "capacity.entry": () => ({ entries: [] }),
+      "ages.adults": () => ({ items: [], adults: [] }),
       "openingHours.day.get": hoursOf,
     },
   });
@@ -131,7 +132,22 @@ describe("streams (test host)", () => {
     // of its rules; one booked by staff only is read by the member booked into it.
     expect(h.manifest.objects.classtype?.signedIn).toBeUndefined();
     expect(h.manifest.objects.classtype?.public).toEqual({
-      read: ["name", "order", "stream", "labels", "online", "agesFrom", "agesTo", "agesIn"],
+      read: [
+        "name",
+        "order",
+        "stream",
+        "labels",
+        "online",
+        "agesFrom",
+        "agesTo",
+        "agesIn",
+        "adultUnder",
+        "adultMost",
+        "adultPlace",
+        "bookingTick",
+        "watchers",
+        "watchersNote",
+      ],
       when: [
         { field: "staffOnly", is: false },
         { field: "offWebsite", is: false, visitorsOnly: true },
@@ -140,7 +156,22 @@ describe("streams (test host)", () => {
     expect(h.manifest.objects.classtype?.customerVia).toEqual({
       from: "bookings.booking",
       field: "classType",
-      read: ["name", "order", "stream", "labels", "online", "agesFrom", "agesTo", "agesIn"],
+      read: [
+        "name",
+        "order",
+        "stream",
+        "labels",
+        "online",
+        "agesFrom",
+        "agesTo",
+        "agesIn",
+        "adultUnder",
+        "adultMost",
+        "adultPlace",
+        "bookingTick",
+        "watchers",
+        "watchersNote",
+      ],
     });
   });
 
@@ -198,6 +229,7 @@ describe("streams (test host)", () => {
             .map(({ id, ...values }) => ({ id, values }));
           return { items, nextCursor: null };
         },
+        "ages.adults": () => ({ items: [], adults: [] }),
         "me.family": () => ({
           self: { personId: "per_me", name: "Me" },
           dependants: [],
@@ -263,6 +295,7 @@ describe("streams (test host)", () => {
         onlineLink: null,
         offWebsite: false,
         ages: null,
+        adultUnder: null,
         // Earliest first, the days in the week's order; an ended weekly class is not listed.
         times: [
           {
