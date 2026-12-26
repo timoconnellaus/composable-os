@@ -38,6 +38,7 @@ import { buildUsageOperations } from "./build-usage.ts";
 import { campaignOperations } from "./campaign.ts";
 import { capacityOperations } from "./capacity.ts";
 import { capacityEntryOperations } from "./capacity-entry.ts";
+import { careOperations } from "./care.ts";
 import { carerOperations } from "./carer.ts";
 import { checklistOperations } from "./checklist.ts";
 import { checklistDayOperations } from "./checklist-days.ts";
@@ -177,6 +178,7 @@ import { userPlaceOperations } from "./user-places.ts";
 import { viewOperations } from "./view.ts";
 import { voiceOperations } from "./voice.ts";
 import { waitlistOperations } from "./waitlist.ts";
+import { waiverOperations } from "./waivers.ts";
 
 // biome-ignore format: one spread per line keeps parallel additions conflict-free.
 export const coreOperations = [
@@ -288,6 +290,8 @@ export const coreOperations = [
   ...needsOperations,
   ...personLinkOperations,
   ...familyOperations,
+  ...waiverOperations,
+  ...careOperations,
   ...owingOperations,
   ...personHoldOperations,
   ...proofOperations,

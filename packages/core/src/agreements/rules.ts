@@ -117,3 +117,13 @@ export async function placesOn(db: Db): Promise<boolean> {
     FROM core_settings WHERE key = ${PLACES_SETTING}`.execute(db);
   return flag(rows[0]?.on ?? false);
 }
+
+/**
+ * Whether a signature runs out within two weeks and nobody was emailed about it. From eight in the
+ * morning, so that nobody's phone goes at midnight. `at` is the moment it is asked.
+ */
+export const endingSoon = (at: string) => sql<boolean>`a.ends_on
+    BETWEEN core_business_day(CAST(${at} AS timestamptz))
+      AND core_business_day(CAST(${at} AS timestamptz) - interval '8 hours') + ${ENDS_SOON_DAYS}::int
+  AND a.erased_at IS NULL AND a.person_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM core_waiver_mail m WHERE m.what = 'ends' AND m.subject_id = a.id)`;

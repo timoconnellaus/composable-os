@@ -47,6 +47,9 @@ const OPEN_READS = [
   "bring.options",
 ];
 
+/** Reads of a list a pack declares, by the list's own record (`value`): ADRs 0643 and 2383. */
+const LIST_READS = ["agreement.listHealthNotes", "care.listMarks", "person.careOnList"];
+
 /** How far around now the candidates are read (local today in any zone, and running classes). */
 const BEFORE_MS = 3 * 86_400_000;
 const AFTER_MS = 2 * 86_400_000;
@@ -197,7 +200,7 @@ export async function holdRoleToday(
   const record = (input ?? {}) as Record<string, unknown>;
   // A health-note list names its list's own record by `value` (stage 44, ADR 0643): held to the
   // role's limit on that record's object, as a record.get of it would be.
-  if (operation === "agreement.listHealthNotes" && typeof record.records === "string") {
+  if (LIST_READS.includes(operation) && typeof record.records === "string") {
     const list = healthListOf(record.records);
     if (!list) return input;
     // A read: a limit holding changes only leaves it open.

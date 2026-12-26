@@ -48,6 +48,8 @@ export async function publishAgreement(
     number: 1,
     change: "small",
   })) as { version: { id: string } };
-  await call("agreement.attach", { documentId: id, points: options.points });
+  if (options.points.length) {
+    await call("agreement.attach", { documentId: id, points: options.points });
+  }
   return { id, versionId: version.id };
 }

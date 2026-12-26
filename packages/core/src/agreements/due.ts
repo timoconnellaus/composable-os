@@ -362,6 +362,8 @@ export interface AskedFor {
   location?: string | null | undefined;
   /** They are buying a plan, so they are asked what members are. */
   joining?: boolean | undefined;
+  /** Whoever is asked it and wherever: may they agree to it at all. */
+  anyone?: boolean | undefined;
 }
 
 /** Whether a document asks somebody who is this to the business. */
@@ -386,8 +388,8 @@ export const appliesTo = (
 ) =>
   (doc.forWhom === "everyone" || isMinor(participant)) &&
   (doc.who !== "payer" || !isMinor(person)) &&
-  asksFor(doc, participant.as, at.joining) &&
-  askedAt(doc, at.location ?? participant.home);
+  (at.anyone === true ||
+    (asksFor(doc, participant.as, at.joining) && askedAt(doc, at.location ?? participant.home)));
 
 const ACCEPTANCE_COLUMNS = [
   "id",

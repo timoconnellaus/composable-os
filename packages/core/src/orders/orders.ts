@@ -23,6 +23,7 @@ import {
   guestMinorNotice,
   pointsOfObjects,
 } from "../agreements/enforce.ts";
+import { enforceContactPurchase } from "../care/enforce.ts";
 import {
   CODE_NOT_VALID,
   type CodeOutcome,
@@ -920,6 +921,12 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
   );
   // Nor before a parent or guardian signed that they may join (ADR 2232), where that is on.
   await enforceSignedPurchase(
+    ctx,
+    lines.map((line) => line.object),
+    input.placedAs === "public" ? null : participant,
+  );
+  // Nor a member joining before the emergency contact the business needs (ADR 2383).
+  await enforceContactPurchase(
     ctx,
     lines.map((line) => line.object),
     input.placedAs === "public" ? null : participant,

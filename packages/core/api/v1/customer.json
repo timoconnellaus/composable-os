@@ -350,6 +350,319 @@
       "invalidates": []
     },
     {
+      "name": "agreement.link.sign",
+      "description": "Sign from the emailed link, for yourself: type your name and agree to each document the page showed (agreements, one for each). It is done once, and a copy is emailed to you.",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The link's id (agl_…)"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The token in the emailed link"
+          },
+          "typedName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The name the person typed beside the box: personal data, never shown to an AI"
+          },
+          "agreements": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "versionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The version read (agv_…)"
+                },
+                "signature": {
+                  "type": "object",
+                  "properties": {
+                    "width": {
+                      "type": "number",
+                      "const": 1000
+                    },
+                    "height": {
+                      "type": "number",
+                      "const": 400
+                    },
+                    "strokes": {
+                      "minItems": 1,
+                      "maxItems": 30,
+                      "type": "array",
+                      "items": {
+                        "minItems": 1,
+                        "maxItems": 5000,
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 400
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "width",
+                    "height",
+                    "strokes"
+                  ],
+                  "additionalProperties": false,
+                  "description": "A drawn signature as strokes in a 1000 by 400 box: personal data"
+                },
+                "answers": {
+                  "minItems": 1,
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "yes": {
+                        "type": "boolean"
+                      },
+                      "note": {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "yes"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "A health form's answers: health information, never shown to an AI or logged"
+                }
+              },
+              "required": [
+                "versionId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "token",
+          "typedName",
+          "agreements"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "const": "signed"
+          },
+          "firstName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "firstName"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "agreement.guestVersions",
+        "agreement.link.view"
+      ]
+    },
+    {
+      "name": "agreement.link.view",
+      "description": "See what a guest is asked to sign before they come, from the link emailed to them: their first name, the business and the documents. The link opens this one page, for two weeks. A wrong id, a wrong token and an old link are all not found. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The link's id (agl_…)"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The token in the emailed link"
+          }
+        },
+        "required": [
+          "id",
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "signed"
+            ]
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "business": {
+            "type": "string"
+          },
+          "watching": {
+            "type": "boolean",
+            "description": "They come to watch, not to take part"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "documentId": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "number"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "body": {},
+                "tickLabel": {
+                  "type": "string"
+                },
+                "childTickLabel": {
+                  "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "questions": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "childText": {
+                            "description": "As a parent or guardian is asked it, {name} where the child's first name goes",
+                            "type": "string"
+                          },
+                          "noteOnYes": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "text",
+                          "noteOnYes"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "how": {
+                  "type": "string",
+                  "enum": [
+                    "typed",
+                    "drawn"
+                  ]
+                },
+                "effectiveFrom": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "documentId",
+                "number",
+                "kind",
+                "title",
+                "body",
+                "tickLabel",
+                "childTickLabel",
+                "questions",
+                "how",
+                "effectiveFrom",
+                "hash"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What to read and agree to, in order"
+          }
+        },
+        "required": [
+          "state",
+          "firstName",
+          "business",
+          "watching",
+          "documents"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "allowance.get",
       "description": "How many uses a pass, membership or other allowance holder has spent and has left, in the period containing `at` (default now): this week or month (from Monday, or the 1st, in its time zone), or in all for a pass of N. Staff also get its uses per period (null is unlimited), whether it can be spent (live), and the dates it is valid between; a signed-in customer reads their own only, with the terms their own record shows them. Anyone else's is not found. Read-only: uses are spent by booking.",
       "risk": "read",
@@ -2971,6 +3284,17 @@
             "maxLength": 64,
             "description": "The version's id (agv_…), as me.agreements.due gave it"
           },
+          "alsoVersionIds": {
+            "description": "The versions signed in the same step: those whose partOf is this document",
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A version (agv_…)"
+            }
+          },
           "forPersonId": {
             "type": "string",
             "minLength": 1,
@@ -3114,6 +3438,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -3355,6 +3680,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -3562,6 +3888,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -3762,7 +4089,7 @@
     },
     {
       "name": "me.agreements.due",
-      "description": "What you, as a signed-in customer, and each child linked to you still have to agree to: each due document's version in effect, to read and agree to with me.agreements.accept. canAgree is false for someone a parent or guardian agrees for. Read-only.",
+      "description": "What you, as a signed-in customer, and each child linked to you still have to agree to: each due document's version in effect, to read and agree to with me.agreements.accept. canAgree is false for someone a parent or guardian agrees for. soon is what still counts and runs out within two weeks: it can be signed again now. documentIds adds what a refusal named (agreements_due), such as a document of another location. Read-only.",
       "risk": "read",
       "audiences": [
         "customer"
@@ -3770,7 +4097,18 @@
       "kind": "query",
       "input": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "documentIds": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A document an agreements_due refusal named (agd_…)"
+            }
+          }
+        }
       },
       "output": {
         "type": "object",
@@ -3820,7 +4158,16 @@
                           "never",
                           "agree_again",
                           "ask_again",
-                          "guardian"
+                          "guardian",
+                          "ended",
+                          "witness"
+                        ]
+                      },
+                      "partOf": {
+                        "description": "Signed in one step with this document, which is in the same list (agd_…)",
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "version": {
@@ -3922,7 +4269,149 @@
                       "kind",
                       "title",
                       "reason",
+                      "partOf",
                       "version"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "soon": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "documentId": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string",
+                        "enum": [
+                          "never",
+                          "agree_again",
+                          "ask_again",
+                          "guardian",
+                          "ended",
+                          "witness"
+                        ]
+                      },
+                      "partOf": {
+                        "description": "Signed in one step with this document, which is in the same list (agd_…)",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "version": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "documentId": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "number"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "body": {},
+                          "tickLabel": {
+                            "type": "string"
+                          },
+                          "childTickLabel": {
+                            "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "questions": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    },
+                                    "childText": {
+                                      "description": "As a parent or guardian is asked it, {name} where the child's first name goes",
+                                      "type": "string"
+                                    },
+                                    "noteOnYes": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "key",
+                                    "text",
+                                    "noteOnYes"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "how": {
+                            "type": "string",
+                            "enum": [
+                              "typed",
+                              "drawn"
+                            ]
+                          },
+                          "effectiveFrom": {
+                            "type": "string"
+                          },
+                          "hash": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "documentId",
+                          "number",
+                          "kind",
+                          "title",
+                          "body",
+                          "tickLabel",
+                          "childTickLabel",
+                          "questions",
+                          "how",
+                          "effectiveFrom",
+                          "hash"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "endsOn": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "documentId",
+                      "kind",
+                      "title",
+                      "reason",
+                      "partOf",
+                      "version",
+                      "endsOn"
                     ],
                     "additionalProperties": false
                   }
@@ -3934,7 +4423,8 @@
                 "firstName",
                 "self",
                 "canAgree",
-                "due"
+                "due",
+                "soon"
               ],
               "additionalProperties": false
             }
@@ -4050,6 +4540,17 @@
           "counts": {
             "type": "boolean",
             "description": "Whether it is the acceptance that counts for its document now"
+          },
+          "endsOn": {
+            "description": "The last day it counts (YYYY-MM-DD); null: for ever",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "byLink": {
+            "type": "boolean",
+            "description": "Signed by a guest from the link emailed to them"
           },
           "version": {
             "type": "object",
@@ -4243,6 +4744,8 @@
           "recordedBy",
           "signedOn",
           "counts",
+          "endsOn",
+          "byLink",
           "version",
           "typedName",
           "signature",
@@ -4352,6 +4855,17 @@
                 "counts": {
                   "type": "boolean",
                   "description": "Whether it is the acceptance that counts for its document now"
+                },
+                "endsOn": {
+                  "description": "The last day it counts (YYYY-MM-DD); null: for ever",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "byLink": {
+                  "type": "boolean",
+                  "description": "Signed by a guest from the link emailed to them"
                 }
               },
               "required": [
@@ -4369,7 +4883,9 @@
                 "agentPersonId",
                 "recordedBy",
                 "signedOn",
-                "counts"
+                "counts",
+                "endsOn",
+                "byLink"
               ],
               "additionalProperties": false
             }
@@ -4848,6 +5364,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -5023,6 +5540,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -5255,6 +5773,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -5316,6 +5835,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -5367,6 +5887,448 @@
         "required": [
           "active",
           "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.care.update",
+      "description": "Change what the business knows about you, as a signed-in customer, or about a child you act for: whether photos may be used (each use on its own), whom to call in an emergency, and a child's allergies, medicine and who can collect them. Only what is given changes, at once. Refused for a child's own account: their parent or guardian answers.",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "description": "A child you act for; out: yourself",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "photos": {
+            "type": "object",
+            "properties": {
+              "app": {
+                "type": "boolean"
+              },
+              "ads": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false,
+            "description": "Whether photos of them may be used, those named only"
+          },
+          "contact": {
+            "description": "Whom to call; null takes it off",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "relation": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "What they are to the person: Mother, Partner, Friend"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "name",
+                  "relation",
+                  "phone"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "details": {
+            "description": "A child's care details, in the parent's words",
+            "type": "object",
+            "properties": {
+              "allergies": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Allergies, in the parent's words"
+              },
+              "medicine": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Medicine, in the parent's words"
+              },
+              "collect": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Who can collect them, in the parent's words"
+              }
+            },
+            "required": [
+              "allergies",
+              "medicine",
+              "collect"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "self": {
+            "type": "boolean"
+          },
+          "child": {
+            "type": "boolean"
+          },
+          "mayChange": {
+            "type": "boolean",
+            "description": "False for a child: a parent or guardian answers"
+          },
+          "photos": {
+            "type": "object",
+            "properties": {
+              "app": {
+                "description": "Photos in the business's app; null: not asked yet",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "ads": {
+                "description": "Photos in ads and social media; null: not asked yet",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "app",
+              "ads"
+            ],
+            "additionalProperties": false,
+            "description": "Whether photos of them may be used. Not asked yet is never a yes"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "relation": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "relation",
+                  "phone"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "allergies": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "medicine": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "collect": {
+                    "description": "Who can collect them",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "allergies",
+                  "medicine",
+                  "collect"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A child's; null when none are given"
+          }
+        },
+        "required": [
+          "personId",
+          "firstName",
+          "self",
+          "child",
+          "mayChange",
+          "photos",
+          "contact",
+          "details"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.care.view",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.getIn",
+        "me.location.get",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.care.view",
+      "description": "What you told the business about photos and emergencies, as a signed-in customer, and what you told it about each child you act for: photo answers, whom to call, and a child's allergies, medicine and who can collect them. With which of them the business asks for. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "asks": {
+            "type": "object",
+            "properties": {
+              "photos": {
+                "type": "boolean"
+              },
+              "emergency": {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "asked",
+                  "needed"
+                ],
+                "description": "Whom to call: off, asked, or needed before someone books or buys for themselves"
+              }
+            },
+            "required": [
+              "photos",
+              "emergency"
+            ],
+            "additionalProperties": false
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "firstName": {
+                  "type": "string"
+                },
+                "self": {
+                  "type": "boolean"
+                },
+                "child": {
+                  "type": "boolean"
+                },
+                "mayChange": {
+                  "type": "boolean",
+                  "description": "False for a child: a parent or guardian answers"
+                },
+                "photos": {
+                  "type": "object",
+                  "properties": {
+                    "app": {
+                      "description": "Photos in the business's app; null: not asked yet",
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "ads": {
+                      "description": "Photos in ads and social media; null: not asked yet",
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "app",
+                    "ads"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Whether photos of them may be used. Not asked yet is never a yes"
+                },
+                "contact": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "relation": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "relation",
+                        "phone"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "details": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "allergies": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "medicine": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "collect": {
+                          "description": "Who can collect them",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "allergies",
+                        "medicine",
+                        "collect"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A child's; null when none are given"
+                }
+              },
+              "required": [
+                "personId",
+                "firstName",
+                "self",
+                "child",
+                "mayChange",
+                "photos",
+                "contact",
+                "details"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "asks",
+          "people"
         ],
         "additionalProperties": false
       },
@@ -5469,6 +6431,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -5724,6 +6687,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -6067,6 +7031,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -6485,6 +7450,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -6558,6 +7524,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -6737,6 +7704,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -6827,6 +7795,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -6898,6 +7867,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -6969,6 +7939,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -7066,6 +8037,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -7143,6 +8115,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -7272,6 +8245,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -8285,6 +9259,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -8590,6 +9565,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -8790,6 +9766,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -8872,6 +9849,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -8929,6 +9907,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -9009,6 +9988,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -9066,6 +10046,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -9133,6 +10114,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -9357,6 +10339,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -9527,6 +10510,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -9670,6 +10654,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -9726,6 +10711,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -9854,6 +10840,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -19897,6 +20884,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -20409,6 +21397,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -20585,6 +21574,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -21027,6 +22017,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -21477,6 +22468,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -21975,6 +22967,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -22415,6 +23408,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -22759,6 +23753,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -23089,6 +24084,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -23802,6 +24798,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -23988,6 +24985,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -26952,6 +27950,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -27647,6 +28646,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -28040,6 +29040,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -29780,6 +30781,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -30658,6 +31660,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -31086,6 +32089,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -31506,6 +32510,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -33181,6 +34186,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -34319,6 +35325,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -34399,6 +35406,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -34520,6 +35528,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -35021,6 +36030,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -35092,6 +36102,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -35167,6 +36178,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -35258,6 +36270,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -35320,6 +36333,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -35399,6 +36413,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -35470,6 +36485,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -35547,6 +36563,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -35719,6 +36736,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -36900,6 +37918,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -37000,6 +38019,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -37262,6 +38282,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -37579,6 +38600,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -37681,6 +38703,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -38231,6 +39254,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -38363,6 +39387,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -39985,6 +41010,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -40358,6 +41384,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -40486,6 +41513,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -40612,6 +41640,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -41069,6 +42098,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -41183,6 +42213,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -41445,6 +42476,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -41666,6 +42698,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -41900,6 +42933,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -42746,6 +43780,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -43648,6 +44683,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -43835,6 +44871,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -44057,6 +45094,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",
@@ -45165,6 +46203,7 @@
         "me.birthday.get",
         "me.calendar",
         "me.calendarFeed.status",
+        "me.care.view",
         "me.contact.choices",
         "me.documents.get",
         "me.documents.list",

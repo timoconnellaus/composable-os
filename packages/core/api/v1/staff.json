@@ -9255,6 +9255,17 @@
             "type": "boolean",
             "description": "Whether it is the acceptance that counts for its document now"
           },
+          "endsOn": {
+            "description": "The last day it counts (YYYY-MM-DD); null: for ever",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "byLink": {
+            "type": "boolean",
+            "description": "Signed by a guest from the link emailed to them"
+          },
           "version": {
             "anyOf": [
               {
@@ -9489,6 +9500,8 @@
           "recordedBy",
           "signedOn",
           "counts",
+          "endsOn",
+          "byLink",
           "version",
           "personName",
           "typedName",
@@ -9867,6 +9880,17 @@
                   "type": "boolean",
                   "description": "Whether it is the acceptance that counts for its document now"
                 },
+                "endsOn": {
+                  "description": "The last day it counts (YYYY-MM-DD); null: for ever",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "byLink": {
+                  "type": "boolean",
+                  "description": "Signed by a guest from the link emailed to them"
+                },
                 "personName": {
                   "type": [
                     "string",
@@ -9985,6 +10009,8 @@
                 "recordedBy",
                 "signedOn",
                 "counts",
+                "endsOn",
+                "byLink",
                 "personName",
                 "desk"
               ],
@@ -10278,6 +10304,7 @@
         "agreement.healthNotes",
         "agreement.healthReviews",
         "agreement.kept.find",
+        "agreement.link.view",
         "agreement.list",
         "agreement.listHealthNotes",
         "agreement.mergePlan",
@@ -10286,6 +10313,7 @@
         "agreement.publishPreview",
         "agreement.record.acceptances",
         "agreement.retention",
+        "agreement.rules",
         "agreement.version.get",
         "agreement.version.pdf"
       ]
@@ -10477,6 +10505,7 @@
         "agreement.healthNotes",
         "agreement.healthReviews",
         "agreement.kept.find",
+        "agreement.link.view",
         "agreement.list",
         "agreement.listHealthNotes",
         "agreement.mergePlan",
@@ -10485,6 +10514,7 @@
         "agreement.publishPreview",
         "agreement.record.acceptances",
         "agreement.retention",
+        "agreement.rules",
         "agreement.version.get",
         "agreement.version.pdf"
       ]
@@ -10549,6 +10579,7 @@
         "agreement.healthNotes",
         "agreement.healthReviews",
         "agreement.kept.find",
+        "agreement.link.view",
         "agreement.list",
         "agreement.listHealthNotes",
         "agreement.mergePlan",
@@ -10557,6 +10588,7 @@
         "agreement.publishPreview",
         "agreement.record.acceptances",
         "agreement.retention",
+        "agreement.rules",
         "agreement.version.get",
         "agreement.version.pdf"
       ]
@@ -10769,6 +10801,7 @@
         "agreement.healthNotes",
         "agreement.healthReviews",
         "agreement.kept.find",
+        "agreement.link.view",
         "agreement.list",
         "agreement.listHealthNotes",
         "agreement.mergePlan",
@@ -10777,6 +10810,7 @@
         "agreement.publishPreview",
         "agreement.record.acceptances",
         "agreement.retention",
+        "agreement.rules",
         "agreement.version.get",
         "agreement.version.pdf"
       ]
@@ -11254,6 +11288,7 @@
         "agreement.healthNotes",
         "agreement.healthReviews",
         "agreement.kept.find",
+        "agreement.link.view",
         "agreement.list",
         "agreement.listHealthNotes",
         "agreement.mergePlan",
@@ -11262,6 +11297,7 @@
         "agreement.publishPreview",
         "agreement.record.acceptances",
         "agreement.retention",
+        "agreement.rules",
         "agreement.version.get",
         "agreement.version.pdf"
       ]
@@ -11455,6 +11491,7 @@
         "agreement.healthNotes",
         "agreement.healthReviews",
         "agreement.kept.find",
+        "agreement.link.view",
         "agreement.list",
         "agreement.listHealthNotes",
         "agreement.mergePlan",
@@ -11463,6 +11500,7 @@
         "agreement.publishPreview",
         "agreement.record.acceptances",
         "agreement.retention",
+        "agreement.rules",
         "agreement.version.get",
         "agreement.version.pdf"
       ]
@@ -11748,6 +11786,7 @@
         "agreement.healthNotes",
         "agreement.healthReviews",
         "agreement.kept.find",
+        "agreement.link.view",
         "agreement.list",
         "agreement.listHealthNotes",
         "agreement.mergePlan",
@@ -11756,6 +11795,7 @@
         "agreement.publishPreview",
         "agreement.record.acceptances",
         "agreement.retention",
+        "agreement.rules",
         "agreement.version.get",
         "agreement.version.pdf"
       ]
@@ -11819,7 +11859,9 @@
                           "never",
                           "agree_again",
                           "ask_again",
-                          "guardian"
+                          "guardian",
+                          "ended",
+                          "witness"
                         ]
                       }
                     },
@@ -12607,6 +12649,7 @@
         "agreement.healthNotes",
         "agreement.healthReviews",
         "agreement.kept.find",
+        "agreement.link.view",
         "agreement.list",
         "agreement.listHealthNotes",
         "agreement.mergePlan",
@@ -12615,9 +12658,430 @@
         "agreement.publishPreview",
         "agreement.record.acceptances",
         "agreement.retention",
+        "agreement.rules",
         "agreement.version.get",
         "agreement.version.pdf"
       ]
+    },
+    {
+      "name": "agreement.link.send",
+      "description": "Email somebody who comes as a guest or to watch a link to read and sign what is due for them, to the address on their record. They need no account. It works for two weeks and once; a new one replaces it. Refused for a child, whose parent signs. Only a person on the staff with agreements:desk.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "as": {
+            "default": "guest",
+            "description": "What they come as",
+            "type": "string",
+            "enum": [
+              "guest",
+              "watching"
+            ]
+          }
+        },
+        "required": [
+          "personId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sentTo": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sentTo",
+          "expiresAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "agreement.acceptance.get",
+        "agreement.acceptance.pdf",
+        "agreement.acceptances",
+        "agreement.answers.get",
+        "agreement.copy.preview",
+        "agreement.desk.devices",
+        "agreement.desk.find",
+        "agreement.desk.get",
+        "agreement.desk.prepare",
+        "agreement.due.list",
+        "agreement.erasePreview",
+        "agreement.get",
+        "agreement.healthNotes",
+        "agreement.healthReviews",
+        "agreement.kept.find",
+        "agreement.link.view",
+        "agreement.list",
+        "agreement.listHealthNotes",
+        "agreement.mergePlan",
+        "agreement.person",
+        "agreement.points",
+        "agreement.publishPreview",
+        "agreement.record.acceptances",
+        "agreement.retention",
+        "agreement.rules",
+        "agreement.version.get",
+        "agreement.version.pdf"
+      ]
+    },
+    {
+      "name": "agreement.link.sign",
+      "description": "Sign from the emailed link, for yourself: type your name and agree to each document the page showed (agreements, one for each). It is done once, and a copy is emailed to you.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The link's id (agl_…)"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The token in the emailed link"
+          },
+          "typedName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The name the person typed beside the box: personal data, never shown to an AI"
+          },
+          "agreements": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "versionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The version read (agv_…)"
+                },
+                "signature": {
+                  "type": "object",
+                  "properties": {
+                    "width": {
+                      "type": "number",
+                      "const": 1000
+                    },
+                    "height": {
+                      "type": "number",
+                      "const": 400
+                    },
+                    "strokes": {
+                      "minItems": 1,
+                      "maxItems": 30,
+                      "type": "array",
+                      "items": {
+                        "minItems": 1,
+                        "maxItems": 5000,
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 400
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "width",
+                    "height",
+                    "strokes"
+                  ],
+                  "additionalProperties": false,
+                  "description": "A drawn signature as strokes in a 1000 by 400 box: personal data"
+                },
+                "answers": {
+                  "minItems": 1,
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "yes": {
+                        "type": "boolean"
+                      },
+                      "note": {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "yes"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "A health form's answers: health information, never shown to an AI or logged"
+                }
+              },
+              "required": [
+                "versionId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "token",
+          "typedName",
+          "agreements"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "const": "signed"
+          },
+          "firstName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "firstName"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "agreement.acceptance.get",
+        "agreement.acceptance.pdf",
+        "agreement.acceptances",
+        "agreement.answers.get",
+        "agreement.copy.preview",
+        "agreement.desk.devices",
+        "agreement.desk.find",
+        "agreement.desk.get",
+        "agreement.desk.prepare",
+        "agreement.due.list",
+        "agreement.erasePreview",
+        "agreement.get",
+        "agreement.healthNotes",
+        "agreement.healthReviews",
+        "agreement.kept.find",
+        "agreement.link.view",
+        "agreement.list",
+        "agreement.listHealthNotes",
+        "agreement.mergePlan",
+        "agreement.person",
+        "agreement.points",
+        "agreement.publishPreview",
+        "agreement.record.acceptances",
+        "agreement.retention",
+        "agreement.rules",
+        "agreement.version.get",
+        "agreement.version.pdf"
+      ]
+    },
+    {
+      "name": "agreement.link.view",
+      "description": "See what a guest is asked to sign before they come, from the link emailed to them: their first name, the business and the documents. The link opens this one page, for two weeks. A wrong id, a wrong token and an old link are all not found. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The link's id (agl_…)"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The token in the emailed link"
+          }
+        },
+        "required": [
+          "id",
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "signed"
+            ]
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "business": {
+            "type": "string"
+          },
+          "watching": {
+            "type": "boolean",
+            "description": "They come to watch, not to take part"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "documentId": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "number"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "body": {},
+                "tickLabel": {
+                  "type": "string"
+                },
+                "childTickLabel": {
+                  "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "questions": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "childText": {
+                            "description": "As a parent or guardian is asked it, {name} where the child's first name goes",
+                            "type": "string"
+                          },
+                          "noteOnYes": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "text",
+                          "noteOnYes"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "how": {
+                  "type": "string",
+                  "enum": [
+                    "typed",
+                    "drawn"
+                  ]
+                },
+                "effectiveFrom": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "documentId",
+                "number",
+                "kind",
+                "title",
+                "body",
+                "tickLabel",
+                "childTickLabel",
+                "questions",
+                "how",
+                "effectiveFrom",
+                "hash"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What to read and agree to, in order"
+          }
+        },
+        "required": [
+          "state",
+          "firstName",
+          "business",
+          "watching",
+          "documents"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "agreement.list",
@@ -13024,7 +13488,9 @@
                         "never",
                         "agree_again",
                         "ask_again",
-                        "guardian"
+                        "guardian",
+                        "ended",
+                        "witness"
                       ]
                     },
                     {
@@ -13045,6 +13511,24 @@
                     "string",
                     "null"
                   ]
+                },
+                "endsOn": {
+                  "description": "The last day the signature counts; null: for ever",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "toWitness": {
+                  "type": "boolean",
+                  "description": "Signed, and staff have still to sign as the witness"
+                },
+                "partOf": {
+                  "description": "The document it is signed with (agd_…)",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -13057,7 +13541,10 @@
                 "status",
                 "reason",
                 "acceptanceId",
-                "acceptedAt"
+                "acceptedAt",
+                "endsOn",
+                "toWitness",
+                "partOf"
               ],
               "additionalProperties": false
             }
@@ -13145,6 +13632,17 @@
                 "counts": {
                   "type": "boolean",
                   "description": "Whether it is the acceptance that counts for its document now"
+                },
+                "endsOn": {
+                  "description": "The last day it counts (YYYY-MM-DD); null: for ever",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "byLink": {
+                  "type": "boolean",
+                  "description": "Signed by a guest from the link emailed to them"
                 },
                 "agentName": {
                   "type": [
@@ -13253,6 +13751,30 @@
                     }
                   ],
                   "description": "At the desk: its session, the device and the marks"
+                },
+                "witness": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "at": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The member of staff who signed as its witness"
                 }
               },
               "required": [
@@ -13271,12 +13793,63 @@
                 "recordedBy",
                 "signedOn",
                 "counts",
+                "endsOn",
+                "byLink",
                 "agentName",
                 "recordedByName",
-                "desk"
+                "desk",
+                "witness"
               ],
               "additionalProperties": false
             }
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "as": {
+                    "type": "string",
+                    "enum": [
+                      "guest",
+                      "watching"
+                    ]
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "waiting",
+                      "signed",
+                      "ended"
+                    ]
+                  },
+                  "sentAt": {
+                    "type": "string"
+                  },
+                  "signedAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "expiresAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "as",
+                  "state",
+                  "sentAt",
+                  "signedAt",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest link to sign emailed to them as a guest (agreement.link.send)"
           },
           "healthNote": {
             "description": "A yes on their current health form; null unless the caller may read answers",
@@ -13316,6 +13889,7 @@
           "minor",
           "documents",
           "acceptances",
+          "link",
           "healthNote",
           "can"
         ],
@@ -13741,6 +14315,7 @@
         "agreement.healthNotes",
         "agreement.healthReviews",
         "agreement.kept.find",
+        "agreement.link.view",
         "agreement.list",
         "agreement.listHealthNotes",
         "agreement.mergePlan",
@@ -13749,6 +14324,7 @@
         "agreement.publishPreview",
         "agreement.record.acceptances",
         "agreement.retention",
+        "agreement.rules",
         "agreement.version.get",
         "agreement.version.pdf"
       ]
@@ -14185,6 +14761,7 @@
         "agreement.healthNotes",
         "agreement.healthReviews",
         "agreement.kept.find",
+        "agreement.link.view",
         "agreement.list",
         "agreement.listHealthNotes",
         "agreement.mergePlan",
@@ -14193,6 +14770,7 @@
         "agreement.publishPreview",
         "agreement.record.acceptances",
         "agreement.retention",
+        "agreement.rules",
         "agreement.version.get",
         "agreement.version.pdf"
       ]
@@ -14624,6 +15202,7 @@
         "agreement.healthNotes",
         "agreement.healthReviews",
         "agreement.kept.find",
+        "agreement.link.view",
         "agreement.list",
         "agreement.listHealthNotes",
         "agreement.mergePlan",
@@ -14632,6 +15211,7 @@
         "agreement.publishPreview",
         "agreement.record.acceptances",
         "agreement.retention",
+        "agreement.rules",
         "agreement.version.get",
         "agreement.version.pdf"
       ]
@@ -14725,6 +15305,7 @@
         "agreement.healthNotes",
         "agreement.healthReviews",
         "agreement.kept.find",
+        "agreement.link.view",
         "agreement.list",
         "agreement.listHealthNotes",
         "agreement.mergePlan",
@@ -14733,6 +15314,7 @@
         "agreement.publishPreview",
         "agreement.record.acceptances",
         "agreement.retention",
+        "agreement.rules",
         "agreement.version.get",
         "agreement.version.pdf"
       ]
@@ -14854,6 +15436,7 @@
         "agreement.healthNotes",
         "agreement.healthReviews",
         "agreement.kept.find",
+        "agreement.link.view",
         "agreement.list",
         "agreement.listHealthNotes",
         "agreement.mergePlan",
@@ -14862,6 +15445,7 @@
         "agreement.publishPreview",
         "agreement.record.acceptances",
         "agreement.retention",
+        "agreement.rules",
         "agreement.version.get",
         "agreement.version.pdf"
       ]
@@ -15110,6 +15694,7 @@
         "agreement.healthNotes",
         "agreement.healthReviews",
         "agreement.kept.find",
+        "agreement.link.view",
         "agreement.list",
         "agreement.listHealthNotes",
         "agreement.mergePlan",
@@ -15118,6 +15703,301 @@
         "agreement.publishPreview",
         "agreement.record.acceptances",
         "agreement.retention",
+        "agreement.rules",
+        "agreement.version.get",
+        "agreement.version.pdf"
+      ]
+    },
+    {
+      "name": "agreement.rules",
+      "description": "The rules beside each agreement document in use: how many months a signature lasts (null for ever), who signs it (members, visitors, guests, watchers), whether staff witness it, the document it is signed with, and the locations it is asked at (empty: all). Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "documentId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "live"
+                  ]
+                },
+                "points": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Where it is asked (agreement.points)"
+                },
+                "lastsMonths": {
+                  "description": "How long a signature lasts; null for ever",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "asks": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "members",
+                      "visitors",
+                      "guests",
+                      "watchers"
+                    ]
+                  },
+                  "description": "Who signs. A parent signs for a child"
+                },
+                "witness": {
+                  "type": "boolean",
+                  "description": "Staff sign as the witness before it lets anyone in"
+                },
+                "partOf": {
+                  "description": "The document it is signed with (agd_…)",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The locations it is asked at; empty: all of them"
+                }
+              },
+              "required": [
+                "documentId",
+                "title",
+                "kind",
+                "state",
+                "points",
+                "lastsMonths",
+                "asks",
+                "witness",
+                "partOf",
+                "places"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "placesOn": {
+            "type": "boolean",
+            "description": "Extra words by location are turned on (care.updateSettings)"
+          }
+        },
+        "required": [
+          "items",
+          "placesOn"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "agreement.rules.save",
+      "description": "Change the rules beside an agreement document, those named only. How long it lasts holds for signatures from now on; what was signed keeps its day. A document signed with another (partOf) follows that one's rules and adds only its locations. Only a person on the staff with agreements:manage.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The document (agd_…)"
+          },
+          "lastsMonths": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asks": {
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "members",
+                "visitors",
+                "guests",
+                "watchers"
+              ]
+            }
+          },
+          "witness": {
+            "type": "boolean"
+          },
+          "partOf": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The document it is signed with (agd_…)"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "places": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A location (loc_…)"
+            }
+          }
+        },
+        "required": [
+          "documentId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "live"
+            ]
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is asked (agreement.points)"
+          },
+          "lastsMonths": {
+            "description": "How long a signature lasts; null for ever",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "asks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "members",
+                "visitors",
+                "guests",
+                "watchers"
+              ]
+            },
+            "description": "Who signs. A parent signs for a child"
+          },
+          "witness": {
+            "type": "boolean",
+            "description": "Staff sign as the witness before it lets anyone in"
+          },
+          "partOf": {
+            "description": "The document it is signed with (agd_…)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The locations it is asked at; empty: all of them"
+          }
+        },
+        "required": [
+          "documentId",
+          "title",
+          "kind",
+          "state",
+          "points",
+          "lastsMonths",
+          "asks",
+          "witness",
+          "partOf",
+          "places"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "agreement.acceptance.get",
+        "agreement.acceptance.pdf",
+        "agreement.acceptances",
+        "agreement.answers.get",
+        "agreement.copy.preview",
+        "agreement.desk.devices",
+        "agreement.desk.find",
+        "agreement.desk.get",
+        "agreement.desk.prepare",
+        "agreement.due.list",
+        "agreement.erasePreview",
+        "agreement.get",
+        "agreement.healthNotes",
+        "agreement.healthReviews",
+        "agreement.kept.find",
+        "agreement.link.view",
+        "agreement.list",
+        "agreement.listHealthNotes",
+        "agreement.mergePlan",
+        "agreement.person",
+        "agreement.points",
+        "agreement.publishPreview",
+        "agreement.record.acceptances",
+        "agreement.retention",
+        "agreement.rules",
         "agreement.version.get",
         "agreement.version.pdf"
       ]
@@ -15180,6 +16060,7 @@
         "agreement.healthNotes",
         "agreement.healthReviews",
         "agreement.kept.find",
+        "agreement.link.view",
         "agreement.list",
         "agreement.listHealthNotes",
         "agreement.mergePlan",
@@ -15188,6 +16069,7 @@
         "agreement.publishPreview",
         "agreement.record.acceptances",
         "agreement.retention",
+        "agreement.rules",
         "agreement.version.get",
         "agreement.version.pdf"
       ]
@@ -15260,6 +16142,7 @@
         "agreement.healthNotes",
         "agreement.healthReviews",
         "agreement.kept.find",
+        "agreement.link.view",
         "agreement.list",
         "agreement.listHealthNotes",
         "agreement.mergePlan",
@@ -15268,6 +16151,7 @@
         "agreement.publishPreview",
         "agreement.record.acceptances",
         "agreement.retention",
+        "agreement.rules",
         "agreement.version.get",
         "agreement.version.pdf"
       ]
@@ -15315,6 +16199,7 @@
         "agreement.healthNotes",
         "agreement.healthReviews",
         "agreement.kept.find",
+        "agreement.link.view",
         "agreement.list",
         "agreement.listHealthNotes",
         "agreement.mergePlan",
@@ -15323,6 +16208,7 @@
         "agreement.publishPreview",
         "agreement.record.acceptances",
         "agreement.retention",
+        "agreement.rules",
         "agreement.version.get",
         "agreement.version.pdf"
       ]
@@ -15672,6 +16558,86 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "agreement.witness",
+      "description": "Sign as the witness of somebody's signature: type your name. It is kept with the signature, with the time and your account, and never changed. Only a person on the staff with agreements:desk, on their own signed-in screen.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "acceptanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The acceptance (aga_…)"
+          },
+          "typedName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The name the person typed beside the box: personal data, never shown to an AI"
+          }
+        },
+        "required": [
+          "acceptanceId",
+          "typedName"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "acceptanceId": {
+            "type": "string"
+          },
+          "typedName": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "acceptanceId",
+          "typedName",
+          "at"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "agreement.acceptance.get",
+        "agreement.acceptance.pdf",
+        "agreement.acceptances",
+        "agreement.answers.get",
+        "agreement.copy.preview",
+        "agreement.desk.devices",
+        "agreement.desk.find",
+        "agreement.desk.get",
+        "agreement.desk.prepare",
+        "agreement.due.list",
+        "agreement.erasePreview",
+        "agreement.get",
+        "agreement.healthNotes",
+        "agreement.healthReviews",
+        "agreement.kept.find",
+        "agreement.link.view",
+        "agreement.list",
+        "agreement.listHealthNotes",
+        "agreement.mergePlan",
+        "agreement.person",
+        "agreement.points",
+        "agreement.publishPreview",
+        "agreement.record.acceptances",
+        "agreement.retention",
+        "agreement.rules",
+        "agreement.version.get",
+        "agreement.version.pdf"
+      ]
     },
     {
       "name": "ai.cacheReport",
@@ -27415,6 +28381,265 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "care.listMarks",
+      "description": "For a list a pack declares (healthNotes on its object: a class's bookings): marks for each person on that list's own record. Whether photos of them may be used, whether something is still to sign or to witness, and whether there is an emergency contact or a child's care details to open (person.careOnList), never what they say. Pack code inside a tool a person called themselves only; every call is audited. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The calling pack's object that declares healthNotes (bookings.booking)"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The list's own record (the class's id)"
+          }
+        },
+        "required": [
+          "records",
+          "value"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "marks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "photos": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "app": {
+                          "description": "Photos in the business's app; null: not asked yet",
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ads": {
+                          "description": "Photos in ads and social media; null: not asked yet",
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "app",
+                        "ads"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Whether photos of them may be used. Not asked yet is never a yes"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Null when the business does not ask"
+                },
+                "sign": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "due",
+                        "witness"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What a signature still waits for"
+                },
+                "contact": {
+                  "type": "boolean",
+                  "description": "There is someone to call"
+                },
+                "details": {
+                  "type": "boolean",
+                  "description": "There are care details for this child"
+                }
+              },
+              "required": [
+                "personId",
+                "photos",
+                "sign",
+                "contact",
+                "details"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "marks"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "care.settings",
+      "description": "What the business asks people beside its agreements: whether photos of them may be used, whom to call in an emergency (off, asked or needed), the kind of note an accident is written as, and whether documents may add words by location. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "photos": {
+            "type": "boolean",
+            "description": "People are asked whether photos of them may be used"
+          },
+          "emergency": {
+            "type": "string",
+            "enum": [
+              "off",
+              "asked",
+              "needed"
+            ],
+            "description": "Whom to call: off, asked, or needed before someone books or buys for themselves"
+          },
+          "accidentKind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The kind of note (note.kinds.list) an accident or a near miss is written as"
+          },
+          "places": {
+            "type": "boolean",
+            "description": "A document may be signed with another, or asked at some locations only"
+          }
+        },
+        "required": [
+          "photos",
+          "emergency",
+          "accidentKind",
+          "places"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "care.updateSettings",
+      "description": "Change what the business asks about photos, emergencies and accidents (care.settings), those named only. Turning a question off hides it and keeps what was answered. Admins, and only a person: never the assistant, an MCP client or code.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "photos": {
+            "type": "boolean",
+            "description": "People are asked whether photos of them may be used"
+          },
+          "emergency": {
+            "type": "string",
+            "enum": [
+              "off",
+              "asked",
+              "needed"
+            ],
+            "description": "Whom to call: off, asked, or needed before someone books or buys for themselves"
+          },
+          "accidentKind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The kind of note (note.kinds.list) an accident or a near miss is written as"
+          },
+          "places": {
+            "type": "boolean",
+            "description": "A document may be signed with another, or asked at some locations only"
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "photos": {
+            "type": "boolean",
+            "description": "People are asked whether photos of them may be used"
+          },
+          "emergency": {
+            "type": "string",
+            "enum": [
+              "off",
+              "asked",
+              "needed"
+            ],
+            "description": "Whom to call: off, asked, or needed before someone books or buys for themselves"
+          },
+          "accidentKind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The kind of note (note.kinds.list) an accident or a near miss is written as"
+          },
+          "places": {
+            "type": "boolean",
+            "description": "A document may be signed with another, or asked at some locations only"
+          }
+        },
+        "required": [
+          "photos",
+          "emergency",
+          "accidentKind",
+          "places"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "care.listMarks",
+        "care.settings"
+      ]
     },
     {
       "name": "carer.end",
@@ -92533,6 +93758,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -92547,6 +93774,649 @@
         "person.postcode.get",
         "person.whoFits"
       ]
+    },
+    {
+      "name": "person.care",
+      "description": "Whom to call for a person in an emergency, what they answered about photos and when, and a child's allergies, medicine and who can collect them. Only for a person on the staff who may see them, in the app: never the assistant, an MCP client, an automation or code. Every read is recorded: whose, never what. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string"
+          },
+          "child": {
+            "type": "boolean"
+          },
+          "asks": {
+            "type": "object",
+            "properties": {
+              "photos": {
+                "type": "boolean"
+              },
+              "emergency": {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "asked",
+                  "needed"
+                ],
+                "description": "Whom to call: off, asked, or needed before someone books or buys for themselves"
+              }
+            },
+            "required": [
+              "photos",
+              "emergency"
+            ],
+            "additionalProperties": false
+          },
+          "photos": {
+            "type": "object",
+            "properties": {
+              "app": {
+                "description": "Photos in the business's app; null: not asked yet",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "ads": {
+                "description": "Photos in ads and social media; null: not asked yet",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "app",
+              "ads"
+            ],
+            "additionalProperties": false,
+            "description": "Whether photos of them may be used. Not asked yet is never a yes"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "use": {
+                  "type": "string",
+                  "enum": [
+                    "app",
+                    "ads"
+                  ]
+                },
+                "answer": {
+                  "type": "boolean"
+                },
+                "by": {
+                  "type": "string",
+                  "enum": [
+                    "self",
+                    "guardian",
+                    "staff"
+                  ]
+                },
+                "byName": {
+                  "description": "The parent who answered, or who wrote it down",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "use",
+                "answer",
+                "by",
+                "byName",
+                "at"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Every answer about photos, newest first"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "relation": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "relation",
+                  "phone"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "allergies": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "medicine": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "collect": {
+                    "description": "Who can collect them",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "allergies",
+                  "medicine",
+                  "collect"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mayChange": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "personId",
+          "child",
+          "asks",
+          "photos",
+          "history",
+          "contact",
+          "details",
+          "mayChange"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "person.care.update",
+      "description": "Write down what a person, or a child's parent, told you: a photo answer, whom to call, or a child's care details. Kept as written by you. Only a person on the staff: never the assistant, an MCP client, an automation or code.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "photos": {
+            "type": "object",
+            "properties": {
+              "app": {
+                "type": "boolean"
+              },
+              "ads": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false,
+            "description": "Whether photos of them may be used, those named only"
+          },
+          "contact": {
+            "description": "Whom to call; null takes it off",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "relation": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "What they are to the person: Mother, Partner, Friend"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "name",
+                  "relation",
+                  "phone"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "details": {
+            "description": "A child's care details, in the parent's words",
+            "type": "object",
+            "properties": {
+              "allergies": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Allergies, in the parent's words"
+              },
+              "medicine": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Medicine, in the parent's words"
+              },
+              "collect": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Who can collect them, in the parent's words"
+              }
+            },
+            "required": [
+              "allergies",
+              "medicine",
+              "collect"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "personId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string"
+          },
+          "child": {
+            "type": "boolean"
+          },
+          "asks": {
+            "type": "object",
+            "properties": {
+              "photos": {
+                "type": "boolean"
+              },
+              "emergency": {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "asked",
+                  "needed"
+                ],
+                "description": "Whom to call: off, asked, or needed before someone books or buys for themselves"
+              }
+            },
+            "required": [
+              "photos",
+              "emergency"
+            ],
+            "additionalProperties": false
+          },
+          "photos": {
+            "type": "object",
+            "properties": {
+              "app": {
+                "description": "Photos in the business's app; null: not asked yet",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "ads": {
+                "description": "Photos in ads and social media; null: not asked yet",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "app",
+              "ads"
+            ],
+            "additionalProperties": false,
+            "description": "Whether photos of them may be used. Not asked yet is never a yes"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "use": {
+                  "type": "string",
+                  "enum": [
+                    "app",
+                    "ads"
+                  ]
+                },
+                "answer": {
+                  "type": "boolean"
+                },
+                "by": {
+                  "type": "string",
+                  "enum": [
+                    "self",
+                    "guardian",
+                    "staff"
+                  ]
+                },
+                "byName": {
+                  "description": "The parent who answered, or who wrote it down",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "use",
+                "answer",
+                "by",
+                "byName",
+                "at"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Every answer about photos, newest first"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "relation": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "relation",
+                  "phone"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "allergies": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "medicine": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "collect": {
+                    "description": "Who can collect them",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "allergies",
+                  "medicine",
+                  "collect"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mayChange": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "personId",
+          "child",
+          "asks",
+          "photos",
+          "history",
+          "contact",
+          "details",
+          "mayChange"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "person.ages",
+        "person.agesFit",
+        "person.basics",
+        "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
+        "person.find",
+        "person.get",
+        "person.hold.list",
+        "person.hold.preview",
+        "person.hold.settings.get",
+        "person.limit.get",
+        "person.link.list",
+        "person.link.mergePlan",
+        "person.list",
+        "person.location.get",
+        "person.may",
+        "person.postcode.get",
+        "person.whoFits"
+      ]
+    },
+    {
+      "name": "person.careOnList",
+      "description": "Whom to call in an emergency for one person on a list a pack declares (a class's bookings), and a child's allergies, medicine and who can collect them. Pack code inside a tool a person called themselves only, for somebody on that list now; every read is recorded: whose, never what. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The calling pack's object that declares healthNotes (bookings.booking)"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The list's own record (the class's id)"
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          }
+        },
+        "required": [
+          "records",
+          "value",
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "relation": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "relation",
+                  "phone"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "allergies": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "medicine": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "collect": {
+                    "description": "Who can collect them",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "allergies",
+                  "medicine",
+                  "collect"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "personId",
+          "contact",
+          "details"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "person.changeJob",
@@ -93060,6 +94930,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -93178,6 +95050,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -93711,6 +95585,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -93987,6 +95863,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -94050,6 +95928,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -94126,6 +96006,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -94361,6 +96243,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -94770,6 +96654,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -95201,6 +97087,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -95319,6 +97207,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -95536,6 +97426,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -95590,6 +97482,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -95880,6 +97774,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -96039,6 +97935,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -96211,6 +98109,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -96932,6 +98832,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -97409,6 +99311,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -97520,6 +99424,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -97823,6 +99729,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -98158,6 +100066,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -98656,6 +100566,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",
@@ -98785,6 +100697,8 @@
         "person.agesFit",
         "person.basics",
         "person.birthDate.get",
+        "person.care",
+        "person.careOnList",
         "person.find",
         "person.get",
         "person.hold.list",

@@ -37,6 +37,7 @@ import { deskWords } from "../agreements/desk.ts";
 import { DESK_MARKS, deskMarks } from "../agreements/desk-marks.ts";
 import { type Question, versionIntact } from "../agreements/documents.ts";
 import {
+  type AskedFor,
   acceptanceKey,
   acceptancesOf,
   appliesTo,
@@ -50,6 +51,8 @@ import {
   personFacts,
 } from "../agreements/due.ts";
 import { healthListOf } from "../agreements/health-list.ts";
+import { newestLink } from "../agreements/links.ts";
+import { dayAfter, ENDS_SOON_DAYS } from "../agreements/rules.ts";
 import { ForbiddenError, NotFoundError, OperationError, ValidationError } from "../errors.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { type CustomerPrincipal, holdsPermission } from "../principals.ts";
@@ -108,6 +111,8 @@ const acceptanceSummary = z.object({
   recordedBy: z.string().nullable().describe("Paper: the staff user who recorded it"),
   signedOn: z.string().nullable().describe("Paper: the date on the form"),
   counts: z.boolean().describe("Whether it is the acceptance that counts for its document now"),
+  endsOn: z.string().nullable().describe("The last day it counts (YYYY-MM-DD); null: for ever"),
+  byLink: z.boolean().describe("Signed by a guest from the link emailed to them"),
 });
 type AcceptanceSummary = z.infer<typeof acceptanceSummary>;
 
@@ -123,6 +128,8 @@ interface AcceptanceRow {
   agent_person_id: string | null;
   recorded_by: string | null;
   signed_on: string | null;
+  ends_on: string | null;
+  link_id: string | null;
   desk_session_id?: string | null;
   email?: string | null;
   title: string;
@@ -149,6 +156,8 @@ function acceptanceRows(ctx: HandlerContext) {
       "a.recorded_by",
       "a.signed_on",
       "a.desk_session_id",
+      "a.ends_on",
+      "a.link_id",
       "a.email",
       "v.title",
       "v.number",
@@ -173,6 +182,8 @@ function summary(row: AcceptanceRow, counting: ReadonlySet<string>): AcceptanceS
     recordedBy: row.recorded_by,
     signedOn: row.signed_on,
     counts: counting.has(row.id),
+    endsOn: row.ends_on,
+    byLink: row.link_id !== null,
   };
 }
 
@@ -223,6 +234,9 @@ const documentStatus = z.object({
   reason: z.enum(REASONS).nullable().describe("Why it is due: never agreed, agree again, …"),
   acceptanceId: z.string().nullable().describe("The acceptance that counts now"),
   acceptedAt: z.string().nullable(),
+  endsOn: z.string().nullable().describe("The last day the signature counts; null: for ever"),
+  toWitness: z.boolean().describe("Signed, and staff have still to sign as the witness"),
+  partOf: z.string().nullable().describe("The document it is signed with (agd_…)"),
 });
 type DocumentStatus = z.infer<typeof documentStatus>;
 
@@ -236,15 +250,17 @@ export async function standing(
   ctx: HandlerContext,
   personId: string,
   facts: PersonFacts,
+  at: AskedFor = {},
 ): Promise<Standing> {
-  const one = (await standings(ctx, new Map([[personId, facts]]))).get(personId);
+  const one = (await standings(ctx, new Map([[personId, facts]]), at)).get(personId);
   return one ?? { documents: [], counting: new Set() };
 }
 
 /** `standing` for many People at once: the documents and the acceptances are read once. */
-async function standings(
+export async function standings(
   ctx: HandlerContext,
   people: ReadonlyMap<string, PersonFacts>,
+  at: AskedFor = {},
 ): Promise<Map<string, Standing>> {
   const attached = await attachedDocuments(ctx.db, null);
   const accepted = await acceptancesOf(
@@ -256,7 +272,7 @@ async function standings(
   for (const [personId, facts] of people) {
     const counting = new Set<string>();
     const documents = attached
-      .filter((d) => appliesTo(d, facts))
+      .filter((d) => appliesTo(d, facts, facts, at))
       .map((doc) => {
         const { acceptance, reason } = countingAcceptance(
           doc,
@@ -276,6 +292,9 @@ async function standings(
           reason: acceptance ? null : (reason as DueReason),
           acceptanceId: acceptance?.id ?? null,
           acceptedAt: acceptance?.acceptedAt ?? null,
+          endsOn: acceptance?.endsOn ?? null,
+          toWitness: acceptance !== null && doc.witness && !acceptance.witnessed,
+          partOf: doc.partOf,
         };
       });
     out.set(personId, { documents, counting });
@@ -385,6 +404,10 @@ const dueItem = z.object({
   kind: z.string(),
   title: z.string(),
   reason: z.enum(REASONS),
+  partOf: z
+    .string()
+    .nullable()
+    .describe("Signed in one step with this document, which is in the same list (agd_…)"),
   version: versionOut,
 });
 
@@ -393,8 +416,15 @@ export const meAgreementsDue = defineOperation({
   description:
     "What you, as a signed-in customer, and each child linked to you still have to agree to: each " +
     "due document's version in effect, to read and agree to with me.agreements.accept. " +
-    "canAgree is false for someone a parent or guardian agrees for. Read-only.",
-  input: z.object({}),
+    "canAgree is false for someone a parent or guardian agrees for. soon is what still counts and " +
+    "runs out within two weeks: it can be signed again now. documentIds adds what a refusal named " +
+    "(agreements_due), such as a document of another location. Read-only.",
+  input: z.object({
+    documentIds: z
+      .array(id("A document an agreements_due refusal named (agd_…)"))
+      .max(20)
+      .optional(),
+  }),
   output: z.object({
     people: z.array(
       z.object({
@@ -407,6 +437,7 @@ export const meAgreementsDue = defineOperation({
         self: z.boolean(),
         canAgree: z.boolean().describe("False when a parent or guardian agrees for them"),
         due: z.array(dueItem),
+        soon: z.array(dueItem.extend({ endsOn: z.string() })),
       }),
     ),
   }),
@@ -415,37 +446,42 @@ export const meAgreementsDue = defineOperation({
   audiences: ["customer"],
   hostInternal: true,
   mcp: { expose: false },
-  async handler(_input, ctx) {
+  async handler(input, ctx) {
     const people = await myPeople(ctx);
+    const named = new Set(input.documentIds ?? []);
     const out = [];
     for (const person of people) {
       const facts = await personFacts(ctx.db, person.personId, ctx.now);
-      const { documents } = await standing(ctx, person.personId, facts);
+      const asked = (await standing(ctx, person.personId, facts)).documents;
+      const documents = named.size
+        ? (await standing(ctx, person.personId, facts, { anyone: true })).documents.filter(
+            (d) => named.has(d.documentId) || asked.some((a) => a.documentId === d.documentId),
+          )
+        : asked;
       const due = documents.filter((d) => d.status === "due");
+      const soonFrom = facts.today ? dayAfter(facts.today, ENDS_SOON_DAYS) : "";
+      const soon = documents.filter((d) => d.endsOn !== null && d.endsOn <= soonFrom);
       const versions = await versionsById(
         ctx,
-        due.map((d) => d.versionId),
+        [...due, ...soon].map((d) => d.versionId),
       );
+      const item = (d: (typeof documents)[number], reason: DueReason) => {
+        const version = versions.get(d.versionId);
+        const { documentId, kind, title } = d;
+        // Its document is signed already: this part is read and signed by itself.
+        const partOf = [...due, ...soon].some((x) => x.documentId === d.partOf) ? d.partOf : null;
+        return version ? [{ documentId, kind, title, reason, partOf, version }] : [];
+      };
       out.push({
         personId: person.personId,
         name: person.name,
         firstName: person.firstName,
         self: person.self,
         canAgree: !(person.self && isMinor(facts)),
-        due: due.flatMap((d) => {
-          const version = versions.get(d.versionId);
-          return version
-            ? [
-                {
-                  documentId: d.documentId,
-                  kind: d.kind,
-                  title: d.title,
-                  reason: d.reason ?? "never",
-                  version,
-                },
-              ]
-            : [];
-        }),
+        due: due.flatMap((d) => item(d, d.reason ?? "never")),
+        soon: soon.flatMap((d) =>
+          item(d, "ended").map((one) => ({ ...one, endsOn: d.endsOn as string })),
+        ),
       });
     }
     return { people: out };
@@ -575,6 +611,16 @@ export const meAgreementsGet = defineOperation({
   },
 });
 
+/** How a version is agreed to. */
+async function howOf(ctx: HandlerContext, versionId: string) {
+  const row = await ctx.db
+    .selectFrom("core_agreement_version")
+    .select("how")
+    .where("id", "=", versionId)
+    .executeTakeFirst();
+  return row?.how ?? null;
+}
+
 export const meAgreementsAccept = defineOperation({
   name: "me.agreements.accept",
   description:
@@ -585,6 +631,11 @@ export const meAgreementsAccept = defineOperation({
   input: z
     .object({
       versionId: id("The version's id (agv_…), as me.agreements.due gave it"),
+      alsoVersionIds: z
+        .array(id("A version (agv_…)"))
+        .max(10)
+        .optional()
+        .describe("The versions signed in the same step: those whose partOf is this document"),
       forPersonId: id("A child linked to you (per_…); left out: yourself").optional(),
       typedName: typedNameSchema,
       signature: signatureSchema.optional(),
@@ -631,31 +682,62 @@ export const meAgreementsAccept = defineOperation({
       .where("id", "=", input.versionId)
       .executeTakeFirst();
     const facts = await personFacts(ctx.db, forPerson, ctx.now);
-    const { documents } = await standing(ctx, forPerson, facts);
-    if (!asked || !documents.some((d) => d.documentId === asked.document_id)) {
-      throw new ValidationError("This document is not asked of you.", {
-        rule: "agreement_not_asked",
-      });
+    // Wherever it is asked, and of whoever: they may be buying, or booking away from home.
+    const { documents } = await standing(ctx, forPerson, facts, { anyone: true });
+    const notAsked = () =>
+      new ValidationError("This document is not asked of you.", { rule: "agreement_not_asked" });
+    if (!asked || !documents.some((d) => d.documentId === asked.document_id)) throw notAsked();
+    const also = [...new Set(input.alsoVersionIds ?? [])];
+    const parts = also.length
+      ? await ctx.db
+          .selectFrom("core_agreement_version")
+          .select(["id", "document_id", "how"])
+          .where("id", "in", jsonList(also))
+          .execute()
+      : [];
+    const isPart = (documentId: string) =>
+      documents.some((d) => d.documentId === documentId && d.partOf === asked.document_id);
+    if (parts.length !== also.length || !parts.every((p) => isPart(p.document_id))) {
+      throw notAsked();
     }
     const signIn = await ctx.signIn?.();
+    const request = {
+      personId: forPerson,
+      by: guardian ? ("guardian" as const) : ("self" as const),
+      agentPersonId: guardian ? me.personId : null,
+      accountId: me.customerId,
+      email: signIn?.email ?? null,
+      // A native app's session is a device session (dvs_…); a cookie's is the website's.
+      channel: ctx.origin.sessionId?.startsWith("dvs_") ? ("app" as const) : ("web" as const),
+      typedName: input.typedName,
+      idempotent: true,
+    };
+    const whole = parts.length > 0 ? await howOf(ctx, input.versionId) : null;
     const planned = await planAcceptance(
       ctx.db,
       {
+        ...request,
         versionId: input.versionId,
-        personId: forPerson,
-        by: guardian ? "guardian" : "self",
-        agentPersonId: guardian ? me.personId : null,
-        accountId: me.customerId,
-        email: signIn?.email ?? null,
-        // A native app's session is a device session (dvs_…); a cookie's is the website's.
-        channel: ctx.origin.sessionId?.startsWith("dvs_") ? "app" : "web",
-        typedName: input.typedName,
-        signature: input.signature,
+        // Drawn for a part: the document itself is agreed to by name.
+        signature: whole === "typed" ? undefined : input.signature,
         answers: input.answers,
-        idempotent: true,
       },
       ctx.now,
     );
+    // Words signed with it, in one batch: one name typed and one signature for all of them.
+    const together = [];
+    for (const part of parts) {
+      const one = await planAcceptance(
+        ctx.db,
+        {
+          ...request,
+          versionId: part.id,
+          signature: part.how === "drawn" ? input.signature : undefined,
+        },
+        ctx.now,
+      );
+      if (!one.existing) together.push(one);
+    }
     const output = {
       id: planned.id,
       documentId: planned.documentId,
@@ -664,16 +746,26 @@ export const meAgreementsAccept = defineOperation({
       // The Agree block says "a copy is on its way to [address]" (stage 44 step 5): the caller's
       // own sign-in address, which the copy goes to (migration 0854). A repeat records and sends
       // nothing, so it names none.
-      copyTo: planned.existing || !planned.statements.length ? null : (signIn?.email ?? null),
+      copyTo:
+        !together.length && (planned.existing || !planned.statements.length)
+          ? null
+          : (signIn?.email ?? null),
       told: false,
     };
-    if (!planned.statements.length || planned.existing) return output;
-    ctx.write(...planned.statements);
+    const made = [
+      ...(planned.existing || !planned.statements.length ? [] : [planned]),
+      ...together,
+    ];
+    if (!made.length) return output;
+    ctx.write(...made.flatMap((one) => one.statements));
     // The copy (step 4, ADR 0645): migration 0854 queued it with the acceptance; it goes now,
     // after the commit, and the minute cron sends what did not.
     const integrations = ctx.integrations;
     return ctx.afterCommit(async () => {
-      await sendCopiesNow({ db: ctx.db, integrations }, [planned.id]);
+      await sendCopiesNow(
+        { db: ctx.db, integrations },
+        made.map((one) => one.id),
+      );
       // A child who asked for this is told once nothing they asked for is due (ADR 1900).
       const told = guardian && (await settleAsksNow({ db: ctx.db, integrations }, forPerson));
       return { ...output, told };
@@ -827,8 +919,22 @@ export const agreementPerson = defineOperation({
         agentName: z.string().nullable(),
         recordedByName: z.string().nullable(),
         desk: deskOut.nullable().describe("At the desk: its session, the device and the marks"),
+        witness: z
+          .object({ name: z.string(), at: z.string() })
+          .nullable()
+          .describe("The member of staff who signed as its witness"),
       }),
     ),
+    link: z
+      .object({
+        as: z.enum(["guest", "watching"]),
+        state: z.enum(["waiting", "signed", "ended"]),
+        sentAt: z.string(),
+        signedAt: z.string().nullable(),
+        expiresAt: z.string(),
+      })
+      .nullable()
+      .describe("The newest link to sign emailed to them as a guest (agreement.link.send)"),
     healthNote: z
       .boolean()
       .nullable()
@@ -853,7 +959,13 @@ export const agreementPerson = defineOperation({
       .orderBy("a.id", "desc")
       .limit(200)
       .execute()) as AcceptanceRow[];
-    const [people, users, mark] = await Promise.all([
+    const [witnesses, link, people, users, mark] = await Promise.all([
+      ctx.db
+        .selectFrom("core_agreement_witness")
+        .select(["acceptance_id", "typed_name", "witnessed_at"])
+        .where("acceptance_id", "in", jsonList(rows.map((r) => r.id)))
+        .execute(),
+      newestLink(ctx.db, input.personId),
       namesOf(
         ctx,
         rows.map((r) => r.agent_person_id ?? ""),
@@ -888,7 +1000,25 @@ export const agreementPerson = defineOperation({
         agentName: row.agent_person_id ? (people.get(row.agent_person_id) ?? null) : null,
         recordedByName: row.recorded_by ? (users.get(row.recorded_by) ?? null) : null,
         desk: desk.get(row.id) ?? null,
+        witness:
+          witnesses
+            .filter((w) => w.acceptance_id === row.id)
+            .map((w) => ({ name: w.typed_name, at: w.witnessed_at }))[0] ?? null,
       })),
+      link: link
+        ? {
+            as: link.as,
+            state:
+              link.state === "signed"
+                ? ("signed" as const)
+                : link.expires_at > ctx.now
+                  ? ("waiting" as const)
+                  : ("ended" as const),
+            sentAt: link.created_at,
+            signedAt: link.signed_at,
+            expiresAt: link.expires_at,
+          }
+        : null,
       // A health mark is for a person on the staff who may read health answers, never an AI's.
       healthNote: holds("agreements:health")
         ? (await healthYes(ctx, [input.personId])).has(input.personId)
