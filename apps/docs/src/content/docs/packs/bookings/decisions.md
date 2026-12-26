@@ -62,5 +62,9 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2183](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2183-rooms-members-book-in-bookings.md) | One room record serves classes, one to ones, members and hires |
 | [ADR 2260](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2260-a-class-every-week-is-a-record-the-host-books-from.md) | A class every week is a record, and the host books from it as booking opens |
 | [ADR 2262](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2262-a-customer-changes-a-booking-to-another-time.md) | A customer changes a booking to another time, for what they paid |
+| [ADR 2421](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2421-how-many-uses-one-thing-takes.md) | How many uses one thing takes |
+| [ADR 2422](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2422-a-make-up-stands-in-place-of-the-class.md) | A make-up stands in place of the class |
+| [ADR 2423](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2423-a-refusal-names-what-would-pay.md) | A refusal names what would pay |
+| [ADR 2424](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2424-a-holder-that-pays-close-to-the-time.md) | A holder that pays only close to the time |
 
 The specification is stage 31's, [31-bookings.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/31-bookings.md).

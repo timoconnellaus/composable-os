@@ -31,7 +31,7 @@ import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { env } from "@composable-os/db/testing/env";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dispatchAutomationMessages, runDeferredDue } from "../src/automations/dispatch.ts";
-import { runMomentDateRelative } from "../src/automations/schedule.ts";
+import { runAutomationCron, runMomentDateRelative } from "../src/automations/schedule.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { dispatch, setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
@@ -59,6 +59,7 @@ const AUTOMATIONS = [
   "oneToOneBooked",
   "oneToOneCancelled",
   "oneToOneReminder",
+  "makeUpEnding",
 ];
 
 /** Workflows started in this file skip their waits (a class change settles for two minutes). */
@@ -139,12 +140,12 @@ async function member(label: string): Promise<CustomerPrincipal & { email: strin
   return { ...principal, email };
 }
 
-async function givePass(personId: string, uses = 5): Promise<string> {
+async function givePass(personId: string, uses = 5, validDays = 60): Promise<string> {
   const type = await create("memberships.passtype", {
     title: unique("Pack "),
     price: 50,
     uses,
-    validDays: 60,
+    validDays,
     status: "on_sale",
   });
   const given = await run<{ passId: string }>(
@@ -209,7 +210,11 @@ beforeAll(async () => {
     staff(),
   );
   // Routine email turned on by a human admin (ADR 0590, D1).
-  await run("routineMail.settings.update", { packs: { bookings: true } }, staff());
+  await run(
+    "routineMail.settings.update",
+    { packs: { bookings: true, memberships: true } },
+    staff(),
+  );
   // Each automation that mails waits for a person to bind its connection (ADR 0170).
   for (const name of AUTOMATIONS) {
     const automation = await run<{ pausedReason: string | null }>(
@@ -219,6 +224,11 @@ beforeAll(async () => {
     );
     expect(automation.pausedReason).toBeNull();
   }
+  await run(
+    "automation.bindConnection",
+    { id: "memberships.passEnding", slot: "mail", connectionId: mail.connection.id },
+    staff(),
+  );
   type = await create("bookings.classtype", { name: unique("Strength") });
 }, 120_000);
 
@@ -724,6 +734,89 @@ describe("under Balanced (routine mail, ADR 0590)", () => {
         recipient_rule: "person",
         pending_action_id: null,
       });
+    } finally {
+      await setPreset("autonomous");
+    }
+  });
+});
+
+describe("a make-up class nobody has used (stage 182)", { timeout: 60_000 }, () => {
+  it("is told 3 days before its last day and the day after it, on its own under Balanced", async () => {
+    await setPreset("balanced");
+    try {
+      const parent = await member("make-up");
+      const childId = (await run<{ id: string }>("person.create", { givenName: "Ash" }, staff()))
+        .id;
+      await run("person.link.add", { guardianId: parent.personId, dependantId: childId }, staff());
+      await run(
+        "extensionSettings.update",
+        { extension: "bookings", values: { makeUps: "all" } },
+        staff(),
+      );
+      // Its last day is the host's own sum, from saying so in time; the pass ends before it.
+      const k = await klass(type, 2 * DAY);
+      await givePass(childId, 5, 5);
+      const out = await book(parent, k, { forPersonId: childId });
+      const done = await run<{ makeUp: { id: string; until: string } }>(
+        "x.bookings.cancel",
+        { bookingId: out.bookingId, confirm: true },
+        as(parent),
+      );
+      const until = Date.parse(done.makeUp.until);
+      // 9 in the morning by the automations' own clock (UTC here), three days before the last day
+      // and the day after it. The end is the last moment of that day in Sydney.
+      const last = Date.parse(done.makeUp.until.slice(0, 10));
+      const nineOn = (days: number) => new Date(last + days * DAY + 9 * HOUR);
+      const told = async () =>
+        (await mailTo(parent.email)).filter((m) => /make-up/.test(m.subject));
+      await runAutomationCron(env, nineOn(-4));
+      await runAutomationCron(env, nineOn(-3));
+      await waitWithJobs(async () => expect(await told()).toHaveLength(1), { timeout: 30_000 });
+      await runAutomationCron(env, nineOn(1));
+      await waitWithJobs(async () => expect(await told()).toHaveLength(2), { timeout: 30_000 });
+      const day = new Intl.DateTimeFormat("en", { timeZone: ZONE, day: "numeric" }).format(until);
+      const [soon, gone] = await told();
+      expect(soon?.subject).toMatch(/^Use Ash's make-up class by /);
+      expect(soon?.text).toContain("Ash has a make-up class they haven't used.");
+      expect(soon?.text).toContain(day);
+      expect(gone?.subject).toBe("Ash's make-up class has ended");
+    } finally {
+      await run(
+        "extensionSettings.update",
+        { extension: "bookings", values: { makeUps: "off" } },
+        staff(),
+      );
+      await setPreset("autonomous");
+    }
+  });
+});
+
+describe("a pass running out (stage 182)", { timeout: 60_000 }, () => {
+  it("one whose days the host began at the first visit is told on its own under Balanced", async () => {
+    await setPreset("balanced");
+    try {
+      const who = await member("running-out");
+      const title = unique("Thirty days ");
+      const passTypeId = await create("memberships.passtype", {
+        title,
+        price: 50,
+        uses: 8,
+        startsOn: "visit",
+        validDays: 30,
+        status: "on_sale",
+      });
+      const { passId } = await run<{ passId: string }>(
+        "x.memberships.givePass",
+        { personId: who.personId, passTypeId, reason: "Integration test" },
+        staff(),
+      );
+      const { bookingId } = await book(who, await klass(type, HOUR));
+      await run("x.bookings.markAttended", { bookingId }, staff());
+      const last = Date.parse(String((await get("memberships.pass", passId)).until).slice(0, 10));
+      await runAutomationCron(env, new Date(last - 14 * DAY + 9 * HOUR));
+      const told = async () => (await mailTo(who.email)).filter((m) => m.subject.includes(title));
+      await waitWithJobs(async () => expect(await told()).toHaveLength(1), { timeout: 30_000 });
+      expect((await told())[0]?.subject).toMatch(new RegExp(`^Your ${title} ends on `));
     } finally {
       await setPreset("autonomous");
     }

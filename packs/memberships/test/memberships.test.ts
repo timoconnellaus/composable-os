@@ -194,9 +194,9 @@ describe("the manifest", () => {
     expect(plan.sellable.recurring.grants.object).toBe("membership");
     expect(plan.sellable.recurring.grants.set.person).toBe("subscription.holder");
     expect(plan.sellable.recurring.grants.until).toBe("until");
-    // Only the membership says empty uses is unlimited; a pass's empty uses is none.
+    // Empty uses is unlimited: a membership, or a day pass with days alone (stage 182).
     expect(membership.allowance.holds.emptyIsUnlimited).toBe(true);
-    expect(pass.allowance.holds.emptyIsUnlimited).toBeUndefined();
+    expect(pass.allowance.holds.emptyIsUnlimited).toBe(true);
     expect(membership.allowance.holds.live).toEqual(["trialing", "active", "past_due"]);
     // A pass's expiry is the host's, from the pass type's days (ADR 0511), and the intro offer is
     // one per person (ADR 0512).
@@ -204,6 +204,10 @@ describe("the manifest", () => {
       from: "from",
       until: "until",
       days: "item.validDays",
+      // What starts its days, by when, and the day its buyer picks (stage 182, ADR 2420).
+      starts: "item.startsOn",
+      startWithin: "item.startWithinMonths",
+      firstDay: "item.firstDayAhead",
     });
     expect(passtype.sellable.onePerPerson).toBe("onePerPerson");
     // Stage 31's booking spends them, by class type and the local weekday and minute, unless the
@@ -259,6 +263,7 @@ describe("the manifest", () => {
     expect(permissions.operations).toEqual([
       "public.list",
       "order.settings.get",
+      "settings.timezone",
       "allowance.list",
       "person.agesFit",
       "person.whoFits",

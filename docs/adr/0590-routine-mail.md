@@ -479,3 +479,10 @@ not that length is whoever wrote it's, and an AI's stays an AI's.
 
 A pack may declare up to 20 kinds of routine mail, up from 12. Bookings adds two: a room booked or
 moved, and one cancelled by the business. The minutes kept free after a booking are never in the email.
+
+## Amended 2026-12-26: the last day of a pass or a make-up (stage 182, [ADR 2420](2420-when-a-pass-starts.md))
+
+The last day the host works out for a record that holds an allowance (a pass, from the day its days
+start and how many there are; a make-up, from the business's rule) stands as the person who set those
+does, in an email about that record. Only the field the allowance names as its end counts, and an AI's
+stays an AI's. Without this every "your pass ends on" email waited for staff to approve it.

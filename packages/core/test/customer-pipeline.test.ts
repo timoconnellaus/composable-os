@@ -613,6 +613,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "allowance.get",
       // Stage 32b review (ADR 0513): allowance.get for up to 50 of a customer's own holders at once.
       "allowance.list",
+      // Stage 182 (ADR 2422): the make-up of a booking the seam showed them first.
+      "allowance.makeUp",
       // Stage 152 (ADR 2122): the counters of what a person holds, before a booking is made; the
       // person is the caller or their child, and the seam decides which holders are shown.
       "allowance.options",

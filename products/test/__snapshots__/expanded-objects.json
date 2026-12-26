@@ -156,6 +156,20 @@
         "personApproves": true,
         "type": "boolean"
       },
+      "makeUps": {
+        "description": "When Class settings gives make-ups for chosen class types only.",
+        "label": "Missed classes can be made up",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "makeUpIn": {
+        "description": "Other class types a make-up for one of these may be used in, of the same level. Empty: this class type only.",
+        "label": "Make-ups can also be used in",
+        "many": true,
+        "personApproves": true,
+        "to": "bookings.classtype",
+        "type": "relation"
+      },
       "agesFrom": {
         "description": "The youngest it is for. Empty: no youngest.",
         "label": "Ages from",
@@ -904,6 +918,9 @@
     "allowance": {
       "spends": {
         "at": "startsAt",
+        "came": [
+          "attended"
+        ],
         "copy": {
           "roomId": "room.id"
         },
@@ -926,7 +943,8 @@
           "when": "room.owable"
         },
         "paidBy": [
-          "memberships.membership"
+          "memberships.membership",
+          "memberships.pass"
         ],
         "person": "person",
         "released": "cancelled_by_us",
@@ -1072,7 +1090,8 @@
         "format": "record",
         "label": "Paid from",
         "refersTo": [
-          "memberships.membership"
+          "memberships.membership",
+          "memberships.pass"
         ],
         "type": "text"
       },
@@ -2157,6 +2176,9 @@
     "allowance": {
       "spends": {
         "at": "class.startsAt",
+        "came": [
+          "attended"
+        ],
         "copy": {
           "classType": "class.classType"
         },
@@ -2166,13 +2188,48 @@
           "weekday": "weekday",
           "zone": "class.timezone"
         },
+        "makeUp": {
+          "also": "makeUpIn",
+          "held": "makeUps",
+          "in": [
+            "cancelled",
+            "late_cancelled"
+          ],
+          "kind": "class.classType",
+          "kinds": "classTypes",
+          "most": {
+            "over": "makeUpOver",
+            "setting": "makeUpMost"
+          },
+          "notice": "makeUpMinutes",
+          "object": "makeup",
+          "on": {
+            "field": "makeUps",
+            "setting": "makeUps"
+          },
+          "source": "missed",
+          "terms": {
+            "from": "from",
+            "object": "term",
+            "until": "until"
+          },
+          "useBy": {
+            "days": "makeUpDays",
+            "setting": "makeUpUseBy"
+          },
+          "within": {
+            "field": "withinHours",
+            "setting": "makeUpWithinHours"
+          }
+        },
         "movedFrom": {
           "field": "movedFrom",
           "state": "moved"
         },
         "paidBy": [
           "memberships.membership",
-          "memberships.pass"
+          "memberships.pass",
+          "bookings.makeup"
         ],
         "person": "person",
         "released": "cancelled_by_us",
@@ -2358,12 +2415,13 @@
         "type": "boolean"
       },
       "holder": {
-        "description": "The membership or pass the booking spent a use of (its id). Left empty, the host chooses the one whose use would lapse first.",
+        "description": "The membership, pass or make-up class the booking spent a use of (its id). Left empty, the host chooses the one whose use would lapse first.",
         "format": "record",
         "label": "Paid from",
         "refersTo": [
           "memberships.membership",
-          "memberships.pass"
+          "memberships.pass",
+          "bookings.makeup"
         ],
         "type": "text"
       },
@@ -2957,6 +3015,181 @@
         ]
       }
     ]
+  },
+  "bookings.makeup": {
+    "allowance": {
+      "holds": {
+        "live": [
+          "ready"
+        ],
+        "per": "total",
+        "person": "person",
+        "spendsOn": {
+          "object": "booking",
+          "when": [
+            {
+              "empty": "none",
+              "field": "classType",
+              "in": "classTypes"
+            }
+          ]
+        },
+        "until": "until",
+        "uses": "uses",
+        "within": "withinHours"
+      }
+    },
+    "customer": {
+      "field": "person",
+      "guardians": {},
+      "read": [
+        "title",
+        "person",
+        "classTypes",
+        "until",
+        "withinHours",
+        "missed",
+        "state"
+      ],
+      "write": []
+    },
+    "description": "One class a {term:customer} may book in place of one they said in time they couldn't come to: theirs alone, for the class types it names, until its last day.",
+    "fields": {
+      "title": {
+        "default": "Make-up class",
+        "label": "Title",
+        "readOnly": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "uses": {
+        "default": 1,
+        "internal": true,
+        "label": "Classes",
+        "readOnly": true,
+        "type": "number"
+      },
+      "classTypes": {
+        "label": "For",
+        "many": true,
+        "readOnly": true,
+        "to": "bookings.classtype",
+        "type": "relation"
+      },
+      "until": {
+        "description": "The end of its last day. Empty: it has none.",
+        "label": "Use by",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "withinHours": {
+        "description": "Empty: a class can be booked with it as soon as booking opens.",
+        "label": "Only this many hours before",
+        "readOnly": true,
+        "type": "number"
+      },
+      "missed": {
+        "label": "For missing",
+        "readOnly": true,
+        "to": "bookings.booking",
+        "type": "relation"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Theirs",
+            "value": "ready"
+          },
+          {
+            "label": "Taken off",
+            "value": "taken_off"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      },
+      "reason": {
+        "label": "Why it was added or taken off",
+        "readOnly": true,
+        "type": "text"
+      }
+    },
+    "icon": "rotate-ccw",
+    "indexes": [
+      [
+        "person",
+        "state"
+      ]
+    ],
+    "label": "Make-up class",
+    "place": {
+      "key": "bookings",
+      "order": 36
+    },
+    "plural": "Make-up classes",
+    "states": {
+      "field": "state",
+      "initial": "ready",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "ready",
+          "to": "taken_off",
+          "tools": [
+            "makeUpTakeOff"
+          ]
+        }
+      ]
+    },
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "title"
+  },
+  "bookings.term": {
+    "byHand": {
+      "fields": [
+        "name",
+        "from",
+        "until"
+      ],
+      "label": "New term"
+    },
+    "description": "A term's dates. A make-up class can be used until the end of the term the missed one was in.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "from": {
+        "label": "First day",
+        "required": true,
+        "type": "date"
+      },
+      "until": {
+        "label": "Last day",
+        "required": true,
+        "type": "date"
+      }
+    },
+    "icon": "calendar-range",
+    "label": "Term",
+    "navigation": "settings",
+    "place": {
+      "key": "bookings"
+    },
+    "plural": "Terms",
+    "titleField": "name"
   },
   "bookings.repeat": {
     "customer": {
@@ -3701,6 +3934,9 @@
     "allowance": {
       "spends": {
         "at": "startsAt",
+        "came": [
+          "attended"
+        ],
         "copy": {
           "serviceId": "service.id"
         },
@@ -14013,6 +14249,20 @@
         "step": 1,
         "type": "number"
       },
+      "sessionUses": {
+        "description": "How many of its classes one one-to-one session takes: 2, and two classes a week is two classes or one session. Empty: as many as the service says.",
+        "label": "A one to one takes",
+        "max": 100,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "makeUps": {
+        "description": "Where the Class settings give make-ups. Off: {term:customers} on it never get one. Empty: they do.",
+        "label": "Missed classes can be made up",
+        "personApproves": true,
+        "type": "boolean"
+      },
       "opensDays": {
         "description": "People on it may book this many days before a class. Empty: the usual number. Someone holding more than one gets the longest.",
         "label": "Booking opens (days before)",
@@ -14381,6 +14631,7 @@
             "person": "subscription.holder",
             "plan": "item",
             "services": "item.services",
+            "sessionUses": "item.sessionUses",
             "subscription": "subscription",
             "title": "item.title",
             "untilMinute": "item.untilMinute",
@@ -14781,6 +15032,7 @@
           },
           {
             "object": "bookings.appointment",
+            "takes": "sessionUses",
             "when": [
               {
                 "empty": "none",
@@ -14824,6 +15076,7 @@
         "uses": "uses",
         "windows": {
           "closesMinutes": "plan.closesMinutes",
+          "makeUps": "plan.makeUps",
           "opensDays": "plan.opensDays",
           "repeats": "plan.repeatsClasses"
         }
@@ -14983,6 +15236,15 @@
         "label": "Classes before",
         "max": 1440,
         "min": 0,
+        "readOnly": true,
+        "step": 1,
+        "type": "number"
+      },
+      "sessionUses": {
+        "description": "How many of its classes one one-to-one session takes: 2, and two classes a week is two classes or one session. Empty: as many as the service says.",
+        "label": "A one to one takes",
+        "max": 100,
+        "min": 1,
         "readOnly": true,
         "step": 1,
         "type": "number"
@@ -15174,7 +15436,7 @@
       ],
       "label": "New pass type"
     },
-    "description": "A pass bought once: a class pack of N that expires, a drop-in (a pass of one), or an intro offer, one per person.",
+    "description": "A pass bought once: a class pack of N that expires, a day pass for so many days in a row, a drop-in (a pass of one), or an intro offer, one per person.",
     "fields": {
       "title": {
         "label": "Title",
@@ -15195,18 +15457,57 @@
         "type": "currency"
       },
       "uses": {
+        "description": "Empty: as many as they like, for its days.",
         "label": "Classes",
         "max": 1000,
         "min": 1,
-        "required": true,
         "step": 1,
         "type": "number"
       },
       "validDays": {
-        "description": "From the day it is bought. Empty: it does not expire.",
+        "description": "Counted from when its days start. Empty: it does not expire.",
         "label": "Valid for (days)",
         "max": 3650,
         "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "startsOn": {
+        "description": "The day it's bought, or picked; the first booking; the first visit; or the day staff start it. It ends at the end of its last day. Empty: from the minute it is bought.",
+        "label": "Its days start",
+        "options": [
+          {
+            "label": "The day it's bought",
+            "value": "bought"
+          },
+          {
+            "label": "The first booking",
+            "value": "booking"
+          },
+          {
+            "label": "The first visit",
+            "value": "visit"
+          },
+          {
+            "label": "The day we start it",
+            "value": "staff"
+          }
+        ],
+        "type": "select"
+      },
+      "startWithinMonths": {
+        "description": "When its days start later than the day it's bought. Empty: no limit.",
+        "label": "Must start within (months)",
+        "max": 60,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "firstDayAhead": {
+        "description": "When its days start the day it's bought. Empty: it starts that day.",
+        "label": "They pick the first day, up to (days ahead)",
+        "max": 365,
+        "min": 0,
         "step": 1,
         "type": "number"
       },
@@ -15221,6 +15522,10 @@
           {
             "label": "One-to-one sessions",
             "value": "sessions"
+          },
+          {
+            "label": "Rooms",
+            "value": "rooms"
           }
         ],
         "type": "multiSelect"
@@ -15291,6 +15596,27 @@
         "min": 1,
         "step": 1,
         "type": "number"
+      },
+      "rooms": {
+        "description": "The rooms it pays for, when it pays for rooms. Empty: every one.",
+        "label": "Rooms",
+        "many": true,
+        "to": "bookings.room",
+        "type": "relation"
+      },
+      "sessionUses": {
+        "description": "How many of its classes one one-to-one session takes: 2, and two classes a week is two classes or one session. Empty: as many as the service says.",
+        "label": "A one to one takes",
+        "max": 100,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "makeUps": {
+        "description": "Where the Class settings give make-ups. Off: {term:customers} on it never get one. Empty: they do.",
+        "label": "Missed classes can be made up",
+        "personApproves": true,
+        "type": "boolean"
       },
       "opensDays": {
         "description": "People on it may book this many days before a class. Empty: the usual number. Someone holding more than one gets the longest.",
@@ -15459,6 +15785,11 @@
         "price",
         "uses",
         "validDays",
+        "startsOn",
+        "startWithinMonths",
+        "firstDayAhead",
+        "covers",
+        "sessionUses",
         "classTypes",
         "weekdays",
         "fromMinute",
@@ -15477,6 +15808,12 @@
         ]
       }
     },
+    "requireOneOf": [
+      [
+        "uses",
+        "validDays"
+      ]
+    ],
     "sellable": {
       "finance": {
         "category": {
@@ -15490,11 +15827,14 @@
         "set": {
           "classTypes": "item.classTypes",
           "covers": "item.covers",
+          "days": "item.validDays",
           "fromMinute": "item.fromMinute",
           "order": "order",
           "passtype": "item",
           "person": "order.person",
           "services": "item.services",
+          "sessionUses": "item.sessionUses",
+          "starts": "item.startsOn",
           "title": "line.title",
           "untilMinute": "item.untilMinute",
           "uses": "item.uses",
@@ -15502,7 +15842,10 @@
         },
         "valid": {
           "days": "item.validDays",
+          "firstDay": "item.firstDayAhead",
           "from": "from",
+          "startWithin": "item.startWithinMonths",
+          "starts": "item.startsOn",
           "until": "until"
         },
         "void": "void"
@@ -15548,6 +15891,7 @@
     },
     "allowance": {
       "holds": {
+        "emptyIsUnlimited": true,
         "from": "from",
         "live": [
           "active"
@@ -15582,6 +15926,7 @@
           },
           {
             "object": "bookings.appointment",
+            "takes": "sessionUses",
             "when": [
               {
                 "empty": "none",
@@ -15605,12 +15950,31 @@
                 "field": "minute"
               }
             ]
+          },
+          {
+            "object": "bookings.roombooking",
+            "when": [
+              {
+                "empty": "none",
+                "in": "covers",
+                "value": "rooms"
+              },
+              {
+                "field": "roomId",
+                "in": "passtype.rooms"
+              }
+            ]
           }
         ],
+        "starts": {
+          "days": "days",
+          "on": "starts"
+        },
         "until": "until",
         "uses": "uses",
         "windows": {
           "closesMinutes": "passtype.closesMinutes",
+          "makeUps": "passtype.makeUps",
           "opensDays": "passtype.opensDays",
           "repeats": "passtype.repeatsClasses"
         }
@@ -15628,6 +15992,10 @@
         "weekdays",
         "fromMinute",
         "untilMinute",
+        "covers",
+        "sessionUses",
+        "starts",
+        "days",
         "from",
         "until",
         "source",
@@ -15676,6 +16044,10 @@
           {
             "label": "One-to-one sessions",
             "value": "sessions"
+          },
+          {
+            "label": "Rooms",
+            "value": "rooms"
           }
         ],
         "readOnly": true,
@@ -15753,15 +16125,59 @@
         "step": 1,
         "type": "number"
       },
+      "sessionUses": {
+        "description": "How many of its classes one one-to-one session takes: 2, and two classes a week is two classes or one session. Empty: as many as the service says.",
+        "label": "A one to one takes",
+        "max": 100,
+        "min": 1,
+        "readOnly": true,
+        "step": 1,
+        "type": "number"
+      },
+      "starts": {
+        "label": "Its days start",
+        "options": [
+          {
+            "label": "The day it's bought",
+            "value": "bought"
+          },
+          {
+            "label": "The first booking",
+            "value": "booking"
+          },
+          {
+            "label": "The first visit",
+            "value": "visit"
+          },
+          {
+            "label": "The day we start it",
+            "value": "staff"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "days": {
+        "label": "Days",
+        "readOnly": true,
+        "type": "number"
+      },
       "from": {
+        "description": "Empty until its days start.",
         "label": "From",
         "readOnly": true,
         "type": "datetime"
       },
       "until": {
+        "description": "Its last day. Before its days start: the last day they can.",
         "label": "Expires",
         "readOnly": true,
         "type": "datetime"
+      },
+      "movedReason": {
+        "label": "Why its days were moved",
+        "readOnly": true,
+        "type": "text"
       },
       "source": {
         "default": "purchase",

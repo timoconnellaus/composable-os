@@ -5,6 +5,7 @@
   "operations": [
     "x.memberships.staffPlans",
     "x.memberships.savePlan",
+    "x.memberships.savePassType",
     "record.list",
     "proof.kinds"
   ],
@@ -15,9 +16,12 @@
     "joining-fees.tsx",
     "amount-input.tsx",
     "plan-preview.tsx",
+    "pass-editor.tsx",
+    "pass-preview.tsx",
     "LICENSE"
   ],
   "dependsOn": [
+    "ui-ages-pick",
     "ui-button",
     "ui-empty-state",
     "ui-field",

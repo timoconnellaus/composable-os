@@ -11,7 +11,10 @@ export type AllowanceRefusalReason =
   | "not_yet_valid"
   | "ended"
   | "no_holder"
-  | "not_covered";
+  | "not_covered"
+  | "not_started"
+  | "past_days"
+  | "too_early";
 
 export const ALLOWANCE_REASON_WORDS: Record<AllowanceRefusalReason, string> = {
   no_uses_left: "No uses left in this period",
@@ -22,6 +25,9 @@ export const ALLOWANCE_REASON_WORDS: Record<AllowanceRefusalReason, string> = {
   ended: "That pass or membership has ended by this time",
   no_holder: "Nothing this person holds can pay for this",
   not_covered: "That pass or membership does not cover this",
+  not_started: "That pass's days have not started yet",
+  past_days: "This is after the last day of that pass, counted from its first day",
+  too_early: "That make-up can only be used closer to the time",
 };
 
 /** A stored reason code in words: an allowance refusal's, else the code as a sentence. */

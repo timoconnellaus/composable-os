@@ -15,8 +15,8 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-timetable` |
-| Files | `timetable.tsx`, `timetable-view.tsx`, `class-link.ts`, `my-bookings.tsx`, `my-bookings-view.tsx`, `weekly.tsx`, `LICENSE` |
-| Depends on | [bookings-parts](/reference/blocks/bookings-parts/), [ui-alert](/reference/blocks/ui-alert/), [ui-button](/reference/blocks/ui-button/), [web-agree](/reference/blocks/web-agree/), [web-birth-date](/reference/blocks/web-birth-date/), [ui-switch](/reference/blocks/ui-switch/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-queue](/reference/blocks/ui-queue/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-utils](/reference/blocks/ui-utils/), [web-pay](/reference/blocks/web-pay/), [web-family](/reference/blocks/web-family/) |
+| Files | `timetable.tsx`, `timetable-view.tsx`, `class-link.ts`, `my-bookings.tsx`, `my-bookings-view.tsx`, `weekly.tsx`, `make-ups.tsx`, `pay-with.tsx`, `LICENSE` |
+| Depends on | [bookings-parts](/reference/blocks/bookings-parts/), [ui-alert](/reference/blocks/ui-alert/), [ui-button](/reference/blocks/ui-button/), [web-agree](/reference/blocks/web-agree/), [web-birth-date](/reference/blocks/web-birth-date/), [ui-switch](/reference/blocks/ui-switch/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-queue](/reference/blocks/ui-queue/), [ui-select](/reference/blocks/ui-select/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-utils](/reference/blocks/ui-utils/), [web-pay](/reference/blocks/web-pay/), [web-family](/reference/blocks/web-family/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings` |
 
 ## Operations it calls
@@ -37,6 +37,9 @@ Through its hooks; the host decides what each caller may do.
 - [`order.applyGiftCard`](/reference/operations/order/#orderapplygiftcard)
 - [`order.removeGiftCard`](/reference/operations/order/#orderremovegiftcard)
 - [`me.birthDate.set`](/reference/operations/me/#mebirthdateset)
+- [`x.bookings.makeUps`](/packs/bookings/tools/#makeups)
+- [`x.bookings.makeUpClasses`](/packs/bookings/tools/#makeupclasses)
+- [`x.bookings.payWith`](/packs/bookings/tools/#paywith)
 - [`x.bookings.repeats`](/packs/bookings/tools/#repeats)
 - [`x.bookings.repeatFor`](/packs/bookings/tools/#repeatfor)
 - [`x.bookings.repeatSet`](/packs/bookings/tools/#repeatset)

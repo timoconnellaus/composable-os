@@ -464,6 +464,14 @@ export const orderStartInput = z.object({
               "it. What a subscription to the plan gives is given from the payment until the " +
               "price's length is over. Any other plan is subscribed to (subscription.start)",
           ),
+        firstDay: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional()
+          .describe(
+            "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as " +
+              "many days ahead as the pass allows. Left out: today",
+          ),
       }),
     )
     .min(1)

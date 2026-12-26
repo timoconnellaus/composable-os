@@ -25,6 +25,8 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "bookings.classtype": "New class type | name, colour",
   "bookings.closure": "New closure | name, fromDate, untilDate, membersReason",
   "bookings.staffmember": "New {term:staffmember} | name, user",
+  "bookings.makeup": { none: "given by a cancel in time, or by staff with a reason (makeUpGive)" },
+  "bookings.term": "New term | name, from, until",
   "bookings.repeat": { none: "set from a class: by the member, or the desk on its page" },
   "bookings.room": "New room | name, places, exclusive, hours",
   "bookings.series":

@@ -203,6 +203,8 @@ describe("the generic writes are for tools only", () => {
     expect(listed.map((op) => op.name)).toEqual([
       // Stage 42 (ADR 0478): which records the caller holds access to, for a pack's tool.
       "access.check",
+      // Stage 182 (ADR 2422): what cancelling a booking gives in its place, and what it gave.
+      "allowance.makeUp",
       // Stage 152 (ADR 2122): what the caller holds that could pay, for a pack's booking tool.
       "allowance.options",
       // Stage 149 (ADR 2090): a circle, posts people make for each other: whether the caller takes

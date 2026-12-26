@@ -4,6 +4,7 @@
 // Its declaration, its manifest schema and its contract checks live here; the host's side is
 // packages/core/src/allowance/.
 import { z } from "zod";
+import { checkMakeUp, type MakeUpSpec, makeUpSchema } from "./make-ups.ts";
 import type { ExtensionManifest, FieldManifest, ObjectManifest } from "./manifest.ts";
 import { moveOrigins, resolveFieldPath } from "./states.ts";
 
@@ -59,6 +60,12 @@ export interface AllowanceSpendsOn {
    * `<relation>.<field>`, read at each spend; empty is as many as they like.
    */
   apart?: { uses: string; per: "week" | "month" };
+  /**
+   * How many of the holder's `uses` one of these takes (stage 182, ADR 2421): a number field of the
+   * holder, in place of what the spender's own record says (`units`). "2 small group or 1 one to
+   * one each week" is 2 uses a week with an appointment taking 2. Empty: as the record says.
+   */
+  takes?: string;
 }
 
 /**
@@ -83,6 +90,16 @@ export interface AllowanceSpendsOn {
  *   name: a number field, or one through a relation (`{ opensDays: "plan.opensDays" }`), read when
  *   the window is judged, so a change to the plan is a change for everyone on it. A window names
  *   one with `held`. A boolean field says whether they may (`repeats.allowed`, ADR 2260).
+ * - `starts` (stage 182, ADR 2420): when the holder's days begin. `on` is a select field with the
+ *   options of HOLDER_STARTS; `days`, a number field, is how many days in a row it then lasts, the
+ *   first one counted. While `from` is empty and `on` says anything but `bought`, it has not
+ *   started: `until` is the last moment it can. The host starts it (writes `from`, and `until` as
+ *   the midnight after its last day): `booking`, when it first pays for something; `visit`, when
+ *   something it paid for enters one of the spender's `came` states, or it lets them in at a door;
+ *   `staff`, only when staff write `from`, and until then it pays for nothing. Needs `from` and
+ *   `until`.
+ * - `within` (stage 182, ADR 2424): a number field, hours: it pays only for what starts within that
+ *   many hours of now. Empty: any time.
  *
  * None of these fields, nor the holder fields a condition compares with, may be writable by a
  * customer by any route (`customer.write`, or a tool's `customerFields`): a customer does not set
@@ -99,7 +116,13 @@ export interface AllowanceHolderSpec {
   zone?: string;
   emptyIsUnlimited?: boolean;
   windows?: Readonly<Record<string, string>>;
+  starts?: { on: string; days: string };
+  within?: string;
 }
+
+/** When a holder's days begin: `bought` is the day it is granted, or the first day its buyer picked. */
+export const HOLDER_STARTS = ["bought", "booking", "visit", "staff"] as const;
+export type HolderStart = (typeof HOLDER_STARTS)[number];
 
 /**
  * A spender: its records spend a use when they enter a state of `spendIn`, and give it back when
@@ -156,6 +179,11 @@ export interface AllowanceHolderSpec {
  *   into a return state does. Each state a record holds a use in (`spendIn`) needs a move into it
  *   by the host. Left out, such records are kept.
  *
+ * - `came` (stage 182, ADR 2420): states of a record that mean its Person came: a holder whose days
+ *   begin at the first visit begins them then, on the day of the record's own time.
+ * - `makeUp` (stage 182, ADR 2422): what someone gets for saying in time that they can't come. See
+ *   MakeUpSpec.
+ *
  * Every field a holder's condition reads must be one the host fills (`copy` or `local`), so no
  * caller (a customer, staff, an AI) sets what pays for it.
  */
@@ -178,6 +206,8 @@ export interface AllowanceSpenderSpec {
   units?: { field: string; from: readonly string[] };
   owed?: { field: string; when: string };
   released?: string;
+  came?: readonly string[];
+  makeUp?: MakeUpSpec;
 }
 
 /** The allowance behaviour: an object holds uses or spends them, never both. */
@@ -206,6 +236,7 @@ const spendsOnSchema = z
       .object({ uses: path, per: z.enum(["week", "month"]) })
       .strict()
       .optional(),
+    takes: fieldName.optional(),
   })
   .strict();
 
@@ -227,6 +258,8 @@ export const allowanceManifestSchema = z.union([
             .record(z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/), path)
             .refine((r) => Object.keys(r).length <= 10, "At most 10")
             .optional(),
+          starts: z.object({ on: fieldName, days: fieldName }).strict().optional(),
+          within: fieldName.optional(),
         })
         .strict(),
     })
@@ -266,6 +299,8 @@ export const allowanceManifestSchema = z.union([
             .optional(),
           owed: z.object({ field: fieldName, when: path }).strict().optional(),
           released: stateValue.optional(),
+          came: z.array(stateValue).min(1).max(5).optional(),
+          makeUp: makeUpSchema.optional(),
         })
         .strict(),
     })
@@ -428,6 +463,34 @@ export function checkObjectAllowance(
       }
       notCustomerWritten(at.split(".")[0] as string, wp, "when its holder may book");
     }
+    if (h.starts) {
+      const on = fieldOf(object, h.starts.on);
+      const options = (on?.options ?? []).map((o) => o.value);
+      if (on?.type !== "select" || on.many || on.editableOptions) {
+        contract(`${hp}.starts.on`, `"${h.starts.on}" must be a select field of ${name}`);
+      } else if (options.some((o) => !(HOLDER_STARTS as readonly string[]).includes(o))) {
+        contract(
+          `${hp}.starts.on`,
+          `"${h.starts.on}"'s options must be among ${HOLDER_STARTS.join(", ")}`,
+        );
+      }
+      const days = fieldOf(object, h.starts.days);
+      if (days?.type !== "number" || days.many) {
+        contract(`${hp}.starts.days`, `"${h.starts.days}" must be a number field of ${name}`);
+      }
+      if (!h.from || !h.until) {
+        contract(`${hp}.starts`, "A holder that starts later names its from and until fields");
+      }
+      notCustomerWritten(h.starts.on, `${hp}.starts.on`, "when the holder's days begin");
+      notCustomerWritten(h.starts.days, `${hp}.starts.days`, "how long the holder lasts");
+    }
+    if (h.within !== undefined) {
+      const field = fieldOf(object, h.within);
+      if (field?.type !== "number" || field.many) {
+        contract(`${hp}.within`, `"${h.within}" must be a number field of ${name}`);
+      }
+      notCustomerWritten(h.within, `${hp}.within`, "a limit");
+    }
     for (const reserved of ALLOWANCE_VALUES) {
       if (Object.hasOwn(object.fields, reserved)) {
         contract(
@@ -451,6 +514,13 @@ export function checkObjectAllowance(
         }
         const first = target.apart.uses.split(".")[0] as string;
         notCustomerWritten(first, `${sp}.apart.uses`, "the holder's uses");
+      }
+      if (target.takes !== undefined) {
+        const field = fieldOf(object, target.takes);
+        if (field?.type !== "number" || field.many) {
+          contract(`${sp}.takes`, `"${target.takes}" must be a number field of ${name}`);
+        }
+        notCustomerWritten(target.takes, `${sp}.takes`, "how many uses it takes");
       }
       for (const [j, clause] of (target.when ?? []).entries()) {
         if (typeof clause.in !== "string" || !clause.in.includes(".")) continue;
@@ -665,6 +735,12 @@ export function checkObjectAllowance(
       );
     }
   }
+  for (const state of s.came ?? []) {
+    if (object.states && !states.has(state)) {
+      contract(`${sp}.came`, `"${state}" is not an option of ${object.states.field}`);
+    }
+  }
+  if (s.makeUp) checkMakeUp(m, name, s, contract);
   if (s.released !== undefined) {
     if (!s.returnIn.includes(s.released)) {
       contract(

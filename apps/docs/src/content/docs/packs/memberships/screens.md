@@ -12,9 +12,9 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 
 | Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
-| `holdings` | What they hold | [memberships-staff-holdings](/reference/blocks/memberships-staff-holdings/) (`PersonMemberships`) |   | [holdings](/packs/memberships/tools/#holdings), [givePass](/packs/memberships/tools/#givepass) | `person`, tab `overview` |
+| `holdings` | What they hold | [memberships-staff-holdings](/reference/blocks/memberships-staff-holdings/) (`PersonMemberships`) |   | [holdings](/packs/memberships/tools/#holdings), [givePass](/packs/memberships/tools/#givepass), [movePass](/packs/memberships/tools/#movepass) | `person`, tab `overview` |
 | `queue` | To sort | [memberships-queue](/reference/blocks/memberships-queue/) (`MembershipsQueue`) | `people`, 20 | [holdings](/packs/memberships/tools/#holdings) |   |
-| `plans` | Plans and passes | [memberships-plan-editor](/reference/blocks/memberships-plan-editor/) (`PlansAndPasses`) | `people`, 30 | [staffPlans](/packs/memberships/tools/#staffplans), [savePlan](/packs/memberships/tools/#saveplan) |   |
+| `plans` | Plans and passes | [memberships-plan-editor](/reference/blocks/memberships-plan-editor/) (`PlansAndPasses`) | `people`, 30 | [staffPlans](/packs/memberships/tools/#staffplans), [savePlan](/packs/memberships/tools/#saveplan), [savePassType](/packs/memberships/tools/#savepasstype) |   |
 
 ## Blocks
 
@@ -42,13 +42,13 @@ Native. The membership plans in the gym's app (stage 151): the plans on sale und
 
 Web. Buying a pass on a gym's site (stage 32b): the pass types on sale (class packs, drop-ins, an intro offer) with the host's price, what each gives and how long it is valid, and a button that starts the order and opens the payment provider's page. [The block](/reference/blocks/memberships-passes/).
 
-<img class="cos-screen" src="/screens/memberships-passes.png" alt="memberships-passes, drawn with dummy data" width="720" height="819" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/memberships-passes.png" alt="memberships-passes, drawn with dummy data" width="720" height="1201" loading="lazy" decoding="async" />
 
 ### memberships-plan-editor
 
 Web. Plans and passes (stage 151): every membership plan with its price and how many hold it, and the passes under them. [The block](/reference/blocks/memberships-plan-editor/).
 
-<img class="cos-screen" src="/screens/memberships-plan-editor.png" alt="memberships-plan-editor, drawn with dummy data" width="1280" height="1535" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/memberships-plan-editor.png" alt="memberships-plan-editor, drawn with dummy data" width="1280" height="1583" loading="lazy" decoding="async" />
 
 ### memberships-plans
 
@@ -66,4 +66,4 @@ Web. The memberships that need someone, for the staff who look after them: faile
 
 Web. For staff (stage 32b): one person's memberships and passes, with what each allows and what is left, as the host counts it; giving a pass by hand or voiding one given by hand, with a reason; and pausing their membership for a set time or ending a pause (stage 32b, decision 10: the host holds the plan's shortest and longest pause and asks the provider; the membership shows paused once the provider confirms). [The block](/reference/blocks/memberships-staff-holdings/).
 
-<img class="cos-screen" src="/screens/memberships-staff-holdings.png" alt="memberships-staff-holdings, drawn with dummy data" width="720" height="1224" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/memberships-staff-holdings.png" alt="memberships-staff-holdings, drawn with dummy data" width="720" height="1430" loading="lazy" decoding="async" />

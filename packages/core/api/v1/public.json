@@ -1065,6 +1065,11 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64
+                },
+                "firstDay": {
+                  "description": "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today",
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                 }
               },
               "required": ["object", "id"]
@@ -3043,6 +3048,11 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64
+                },
+                "firstDay": {
+                  "description": "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today",
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                 }
               },
               "required": ["object", "id"]
@@ -3902,6 +3912,11 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64
+                },
+                "firstDay": {
+                  "description": "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today",
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                 }
               },
               "required": ["object", "id"]
@@ -8963,6 +8978,11 @@
             "minLength": 1,
             "maxLength": 64
           },
+          "firstDay": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Its first day, where they pick it (YYYY-MM-DD); left out: today"
+          },
           "code": {
             "type": "string",
             "minLength": 1,
@@ -9104,7 +9124,7 @@
     },
     {
       "name": "x.memberships.passTypes",
-      "description": "The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for from the day it is bought (null: it does not expire), the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId, who else it is for (`who`) and the offer on it. Read-only. (Extension tool from Memberships 0.1.0.)",
+      "description": "The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for (null: it does not expire) and when they start, the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId, who else it is for (`who`) and the offer on it. Read-only. (Extension tool from Memberships 0.1.0.)",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",
@@ -9165,10 +9185,42 @@
                 "price": {
                   "type": ["number", "null"]
                 },
+                "covers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "classes, sessions, rooms; empty: classes"
+                },
                 "uses": {
+                  "description": "Null: as many as they like, for its days",
+                  "type": ["number", "null"]
+                },
+                "sessionUses": {
+                  "description": "How many of them a one to one takes",
                   "type": ["number", "null"]
                 },
                 "validDays": {
+                  "type": ["number", "null"]
+                },
+                "starts": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": ["bought", "booking", "visit", "staff"]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What starts its days: bought (or the first day they pick), their first booking, their first visit, or staff; null: the minute it is bought"
+                },
+                "startWithinMonths": {
+                  "description": "It must start by then; null: no limit",
+                  "type": ["number", "null"]
+                },
+                "firstDayAhead": {
+                  "description": "They pick the first day, up to so many days ahead; null: they do not",
                   "type": ["number", "null"]
                 },
                 "onePerPerson": {
@@ -9271,8 +9323,13 @@
                 "summary",
                 "description",
                 "price",
+                "covers",
                 "uses",
+                "sessionUses",
                 "validDays",
+                "starts",
+                "startWithinMonths",
+                "firstDayAhead",
                 "onePerPerson",
                 "ages",
                 "fits",

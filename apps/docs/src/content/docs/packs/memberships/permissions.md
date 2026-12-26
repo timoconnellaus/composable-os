@@ -12,8 +12,8 @@ A tool with no permission of its own is held by admins and members as any tool i
 
 | Permission | Tools | Restricted | Grantable | Roles holding it | What a grant gives |
 | --- | --- | --- | --- | --- | --- |
-| `memberships:passes` | [givePass](/packs/memberships/tools/#givepass), [voidPass](/packs/memberships/tools/#voidpass) |   | yes |   |   |
-| `memberships:plans` | [savePlan](/packs/memberships/tools/#saveplan), [roomPlans](/packs/memberships/tools/#roomplans), [roomPlansSave](/packs/memberships/tools/#roomplanssave) |   | yes |   |   |
+| `memberships:passes` | [givePass](/packs/memberships/tools/#givepass), [voidPass](/packs/memberships/tools/#voidpass), [movePass](/packs/memberships/tools/#movepass) |   | yes |   |   |
+| `memberships:plans` | [savePassType](/packs/memberships/tools/#savepasstype), [savePlan](/packs/memberships/tools/#saveplan), [roomPlans](/packs/memberships/tools/#roomplans), [roomPlansSave](/packs/memberships/tools/#roomplanssave) |   | yes |   |   |
 
 ## Roles
 
@@ -25,5 +25,7 @@ This pack declares no roles.
 | --- | --- | --- | --- | --- |
 | [givePass](/packs/memberships/tools/#givepass) | yes |   |   |   |
 | [voidPass](/packs/memberships/tools/#voidpass) | yes |   |   |   |
+| [savePassType](/packs/memberships/tools/#savepasstype) |   | yes |   |   |
+| [movePass](/packs/memberships/tools/#movepass) | yes |   |   |   |
 | [savePlan](/packs/memberships/tools/#saveplan) |   | yes |   |   |
 | [roomPlansSave](/packs/memberships/tools/#roomplanssave) | yes |   |   |   |

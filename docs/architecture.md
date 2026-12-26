@@ -2847,6 +2847,14 @@ that counts. A membership's offer is a row beside its subscription (`core_subscr
 works out again the ones that stand on a family, proof or a plan, after telling the payer
 (`core_offer_mail`).
 
+**When a pass starts, and make-ups** (stage 182, ADRs [2420](adr/2420-when-a-pass-starts.md) to
+[2424](adr/2424-a-holder-that-pays-close-to-the-time.md), migration 2620). A holder with
+`allowance.holds.starts` waits, with an empty `from`, until the first booking, the first visit or staff begin its
+days (`packages/core/src/allowance/starts.ts`; at a door, `allowance/visits.ts`). A spender with
+`allowance.spends.makeUp` gives a make-up, another holder of the same extension, in place of the use when
+someone cancels in time (`allowance/make-ups.ts`); `allowance.makeUp` says beforehand what a cancel would give. A
+refusal for something a pass does not cover names what on sale would (`allowance/covers.ts`).
+
 `sellable.moves` ([ADR 0560](adr/0560-a-paid-line-moves-a-record-that-exists.md),
 `packages/core/src/orders/moves.ts` and `refund-due.ts`) is a paid line that moves a record that
 already exists: `order.startHeld` (a tool's only) makes the record in its `held` state (a drop-in

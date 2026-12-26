@@ -501,6 +501,9 @@
         "x.bookings.day",
         "x.bookings.excuseAppointment",
         "x.bookings.findPeople",
+        "x.bookings.makeUpGive",
+        "x.bookings.makeUpTakeOff",
+        "x.bookings.makeUpsFor",
         "x.bookings.markAppointment",
         "x.bookings.move",
         "x.bookings.moveAppointment",
@@ -650,7 +653,7 @@
       "pack": "memberships",
       "label": "memberships:passes",
       "restricted": false,
-      "operations": ["x.memberships.givePass", "x.memberships.voidPass"]
+      "operations": ["x.memberships.givePass", "x.memberships.movePass", "x.memberships.voidPass"]
     },
     {
       "permission": "memberships:plans",
@@ -660,6 +663,7 @@
       "operations": [
         "x.memberships.roomPlans",
         "x.memberships.roomPlansSave",
+        "x.memberships.savePassType",
         "x.memberships.savePlan"
       ]
     },

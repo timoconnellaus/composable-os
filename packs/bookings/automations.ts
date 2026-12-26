@@ -18,8 +18,11 @@ import {
   type AutomationEvent,
   defineAutomation,
   type ExtensionContext,
+  momentAt,
   type RoutineSendInput,
+  todayIn,
 } from "@composable-os/sdk";
+import { MAKEUP } from "./make-ups.ts";
 
 const CLASS = "bookings.class";
 const BOOKING = "bookings.booking";
@@ -1078,6 +1081,88 @@ export const roomCancelled = defineAutomation({
   },
 });
 
+// --- Make-up classes (stage 182) ------------------------------------------------------------------
+
+const DAY = 86_400_000;
+/** The most make-ups one morning's run reads for each day: more than any gym has end in one. */
+const MAKE_UP_PAGE = 100;
+const MAKE_UP_PAGES = 20;
+
+/** The unused make-ups whose last moment is in [from, to). */
+async function unusedMakeUps(ctx: ExtensionContext, from: string, to: string): Promise<string[]> {
+  const unused: string[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < MAKE_UP_PAGES; page += 1) {
+    const list: { items: RecordShape[]; nextCursor?: string | null } = await ctx.ops.call(
+      "record.list",
+      {
+        object: MAKEUP,
+        filter: {
+          and: [
+            { field: "state", op: "eq", value: "ready" },
+            { field: "until", op: "gte", value: from },
+            { field: "until", op: "lt", value: to },
+          ],
+        },
+        sort: { field: "until", direction: "asc" },
+        limit: MAKE_UP_PAGE,
+        ...(cursor ? { cursor } : {}),
+      },
+    );
+    if (list.items.length) {
+      const counted = await ctx.ops.call<{
+        items: { id: string; period?: { left?: number | null } | null }[];
+      }>("allowance.list", { object: MAKEUP, ids: list.items.map((one) => one.id) });
+      const used = new Set(counted.items.filter((c) => c.period?.left === 0).map((c) => c.id));
+      unused.push(...list.items.map((one) => one.id).filter((id) => !used.has(id)));
+    }
+    cursor = list.nextCursor ?? null;
+    if (!cursor) break;
+  }
+  return unused;
+}
+
+export const makeUpEnding = defineAutomation({
+  label: "Tell people their make-up class is running out",
+  description:
+    "Every morning, emails each {term:customer} (and their parents or guardians) who has a make-up " +
+    "class they haven't used: one that ends in 3 days, with a link to book, and one that ended " +
+    "yesterday, to say it is gone. Routine email: Make-up classes running out.",
+  trigger: { type: "schedule", cron: "0 9 * * *" },
+  connections: [MAIL],
+  steps: [
+    {
+      name: "decide",
+      label: "Find the unused make-ups that end in 3 days, or ended yesterday",
+      reads: [MAKEUP],
+      calls: ["settings.timezone", "allowance.list"],
+    },
+    { name: "send", label: "Email each {term:customer} (and their guardians)" },
+  ],
+  async run(event, step, ctx) {
+    const found = await step.do("decide", async () => {
+      const { timezone } = await ctx.ops.call<{ timezone: string }>("settings.timezone", {});
+      const today = event.period?.slice(0, 10) ?? todayIn(timezone);
+      const midnight = (days: number) =>
+        momentAt(
+          new Date(Date.parse(`${today}T00:00:00.000Z`) + days * DAY).toISOString().slice(0, 10),
+          0,
+          0,
+          timezone,
+        );
+      return {
+        ending: await unusedMakeUps(ctx, midnight(3), midnight(4)),
+        ended: await unusedMakeUps(ctx, midnight(-1), midnight(0)),
+      };
+    });
+    if (!found.ending.length && !found.ended.length) return { sent: 0 };
+    const about = (ids: string[], message: string): Send[] =>
+      ids.map((record) => ({ record, message }));
+    const sends = [...about(found.ending, "ending"), ...about(found.ended, "ended")];
+    return step.do("send", () => sendAll(ctx, "makeUpEnding", sends));
+  },
+});
+
 export const bookingsAutomations = {
   roomBooked,
   roomCancelled,
@@ -1097,4 +1182,5 @@ export const bookingsAutomations = {
   dropInOrder,
   noAttendanceTaken,
   feedbackAfterClass,
+  makeUpEnding,
 };

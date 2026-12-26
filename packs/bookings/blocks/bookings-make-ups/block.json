@@ -1,0 +1,12 @@
+{
+  "name": "bookings-make-ups",
+  "pack": "bookings",
+  "skin": "web",
+  "operations": ["x.bookings.makeUpsFor", "x.bookings.makeUpGive", "x.bookings.makeUpTakeOff"],
+  "files": ["person-make-ups.tsx", "LICENSE"],
+  "dependsOn": ["ui-button", "ui-checkbox", "ui-dialog", "ui-field", "ui-input", "ui-queue"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-bookings": "*"
+  }
+}

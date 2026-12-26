@@ -201,6 +201,9 @@ function outsideAllowance(error: OperationError): OperationError | null {
     ...(reason === "no_uses_left" || reason === "spent_meanwhile"
       ? { period: details.period, uses: details.uses, used: details.used }
       : {}),
+    // Their own pass by its title, and what is on sale to anyone that would pay (ADR 2423).
+    ...(details.title ? { title: details.title } : {}),
+    ...(details.covers ? { covers: details.covers } : {}),
   };
   return error.code === "conflict"
     ? new ConflictError(allowanceMessage(safe), safe)
@@ -691,6 +694,12 @@ export async function invokeOutside<O extends AnyOperation>(
   // What the host itself writes with, on the caller's behalf: the real database and write queue.
   // It is given to the seam's write helpers and to `hostInternal` operations, and to nothing else.
   const checkedBySeam = new Set<RecordChange>();
+  // What a core bookkeeping operation, or the seam's own record code, records with
+  // `recordHostChange` is the host's own change (ADR 0428): the seam does not judge it against the
+  // caller's scope. What they record with `recordChange` is still checked in full. Never a tool's:
+  // a tool starter gets neither, and what the tool's code then writes comes back through this path
+  // as the caller's.
+  const madeByHost = new Set<RecordChange>();
   const hostReader =
     principal.kind === "customer"
       ? orgReaderFor(ctx.db.query, principal.personId)
@@ -739,6 +748,9 @@ export async function invokeOutside<O extends AnyOperation>(
     mark: (change) => {
       checkedBySeam.add(change);
     },
+    markHost: (change) => {
+      madeByHost.add(change);
+    },
   };
   const records = recordAccess(reader, {
     create: (object, values, options) => createVisible(seam, object, values, options),
@@ -766,11 +778,6 @@ export async function invokeOutside<O extends AnyOperation>(
   // back through this same path).
   const hostTool = isHostTool(op);
   const hostInternal = (op.hostInternal === true && !op.name.startsWith("x.")) || hostTool;
-  // What a core bookkeeping operation records with `recordHostChange` is the host's own change
-  // (ADR 0428): the seam does not judge it against the caller's scope. What it records with
-  // `recordChange` is still checked in full. Never a tool's: a tool starter gets neither, and
-  // what the tool's code then writes comes back through this path as the caller's.
-  const madeByHost = new Set<RecordChange>();
   // Live topics (ADR 1030): what a live read names, as on a staff call, and who it names.
   const relayed: string[] = [];
   if (op.live && ctx.live) ctx.live.caller = liveCallerOf(principal, origin.sessionId);

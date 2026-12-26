@@ -58,8 +58,23 @@ export interface GrantSpec {
    * date field, the day before that, since a date includes its whole day), each a date or
    * datetime field of the granted object. `days` is `item.<number field>` of the record bought (a
    * class pack's "valid for 30 days"); empty there, `until` is left empty. A pass's expiry.
+   *
+   * `starts` (stage 182, ADR 2420) is `item.<select field>` with the options of HOLDER_STARTS, when
+   * the days begin. Set, days are whole ones, the first counted, ending at midnight. `bought`: the
+   * day it is granted, or the one its buyer picked, when `firstDay` (`item.<number field>`) says how
+   * many days ahead they may. Any other leaves `from` empty: the granted object's
+   * `allowance.holds.starts` starts it, and `until` is `startWithin` (`item.<number field>`) months
+   * from now, the last moment it can start; empty there, whenever they like. Empty `starts`: from
+   * the moment it is granted, to the same time of day `days` later.
    */
-  valid?: { from?: string; until?: string; days?: `item.${string}` };
+  valid?: {
+    from?: string;
+    until?: string;
+    days?: `item.${string}`;
+    starts?: `item.${string}`;
+    startWithin?: `item.${string}`;
+    firstDay?: `item.${string}`;
+  };
 }
 
 /**
@@ -554,6 +569,9 @@ export const sellableManifestSchema = z
             from: fieldName.optional(),
             until: fieldName.optional(),
             days: itemSource.optional(),
+            starts: itemSource.optional(),
+            startWithin: itemSource.optional(),
+            firstDay: itemSource.optional(),
           })
           .strict()
           .optional(),
@@ -1386,6 +1404,34 @@ function checkGrants(
       }
       if (until === undefined) contract(`${path}.valid.days`, "days needs an until field to fill");
     }
+    const { starts, startWithin, firstDay } = grants.valid;
+    if (starts !== undefined) {
+      const own = itemField(starts.slice("item.".length));
+      if (own?.type !== "select" || own.many) {
+        contract(`${path}.valid.starts`, `"${starts}" must be item.<a select field of ${name}>`);
+      }
+      const holds =
+        granted.allowance && "holds" in granted.allowance ? granted.allowance.holds : undefined;
+      if (!holds?.starts || from === undefined || days === undefined) {
+        contract(
+          `${path}.valid.starts`,
+          `starts needs from, until and days, and ${local} to say when it begins (allowance.holds.starts)`,
+        );
+      }
+    }
+    for (const [key, source] of [
+      ["startWithin", startWithin],
+      ["firstDay", firstDay],
+    ] as const) {
+      if (source === undefined) continue;
+      const own = itemField(source.slice("item.".length));
+      if (own?.type !== "number" || own.many || starts === undefined) {
+        contract(
+          `${path}.valid.${key}`,
+          `"${source}" must be item.<a number field of ${name}>, beside starts`,
+        );
+      }
+    }
   }
 
   // The granted object's own rules must not be able to refuse the host's insert, since that
@@ -1940,8 +1986,11 @@ export function checkGrantedHolder(
   const op = `objects.${local}`;
   const terms = new Set<string>([h.person, h.uses]);
   if (typeof h.per === "object") terms.add(h.per.field);
-  for (const f of [h.from, h.until, h.zone]) if (f) terms.add(f);
+  for (const f of [h.from, h.until, h.zone, h.starts?.on, h.starts?.days, h.within]) {
+    if (f) terms.add(f);
+  }
   for (const target of spendsOnList(h)) {
+    if (target.takes) terms.add(target.takes);
     for (const clause of target.when ?? []) {
       for (const v of [clause.in, clause.atLeast, clause.below]) {
         if (typeof v === "string") terms.add(v.split(".")[0] as string);

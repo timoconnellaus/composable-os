@@ -27,6 +27,7 @@ Routine mail is email about this pack's records that the host sends without a pe
 | `reminder` | Class reminders | `booking` | Before each scheduled class (3 hours by default: the class type's reminder, else the organisation's). To everyone booked and their parents or guardians, and a visitor who paid for a place staff have not yet confirmed. | `class`, `when`, `room`, `link`, `day`, `time`, `short` |
 | `dropIn` | Drop-in payments and refunds | `order` | When a visitor pays for a class that staff still have to confirm, and when a paid drop-in's refund has been made. About the order: to the address that paid it, never anyone else. | `what`, `link` |
 | `feedback` | Feedback after a class | `booking` | A few hours after a customer is ticked as come (3 by default), when a feedback form is chosen in the settings: a short email asking how the class was, with a link to the form that works once and for a week. At most once a month to a customer; a child's goes to their parent or guardian. Customers can stop these emails with one tap. | `class`, `day`, `form` |
+| `makeUpEnding` | Make-up classes running out | `makeup` | Three days before the last day of a make-up class nobody has used, with a link to book; and the morning after that day, to say it has ended. | `day`, `link` |
 
 ## Journey signals
 

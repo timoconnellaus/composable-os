@@ -8,7 +8,9 @@
 // numbers are what the operation is for. The terms are the host's own row (never worked out from
 // what the customer may see). It is `hostInternal` because it reads the host's counters, after the
 // seam has said the caller may see the holder.
+import { MAKE_UPS_OVER } from "@composable-os/sdk";
 import { z } from "zod";
+import { makeUpAnswer, makeUpOf } from "../allowance/make-ups.ts";
 import { periodOf } from "../allowance/periods.ts";
 import { holderOf, keyingAt, payOptions, spenderOf, storedTerms } from "../allowance/records.ts";
 import { NotFoundError, ValidationError } from "../errors.ts";
@@ -223,6 +225,11 @@ export const allowanceOptions = defineOperation({
         title: z.string().nullable(),
         reason: z.string().nullable().describe("Why it cannot pay; null when it can"),
         left: z.number().nullable().describe("Uses left then; null is unlimited"),
+        uses: z.number().describe("How many of its uses this takes"),
+        starts: z
+          .enum(["booking", "visit", "staff"])
+          .nullable()
+          .describe("Its days have not begun: what begins them; null once they have"),
         until: z.string().nullable().describe("When it ends, where the caller may read it"),
       }),
     ),
@@ -267,4 +274,61 @@ export const allowanceOptions = defineOperation({
   },
 });
 
-export const allowanceOperations = [allowanceGet, allowanceList, allowanceOptions] as const;
+export const allowanceMakeUp = defineOperation({
+  name: "allowance.makeUp",
+  description:
+    "Tool-only (a pack's tool): the make-up that goes with a booking. For one still held, what " +
+    "cancelling it now into the state `to` would give; for one cancelled, the make-up it gave. " +
+    "`why` says why there is none. Staff any; a signed-in customer their own, or a child's. " +
+    "Read-only.",
+  input: z.object({
+    object: z.string().min(1).max(81).describe("An object that spends an allowance"),
+    id: z.string().min(1).max(64),
+    to: z.string().min(1).max(100).optional().describe("The state a cancel would enter now"),
+  }),
+  output: z.object({
+    gives: z.boolean(),
+    id: z.string().nullable().describe("The make-up, once it is given"),
+    until: z.string().nullable().describe("The moment it ends; null: it does not"),
+    why: z
+      .enum(["off", "too_late", "most", "back", "nothing"])
+      .nullable()
+      .describe("back: what paid gets it back instead. nothing: no use was spent"),
+    notice: z.number().nullable().describe("For too_late: the minutes before that it needs"),
+    most: z.number().nullable().describe("For most: how many one person may have"),
+    over: z.enum(MAKE_UPS_OVER).nullable().describe("For most: what they are counted over"),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["staff", "customer"],
+  toolOnly: true,
+  hostInternal: true,
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    const object = getObject(input.object);
+    if (!object || !spenderOf(object)) throw new NotFoundError("object", input.object);
+    // The seam decides whether the caller may see it: a customer's own, or their child's.
+    await ctx.records.get(object.name, input.id);
+    const nothing = { id: null, until: null, notice: null, most: null, over: null };
+    const given = await makeUpOf(ctx, object, input.id);
+    if (given) return { ...nothing, gives: true, ...given, why: null };
+    const answer = input.to ? await makeUpAnswer(ctx, object, input.id, input.to) : null;
+    if (!answer) return { ...nothing, gives: false, why: "off" as const };
+    if (answer.gives) return { ...nothing, gives: true, until: answer.until, why: null };
+    return {
+      ...nothing,
+      gives: false,
+      why: answer.why,
+      notice: answer.notice ?? null,
+      most: answer.most ?? null,
+      over: MAKE_UPS_OVER.find((o) => o === answer.over) ?? null,
+    };
+  },
+});
+
+export const allowanceOperations = [
+  allowanceGet,
+  allowanceList,
+  allowanceOptions,
+  allowanceMakeUp,
+] as const;

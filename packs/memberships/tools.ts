@@ -65,6 +65,10 @@ export const limitsOf = (v: Record<string, unknown>) => ({
   untilMinute: num(v.untilMinute),
 });
 
+/** When a pass's days start (stage 182, ADR 2420). */
+export const STARTS = ["bought", "booking", "visit", "staff"] as const;
+export const startsOf = (value: unknown) => STARTS.find((s) => s === value) ?? null;
+
 // --- What is on sale -----------------------------------------------------------------------------
 
 /** What a plan and a pass type on sale both say of themselves (a plan's prices are apart). */
@@ -147,8 +151,8 @@ export const passTypes = defineTool({
   description:
     "The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, " +
     "a line on what it gives, description, price (in the major unit of `currency`), its classes, " +
-    "how many days it is valid for from the day it is bought (null: it does not expire), the " +
-    "class types, days and times it allows, and whether it is an intro offer (one per person, " +
+    "how many days it is valid for (null: it does not expire) and when they start, the class " +
+    "types, days and times it allows, and whether it is an intro offer (one per person, " +
     "bought signed in; the host refuses a second). Each says who it is for by age, and whether " +
     "it is for the signed-in customer, or the child of theirs named by personId, who else it is " +
     "for (`who`) and the offer on it. Read-only.",
@@ -161,8 +165,22 @@ export const passTypes = defineTool({
         summary: z.string().nullable(),
         description: z.string().nullable(),
         price: z.number().nullable(),
-        uses: z.number().nullable(),
+        covers: z.array(z.string()).describe("classes, sessions, rooms; empty: classes"),
+        uses: z.number().nullable().describe("Null: as many as they like, for its days"),
+        sessionUses: z.number().nullable().describe("How many of them a one to one takes"),
         validDays: z.number().nullable(),
+        starts: z
+          .enum(STARTS)
+          .nullable()
+          .describe(
+            "What starts its days: bought (or the first day they pick), their first booking, " +
+              "their first visit, or staff; null: the minute it is bought",
+          ),
+        startWithinMonths: z.number().nullable().describe("It must start by then; null: no limit"),
+        firstDayAhead: z
+          .number()
+          .nullable()
+          .describe("They pick the first day, up to so many days ahead; null: they do not"),
         onePerPerson: z.boolean(),
         ...agesOut,
         who: whoOut,
@@ -190,7 +208,12 @@ export const passTypes = defineTool({
       passTypes: page.items.map((p) => ({
         ...onSale(p),
         price: num(p.values.price),
+        covers: list(p.values.covers),
+        sessionUses: num(p.values.sessionUses),
         validDays: num(p.values.validDays),
+        starts: startsOf(p.values.startsOn),
+        startWithinMonths: num(p.values.startWithinMonths),
+        firstDayAhead: num(p.values.firstDayAhead),
         onePerPerson: p.values.onePerPerson === true,
         ...ages.of(p),
         who: who(p.id),
@@ -213,6 +236,11 @@ export const buy = defineTool({
     "confirms the payment. Amounts in the minor unit.",
   input: z.object({
     passTypeId: id,
+    firstDay: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional()
+      .describe("Its first day, where they pick it (YYYY-MM-DD); left out: today"),
     code: promoCode,
     email: z.string().trim().max(320).optional().describe("A guest's email address"),
     forPersonId: id
@@ -245,7 +273,14 @@ export const buy = defineTool({
       total: number;
       token?: string | null;
     }>("order.start", {
-      lines: [{ object: PASSTYPE, id: input.passTypeId, quantity: 1 }],
+      lines: [
+        {
+          object: PASSTYPE,
+          id: input.passTypeId,
+          quantity: 1,
+          ...(input.firstDay === undefined ? {} : { firstDay: input.firstDay }),
+        },
+      ],
       pay: "full",
       ...(input.code === undefined ? {} : { code: input.code }),
       ...(input.email === undefined ? {} : { email: input.email }),
@@ -283,7 +318,15 @@ const holding = limitsOut.extend({
     .describe("Per period for a membership, in all for a pass; null: unlimited"),
   per: z.enum(["total", "week", "month"]),
   from: z.string().nullable(),
-  until: z.string().nullable().describe("When it stops or expires"),
+  until: z.string().nullable().describe("When it stops or expires; null until its days start"),
+  covers: z.array(z.string()).describe("classes, sessions, rooms; empty: classes"),
+  sessionUses: z.number().nullable().describe("How many of its classes a one to one takes"),
+  days: z.number().nullable().describe("A pass: how many days in a row it lasts, when it has any"),
+  waits: z
+    .enum(["booking", "visit", "staff"])
+    .nullable()
+    .describe("Its days have not started: what starts them; null once they have"),
+  startBy: z.string().nullable().describe("The last day they can start, while they wait"),
   live: z.boolean().describe("It can pay for a class now (the host's answer)"),
   period: periodOut.nullable().describe("This week, this month or in all, as the host counts it"),
 });
@@ -304,14 +347,14 @@ async function holdingsOf(
   read: "my.list" | "record.list",
   personId: string,
 ): Promise<Holding[]> {
-  const list = (object: string) =>
+  const theirs = (object: string) =>
     ctx.ops.call<ListShape>(read, {
       object,
       filter: { field: "person", op: "eq", value: personId },
       sort: { field: "from", direction: "desc" },
       limit: HOLDINGS_MAX,
     });
-  const [memberships, passes] = await Promise.all([list(MEMBERSHIP), list(PASS)]);
+  const [memberships, passes] = await Promise.all([theirs(MEMBERSHIP), theirs(PASS)]);
   // The host's count for every holding of an object in one call (allowance.list), never worked
   // out here; one the caller cannot see is left out of its answer.
   const counts = async (object: string, items: RecordShape[]) =>
@@ -337,6 +380,9 @@ async function holdingsOf(
     for (const r of items) {
       const v = r.values;
       const view = views.get(r.id);
+      const starts = startsOf(v.starts);
+      const waits =
+        kind === "pass" && starts && starts !== "bought" && !text(v.from) ? starts : null;
       out.push({
         id: r.id,
         kind,
@@ -345,7 +391,12 @@ async function holdingsOf(
         uses: num(v.uses),
         per: kind === "pass" ? "total" : v.per === "month" ? "month" : "week",
         from: text(v.from),
-        until: text(v.until),
+        until: waits ? null : text(v.until),
+        covers: list(v.covers),
+        sessionUses: num(v.sessionUses),
+        days: num(v.days),
+        waits,
+        startBy: waits ? text(v.until) : null,
         live: view?.payable ?? false,
         period: view?.period ?? null,
         ...limitsOf(v),
@@ -394,8 +445,26 @@ export const holdings = defineTool({
 const passOut = z.object({ passId: z.string(), status: z.string(), source: z.string() });
 
 /** Who did it, as the host says (never the input), kept on the record with the reason. */
-const signed = (reason: string, ctx: ExtensionContext) =>
+export const signed = (reason: string, ctx: ExtensionContext) =>
   `${reason}${ctx.caller?.kind === "staff" ? ` (${ctx.caller.name})` : ""}`.slice(0, 1000);
+
+/** The first moment after a pass's last day: when one given to follow it starts. */
+async function dayAfter(ctx: ExtensionContext, passId: string, personId: string): Promise<string> {
+  const { values } = await ctx.ops.call<RecordShape>("record.get", { object: PASS, id: passId });
+  if (text(values.person) !== personId) {
+    throw new OpsCallError("invalid_input", "That pass is somebody else's", { reason: "theirs" });
+  }
+  const until = text(values.until);
+  if (!until || (startsOf(values.starts) && !text(values.from))) {
+    throw new OpsCallError(
+      "invalid_input",
+      "Start that pass first: until its days start, there is no day after it",
+      { reason: "not_started" },
+    );
+  }
+  // One bought before passes ended with a day ends part way through one: the next takes over then.
+  return new Date(Date.parse(until) + 1).toISOString();
+}
 
 export const givePass = defineTool({
   description:
@@ -404,7 +473,8 @@ export const givePass = defineTool({
     "pass bought. An intro offer given this way is the person's one: refused if they have had " +
     "it. Recorded as given by staff, with who gave it and why. A person on the staff only (never " +
     "the assistant or an automation), with the memberships:passes permission. Refused for someone " +
-    "outside the pass type's ages, unless `anyway` lets them past. Returns the pass.",
+    "outside the pass type's ages, unless `anyway` lets them past. With `after`, a pass of theirs, " +
+    "its days start the day after that one's last. Returns the pass.",
   input: z.object({
     personId: id,
     passTypeId: id,
@@ -416,6 +486,7 @@ export const givePass = defineTool({
       .max(1000)
       .optional()
       .describe("Fewer classes than the pass type gives; default: the type's"),
+    after: id.optional().describe("A pass of theirs it starts straight after"),
     anyway: anywaySchema.optional(),
   }),
   output: passOut,
@@ -436,6 +507,7 @@ export const givePass = defineTool({
         { field: "uses", max: most },
       );
     }
+    const from = input.after ? await dayAfter(ctx, input.after, input.personId) : null;
     // Its dates (valid from now for the type's days) and, for an intro offer, the person's one
     // per person are the host's (ADR 0513): this tool sends neither.
     const created = await throughAnyway(input.anyway, (past) =>
@@ -450,6 +522,10 @@ export const givePass = defineTool({
           // What it pays for: classes, one-to-one sessions and which services (stage 49).
           covers: list(v.covers),
           services: list(v.services),
+          sessionUses: num(v.sessionUses),
+          starts: startsOf(v.startsOn),
+          days: num(v.validDays),
+          ...(from ? { from } : {}),
           source: "staff",
           reason: signed(input.reason, ctx),
           ...past,

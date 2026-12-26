@@ -60,6 +60,10 @@ export interface OptionsShape {
     title: string | null;
     reason: string | null;
     left: number | null;
+    /** How many of its uses this one takes (ADR 2421). */
+    uses: number;
+    /** Its days have not begun: what begins them (ADR 2420). */
+    starts: "booking" | "visit" | "staff" | null;
     until: string | null;
   }[];
 }

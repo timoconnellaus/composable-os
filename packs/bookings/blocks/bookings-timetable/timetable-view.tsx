@@ -71,6 +71,8 @@ export interface TimetableViewClass {
   /** Over the facts: "Cancelled. Mia is away today." */
   notice?: string | null;
   facts: ClassFact[];
+  /** Under the facts: what pays for it, where they hold more than one thing that can. */
+  more?: ReactNode;
   /** With the actions: what it costs, or what a waitlist does. */
   line?: string | null;
   actions: TimetableViewAction[];
@@ -378,6 +380,7 @@ function OpenedClass({
           </div>
         ))}
       </dl>
+      {opened.more}
     </ItemSheet>
   );
 }

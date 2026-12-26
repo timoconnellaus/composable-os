@@ -669,6 +669,7 @@ describe("create-only customer fields", () => {
       reader: { db: context(admin).db.query, principal },
       host: {} as never,
       mark: () => {},
+      markHost: () => {},
     };
     for (const values of [{ klass: "rec_other" }, { holder: "rec_pass" }]) {
       await expect(updateVisible(writer, BOOKING, "rec_x", values)).rejects.toMatchObject({

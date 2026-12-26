@@ -88,7 +88,7 @@ The membership plans on sale, in the business's order: each plan's title, group,
 
 ### passTypes
 
-The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for from the day it is bought (null: it does not expire), the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId, who else it is for (`who`) and the offer on it. Read-only.
+The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for (null: it does not expire) and when they start, the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId, who else it is for (`who`) and the offer on it. Read-only.
 
 |  |  |
 | --- | --- |
@@ -115,8 +115,13 @@ The passes on sale, bought once: class packs, drop-ins and intro offers. Each on
 | `passTypes[].summary` | string or null | yes |   |   |
 | `passTypes[].description` | string or null | yes |   |   |
 | `passTypes[].price` | number or null | yes |   |   |
-| `passTypes[].uses` | number or null | yes |   |   |
+| `passTypes[].covers` | array of string | yes |   | classes, sessions, rooms; empty: classes |
+| `passTypes[].uses` | number or null | yes |   | Null: as many as they like, for its days |
+| `passTypes[].sessionUses` | number or null | yes |   | How many of them a one to one takes |
 | `passTypes[].validDays` | number or null | yes |   |   |
+| `passTypes[].starts` | `"bought"`, `"booking"`, `"visit"`, `"staff"` or null | yes |   | What starts its days: bought (or the first day they pick), their first booking, their first visit, or staff; null: the minute it is bought |
+| `passTypes[].startWithinMonths` | number or null | yes |   | It must start by then; null: no limit |
+| `passTypes[].firstDayAhead` | number or null | yes |   | They pick the first day, up to so many days ahead; null: they do not |
 | `passTypes[].onePerPerson` | boolean | yes |   |   |
 | `passTypes[].ages` | string or null | yes |   | Who it is for by age: "Ages 6 to 12", "18 and over"; null when for everyone |
 | `passTypes[].fits` | boolean or null | yes |   | Whether it is for the person asked about; null when that is not known |
@@ -154,6 +159,7 @@ Start an order for one pass (a class pack, a drop-in or an intro offer). A signe
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `passTypeId` | string | yes | min length 1, max length 64 |   |
+| `firstDay` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Its first day, where they pick it (YYYY-MM-DD); left out: today |
 | `code` | string |   | min length 1, max length 64 | A promo code, as the buyer typed it |
 | `email` | string |   | max length 320 | A guest's email address |
 | `forPersonId` | string |   | min length 1, max length 64 | The child it is for, linked to the signed-in parent buying it: the parent pays |
@@ -230,7 +236,12 @@ The signed-in customer's own memberships and passes: each one's title, state, wh
 | `holdings[].uses` | number or null | yes |   | Per period for a membership, in all for a pass; null: unlimited |
 | `holdings[].per` | `"total"`, `"week"`, `"month"` | yes |   |   |
 | `holdings[].from` | string or null | yes |   |   |
-| `holdings[].until` | string or null | yes |   | When it stops or expires |
+| `holdings[].until` | string or null | yes |   | When it stops or expires; null until its days start |
+| `holdings[].covers` | array of string | yes |   | classes, sessions, rooms; empty: classes |
+| `holdings[].sessionUses` | number or null | yes |   | How many of its classes a one to one takes |
+| `holdings[].days` | number or null | yes |   | A pass: how many days in a row it lasts, when it has any |
+| `holdings[].waits` | `"booking"`, `"visit"`, `"staff"` or null | yes |   | Its days have not started: what starts them; null once they have |
+| `holdings[].startBy` | string or null | yes |   | The last day they can start, while they wait |
 | `holdings[].live` | boolean | yes |   | It can pay for a class now (the host's answer) |
 | `holdings[].period` | object or null | yes |   | This week, this month or in all, as the host counts it |
 | `holdings[].period.key` | string | yes |   |   |
@@ -270,7 +281,12 @@ For staff: one person's memberships and passes, with their state, what each allo
 | `holdings[].uses` | number or null | yes |   | Per period for a membership, in all for a pass; null: unlimited |
 | `holdings[].per` | `"total"`, `"week"`, `"month"` | yes |   |   |
 | `holdings[].from` | string or null | yes |   |   |
-| `holdings[].until` | string or null | yes |   | When it stops or expires |
+| `holdings[].until` | string or null | yes |   | When it stops or expires; null until its days start |
+| `holdings[].covers` | array of string | yes |   | classes, sessions, rooms; empty: classes |
+| `holdings[].sessionUses` | number or null | yes |   | How many of its classes a one to one takes |
+| `holdings[].days` | number or null | yes |   | A pass: how many days in a row it lasts, when it has any |
+| `holdings[].waits` | `"booking"`, `"visit"`, `"staff"` or null | yes |   | Its days have not started: what starts them; null once they have |
+| `holdings[].startBy` | string or null | yes |   | The last day they can start, while they wait |
 | `holdings[].live` | boolean | yes |   | It can pay for a class now (the host's answer) |
 | `holdings[].period` | object or null | yes |   | This week, this month or in all, as the host counts it |
 | `holdings[].period.key` | string | yes |   |   |
@@ -281,7 +297,7 @@ For staff: one person's memberships and passes, with their state, what each allo
 
 ### givePass
 
-Give a person a pass by hand, free, with the reason: a pass type's classes, or fewer if given (never more), valid from now for the type's days, as the host works them out for a pass bought. An intro offer given this way is the person's one: refused if they have had it. Recorded as given by staff, with who gave it and why. A person on the staff only (never the assistant or an automation), with the memberships:passes permission. Refused for someone outside the pass type's ages, unless `anyway` lets them past. Returns the pass.
+Give a person a pass by hand, free, with the reason: a pass type's classes, or fewer if given (never more), valid from now for the type's days, as the host works them out for a pass bought. An intro offer given this way is the person's one: refused if they have had it. Recorded as given by staff, with who gave it and why. A person on the staff only (never the assistant or an automation), with the memberships:passes permission. Refused for someone outside the pass type's ages, unless `anyway` lets them past. With `after`, a pass of theirs, its days start the day after that one's last. Returns the pass.
 
 |  |  |
 | --- | --- |
@@ -298,6 +314,7 @@ Give a person a pass by hand, free, with the reason: a pass type's classes, or f
 | `passTypeId` | string | yes | min length 1, max length 64 |   |
 | `reason` | string | yes | min length 3, max length 500 |   |
 | `uses` | integer |   | ≥ 1, ≤ 1000 | Fewer classes than the pass type gives; default: the type's |
+| `after` | string |   | min length 1, max length 64 | A pass of theirs it starts straight after |
 | `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
 | `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 11 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
@@ -337,6 +354,87 @@ Void a pass by hand, with the reason: it pays for no more classes; classes alrea
 | `status` | string | yes |   |   |
 | `source` | string | yes |   |   |
 
+### savePassType
+
+For staff: save a pass type, a new one or one there is. Give the whole of it: a field left out is emptied. A pass has a number of classes (`uses`), days it lasts (`validDays`), or both: with days alone it is a day pass, as many as they like for so many days in a row. `startsOn` says what starts its days: bought (or, with `firstDayAhead`, the day the buyer picks), the first booking, the first visit, or the day staff start it, by `startWithinMonths` from buying it. Changing one changes nothing for passes already held but the rooms it pays for and whether their classes can be made up. `status` on_sale sells it, draft keeps it to staff, retired stops selling it. For a person with the memberships:plans permission; anyone else's waits for a person to approve. Returns the pass type's id.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `memberships:plans` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `passTypeId` | string |   | min length 1, max length 64 | The pass type to change; left out, a new one |
+| `title` | string | yes | min length 1, max length 200 |   |
+| `summary` | string or null |   | default `null` |   |
+| `description` | string or null |   | default `null` |   |
+| `price` | number | yes | ≥ 0, ≤ 1000000 | In the major unit; 0 is a price |
+| `uses` | integer or null |   | default `null` | Classes in all; null: as many as they like, for its days |
+| `validDays` | integer or null |   | default `null` | Days it lasts; null: until it is used |
+| `startsOn` | `"bought"`, `"booking"`, `"visit"`, `"staff"` or null |   | default `"bought"` | Null, for one from before: from the minute it is bought to that time of day |
+| `startWithinMonths` | integer or null |   | default `null` | With another start than bought; null: no limit |
+| `firstDayAhead` | integer or null |   | default `null` | With bought: the buyer picks the first day, up to so many days ahead |
+| `covers` | array of `"classes"`, `"sessions"`, `"rooms"` |   | at most 3, default `[]` | What it pays for; empty: classes |
+| `classTypes` | array of string |   | at most 200, default `[]` | Class type ids; empty: every class type |
+| `services` | array of string |   | at most 200, default `[]` | One-to-one services; empty: every one |
+| `rooms` | array of string |   | at most 200, default `[]` | Room ids, when it pays for rooms; empty: every room |
+| `sessionUses` | integer or null |   | default `null` | How many of its classes one one-to-one session takes |
+| `weekdays` | array of `"1"`, `"2"`, `"3"`, `"4"`, `"5"`, `"6"`, `"7"` |   | at most 7, default `[]` | 1 Monday to 7 Sunday; empty: every day |
+| `fromMinute` | integer or null |   | default `null` | For what starts at or after, minutes after midnight |
+| `untilMinute` | integer or null |   | default `null` | For what starts before, minutes after midnight |
+| `makeUps` | boolean |   | default `true` | Its missed classes can be made up |
+| `onePerPerson` | boolean |   | default `false` | An intro offer: one per person |
+| `suggestPlan` | string or null |   | default `null` | The plan to suggest before it ends |
+| `agesFrom` | integer or null |   | default `null` |   |
+| `agesTo` | integer or null |   | default `null` |   |
+| `agesIn` | `"years"`, `"months"` |   | default `"years"` |   |
+| `whoCan` | array of `"new"`, `"returning"`, `"locals"`, `"proof"`, `"families"`, `"members"` |   | at most 6, default `[]` | Who can have it, more than one: new (never a plan, a pass or a class), returning (away whoAway months), locals (whoPostcodes), proof (whoProofs), families, members (whoPlans). Empty: anyone |
+| `whoAway` | integer or null |   | default `null` |   |
+| `whoPostcodes` | string or null |   | default `null` |   |
+| `whoProofs` | array of string |   | at most 50, default `[]` | The kinds of proof taken; empty: any |
+| `whoPlans` | array of string |   | at most 50, default `[]` | On these plans; empty: any |
+| `status` | `"draft"`, `"on_sale"`, `"retired"` |   | default `"draft"` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `passTypeId` | string | yes |   |   |
+| `status` | `"draft"`, `"on_sale"`, `"retired"` | yes |   |   |
+
+### movePass
+
+Start a person's pass, or move its days, with the reason (they were sick, they were signed off). With `firstDay`, its days start then: a pass that has a number of days lasts them from that day, unless `lastDay` says another end. With `lastDay` alone, it ends at the end of that day; for one whose days have not started, that is the last day they can. Classes already booked with it stay booked. A person on the staff only, with the memberships:passes permission. Returns its days.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `memberships:passes` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `passId` | string | yes | min length 1, max length 64 |   |
+| `firstDay` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | YYYY-MM-DD |
+| `lastDay` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | YYYY-MM-DD, that day included |
+| `reason` | string | yes | min length 3, max length 500 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `passId` | string | yes |   |   |
+| `from` | string or null | yes |   |   |
+| `until` | string or null | yes |   |   |
+
 ### staffPlans
 
 For staff: every membership plan, on sale, draft or no longer sold, in the business's order, with what it includes, its payment day, every price (hidden ones too), its joining fees and how many people hold it now. Prices are in the major unit of `currency`. Read-only.
@@ -367,6 +465,8 @@ No fields.
 | `plans[].per` | `"week"`, `"month"` | yes |   |   |
 | `plans[].classTypes` | array of string | yes |   |   |
 | `plans[].services` | array of string | yes |   |   |
+| `plans[].sessionUses` | number or null | yes |   |   |
+| `plans[].makeUps` | boolean | yes |   |   |
 | `plans[].includesOnline` | boolean | yes |   |   |
 | `plans[].trialDays` | number or null | yes |   |   |
 | `plans[].payDay` | `"joined"`, `"shared"` or null | yes |   |   |
@@ -434,6 +534,8 @@ For staff: save a membership plan with all of its prices and joining fees, a new
 | `per` | `"week"`, `"month"` |   | default `"week"` |   |
 | `classTypes` | array of string |   | at most 200, default `[]` | Class type ids; empty: every class type |
 | `services` | array of string |   | at most 200, default `[]` | One-to-one services; empty: every one |
+| `sessionUses` | integer or null |   | default `null` | How many of its classes one one-to-one session takes; null: as the service says |
+| `makeUps` | boolean |   | default `true` | Its missed classes can be made up, where given |
 | `includesOnline` | boolean |   | default `false` | Gives every online course too |
 | `trialDays` | integer or null |   | default `null` |   |
 | `payDay` | `"joined"`, `"shared"` or null |   | default `null` | Its own payment day; null: the business's |
@@ -543,12 +645,12 @@ Say which membership plans include a room, and how many room bookings a week eac
 
 ### passEnding
 
-**Suggest a plan before an intro ends.** Three days before a pass ends, when its pass type says which plan to suggest, emails its customer that plan. Once for each pass, and not when they have a membership, a pass that goes on longer, or the plan is not for them. Routine email: What comes after an intro.
+**Tell people their pass is running out.** Every morning, emails each customer whose pass ends in 14 days or in 3, with a link to book. With 3 days left, when the pass type says which plan to suggest, it suggests that plan instead. Not when the pass is used up or was never that long, nor when they have a membership or a pass that goes on longer. Routine email: A pass running out, and What comes after an intro.
 
 |  |  |
 | --- | --- |
-| Trigger | dateRelative on memberships.pass, field until |
-| Steps | `decide` Read what they have and the plan to suggest; `send` Email the customer (and their guardians) |
+| Trigger | schedule, 0 9 * * * |
+| Steps | `decide` Find the passes ending in 14 days or 3, and what to say; `send` Email each customer (and their guardians) |
 | Gatekeepers | `email-send` |
 
 ## Dashboards
@@ -563,6 +665,7 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 
 - [`public.list`](/reference/operations/public/#publiclist)
 - [`order.settings.get`](/reference/operations/order/#ordersettingsget)
+- [`settings.timezone`](/reference/operations/settings/#settingstimezone)
 - [`allowance.list`](/reference/operations/allowance/#allowancelist)
 - [`person.agesFit`](/reference/operations/person/#personagesfit)
 - [`person.whoFits`](/reference/operations/person/#personwhofits)

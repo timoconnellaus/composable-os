@@ -3655,6 +3655,9 @@ What a paid order line of a pass type grants (stage 32b, ADR 0511): a number of 
 the class types and times its type allows, valid from when it is bought for the type's days. A
 **drop-in** is a pass of one. A full refund of its order voids it; uses spent stay spent. Staff
 give one by hand, a person with `memberships:passes` only, with a reason.
+Its days **start** when it is bought, at the first booking, at the first visit, or the day staff start it
+(stage 182, ADR 2420); until then it has a last day to start, not a last day. A **day pass** is a pass type
+with days and no count: so many days in a row.
 _Avoid_: ticket (a ticket is a place at an event), credit
 
 **Intro offer**
@@ -4620,6 +4623,12 @@ what it may be spent on (a class type, a time of day), between its dates. Its re
 **holder**; a record that spends one (a booking) is a **spender**. The host keeps the count and the
 database refuses a use past it (ADRs 0493 and 0494). Unused uses do not carry over.
 _Avoid_: entitlement (a hosted plan's limits, ADR 0211), credit (account credit is money)
+
+**Make-up** (stage 182, ADR 2422)
+One more class of the same kind, for someone who said in time that they can't come: an allowance holder of one
+use, with a last day, in place of the class it stands for. Only its own person can use it, never a brother or
+sister. Staff can add one or take one off, with a reason.
+_Avoid_: token, credit, catch-up
 
 **Use** (of an allowance)
 One or more spent by a spender from a holder (as many as the spender says, ADR 2120), counted in the holder's period containing the spender's own

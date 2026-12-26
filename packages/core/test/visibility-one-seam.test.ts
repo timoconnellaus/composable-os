@@ -248,6 +248,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Stage 44 step 8 (ADR 0646): the erase preview finds the Person to be erased, a Person in the
   // Trash included (as person.erase does); an admin and a person only, counts only.
   "operations/agreement-retention.ts": [1, WHY.agreements],
+  // Stage 182 (ADR 2422): the terms and the make-ups a cancel is judged against, for the host.
+  "allowance/make-ups.ts": [4, WHY.write],
   "allowance/records.ts": [1, WHY.write],
   "assistant/memory.ts": [2, WHY.later],
   "assistant/producers.ts": [5, WHY.sql],

@@ -17,6 +17,9 @@
     "order.applyGiftCard",
     "order.removeGiftCard",
     "me.birthDate.set",
+    "x.bookings.makeUps",
+    "x.bookings.makeUpClasses",
+    "x.bookings.payWith",
     "x.bookings.repeats",
     "x.bookings.repeatFor",
     "x.bookings.repeatSet",
@@ -36,6 +39,8 @@
     "my-bookings.tsx",
     "my-bookings-view.tsx",
     "weekly.tsx",
+    "make-ups.tsx",
+    "pay-with.tsx",
     "LICENSE"
   ],
   "dependsOn": [
@@ -52,6 +57,7 @@
     "ui-page-layout",
     "ui-pressable",
     "ui-queue",
+    "ui-select",
     "ui-toggle-group",
     "ui-utils",
     "web-pay",

@@ -1739,6 +1739,7 @@ core_order_line	line_discount	INTEGER	bigint	kysely-number
 core_order_line	price_id	TEXT	text	kysely-text	
 core_order_line	lasts_unit	TEXT	text	kysely-text	
 core_order_line	lasts	INTEGER	bigint	kysely-number	
+core_order_line	first_day	TEXT	date	check-date	
 core_order_payment	provider	TEXT	text	kysely-text	
 core_order_payment	event_id	TEXT	text	kysely-text	
 core_order_payment	order_id	TEXT	text	kysely-text	

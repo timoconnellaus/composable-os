@@ -28,6 +28,13 @@ import {
   type UseQuery,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
+import type {
+  makeUpClasses,
+  makeUpGive,
+  makeUps,
+  makeUpsFor,
+  makeUpTakeOff,
+} from "../make-up-tools.ts";
 import { t } from "../messages/en.ts";
 import type {
   bookOneToOne,
@@ -46,6 +53,7 @@ import type {
   coachTimes,
 } from "../one-to-ones-coach.ts";
 import type { oneToOnePaid, oneToOneSave, oneToOneSetup } from "../one-to-ones-setup.ts";
+import type { payWith } from "../pay-with.ts";
 import type {
   bookDates,
   change,
@@ -113,6 +121,7 @@ import type {
 } from "../tools.ts";
 import type { ExtensionSettings, SettingChanges } from "./settings.ts";
 
+export * from "./make-ups.ts";
 export * from "./settings.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
@@ -138,6 +147,13 @@ export type BookingsOperations = SigningOperations & {
   };
   "x.bookings.book": { kind: "mutation" } & Io<typeof book>;
   "x.bookings.cancel": { kind: "mutation" } & Io<typeof cancel>;
+  // Make-up classes (stage 182).
+  "x.bookings.makeUps": { kind: "query" } & Io<typeof makeUps>;
+  "x.bookings.payWith": { kind: "query" } & Io<typeof payWith>;
+  "x.bookings.makeUpClasses": { kind: "query" } & Io<typeof makeUpClasses>;
+  "x.bookings.makeUpsFor": { kind: "query" } & Io<typeof makeUpsFor>;
+  "x.bookings.makeUpGive": { kind: "mutation" } & Io<typeof makeUpGive>;
+  "x.bookings.makeUpTakeOff": { kind: "mutation" } & Io<typeof makeUpTakeOff>;
   // Read again each time it is asked for: the link is given only while it is open (stage 154).
   "x.bookings.joinLink": { kind: "query" } & Io<typeof joinLink>;
   "x.bookings.leaveWaitlist": { kind: "mutation" } & Io<typeof leaveWaitlist>;
@@ -796,6 +812,14 @@ export const BOOKINGS_HOOKS_CALL = {
   useRoomSave: ["x.bookings.roomSave"],
   useRoomHours: ["openingHours.get"],
   useRoomHoursSave: ["openingHours.set"],
+  useClassTypes: ["record.list"],
+  useTerms: ["record.list"],
+  usePayWith: ["x.bookings.payWith"],
+  useMakeUps: ["x.bookings.makeUps"],
+  useMakeUpClasses: ["x.bookings.makeUpClasses"],
+  useMakeUpsFor: ["x.bookings.makeUpsFor"],
+  useMakeUpGive: ["x.bookings.makeUpGive"],
+  useMakeUpTakeOff: ["x.bookings.makeUpTakeOff"],
 } as const;
 
 /**
@@ -980,6 +1004,57 @@ function allBookingsHooks(
           limit: 1,
         }),
       );
+    },
+    /** Staff: every class type, by name. */
+    useClassTypes() {
+      return useQuery(
+        api.query("record.list", {
+          object: "bookings.classtype",
+          sort: { field: "name", direction: "asc" },
+          limit: 200,
+        }),
+      );
+    },
+    /** Staff: the terms not over on a day, soonest first. */
+    useTerms(today: string) {
+      return useQuery(
+        api.query("record.list", {
+          object: "bookings.term",
+          filter: { field: "until", op: "gte", value: today },
+          sort: { field: "from", direction: "asc" },
+          limit: 20,
+        }),
+      );
+    },
+    /** The make-up classes the member and their children still have to use. */
+    useMakeUps() {
+      return useQuery(api.query("x.bookings.makeUps", {}));
+    },
+    /** What pays for a class, for them to change; not read until it is given (null). */
+    usePayWith(input: In<"x.bookings.payWith"> | null) {
+      return useQuery({
+        ...api.query("x.bookings.payWith", input ?? { classId: "none" }),
+        enabled: input !== null,
+      });
+    },
+    /** The classes that take one of their make-ups; not read until it is given (null). */
+    useMakeUpClasses(input: In<"x.bookings.makeUpClasses"> | null) {
+      return useQuery({
+        ...api.query("x.bookings.makeUpClasses", input ?? { makeUpId: "none" }),
+        enabled: input !== null,
+      });
+    },
+    /** Staff: one person's make-ups still to use, and the class types one can be given for. */
+    useMakeUpsFor(personId: string) {
+      return useQuery(api.query("x.bookings.makeUpsFor", { personId }));
+    },
+    /** Staff: give a person a make-up by hand, with the reason. */
+    useMakeUpGive() {
+      return useMutation(api.mutation("x.bookings.makeUpGive"));
+    },
+    /** Staff: take a make-up off a person, with the reason. */
+    useMakeUpTakeOff() {
+      return useMutation(api.mutation("x.bookings.makeUpTakeOff"));
     },
     /** Staff: one class type, for the rules it has of its own. */
     useClassType(id: string) {

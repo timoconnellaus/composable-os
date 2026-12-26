@@ -89,6 +89,37 @@ allowance.get for up to 50 holders of one object at once (a customer's passes): 
 | `items[].period.used` | number | yes |   |   |
 | `items[].period.left` | number or null | yes |   | Uses that can still be spent in it; 0 when the holder cannot pay then, null when unlimited |
 
+## allowance.makeUp
+
+Tool-only (a pack's tool): the make-up that goes with a booking. For one still held, what cancelling it now into the state `to` would give; for one cancelled, the make-up it gave. `why` says why there is none. Staff any; a signed-in customer their own, or a child's. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Also | called only from a tool's run (`toolOnly`); host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 | An object that spends an allowance |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `to` | string |   | min length 1, max length 100 | The state a cancel would enter now |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `gives` | boolean | yes |   |   |
+| `id` | string or null | yes |   | The make-up, once it is given |
+| `until` | string or null | yes |   | The moment it ends; null: it does not |
+| `why` | `"off"`, `"too_late"`, `"most"`, `"back"`, `"nothing"` or null | yes |   | back: what paid gets it back instead. nothing: no use was spent |
+| `notice` | number or null | yes |   | For too_late: the minutes before that it needs |
+| `most` | number or null | yes |   | For most: how many one person may have |
+| `over` | `"at_once"`, `"month"`, `"term"` or null | yes |   | For most: what they are counted over |
+
 ## allowance.options
 
 Tool-only (a pack's tool): what a person holds that could pay for something not made yet (a booking, an appointment), judged as making it now would be: the pass or membership the host would spend first, then the others that can pay, then those that cannot with the reason. Each says the uses left then; `uses` is how many this one takes. Staff any person; a signed-in customer themselves or a child linked to them, and only what they may read. Read-only: nothing is held or spent.
@@ -119,4 +150,6 @@ Tool-only (a pack's tool): what a person holds that could pay for something not 
 | `items[].title` | string or null | yes |   |   |
 | `items[].reason` | string or null | yes |   | Why it cannot pay; null when it can |
 | `items[].left` | number or null | yes |   | Uses left then; null is unlimited |
+| `items[].uses` | number | yes |   | How many of its uses this takes |
+| `items[].starts` | `"booking"`, `"visit"`, `"staff"` or null | yes |   | Its days have not begun: what begins them; null once they have |
 | `items[].until` | string or null | yes |   | When it ends, where the caller may read it |

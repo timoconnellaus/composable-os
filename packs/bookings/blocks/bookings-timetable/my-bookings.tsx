@@ -24,6 +24,7 @@ import { useState } from "react";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { useClassLink, useClock } from "./class-link.ts";
+import { type MakeUpHooks, MakeUps } from "./make-ups.tsx";
 import {
   MyBookingsView,
   type MyBookingsViewProps,
@@ -36,7 +37,8 @@ type Hooks = Pick<
   BookingsHooks,
   "useMyBookings" | "useFamily" | "useCancel" | "useLeaveWaitlist" | "useJoinLink"
 > &
-  WeeklyHooks;
+  WeeklyHooks &
+  MakeUpHooks;
 
 /** The question a row's action opened: a cancel the host answered (in time or late), or a leave. */
 export type Asked =
@@ -230,6 +232,7 @@ export function MyBookings({ bookings }: { bookings: Hooks }) {
   return (
     <section className="grid gap-4" aria-label="My bookings">
       <MyBookingsView {...props} />
+      <MakeUps bookings={bookings} say={setMessage} stale={stale} />
       <WeeklyBookings
         bookings={bookings}
         personId={self?.personId}

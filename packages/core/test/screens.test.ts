@@ -93,7 +93,7 @@ const CLASSES = [
   "bookings/today",
 ];
 /** Who has a class every week, on the class and on the person, for the desk (stage 166). */
-const WEEKLY = ["bookings/classWeekly", "bookings/personWeekly"];
+const WEEKLY = ["bookings/classWeekly", "bookings/personMakeUps", "bookings/personWeekly"];
 const BOOKINGS = [...CLASSES, ...WEEKLY, "bookings/classTypeRules", "bookings/settings"].sort();
 // What one to ones there are, their lengths and prices (stage 152): whoever may change records,
 // never a coach.
