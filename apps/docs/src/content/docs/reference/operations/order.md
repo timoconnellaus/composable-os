@@ -639,6 +639,7 @@ Whether the signed-in customer can pay in the phone app here, and the card they 
 | `of` | object |   |   | What they would pay for: { object, values } as they would make it |
 | `of.object` | string | yes | min length 1, max length 80 |   |
 | `of.values` | map of any | yes |   |   |
+| `of.personId` | string |   | min length 1, max length 64 | Who for; left out, themselves |
 
 ### Output
 
@@ -935,6 +936,38 @@ An order's money in detail, for staff: each checkout opened, each payment (the p
 | `refundable[].method` | string | yes |   |   |
 | `refundable[].paid` | number | yes |   |   |
 | `refundable[].refundable` | number | yes |   |   |
+
+## order.prices
+
+What things on sale cost, for a list of them: what everybody pays, what people on a plan pay, and what the person asked about would pay for one now. A visitor pays what everybody pays. A signed-in customer asks for themselves or someone they act for; staff name a person. Before any offer (discount.onSale); what a purchase comes to is order.quote's. Plans are not answered. Amounts are in the currency's minor unit; 0 is free. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer`, `public` |
+| Also | host-internal (`hostInternal`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 | What is sold, e.g. ticketing.tickettype |
+| `ids` | array of string | yes | at least 1, at most 100 |   |
+| `personId` | string |   | min length 1, max length 64 | Who it is for (per_…) |
+| `location` | string |   | min length 1, max length 64 | The home location to price them at; left out, the person's own |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `currency` | string or null | yes |   |   |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].price` | integer or null | yes |   | What everybody pays; null: it has no price yet |
+| `items[].member` | integer or null | yes |   | What people on a plan pay; null: the same as everybody |
+| `items[].somePlans` | boolean | yes |   | Only some plans get the lower price |
+| `items[].yours` | integer or null | yes |   | What this person pays for one |
 
 ## order.quote
 

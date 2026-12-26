@@ -797,7 +797,14 @@ export interface SellableDefinition {
   /** What the price is in, when declared or the price field says; else the deployment's. */
   currency?: string | undefined;
   /** Date or datetime fields: on sale from `from` and until `until`. Either may be left out. */
-  saleWindow?: { from?: string | undefined; until?: string | undefined } | undefined;
+  saleWindow?:
+    | {
+        from?: string | undefined;
+        until?: string | undefined;
+        /** When people on a plan may buy, ahead of `from` (ADR 2433). */
+        membersFrom?: string | undefined;
+      }
+    | undefined;
   /** A number field: the most of one record one order may hold. */
   maxPerOrder?: string | undefined;
   /** The deposit for one and the date the balance is due; offered when both have a value. */
@@ -845,6 +852,38 @@ export interface SellableDefinition {
     earned: "at_sale" | "over_period" | "per_use" | "at_date";
     at?: string | undefined;
   };
+  /** What members pay (ADR 2430): the SDK's MemberPriceSpec. Paths, for an object with `moves`. */
+  memberPrice?: { price: string; plans?: string | undefined } | undefined;
+  /** One may cost nothing (ADR 2431): any of them, or only at the member price. */
+  mayBeFree?: true | "members" | undefined;
+  /** The buyer says what they pay (ADR 2432); `cause` is a path as declared. */
+  payWhatYouLike?:
+    | {
+        on: string;
+        least?: string | undefined;
+        suggested?: string | undefined;
+        cause?: string | undefined;
+      }
+    | undefined;
+  /** Who each one is for (ADR 2433): `of` a relation field, the limits paths as declared. */
+  people?:
+    | {
+        of?: string | undefined;
+        each?: string | undefined;
+        family?: string | undefined;
+        others?: string | undefined;
+      }
+    | undefined;
+  /** What giving one up gives back (ADR 2434): paths as declared. */
+  pullOut?:
+    | {
+        at: string;
+        moneyDays: string;
+        moneyPart?: string | undefined;
+        creditHours: string;
+        creditPart?: string | undefined;
+      }
+    | undefined;
   /** Goods (ADR 0682): `soldIn` a path to a select of online, in_person, both, as declared. */
   goods?: { soldIn?: string | undefined } | undefined;
   /** A delivery option (ADR 0682): its kind, free over, countries and active fields. */

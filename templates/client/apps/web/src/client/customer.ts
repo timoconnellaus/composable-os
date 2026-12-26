@@ -769,7 +769,7 @@ export type Operations = {
    */
   "order.inApp": {
     kind: "query";
-    input: { of?: { object: string; values: Record<string, unknown> } };
+    input: { of?: { object: string; values: Record<string, unknown>; personId?: string } };
     output: { on: boolean; price: (number) | (null); currency: (string) | (null); card: ({ brand: string; last4: string }) | (null) };
   };
   /**
@@ -795,6 +795,14 @@ export type Operations = {
     kind: "mutation";
     input: { id: string; savedCard?: boolean; credit?: boolean };
     output: { next: ("page") | ("card") | ("paying") | ("paid"); url: (string) | (null); amount: number; currency: string; credit: number; expiresAt: (string) | (null) };
+  };
+  /**
+   * What things on sale cost, for a list of them: what everybody pays, what people on a plan pay, and what the person asked about would pay for one now. A visitor pays what everybody pays. A signed-in customer asks for themselves or someone they act for; staff name a person. Before any offer (discount.onSale); what a purchase comes to is order.quote's. Plans are not answered. Amounts are in the currency's minor unit; 0 is free. Read-only.
+   */
+  "order.prices": {
+    kind: "query";
+    input: { object: string; ids: string[]; personId?: string; location?: string };
+    output: { currency: (string) | (null); items: ({ id: string; price: (number) | (null); member: (number) | (null); somePlans: boolean; yours: (number) | (null) })[] };
   };
   /**
    * Price a basket without starting an order: the host's price of each line, the delivery (its postage, nothing when the goods reach the option's free-over amount), the total and what is available, exactly as order.start would charge. Holds nothing and writes nothing: stock is held only once an order is started. Refuses what order.start refuses (not for sale, not sold that way, an address outside the option's countries) and reports, in `problems`, what the buyer still has to do (choose a delivery, give an address) and what is sold out or short; `ready` is true when none is left. Money off is worked out as order.start would: a membership's price by itself, and `code` (the better of the two), without holding a use of it; a code that does not apply is reported as code_not_valid. Amounts are in the currency's minor unit. Read-only.
@@ -1232,22 +1240,23 @@ export const operations = {
   "my.list": { kind: "query", invalidates: [] },
   "needs.check": { kind: "query", invalidates: [] },
   "openingHours.now": { kind: "query", invalidates: [] },
-  "order.applyCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
-  "order.applyGiftCard": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
-  "order.cancel": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
-  "order.chargeSavedCard": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
-  "order.checkout": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
+  "order.applyCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.prices","order.quote","order.toPay","order.view"] },
+  "order.applyGiftCard": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.prices","order.quote","order.toPay","order.view"] },
+  "order.cancel": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.prices","order.quote","order.toPay","order.view"] },
+  "order.chargeSavedCard": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.prices","order.quote","order.toPay","order.view"] },
+  "order.checkout": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.prices","order.quote","order.toPay","order.view"] },
   "order.delivery.get": { kind: "query", invalidates: [] },
   "order.get": { kind: "query", invalidates: [] },
   "order.inApp": { kind: "query", invalidates: [] },
   "order.inAppState": { kind: "query", invalidates: [] },
-  "order.letGo": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
-  "order.payInApp": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
+  "order.letGo": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.prices","order.quote","order.toPay","order.view"] },
+  "order.payInApp": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.prices","order.quote","order.toPay","order.view"] },
+  "order.prices": { kind: "query", invalidates: [] },
   "order.quote": { kind: "query", invalidates: [] },
-  "order.removeCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
-  "order.removeGiftCard": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
-  "order.start": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
-  "order.startInApp": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.quote","order.toPay","order.view"] },
+  "order.removeCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.prices","order.quote","order.toPay","order.view"] },
+  "order.removeGiftCard": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.prices","order.quote","order.toPay","order.view"] },
+  "order.start": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.prices","order.quote","order.toPay","order.view"] },
+  "order.startInApp": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.inApp","order.inAppState","order.prices","order.quote","order.toPay","order.view"] },
   "order.toPay": { kind: "query", invalidates: [] },
   "order.view": { kind: "query", invalidates: [] },
   "owing.get": { kind: "query", invalidates: [] },
