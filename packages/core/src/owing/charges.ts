@@ -29,6 +29,8 @@ export type PendingCharge = Selectable<CorePendingChargeTable>;
 
 /** At most 1,000.00 of a two-decimal currency: a slip of the finger is not a charge. */
 export const MAX_CHARGE = 100_000;
+/** The rule of a joining fee that waited with its first payment (subscriptions/health-wait.ts). */
+export const JOINING_FEE = "joining_fee";
 /** The states a subscription still has a payment coming in. */
 const COMING = ["trialing", "active", "past_due"] as const;
 /** A row given to the provider with no answer is given again after this long. */
@@ -308,7 +310,8 @@ export function strandedCharges(db: Db) {
     .selectFrom("core_pending_charge as c")
     .leftJoin("core_subscription as s", "s.id", "c.subscription_id")
     .selectAll("c")
-    .select("s.state as subscription_state")
+    .leftJoin("core_health_wait as w", "w.subscription_id", "c.subscription_id")
+    .select(["s.state as subscription_state", "w.state as wait_state"])
     .where("c.state", "=", "waiting")
     .where("c.invoice_ref", "is", null)
     .where((eb) => eb.or([eb("s.id", "is", null), eb("s.state", "not in", [...COMING, "paused"])]))
@@ -316,7 +319,10 @@ export function strandedCharges(db: Db) {
     .limit(BATCH);
 }
 
-/** Moves each stranded charge to the person's next payment, or makes it an order to pay. */
+/**
+ * Moves each stranded charge to the person's next payment, or makes it an order to pay. A fee to join
+ * what never started is taken off.
+ */
 export async function rehomeCharges(ctx: HandlerContext): Promise<number> {
   const db = ctx.db as Db;
   let moved = 0;
@@ -325,6 +331,24 @@ export async function rehomeCharges(ctx: HandlerContext): Promise<number> {
     const over = row.subscription_state !== "unpaid";
     const free = await takeBack(ctx.integrations, db, row, over).catch(() => false);
     if (!free) continue;
+    if (row.rule === JOINING_FEE && row.wait_state && row.wait_state !== "started") {
+      // To join a membership that never started (ADR 2373): nobody owes it. (With no wait here, it
+      // was moved from one that did start, and is still owed.) Its claim is over with
+      // the subscription, and is dropped first: the database keeps a claimed row from removal.
+      const mine = db.updateTable("core_pending_charge").where("id", "=", row.id);
+      ctx.write(mine.set({ claimed_at: null }).where("state", "=", "waiting"));
+      ctx.write(
+        mine
+          .set({
+            state: "removed",
+            settled_at: ctx.now,
+            removed_reason: "The membership ended before it started",
+          })
+          .where("state", "=", "waiting"),
+      );
+      moved += 1;
+      continue;
+    }
     const next = await comingPayment(db, row.person_id, row.currency, row.subscription_id);
     const set = next
       ? { subscription_id: next.id, tax_code: next.tax_code, claimed_at: null, provider_ref: null }

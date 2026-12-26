@@ -23,6 +23,7 @@ import {
   runHealthRetention,
   runHealthSweep,
   runOwingDue,
+  runOwingHour,
   runPlanPriceSweep,
   sendHealthMail,
 } from "../src/index.ts";
@@ -431,18 +432,34 @@ describe("a yes that needs a doctor's letter", () => {
     expect(items.at(-1)).toMatchObject({ personId: who.principal.personId, what: "letter" });
     expect((await mine(who)).people[0].checks[0]).toMatchObject({ wants: "staff" });
 
-    // Whoever may open it, and whoever may not. A refused try is recorded, by whom and which.
+    // Whoever may open it, and whoever may not. A refused try by staff is recorded: who and which.
+    // The member's own opening is not a reader's (the review of PR 1342).
+    const readers = async () =>
+      (await run("health.opened", {}, staff())).items.filter(
+        (i: Any) => i.personId === who.principal.personId,
+      );
+    const [ownCopy] = (await run("photo.open", { ids: [file] }, as(who))).items;
+    const at = new URL(ownCopy.url, "https://gym.example.com");
+    await run(
+      "photo.serve",
+      {
+        id: file,
+        size: "large",
+        until: Number(at.searchParams.get("until")),
+        signature: at.searchParams.get("signature"),
+      },
+      as(who),
+    );
+    expect(await readers()).toEqual([]);
     expect((await run("photo.open", { ids: [file] }, staff())).items).toHaveLength(1);
-    expect((await run("photo.open", { ids: [file] }, as(who))).items).toHaveLength(1);
     expect((await run("photo.open", { ids: [file] }, as(other))).items).toHaveLength(0);
     expect((await run("photo.open", { ids: [file] }, staff(NOW, {}, coach))).items).toHaveLength(0);
     const tries = await rawSql.all<{ user_id: string }>(
       "SELECT user_id FROM core_audit WHERE operation = 'photo.open' AND CAST(result AS text) LIKE ? AND CAST(result AS text) LIKE '%refused%'",
       `%${file}%`,
     );
-    expect(tries.map((t) => t.user_id).sort()).toEqual(
-      [coach.id, other.principal.customerId].sort(),
-    );
+    expect(tries.map((t) => t.user_id)).toEqual([coach.id]);
+    expect(await readers()).toMatchObject([{ what: "tried" }]);
     for (const [name, input] of [
       ["health.waiting", {}],
       ["health.check.list", { personId: who.principal.personId }],
@@ -817,6 +834,182 @@ describe("paying", () => {
     await answer(held, ["heart"]);
     await buy([], held.email);
     await does("expecting", "read", { only: [{ object: KIND, id: boxing }] });
+  });
+});
+
+describe("one that waits, and never starts", () => {
+  /** `payer` joined for `holder` (themselves by default), who is held; the provider has confirmed. */
+  const waitingFor = async (payer: Buyer, holder = payer, fee = false) => {
+    const planId = fee ? await create(PLAN, { name: "With a fee", price: 6200 }) : plan;
+    if (fee) await create(`${EXT}.fee`, { name: "Joining", plan: planId, amount: 75 });
+    const started = await run(
+      "subscription.start",
+      {
+        plan: { object: PLAN, id: planId },
+        returnUrl: RETURN,
+        personId: payer.principal.personId,
+        email: payer.email,
+        holderPersonId: holder.principal.personId,
+      },
+      staff(),
+    );
+    expect(started.waits).toBe(true);
+    const id = started.subscriptionId as string;
+    const page = payments.gw.subscriptions.find((s) => s.subscriptionId === id) as Any;
+    const read = {
+      amount: page.amount,
+      trialEnd: page.trialEnd,
+      currentPeriodEnd: page.trialEnd,
+    };
+    return { id, read, confirm: () => deliver(providers(id, read), "checkout_completed") };
+  };
+  const erase = async (who: Buyer) => {
+    await run("person.delete", { id: who.principal.personId }, staff());
+    await run("person.erase", { id: who.principal.personId }, staff());
+  };
+  const asked = (id: string) =>
+    payments.gw.changes
+      .filter((c) => c.request.subscriptionId === id)
+      .map((c) => [c.method, c.request.when]);
+  const waitState = async (id: string) =>
+    (await rawSql.all<Any>("SELECT state FROM core_health_wait WHERE subscription_id = ?", id))[0]
+      ?.state;
+  const sweep = (days: number) => runPlanPriceSweep(db, extras(later(days)));
+
+  it("erasing the holder ends it at once, and the payer is never charged", async () => {
+    const [payer, holder] = [await buyer("payer"), await buyer("holder")];
+    await answer(holder, ["heart"]);
+    const { id, confirm } = await waitingFor(payer, holder);
+    await confirm();
+    await erase(holder);
+    expect(asked(id)).toEqual([["cancelSubscription", "now"]]);
+    await sweep(1);
+    expect(asked(id).map(([method]) => method)).not.toContain("changeSubscription");
+  });
+
+  it("nor is somebody who was both, though the erase could not reach the provider", async () => {
+    const who = await buyer();
+    await answer(who, ["heart"]);
+    const { id, confirm } = await waitingFor(who);
+    await confirm();
+    payments.gw.nextCancel = "throw";
+    await erase(who);
+    expect(await waitState(id)).toBe("waiting");
+    // The host's own step asks again, to end it and never to start it.
+    await sweep(1);
+    expect(asked(id)).toEqual([
+      ["cancelSubscription", "now"],
+      ["cancelSubscription", "now"],
+    ]);
+    expect(await waitState(id)).toBe("over");
+  });
+
+  it("nor when the provider confirms the page after the erase", async () => {
+    const [payer, holder] = [await buyer("payer"), await buyer("holder")];
+    await answer(holder, ["heart"]);
+    const { id, confirm } = await waitingFor(payer, holder);
+    await erase(holder);
+    await confirm();
+    expect(asked(id)).toEqual([["cancelSubscription", "now"]]);
+    await sweep(1);
+    expect(asked(id)).toHaveLength(1);
+  });
+
+  it("one set to end at the provider is not started when they are cleared", async () => {
+    const who = await buyer();
+    await answer(who, ["heart"]);
+    const { id, read, confirm } = await waitingFor(who);
+    await confirm();
+    await deliver(
+      providers(id, { ...read, cancelAtPeriodEnd: true, observedAt: later(1) }),
+      "updated",
+    );
+    await sendLetter(who, later(2));
+    await decide(who, { what: "ok" }, later(3));
+    await sweep(4);
+    expect(asked(id)).toEqual([]);
+  });
+
+  it("a joining fee whose start was refused is taken off when it ends, not owed", async () => {
+    const who = await buyer();
+    await answer(who, ["heart"]);
+    const { id, read, confirm } = await waitingFor(who, who, true);
+    await confirm();
+    await sendLetter(who, later(1));
+    payments.gw.nextChange = "refused";
+    await decide(who, { what: "ok" }, later(2));
+    expect(await waitState(id)).toBe("waiting");
+    // Being given to the provider, with its answer lost, when the membership ends.
+    payments.gw.nextCharge = "lost";
+    const owing = (at: number) => ({
+      crm: db,
+      integrations: mail.runtime,
+      events,
+      clock: () => new Date(later(at)),
+    });
+    await runOwingDue(owing(2));
+    await deliver(
+      providers(id, {
+        ...read,
+        status: "canceled",
+        endedAt: later(3),
+        endReason: "canceled",
+        observedAt: later(3),
+      }),
+      "updated",
+    );
+    await runOwingHour(owing(4));
+    await sweep(4);
+    const charges = await rawSql.all<Any>(
+      "SELECT state, order_id FROM core_pending_charge WHERE person_id = ?",
+      who.principal.personId,
+    );
+    expect(charges).toEqual([{ state: "removed", order_id: null }]);
+    expect(await waitState(id)).toBe("over");
+    const orders = await rawSql.all(
+      "SELECT id FROM core_order WHERE person_id = ?",
+      who.principal.personId,
+    );
+    expect(orders).toEqual([]);
+  });
+
+  it("a joining fee of one that did start is still owed when the next one ends too", async () => {
+    const who = await buyer();
+    await answer(who, ["heart"]);
+    const { id, read, confirm } = await waitingFor(who, who, true);
+    await confirm();
+    // Moved there when the first one ended: that one never waited.
+    await rawSql.run("DELETE FROM core_health_wait WHERE subscription_id = ?", id);
+    await rawSql.run(
+      `INSERT INTO core_pending_charge (id, person_id, amount, currency, title, source, rule,
+         occasion, state, subscription_id, created_at)
+       VALUES ('moved', ?, 7500, 'AUD', 'Joining', 'rule', 'joining_fee', 'joining_fee:first:x',
+         'waiting', ?, ?)`,
+      who.principal.personId,
+      id,
+      NOW,
+    );
+    await deliver(
+      providers(id, {
+        ...read,
+        status: "canceled",
+        endedAt: later(1),
+        endReason: "canceled",
+        observedAt: later(1),
+      }),
+      "updated",
+    );
+    await runOwingHour({
+      crm: db,
+      integrations: mail.runtime,
+      events,
+      clock: () => new Date(later(2)),
+    });
+    const [fee] = await rawSql.all<Any>(
+      "SELECT state, order_id FROM core_pending_charge WHERE id = 'moved'",
+    );
+    expect(fee.state).not.toBe("removed");
+    expect(fee.order_id).toBeTruthy();
   });
 });
 

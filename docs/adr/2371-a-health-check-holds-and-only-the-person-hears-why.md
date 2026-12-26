@@ -12,6 +12,7 @@ Status: accepted, 2026-12-25 (stage 177). Builds on
 3. **The reason is private.** The person, whoever answers for them and staff with `agreements:health`
    read "We need a letter from your doctor." Everybody else reads "Bookings are on hold": other staff,
    the check-in tablet, a pack's tool, an AI and the audit log's row of the refusal.
+   A customer hears another person's reason only while their family link is live.
 4. **"Book anyway" does not pass it**, at the desk or at the door. The way past is to read the form.
 5. **An email says "We've read your form"** and nothing of what was said. A child's goes to their
    parents. A notice to staff names nobody.

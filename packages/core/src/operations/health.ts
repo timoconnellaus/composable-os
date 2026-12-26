@@ -935,7 +935,8 @@ export const healthOpened = defineOperation({
         coalesce(CAST(a.result AS jsonb) ->> 'personId', f.person_id) AS person,
         CAST(a.result AS jsonb) #>> '{refused,0}' AS refused
       FROM core_audit a
-      LEFT JOIN core_user u ON u.id = a.user_id
+      -- Staff only: a member or a parent opening their own letter is not a reader of it.
+      JOIN core_user u ON u.id = a.user_id
       LEFT JOIN core_member_file f ON f.object_type = 'health_letter' AND f.id = coalesce(
         CAST(a.result AS jsonb) #>> '{files,0}', CAST(a.result AS jsonb) #>> '{refused,0}')
       WHERE a.operation IN ('health.check.get', 'agreement.answers.get', 'photo.serve', 'photo.open')

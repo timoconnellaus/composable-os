@@ -44285,7 +44285,7 @@
                   },
                   "final": {
                     "type": "boolean",
-                    "description": "Nobody can let them past it"
+                    "description": "Nobody can let them past it; always false for an AI"
                   }
                 },
                 "required": [
@@ -122024,7 +122024,7 @@
           },
           "waits": {
             "type": "boolean",
-            "description": "Nothing is charged yet: a health answer has to be read, or a doctor's letter, before they can train, and the first payment starts then"
+            "description": "Nothing is charged yet: their bookings are on hold, and the first payment starts once that is over"
           },
           "expiresAt": {
             "type": [
@@ -136064,7 +136064,7 @@
                   },
                   "final": {
                     "type": "boolean",
-                    "description": "Nobody can let them past it"
+                    "description": "Nobody can let them past it; always false for an AI"
                   }
                 },
                 "required": [

@@ -456,7 +456,9 @@ export const photoOpen = defineOperation({
       if (await mayOpen(ctx, row)) items.push(await signed(ctx, row));
       // Someone on the staff who may not read health answers tried a doctor's letter: kept on
       // record, though they are told no more than anyone.
-      else if (row.object_type === HEALTH_LETTER) ctx.auditRead?.({ refused: [row.id] });
+      else if (row.object_type === HEALTH_LETTER && ctx.principal.kind === "staff") {
+        ctx.auditRead?.({ refused: [row.id] });
+      }
     }
     return { items };
   },

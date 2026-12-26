@@ -11,6 +11,7 @@ Status: accepted, 2026-12-25 (stage 177). Builds on
    themselves once grown up, and staff with `agreements:health`. A child's account may not.
 3. **Every opening is recorded, and so is a try.** `photo.open` leaves out a file its caller may not
    see and says nothing about it; for a letter it also writes the try to the audit log.
+   "Who opened this" lists staff only: the person or their parent opening their own letter is not on it.
 4. **Once sent it stays.** Staff may have decided by it.
 5. **The page for the doctor** (`/api/v1/health/letter-form/<check>.pdf`) has the name, what the letter
    should say and boxes to fill in. It never says what was answered.

@@ -8,13 +8,17 @@ import type { HandlerContext } from "../operation.ts";
 import { holdsPermission } from "../principals.ts";
 import { isStaffPersonsCall } from "../records/anyway.ts";
 import { callerOf } from "../records/transitions.ts";
+import { isLiveDependant } from "../visibility/guardians.ts";
 import type { Hears } from "./may.ts";
 
 export async function hearsOf(ctx: HandlerContext, personId: string): Promise<Required<Hears>> {
   const caller = callerOf(ctx);
   if (caller.kind === "customer") {
-    const own = caller.personId === personId;
-    return { why: true, health: !own || !isMinor(await personFacts(ctx.db, personId, ctx.now)) };
+    const health =
+      caller.personId === personId
+        ? !isMinor(await personFacts(ctx.db, personId, ctx.now))
+        : await isLiveDependant(ctx.db, caller.personId, personId);
+    return { why: true, health };
   }
   if (!isStaffPersonsCall(ctx)) return { why: false, health: false };
   const holds = (permission: "people:hold" | "agreements:health") =>

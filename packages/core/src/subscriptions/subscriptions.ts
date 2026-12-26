@@ -81,7 +81,7 @@ export interface StartedSubscription {
   freeUntil: string | null;
   /** Why the plan's trial was not given: a guest (`sign_in`), or the holder had one (`used`). */
   noTrial: NoTrial | null;
-  /** Nothing is charged until a health answer lets the holder train (stage 177): then it starts. */
+  /** Nothing is charged until a hold on the holder is over (stage 177): then it starts. */
   waits: boolean;
   expiresAt: string | null;
 }

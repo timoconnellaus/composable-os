@@ -419,7 +419,7 @@ const reasonOut = z.object({
   words: z.string().nullable().describe("The sentence the person reads; null for an AI"),
   step: z.enum(DOOR_STEPS).describe("What puts it right"),
   from: z.string().nullable().describe("When it ends by itself, if that is known"),
-  final: z.boolean().describe("Nobody can let them past it"),
+  final: z.boolean().describe("Nobody can let them past it; always false for an AI"),
 });
 
 /** Staff read what the person reads; why someone is on hold only as `hearsOf` says. */
@@ -430,7 +430,8 @@ const staffReason = (ctx: HandlerContext, reason: DoorReason | null) =>
     words: ctx.actor === "human" ? reason.words : null,
     step: reason.step,
     from: reason.from,
-    final: reason.final === true,
+    // Only a health check is final, which is not for an AI to know (ADR 2371).
+    final: ctx.actor === "human" && reason.final === true,
   };
 
 const bookedOut = z.object({

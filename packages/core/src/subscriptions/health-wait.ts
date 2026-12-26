@@ -10,7 +10,7 @@
 //
 // Days up to a shared payment day are not charged for: there is no page left to take them on.
 import type { CoreDatabase, CoreSubscriptionCheckoutTable } from "@composable-os/db";
-import { jsonColumn } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { type Kysely, type Selectable, sql } from "kysely";
 import { loadHealthHolds } from "../health/checks.ts";
 import { newId } from "../ids.ts";
@@ -21,6 +21,8 @@ import {
   type ProviderSubscription,
   paymentsTarget,
 } from "../orders/gateway.ts";
+import { JOINING_FEE } from "../owing/charges.ts";
+import { jsonList } from "../records/common.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { NO_MOVE, readFromProvider } from "./changes.ts";
 import { askEraseEnd } from "./erase.ts";
@@ -71,15 +73,20 @@ export function keepWait(ctx: HandlerContext, id: string, terms: WaitTerms): voi
   );
 }
 
-export async function isWaiting(db: Db, subscriptionId: string): Promise<boolean> {
-  const row = await db
+/** Which of these subscriptions wait. */
+export async function waitingAmong(db: Db, ids: readonly string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const rows = await db
     .selectFrom("core_health_wait")
     .select("subscription_id")
-    .where("subscription_id", "=", subscriptionId)
+    .where("subscription_id", "in", jsonList(ids))
     .where("state", "=", "waiting")
-    .executeTakeFirst();
-  return row !== undefined;
+    .execute();
+  return new Set(rows.map((row) => row.subscription_id));
 }
+
+export const isWaiting = async (db: Db, subscriptionId: string): Promise<boolean> =>
+  (await waitingAmong(db, [subscriptionId])).has(subscriptionId);
 
 /** Whether the checkout `id` waited, also once it has started. */
 export async function waited(db: Db, id: string): Promise<boolean> {
@@ -189,7 +196,7 @@ async function addFees(db: Db, sub: SubscriptionRow, fees: JoiningFee[], now: st
         currency: sub.currency,
         title: fee.name,
         source: "rule" as const,
-        rule: "joining_fee",
+        rule: JOINING_FEE,
         occasion: `joining_fee:${sub.id}:${fee.id}`,
         state: "waiting" as const,
         subscription_id: sub.id,
@@ -201,6 +208,13 @@ async function addFees(db: Db, sub: SubscriptionRow, fees: JoiningFee[], now: st
     .execute();
 }
 
+/** Erase clears who is on one (ON DELETE SET NULL): it is ended, never started. */
+const withoutBoth = (sub: SubscriptionRow) => !sub.payer_person_id || !sub.holder_person_id;
+
+/** One set to end at the provider is left to end. */
+const startable = (sub: SubscriptionRow) =>
+  !withoutBoth(sub) && !flag(sub.cancel_at_period_end) && sub.cancel_at === null;
+
 /**
  * Asks the provider to start charging one that waited: its holder can train now. True when it was
  * asked. The subscription's own dates that count from its first day are written before the ask: it
@@ -208,6 +222,7 @@ async function addFees(db: Db, sub: SubscriptionRow, fees: JoiningFee[], now: st
  */
 async function startOne(ctx: Asking, row: Waiting, now: string): Promise<boolean> {
   const { sub, terms } = row;
+  if (!startable(sub)) return false;
   if (row.askedAt && plus(row.askedAt, ASK_AGAIN_MS) > now) return false;
   const claimed = await ctx.db
     .updateTable("core_health_wait")
@@ -322,7 +337,8 @@ export const waitsOpen = sql<boolean>`EXISTS (SELECT 1 FROM core_health_wait WHE
 /**
  * The 5-minute step (`health.paymentSweep`, a host step): starts what can start (days off that are
  * over, a page finished after the letter was read, an ask that failed), closes what ended or was
- * never finished, and ends one the provider would soon charge although nobody cleared them.
+ * never finished, and ends one the provider would soon charge although nobody cleared them, or
+ * with nobody left on one side of it.
  */
 export async function sweepHealthWaits(
   ctx: HandlerContext,
@@ -331,7 +347,7 @@ export async function sweepHealthWaits(
   const holders = rows.flatMap((r) => (r.sub.holder_person_id ? [r.sub.holder_person_id] : []));
   const held = await loadHealthHolds(ctx.db, holders, ctx.now);
   const start: Waiting[] = [];
-  const tooLong: Waiting[] = [];
+  const over: Waiting[] = [];
   for (const row of rows) {
     const { sub } = row;
     if (sub.state === "ended" || sub.state === "expired") {
@@ -348,11 +364,12 @@ export async function sweepHealthWaits(
           .set({ state: "started" })
           .where("subscription_id", "=", sub.id),
       );
-    } else if (!sub.holder_person_id || !held.has(sub.holder_person_id)) {
+    } else if (withoutBoth(sub) || plus(row.createdAt, GIVE_UP_MS) <= ctx.now) {
+      // Also one whose erase could not reach the provider.
+      over.push(row);
+    } else if (startable(sub) && !held.has(sub.holder_person_id as string)) {
       if (row.askedAt) await tellNotStarted(ctx, sub);
       start.push(row);
-    } else if (plus(row.createdAt, GIVE_UP_MS) <= ctx.now) {
-      tooLong.push(row);
     }
   }
   ctx.write(
@@ -374,7 +391,7 @@ export async function sweepHealthWaits(
   return afterCommit(async () => {
     let started = 0;
     for (const row of start) if (await startOne(ctx, row, ctx.now)) started += 1;
-    for (const { sub } of tooLong) {
+    for (const { sub } of over) {
       const ended = await askEraseEnd(
         ctx,
         { id: sub.id, provider: sub.provider, ref: sub.provider_ref },

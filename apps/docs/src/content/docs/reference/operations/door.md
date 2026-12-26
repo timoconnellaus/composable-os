@@ -117,7 +117,7 @@ Whether a person may come in at a location right now, and the first thing that s
 | `reason.words` | string or null | yes |   | The sentence the person reads; null for an AI |
 | `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"`, `"health"` | yes |   | What puts it right |
 | `reason.from` | string or null | yes |   | When it ends by itself, if that is known |
-| `reason.final` | boolean | yes |   | Nobody can let them past it |
+| `reason.final` | boolean | yes |   | Nobody can let them past it; always false for an AI |
 | `nobodyOn` | boolean | yes |   | Nobody is on now |
 | `booked` | array of object | yes |   |   |
 | `booked[].object` | string | yes |   |   |

@@ -323,8 +323,8 @@ export const subscriptionStart = defineOperation({
     waits: z
       .boolean()
       .describe(
-        "Nothing is charged yet: a health answer has to be read, or a doctor's letter, before " +
-          "they can train, and the first payment starts then",
+        "Nothing is charged yet: their bookings are on hold, and the first payment starts once " +
+          "that is over",
       ),
     expiresAt: z.string().nullable(),
   }),

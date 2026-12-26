@@ -586,6 +586,7 @@ async function createFromCheckout(
       cancelAtPeriodEnd: read.cancelAtPeriodEnd,
       cancelAt: read.cancelAt,
       currentPeriodEnd: read.currentPeriodEnd,
+      waits: read.waits,
     });
     const asked = when
       ? await askEraseEnd(ctx, { id: checkout.id, provider: event.provider, ref: read.ref }, when)

@@ -66,7 +66,7 @@ Check a person in: they came, with or without something booked. What they are bo
 | `reason.words` | string or null | yes |   | The sentence the person reads; null for an AI |
 | `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"`, `"health"` | yes |   | What puts it right |
 | `reason.from` | string or null | yes |   | When it ends by itself, if that is known |
-| `reason.final` | boolean | yes |   | Nobody can let them past it |
+| `reason.final` | boolean | yes |   | Nobody can let them past it; always false for an AI |
 | `ticked` | object or null | yes |   | What was ticked |
 | `ticked.object` | string | yes |   |   |
 | `ticked.id` | string | yes |   |   |
