@@ -19,6 +19,7 @@ import { createLevelsHooks } from "@composable-os/pack-levels/client";
 import { createMembershipsHooks } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { createProgramsHooks } from "@composable-os/pack-programs/client";
+import { createTicketingHooks } from "@composable-os/pack-ticketing/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Linking } from "react-native";
@@ -35,8 +36,11 @@ import { levelsPart } from "./blocks/levels-native-mine/my-levels.tsx";
 import { PlansScreen } from "./blocks/memberships-native-plans/plans-screen.tsx";
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
+import { eventOpener } from "./blocks/ticketing-native-events/calendar-opener.tsx";
+import { eventsPart } from "./blocks/ticketing-native-events/events-part.tsx";
 import { addToPhone } from "./calendar.ts";
 import { lastLocation } from "./last-location.ts";
+import { messageUs } from "./message-us.ts";
 import { paySheet } from "./pay-sheet.ts";
 
 export type TabKey = MemberTab;
@@ -60,6 +64,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
       levels: createLevelsHooks(react, session.api),
       memberships: createMembershipsHooks(react, session.api),
       programs: createProgramsHooks(react, session.api),
+      ticketing: createTicketingHooks(react, session.api),
       hours: createOpeningHoursHooks(react, session.api),
       locations: createLocationHooks(react, session.api),
       door: createDoorHooks(react, session.api),
@@ -90,11 +95,22 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     mediaUrl,
     pay: hooks.pay,
   });
+  // An event: a card on Home, and its page from there and from the calendar.
+  const events = useMemo(
+    () => ({
+      ticketing: hooks.ticketing,
+      pay: hooks.pay,
+      agreements: account.agreements,
+      onMessage: () => void messageUs(session.api, app.websiteUrl),
+    }),
+    [hooks, session, account.agreements, app.websiteUrl],
+  );
   return useMemo(
     () =>
       memberTabs({
         ...account,
         home: [
+          eventsPart(events),
           newsPart({
             content: hooks.content,
             mediaUrl,
@@ -110,6 +126,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
           openers: {
             ...oneToOneOpener(hooks.bookings, hooks.pay),
             ...roomOpener(hooks.bookings, hooks.pay),
+            ...eventOpener(events),
           },
           addToPhone,
           pay: hooks.pay,
@@ -147,6 +164,6 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},
       }),
-    [account, hooks, mediaUrl, app.websiteUrl, coaches, oneToOnes, rooms],
+    [account, hooks, mediaUrl, app.websiteUrl, coaches, oneToOnes, rooms, events],
   );
 }

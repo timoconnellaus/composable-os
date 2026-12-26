@@ -214,7 +214,9 @@ describe("ticketing pack (test host)", () => {
         timeZone: "Asia/Bangkok",
         venue: "Phuket",
         eventStatus: "ended",
+        image: null,
         ticketTypeName: "Shared",
+        friend: false,
         know: [],
       },
     ]);

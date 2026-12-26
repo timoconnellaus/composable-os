@@ -469,6 +469,7 @@ export const myTickets = defineTool({
   input: z.object({
     event: z.string().min(1).max(64).optional().describe("Only tickets for this event"),
     code: z.string().trim().min(1).max(64).optional().describe("Only the ticket with this code"),
+    id: z.string().min(1).max(64).optional().describe("Only this ticket"),
     state: z.enum(["valid", "used", "void"]).optional(),
     cursor: z.string().max(1000).optional(),
     limit: z.number().int().min(1).max(100).default(50),
@@ -486,6 +487,8 @@ export const myTickets = defineTool({
         endsAt: z.string().nullable(),
         timeZone,
         venue: z.string().nullable(),
+        image: z.string().nullable().describe("The event's picture"),
+        friend: z.boolean().describe("The place can go to a friend: message the business"),
         eventStatus: z
           .string()
           .nullable()
@@ -501,6 +504,7 @@ export const myTickets = defineTool({
   async handler(input, ctx) {
     const conditions = [
       ...(input.event ? [{ field: "event", op: "eq", value: input.event }] : []),
+      ...(input.id ? [{ field: "id", op: "eq", value: input.id }] : []),
       ...(input.code ? [{ field: "code", op: "eq", value: input.code }] : []),
       ...(input.state ? [{ field: "state", op: "eq", value: input.state }] : []),
     ];
@@ -557,6 +561,8 @@ export const myTickets = defineTool({
           endsAt: text(event.endsAt),
           timeZone: text(event.timezone),
           venue: text(event.venue),
+          image: text(event.image),
+          friend: event.friend === true,
           eventStatus: text(event.status),
           ticketTypeName: text(type.name),
           know: lines[eventIds.indexOf(eventId ?? "")] ?? [],

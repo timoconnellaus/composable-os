@@ -6,12 +6,13 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
-    "./client": "./client/index.ts"
+    "./client": "./client/index.ts",
+    "./messages": "./messages/en.ts"
   },
   "description": "Ticketing: events, ticket types for sale and the tickets a paid order grants, check-in at the door and the door role (stage 27). Installed in every deployment of a product that lists it. Bundled as source into cos-runner.",
   "scripts": {
-    "typecheck": "tsgo --noEmit && tsgo --noEmit -p blocks/tsconfig.web.json && tsgo --noEmit -p blocks/tsconfig.native.json",
-    "test": "vitest run"
+    "typecheck": "tsgo --noEmit && tsgo --noEmit -p blocks/tsconfig.web.json && tsgo --noEmit -p blocks/tsconfig.native.json && tsgo --noEmit -p test/tsconfig.json",
+    "test": "vitest run && vitest run -c test/vitest.dom.config.ts"
   },
   "dependencies": {
     "@composable-os/client": "workspace:*",
@@ -20,12 +21,17 @@
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261104.1",
     "@composable-os/config": "workspace:*",
+    "@tanstack/react-query": "5.105.3",
     "@types/node": "24.19.2",
     "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "happy-dom": "21.0.4",
+    "lucide-react-native": "1.67.0",
     "radix-ui": "1.8.1",
     "react": "19.3.1",
+    "react-dom": "19.3.1",
     "react-native": "0.88.1",
     "tailwind-merge": "3.7.0",
     "typescript": "6.0.3",

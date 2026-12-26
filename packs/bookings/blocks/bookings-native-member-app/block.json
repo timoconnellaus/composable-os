@@ -36,7 +36,8 @@
       "bookings-native-one-to-ones",
       "bookings-native-coaches",
       "bookings-native-rooms",
-      "memberships-native-plans"
+      "memberships-native-plans",
+      "ticketing-native-events"
     ]
   },
   "noPurchase": true

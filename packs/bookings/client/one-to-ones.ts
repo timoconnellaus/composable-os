@@ -49,7 +49,9 @@ export function shortPrice(amount: number | null, currency: string | null | unde
 
 /** "30, 45 or 60 min · from $50": the lengths of one, and what the cheapest costs on its own. */
 export function lengthsAndPrice(
-  service: Pick<OneToOneService, "lengths" | "video">,
+  service: Pick<OneToOneService, "video"> & {
+    lengths: readonly Pick<OneToOneService["lengths"][number], "minutes" | "price">[];
+  },
   currency: string | null,
 ): string {
   const minutes = service.lengths.map((l) => String(l.minutes));
