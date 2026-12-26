@@ -89,10 +89,10 @@ ADRs 2320 to 2329, migrations 2520 to 2529. No migration was needed: the objects
 
 ## Status
 
-- **Step 1** — built — PR #0000 — Private records a coach may write, with a file, adults only
+- **Step 1** — built — PR #1357 — Private records a coach may write, with a file, adults only
 
-- **Step 2** — built — PR #0000 — The pack's objects, settings and tools, and percentages in kilos
+- **Step 2** — built — PR #1357 — The pack's objects, settings and tools, and percentages in kilos
 
-- **Step 3** — built — PR #0000 — The phone's screens
+- **Step 3** — built — PR #1357 — The phone's screens
 
-- **Step 4** — built — PR #0000 — The coach's screens on the web, the demo gym's tests, and the docs
+- **Step 4** — built — PR #1357 — The coach's screens on the web, the demo gym's tests, and the docs
