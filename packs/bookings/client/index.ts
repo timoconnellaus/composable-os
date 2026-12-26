@@ -132,6 +132,12 @@ export type BookingsOperations = {
   "x.bookings.returnUse": { kind: "mutation" } & Io<typeof returnUse>;
   // Late cancels and no-shows (stage 164): the desk's list, letting someone off, a member's count.
   "x.bookings.missed": { kind: "query" } & Io<typeof missed>;
+  /** Which of the named pack tools the signed-in person may call (ADR 1001). */
+  "access.mine": {
+    kind: "query";
+    input: { operations?: string[] };
+    output: { operations: string[] };
+  };
   "x.bookings.letOff": { kind: "mutation" } & Io<typeof letOff>;
   "x.bookings.myMisses": { kind: "query" } & Io<typeof myMisses>;
   "x.bookings.findPeople": { kind: "query" } & Io<typeof findPeople>;
@@ -708,6 +714,7 @@ export const BOOKINGS_HOOKS_CALL = {
   useCancelFor: ["x.bookings.cancelFor"],
   useReturnUse: ["x.bookings.returnUse"],
   useMissed: ["x.bookings.missed"],
+  useClassMisses: ["access.mine", "x.bookings.missed"],
   useLetOff: ["x.bookings.letOff"],
   useMyMisses: ["x.bookings.myMisses"],
   useFindPeople: ["x.bookings.findPeople"],
@@ -878,6 +885,17 @@ function allBookingsHooks(
     /** Staff: the late cancels and no-shows of the last days, or one person's (stage 164). */
     useMissed(input: In<"x.bookings.missed"> = {}) {
       return useQuery(api.query("x.bookings.missed", input));
+    },
+    /**
+     * One class's, for the class's list, which a coach opens too: asked for only when the host says
+     * this person may read them (`access.mine`), as the front desk may and a coach alone may not.
+     */
+    useClassMisses(classId: string) {
+      const access = useQuery(api.query("access.mine", { operations: ["x.bookings.missed"] }));
+      return useQuery({
+        ...api.query("x.bookings.missed", { classId }),
+        enabled: Boolean(access.data?.operations.includes("x.bookings.missed")),
+      });
     },
     /** A person on the staff lets someone off one, with a reason: `{ bookingId, reason }`. */
     useLetOff() {

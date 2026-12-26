@@ -5,10 +5,10 @@ import { missKind } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { MissRows } from "./miss-rows.tsx";
 
-export type ClassMissHooks = Pick<BookingsHooks, "useMissed" | "useLetOff">;
+export type ClassMissHooks = Pick<BookingsHooks, "useClassMisses" | "useLetOff">;
 
 export function ClassMisses({ bookings, classId }: { bookings: ClassMissHooks; classId: string }) {
-  const read = bookings.useMissed({ classId });
+  const read = bookings.useClassMisses(classId);
   if (!read.data?.items.length) return null;
   return (
     <MissRows

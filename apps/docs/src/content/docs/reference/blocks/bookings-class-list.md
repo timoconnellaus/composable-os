@@ -27,6 +27,7 @@ Through its hooks; the host decides what each caller may do.
 - [`x.bookings.roster`](/packs/bookings/tools/#roster)
 - [`x.bookings.markAttended`](/packs/bookings/tools/#markattended)
 - [`x.bookings.undoAttended`](/packs/bookings/tools/#undoattended)
+- [`access.mine`](/reference/operations/access/#accessmine)
 - [`x.bookings.missed`](/packs/bookings/tools/#missed)
 - [`x.bookings.letOff`](/packs/bookings/tools/#letoff)
 

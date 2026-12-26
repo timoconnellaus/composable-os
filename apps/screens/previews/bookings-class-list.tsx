@@ -11,6 +11,7 @@ const bookings = createBookingsHooks(
   react,
   fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, {
     "x.bookings.roster": hiitRoster,
+    "access.mine": { operations: ["x.bookings.missed"] },
     "x.bookings.missed": { currency: "AUD", items: [], more: false },
   }),
 );

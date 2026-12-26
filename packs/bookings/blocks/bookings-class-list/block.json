@@ -7,6 +7,7 @@
     "x.bookings.roster",
     "x.bookings.markAttended",
     "x.bookings.undoAttended",
+    "access.mine",
     "x.bookings.missed",
     "x.bookings.letOff"
   ],

@@ -9,6 +9,7 @@ import { justMe, myWeek } from "../../../apps/screens/previews/data/bookings.ts"
 import { missed, missHooks } from "../../../apps/screens/previews/data/misses.ts";
 import { type Answers, NOW } from "../../../apps/screens/src/fake.ts";
 import { wearWords } from "../../../apps/screens/src/words.ts";
+import { ClassMisses } from "../blocks/bookings-misses/class-misses.tsx";
 import { BookingsToSort } from "../blocks/bookings-misses/to-sort.tsx";
 import { BookingsScreen } from "../blocks/bookings-native-timetable/bookings-screen.tsx";
 import { ClassSettings } from "../blocks/bookings-settings/class-settings.tsx";
@@ -97,6 +98,35 @@ it("a booking says when free cancelling ended, and the website the free ones use
   await web(mine(late));
   says("1 of 2 free late cancels used this year");
   says("0 of 1 free no-shows used this year");
+});
+
+describe("under a class's list", () => {
+  const under = async (operations: string[]) => {
+    let read = 0;
+    await draw(
+      <ClassMisses
+        classId="cls_b1"
+        bookings={missHooks({
+          "access.mine": { operations },
+          "x.bookings.missed": () => {
+            read += 1;
+            return missed;
+          },
+        })}
+      />,
+    );
+    return read;
+  };
+
+  it("shows the front desk who missed it", async () => {
+    expect(await under(["x.bookings.missed"])).toBeGreaterThan(0);
+    says("Marcus Webb");
+  });
+
+  it("asks nothing for a coach, whom the host would refuse", async () => {
+    expect(await under([])).toBe(0);
+    saysNo("Marcus Webb");
+  });
 });
 
 describe("bookings to sort", () => {

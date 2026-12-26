@@ -2,7 +2,7 @@
   "name": "bookings-misses",
   "pack": "bookings",
   "skin": "web",
-  "operations": ["x.bookings.missed", "x.bookings.letOff"],
+  "operations": ["access.mine", "x.bookings.missed", "x.bookings.letOff"],
   "files": [
     "to-sort.tsx",
     "person-misses.tsx",
