@@ -12,7 +12,7 @@ import {
   liveTicketSigner,
 } from "@composable-os/core";
 import { createNotices, type Notices } from "@composable-os/db/notices";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 import { createUpgrader } from "../src/node/upgrade.ts";
 import { liveSocket } from "../src/server/live/index.ts";
@@ -74,15 +74,24 @@ describe("the live sockets (stage 74)", () => {
   let sockets: LiveSockets;
   let now: number;
 
+  /** How often a caller's standing was answered: a ticket is taken right after its answer. */
+  let answered = 0;
+
   const open = async (on: LiveClient, caller: LiveCaller | null, topics: string[]) => {
     const socket = fakeSocket();
+    // Signed before the socket opens, so a slow machine's first signature is not the hello's time.
+    const signed = caller
+      ? await ticket(on.env.COS_CLIENT_ID ?? "", caller, topics, () => now)
+      : null;
+    const before = answered;
     sockets.open(socket, on);
-    if (caller)
-      socket.say(
-        JSON.stringify({
-          ticket: await ticket(on.env.COS_CLIENT_ID ?? "", caller, topics, () => now),
-        }),
-      );
+    if (signed) {
+      socket.say(JSON.stringify({ ticket: signed }));
+      // Until it is taken, however long the check takes: a notice before that reaches nobody.
+      await vi.waitFor(() => expect(answered > before || socket.closed !== null).toBe(true), {
+        interval: 1,
+      });
+    }
     await tick(5);
     return socket;
   };
@@ -94,7 +103,10 @@ describe("the live sockets (stage 74)", () => {
       now: () => now,
       coalesceMs: 20,
       helloMs: 50,
-      stands: async (_client, caller) => standing.has(`${caller.kind}:${caller.id}`),
+      stands: async (_client, caller) => {
+        answered += 1;
+        return standing.has(`${caller.kind}:${caller.id}`);
+      },
     });
   };
 
