@@ -428,9 +428,7 @@ export const rulesRead = defineTool({
   async handler(_input, ctx) {
     const profile = await profileOf(ctx);
     if (profile?.values.rulesSeenAt) return { read: true };
-    const values = { rulesSeenAt: new Date().toISOString() };
-    if (profile) await ctx.ops.call("my.update", { object: PROFILE, id: profile.id, values });
-    else await ctx.ops.call("my.create", { object: PROFILE, values });
+    await keepOnProfile(ctx, { rulesSeenAt: new Date().toISOString() });
     return { read: true };
   },
 });
@@ -467,6 +465,23 @@ const shownWhere = z.object({
   inShoutOuts: z.boolean(),
 });
 
+/**
+ * Writes what is given on the caller's profile, and nothing else: two of their choices at the same
+ * moment both stay. The first two make the profile at once, and the one refused writes on it.
+ */
+async function keepOnProfile(ctx: ExtensionContext, values: Record<string, unknown>) {
+  const update = (id: string) => ctx.ops.call("my.update", { object: PROFILE, id, values });
+  const profile = await profileOf(ctx);
+  if (profile) return update(profile.id);
+  try {
+    return await ctx.ops.call("my.create", { object: PROFILE, values });
+  } catch (error) {
+    const made = await profileOf(ctx);
+    if (!made) throw error;
+    return update(made.id);
+  }
+}
+
 /** What someone chose, none of it chosen for them: off until they say so. */
 const chosen = (profile: HostRecord | null): z.infer<typeof shownWhere> => ({
   onClassLists: profile?.values.onClassLists === true,
@@ -500,10 +515,8 @@ export const showMe = defineTool({
   audiences: customer,
   customerFields: { [PROFILE]: ["onClassLists", "onChallengeBoards", "inShoutOuts"] },
   async handler(input, ctx) {
-    const profile = await profileOf(ctx);
-    const values = { ...chosen(profile), ...input };
-    if (profile) await ctx.ops.call("my.update", { object: PROFILE, id: profile.id, values });
-    else await ctx.ops.call("my.create", { object: PROFILE, values });
-    return values;
+    const given = Object.fromEntries(Object.entries(input).filter(([, on]) => on !== undefined));
+    if (Object.keys(given).length) await keepOnProfile(ctx, given);
+    return chosen(await profileOf(ctx));
   },
 });

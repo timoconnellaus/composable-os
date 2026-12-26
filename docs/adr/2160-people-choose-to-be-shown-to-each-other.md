@@ -22,8 +22,10 @@ the other's records, and neither should decide who sees whom.
    their role: staff, the assistant, an import, and the pack's own tools on a staff call (the rule
    ADR 0810 has for a review's words). The member's own tool sets them.
 3. **The host joins the two** (`circle.going`, `packages/core/src/visibility/shown.ts`). For a record
-   with places whose object names a `goingSetting`, it answers how many of those holding a place said
+   with places whose object names a `going`, it answers how many of those holding a place said
    yes, and up to five of them by picture and short name ("Priya N"). Never whose the picture is.
+   `going` names the setting, the states and the time it ends: people said yes to who is going, so
+   who was at a class that is over or cancelled is told to nobody.
 4. **Who may ask:** someone who holds a place on it, or a parent whose child does, or anyone with a
    live plan or pass to book with. Everyone else gets nothing, and so does everyone while the
    business's setting is off.

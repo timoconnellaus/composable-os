@@ -1759,7 +1759,16 @@
       "end": "endsAt"
     },
     "capacity": {
-      "goingSetting": "whosGoing",
+      "going": {
+        "setting": "whosGoing",
+        "until": "endsAt",
+        "when": {
+          "field": "state",
+          "in": [
+            "scheduled"
+          ]
+        }
+      },
       "lowAt": 3,
       "places": "places",
       "show": "exact",

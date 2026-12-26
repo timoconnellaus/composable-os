@@ -30,7 +30,7 @@ list. A person chooses where others see them, and a class shows who is going.
    newest post. Nothing is drawn while there are none.
 7. **What others see**, in Account: three switches, all off to start: On class lists, On challenge
    boards, In shout-outs. Under 18, there is no such page and nobody is shown.
-8. **Who's going** on a class: up to five faces and "8 going".
+8. **Who's going** on a class: up to five faces and "8 going", until the class ends.
 9. **Staff post to Home** from Community in the staff app: to everyone or a group, now or at a time,
    pinned until a date; and change or take down what they posted.
 10. **With members' posts off** Home keeps the next booking, news, the gym's posts, events and
@@ -85,7 +85,7 @@ switches are kept here), and which news a phone alert opens.
 ## Status
 
 - **Step 1** — built — PR #1351 — The circle's `from`, `photos` and
-  `shows`, `circle.pictures` and `circle.going`, and `capacity.goingSetting` (ADRs 2160 and 2161, no
+  `shows`, `circle.pictures` and `circle.going`, and `capacity.going` (ADRs 2160 and 2161, no
   migration)
 
 - **Step 2** — built — PR #1351 — The feed on Home with news, photos,

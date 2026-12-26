@@ -38,18 +38,26 @@ export const CAPACITY_VALUES = ["held", "taken", "available"] as const;
  * - `showSetting` (ADR 2140) is a select setting of this extension whose values are some of
  *   `exact`, `low` and `availability`: the business chooses, and `show` stands while it is empty.
  *   With it, `lowAt` is the threshold whatever `show` is.
- * - `goingSetting` (ADR 2160): a boolean setting. While it is on, people who hold a confirmed place
- *   and chose to be shown on class lists (a circle's `shows.classLists`) are shown to others who
- *   hold one or could: a picture and a short name, never a child. Undeclared, nobody is.
+ * - `going` (ADR 2160): people who hold a confirmed place and chose to be shown on class lists (a
+ *   circle's `shows.classLists`) are shown to others who hold one or could: a picture and a short
+ *   name, never a child. Only while the boolean `setting` is on, the record's own state is one of
+ *   `when`, and its `until` (a date and time) has not come: who was there is nobody's to read
+ *   afterwards. Undeclared, nobody is shown.
  * - `releaseOnRefund` (default true): a refunded order's places go back on sale.
  */
+export interface GoingSpec {
+  setting: string;
+  until: string;
+  when: { field: string; in: readonly string[] };
+}
+
 export interface CapacitySpec {
   places: string;
   pool?: string;
   show?: CapacityShow;
   lowAt?: number;
   showSetting?: string;
-  goingSetting?: string;
+  going?: GoingSpec;
   releaseOnRefund?: boolean;
 }
 
@@ -62,7 +70,16 @@ export const capacityManifestSchema = z
     show: z.enum(CAPACITY_SHOW).optional(),
     lowAt: z.number().int().min(1).max(1_000_000).optional(),
     showSetting: z.string().max(64).optional(),
-    goingSetting: z.string().max(64).optional(),
+    going: z
+      .object({
+        setting: z.string().max(64),
+        until: fieldName,
+        when: z
+          .object({ field: fieldName, in: z.array(z.string().min(1).max(100)).min(1).max(20) })
+          .strict(),
+      })
+      .strict()
+      .optional(),
     releaseOnRefund: z.boolean().optional(),
   })
   .strict();
@@ -134,15 +151,23 @@ export function checkObjectCapacity(
       contract(`${path}.lowAt`, 'A setting that may be "low" needs lowAt');
     }
   }
-  if (
-    capacity.goingSetting !== undefined &&
-    (!Object.hasOwn(m.settings ?? {}, capacity.goingSetting) ||
-      m.settings[capacity.goingSetting]?.type !== "boolean")
-  ) {
-    contract(
-      `${path}.goingSetting`,
-      `"${capacity.goingSetting}" must be a boolean setting of this extension`,
-    );
+  if (capacity.going) {
+    const { setting, until, when } = capacity.going;
+    const settings = m.settings ?? {};
+    if (!Object.hasOwn(settings, setting) || settings[setting]?.type !== "boolean") {
+      contract(`${path}.going.setting`, `"${setting}" must be a boolean setting of this extension`);
+    }
+    if (fieldOf(until)?.type !== "datetime") {
+      contract(`${path}.going.until`, `"${until}" must be a datetime field of ${name}`);
+    }
+    const state = fieldOf(when.field);
+    const values = (state?.options ?? []).map((o) => (typeof o === "string" ? o : o.value));
+    if (state?.type !== "select" || when.in.some((value) => !values.includes(value))) {
+      contract(
+        `${path}.going.when`,
+        `"${when.field}" must be a select field of ${name} with the choices ${when.in.join(", ")}`,
+      );
+    }
   }
   if (
     capacity.lowAt !== undefined &&

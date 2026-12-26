@@ -1091,7 +1091,16 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
     "show": "exact",
     "showSetting": "placesLeft",
     "lowAt": 3,
-    "goingSetting": "whosGoing"
+    "going": {
+      "setting": "whosGoing",
+      "until": "endsAt",
+      "when": {
+        "field": "state",
+        "in": [
+          "scheduled"
+        ]
+      }
+    }
   },
   "public": {
     "read": [

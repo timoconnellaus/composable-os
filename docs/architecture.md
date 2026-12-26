@@ -2925,8 +2925,8 @@ business can switch off ([ADR 2161](adr/2161-one-feed-read-where-it-is-kept.md))
 `packages/core/src/visibility/shown.ts`). A circle's `pause` part names in `shows` where a person says
 yes to being seen: class lists, challenge boards, shout-outs. Each starts off and only the person sets
 it (`records/authored.ts`). `circle.going` joins it with who holds a place on a record whose object
-names a `capacity.goingSetting`: how many said yes, and five of them by picture and short name, to
-someone who holds a place or could book. `circle.pictures` gives the makers' pictures beside posts.
+names a `capacity.going`, while it is still to end: how many said yes, and five of them by picture and
+short name, to someone who holds a place or could book. `circle.pictures` gives the makers' pictures beside posts.
 Never a child, nor anybody to one, and never someone blocked. `photo.open` opens a picture only
 where its person is shown to the caller.
 

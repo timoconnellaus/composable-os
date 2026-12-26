@@ -400,6 +400,60 @@ describe("What others see", () => {
     expect(made).toEqual([["useShowMe", { onClassLists: false }]]);
   });
 
+  /** A host that keeps what it is told when `keeps` says so, and answers each save when let go. */
+  function host(keeps: (input: object) => boolean) {
+    let kept: WhatOthersSee = { ...seen, onChallengeBoards: true };
+    let read = kept;
+    const waiting: (() => void)[] = [];
+    const sent: object[] = [];
+    const hooks = {
+      useWhatOthersSee: () => ({
+        data: read,
+        isPending: false,
+        error: null,
+        refetch: async () => {
+          read = kept;
+          return { isError: false };
+        },
+      }),
+      useShowMe: () => ({
+        isPending: false,
+        mutateAsync: async (input: object) => {
+          sent.push(input);
+          await new Promise<void>((go) => waiting.push(go));
+          if (keeps(input)) kept = { ...kept, ...input };
+          return kept;
+        },
+      }),
+    } as unknown as CommunityHooks;
+    return { hooks, sent, letGo: () => act(async () => waiting.shift()?.()) };
+  }
+  const isOn = (label: string) => toggle(label)?.dataset.checked;
+
+  it("sends two quick presses one after the other, each with its own answer alone", async () => {
+    const { hooks, sent, letGo } = host(() => true);
+    await draw(<SeenScreen community={hooks} onBack={() => {}} />);
+    await act(async () => {
+      toggle("On class lists")?.click();
+      toggle("On challenge boards")?.click();
+    });
+    expect([isOn("On class lists"), isOn("On challenge boards")]).toEqual(["false", "false"]);
+    expect(sent).toEqual([{ onClassLists: false }]);
+    await letGo();
+    expect(sent).toEqual([{ onClassLists: false }, { onChallengeBoards: false }]);
+    await letGo();
+    expect([isOn("On class lists"), isOn("On challenge boards")]).toEqual(["false", "false"]);
+  });
+
+  it("says what the host says once it has answered, not what was pressed", async () => {
+    const { hooks, letGo } = host(() => false);
+    await draw(<SeenScreen community={hooks} onBack={() => {}} />);
+    await act(async () => toggle("On class lists")?.click());
+    expect(isOn("On class lists")).toBe("false");
+    await letGo();
+    expect(isOn("On class lists")).toBe("true");
+  });
+
   it("is on again when turning it off did not get through", async () => {
     const { hooks } = hooksOf({ useWhatOthersSee: seen }, { useShowMe: { name: "NetworkError" } });
     await draw(<SeenScreen community={hooks} onBack={() => {}} />);

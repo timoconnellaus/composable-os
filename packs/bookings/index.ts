@@ -976,14 +976,19 @@ export default defineExtension({
         ],
       },
       // Members see how many places are left (decision 13), never who has them but those who chose
-      // to be on class lists (`goingSetting`, stage 156, ADR 2160): the number, the
+      // to be on class lists (`going`, stage 156, ADR 2160): the number, the
       // number only when three or fewer are left, or neither, as the business chose (ADR 2140).
       capacity: {
         places: "places",
         show: "exact",
         showSetting: "placesLeft",
         lowAt: 3,
-        goingSetting: "whosGoing",
+        // Until it ends: who was at a class is nobody's to read afterwards.
+        going: {
+          setting: "whosGoing",
+          until: "endsAt",
+          when: { field: "state", in: ["scheduled"] },
+        },
       },
       // A class is a shift its coach works (stage 45, ADR 0621): the host refuses one staff
       // account on two overlapping shifts (two classes, a class and a duty), for every writer, and

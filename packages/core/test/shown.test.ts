@@ -28,6 +28,7 @@ import { context, createUser, unique } from "./helpers.ts";
 const id = extId("hall");
 const KLASS = `${id}.klass`;
 const BOOKING = `${id}.booking`;
+const option = (value: string) => ({ value, label: value });
 const hall = manifest(id, {
   settings: { whosGoing: { type: "boolean", label: "Who's going", default: true } },
   objects: {
@@ -38,6 +39,13 @@ const hall = manifest(id, {
       fields: {
         name: { type: "text", label: "Name" },
         places: { type: "number", label: "Places" },
+        ends: { type: "datetime", label: "Ends" },
+        state: {
+          type: "select",
+          label: "State",
+          options: ["on", "off"].map(option),
+          default: "on",
+        },
         who: {
           type: "select",
           label: "For",
@@ -48,7 +56,10 @@ const hall = manifest(id, {
           default: "all",
         },
       },
-      capacity: { places: "places", goingSetting: "whosGoing" },
+      capacity: {
+        places: "places",
+        going: { setting: "whosGoing", until: "ends", when: { field: "state", in: ["on"] } },
+      },
       signedIn: { read: ["name"], when: { field: "who", in: ["all"] } },
     },
     booking: {
@@ -136,7 +147,12 @@ const pictureOf = async (who: CustomerPrincipal) =>
     )
   )[0]?.id as string;
 const klass = (values: Record<string, unknown> = {}) =>
-  make(KLASS, { name: "Reformer", places: 20, ...values });
+  make(KLASS, {
+    name: "Reformer",
+    places: 20,
+    ends: new Date(Date.now() + 3_600_000).toISOString(),
+    ...values,
+  });
 const book = (on: string, who: CustomerPrincipal) =>
   make(BOOKING, { name: "b", klass: on, person: who.personId });
 const reader = (principal: CustomerPrincipal) => ({ db: db.query, principal });
@@ -219,9 +235,13 @@ describe("the declaration", () => {
   it("shows who is going only by a setting of its own", () => {
     const m = structuredClone(hall);
     const capacity = m.objects?.klass?.capacity;
-    if (capacity) capacity.goingSetting = "nobody";
+    if (capacity) {
+      capacity.going = { setting: "nobody", until: "name", when: { field: "state", in: ["gone"] } };
+    }
     expect(validateManifest(m).issues.map((i) => i.message)).toEqual([
       '"nobody" must be a boolean setting of this extension',
+      '"name" must be a datetime field of klass',
+      '"state" must be a select field of klass with the choices gone',
     ]);
   });
 });
@@ -368,6 +388,23 @@ describe("who is going", () => {
       context(admin),
     );
     expect(await going(priya, on)).toBeNull();
+  });
+
+  it("is told to nobody once the class is over or cancelled, and closes the pictures", async () => {
+    const rae = await member("Rae", "Lund");
+    const face = await pictureOf(rae);
+    for (const change of [
+      { ends: new Date(Date.now() - 60_000).toISOString() },
+      { state: "off" },
+    ]) {
+      const on = await klass();
+      for (const who of [rae, priya]) await book(on, who);
+      expect(await names(priya, on)).toEqual(["Priya N", "Rae L"]);
+      expect(await opens(priya, face)).toBe(true);
+      await invoke("record.update", { object: KLASS, id: on, values: change }, context(admin));
+      expect(await going(priya, on)).toBeNull();
+      expect(await opens(priya, face)).toBe(false);
+    }
   });
 
   it("is a pack's to ask for, never a caller's", async () => {

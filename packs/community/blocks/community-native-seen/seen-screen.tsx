@@ -10,7 +10,7 @@ import {
   type ShownWhere,
 } from "@composable-os/pack-community/client";
 import { t } from "@composable-os/pack-community/messages";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import type { PhotoDevice } from "../native-photos/add-photo.tsx";
 import { ProfilePhoto } from "../native-photos/profile-photo.tsx";
 import { SeenView } from "./seen-view.tsx";
@@ -37,20 +37,33 @@ export function SeenScreen({
 }: SeenProps & { back?: string; onBack: () => void }) {
   const read = community.useWhatOthersSee();
   const show = community.useShowMe();
-  // What was pressed, until the next read says the same.
+  // What was pressed, until the host has been read again after it: from then on the page says what
+  // the host says, so nobody is told they are off a list that still shows them.
   const [chosen, setChosen] = useState<Partial<Record<ShownWhere, boolean>>>({});
   const [refused, setRefused] = useState<string | null>(null);
+  // One at a time, in the order pressed: the last press of a switch is the one that stays.
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const presses = useRef<Partial<Record<ShownWhere, number>>>({});
   const press = (where: ShownWhere, on: boolean) => {
+    const nth = (presses.current[where] ?? 0) + 1;
+    presses.current[where] = nth;
     setRefused(null);
     setChosen((all) => ({ ...all, [where]: on }));
-    show.mutateAsync({ [where]: on }).then(
-      () => void read.refetch?.(),
-      (error: unknown) => {
+    const save = async () => {
+      let saved = true;
+      try {
+        await show.mutateAsync({ [where]: on });
+      } catch (error) {
         // Not saved, so not shown as if it were: someone turning this off has to know.
-        setChosen((all) => ({ ...all, [where]: !on }));
+        saved = false;
         setRefused(refusalOf(error).message);
-      },
-    );
+      }
+      const again = (await read.refetch?.()) as { isError?: boolean } | undefined;
+      // Pressed again meanwhile: that one's read decides. Saved but not read: what was saved stands.
+      if (presses.current[where] !== nth || (saved && again?.isError)) return;
+      setChosen(({ [where]: _, ...rest }) => rest);
+    };
+    queue.current = queue.current.then(save);
   };
   return (
     <SeenView

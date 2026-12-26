@@ -374,7 +374,11 @@ describe("bookings pack (test host)", () => {
       show: "exact",
       showSetting: "placesLeft",
       lowAt: 3,
-      goingSetting: "whosGoing",
+      going: {
+        setting: "whosGoing",
+        until: "endsAt",
+        when: { field: "state", in: ["scheduled"] },
+      },
     });
     // Staff's own reason and the online link are in no read an outsider has.
     for (const read of [m.objects.class?.public?.read, m.objects.class?.customerVia?.read]) {

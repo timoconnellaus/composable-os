@@ -5,7 +5,8 @@
 //   - beside what they posted or commented, to whoever reads that (circle.ts);
 //   - among who is going to a class, once they said yes to it (the circle's `shows.classLists`),
 //     to someone who holds a place on that class or holds a plan or pass to book with, while the
-//     business has it on (`capacity.goingSetting`).
+//     business has it on and the class is still to end (`capacity.going`). Who was at one that is
+//     over or cancelled is told to nobody.
 //
 // A child is never shown and is shown nobody, whatever they or a parent chose. Two people where
 // either blocked the other are never shown to each other. Everything is read when it is asked for,
@@ -133,12 +134,26 @@ function saidYes(l: { circle: Circle; field: string }, who: RawBuilder<unknown>)
 }
 
 async function switchedOn(db: Db, target: ObjectDefinition): Promise<boolean> {
-  const setting = target.capacity?.goingSetting;
+  const setting = target.capacity?.going?.setting;
   if (!setting || !target.extension) return false;
   return (await extensionSettingValues(db, target.extension))[setting] === true;
 }
 
-/** Of `ids`, the records whose list the caller may see: ones they read, and are on or could book. */
+/**
+ * The records of `target` people can still be going to: in a state that says so, and not yet over.
+ * People said yes to "who is going", so who was there is told to nobody.
+ */
+function stillOn(target: ObjectDefinition): RawBuilder<unknown> {
+  const going = target.capacity?.going;
+  if (!going) return sql`false`;
+  const states = sql.join(going.when.in.map((value) => sql`${value}`));
+  return sql`${col(target, going.when.field)} IN (${states}) AND ${col(target, going.until)} > now()`;
+}
+
+/**
+ * Of `ids`, the records whose list the caller may see: still to end, that they
+ * read, and are on or could book.
+ */
 async function listsFor(
   reader: Reader,
   target: ObjectDefinition,
@@ -155,6 +170,9 @@ async function listsFor(
     .selectFrom(visibleSource(reader, target, "t"))
     .select("t.id")
     .where(sql<SqlBool>`t.id IN ${jsonList([...ids])}`)
+    .where(
+      sql<SqlBool>`t.id IN (SELECT ${idOf(target)} FROM ${table(target)} WHERE ${stillOn(target)})`,
+    )
     .where(plan ? sql<SqlBool>`true` : sql<SqlBool>`${own}`)
     .execute();
   return (rows as { id: string }[]).map((row) => row.id);
@@ -168,8 +186,8 @@ export interface Going {
 
 /**
  * Who is going to one record of an object with places (a class): those who hold one and chose to be
- * shown, their pictures first. Null when the caller may not be told, the business has it off, or
- * nothing here lets people choose.
+ * shown, their pictures first. Null when the caller may not be told, the record is over or cancelled,
+ * the business has it off, or nothing here lets people choose.
  */
 export async function readGoing(reader: Reader, name: string, id: string): Promise<Going | null> {
   const target = getObject(name);
@@ -213,7 +231,7 @@ export async function readGoing(reader: Reader, name: string, id: string): Promi
 
 // --- Opening the picture -------------------------------------------------------------------------
 
-/** The most of a person's classes looked through for one the caller sees the list of. */
+/** The most of a person's classes still to come looked through for one the caller sees the list of. */
 const CLASSES_LOOKED_AT = 200;
 
 /**
@@ -244,12 +262,13 @@ export async function isShownTo(reader: Reader, personId: string): Promise<boole
     reader.db,
   );
   if (!yes[0]?.ok) return false;
-  for (const target of listObjects().filter((o) => o.capacity?.goingSetting)) {
+  for (const target of listObjects().filter((o) => o.capacity?.going)) {
     const places = placesOn(target);
     if (!places || !(await switchedOn(reader.db, target))) continue;
     const { rows } = await sql<{ id: string }>`
       SELECT ${col(places.object, places.on)} AS id FROM ${table(places.object)}
       WHERE ${mine(places.object, personId)} AND ${confirmed(places)}
+        AND ${col(places.object, places.on)} IN (SELECT ${idOf(target)} FROM ${table(target)} WHERE ${stillOn(target)})
       ORDER BY ${idOf(places.object)} DESC LIMIT ${CLASSES_LOOKED_AT}`.execute(reader.db);
     const ids = rows.map((row) => row.id);
     if ((await listsFor(reader, target, places, ids)).length) return true;

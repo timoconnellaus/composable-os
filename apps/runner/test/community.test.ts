@@ -567,6 +567,17 @@ describe("Home (stage 156)", () => {
     expect(await what(mei)).toMatchObject({ ...off, onClassLists: true });
     await run("x.community.showMe", { onClassLists: false }, as(mei));
     expect(await what(mei)).toMatchObject(off);
+    // Two at the same moment both stay, the first ever included, which make the profile at once.
+    const gus = await person("Gus", "Hart");
+    const both = (on: boolean) =>
+      Promise.all([
+        run("x.community.showMe", { onClassLists: on }, as(gus)),
+        run("x.community.showMe", { onChallengeBoards: on }, as(gus)),
+      ]);
+    await both(true);
+    expect(await what(gus)).toMatchObject({ onClassLists: true, onChallengeBoards: true });
+    await both(false);
+    expect(await what(gus)).toMatchObject(off);
     const ava = await person("Ava", "Nair");
     await rawSql.run(
       "INSERT INTO core_agreement_minor (person_id, set_by, set_at) VALUES (?, ?, ?)",

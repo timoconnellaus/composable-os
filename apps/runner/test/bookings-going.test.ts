@@ -11,6 +11,7 @@ import { env } from "@composable-os/db/testing/env";
 import { beforeAll, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, newCustomer, run } from "./helpers.ts";
 import { hostWith } from "./pack-files.ts";
 
@@ -99,6 +100,17 @@ it("shows those who said yes to people who could book, until they or the busines
       expect(JSON.stringify(await going(classId))).not.toContain("Tom");
     }
   };
+  // A class that is over: who was there is nobody's to read.
+  const over = await klass(Date.now() + 74 * HOUR);
+  await run("x.bookings.book", { classId: over }, as(tom));
+  expect(await going(over)).toMatchObject({ going: { count: 1 } });
+  await rawSql.run(
+    "UPDATE x_bookings_class SET starts_at = ?, ends_at = ? WHERE id = ?",
+    new Date(Date.now() - 2 * HOUR).toISOString(),
+    new Date(Date.now() - HOUR).toISOString(),
+    over,
+  );
+  expect(await going(over)).toEqual({ going: null });
   // The person's own switch takes them off every class at once.
   await run("x.community.showMe", { onClassLists: false }, as(tom));
   await nobody();
