@@ -3,7 +3,13 @@
 // (.kim/mockups/gym/plans/gym.html, "New room"). Nothing changes until Save; the host checks every
 // value and saves it, or says what is wrong.
 import type { ScreenLinks } from "@composable-os/client";
-import { shortPrice } from "@composable-os/pack-bookings/client";
+import {
+  ADULT_ANY,
+  ADULT_UNDER,
+  adultMostWords,
+  adultUnderWords,
+  shortPrice,
+} from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { XIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
@@ -35,6 +41,8 @@ import type { PlanHooks, RoomPlan, RoomSetupHooks } from "./setup.tsx";
 
 /** What is picked for "no limit", which a list holds as words. */
 const ANY = 0;
+/** What is picked to follow the business's own setting. */
+const USUAL = -1;
 const PEOPLE = [1, 2, 3, 4, 6, 8, 10, 12, 16, 20, 30];
 const FREE_AFTER = [0, 5, 10, 15, 20, 30, 60, 90];
 const AHEAD = [1, 2, 7, 14, 28, 56, 90];
@@ -516,6 +524,53 @@ export function EditRoom({
                 onPick={(changeMinutes) => change({ changeMinutes })}
               />
               <AgesPick value={draft.ages} onChange={(ages) => change({ ages })} />
+              <Pick
+                before={t("gym.adult.rule.under")}
+                after={t("gym.adult.rule.underAfter")}
+                choices={[USUAL, ...ADULT_UNDER, ANY]}
+                value={draft.adultUnder ?? USUAL}
+                words={(n) => adultUnderWords(n === USUAL ? null : n)}
+                onPick={(n) => change({ adultUnder: n === USUAL ? null : n })}
+              />
+              {draft.adultUnder ? (
+                <>
+                  <Pick
+                    before={t("gym.adult.rule.most")}
+                    after={t("gym.adult.rule.mostAfter")}
+                    choices={[USUAL, 1, 2, 3, 4, ADULT_ANY]}
+                    value={draft.adultMost ?? USUAL}
+                    words={(n) => adultMostWords(n === USUAL ? null : n)}
+                    onPick={(n) => change({ adultMost: n === USUAL ? null : n })}
+                  />
+                  <Pick
+                    before={t("gym.adult.rule.place")}
+                    choices={[USUAL, 1, ANY]}
+                    value={draft.adultPlace === null ? USUAL : Number(draft.adultPlace === "place")}
+                    words={(n) =>
+                      t(
+                        n === USUAL
+                          ? "gym.adult.rule.placeUsual"
+                          : n
+                            ? "gym.adult.rule.needsPlace"
+                            : "gym.adult.rule.justStays",
+                      )
+                    }
+                    onPick={(n) =>
+                      change({ adultPlace: n === USUAL ? null : n ? "place" : "stays" })
+                    }
+                  />
+                </>
+              ) : null}
+              <Field need="optional" className="gap-1.5">
+                <FieldLabel>{t("gym.adult.rule.tick")}</FieldLabel>
+                <Input
+                  className="max-md:h-11"
+                  maxLength={300}
+                  placeholder={t("gym.adult.rule.tickSuch")}
+                  value={draft.tick}
+                  onChange={(e) => change({ tick: e.target.value })}
+                />
+              </Field>
             </Part>
           ) : null}
           <Field need="optional">

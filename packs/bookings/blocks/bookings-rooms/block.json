@@ -22,6 +22,7 @@
   "dependsOn": [
     "bookings-one-to-one-parts",
     "bookings-one-to-ones",
+    "bookings-parts",
     "ui-button",
     "ui-dialog",
     "ui-empty-state",

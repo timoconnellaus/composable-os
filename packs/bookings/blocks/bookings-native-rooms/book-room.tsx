@@ -36,6 +36,7 @@ import {
 } from "../bookings-native-one-to-ones/book-one-to-one.tsx";
 import { Choices, DayStrip } from "../bookings-native-one-to-ones/choices.tsx";
 import { Page } from "../bookings-native-one-to-ones/page.tsx";
+import { AdultStep } from "../bookings-native-parts/adult-step.tsx";
 import { AgreementStep } from "../native-agree/agreement-step.tsx";
 import { Button } from "../native-base/button.tsx";
 import { GroupHeading } from "../native-base/group-heading.tsx";
@@ -107,6 +108,18 @@ export function BookRoom({
         onBack={run.notNow}
         submitLabel={t("gym.oneToOne.book")}
         onGiven={() => run.confirm()}
+      />
+    );
+  }
+  if (run.adult) {
+    return (
+      <AdultStep
+        key={run.adult.reason}
+        asked={run.adult}
+        back={t("gym.room.checkAndBook")}
+        onBack={run.notNow}
+        submitLabel={t("gym.oneToOne.book")}
+        onAnswer={(answer) => run.confirm(answer)}
       />
     );
   }

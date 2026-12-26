@@ -1,7 +1,7 @@
 // Settings → Ages and families (stages 144 and 163, ADRs 2041 and 2230 to 2234; agreed mock-up:
 // .kim/mockups/gym/parents/gym.html, "Ages and families"): the youngest who may join, the age
-// under which a parent or guardian signs first and whether joining waits for it, and what a parent
-// may do for their children. What one class or plan is for is set on it, so
+// under which a parent or guardian signs first and whether joining waits for it, what a parent
+// may do for their children, and when an adult must be with a child (stage 167, ADR 2270). What one class or plan is for is set on it, so
 // each is a link from here. A choice is saved as it is made; admins make it.
 
 import type { CoreInput } from "@composable-os/core";
@@ -29,6 +29,12 @@ const SIGNING = [16, 18] as const;
 const TOO_OLD = { ask: "ask the family", move: "move them", end: "end it" } as const;
 const TELL_WEEKS = [1, 2, 4, 6, 8, 12];
 const SIGN_IN_FROM = [8, 10, 12, 13, 14, 15, 16, 18];
+const ADULT_UNDER = [8, 10, 12, 13, 14, 16];
+/** The last is as many as can be set: said as any number. */
+const ADULT_ANY = 20;
+const ADULT_MOST = [1, 2, 3, 4, ADULT_ANY];
+const mostWords = (n: number) => (n === ADULT_ANY ? "any number of" : String(n));
+const ADULT_PLACE = { stays: "just stays", place: "needs a place too" } as const;
 const weeks = (n: number) => (n === 1 ? "1 week" : `${n} weeks`);
 /** The choices offered, with the one held now where it is another. */
 const withHeld = (offered: readonly number[], held: number) =>
@@ -65,6 +71,7 @@ function AgesPage() {
   }
   const { joinFrom, signingAge, things } = settings.data;
   const { parentsAdd, parentSigns, tooOld, tellWeeks, signInFrom } = settings.data;
+  const { adultUnder, adultMost, adultPlace } = settings.data;
   const ages = joinFrom === null ? JOIN_FROM : withHeld(JOIN_FROM, joinFrom);
   // The lists of what can have ages, where this person's Settings has them.
   const lists = (places.data?.settings ?? [])
@@ -126,6 +133,68 @@ function AgesPage() {
                   disabled: locked,
                   onCheckedChange: (on) => void save({ parentSigns: on }),
                 }}
+              />
+            </>
+          }
+        />
+        <RecordSection
+          label="Adults with children"
+          content={
+            <>
+              <SettingSentence
+                before="Under"
+                after="an adult must be with them."
+                value={adultUnder === null ? "no age" : String(adultUnder)}
+                selectTriggerProps={{
+                  value: adultUnder === null ? ANY : String(adultUnder),
+                  disabled: locked,
+                  onValueChange: (value) =>
+                    void save({ adultUnder: value === ANY ? null : Number(value) }),
+                }}
+                selectTriggerChildren={
+                  <>
+                    <SelectItem value={ANY}>no age</SelectItem>
+                    {(adultUnder === null ? ADULT_UNDER : withHeld(ADULT_UNDER, adultUnder)).map(
+                      (age) => (
+                        <SelectItem key={age} value={String(age)}>
+                          {age}
+                        </SelectItem>
+                      ),
+                    )}
+                  </>
+                }
+              />
+              <SettingSentence
+                before="One adult can bring up to"
+                after="children."
+                value={mostWords(adultMost)}
+                selectTriggerProps={{
+                  value: String(adultMost),
+                  disabled: locked,
+                  onValueChange: (value) => void save({ adultMost: Number(value) }),
+                }}
+                selectTriggerChildren={withHeld(ADULT_MOST, adultMost).map((n) => (
+                  <SelectItem key={n} value={String(n)}>
+                    {mostWords(n)}
+                  </SelectItem>
+                ))}
+              />
+              <SettingSentence
+                before="The adult"
+                hasAfter={false}
+                hasSays={adultPlace === "place"}
+                says="Both places are booked together, or neither is."
+                value={ADULT_PLACE[adultPlace]}
+                selectTriggerProps={{
+                  value: adultPlace,
+                  disabled: locked,
+                  onValueChange: (value) => void save({ adultPlace: value as typeof adultPlace }),
+                }}
+                selectTriggerChildren={(["stays", "place"] as const).map((what) => (
+                  <SelectItem key={what} value={what}>
+                    {ADULT_PLACE[what]}
+                  </SelectItem>
+                ))}
               />
             </>
           }

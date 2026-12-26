@@ -10,6 +10,7 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { calendarTab } from "../../../packs/bookings/blocks/bookings-native-calendar/calendar-tab.tsx";
 import { fakeClient, react } from "../src/fake.ts";
+import { family } from "./data/bookings.ts";
 import { familyBookings, familyCalendar, familyRepeats } from "./data/calendar.ts";
 
 const calendar = createCalendarHooks(
@@ -20,6 +21,7 @@ const bookings = createBookingsHooks(
   react,
   fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, {
     "x.bookings.mine": familyBookings,
+    "me.family": family,
     "x.bookings.repeats": familyRepeats,
   }),
 );

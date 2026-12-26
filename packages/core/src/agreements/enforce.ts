@@ -227,7 +227,8 @@ export async function enforcePurchase(
  *     the place (a coach unticking a name: attended to booked), which is the same booking;
  *   - is in a state that counts while its Person changes (staff giving a booking to someone else).
  * The host's own moves (`by: "host"`: promotion, a paid drop-in booked, timed moves, a series'
- * records, what a paid line grants) are never asked: "agree again" is not retroactive. An object
+ * records, what a paid line grants) are never asked: "agree again" is not retroactive. An adult's
+ * place with a child is (`enforceAdultEntry`). An object
  * without `claims` says with `keeps` which states keep the entry (a ticket valid or used), and one
  * with `importMovesOver` is not asked for the record import's writes (imported students moving
  * over, issue #281).
@@ -274,13 +275,30 @@ export async function enforceEntry(
   const entered = !created && from !== to && listed(to) && !(holds(from) && holds(to));
   const changedPerson = !created && personOf(before) !== participant;
   if (!created && !entered && !changedPerson) return;
-  const { rev, due } = await agreementsDueAt(ctx.db, [spec.point], {
+  await nothingDueAt(ctx, spec.point, participant);
+}
+
+async function nothingDueAt(ctx: HandlerContext, point: string, participant: string) {
+  const { rev, due } = await agreementsDueAt(ctx.db, [point], {
     participant,
     payer: null,
     now: ctx.now,
   });
   if (due.length) throw dueRefusal(due);
   ctx.write(agreementsGuard(rev));
+}
+
+/**
+ * The one record the host makes that is asked for all the same: the place of an adult who comes with
+ * a child (ADR 2271), on a paid class or one booked every week. Nobody has asked that adult yet.
+ */
+export async function enforceAdultEntry(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  adult: string,
+): Promise<void> {
+  const spec = object.agreements;
+  if (spec?.enter?.length && spec.person) await nothingDueAt(ctx, spec.point, adult);
 }
 
 /** Staff who may act on agreements: admins, and anyone granted agreements:manage. */

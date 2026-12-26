@@ -6,6 +6,9 @@
 
 import { purchaseErrorWords } from "@composable-os/client";
 import {
+  type AdultAnswer,
+  type AdultRefused,
+  adultStill,
   type BookingsHooks,
   datesSaid,
   dayAndTime,
@@ -17,6 +20,7 @@ import {
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { AdultStep } from "../bookings-native-parts/adult-step.tsx";
 import { ActionBar } from "../native-base/action-bar.tsx";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
@@ -87,14 +91,19 @@ export function DatesPage({
   className,
   zone,
   forPersonId,
+  forName,
+  asksAdult = false,
   onBack,
   onBooked,
 }: {
-  bookings: Pick<BookingsHooks, "useBookDates">;
+  bookings: Pick<BookingsHooks, "useBookDates" | "useWithAdult">;
   offer: RepeatOffer;
   className: string;
   zone: string | null;
   forPersonId?: string | undefined;
+  forName?: string | undefined;
+  /** The class asks for an adult with a child, or for a tick (stage 167): asked once for them all. */
+  asksAdult?: boolean;
   onBack: () => void;
   /** What came of them, in words. */
   onBooked: (said: string) => void;
@@ -102,15 +111,30 @@ export function DatesPage({
   const book = bookings.useBookDates();
   const [off, setOff] = useState<readonly string[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
+  const [comes, setComes] = useState<AdultAnswer>({});
+  const [asked, setAsked] = useState<AdultRefused | null>(null);
+  // Asked by the first of them: a birthday before the others takes the rule away, never brings it.
+  const first = offer.dates[0]?.classId;
+  const adults = bookings.useWithAdult(
+    asksAdult && first
+      ? { classId: first, ...(forPersonId ? { personId: forPersonId } : {}) }
+      : null,
+  );
   const wanted = offer.dates.filter((date) => !off.includes(date.classId));
 
-  async function bookThem() {
+  async function bookThem(answered: AdultAnswer = {}) {
     if (book.isPending) return;
     setProblem(null);
+    const given = { ...comes, ...answered };
+    setComes(given);
+    const still = adultStill(adults.data, forName ?? null, given);
+    setAsked(still);
+    if (still) return;
     try {
       const { dates } = await book.mutateAsync({
         classIds: wanted.map((date) => date.classId),
         ...(forPersonId ? { forPersonId } : {}),
+        ...given,
       });
       const said = datesSaid(dates, zone);
       // None of them booked is a refusal: it stays here, with the dates.
@@ -121,6 +145,18 @@ export function DatesPage({
     }
   }
 
+  if (asked) {
+    return (
+      <AdultStep
+        key={asked.reason}
+        asked={asked}
+        back={t("gym.repeat.datesRow")}
+        onBack={() => setAsked(null)}
+        submitLabel={t("gym.repeat.bookDates", { count: wanted.length })}
+        onAnswer={(answer) => bookThem(answer)}
+      />
+    );
+  }
   return (
     <View style={styles.root}>
       <View style={styles.page}>

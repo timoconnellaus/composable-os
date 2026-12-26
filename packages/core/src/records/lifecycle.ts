@@ -38,6 +38,8 @@ export interface TransitionOptions {
   cache?: StageCache | undefined;
   /** The record import (`record.import`, a person's door) is writing it: someone moving over. */
   imported?: boolean | undefined;
+  /** The host makes it for its Person, who is asked what their own press of Book would be. */
+  asPerson?: boolean | undefined;
   /**
    * Host facts platform code withdraws in this write without moving the record (ADR 0757: an
    * invoice voided clears a job's invoicedAt). Only with `by: "host"`.
@@ -182,12 +184,17 @@ export async function applyTransition(
     const aged = await enforceAgesEntry(
       ctx,
       object,
+      id,
       before,
       { ...(before ?? {}), ...written, ...placed.values },
       options.by,
-      { written, imported: options.imported === true },
+      { written, imported: options.imported === true, asPerson: options.asPerson === true },
     );
-    const outcome = { ...placed, values: { ...placed.values, ...aged } };
+    const outcome = {
+      ...placed,
+      values: { ...placed.values, ...aged.values },
+      placeFor: aged.place,
+    };
     // Nor before a parent or guardian signed that they may join (ADR 2232), where that is on.
     await enforceSignedEntry(
       ctx,

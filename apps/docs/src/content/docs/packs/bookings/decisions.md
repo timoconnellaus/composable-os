@@ -62,5 +62,8 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2183](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2183-rooms-members-book-in-bookings.md) | One room record serves classes, one to ones, members and hires |
 | [ADR 2260](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2260-a-class-every-week-is-a-record-the-host-books-from.md) | A class every week is a record, and the host books from it as booking opens |
 | [ADR 2262](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2262-a-customer-changes-a-booking-to-another-time.md) | A customer changes a booking to another time, for what they paid |
+| [ADR 2270](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2270-an-adult-with-a-child.md) | An adult with a child, checked wherever someone books |
+| [ADR 2271](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2271-the-adults-place-is-made-with-the-childs.md) | The adult's place is made with the child's |
+| [ADR 2272](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2272-words-to-tick-and-people-who-watch.md) | The business's own words to tick, and people who only watch |
 
 The specification is stage 31's, [31-bookings.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/31-bookings.md).

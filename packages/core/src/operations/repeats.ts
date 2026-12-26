@@ -167,6 +167,8 @@ export const repeatTake = defineOperation({
     const madeBy = t.makes.customer?.guardians?.madeBy;
     const id = await createRecord(ctx, t.makes, values, {
       by: "host",
+      // Their age that day, and the adult with them, are asked as they would be of their own press.
+      asPerson: true,
       ...(madeBy ? { seamSet: new Set([madeBy]) } : {}),
     });
     await updateRecord(

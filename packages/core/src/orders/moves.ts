@@ -229,7 +229,10 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
     for (const [name, value] of Object.entries(input.values)) {
       const field = object.fields.find((f) => f.name === name);
       const to = field?.fieldType === "relation" ? field.options?.to : undefined;
-      if (!to || value === null || value === undefined) continue;
+      // The adult with a child is asked about where the record is made (ages/adults.ts).
+      if (!to || value === null || value === undefined || name === object.agesOf?.adult?.with) {
+        continue;
+      }
       const target = getObject(to);
       if (!target || typeof value !== "string" || !(await buyerSees(ctx, caller, target, value))) {
         throw new NotFoundError(to, String(value));
@@ -345,8 +348,12 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
 
   // The record, as the host: its held place is claimed in this batch (the database refuses one
   // past the places, and a second live record where the object declares one per Person).
+  let adultId: string | null = null;
   const recordId = await createRecord(host, object, after, {
     by: "host",
+    onAdult: (id) => {
+      adultId = id;
+    },
     seamSet: new Set(madeBy ? [madeBy] : []),
     // A Person staff's address made in this same batch cannot be read yet; every reference was
     // judged above.
@@ -402,22 +409,27 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
   if (caller.kind === "customer" && holder && holder !== caller.personId) {
     ctx.write(linkGuardStatement(caller.personId, holder));
   }
-  const line: PricedLine = {
-    id: newId("orderLine"),
-    position: 0,
-    object: object.name,
-    recordId,
-    title,
-    quantity: 1,
-    unitPrice,
-    total: unitPrice,
-    discount: 0,
-    deposit: null,
-  };
+  // A child's place, and the adult's who needs one with them (ADR 2271): held by one order, paid
+  // for or given back together.
+  const records = [recordId, ...(adultId ? [adultId] : [])];
+  const priced = records.map(
+    (id, position): PricedLine => ({
+      id: newId("orderLine"),
+      position,
+      object: object.name,
+      recordId: id,
+      title,
+      quantity: 1,
+      unitPrice,
+      total: unitPrice,
+      discount: 0,
+      deposit: null,
+    }),
+  );
   const started = await createOrder(ctx, {
     id: orderId,
-    priced: [line],
-    lines: [{ object: object.name, id: recordId, quantity: 1 }],
+    priced,
+    lines: records.map((id) => ({ object: object.name, id, quantity: 1 })),
     personId: payer,
     // Who it is for: the booking's Person (a child a guardian buys for), not only who pays.
     participantId: holder,

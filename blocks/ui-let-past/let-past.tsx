@@ -10,7 +10,7 @@ import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { cn } from "../ui-utils/utils.ts";
 import { TriangleAlertIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 /** A rule staff may let someone past (`ANYWAY_RULES` in the SDK). */
 export type AnywayRule =
@@ -23,7 +23,11 @@ export type AnywayRule =
   | "overlap"
   | "in_row"
   | "most_in_day"
-  | "most_at_once";
+  | "most_at_once"
+  | "adult_needed"
+  | "adult_full"
+  | "adult_place"
+  | "tick_needed";
 
 /** What a call carries to go past the rules staff were shown (`anywaySchema` in the SDK). */
 export interface AnywayCall {
@@ -62,6 +66,8 @@ export interface LetPastProps {
   onLetPast: (reason: string) => void;
   /** Whose date of birth to add here first, and what adding it does. */
   birthDate?: { name: string | null; action: string; onAdd: (date: string) => void } | null;
+  /** What puts it right instead, and its own button: which adult is coming with a child. */
+  children?: ReactNode;
   /** They cannot be let past without a reason. */
   reasonNeeded?: boolean;
   /** What went wrong since. */
@@ -75,6 +81,7 @@ export function LetPast({
   action = "Book anyway",
   onLetPast,
   birthDate,
+  children,
   reasonNeeded = false,
   problem,
   busy,
@@ -106,6 +113,7 @@ export function LetPast({
           </Button>
         </div>
       ) : null}
+      {children}
       <Field need={reasonNeeded ? undefined : "optional"} className="gap-1.5">
         <FieldLabel htmlFor={`${id}-reason`}>Why you're letting them in</FieldLabel>
         <Input
@@ -124,7 +132,7 @@ export function LetPast({
       {problem ? <FieldError>{problem}</FieldError> : null}
       <Button
         type="button"
-        variant={birthDate ? "outline" : "default"}
+        variant={birthDate || children ? "outline" : "default"}
         className="max-md:h-11"
         disabled={busy}
         onClick={() =>

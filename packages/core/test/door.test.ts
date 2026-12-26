@@ -3,7 +3,14 @@
 // see the desk; the code is in no audit row and in no answer but two; hours by location, plan and
 // age; a class ticked and the tablet passed are one visit; staff let someone past with a reason.
 // The shipped Bookings pack: apps/runner. Every clock is injected.
-import { anywayFields, validateManifest } from "@composable-os/sdk";
+import {
+  AGES_ADULT,
+  adultFields,
+  adultWithFields,
+  ageFields,
+  anywayFields,
+  validateManifest,
+} from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -145,7 +152,10 @@ const fixture = (id: string, granted = false) =>
           name: { type: "text", label: "Name", required: true },
           startsAt: at("Starts at"),
           endsAt: at("Ends at"),
+          ...ageFields(),
+          ...adultFields(),
         },
+        ages: AGES_ADULT,
         public: { read: ["name", "startsAt"] },
       },
       // One to ones: marked only from their start, and by the host once over if nobody did.
@@ -213,7 +223,24 @@ const fixture = (id: string, granted = false) =>
             options: options("booked", "attended", "cancelled"),
           },
           markedAt: at("Marked at"),
+          ...adultWithFields(),
+          withChild: { type: "boolean", label: "There with a child", readOnly: true },
           ...anywayFields(),
+        },
+        agesOf: {
+          person: "person",
+          of: "klass",
+          on: "klass.startsAt",
+          enter: ["booked"],
+          anyway: "anywayRules",
+          adult: {
+            with: "adult",
+            name: "adultName",
+            states: ["booked", "attended"],
+            same: "klass",
+            as: "withChild",
+            release: "cancelled",
+          },
         },
         states: {
           field: "state",
@@ -468,6 +495,70 @@ describe("each reason stops the code with its own sentence", () => {
     });
     await settings({ aloneAge: null });
     expect((await asks(unknown, AT_22)).code).toBe(CODE);
+  });
+
+  it("a child waits for the adult they are booked with, and then comes in", async () => {
+    await settings({ aloneAge: null });
+    const [leo, priya] = [await onPlan("2018-06-01"), await onPlan()];
+    await staff("person.update", { id: priya.principal.personId, givenName: "Priya" });
+    const on = await create(KLASS, {
+      name: "Kids",
+      startsAt: minutes(AT_10, 5),
+      endsAt: minutes(AT_10, 65),
+      adultUnder: 13,
+    });
+    const booked = (values: Record<string, unknown>) =>
+      create(BOOKING, { klass: on, person: leo.principal.personId, ...values });
+    const first = await booked({ adult: priya.principal.personId });
+    expect((await asks(leo)).reason).toMatchObject({
+      code: "with_adult",
+      words: "Priya checks in first, then you can.",
+      step: "wait",
+    });
+    await staff("visit.checkIn", { personId: priya.principal.personId });
+    expect((await asks(leo)).code).toBe(CODE);
+    // Four hours on, that visit is over.
+    const later = minutes(AT_10, 240);
+    const next = await create(KLASS, {
+      name: "Kids",
+      startsAt: later,
+      endsAt: minutes(later, 60),
+      adultUnder: 13,
+    });
+    await staff(
+      "record.create",
+      {
+        object: BOOKING,
+        values: { klass: next, person: leo.principal.personId, adultName: "Grandma Jo" },
+      },
+      AT_10,
+    );
+    expect((await asks(leo, later)).reason).toMatchObject({
+      code: "with_adult",
+      words: "Come to the desk with Grandma Jo to get in.",
+      step: "message",
+    });
+    await staff("visit.checkIn", { personId: leo.principal.personId, past: ["with_adult"] }, later);
+    expect(first).toBeTruthy();
+  });
+
+  it("with nothing booked, the business's own age holds, and any adult linked to them", async () => {
+    const [leo, priya] = [await onPlan("2018-06-01"), await onPlan()];
+    const link = { guardianId: priya.principal.personId, dependantId: leo.principal.personId };
+    await staff("ages.updateSettings", { adultUnder: 13 });
+    try {
+      expect((await asks(leo)).reason).toMatchObject({
+        code: "with_adult",
+        words: "An adult must be with you. They check in first, then you can.",
+      });
+      await staff("person.link.add", link);
+      await staff("visit.checkIn", { personId: priya.principal.personId });
+      expect((await asks(leo)).code).toBe(CODE);
+      // Somebody old enough is asked nothing.
+      expect((await asks(await onPlan("2010-01-01"))).code).toBe(CODE);
+    } finally {
+      await staff("ages.updateSettings", { adultUnder: null });
+    }
   });
 
   it("a document to sign, and an extra one when nobody is on", async () => {

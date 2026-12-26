@@ -175,7 +175,7 @@ export function dayStrip(
 }
 
 /** Under a page over the internet: what to say when a call got no answer at all. */
-const noAnswer = (error: unknown): string =>
+export const noAnswer = (error: unknown): string =>
   signingRefusal(error)?.message || (purchaseErrorWords(error) ?? t("gym.oneToOne.offline"));
 
 // --- Booking one ------------------------------------------------------------------------------------

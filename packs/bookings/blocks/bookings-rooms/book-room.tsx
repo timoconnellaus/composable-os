@@ -33,6 +33,7 @@ import {
   Tiles,
 } from "../bookings-one-to-one-parts/parts.tsx";
 import type { OneToOneAgreements } from "../bookings-one-to-ones/book-one-to-one.tsx";
+import { AdultStep } from "../bookings-parts/adult-step.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError, FieldTitle } from "../ui-field/field.tsx";
 import { MemberAgreementStep } from "../web-agree/agreement-step.tsx";
@@ -89,6 +90,20 @@ export function BookRoom({
           hooks={bookings}
           continueLabel={t("gym.oneToOne.book")}
           onGiven={() => void run.confirm()}
+          onCancel={run.notNow}
+        />
+      </Page>
+    );
+  }
+  if (run.adult) {
+    return (
+      <Page key="adult" back={t("gym.room.checkAndBook")} onBack={run.notNow} title={room.name}>
+        <AdultStep
+          key={run.adult.reason}
+          asked={run.adult}
+          busy={run.booking}
+          continueLabel={t("gym.oneToOne.book")}
+          onAnswer={(answer) => void run.confirm(answer)}
           onCancel={run.notNow}
         />
       </Page>

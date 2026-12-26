@@ -16,10 +16,18 @@
     "x.bookings.repeatStop",
     "x.bookings.repeatFollow",
     "x.bookings.changeOptions",
-    "x.bookings.change"
+    "x.bookings.change",
+    "x.bookings.withAdult",
+    "x.bookings.setAdult",
+    "me.family"
   ],
   "files": ["calendar-tab.tsx", "booking-page.tsx", "change-page.tsx", "week-page.tsx", "LICENSE"],
-  "dependsOn": ["bookings-native-timetable", "native-base", "native-calendar"],
+  "dependsOn": [
+    "bookings-native-parts",
+    "bookings-native-timetable",
+    "native-base",
+    "native-calendar"
+  ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"

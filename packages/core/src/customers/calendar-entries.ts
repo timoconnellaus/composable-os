@@ -39,6 +39,7 @@ export interface EntryQuery {
   title: CompiledPath;
   place: CompiledPath | null;
   who: CompiledPath | null;
+  with: CompiledPath | null;
 }
 
 /**
@@ -116,14 +117,18 @@ export function entryQuery(
   const place = entry.place ? compile(entry.place, true) : null;
   const zone = entry.zone ? compile(entry.zone) : null;
   const who = entry.who ? compile(entry.who, true) : null;
+  const by = entry.with ? compile(entry.with, true) : null;
+  const byPerson = entry.withPerson ? compile(entry.withPerson, true) : null;
   const state = compile(stateField);
   if (!starts || !ends || !title || !state) return null;
   if ((entry.place && !place) || (entry.zone && !zone) || (entry.who && !who)) return null;
+  if ((entry.with && !by) || (entry.withPerson && !byPerson)) return null;
   const seconds = (c: CompiledPath) =>
     sql`CAST(extract(epoch FROM CAST(${c.sql} AS timestamptz)) AS bigint)`;
   const query = sql<EntryRow>`SELECT r.id AS id, o.owner AS owner, ${starts.sql} AS starts,
       ${ends.sql} AS ends, ${title.sql} AS title, ${place ? place.sql : sql`NULL`} AS place,
-      ${state.sql} AS state, ${zone ? zone.sql : sql`NULL`} AS zone, ${who ? who.sql : sql`NULL`} AS who
+      ${state.sql} AS state, ${zone ? zone.sql : sql`NULL`} AS zone, ${who ? who.sql : sql`NULL`} AS who,
+      ${by ? by.sql : sql`NULL`} AS with_name, ${byPerson ? byPerson.sql : sql`NULL`} AS with_person
     FROM ${visibleSource(reader, object, "r")}
     JOIN ${ownReadSource(reader, object, "o")} ON o.id = r.id
     ${sql.join(joins, sql` `)}
@@ -132,7 +137,7 @@ export function entryQuery(
       AND ${seconds(ends)} > ${ask.from}
     ORDER BY ${seconds(starts)}, r.id
     LIMIT ${ask.limit}`;
-  return { query, title, place, who };
+  return { query, title, place, who, with: by };
 }
 
 export interface EntryRow {
@@ -145,6 +150,8 @@ export interface EntryRow {
   state: string;
   zone: unknown;
   who: unknown;
+  with_name: unknown;
+  with_person: unknown;
 }
 
 /** A select's label for its stored value; any other field's text as it is. */

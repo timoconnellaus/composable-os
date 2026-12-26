@@ -4,7 +4,8 @@
 //
 //   a hold · what they have (a plan or pass that opens here, or a booking around now) · the hours it
 //   is open · when their plan gets in · nobody on: the plan, their age, the extra documents · the
-//   documents for getting in · money owed
+//   adult who is with them, who checks in first (stage 167) · the documents for getting in · money
+//   owed
 //
 // A booking with money still to pay opens nothing by itself (`personRules.came.paid`): where nothing
 // else lets them in, paying for it is what they are asked to do.
@@ -14,6 +15,8 @@
 import { flag } from "@composable-os/db";
 import { formatMinor } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
+import { adultsOf } from "../ages/adults.ts";
+import { loadAgeSettings } from "../ages/settings.ts";
 import { businessDayAt, personAgeOn } from "../ages/store.ts";
 import { agreementsDue } from "../agreements/due.ts";
 import { NotFoundError } from "../errors.ts";
@@ -38,6 +41,7 @@ import {
   planSources,
   usualPlan,
 } from "./settings.ts";
+import { VISIT_HOURS } from "./visits.ts";
 import { fromWords } from "./words.ts";
 
 /** The two moments a business may ask for a document at the door (ADR 0641's points). */
@@ -55,6 +59,7 @@ export const DOOR_REASONS = [
   "staffed_only",
   "birth_date_needed",
   "too_young",
+  "with_adult",
   "sign_alone",
   "sign",
   "owing",
@@ -297,6 +302,8 @@ async function* reasonsFor(
       );
     }
   }
+  const waits = await waitsForAdult(ctx, personId, here, booked);
+  if (waits) yield waits;
   for (const point of alone ? [DOOR_POINT, ALONE_POINT] : [DOOR_POINT]) {
     const { due } = await agreementsDue(ctx.db, {
       point,
@@ -399,6 +406,61 @@ async function* reasonsFor(
         })
       : null;
   }
+}
+
+/**
+ * A child who needs an adult with them comes in once that adult has: the one their booking names,
+ * or with nothing booked, under the business's own age, any adult linked to them. One named by name
+ * alone has no check-in of their own, so staff let the two of them in. A booking that names nobody
+ * needed nobody, or staff let them past it.
+ */
+async function waitsForAdult(
+  ctx: HandlerContext,
+  personId: string,
+  here: PlaceNow,
+  booked: readonly BookedNow[],
+): Promise<DoorReason | null> {
+  const now = booked.filter((b) => b.asksAdult);
+  const named = now.find((b) => b.adult)?.adult ?? null;
+  let adults: { personId: string; name: string }[] = [];
+  if (named) {
+    if (!named.personId) {
+      return says("with_adult", "message", `Come to the desk with ${named.name} to get in.`);
+    }
+    adults = [{ personId: named.personId, name: named.name }];
+  } else {
+    if (booked.length) return null;
+    const { adultUnder } = await loadAgeSettings(ctx.db);
+    if (adultUnder === null) return null;
+    const today = await businessDayAt(ctx.db, ctx.now, here.place.timezone);
+    const age = await personAgeOn(ctx.db, personId, today);
+    if (age === null || age >= adultUnder) return null;
+    adults = await adultsOf(ctx.db, personId, null);
+  }
+  const arrived = adults.length
+    ? await ctx.db
+        .selectFrom("core_visit")
+        .select("id")
+        .where(
+          "person_id",
+          "in",
+          adults.map((a) => a.personId),
+        )
+        .where((eb) => eb.or([eb("location_id", "=", here.place.id), eb("how", "=", "class")]))
+        .where("at", ">", later(ctx.now, -VISIT_HOURS * 3_600_000))
+        .where("at", "<=", ctx.now)
+        .limit(1)
+        .executeTakeFirst()
+    : undefined;
+  if (arrived) return null;
+  const [only] = adults;
+  return only && adults.length === 1
+    ? says("with_adult", "wait", `${only.name} checks in first, then you can.`)
+    : says(
+        "with_adult",
+        adults.length ? "wait" : "message",
+        "An adult must be with you. They check in first, then you can.",
+      );
 }
 
 /** Where a week of set times stands now. */

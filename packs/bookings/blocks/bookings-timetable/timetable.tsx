@@ -11,6 +11,8 @@
 // agreed to by the parent booking for them; a member a parent agrees for is told so.
 // A class for some ages says so (stage 144), and needs a date of birth: with none held, it is asked
 // for here, once, and the booking goes on.
+// A child who needs an adult with them (stage 167) is asked which one is coming, and what the
+// business asks to be ticked is ticked, the same way.
 // A class's row opens it (stage 154): its facts, the choice of the room or online, the waitlist of
 // a full one, the reason a cancelled one was, and the link of one joined online once it is open.
 // The days, the filter and what the list says when it is empty are the phone app's too
@@ -36,6 +38,7 @@ import {
   withAgreements,
 } from "@composable-os/client";
 import type {
+  AdultRefused,
   BookingsHooks,
   BookResult,
   BuyResult,
@@ -44,6 +47,8 @@ import type {
   TimetableClass,
 } from "@composable-os/pack-bookings/client";
 import {
+  adultAsk,
+  askToCancel,
   bookingFor,
   byDay,
   cancelledLine,
@@ -57,6 +62,7 @@ import {
   refusalMessage,
   startsLabel,
   streamHex,
+  useAdultAnswers,
   useClassFinder,
   waitingFor,
   waitlistCloses,
@@ -65,6 +71,7 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useRef, useState } from "react";
+import { AdultStep } from "../bookings-parts/adult-step.tsx";
 import { MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
 import { SignStep } from "../web-family/sign-step.tsx";
@@ -95,7 +102,13 @@ type Hooks = Pick<
   Partial<SigningHooks>;
 
 /** A cancel the host has answered "in time" or "late" for, waiting for the member to confirm. */
-type Preview = { classId: string; state: "cancelled" | "late_cancelled"; message: string };
+type Preview = {
+  classId: string;
+  state: "cancelled" | "late_cancelled";
+  message: string;
+  /** The children there with them are cancelled too (stage 167). */
+  withChildren?: boolean;
+};
 
 /** What pressing a class does. */
 export interface TimetableHandlers {
@@ -207,6 +220,8 @@ export function openedClass(
   link: { line?: string; action?: TimetableViewAction },
   on: TimetableHandlers,
   now = Date.now(),
+  /** Whose screen it is: the adult staying is "You" when that is them. */
+  me?: string | null,
 ): TimetableViewClass {
   const booked = bookingFor(klass.id, data.bookings);
   const waiting = waitingFor(klass.id, data.bookings);
@@ -214,7 +229,7 @@ export function openedClass(
     name: klass.title ?? "Class",
     when: classTime(klass),
     notice: klass.state === "cancelled" ? cancelledLine(klass) : null,
-    facts: classFacts(klass, booked, waiting, now),
+    facts: classFacts(klass, booked, waiting, now, me),
     line: null,
     actions: [],
   };
@@ -350,6 +365,13 @@ export function Timetable({
     asked: SigningRefusal;
     then: Then;
   } | null>(null);
+  // Which adult comes with a child, or a tick (stage 167): asked for, and what they answered.
+  const [adult, setAdult] = useState<{
+    klass: TimetableClass;
+    asked: AdultRefused;
+    then: Then;
+  } | null>(null);
+  const answers = useAdultAnswers({ useRef });
   const signing = signingHooksOf(bookings);
   const classes = timetable.data?.classes ?? [];
   const opened = classes.find((klass) => klass.id === openId);
@@ -419,6 +441,15 @@ export function Timetable({
     return true;
   }
 
+  /** A refusal until they say which adult comes, or tick something: asked for here. */
+  function adultAsked(klass: TimetableClass, result: BookResult | BuyResult, then: Then): boolean {
+    const asked = adultAsk(result);
+    if (!asked) return false;
+    setMessage(null);
+    setAdult({ klass, asked, then });
+    return true;
+  }
+
   /** A refusal until a parent or guardian signs: signed here, or a link sent. */
   function signingAsked(klass: TimetableClass, error: unknown, then: Then): boolean {
     const asked = signingRefusal(error);
@@ -437,7 +468,12 @@ export function Timetable({
     let outcome: AgreementsOutcome<BookResult>;
     try {
       outcome = await withAgreements(() =>
-        book.mutateAsync({ classId: klass.id, ...forWhom, ...(online ? { online: true } : {}) }),
+        book.mutateAsync({
+          classId: klass.id,
+          ...forWhom,
+          ...(online ? { online: true } : {}),
+          ...answers.of(klass.id, forPerson?.id),
+        }),
       );
     } catch (error) {
       if (signingAsked(klass, error, online ? "online" : "book")) return;
@@ -450,6 +486,8 @@ export function Timetable({
       return;
     const result = outcome.value;
     if (birthDateAsked(klass, result, online ? "online" : "book")) return;
+    if (adultAsked(klass, result, online ? "online" : "book")) return;
+    if (result.result !== "refused") answers.forget(klass.id, forPerson?.id);
     const noUse =
       result.result === "refused" && (result.reason === "no_use" || result.reason === "used_up");
     setPayable((was) => {
@@ -478,7 +516,11 @@ export function Timetable({
     let outcome: AgreementsOutcome<BuyResult>;
     try {
       outcome = await withAgreements(() =>
-        forgetAfter(buy.start, { classId: klass.id, ...forWhom }),
+        forgetAfter(buy.start, {
+          classId: klass.id,
+          ...forWhom,
+          ...answers.of(klass.id, forPerson?.id),
+        }),
       );
     } catch (error) {
       if (signingAsked(klass, error, "pay")) return;
@@ -490,6 +532,7 @@ export function Timetable({
     if (agreementsRefused(klass, outcome, "pay") || outcome.kind !== "done") return;
     const held = outcome.value;
     if (birthDateAsked(klass, held, "pay")) return;
+    if (adultAsked(klass, held, "pay")) return;
     if (held.result === "refused") {
       done(refusalMessage(held));
       return;
@@ -524,11 +567,12 @@ export function Timetable({
     },
     async cancel(klass, booking) {
       setOpenId(null);
-      const asked = await cancel.mutateAsync({ bookingId: booking.id });
-      if (asked.result === "refused") done(refusalMessage(asked));
+      const { answer, withChildren } = await askToCancel(cancel.mutateAsync, booking.id);
+      if (answer.result === "refused") done(refusalMessage(answer));
       else {
-        setPreview({ classId: klass.id, state: asked.state, message: asked.message });
-        setMessage(asked.message);
+        const { state, message } = answer;
+        setPreview({ classId: klass.id, state, message, withChildren });
+        setMessage(message);
       }
     },
     async confirmCancel(klass, booking, asked) {
@@ -536,6 +580,7 @@ export function Timetable({
         bookingId: booking.id,
         confirm: true,
         expect: asked.state,
+        ...(asked.withChildren ? { withChildren: true } : {}),
       });
       setPreview(null);
       done(
@@ -565,6 +610,7 @@ export function Timetable({
         setMessage(null);
         setNeeds(null);
         setSigns(null);
+        setAdult(null);
         // A cancel asked for one person is never confirmed for another.
         setPreview(null);
       }}
@@ -598,6 +644,20 @@ export function Timetable({
           onGiven={() => {
             const { klass, then } = needs;
             setNeeds(null);
+            void (then === "pay" ? pay(klass) : bookIt(klass, then === "online"));
+          }}
+        />
+      ) : null}
+      {adult ? (
+        <AdultStep
+          key={`${adult.klass.id}:${adult.asked.name}:${adult.asked.reason}`}
+          asked={adult.asked}
+          {...(adult.then === "pay" ? { continueLabel: "Pay" } : {})}
+          onCancel={() => setAdult(null)}
+          onAnswer={(answer) => {
+            const { klass, then } = adult;
+            answers.add(klass.id, forPerson?.id, answer);
+            setAdult(null);
             void (then === "pay" ? pay(klass) : bookIt(klass, then === "online"));
           }}
         />
@@ -644,7 +704,7 @@ export function Timetable({
         }
         empty={find.empty()}
         more={find.more}
-        opened={opened ? openedClass(opened, data, link, on, now) : null}
+        opened={opened ? openedClass(opened, data, link, on, now, self?.personId) : null}
         onClose={() => setOpenId(null)}
         sheet={{
           ...find.sheet,

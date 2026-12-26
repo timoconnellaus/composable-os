@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-native-rooms` |
 | Files | `rooms-part.tsx`, `room-card.tsx`, `book-room.tsx`, `room-times.tsx`, `my-room.tsx`, `calendar-opener.tsx`, `LICENSE` |
-| Depends on | [bookings-native-one-to-ones](/reference/blocks/bookings-native-one-to-ones/), [native-agree](/reference/blocks/native-agree/), [native-base](/reference/blocks/native-base/), [native-birth-date](/reference/blocks/native-birth-date/), [native-family](/reference/blocks/native-family/), [native-calendar](/reference/blocks/native-calendar/) |
+| Depends on | [bookings-native-one-to-ones](/reference/blocks/bookings-native-one-to-ones/), [bookings-native-parts](/reference/blocks/bookings-native-parts/), [native-agree](/reference/blocks/native-agree/), [native-base](/reference/blocks/native-base/), [native-birth-date](/reference/blocks/native-birth-date/), [native-calendar](/reference/blocks/native-calendar/), [native-family](/reference/blocks/native-family/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings` |
 
 ## Operations it calls

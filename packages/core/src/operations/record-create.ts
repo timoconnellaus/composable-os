@@ -33,6 +33,7 @@ import {
 } from "../staffing/index.ts";
 import { stockCounterInsert } from "../stock/index.ts";
 import { assertPrivateWriter, isPrivateRecord } from "../visibility/index.ts";
+import { adultWithNew } from "./record-adult.ts";
 import { applyDefaults, declaredDefaults, settingDefaults, titleOf } from "./record-defaults.ts";
 import type { ReferenceCache } from "./record-references.ts";
 import { loadRecord } from "./record-shape.ts";
@@ -81,6 +82,10 @@ export async function createRecord(
     generated?: readonly string[];
     /** The record import writes it (`record.import`): someone moving over (issue #281). */
     imported?: boolean;
+    /** The host makes it for its Person, asked what their own press of Book would be (ADR 2260). */
+    asPerson?: boolean;
+    /** Told the record made with it for the adult who comes with a child (ADR 2271). */
+    onAdult?: (id: string) => void;
   } = {},
 ): Promise<string> {
   // Only the door makes a submission (ADR 0720), whoever asks and by whatever path.
@@ -174,6 +179,7 @@ export async function createRecord(
     by,
     cache: options.cache,
     imported: options.imported,
+    asPerson: options.asPerson,
   });
   // A spender entering a spend state spends a use (ADR 0493): the host's values on it (the
   // holder spent from, what it copies) go in this insert, the use after it.
@@ -244,6 +250,8 @@ export async function createRecord(
     ),
     ...(warnings.length ? { warnings } : {}),
   });
+  // The adult who comes with a child has theirs in this batch too (ADR 2271).
+  await adultWithNew(ctx, object, after, outcome.placeFor ?? null, by, options.onAdult);
   return id;
 }
 

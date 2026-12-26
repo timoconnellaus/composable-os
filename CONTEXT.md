@@ -2518,6 +2518,12 @@ years, or months for little ones; empty for everyone. The host checks them where
 or buys. Shown as "Ages 6 to 12", "16 and over".
 _Avoid_: age restriction, age gate
 
+**Adult with them** (stage 167, ADR 2270)
+The adult who comes with a child under the age a business, a class type or a room wants one at: a
+person on file, or a name. The adult **just stays**, or **needs a place**, made and given back with the
+child's (ADR 2271). One adult brings so many children to a class. Shown as "Leo, with Priya".
+_Avoid_: chaperone, supervisor, guardian (the family link)
+
 **Who can have it** (stage 170, ADR 2300)
 Who a plan, a price, a pass, a ticket or an offer is for: **new people** (never a plan, a pass or a class),
 **coming back** (nothing now, and away so many months), **locals** (by postcode), **people with proof**,

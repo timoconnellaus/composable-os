@@ -2,7 +2,14 @@
 // them, taking the money, and keeping the room for something else. Staff are told what a booking
 // passes (the room's hours, how far ahead, how often) and go on when they say so; the room itself,
 // how many it fits and the ages stay the host's to refuse.
-import { anywaySchema, defineTool, OpsCallError, throughAnyway, z } from "@composable-os/sdk";
+import {
+  adultValues,
+  anywaySchema,
+  defineTool,
+  OpsCallError,
+  throughAnyway,
+  z,
+} from "@composable-os/sdk";
 import {
   type Ctx,
   DAY,
@@ -38,6 +45,7 @@ import {
   toPay,
 } from "./rooms.ts";
 import { byIds, detailsOf, flag, num, staffCaller, text } from "./tools.ts";
+import { withInput, withOf } from "./with-adult.ts";
 
 export const ROOM_BLOCK = "bookings.roomblock";
 /** The front desk: any member of staff, or a coach granted it. */
@@ -359,6 +367,7 @@ export const roomFor = defineTool({
     note: z.string().max(2_000).optional(),
     sure: z.boolean().default(false),
     anyway: anywaySchema.optional(),
+    ...withInput,
   }),
   output: z.union([roomBooked, ask, roomRefused]),
   risk: "write",
@@ -409,6 +418,7 @@ export const roomFor = defineTool({
             ...(input.pays === "paid" ? { paidAt: new Date().toISOString() } : {}),
             ...(staff?.userId ? { bookedBy: staff.userId } : {}),
             ...(input.note ? { note: input.note } : {}),
+            ...adultValues(input),
             ...past,
           },
         }),
@@ -485,6 +495,7 @@ export const roomMoveFor = defineTool({
             endsAt,
             people: num(v.people) ?? 1,
             movedFrom: old.id,
+            ...withOf(v),
             // Staff agreed what it costs with them: it stays, and the desk may change it.
             ...(num(v.amount) ? { amount: num(v.amount) } : {}),
             ...(text(v.paidAt) ? { paidAt: text(v.paidAt) } : {}),

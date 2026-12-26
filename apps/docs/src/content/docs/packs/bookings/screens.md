@@ -91,7 +91,7 @@ Native. One to ones on a gym's phone app: what a member can book, under Book. [T
 
 ### bookings-native-parts
 
-Native. A member's code to check in at the door: the code to scan, its digits to type instead, and when the next one comes. [The block](/reference/blocks/bookings-native-parts/).
+Native. Which adult is coming with a child (stage 167, ADR 2270; agreed mock-ups: .kim/mockups/gym/classes/, "who-ava", and .kim/mockups/gym/plans/member.html, "Who is staying with Ava?"), and the business's own words to tick, for the mobile app: the whole phone, when the host refused a booking for want of one. [The block](/reference/blocks/bookings-native-parts/).
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-parts.png" alt="bookings-native-parts, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
@@ -127,9 +127,9 @@ Web. One to ones on a business's website, for a signed-in member: what can be bo
 
 ### bookings-parts
 
-Web. The parts the bookings screens share: the sheet a class opens in, and the website's page, timetable and bookings at phone and desktop widths. [The block](/reference/blocks/bookings-parts/).
+Web. Which adult is coming with a child (stage 167, ADR 2270; agreed mock-up: .kim/mockups/gym/classes/, "who-ava"), and the business's own words to tick, on the website: shown when the host refused a booking for want of one. [The block](/reference/blocks/bookings-parts/).
 
-<img class="cos-screen" src="/screens/bookings-parts.png" alt="bookings-parts, drawn with dummy data" width="1024" height="1319" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-parts.png" alt="bookings-parts, drawn with dummy data" width="1024" height="1758" loading="lazy" decoding="async" />
 
 ### bookings-room-day
 

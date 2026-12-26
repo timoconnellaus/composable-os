@@ -79,6 +79,9 @@ export const CLASS_TYPE_RULES = [
   "promotionMinutes",
   "reminderMinutes",
   "dropInPrice",
+  "adultUnder",
+  "adultMost",
+  "adultPlace",
 ] as const;
 export type ClassTypeRule = (typeof CLASS_TYPE_RULES)[number];
 

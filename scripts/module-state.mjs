@@ -128,6 +128,7 @@ export const MODULE_STATE = {
     "independent",
     "under pnpm dev, the one restart of the host after an edit; never in a deployment",
   ],
+  "packages/core/src/ages/adults.ts#leavingNow": ["client", PER_CALL],
   "packages/core/src/repeats/made.ts#made": ["independent", CODE],
   "packages/core/src/held.ts#process_": [
     "independent",

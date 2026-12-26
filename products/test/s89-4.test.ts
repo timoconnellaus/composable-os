@@ -516,6 +516,11 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         options: [
           { value: "ages", label: "Outside the ages" },
           { value: "birth_date_needed", label: "No date of birth" },
+          // An adult with a child (stage 167).
+          { value: "adult_needed", label: "No adult with them" },
+          { value: "adult_full", label: "More children than one adult brings" },
+          { value: "adult_place", label: "The adult has no place" },
+          { value: "tick_needed", label: "Not ticked" },
           { value: "person_on_hold", label: "On hold" },
           { value: "person_limited", label: "Outside what they can book" },
           { value: "who_can", label: "Not who it is for" },

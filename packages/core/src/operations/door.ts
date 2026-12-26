@@ -408,6 +408,7 @@ const REASON_LABELS: Record<DoorReasonCode, string> = {
   staffed_only: "Only while staff are here",
   birth_date_needed: "No date of birth",
   too_young: "Too young when nobody is on",
+  with_adult: "Needs their adult here first",
   sign_alone: "Extra document not signed",
   sign: "Document not signed",
   owing: "Money owed",

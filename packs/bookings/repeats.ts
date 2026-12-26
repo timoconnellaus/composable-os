@@ -5,7 +5,7 @@
 //
 // A weekly booking's classes are found by what they are (the class type, on that weekday, at that
 // local time) and never by the link alone: a class booked by hand before it was set counts too.
-import { defineTool, OpsCallError, z } from "@composable-os/sdk";
+import { adultValues, defineTool, OpsCallError, z } from "@composable-os/sdk";
 import { entriesOf } from "./rules.ts";
 import {
   BOOKING,
@@ -33,6 +33,7 @@ import {
   staffCaller,
   text,
 } from "./tools.ts";
+import { withInput, withOf } from "./with-adult.ts";
 
 const REPEAT = "bookings.repeat";
 /** How many weeks of a weekly booking are shown. */
@@ -498,7 +499,14 @@ type OneDate = z.infer<typeof oneDate>;
 async function bookEach(
   ctx: Ctx,
   classes: readonly RecordShape[],
-  options: { wait: boolean; repeatId?: string; forPersonId?: string; holderId?: string },
+  options: {
+    wait: boolean;
+    repeatId?: string;
+    forPersonId?: string;
+    holderId?: string;
+    /** Who comes with a child, and what was ticked, on each (`adultValues`). */
+    comes?: Record<string, unknown>;
+  },
 ): Promise<OneDate[]> {
   const out: OneDate[] = [];
   for (const klass of classes) {
@@ -511,6 +519,7 @@ async function bookEach(
           class: klass.id,
           ...(options.repeatId ? { repeat: options.repeatId } : {}),
           ...(options.holderId ? { holder: options.holderId } : {}),
+          ...options.comes,
         },
         options.wait,
         options.forPersonId,
@@ -582,6 +591,7 @@ export const repeatSet = defineTool({
     forPersonId: forPerson,
     waitlist: z.boolean().default(true).describe("Join the waitlist in a week it is full"),
     until: localDate.optional().describe("The last day; left out, until they stop it"),
+    ...withInput,
   }),
   output: z.union([
     z.object({
@@ -616,21 +626,24 @@ export const repeatSet = defineTool({
       const booked = await bookEach(ctx, left, {
         wait: flag(already.values.waits),
         repeatId: already.id,
+        comes: withOf(already.values),
         ...(input.forPersonId ? { forPersonId: input.forPersonId } : {}),
       });
       return { result: "set" as const, repeatId: already.id, ...slotNow, dates: booked };
     }
     const may = await mayRepeat(ctx, input.classId, person);
     if (!may.may) return refusedRepeat(may.why);
-
     const dates: OneDate[] = [];
     const held = await heldIn(ctx, MEMBER, person, of);
-    if (!held.some((one) => one.classId === klass.id)) {
+    // Booked already, and every week from now on: with whoever comes to that one.
+    const booked = held.find((one) => one.classId === klass.id)?.booking;
+    const comes = { ...(booked ? withOf(booked.values) : {}), ...adultValues(input) };
+    if (!booked) {
       try {
         const { waiting } = await bookOrWait(
           ctx,
           "my.create",
-          { class: klass.id },
+          { class: klass.id, ...comes },
           input.waitlist,
           input.forPersonId,
         );
@@ -667,6 +680,7 @@ export const repeatSet = defineTool({
           from: day,
           ...(input.until ? { until: input.until } : {}),
           waits: input.waitlist,
+          ...comes,
           lastClass: klass.id,
           // What is open now is booked here; the host has the rest.
           through: [text(klass.values.startsAt), text(last.values.startsAt)].sort().at(-1),
@@ -685,6 +699,7 @@ export const repeatSet = defineTool({
       ...(await bookEach(ctx, wanted, {
         wait: input.waitlist,
         repeatId,
+        comes,
         ...(input.forPersonId ? { forPersonId: input.forPersonId } : {}),
       })),
     );
@@ -703,6 +718,7 @@ export const bookDates = defineTool({
     forPersonId: forPerson,
     holderId: id.optional().describe("A membership or pass of theirs to spend"),
     waitlist: z.boolean().default(false).describe("Join the waitlist of a full one"),
+    ...withInput,
   }),
   output: z.object({ dates: z.array(oneDate) }),
   risk: "write",
@@ -719,6 +735,7 @@ export const bookDates = defineTool({
     );
     const booked = await bookEach(ctx, known, {
       wait: input.waitlist,
+      comes: adultValues(input),
       ...(input.forPersonId ? { forPersonId: input.forPersonId } : {}),
       ...(input.holderId ? { holderId: input.holderId } : {}),
     });
@@ -825,6 +842,7 @@ export const repeatSkip = defineTool({
     const [one] = await bookEach(ctx, [klass], {
       wait: flag(repeat.values.waits),
       repeatId: repeat.id,
+      comes: withOf(repeat.values),
       ...(own ? {} : { forPersonId: person }),
     });
     return {
@@ -916,6 +934,7 @@ export const repeatFollow = defineTool({
             ...of,
             setAt: text(values.setAt),
             waits: flag(values.waits),
+            ...withOf(values),
             ...(text(values.until) ? { until: text(values.until) } : {}),
           },
           ...whoseOf(own ? undefined : person),
@@ -1128,6 +1147,7 @@ export const change = defineTool({
         values: {
           class: input.toClassId,
           movedFrom: old.id,
+          ...withOf(old.values),
           // Joining online goes with them; the host says so when the other class is in the room only.
           ...(flag(old.values.online) ? { online: true } : {}),
         },
@@ -1267,6 +1287,7 @@ export const repeatSetFor = defineTool({
     personId: id,
     waitlist: z.boolean().default(true),
     until: localDate.optional(),
+    ...withInput,
   }),
   output: z.union([
     z.object({
@@ -1300,6 +1321,7 @@ export const repeatSetFor = defineTool({
           from: at.date,
           ...(input.until ? { until: input.until } : {}),
           waits: input.waitlist,
+          ...adultValues(input),
           lastClass: klass.id,
           ...(staff?.userId ? { setBy: staff.userId } : {}),
         },

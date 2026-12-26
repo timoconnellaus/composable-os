@@ -10,6 +10,7 @@
 import { dateIn, formatClock, formatDay, todayIn } from "@composable-os/client";
 import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/client";
 import {
+  askToCancel,
   cancelledWords,
   coachOf,
   hasPlace,
@@ -40,7 +41,14 @@ type Hooks = Pick<
 
 /** The question a row's action opened: a cancel the host answered (in time or late), or a leave. */
 export type Asked =
-  | { kind: "cancel"; booking: MyBooking; state: "cancelled" | "late_cancelled"; message: string }
+  | {
+      kind: "cancel";
+      booking: MyBooking;
+      state: "cancelled" | "late_cancelled";
+      message: string;
+      /** The children there with them are cancelled too (stage 167). */
+      withChildren?: boolean;
+    }
   | { kind: "leave"; booking: MyBooking };
 
 /** What a row's action and the dialog's buttons do. */
@@ -185,11 +193,12 @@ export function MyBookings({ bookings }: { bookings: Hooks }) {
         return;
       }
       // In time or late is the host's answer, asked before the member confirms.
-      cancel.mutateAsync({ bookingId: booking.id }).then(
-        (answer) => {
+      askToCancel(cancel.mutateAsync, booking.id).then(
+        ({ answer, withChildren }) => {
           if (answer.result === "refused") setMessage(refusalMessage(answer));
           else if (answer.result === "preview") {
-            setAsked({ kind: "cancel", booking, state: answer.state, message: answer.message });
+            const { state, message } = answer;
+            setAsked({ kind: "cancel", booking, state, message, withChildren });
           }
         },
         () => setMessage(FAILED),
@@ -207,6 +216,7 @@ export function MyBookings({ bookings }: { bookings: Hooks }) {
                 bookingId: question.booking.id,
                 confirm: true,
                 expect: question.state,
+                ...(question.withChildren ? { withChildren: true } : {}),
               })
               .then((r) => (r.result === "refused" ? refusalMessage(r) : `${name}: ${r.message}`));
       done.then(setMessage, () => setMessage(FAILED)).finally(() => setAsked(null));

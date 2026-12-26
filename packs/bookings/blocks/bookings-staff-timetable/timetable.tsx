@@ -29,6 +29,11 @@ import {
 } from "@composable-os/client";
 import type { BookingsHooks, RulePassed } from "@composable-os/pack-bookings/client";
 import {
+  type AdultAnswer,
+  type AdultRefused,
+  adultAsk,
+  adultRule,
+  agreeFirstWords,
   classTime,
   ordinal,
   streamHex,
@@ -37,8 +42,16 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useEffect, useState } from "react";
+import { AdultStep } from "../bookings-parts/adult-step.tsx";
 import { Button } from "../ui-button/button.tsx";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui-dialog/dialog.tsx";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../ui-dialog/dialog.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -504,7 +517,10 @@ interface Aged {
   rules: AnywayRule[];
   tried: AnywayCall | undefined;
   action: string;
-  again: (anyway?: AnywayCall) => void;
+  again: (anyway?: AnywayCall, comes?: AdultAnswer) => void;
+  /** They can say here which adult comes with a child, or tick what is asked (stage 167). */
+  asksAdult?: boolean;
+  adult?: AdultRefused | null;
 }
 
 /** The week with a class's sheet open over it (the desk): the class's list, read from the host. */
@@ -556,6 +572,8 @@ function WeekWithSheet({
   // Refused for their age, or for want of a date of birth: staff add it, or let them past.
   const [aged, setAged] = useState<Aged | null>(null);
   const [ageProblem, setAgeProblem] = useState<string | null>(null);
+  // An adult children are there with: cancelling theirs asks about the children's too.
+  const [leaving, setLeaving] = useState<{ booking: Booking; message: string } | null>(null);
   const addBirthDate = bookings.useAddBirthDate();
   const found = bookings.useFindPeople({ query });
   const refused = Boolean(list.error) && Boolean(onRefused);
@@ -582,16 +600,18 @@ function WeekWithSheet({
       message?: string;
       anyway?: AnywayRule | null;
       rules?: RulePassed[];
+      reason?: string;
+      adult?: Parameters<typeof adultAsk>[0]["adult"];
     }>,
     said: string,
     /** For what staff may do anyway: the dialog's title and button, and the call again. */
-    past?: Pick<Aged, "title" | "action" | "again" | "tried">,
+    past?: Pick<Aged, "title" | "action" | "again" | "tried" | "asksAdult">,
   ) => {
     setAgeProblem(null);
     try {
       const out = await answer;
       const refusal = ageRefusal(out);
-      const one = refusal?.rule ?? out.anyway;
+      const one = refusal?.rule ?? out.anyway ?? adultRule(out);
       // One rule that refused, or the gym's own rules the host says this passes (stage 153).
       const shown = out.result === "confirm" ? (out.rules ?? []) : [];
       const rules = one ? [one] : shown.map((rule) => rule.code);
@@ -605,14 +625,15 @@ function WeekWithSheet({
           personId: refusal && asksBirthDate(refusal) ? refusal.personId : null,
           name: refusal?.name ?? null,
           rules,
+          adult: past.asksAdult ? adultAsk(out) : null,
         });
         return;
       }
       setAged(null);
       setMessage("message" in out && out.message ? out.message : said);
       setSheet({ dialog: null });
-    } catch {
-      setMessage("That did not work. Try again.");
+    } catch (error) {
+      setMessage(agreeFirstWords(error) ?? "That did not work. Try again.");
     }
     await list.refetch?.();
   };
@@ -627,17 +648,39 @@ function WeekWithSheet({
         again: (past) => moveIt(b, toClassId, past),
       },
     );
-  const addToWaitlist = (personId: string, anyway?: AnywayCall): void =>
+  const addToWaitlist = (personId: string, anyway?: AnywayCall, comes: AdultAnswer = {}): void =>
     void done(
-      bookFor.mutateAsync({ classId, personId, waitlist: true, ...(anyway ? { anyway } : {}) }),
+      bookFor.mutateAsync({
+        classId,
+        personId,
+        waitlist: true,
+        ...comes,
+        ...(anyway ? { anyway } : {}),
+      }),
       "On the waitlist.",
       {
         title: "Add to the waitlist",
         action: "Add anyway",
         tried: anyway,
-        again: (past) => addToWaitlist(personId, past),
+        asksAdult: true,
+        again: (past, more) => addToWaitlist(personId, past, { ...comes, ...more }),
       },
     );
+  // An adult's place children can't stay without (stage 167): both, or neither.
+  const cancelPlace = async (b: Booking, withChildren = false) => {
+    setLeaving(null);
+    const cancelling = cancelFor.mutateAsync({
+      bookingId: b.id,
+      ...(withChildren ? { withChildren } : {}),
+    });
+    const answer = await cancelling.catch(() => null);
+    if (answer?.result === "refused" && answer.reason === "adult_has_children") {
+      setSheet({ dialog: null });
+      setLeaving({ booking: b, message: answer.message });
+      return;
+    }
+    await done(cancelling, `${nameOf(b)}'s place is cancelled.`);
+  };
   const addDate = async (who: Aged, date: string) => {
     if (!who.personId) return;
     setAgeProblem(null);
@@ -662,8 +705,7 @@ function WeekWithSheet({
       busy,
       rowMenu: (booking, at) => setMenu({ booking, ...at }),
       ...(onDesk ? { bookSomeoneIn: onDesk } : {}),
-      cancelPlace: (b) =>
-        void done(cancelFor.mutateAsync({ bookingId: b.id }), `${nameOf(b)}'s place is cancelled.`),
+      cancelPlace: (b) => void cancelPlace(b),
       move: (b) => moveTo && moveIt(b, moveTo),
       book: () => member && addToWaitlist(member),
       cancelClass: () =>
@@ -738,7 +780,48 @@ function WeekWithSheet({
               problem={ageProblem}
               busy={busy || addBirthDate.isPending}
               onLetPast={(reason) => aged.again(passAlso(aged.tried, aged.rules, reason))}
-            />
+            >
+              {aged.adult ? (
+                <AdultStep
+                  key={aged.adult.reason}
+                  inside
+                  asked={aged.adult}
+                  busy={busy}
+                  continueLabel={t("gym.adult.andAdd")}
+                  onAnswer={(answer) => aged.again(aged.tried, answer)}
+                />
+              ) : null}
+            </LetPast>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+      {leaving ? (
+        <Dialog open onOpenChange={(open) => (open ? null : setLeaving(null))}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>
+                {t("gym.adult.cancelTitle", { name: nameOf(leaving.booking) })}
+              </DialogTitle>
+              <DialogDescription>{leaving.message}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                className="max-md:h-11"
+                disabled={busy}
+                onClick={() => setLeaving(null)}
+              >
+                {t("gym.adult.keepBoth")}
+              </Button>
+              <Button
+                variant="destructive"
+                className="max-md:h-11"
+                disabled={busy}
+                onClick={() => void cancelPlace(leaving.booking, true)}
+              >
+                {t("gym.adult.cancelBoth")}
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       ) : null}

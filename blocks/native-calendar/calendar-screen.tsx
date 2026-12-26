@@ -26,6 +26,7 @@ import {
   entryState,
   entryTitle,
   entryWhen,
+  entryWhose,
   keptWords,
   monthAfter,
   monthCells,
@@ -182,7 +183,7 @@ export function CalendarScreen({
           title: entryTitle(one),
           detail: more?.(one)?.detail ?? entryDetail(one),
           repeats: more?.(one)?.repeats,
-          whose: one.person.self ? undefined : (one.person.name ?? undefined),
+          whose: entryWhose(one) ?? undefined,
           state: entryState(one) ?? undefined,
           onPress: () => {
             setNotice(null);

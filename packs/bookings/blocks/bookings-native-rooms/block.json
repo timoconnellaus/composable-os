@@ -32,11 +32,12 @@
   ],
   "dependsOn": [
     "bookings-native-one-to-ones",
+    "bookings-native-parts",
     "native-agree",
     "native-base",
     "native-birth-date",
-    "native-family",
-    "native-calendar"
+    "native-calendar",
+    "native-family"
   ],
   "packages": {
     "@composable-os/client": "*",

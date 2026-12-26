@@ -37,6 +37,7 @@
   ],
   "dependsOn": [
     "bookings-parts",
+    "ui-ages-pick",
     "ui-alert-dialog",
     "ui-at-width",
     "ui-badge",
@@ -48,6 +49,7 @@
     "ui-hooks",
     "ui-input",
     "ui-item-sheet",
+    "ui-let-past",
     "ui-page-layout",
     "ui-picker",
     "ui-popover",
@@ -58,15 +60,14 @@
     "ui-search-select",
     "ui-select",
     "ui-separator",
+    "ui-setting-sentence",
     "ui-side-dock",
     "ui-switch",
     "ui-textarea",
     "ui-toggle-group",
     "ui-utils",
     "ui-week",
-    "ui-weekly-times",
-    "ui-ages-pick",
-    "ui-let-past"
+    "ui-weekly-times"
   ],
   "packages": {
     "@composable-os/client": "*",

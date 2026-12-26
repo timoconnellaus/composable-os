@@ -1,8 +1,14 @@
 {
   "bookings.classtype": {
     "ages": {
+      "adult": {
+        "most": "adultMost",
+        "place": "adultPlace",
+        "under": "adultUnder"
+      },
       "from": "agesFrom",
       "in": "agesIn",
+      "tick": "bookingTick",
       "to": "agesTo"
     },
     "byHand": {
@@ -23,7 +29,13 @@
         "online",
         "agesFrom",
         "agesTo",
-        "agesIn"
+        "agesIn",
+        "adultUnder",
+        "adultMost",
+        "adultPlace",
+        "bookingTick",
+        "watchers",
+        "watchersNote"
       ]
     },
     "description": "A kind of class (Strength, Yoga, Kids): what a series and its classes are of, with its booking rules when they differ from the organisation's.",
@@ -190,6 +202,56 @@
         "personApproves": true,
         "type": "select"
       },
+      "adultUnder": {
+        "description": "Under this age an adult must be with them. 0: nobody needs one. Empty: the organisation's setting (Settings, Ages and families).",
+        "label": "An adult with them under",
+        "max": 18,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "adultMost": {
+        "description": "The most children one adult can bring. Empty: the organisation's setting.",
+        "label": "Children for each adult",
+        "max": 20,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "adultPlace": {
+        "description": "Whether the adult takes a place of their own. Empty: the organisation's setting.",
+        "label": "The adult",
+        "options": [
+          {
+            "label": "Just stays",
+            "value": "stays"
+          },
+          {
+            "label": "Needs a place",
+            "value": "place"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "bookingTick": {
+        "description": "Your own words someone ticks before they book (Toilet trained). Empty: nothing to tick.",
+        "label": "A tick when booking",
+        "personApproves": true,
+        "type": "text"
+      },
+      "watchers": {
+        "description": "Said on the class. Someone watching takes no place and is not booked.",
+        "label": "People can come to watch",
+        "type": "boolean"
+      },
+      "watchersNote": {
+        "description": "One adult can watch from the side. Empty: that people can come to watch.",
+        "label": "What it says about watching",
+        "type": "text"
+      },
       "rosterBeforeMinutes": {
         "description": "Minutes before each class counted in its {term:staffmember}'s pay hours (set-up). Empty: none. They never stop a {term:staffmember} taking the class before.",
         "label": "Set-up minutes (pay)",
@@ -225,7 +287,13 @@
         "online",
         "agesFrom",
         "agesTo",
-        "agesIn"
+        "agesIn",
+        "adultUnder",
+        "adultMost",
+        "adultPlace",
+        "bookingTick",
+        "watchers",
+        "watchersNote"
       ],
       "when": [
         {
@@ -466,8 +534,14 @@
   },
   "bookings.room": {
     "ages": {
+      "adult": {
+        "most": "adultMost",
+        "place": "adultPlace",
+        "under": "adultUnder"
+      },
       "from": "agesFrom",
       "in": "agesIn",
+      "tick": "bookingTick",
       "to": "agesTo"
     },
     "byHand": {
@@ -659,6 +733,46 @@
         "personApproves": true,
         "type": "select"
       },
+      "adultUnder": {
+        "description": "Under this age an adult must be with them. 0: nobody needs one. Empty: the organisation's setting (Settings, Ages and families).",
+        "label": "An adult with them under",
+        "max": 18,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "adultMost": {
+        "description": "The most children one adult can bring. Empty: the organisation's setting.",
+        "label": "Children for each adult",
+        "max": 20,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "adultPlace": {
+        "description": "Whether the adult takes a place of their own. Empty: the organisation's setting.",
+        "label": "The adult",
+        "options": [
+          {
+            "label": "Just stays",
+            "value": "stays"
+          },
+          {
+            "label": "Needs a place",
+            "value": "place"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "bookingTick": {
+        "description": "Your own words someone ticks before they book (Toilet trained). Empty: nothing to tick.",
+        "label": "A tick when booking",
+        "personApproves": true,
+        "type": "text"
+      },
       "notes": {
         "label": "Notes",
         "type": "longText"
@@ -687,7 +801,11 @@
         "payThere",
         "agesFrom",
         "agesTo",
-        "agesIn"
+        "agesIn",
+        "adultUnder",
+        "adultMost",
+        "adultPlace",
+        "bookingTick"
       ]
     },
     "titleField": "name"
@@ -892,6 +1010,18 @@
   },
   "bookings.roombooking": {
     "agesOf": {
+      "adult": {
+        "ends": "endsAt",
+        "name": "adultName",
+        "people": "people",
+        "same": "room",
+        "starts": "startsAt",
+        "states": [
+          "booked",
+          "attended"
+        ],
+        "with": "adult"
+      },
       "anyway": "anywayRules",
       "enter": [
         "booked"
@@ -899,6 +1029,7 @@
       "of": "room",
       "on": "startsAt",
       "person": "person",
+      "tick": "ticked",
       "zone": "timezone"
     },
     "allowance": {
@@ -962,7 +1093,8 @@
         "startsAt",
         "endsAt",
         "people",
-        "holder"
+        "holder",
+        "ticked"
       ],
       "field": "person",
       "guardians": {
@@ -981,7 +1113,10 @@
         "holder",
         "owes",
         "amount",
-        "paidAt"
+        "paidAt",
+        "adult",
+        "adultName",
+        "ticked"
       ],
       "write": [
         "room",
@@ -990,7 +1125,10 @@
         "endsAt",
         "people",
         "state",
-        "holder"
+        "holder",
+        "adult",
+        "adultName",
+        "ticked"
       ]
     },
     "description": "A room one person has for a time: who for, how many, and what paid for it.",
@@ -1131,6 +1269,22 @@
         "readOnly": true,
         "type": "longText"
       },
+      "adult": {
+        "description": "Who is with the child it is for.",
+        "label": "Adult with them",
+        "to": "person",
+        "type": "relation"
+      },
+      "adultName": {
+        "description": "The adult's name, when they are not on file.",
+        "label": "Adult with them (name)",
+        "type": "text"
+      },
+      "ticked": {
+        "description": "The words that were ticked, as they were then.",
+        "label": "Ticked when booking",
+        "type": "text"
+      },
       "anywayRules": {
         "description": "What staff let them past when they were booked.",
         "label": "Let past",
@@ -1142,6 +1296,22 @@
           {
             "label": "No date of birth",
             "value": "birth_date_needed"
+          },
+          {
+            "label": "No adult with them",
+            "value": "adult_needed"
+          },
+          {
+            "label": "More children than one adult brings",
+            "value": "adult_full"
+          },
+          {
+            "label": "The adult has no place",
+            "value": "adult_place"
+          },
+          {
+            "label": "Not ticked",
+            "value": "tick_needed"
           },
           {
             "label": "On hold",
@@ -2129,6 +2299,28 @@
   },
   "bookings.booking": {
     "agesOf": {
+      "adult": {
+        "as": "withChild",
+        "copies": [
+          "online",
+          "paidOtherwise",
+          "dropInPrice",
+          "dropInOrder",
+          "bookedBy"
+        ],
+        "name": "adultName",
+        "release": "cancel",
+        "same": "class",
+        "states": [
+          "pending",
+          "booked",
+          "waiting",
+          "attended",
+          "no_show"
+        ],
+        "waits": "waiting",
+        "with": "adult"
+      },
       "anyway": "anywayRules",
       "enter": [
         "booked",
@@ -2137,6 +2329,7 @@
       "of": "class.classType",
       "on": "class.startsAt",
       "person": "person",
+      "tick": "ticked",
       "zone": "class.timezone"
     },
     "agreements": {
@@ -2208,6 +2401,8 @@
       "starts": "class.startsAt",
       "title": "classType.name",
       "who": "class.staffMember.name",
+      "with": "adultName",
+      "withPerson": "adult",
       "zone": "class.timezone"
     },
     "claims": {
@@ -2251,7 +2446,8 @@
       "createOnly": [
         "class",
         "holder",
-        "online"
+        "online",
+        "ticked"
       ],
       "field": "person",
       "guardians": {
@@ -2271,13 +2467,20 @@
         "dropInPrice",
         "dropInOrder",
         "repeat",
-        "online"
+        "online",
+        "adult",
+        "adultName",
+        "ticked",
+        "withChild"
       ],
       "write": [
         "class",
         "state",
         "holder",
-        "online"
+        "online",
+        "adult",
+        "adultName",
+        "ticked"
       ]
     },
     "description": "One person's place in one class.",
@@ -2438,6 +2641,28 @@
         "label": "Staff note",
         "type": "longText"
       },
+      "adult": {
+        "description": "Who is with the child it is for.",
+        "label": "Adult with them",
+        "to": "person",
+        "type": "relation"
+      },
+      "adultName": {
+        "description": "The adult's name, when they are not on file.",
+        "label": "Adult with them (name)",
+        "type": "text"
+      },
+      "ticked": {
+        "description": "The words that were ticked, as they were then.",
+        "label": "Ticked when booking",
+        "type": "text"
+      },
+      "withChild": {
+        "description": "The place of an adult who comes with a child, made with the child's by the host.",
+        "label": "There with a child",
+        "readOnly": true,
+        "type": "boolean"
+      },
       "anywayRules": {
         "description": "What staff let them past when they were booked.",
         "label": "Let past",
@@ -2449,6 +2674,22 @@
           {
             "label": "No date of birth",
             "value": "birth_date_needed"
+          },
+          {
+            "label": "No adult with them",
+            "value": "adult_needed"
+          },
+          {
+            "label": "More children than one adult brings",
+            "value": "adult_full"
+          },
+          {
+            "label": "The adult has no place",
+            "value": "adult_place"
+          },
+          {
+            "label": "Not ticked",
+            "value": "tick_needed"
           },
           {
             "label": "On hold",
@@ -2986,7 +3227,10 @@
         "newMinute",
         "lastClass",
         "lastReason",
-        "lastAt"
+        "lastAt",
+        "adult",
+        "adultName",
+        "ticked"
       ],
       "write": [
         "classType",
@@ -2996,7 +3240,10 @@
         "until",
         "waits",
         "skips",
-        "state"
+        "state",
+        "adult",
+        "adultName",
+        "ticked"
       ]
     },
     "description": "A {term:customer}'s class every week at one day and time, which books itself as booking opens for them.",
@@ -3074,6 +3321,22 @@
         ],
         "track": "timeline",
         "type": "select"
+      },
+      "adult": {
+        "description": "Who is with the child it is for.",
+        "label": "Adult with them",
+        "to": "person",
+        "type": "relation"
+      },
+      "adultName": {
+        "description": "The adult's name, when they are not on file.",
+        "label": "Adult with them (name)",
+        "type": "text"
+      },
+      "ticked": {
+        "description": "The words that were ticked, as they were then.",
+        "label": "Ticked when booking",
+        "type": "text"
       },
       "setAt": {
         "description": "When it was set: the host books them in this order.",
@@ -3168,6 +3431,11 @@
         "setting": "repeatAllowed"
       },
       "asks": "asking",
+      "copies": [
+        "adult",
+        "adultName",
+        "ticked"
+      ],
       "from": "from",
       "kept": "repeatPlaces",
       "last": {
@@ -4070,6 +4338,22 @@
           {
             "label": "No date of birth",
             "value": "birth_date_needed"
+          },
+          {
+            "label": "No adult with them",
+            "value": "adult_needed"
+          },
+          {
+            "label": "More children than one adult brings",
+            "value": "adult_full"
+          },
+          {
+            "label": "The adult has no place",
+            "value": "adult_place"
+          },
+          {
+            "label": "Not ticked",
+            "value": "tick_needed"
           },
           {
             "label": "On hold",
@@ -15795,6 +16079,22 @@
           {
             "label": "No date of birth",
             "value": "birth_date_needed"
+          },
+          {
+            "label": "No adult with them",
+            "value": "adult_needed"
+          },
+          {
+            "label": "More children than one adult brings",
+            "value": "adult_full"
+          },
+          {
+            "label": "The adult has no place",
+            "value": "adult_place"
+          },
+          {
+            "label": "Not ticked",
+            "value": "tick_needed"
           },
           {
             "label": "On hold",

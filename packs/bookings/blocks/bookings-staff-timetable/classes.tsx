@@ -7,6 +7,8 @@
 // .kim/mockups/gym/ages/gym.html, "Class types"). Every field says whether it is required or optional.
 import type { BookingsHooks, Clash, StreamsView } from "@composable-os/pack-bookings/client";
 import {
+  ADULT_UNDER,
+  adultUnderWords,
   agesLine,
   clockLine,
   daysLine,
@@ -75,6 +77,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui-select/select.tsx";
+import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
 import { DockPanel } from "../ui-side-dock/side-dock.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { cn } from "../ui-utils/utils.ts";
@@ -164,6 +167,7 @@ const classWords = (klass: StreamClass, labels: StreamsView["labels"]): string =
   [
     timesLine(klass) || "No times",
     agesLine(klass.ages),
+    klass.adultUnder ? t("gym.adult.rule.adultUnder", { age: klass.adultUnder }) : "",
     klass.online === "in_person" ? "" : onlineWords(klass.online),
     ...klass.labels.map((id) => labels.find((label) => label.id === id)?.name ?? ""),
     klass.offWebsite ? t("gym.setup.offWebsite") : "",
@@ -721,6 +725,7 @@ function ClassPanel({
   const capacityWas = String(first?.places ?? "");
   const [capacity, setCapacity] = useState(capacityWas);
   const [ages, setAges] = useState<PickedAges>(klass.ages);
+  const [adultUnder, setAdultUnder] = useState(klass.adultUnder);
   const [from, setFrom] = useState(() => nextMonday(today));
   const [problem, setProblem] = useState<string | null>(null);
   const [ask, setAsk] = useState<TimesAsk | null>(null);
@@ -746,6 +751,7 @@ function ClassPanel({
     onlineLink: klass.onlineLink,
     offWebsite: klass.offWebsite,
     ...agesValues(klass.ages),
+    adultUnder: klass.adultUnder,
   };
   const wanted = {
     name: name.trim(),
@@ -755,6 +761,7 @@ function ClassPanel({
     onlineLink: link.trim() || null,
     offWebsite: !onWebsite,
     ...agesValues(ages),
+    adultUnder,
   };
   const renamed = JSON.stringify(wanted) !== JSON.stringify({ ...asWas, name: klass.name ?? "" });
   const busy = change.isPending || retime.isPending;
@@ -950,6 +957,7 @@ function ClassPanel({
           </Labelled>
         </div>
         <AgesPick value={ages} onChange={setAges} disabled={busy} />
+        <AdultPick value={adultUnder} onChange={setAdultUnder} disabled={busy} />
         <Labelled
           id={`${id}-from`}
           label="Change from"
@@ -993,6 +1001,56 @@ function ClassPanel({
         </AlertDialog>
       ) : null}
     </DockPanel>
+  );
+}
+
+/** The class's own age for an adult with a child (stage 167): nothing until it is added. */
+function AdultPick({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: number | null;
+  onChange: (value: number | null) => void;
+  disabled: boolean;
+}) {
+  if (value === null) {
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        className="-ml-3 w-fit text-primary max-md:h-11"
+        disabled={disabled}
+        onClick={() => onChange(8)}
+      >
+        <PlusIcon />
+        {t("gym.adult.rule.add")}
+      </Button>
+    );
+  }
+  const USUAL = "usual";
+  const offered = [...new Set([0, ...ADULT_UNDER, value])].sort((a, b) => a - b);
+  return (
+    <SettingSentence
+      before={t("gym.adult.rule.under")}
+      after={t("gym.adult.rule.underAfter")}
+      value={adultUnderWords(value)}
+      selectTriggerProps={{
+        value: String(value),
+        disabled,
+        onValueChange: (next: string) => onChange(next === USUAL ? null : Number(next)),
+      }}
+      selectTriggerChildren={
+        <>
+          <SelectItem value={USUAL}>{adultUnderWords(null)}</SelectItem>
+          {offered.map((age) => (
+            <SelectItem key={age} value={String(age)}>
+              {adultUnderWords(age)}
+            </SelectItem>
+          ))}
+        </>
+      }
+    />
   );
 }
 

@@ -51,3 +51,9 @@ seams).
 ## Amended 2026-12-25: what happens on the birthday (stage 163, [ADR 2233](2233-a-child-too-old-for-their-plan.md))
 Ages were checked when something is bought or booked and never again. A plan whose holder passes its
 ages now moves, ends or asks the family, as the plan or the business says.
+
+## Amended 2026-12-26: an adult with a child, and words to tick (stage 167, [ADR 2270](2270-an-adult-with-a-child.md))
+
+`ages` may also name an age under which an adult comes too, and the business's own words to tick
+([ADR 2272](2272-words-to-tick-and-people-who-watch.md)). They are asked right after the age, before
+agreements, and staff may book anyway past all but a child named as the adult.

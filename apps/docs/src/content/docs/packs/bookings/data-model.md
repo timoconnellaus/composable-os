@@ -45,6 +45,12 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
 | `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
+| `adultUnder` | `number` | An adult with them under |   | min 0; max 18; a person's to change | Under this age an adult must be with them. 0: nobody needs one. Empty: the organisation's setting (Settings, Ages and families). |
+| `adultMost` | `number` | Children for each adult |   | min 1; max 20; a person's to change | The most children one adult can bring. Empty: the organisation's setting. |
+| `adultPlace` | `select` | The adult |   | one of `stays`, `place`; a person's to change | Whether the adult takes a place of their own. Empty: the organisation's setting. |
+| `bookingTick` | `text` | A tick when booking |   | a person's to change | Your own words someone ticks before they book (Toilet trained). Empty: nothing to tick. |
+| `watchers` | `boolean` | People can come to watch |   |   | Said on the class. Someone watching takes no place and is not booked. |
+| `watchersNote` | `text` | What it says about watching |   |   | One adult can watch from the side. Empty: that people can come to watch. |
 | `rosterBeforeMinutes` | `number` | Set-up minutes (pay) |   | min 0; max 240; a person's to change | Minutes before each class counted in its staff member's pay hours (set-up). Empty: none. They never stop a staff member taking the class before. |
 | `rosterAfterMinutes` | `number` | Pack-down minutes (pay) |   | min 0; max 240; a person's to change | Minutes after each class counted in its staff member's pay hours (pack-down). Empty: none. They never stop a staff member taking the class after. |
 
@@ -76,7 +82,13 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
       "online",
       "agesFrom",
       "agesTo",
-      "agesIn"
+      "agesIn",
+      "adultUnder",
+      "adultMost",
+      "adultPlace",
+      "bookingTick",
+      "watchers",
+      "watchersNote"
     ],
     "when": [
       {
@@ -101,13 +113,25 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
       "online",
       "agesFrom",
       "agesTo",
-      "agesIn"
+      "agesIn",
+      "adultUnder",
+      "adultMost",
+      "adultPlace",
+      "bookingTick",
+      "watchers",
+      "watchersNote"
     ]
   },
   "ages": {
     "from": "agesFrom",
     "to": "agesTo",
-    "in": "agesIn"
+    "in": "agesIn",
+    "adult": {
+      "under": "adultUnder",
+      "most": "adultMost",
+      "place": "adultPlace"
+    },
+    "tick": "bookingTick"
   }
 }
 ```
@@ -254,6 +278,10 @@ Where classes are held, and what customers book for themselves.
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
 | `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
+| `adultUnder` | `number` | An adult with them under |   | min 0; max 18; a person's to change | Under this age an adult must be with them. 0: nobody needs one. Empty: the organisation's setting (Settings, Ages and families). |
+| `adultMost` | `number` | Children for each adult |   | min 1; max 20; a person's to change | The most children one adult can bring. Empty: the organisation's setting. |
+| `adultPlace` | `select` | The adult |   | one of `stays`, `place`; a person's to change | Whether the adult takes a place of their own. Empty: the organisation's setting. |
+| `bookingTick` | `text` | A tick when booking |   | a person's to change | Your own words someone ticks before they book (Toilet trained). Empty: nothing to tick. |
 | `notes` | `longText` | Notes |   |   |   |
 
 ### Behaviour declarations
@@ -278,7 +306,13 @@ Where classes are held, and what customers book for themselves.
   "ages": {
     "from": "agesFrom",
     "to": "agesTo",
-    "in": "agesIn"
+    "in": "agesIn",
+    "adult": {
+      "under": "adultUnder",
+      "most": "adultMost",
+      "place": "adultPlace"
+    },
+    "tick": "bookingTick"
   },
   "public": {
     "read": [
@@ -293,7 +327,11 @@ Where classes are held, and what customers book for themselves.
       "payThere",
       "agesFrom",
       "agesTo",
-      "agesIn"
+      "agesIn",
+      "adultUnder",
+      "adultMost",
+      "adultPlace",
+      "bookingTick"
     ]
   }
 }
@@ -456,7 +494,10 @@ A room one person has for a time: who for, how many, and what paid for it.
 | `movedFrom` | `relation` | Moved from |   | to `bookings.roombooking`; read-only | The booking this one replaced when it was moved to another time. |
 | `note` | `longText` | Staff note |   |   |   |
 | `cancelledReason` | `longText` | Why it was cancelled |   | read-only | Read by staff only. |
-| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
+| `adult` | `relation` | Adult with them |   | to `person` | Who is with the child it is for. |
+| `adultName` | `text` | Adult with them (name) |   |   | The adult's name, when they are not on file. |
+| `ticked` | `text` | Ticked when booking |   |   | The words that were ticked, as they were then. |
+| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `adult_needed`, `adult_full`, `adult_place`, `tick_needed`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, …; read-only | What staff let them past when they were booked. |
 | `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
 
 ### Relations
@@ -466,6 +507,7 @@ A room one person has for a time: who for, how many, and what paid for it.
 - `length` → `bookings.roomlength`
 - `madeBy` → `person`
 - `movedFrom` → `bookings.roombooking`
+- `adult` → `person`
 
 ### Behaviour declarations
 
@@ -632,7 +674,20 @@ A room one person has for a time: who for, how many, and what paid for it.
     "enter": [
       "booked"
     ],
-    "anyway": "anywayRules"
+    "anyway": "anywayRules",
+    "adult": {
+      "with": "adult",
+      "name": "adultName",
+      "states": [
+        "booked",
+        "attended"
+      ],
+      "same": "room",
+      "starts": "startsAt",
+      "ends": "endsAt",
+      "people": "people"
+    },
+    "tick": "ticked"
   },
   "personRules": {
     "person": "person",
@@ -669,7 +724,10 @@ A room one person has for a time: who for, how many, and what paid for it.
       "holder",
       "owes",
       "amount",
-      "paidAt"
+      "paidAt",
+      "adult",
+      "adultName",
+      "ticked"
     ],
     "write": [
       "room",
@@ -678,7 +736,10 @@ A room one person has for a time: who for, how many, and what paid for it.
       "endsAt",
       "people",
       "state",
-      "holder"
+      "holder",
+      "adult",
+      "adultName",
+      "ticked"
     ],
     "createOnly": [
       "room",
@@ -686,7 +747,8 @@ A room one person has for a time: who for, how many, and what paid for it.
       "startsAt",
       "endsAt",
       "people",
-      "holder"
+      "holder",
+      "ticked"
     ],
     "guardians": {
       "write": true,
@@ -1265,7 +1327,11 @@ One person's place in one class.
 | `movedFrom` | `relation` | Moved from |   | to `bookings.booking`; read-only | The booking this one replaced when it was moved to this class. |
 | `repeat` | `relation` | Booked every week by |   | to `bookings.repeat`; read-only | The weekly booking that made this one. Empty when it was booked by hand. |
 | `note` | `longText` | Staff note |   |   |   |
-| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
+| `adult` | `relation` | Adult with them |   | to `person` | Who is with the child it is for. |
+| `adultName` | `text` | Adult with them (name) |   |   | The adult's name, when they are not on file. |
+| `ticked` | `text` | Ticked when booking |   |   | The words that were ticked, as they were then. |
+| `withChild` | `boolean` | There with a child |   | read-only | The place of an adult who comes with a child, made with the child's by the host. |
+| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `adult_needed`, `adult_full`, `adult_place`, `tick_needed`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, …; read-only | What staff let them past when they were booked. |
 | `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
 | `markedAt` | `datetime` | Attendance marked |   | read-only | When a staff member ticked them as come, or marked them as not come. |
 | `markedBy` | `user` | Marked by |   | read-only | The staff account that marked their attendance. |
@@ -1282,6 +1348,7 @@ One person's place in one class.
 - `madeBy` → `person`
 - `movedFrom` → `bookings.booking`
 - `repeat` → `bookings.repeat`
+- `adult` → `person`
 
 ### Behaviour declarations
 
@@ -1574,7 +1641,30 @@ One person's place in one class.
       "booked",
       "waiting"
     ],
-    "anyway": "anywayRules"
+    "anyway": "anywayRules",
+    "adult": {
+      "with": "adult",
+      "name": "adultName",
+      "states": [
+        "pending",
+        "booked",
+        "waiting",
+        "attended",
+        "no_show"
+      ],
+      "waits": "waiting",
+      "same": "class",
+      "as": "withChild",
+      "copies": [
+        "online",
+        "paidOtherwise",
+        "dropInPrice",
+        "dropInOrder",
+        "bookedBy"
+      ],
+      "release": "cancel"
+    },
+    "tick": "ticked"
   },
   "agreements": {
     "point": "booking",
@@ -1792,18 +1882,26 @@ One person's place in one class.
       "dropInPrice",
       "dropInOrder",
       "repeat",
-      "online"
+      "online",
+      "adult",
+      "adultName",
+      "ticked",
+      "withChild"
     ],
     "write": [
       "class",
       "state",
       "holder",
-      "online"
+      "online",
+      "adult",
+      "adultName",
+      "ticked"
     ],
     "createOnly": [
       "class",
       "holder",
-      "online"
+      "online",
+      "ticked"
     ],
     "guardians": {
       "write": true,
@@ -1821,6 +1919,8 @@ One person's place in one class.
     ],
     "zone": "class.timezone",
     "who": "class.staffMember.name",
+    "with": "adultName",
+    "withPerson": "adult",
     "says": {
       "waiting": "waiting",
       "pending": "to_pay",
@@ -1864,6 +1964,9 @@ A customer's class every week at one day and time, which books itself as booking
 | `waits` | `boolean` | Joins the waitlist when full |   | default `true` |   |
 | `skips` | `longText` | Weeks skipped |   |   | The dates left out (2027-02-09), separated by spaces. |
 | `state` | `select` | State |   | one of `active`, `asking`, `ended` |   |
+| `adult` | `relation` | Adult with them |   | to `person` | Who is with the child it is for. |
+| `adultName` | `text` | Adult with them (name) |   |   | The adult's name, when they are not on file. |
+| `ticked` | `text` | Ticked when booking |   |   | The words that were ticked, as they were then. |
 | `setAt` | `datetime` | Set |   | read-only | When it was set: the host books them in this order. |
 | `setBy` | `user` | Set by |   | read-only | The staff account that set it. Empty when the customer did. |
 | `madeBy` | `relation` | Set by (customer) |   | to `person`; read-only | The customer who set it: the person, or their parent or guardian. |
@@ -1880,6 +1983,7 @@ A customer's class every week at one day and time, which books itself as booking
 
 - `person` → `person`
 - `classType` → `bookings.classtype`
+- `adult` → `person`
 - `madeBy` → `person`
 - `series` → `bookings.series`
 - `lastClass` → `bookings.class`
@@ -1949,6 +2053,11 @@ A customer's class every week at one day and time, which books itself as booking
       "reason": "lastReason",
       "at": "lastAt"
     },
+    "copies": [
+      "adult",
+      "adultName",
+      "ticked"
+    ],
     "kept": "repeatPlaces",
     "allowed": {
       "setting": "repeatAllowed",
@@ -1986,7 +2095,10 @@ A customer's class every week at one day and time, which books itself as booking
       "newMinute",
       "lastClass",
       "lastReason",
-      "lastAt"
+      "lastAt",
+      "adult",
+      "adultName",
+      "ticked"
     ],
     "write": [
       "classType",
@@ -1996,7 +2108,10 @@ A customer's class every week at one day and time, which books itself as booking
       "until",
       "waits",
       "skips",
-      "state"
+      "state",
+      "adult",
+      "adultName",
+      "ticked"
     ],
     "createOnly": [
       "classType",
@@ -2299,7 +2414,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 | `madeBy` | `relation` | Booked by (customer) |   | to `person`; read-only | The customer who booked it, set by the host: the person themselves, or the parent or guardian who booked for them. Empty when staff booked. |
 | `movedFrom` | `relation` | Moved from |   | to `bookings.appointment`; read-only | The appointment this one replaced when it was moved to another time. |
 | `note` | `longText` | Staff note |   |   |   |
-| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
+| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `adult_needed`, `adult_full`, `adult_place`, `tick_needed`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, …; read-only | What staff let them past when they were booked. |
 | `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
 | `markedAt` | `datetime` | Attendance marked |   | read-only | When it was marked attended or not come. |
 | `markedBy` | `user` | Marked by |   | read-only | The staff account that marked it. Empty when the host marked it attended. |
