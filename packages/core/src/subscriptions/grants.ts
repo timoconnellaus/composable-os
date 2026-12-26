@@ -30,7 +30,7 @@ import { createRecord, updateRecord } from "../operations/record.ts";
 import { grantFieldValue, readGrantItem } from "../orders/grants.ts";
 import { loadOrderRow } from "../orders/orders.ts";
 import { viewColumnOf } from "../records/columns.ts";
-import { type MoveHook, onRecordMove } from "../records/lifecycle.ts";
+import { type MoveHook, onRecordMove } from "../records/move-hooks.ts";
 import { type AnyRow, orgReader, visibleSource } from "../visibility/index.ts";
 import { loadSubscriptionRow, type SubscriptionRow } from "./events.ts";
 import { PAST_DUE_GRACE_DAYS } from "./sweep.ts";

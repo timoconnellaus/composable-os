@@ -323,8 +323,8 @@ export const MODULE_STATE = {
   "packages/core/src/public-limits.ts#loggedAt": ["independent", LOG],
   "packages/core/src/rate-limit.ts#warned": ["independent", LOG],
   "packages/core/src/records/follows.ts#budgets": ["client", PER_CALL],
-  "packages/core/src/records/lifecycle.ts#moveHooks": ["independent", CODE],
-  "packages/core/src/records/lifecycle.ts#everyMoveHooks": ["independent", CODE],
+  "packages/core/src/records/move-hooks.ts#moveHooks": ["independent", CODE],
+  "packages/core/src/records/move-hooks.ts#everyMoveHooks": ["independent", CODE],
   "packages/core/src/records/stream.ts#host": [
     "independent",
     "a single-client deployment's video host, from its own env; never set on a many-client host",

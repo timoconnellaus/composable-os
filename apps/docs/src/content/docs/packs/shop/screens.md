@@ -15,7 +15,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `gear` | Gear and hire | [shop-gear](/reference/blocks/shop-gear/) (`GearAndHire`) | `shop`, 20 | [whatsOut](/packs/shop/tools/#whatsout), [giveBack](/packs/shop/tools/#giveback), [lendOne](/packs/shop/tools/#lendone) |   |
 | `hireSetup` | Hire and lockers | [shop-hire-setup](/reference/blocks/shop-hire-setup/) (`HireSetUp`) | `shop`, 21 | [saveHire](/packs/shop/tools/#savehire) writes `shop.hire` |   |
 | `count` | Count | [shop-count](/reference/blocks/shop-count/) (`CountShelf`) | `shop`, 13 | [shelf](/packs/shop/tools/#shelf) writes `shop.variant` |   |
-| `sell` | Sell | [shop-sell](/reference/blocks/shop-sell/) (`SellAtDesk`) | `shop`, 9 | [shelf](/packs/shop/tools/#shelf), [findPeople](/packs/shop/tools/#findpeople) |   |
+| `sell` | Sell | [shop-sell](/reference/blocks/shop-sell/) (`SellAtDesk`) | `shop`, 9 | [shelf](/packs/shop/tools/#shelf), [findPeople](/packs/shop/tools/#findpeople) writes `shop.shipment` |   |
 
 ## Blocks
 

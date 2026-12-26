@@ -216,6 +216,8 @@ describe("the generic writes are for tools only", () => {
       // Stage 29 step 2 (ADR 0720): the public-write door, a pack's form opened and answered.
       "intake.open",
       "intake.submit",
+      // Stage 185 (ADR 2453): what is free to hire and what it costs the caller, from a pack's tool.
+      "lend.options",
       "my.create",
       // Stage 41 (ADR 0414, amended): a customer's own record to the Trash, where its object says.
       "my.delete",

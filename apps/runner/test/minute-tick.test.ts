@@ -52,6 +52,7 @@ describe("the minute cron and the kill switch", () => {
       integrationEvents: null,
       notifications: null,
       duplicates: null,
+      lends: null,
       orders: null,
       payouts: null,
       publishing: null,

@@ -29,7 +29,7 @@ import type { HandlerContext } from "../operation.ts";
 import { fromRow, loadRecord, type RecordOutput, updateRecord } from "../operations/record.ts";
 import { currencyDecimals } from "../orders/settings.ts";
 import { viewColumnOf } from "../records/columns.ts";
-import { onEveryRecordMove } from "../records/lifecycle.ts";
+import { onEveryRecordMove } from "../records/move-hooks.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 import {
   DOCUMENT_MAX_LINES,

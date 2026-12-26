@@ -2,6 +2,7 @@
   "name": "shop-native-shop",
   "pack": "shop",
   "skin": "native",
+  "screens": ["shop"],
   "operations": [
     "x.shop.itemsOnSale",
     "x.shop.deliveryOptions",

@@ -687,6 +687,8 @@ export default defineExtension({
       width: "wide",
       place: { key: "shop", order: 9 },
       opens: ["shelf", "findPeople"],
+      // A sale is a write, so an account that only reads is not offered it.
+      writes: ["shop.shipment"],
     },
   },
   portal: {

@@ -361,8 +361,8 @@ describe("the gym's Add", () => {
 
   it("differs by role", async () => {
     await use("gym", "on");
-    expect(await said(ROLES[0])).toEqual(["Member", "Booking", "Class", "Task"]);
-    expect(await said(ROLES[1])).toEqual(["Member", "Booking", "Task"]);
+    expect(await said(ROLES[0])).toEqual(["Member", "Booking", "Class", "Sale", "Task"]);
+    expect(await said(ROLES[1])).toEqual(["Member", "Booking", "Sale", "Task"]);
     expect(await said(ROLES[3])).toEqual(["Booking", "Program"]);
     expect(await said(ROLES[4])).toEqual([]);
   });
