@@ -176,7 +176,7 @@ export const sideMenu: SideMenu = {
             },
             { screen: "memberships/queue" },
           ],
-          words: ["owes money"],
+          words: ["owes money", "memberships"],
         },
         { key: "payments", label: "Payments", holds: [{ core: "orders" }] },
         { key: "recurring", label: "Recurring payments", holds: [{ core: "subscriptions" }] },
