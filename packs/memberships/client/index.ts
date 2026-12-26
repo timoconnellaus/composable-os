@@ -15,14 +15,27 @@ import {
   formatMinor,
   formatMinuteOfDay,
   formatMajor as formatPrice,
+  type OrderQuoteOperation,
   type PackClient,
   packHooks,
+  SIGNING_HOOKS_CALL,
+  type SigningOperations,
+  signingHooks,
   type UseMutation,
   type UseQuery,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import type { buyPlan, plans, savePlan, staffPlans } from "../plan-tools.ts";
-import type { buy, givePass, holdings, mine, passTypes, voidPass } from "../tools.ts";
+import type {
+  buy,
+  givePass,
+  holdings,
+  mine,
+  passTypes,
+  roomPlans,
+  roomPlansSave,
+  voidPass,
+} from "../tools.ts";
 import { chargedWords, type SubscriptionEvery, type SubscriptionPrice } from "./plan-prices.ts";
 import { membershipsQueueFilter } from "./queue-filter.ts";
 
@@ -192,13 +205,21 @@ export interface StartedSubscription {
   interval: "week" | "month" | "year";
   intervalCount: number;
   priceId: string | null;
-  /** Taken today, in the minor unit. */
+  /** Taken today, in the minor unit, joining fees with it. */
   today: number;
+  fees: QuotedFee[];
   committedUntil: string | null;
   trialDays: number | null;
   freeUntil: string | null;
   noTrial: NoTrial | null;
   expiresAt: string | null;
+}
+
+/** A joining fee as the host charges it, in the minor unit. */
+export interface QuotedFee {
+  id: string;
+  name: string;
+  amount: number;
 }
 
 /** Payments of one amount, in the order they are taken (`subscription.quote`). */
@@ -219,17 +240,32 @@ export interface PlanQuote {
   currency: string;
   amount: number;
   every: SubscriptionEvery | null;
+  /** Taken today, joining fees with it. */
   today: number;
+  /** Joining fees inside `today`; none for someone who already holds a plan (ADR 2200). */
+  fees: QuotedFee[];
   trialDays: number | null;
   freeUntil: string | null;
   payments: QuotedPayments[];
   committedUntil: string | null;
   movesAt: string | null;
   endsAt: string | null;
+  /** What makes it cheaper than the usual price: an offer, or a price for some people (ADR 2302). */
+  offer: {
+    title: string;
+    usual: number;
+    gift: string | null;
+    /** Theirs only while something stays true, and what is paid once it does not. */
+    standing: {
+      until: string | null;
+      after: { amount: number; every: SubscriptionEvery };
+    } | null;
+  } | null;
+  code: "applied" | "better_offer" | "not_valid" | null;
 }
 
 /** The operations this entry calls, as the generated client types them. */
-export type MembershipsOperations = {
+export type MembershipsOperations = SigningOperations & {
   "x.memberships.plans": { kind: "query" } & Io<typeof plans>;
   "x.memberships.passTypes": { kind: "query" } & Io<typeof passTypes>;
   "x.memberships.buyPlan": { kind: "mutation" } & Io<typeof buyPlan>;
@@ -240,6 +276,8 @@ export type MembershipsOperations = {
   "x.memberships.holdings": { kind: "query" } & Io<typeof holdings>;
   "x.memberships.givePass": { kind: "mutation" } & Io<typeof givePass>;
   "x.memberships.voidPass": { kind: "mutation" } & Io<typeof voidPass>;
+  "x.memberships.roomPlans": { kind: "query" } & Io<typeof roomPlans>;
+  "x.memberships.roomPlansSave": { kind: "mutation" } & Io<typeof roomPlansSave>;
   // Whom a member acts for (ADR 0540): the children whose memberships and passes they may see.
   "me.family": {
     kind: "query";
@@ -255,6 +293,25 @@ export type MembershipsOperations = {
     kind: "query";
     input: { object: string; sort?: { field: string; direction?: "asc" | "desc" }; limit?: number };
     output: { items: { id: string; values: Record<string, unknown> }[]; nextCursor: string | null };
+  };
+  // Who a price is for (stage 170): a member sends their proof or gives their postcode; staff read
+  // the kinds of proof the business takes.
+  "me.proof.send": {
+    kind: "mutation";
+    input: { kindId: string; personId?: string | undefined; photoId?: string | undefined };
+    output: { id: string };
+  };
+  "me.postcode.set": {
+    kind: "mutation";
+    input: { postcode: string; personId?: string | undefined };
+    output: { postcode: string | null };
+  };
+  // What a pass comes to with a promo code (stage 170).
+  "order.quote": OrderQuoteOperation;
+  "proof.kinds": {
+    kind: "query";
+    input: { closed?: boolean };
+    output: { items: { id: string; name: string }[] };
   };
   // A date of birth, asked for where the host needs one (stage 144): the member's own or that of a
   // child linked to them, given once; and staff's, with a list's ages for today.
@@ -276,7 +333,13 @@ export type MembershipsOperations = {
   // What a plan comes to at one of its prices, before anyone pays (stage 151, ADR 2111).
   "subscription.quote": {
     kind: "query";
-    input: { plan: { object: string; id: string }; priceId?: string; once?: boolean };
+    input: {
+      plan: { object: string; id: string };
+      priceId?: string;
+      once?: boolean;
+      code?: string;
+      personId?: string;
+    };
     output: PlanQuote;
   };
   // A membership is a subscription to a plan (stage 32a): the host's own operations, web only.
@@ -286,8 +349,11 @@ export type MembershipsOperations = {
       plan: { object: string; id: string };
       /** Which of the plan's prices; needed when it has several. */
       priceId?: string;
+      code?: string;
       returnUrl: string;
       email?: string;
+      /** The child it is for, linked to the parent who joins them and pays (ADR 2231). */
+      holderPersonId?: string;
       offerId?: string;
       /**
        * A guest only: what they agreed to on the way (stage 44, ADR 0644), each
@@ -676,14 +742,22 @@ export const MEMBERSHIPS_HOOKS_CALL = {
   usePlanChoices: ["record.list"],
   usePassTypes: ["x.memberships.passTypes"],
   useBuyPass: ["x.memberships.buy", "order.checkout"],
+  usePassQuote: ["order.quote"],
   useMine: ["x.memberships.mine"],
   useFamily: ["me.family"],
   useHoldings: ["x.memberships.holdings"],
   useGivePass: ["x.memberships.givePass"],
   useVoidPass: ["x.memberships.voidPass"],
+  // Which plans include a room (stage 158): asked by Bookings' Rooms set-up screen.
+  useRoomPlans: ["x.memberships.roomPlans"],
+  useRoomPlansSave: ["x.memberships.roomPlansSave"],
   useStaffPassTypes: ["record.list"],
   useGiveBirthDate: ["me.birthDate.set"],
+  ...SIGNING_HOOKS_CALL,
   useAddBirthDate: ["person.birthDate.set"],
+  useSendProof: ["me.proof.send"],
+  useGivePostcode: ["me.postcode.set"],
+  useProofKinds: ["proof.kinds"],
   // A membership's billing (stage 32a's flows). Every action is the web's: a native block may
   // read the subscription only (the block lint).
   useSubscribe: ["subscription.start"],
@@ -742,15 +816,37 @@ function allMembershipsHooks(
     useGiveBirthDate() {
       return useMutation({ ...api.mutation("me.birthDate.set"), gcTime: 0 });
     },
+    /** Ask for a price that needs proof (stage 170): theirs once the gym has checked their card. */
+    useSendProof() {
+      return useMutation(api.mutation("me.proof.send"));
+    },
+    /** Their postcode, or their child's, given once, for what is for locals. */
+    useGivePostcode() {
+      return useMutation({ ...api.mutation("me.postcode.set"), gcTime: 0 });
+    },
+    /** Staff: the kinds of proof the business takes. */
+    useProofKinds() {
+      return useQuery(api.query("proof.kinds", {}));
+    },
+    /** A parent or guardian signs first (ADR 2232): a parent here, or a child asks theirs. */
+    ...signingHooks(react, api),
     /**
      * What a plan comes to at one of its prices: taken today, each payment after, the contract's
-     * last day. The host's answer, the same it keeps to when they join.
+     * last day. The host's answer, the same it keeps to when they join. `forPersonId`: the child
+     * who joins, who may pay a joining fee their parent does not.
      */
-    useQuote(planId: string, price: { id: string; once: boolean } | null) {
+    useQuote(
+      planId: string,
+      price: { id: string; once: boolean } | null,
+      forPersonId?: string | null,
+      code?: string,
+    ) {
       return useQuery({
         ...api.query("subscription.quote", {
           plan: { object: PLAN, id: planId },
           ...(price ? { priceId: price.id, once: price.once } : {}),
+          ...(code ? { code } : {}),
+          ...(forPersonId ? { personId: forPersonId } : {}),
         }),
         enabled: price !== null,
       });
@@ -797,6 +893,17 @@ function allMembershipsHooks(
         }),
       );
     },
+    /** What one pass comes to with a promo code, as the host prices it; asked for once there is one. */
+    usePassQuote(passTypeId: string, code: string | null, forPersonId?: string | null) {
+      return useQuery({
+        ...api.query("order.quote", {
+          lines: [{ object: PASSTYPE, id: passTypeId, quantity: 1 }],
+          ...(code ? { code } : {}),
+          ...(forPersonId ? { forPersonId } : {}),
+        }),
+        enabled: code !== null,
+      });
+    },
     /** Start an order for a pass; then `checkout` it on the provider's page (web only). */
     useBuyPass() {
       return {
@@ -828,6 +935,14 @@ function allMembershipsHooks(
     /** Staff (a person): void a pass given by hand, with a reason. */
     useVoidPass() {
       return useMutation(api.mutation("x.memberships.voidPass"));
+    },
+    /** Staff: each plan with the rooms it includes, and how many room bookings a week it gives. */
+    useRoomPlans() {
+      return useQuery(api.query("x.memberships.roomPlans", {}));
+    },
+    /** Staff: say which plans include a room. */
+    useRoomPlansSave() {
+      return useMutation(api.mutation("x.memberships.roomPlansSave"));
     },
     /** Start a membership: the host opens the provider's page (web only); the trial is the host's. */
     useSubscribe() {

@@ -74,7 +74,7 @@ export function memberTabs({
    * The Calendar tab's screen, in place of the member's own bookings. It draws its own `Screen`,
    * opens the booking `at` names, and goes to Book with `open("book")`.
    */
-  calendar?: (context: MemberTabContext) => ReactNode;
+  calendar?: (context: MemberTabContext & { bookLabel: string }) => ReactNode;
   /** The Training tab's screen, which draws its own `Screen`: the Programs pack's `TrainingTab`. */
   training: ReactNode;
   /** Under the training, where its screen has `TabParts`: the member's levels. */
@@ -112,6 +112,11 @@ export function memberTabs({
         },
       ]
     : [];
+  const bookLabel = t(
+    book.some((part) => part?.key === "rooms")
+      ? "gym.app.home.bookAClassOrRoom"
+      : "gym.app.home.bookAClass",
+  );
   const tabs: readonly [AppTab<MemberTab>, ...AppTab<MemberTab>[]] = [
     {
       key: "home",
@@ -124,6 +129,7 @@ export function memberTabs({
           bookings={bookings}
           onOpenBooking={(id) => open("calendar", id)}
           onBook={() => open("book")}
+          bookLabel={bookLabel}
         />
       ),
     },
@@ -165,16 +171,17 @@ export function memberTabs({
       label: t("gym.app.tab.calendar"),
       icon: CalendarDays,
       ownScreen: true,
-      render:
-        calendar ??
-        (({ at, open }) => (
+      render: (context) =>
+        calendar ? (
+          calendar({ ...context, bookLabel })
+        ) : (
           <BookingsScreen
             title={t("gym.app.titleCalendar")}
             bookings={bookings}
-            openAt={at}
-            seeClasses={{ label: t("gym.app.home.bookAClass"), onPress: () => open("book") }}
+            openAt={context.at}
+            seeClasses={{ label: bookLabel, onPress: () => context.open("book") }}
           />
-        )),
+        ),
     },
     {
       key: "training",

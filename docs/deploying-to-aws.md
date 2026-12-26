@@ -34,8 +34,9 @@ and tested against.
   | `cos fleet status --env <e>` | The release, the processes, each client's sandbox version, the root disk's free space, the newest backup |
   | `cos fleet check --env <e>` | The sandbox's boundary, proved from inside the functions ([below](#checking-the-sandboxs-boundary)) |
   | `cos client add <id> --product <p> --env <e>` | A client: its registry rows, its schema, its sandbox function, its sender |
+  | `cos fleet product-domain list \| set <product> <domain> \| remove <domain>` | The domain a product's customers share ([Product domains](#product-domains)) |
   | `cos client remove <id> --env <e>` | Exported, then erased, with its sandbox function and its senders |
-  | `cos client hostname add\|verify\|remove <id> <hostname>` | A hostname on the client's own domain, as a CloudFront tenant ([Client domains](#client-domains)) |
+  | `cos client hostname add\|verify\|remove <id> <hostname>` | A hostname on the client's own domain or its product's, as a CloudFront tenant ([Client domains](#client-domains)) |
   | `cos client sender add\|verify\|remove <id> <domain>` | A sender domain of the client's own, as an SES identity |
   | `cos client export <id>` | The client's export, to `exports/` in the files bucket |
 
@@ -364,6 +365,27 @@ The web process answers a client's own domain with the front rules (`frontFetch`
 looked up exactly in the registry, every header that could name a client removed, the client fixed
 from the registry. A tenant another fleet made, or one AWS will not show this fleet, is refused,
 never taken over.
+
+### Product domains
+
+A product can have a domain of its own that its customers share (stage 133,
+[ADR 1820](adr/1820-a-products-domain-shared-by-its-customers.md)). We hold its DNS. `cos fleet
+product-domain set gym gymproduct.example` records it in the registry: from then on `cos client add
+<id> --product gym` gives the client `<id>.gymproduct.example`, and with `--desk`
+`<id>-desk.gymproduct.example`. Those are the only two names it can have there; its preview hostname
+stays on the fleet's domain. Each is a tenant, added unverified and verified as above, with its two
+records in our own DNS.
+
+Nothing else goes under a product's domain: no web hostname, no other site of ours, and no name
+there can be in any client's `API_ALLOWED_ORIGINS`. A change of domain is `set` with the new one,
+`hostname add` and `verify` for each client, then `product-domain remove` of the old, refused while
+a client is still on it. The steps for a live fleet are the
+[second customer runbook](second-customer-runbook.md).
+
+A fleet made before stage 133 gets the registry's table and rules in the `prepare` step of its next
+upgrade, before the new processes start. Rolling back to an earlier release leaves them there,
+unread: a client already verified on a product's domain is still served, by the older release's
+rules for a client's own domain.
 
 ## Backups and restore
 

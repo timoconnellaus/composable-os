@@ -8,7 +8,7 @@
 //   - a special day that names the closures covering its date says that day's hours;
 //   - a special day whose closure is gone (reopened on the timetable) no longer counts.
 import { type DayAs, jsonColumn, jsonColumnOr } from "@composable-os/db";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { addDaysToDate } from "../automations/cron.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import { MAIN_LOCATION_ID } from "../fields/location.ts";
@@ -18,16 +18,19 @@ import type { HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
 import { closureObjects } from "../recurring/index.ts";
 import { loadGeneralSettings } from "../settings.ts";
-import { localParts } from "../time/local.ts";
+import type { Range } from "../staffing/hours.ts";
+import { localParts, wallClockOf, wallClockToInstant } from "../time/local.ts";
 import { orgReader, scopeOf, visibleObject, visibleSource } from "../visibility/index.ts";
 import { guessRegion, holidayRegion, holidaysOf } from "./holidays.ts";
 import {
   type DayHours,
   type DayRule,
   type HoursModel,
+  joined,
   type Span,
   type ThingHours,
   thingKey,
+  thingOn,
   type Weekly,
 } from "./hours.ts";
 
@@ -390,6 +393,91 @@ async function notAt(
   return new Set(
     rows.filter((r) => (r.location ?? MAIN_LOCATION_ID) !== location).map((r) => r.id),
   );
+}
+
+/**
+ * When one record that keeps hours is open, for the stretches that start from `from` to `until`
+ * (local dates of its location), joined and in order; null: nobody has said, so nothing is refused
+ * for being outside its hours. Read for the whole organisation: what is offered inside it is the
+ * caller's to be told (ADR 2181).
+ */
+export async function openRangesOf(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+  from: string,
+  until: string,
+): Promise<{ zone: string; ranges: Range[] | null }> {
+  const field = object.keepsHours?.field;
+  const column = object.fields.find((f) => f.name === field)?.column;
+  const place = await ctx.db
+    .selectFrom("core_location")
+    .select(["id", "timezone", "address"])
+    .where("id", "=", await locationOf(ctx, object, id))
+    .executeTakeFirst();
+  const settings = await loadGeneralSettings(ctx.db);
+  if (!place) return { zone: settings.timezone, ranges: null };
+  const zone = place.timezone;
+  // The day before too: a stretch that began then may still run.
+  const first = addDaysToDate(from, -1);
+  const [stored, rows, closures, row, own] = await Promise.all([
+    storedHours(ctx, place.id),
+    specialDays(ctx, place.id, first, until),
+    closuresBetween(ctx, first, until),
+    column
+      ? (ctx.db as AnyDb)
+          .selectFrom(visibleSource(orgReader(ctx.db), object))
+          .select(`${column} as as`)
+          .where("id", "=", id)
+          .executeTakeFirst()
+      : undefined,
+    ctx.db
+      .selectFrom("core_own_hours")
+      .select("hours")
+      .where("object_type", "=", object.name)
+      .where("record_id", "=", id)
+      .executeTakeFirst(),
+  ]);
+  const region = regionOf(stored, settings.country, place.address);
+  const entries = dayEntries(rows, closures, region, first, until);
+  const model = modelOf(zone, stored, entries, first, until);
+  const key = thingKey(object.name, id);
+  const as = (row as { as?: unknown } | undefined)?.as;
+  const thing: ThingHours =
+    as === "own"
+      ? { as, key, own: own ? jsonColumn<Weekly>(own.hours) : null }
+      : { as: as === "staffed" ? "staffed" : "business", key };
+  const ranges: Range[] = [];
+  let said = false;
+  for (let date = first; date <= until; date = addDaysToDate(date, 1)) {
+    const on = thingOn(model, thing, date);
+    if (on === null) {
+      // Nobody has said when it is open on this date: all of it, but for a day that is closed.
+      const start = wallClockToInstant(wallClockOf(date, 0), zone) / 1000;
+      const end = wallClockToInstant(wallClockOf(addDaysToDate(date, 1), 0), zone) / 1000;
+      ranges.push({ starts: start, ends: end });
+      continue;
+    }
+    said = true;
+    ranges.push(...on);
+  }
+  return { zone, ranges: said ? joined(ranges) : null };
+}
+
+/** Where a record is: its object's `located`, or the main location when it says none. */
+async function locationOf(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+): Promise<string> {
+  if (!object.located) return MAIN_LOCATION_ID;
+  const { rows } = await sql<{ id: string }>`SELECT id FROM core_location ORDER BY id`.execute(
+    ctx.db,
+  );
+  for (const row of rows) {
+    if (!(await notAt(ctx, object, [id], row.id)).has(id)) return row.id;
+  }
+  return MAIN_LOCATION_ID;
 }
 
 /** A location, as its hours are read for it. */

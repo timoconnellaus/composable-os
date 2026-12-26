@@ -38,7 +38,7 @@ import { type BuilderHub, createBuilderHub } from "../src/server/build/hub.ts";
 import { type AppParts, hostFetch } from "../src/server/entry.ts";
 import { createAppHandler } from "../src/server/mcp/handler.ts";
 import { requestEnv } from "../src/server/request-env.ts";
-import { SUPPORT_TOKEN_ISSUER } from "../src/server/support.ts";
+import { cookiesOf, signInsAt, supportToken } from "./sign-ins.ts";
 
 const { a, b, paused, moving, behind } = TWO_CLIENTS;
 const host = env as unknown as Env;
@@ -70,6 +70,8 @@ async function fetchAt(hostname: string, path: string, init: RequestInit = {}): 
   await waitOnExecutionContext(ctx);
   return response;
 }
+
+const { signUpStaff, connectMcp } = signInsAt(fetchAt);
 
 function op(hostname: string, name: string, input: unknown, token?: string) {
   return fetchAt(hostname, `/api/v1/op/${name}`, {
@@ -650,13 +652,6 @@ describe("the worker's scopes (stage 68 step 8, criterion 8)", () => {
   });
 });
 
-function cookiesOf(response: Response): string {
-  return response.headers
-    .getSetCookie()
-    .map((c) => c.split(";")[0])
-    .join("; ");
-}
-
 /** Two answers alike in status and body, and neither a success. */
 async function expectSameAs(got: Promise<Response>, without: Promise<Response>): Promise<void> {
   const [g, w] = await Promise.all([got, without]);
@@ -665,24 +660,6 @@ async function expectSameAs(got: Promise<Response>, without: Promise<Response>):
     status: w.status,
     body: await w.text(),
   });
-}
-
-/** A staff account signed up by password at `hostname` (the host's own sign-in), and its cookie. */
-async function signUpStaff(hostname: string): Promise<{ cookie: string }> {
-  const origin = `https://${hostname}`;
-  const response = await fetchAt(hostname, "/api/auth/sign-up/email", {
-    method: "POST",
-    headers: { "content-type": "application/json", origin },
-    body: JSON.stringify({
-      email: `staff-${crypto.randomUUID()}@staff.test`,
-      password: "correct-horse-battery",
-      name: "Staff",
-    }),
-  });
-  if (response.status !== 200) {
-    throw new Error(`sign-up failed: ${response.status} ${await response.text()}`);
-  }
-  return { cookie: cookiesOf(response) };
 }
 
 /** An operation called from a page, by cookie. */
@@ -697,83 +674,6 @@ function cookieOp(hostname: string, cookie: string, name: string, origin = `http
     },
     body: "{}",
   });
-}
-
-function b64url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-}
-
-/** The OAuth 2.1 flow at `hostname`: register, consent as the staff cookie, exchange the code. */
-async function connectMcp(hostname: string, cookie: string) {
-  const origin = `https://${hostname}`;
-  const redirect = "http://localhost:3333/callback";
-  const registered = await fetchAt(hostname, "/oauth/register", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      client_name: "Claude",
-      redirect_uris: [redirect],
-      grant_types: ["authorization_code", "refresh_token"],
-      response_types: ["code"],
-      token_endpoint_auth_method: "none",
-    }),
-  });
-  if (registered.status >= 300) throw new Error(`register: ${await registered.text()}`);
-  const { client_id: clientId } = (await registered.json()) as { client_id: string };
-  const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
-  const challenge = b64url(
-    new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))),
-  );
-  const query = new URLSearchParams({
-    response_type: "code",
-    client_id: clientId,
-    redirect_uri: redirect,
-    scope: "read",
-    state: "st4te",
-    code_challenge: challenge,
-    code_challenge_method: "S256",
-    resource: `${origin}/mcp`,
-  });
-  const page = await fetchAt(hostname, `/oauth/consent?${query}`, { headers: { cookie } });
-  const html = await page.text();
-  const handle = /name="handle" value="([^"]+)"/.exec(html)?.[1]?.replace(/&amp;/g, "&");
-  if (!handle) throw new Error(`no consent form: ${page.status} ${html.slice(0, 300)}`);
-  const form = new URLSearchParams({ handle, decision: "allow" });
-  form.append("scope", "read");
-  const decided = await fetchAt(hostname, "/oauth/consent", {
-    method: "POST",
-    headers: {
-      "content-type": "application/x-www-form-urlencoded",
-      cookie: [cookie, cookiesOf(page)].filter(Boolean).join("; "),
-      origin,
-    },
-    body: form,
-    redirect: "manual",
-  });
-  const location = decided.headers.get("location");
-  if (decided.status !== 302 || !location) {
-    throw new Error(`consent: ${decided.status} ${await decided.text()}`);
-  }
-  const token = await fetchAt(hostname, "/oauth/token", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "authorization_code",
-      code: new URL(location).searchParams.get("code") ?? "",
-      redirect_uri: redirect,
-      client_id: clientId,
-      code_verifier: verifier,
-      resource: `${origin}/mcp`,
-    }),
-  });
-  if (token.status !== 200) throw new Error(`token: ${token.status} ${await token.text()}`);
-  return {
-    ...((await token.json()) as { access_token: string; refresh_token: string }),
-    clientId,
-  };
 }
 
 describe("the host's own health, what an update smoke-checks (review of #526, M1)", () => {
@@ -942,29 +842,3 @@ describe("an origin one client lets call its API, at the other's address (issue 
     expect(download.status).toBe(403);
   });
 });
-
-/** A support token as the control plane signs one, for `audience` (ADR 0212). */
-async function supportToken(audience: string): Promise<string> {
-  const jwk = JSON.parse(
-    (env as unknown as { SUPPORT_TEST_PRIVATE_JWK: string }).SUPPORT_TEST_PRIVATE_JWK,
-  );
-  const key = await crypto.subtle.importKey("jwk", jwk, { name: "Ed25519" }, false, ["sign"]);
-  const now = Math.floor(Date.now() / 1000);
-  const part = (value: unknown) => b64url(new TextEncoder().encode(JSON.stringify(value)));
-  const head = part({ alg: "EdDSA", typ: "JWT" });
-  const body = part({
-    iss: SUPPORT_TOKEN_ISSUER,
-    aud: audience,
-    sub: "grant-1",
-    email: "support@example.com",
-    iat: now,
-    exp: now + 300,
-    jti: crypto.randomUUID(),
-  });
-  const signature = await crypto.subtle.sign(
-    { name: "Ed25519" },
-    key,
-    new TextEncoder().encode(`${head}.${body}`),
-  );
-  return `${head}.${body}.${b64url(new Uint8Array(signature))}`;
-}

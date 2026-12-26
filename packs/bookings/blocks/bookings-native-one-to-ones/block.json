@@ -5,6 +5,9 @@
   "operations": [
     "me.birthDate.set",
     "me.family",
+    "me.family.statement",
+    "me.family.sign",
+    "me.family.askToSign",
     "x.bookings.oneToOnes",
     "x.bookings.oneToOneTimes",
     "x.bookings.oneToOneCheck",
@@ -27,7 +30,13 @@
     "page.tsx",
     "LICENSE"
   ],
-  "dependsOn": ["native-agree", "native-base", "native-birth-date", "native-calendar"],
+  "dependsOn": [
+    "native-agree",
+    "native-base",
+    "native-birth-date",
+    "native-family",
+    "native-calendar"
+  ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"

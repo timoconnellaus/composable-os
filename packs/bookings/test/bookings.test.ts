@@ -137,11 +137,18 @@ describe("bookings pack (test host)", () => {
       // Stage 154: the business's own words for a class.
       "label",
       "room",
+      // Stage 158: a room's lengths, their other prices, who has it, and time kept for something else.
+      "roomlength",
+      "roomprice",
+      "roombooking",
+      "roomblock",
       "staffmember",
       "series",
       "class",
       "closure",
       "booking",
+      // Stage 166 (ADR 2260): the same class every week.
+      "repeat",
       // Stage 49 step 5 (ADR 0764): one-to-one sessions (test/appointments.test.ts).
       "service",
       // Stage 152 (ADR 2120): a service's other lengths, and what one of the staff costs on top.
@@ -248,7 +255,11 @@ describe("bookings pack (test host)", () => {
       waiting: ["staff", "customer", "host"],
       pending: ["host"],
     });
-    expect(states?.requests).toEqual({ cancel: ["cancelled", "late_cancelled"] });
+    expect(states?.requests).toEqual({
+      cancel: ["cancelled", "late_cancelled"],
+      // Until when a member may change it to another time (stage 166).
+      change: ["moved"],
+    });
     const into = (to: string) => states?.moves.filter((m) => m.to === to) ?? [];
     // A customer cancels in time only until "late from", late only until the start (ADR 0493's
     // warning: a customer's cancel after the class must not return a use).
@@ -269,7 +280,7 @@ describe("bookings pack (test host)", () => {
       expect(move.window !== undefined || move.from === "waiting").toBe(true);
     }
     // No customer move lands in a state later steps own.
-    for (const state of ["waiting", "pending", "attended", "no_show", "moved", "cancelled_by_us"]) {
+    for (const state of ["waiting", "pending", "attended", "no_show", "cancelled_by_us"]) {
       expect(into(state).some((m) => m.by.includes("customer"))).toBe(false);
     }
   });
@@ -308,6 +319,9 @@ describe("bookings pack (test host)", () => {
       "capacity.get",
       "capacity.entry",
       "capacity.clashes",
+      // A class every week (stage 166): who may set one, and what is left on the pack paying.
+      "repeat.may",
+      "repeat.left",
       "duplicate.check",
       "waitlist.position",
       "me.family",
@@ -332,6 +346,12 @@ describe("bookings pack (test host)", () => {
       "outside.classes",
       // A special day (stage 145).
       "openingHours.day.get",
+      // Rooms (stage 158): a room's free times, which of its limits a time booked at the desk passes,
+      // and what is in the rooms.
+      "rooms.free",
+      "rooms.passes",
+      "rooms.week",
+      "rooms.check",
     ]);
     const rules = m.objects.classtype?.fields ?? {};
     for (const name of [
@@ -391,8 +411,26 @@ describe("bookings pack (test host)", () => {
       ["myOneToOnes", ["customer"], "read"],
       ["cancelOneToOne", ["customer"], "write"],
       ["moveOneToOne", ["customer"], "write"],
+      // Rooms a member books (stage 158).
+      ["rooms", ["customer", "public"], "read"],
+      ["roomTimes", ["customer", "public"], "read"],
+      ["roomCheck", ["customer"], "read"],
+      ["bookRoom", ["customer"], "write"],
+      ["myRooms", ["customer"], "read"],
+      ["cancelRoom", ["customer"], "write"],
+      ["moveRoom", ["customer"], "write"],
       // A paired screen reads today's classes from the timetable file: times, names, coaches.
       ["screenClasses", ["device"], "read"],
+      // Stage 166: a class every week, dates in one go, and changing to another time.
+      ["repeats", ["customer"], "read"],
+      ["repeatFor", ["customer"], "read"],
+      ["repeatSet", ["customer"], "write"],
+      ["bookDates", ["customer"], "write"],
+      ["repeatSkip", ["customer"], "write"],
+      ["repeatStop", ["customer"], "write"],
+      ["repeatFollow", ["customer"], "write"],
+      ["changeOptions", ["customer"], "read"],
+      ["change", ["customer"], "write"],
     ]);
     // A parent or guardian staff linked reads and books for the child (ADR 0540).
     expect(m.objects.booking?.customer?.guardians).toEqual({ write: true, madeBy: "madeBy" });
@@ -1192,7 +1230,7 @@ describe("bookings pack (test host)", () => {
       starts: "startsAt",
       ends: "endsAt",
       live: ["scheduled", "done"],
-      only: "exclusive",
+      only: ["exclusive", "bookable"],
       // The room calendar shows it by its title (stage 57, ADR 0844).
       title: "title",
     });
@@ -1240,10 +1278,18 @@ describe("bookings pack (test host)", () => {
       window: { from: "class.startsAt" },
       bindsStaff: true,
     });
+    // A member's own until their cancel would be late, where the business allows it (ADR 2262).
     expect(moves.find((x) => x.to === "moved")).toMatchObject({
-      by: ["staff"],
+      by: ["staff", "customer"],
       window: { until: "class.startsAt" },
       bindsStaff: true,
+      customerWindow: {
+        until: {
+          at: "class.startsAt",
+          minutesBefore: { field: "class.classType.lateMinutes", setting: "lateMinutes" },
+        },
+      },
+      customerIf: "changeAllowed",
     });
     expect(booking?.after).toEqual([
       {

@@ -45,9 +45,7 @@ function fill(
           ? siteLink(`${siteOrigin}${piece.slot.slice(5)}`, siteOrigin)
           : null;
         if (!link) {
-          holds.push(
-            "No site is set in Settings → Routine email, so a {site:} link cannot be made",
-          );
+          holds.push("No site is set in Settings → Messages, so a {site:} link cannot be made");
           return "";
         }
         return link;

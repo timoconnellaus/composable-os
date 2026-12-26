@@ -334,6 +334,8 @@ describe("eventsOnSale (test host)", () => {
           input.object === "ticketing.event"
             ? { status: "available" }
             : { status: "low", available: 3 },
+        "person.whoFits": () => ({ items: [] }),
+        "discount.onSale": () => ({ items: [] }),
       },
     });
     const out = await h.runTool<{ events: Record<string, unknown>[] }>(

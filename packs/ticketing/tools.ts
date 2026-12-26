@@ -2,7 +2,17 @@
 // the host only through ctx.ops. None of them holds a rule: prices, the sale window, the most per
 // order, places, who may see a ticket and that a ticket is used once are all the host's. A tool
 // asks, and reports what the host answered.
-import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
+import {
+  defineTool,
+  type ExtensionContext,
+  OpsCallError,
+  offerOut,
+  offersOn,
+  promoCode,
+  whoFor,
+  whoOut,
+  z,
+} from "@composable-os/sdk";
 
 export const EVENT = "ticketing.event";
 export const TICKET_TYPE = "ticketing.tickettype";
@@ -63,7 +73,8 @@ export const eventsOnSale = defineTool({
     "The events on sale now, soonest first, each with its ticket types (name, price and its " +
     "currency, sale window, most per order, deposit) and whether places are left. Prices and " +
     "deposits are in the major unit of `currency` (45.5 is 45.50). For an event page or a list " +
-    "of events. Only what the public may read: an event that is not on sale is not here. " +
+    "of events. Each ticket type says who it is for (`who`) and the offer on it, whose amounts are " +
+    "in the minor unit. Only what the public may read: an event that is not on sale is not here. " +
     "Read-only.",
   input: z.object({
     event: z.string().min(1).max(64).optional().describe("Only this event"),
@@ -94,6 +105,8 @@ export const eventsOnSale = defineTool({
             deposit: z.number().nullable(),
             balanceDue: z.string().nullable(),
             availability,
+            who: whoOut,
+            offer: offerOut,
           }),
         ),
       }),
@@ -128,6 +141,11 @@ export const eventsOnSale = defineTool({
         }),
         places(EVENT, event.id),
       ]);
+      const ids = types.items.map((type) => type.id);
+      const [who, offer] = await Promise.all([
+        whoFor(ctx, TICKET_TYPE, ids),
+        offersOn(ctx, TICKET_TYPE, ids),
+      ]);
       const v = event.values;
       out.push({
         id: event.id,
@@ -153,6 +171,8 @@ export const eventsOnSale = defineTool({
             deposit: num(type.values.depositAmount),
             balanceDue: text(type.values.balanceDue),
             availability: await places(TICKET_TYPE, type.id),
+            who: who(type.id),
+            offer: offer(type.id),
           })),
         ),
       });
@@ -247,6 +267,7 @@ export const orderStart = defineTool({
           "{ versionId, typedName, signature?, answers? }); the host checks and records them. A " +
           "signed-in customer agrees first.",
       ),
+    code: promoCode,
   }),
   output: orderOutput,
   risk: "write",
@@ -261,6 +282,7 @@ export const orderStart = defineTool({
       pay: input.pay,
       ...(input.email === undefined ? {} : { email: input.email }),
       ...(input.agreements === undefined ? {} : { agreements: input.agreements }),
+      ...(input.code === undefined ? {} : { code: input.code }),
     });
     return {
       id: order.id,

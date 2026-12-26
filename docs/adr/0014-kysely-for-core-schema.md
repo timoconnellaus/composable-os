@@ -47,3 +47,8 @@ are still `src/schema.ts`, in SQLite's shapes (flags read through `flag()`, JSON
 The handle still refuses interactive transactions. The host alone may hold one open, with
 `openUnit` (`@composable-os/db/open-unit`), for the operations a pack saves as one unit: it holds the
 client's lock, so it is held to a number of calls and to seconds, by the host and by Postgres.
+
+## Amended 2026-12-26: the unused Postgres types are deleted
+
+`src/schema-postgres.ts` was never swapped in and nothing imported it, so it is deleted.
+`src/schema.ts` is the one set of table types a migration updates.

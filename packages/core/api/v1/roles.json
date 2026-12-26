@@ -505,8 +505,34 @@
         "x.bookings.move",
         "x.bookings.moveAppointment",
         "x.bookings.oneToOnePaid",
+        "x.bookings.repeatSetFor",
+        "x.bookings.repeatStopFor",
+        "x.bookings.repeatsFor",
         "x.bookings.returnUse",
+        "x.bookings.roomBlock",
+        "x.bookings.roomCancelFor",
+        "x.bookings.roomDay",
+        "x.bookings.roomFor",
+        "x.bookings.roomMoveFor",
+        "x.bookings.roomPaid",
+        "x.bookings.roomSlots",
+        "x.bookings.roomUnblock",
         "x.bookings.staffMemberDay"
+      ]
+    },
+    {
+      "permission": "community:check",
+      "pack": "community",
+      "label": "Community: look at what was reported, remove it or put it back",
+      "restricted": true,
+      "operations": [
+        "x.community.checkItem",
+        "x.community.endPause",
+        "x.community.putBack",
+        "x.community.removeAndPause",
+        "x.community.removeIt",
+        "x.community.starterWords",
+        "x.community.toCheck"
       ]
     },
     {
@@ -631,7 +657,11 @@
       "pack": "memberships",
       "label": "memberships:plans",
       "restricted": false,
-      "operations": ["x.memberships.savePlan"]
+      "operations": [
+        "x.memberships.roomPlans",
+        "x.memberships.roomPlansSave",
+        "x.memberships.savePlan"
+      ]
     },
     {
       "permission": "reviews:ask",
@@ -787,6 +817,7 @@
   },
   "tiers": {
     "bookings": "general",
+    "community": "general",
     "content": "general",
     "courses": "general",
     "dailychecks": "general",
@@ -826,6 +857,12 @@
     ]
   },
   "parts": {
+    "community": {
+      "classGroups": {
+        "label": "Groups for a class type",
+        "needs": ["bookings"]
+      }
+    },
     "courses": {
       "sessionLesson": {
         "label": "Training sessions as lessons",
@@ -836,6 +873,12 @@
       "classes": {
         "label": "Classes",
         "needs": ["bookings"]
+      }
+    },
+    "offers": {
+      "memberships": {
+        "label": "Offers on memberships and passes",
+        "needs": ["memberships"]
       }
     }
   },
@@ -873,6 +916,14 @@
           "web": {
             "block": "bookings-one-to-ones",
             "export": "OneToOnes"
+          }
+        },
+        "rooms": {
+          "label": "Rooms",
+          "order": 12,
+          "web": {
+            "block": "bookings-rooms",
+            "export": "Rooms"
           }
         }
       }

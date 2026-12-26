@@ -10,7 +10,12 @@ import {
   defineTool,
   type ExtensionContext,
   OpsCallError,
+  offerOut,
+  offersOn,
+  promoCode,
   throughAnyway,
+  whoFor,
+  whoOut,
   z,
 } from "@composable-os/sdk";
 
@@ -145,7 +150,8 @@ export const passTypes = defineTool({
     "how many days it is valid for from the day it is bought (null: it does not expire), the " +
     "class types, days and times it allows, and whether it is an intro offer (one per person, " +
     "bought signed in; the host refuses a second). Each says who it is for by age, and whether " +
-    "it is for the signed-in customer, or the child of theirs named by personId. Read-only.",
+    "it is for the signed-in customer, or the child of theirs named by personId, who else it is " +
+    "for (`who`) and the offer on it. Read-only.",
   input: forPersonInput,
   output: z.object({
     passTypes: z.array(
@@ -159,6 +165,8 @@ export const passTypes = defineTool({
         validDays: z.number().nullable(),
         onePerPerson: z.boolean(),
         ...agesOut,
+        who: whoOut,
+        offer: offerOut,
       }),
     ),
     for: forWhom,
@@ -172,7 +180,12 @@ export const passTypes = defineTool({
       sort: { field: "price", direction: "asc" },
       limit: 50,
     });
-    const ages = await agesFor(ctx, PASSTYPE, page.items, input.personId);
+    const ids = page.items.map((p) => p.id);
+    const [ages, who, offer] = await Promise.all([
+      agesFor(ctx, PASSTYPE, page.items, input.personId),
+      whoFor(ctx, PASSTYPE, ids, input.personId),
+      offersOn(ctx, PASSTYPE, ids, input.personId),
+    ]);
     return {
       passTypes: page.items.map((p) => ({
         ...onSale(p),
@@ -180,6 +193,8 @@ export const passTypes = defineTool({
         validDays: num(p.values.validDays),
         onePerPerson: p.values.onePerPerson === true,
         ...ages.of(p),
+        who: who(p.id),
+        offer: offer(p.id),
       })),
       for: ages.person,
       currency: page.currency ?? null,
@@ -198,7 +213,11 @@ export const buy = defineTool({
     "confirms the payment. Amounts in the minor unit.",
   input: z.object({
     passTypeId: id,
+    code: promoCode,
     email: z.string().trim().max(320).optional().describe("A guest's email address"),
+    forPersonId: id
+      .optional()
+      .describe("The child it is for, linked to the signed-in parent buying it: the parent pays"),
     agreements: z
       .array(z.record(z.string(), z.unknown()))
       .max(20)
@@ -228,7 +247,9 @@ export const buy = defineTool({
     }>("order.start", {
       lines: [{ object: PASSTYPE, id: input.passTypeId, quantity: 1 }],
       pay: "full",
+      ...(input.code === undefined ? {} : { code: input.code }),
       ...(input.email === undefined ? {} : { email: input.email }),
+      ...(input.forPersonId === undefined ? {} : { forPersonId: input.forPersonId }),
       ...(input.agreements === undefined ? {} : { agreements: input.agreements }),
     });
     return {
@@ -482,5 +503,91 @@ export const voidPass = defineTool({
       from: "active",
     });
     return { passId: input.passId, status: "void", source: "staff" };
+  },
+});
+
+// --- Rooms (stage 158) ------------------------------------------------------------------------------
+
+/** Whoever looks after the plans says, on the Rooms set-up screen, which include a room. */
+const ROOMS = "memberships:plans";
+
+const roomPlan = z.object({
+  id: z.string(),
+  title: z.string(),
+  onSale: z.boolean(),
+  roomIds: z.array(z.string()).describe("The rooms it includes"),
+  uses: z
+    .number()
+    .nullable()
+    .describe("Room bookings a week, all its rooms together; null: any number"),
+});
+
+export const roomPlans = defineTool({
+  description:
+    "Which membership plans include which rooms, for the Rooms set-up screen: each plan with the " +
+    "rooms its members book at no extra cost, and how many bookings a week. Read-only.",
+  input: z.object({}),
+  output: z.object({ plans: z.array(roomPlan) }),
+  risk: "read",
+  permission: ROOMS,
+  async handler(_input, ctx) {
+    const found = await ctx.ops.call<ListShape>("record.list", {
+      object: PLAN,
+      sort: { field: "title", direction: "asc" },
+      limit: 100,
+    });
+    return {
+      plans: found.items.map((p) => ({
+        id: p.id,
+        title: text(p.values.title) ?? "",
+        onSale: text(p.values.status) === "on_sale",
+        roomIds: list(p.values.rooms),
+        uses: num(p.values.roomUses),
+      })),
+    };
+  },
+});
+
+export const roomPlansSave = defineTool({
+  description:
+    "Say which membership plans include a room, and how many room bookings a week each of them " +
+    "gives (all its rooms together). Every plan left out no longer includes it. It reaches " +
+    "everyone on the plan at once; what is booked already stays. A person at the screen only: " +
+    "what a plan gives is never set by the assistant or other code.",
+  input: z.object({
+    roomId: id,
+    plans: z
+      .array(z.object({ id, uses: z.number().int().min(1).max(100).nullable().default(null) }))
+      .max(100),
+  }),
+  output: z.object({ result: z.literal("saved"), plans: z.array(roomPlan) }),
+  risk: "write",
+  humanOnly: true,
+  permission: ROOMS,
+  async handler(input, ctx) {
+    const found = await ctx.ops.call<ListShape>("record.list", { object: PLAN, limit: 100 });
+    const plans: z.infer<typeof roomPlan>[] = [];
+    for (const plan of found.items) {
+      const wanted = input.plans.find((p) => p.id === plan.id);
+      const had = list(plan.values.rooms);
+      const roomIds = [...had.filter((r) => r !== input.roomId), ...(wanted ? [input.roomId] : [])];
+      const was = num(plan.values.roomUses);
+      const uses = wanted ? wanted.uses : was;
+      if (had.includes(input.roomId) !== Boolean(wanted) || uses !== was) {
+        await ctx.ops.call("record.update", {
+          object: PLAN,
+          id: plan.id,
+          values: { rooms: roomIds, roomUses: uses },
+        });
+      }
+      plans.push({
+        id: plan.id,
+        title: text(plan.values.title) ?? "",
+        onSale: text(plan.values.status) === "on_sale",
+        roomIds,
+        uses,
+      });
+    }
+    return { result: "saved" as const, plans };
   },
 });

@@ -11,6 +11,11 @@ const memberships = createMembershipsHooks(
   react,
   fakeClient<MembershipsOperations>(MEMBERSHIPS_HOOKS_CALL, {
     "x.memberships.plans": plans,
+    "me.family": {
+      self: { personId: "per_me", name: "Hannah Okafor" },
+      dependants: [],
+      guardians: [],
+    },
     "subscription.quote": quoteFor,
   }),
 );

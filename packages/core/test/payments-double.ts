@@ -43,12 +43,23 @@ export interface Gateway {
    * default), refused with nothing changed, an unknown outcome, or the call itself failing.
    */
   nextChange: "applied" | "refused" | "unknown" | "throw";
+  /** Stage 163: how the next resumeSubscription goes at the gatekeeper (as nextChange). */
+  nextResume: "applied" | "refused" | "throw";
   /** Stage 44 step 7: how the next cancelSubscription goes at the gatekeeper (as nextChange). */
   nextCancel: "applied" | "refused" | "unknown" | "throw" | "pending" | "retryable";
   /** Stage 32b second review: what the provider's subscription reads as (getSubscription). */
   providerReads: Map<string, Record<string, unknown>>;
   /** Run before the next plan change, pause or unpause answers (a verified read landing meanwhile). */
   beforeAnswer: (() => Promise<void>) | null;
+  /** Stage 160: what waits at the provider for each subscription's next invoice, by its own ref. */
+  charges: Map<
+    string,
+    { chargeId: string; subscriptionRef: string; amount: number; description: string }
+  >;
+  /** Charges already on an invoice, which can't be taken off. */
+  charged: Set<string>;
+  /** The next addCharge: taken with its answer lost, or not answered at all. */
+  nextCharge?: "lost" | "throw" | undefined;
   /** Stage 44: run once while a subscription checkout is being opened (a write racing the start). */
   beforeSubscribe: (() => Promise<void>) | null;
 }
@@ -118,8 +129,11 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
     nextExpiresAt: null,
     nextChange: "applied",
     nextCancel: "applied",
+    nextResume: "applied",
     providerReads: new Map(),
     beforeAnswer: null,
+    charges: new Map(),
+    charged: new Set(),
     beforeSubscribe: null,
   };
   let connectionId = "";
@@ -208,7 +222,15 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
           input.method === "unpauseSubscription" ||
           input.method === "voidPendingUpdate";
         const cancelling = input.method === "cancelSubscription";
-        const how = changing ? gw.nextChange : cancelling ? gw.nextCancel : "applied";
+        const resuming = input.method === "resumeSubscription";
+        const how = changing
+          ? gw.nextChange
+          : cancelling
+            ? gw.nextCancel
+            : resuming
+              ? gw.nextResume
+              : "applied";
+        if (resuming) gw.nextResume = "applied";
         if (changing) gw.nextChange = "applied";
         if (cancelling) gw.nextCancel = "applied";
         if (changing && gw.beforeAnswer) {
@@ -256,7 +278,7 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
               : { status: how === "applied" ? "sent" : "pending", id: gw.changes.length },
           // A cancel waiting for a person at the gatekeeper: only its presence is read.
           pending: waiting && waiting.decision === "review" ? [waiting.pending] : [],
-          applied: (changing || cancelling) && how !== "applied" ? [] : [action],
+          applied: (changing || cancelling || resuming) && how !== "applied" ? [] : [action],
           ...(how === "retryable"
             ? {
                 failed: [
@@ -289,6 +311,25 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
                   }
                 : {}),
         };
+      }
+      // Stage 160: one row for each chargeId, however often it is asked.
+      if (input.method === "addCharge") {
+        const how = gw.nextCharge;
+        gw.nextCharge = undefined;
+        if (how === "throw") throw new Error("the gatekeeper did not answer");
+        const charge = input.args[0] as Parameters<Gateway["charges"]["set"]>[1];
+        const ref =
+          [...gw.charges].find(([, c]) => c.chargeId === charge.chargeId)?.[0] ??
+          `fii_${unique("ii")}`;
+        gw.charges.set(ref, charge);
+        if (how === "lost") throw new Error("the answer was lost");
+        return { value: { ref }, pending: [], applied: [] };
+      }
+      if (input.method === "removeCharge") {
+        const { ref } = input.args[0] as { ref: string };
+        const removed = !gw.charged.has(ref);
+        if (removed) gw.charges.delete(ref);
+        return { value: { removed }, pending: [], applied: [] };
       }
       if (input.method === "send") {
         const how = gw.nextEmail;

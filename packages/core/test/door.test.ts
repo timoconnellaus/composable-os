@@ -164,6 +164,8 @@ const fixture = (id: string, granted = false) =>
             options: options("booked", "attended", "no_show"),
           },
           markedAt: at("Marked at"),
+          amount: { type: "currency", label: "To pay" },
+          paidAt: at("Paid on"),
           ...anywayFields(),
         },
         states: {
@@ -188,7 +190,12 @@ const fixture = (id: string, granted = false) =>
           enter: ["booked"],
           at: "startsAt",
           anyway: "anywayRules",
-          came: { state: "attended", ends: "endsAt", at: "markedAt" },
+          came: {
+            state: "attended",
+            ends: "endsAt",
+            at: "markedAt",
+            paid: { amount: "amount", at: "paidAt" },
+          },
         },
       },
       booking: {
@@ -344,6 +351,9 @@ it("the declaration passes the contract, and its mistakes are named", () => {
   const paths = validateManifest(broken).issues.map((i) => i.path);
   expect(paths).toContain("objects.booking.personRules.came.ends");
   expect(paths).toContain("objects.booking.personRules.came.at");
+  broken.objects.session.personRules.came.paid = { amount: "name", at: "name" };
+  const paid = validateManifest(broken).issues.filter((i) => i.path.endsWith("came.paid"));
+  expect(paid).toHaveLength(2);
   broken.objects.booking.personRules.came = { state: "nope", ends: "klass.endsAt" };
   expect(validateManifest(broken).issues.map((i) => i.path)).toContain(
     "objects.booking.personRules.came",
@@ -524,6 +534,42 @@ describe("each reason stops the code with its own sentence", () => {
     expect((await asks(who)).code).toBe(CODE);
   });
 
+  it("a parent's debt stops their child here only when the business holds children too", async () => {
+    const parent = await onPlan();
+    const child = await onPlan("2013-05-01");
+    const due = minutes(AT_10, -21 * DAY);
+    await rawSql.run(
+      `INSERT INTO core_person_link (id, guardian_id, dependant_id, kind, created_by, created_at)
+       VALUES (?, ?, ?, 'guardian', 'usr_x', ?)`,
+      newId("personLink"),
+      parent.principal.personId,
+      child.principal.personId,
+      due,
+    );
+    await rawSql.run(
+      `INSERT INTO core_order (id, person_id, state, currency, total, paid, placed_as, balance_due_at, created_at, updated_at)
+       VALUES (?, ?, 'part_paid', 'AUD', 6900, 500, 'staff', ?, ?, ?)`,
+      newId("order"),
+      parent.principal.personId,
+      due,
+      due,
+      due,
+    );
+    expect((await asks(parent)).reason?.code).toBe("owing");
+    expect((await asks(child)).code).toBe(CODE);
+    await staff("person.hold.settings.update", { owingChildren: true });
+    try {
+      // How much, and that it is their parent's, is not theirs to read.
+      expect((await asks(child)).reason).toMatchObject({
+        code: "owing",
+        step: "message",
+        words: expect.not.stringContaining("64.00"),
+      });
+    } finally {
+      await staff("person.hold.settings.update", { owingChildren: false });
+    }
+  });
+
   it("someone put on hold a minute ago loses a code already on the screen", async () => {
     const who = await onPlan();
     const shown = await own(who, "me.getIn.code");
@@ -573,6 +619,42 @@ describe("only for what they have booked", () => {
     expect((await asks(who, minutes(AT_10, 76))).code).toBeNull();
     await settings({ opensBefore: 30 });
     expect((await asks(who)).code).toBe(CODE);
+  });
+});
+
+describe("something booked with money still to pay", () => {
+  it("opens nothing by itself, and a plan that opens the door still does", async () => {
+    const who = await someone();
+    const session = (values: Record<string, unknown>) =>
+      create(`${EXT}.session`, {
+        name: "S",
+        person: who.principal.personId,
+        startsAt: AT_10,
+        endsAt: minutes(AT_10, 60),
+        ...values,
+      });
+    const owed = await session({ amount: 3000 });
+    const words = "Pay for Session at the desk to get in.";
+    expect((await asks(who)).reason).toMatchObject({ code: "owing", step: "message", words });
+    expect((await asks(who, AT_22)).reason?.code).toBe("no_plan");
+    await staff("record.update", {
+      object: `${EXT}.session`,
+      id: owed,
+      values: { paidAt: AT_10 },
+    });
+    expect((await asks(who)).code).toBe(CODE);
+    // Something paid for lets them in, whatever else is still to pay; so does a plan.
+    await session({ amount: 3000 });
+    expect((await asks(who)).code).toBe(CODE);
+    const planned = await onPlan();
+    await create(`${EXT}.session`, {
+      name: "S",
+      person: planned.principal.personId,
+      startsAt: AT_10,
+      endsAt: minutes(AT_10, 60),
+      amount: 3000,
+    });
+    expect((await asks(planned)).code).toBe(CODE);
   });
 });
 

@@ -3,8 +3,9 @@
 // it is opened or holds something. It holds what is typed (the pack's plan-form.ts), and saves it
 // with `x.memberships.savePlan`; what may be sold, and what a member is charged, is the host's.
 //
-// Ages (stage 144) have a section here. Later pieces add their own sentences: joining fees, cancelling and pausing each in a
-// Section between the prices and the "+" links.
+// Joining fees (stage 160), ages (stage 144) and who can have it (stage 170) have a section here.
+// Later pieces add their own sentences: cancelling and pausing each in a Section between the prices
+// and the "+" links.
 //
 // Drawn from the mock-up .kim/mockups/gym/plan-prices/gym.html, "New plan".
 import {
@@ -13,6 +14,7 @@ import {
   hidesPrices,
   inputOf,
   type MembershipsHooks,
+  moveChoices,
   newPrice,
   type PlanForm,
   type PlanProblems,
@@ -40,10 +42,12 @@ import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { cn } from "../ui-utils/utils.ts";
+import { WhoPick } from "../ui-who-pick/who-pick.tsx";
+import { JoiningFees } from "./joining-fees.tsx";
 import { PlanPreview } from "./plan-preview.tsx";
-import { PriceRow } from "./price-row.tsx";
+import { PriceRow, type WhoChoices } from "./price-row.tsx";
 
-type Hooks = Pick<MembershipsHooks, "useSavePlan" | "usePlanChoices">;
+type Hooks = Pick<MembershipsHooks, "useSavePlan" | "usePlanChoices" | "useProofKinds">;
 type Choice = { value: string; label: string };
 
 /** A part of the plan, with a line over it. Its heading is left out for the "+" links. */
@@ -146,6 +150,8 @@ const DATES: Choice[] = Array.from({ length: 28 }, (_, at) => ({
 const TRIALS = [7, 14, 21, 30];
 const UNLIMITED = "unlimited";
 const ANY_AGE = "any";
+const AS_SETTINGS = "settings";
+const PICK = "pick";
 /** The ages a gym usually sets, and the one held. */
 const agesUpTo = (unit: PlanForm["agesIn"], held: string): string[] => {
   const usual = Array.from(
@@ -182,13 +188,75 @@ function useChoices(memberships: Hooks, of: "bookings.classtype" | "bookings.ser
   return (data?.items ?? []).map((r) => ({ value: r.id, label: String(r.values.name ?? "") }));
 }
 
-type Extra = "ages" | "trial" | "payDay" | "description" | "group" | "hide" | "showAs";
+/** What happens on the birthday that makes someone too old for the plan (ADR 2233). */
+function TooOldChoice({
+  form,
+  plans,
+  currency,
+  problem,
+  onChange,
+}: {
+  form: PlanForm;
+  plans: readonly StaffPlan[];
+  currency: string | null;
+  problem: string | undefined;
+  onChange: (change: Partial<PlanForm>) => void;
+}) {
+  const moves = moveChoices(form, plans, currency);
+  const held = moves.find(
+    (m) => m.planId === form.tooOldPlan && (!form.tooOldPrice || m.priceId === form.tooOldPrice),
+  );
+  return (
+    <>
+      <Sentence
+        before={t("gym.memberships.plans.tooOldBefore")}
+        choices={[
+          { value: AS_SETTINGS, label: t("gym.memberships.plans.tooOldSettings") },
+          { value: "ask", label: t("gym.memberships.plans.tooOldAsk") },
+          { value: "end", label: t("gym.memberships.plans.tooOldEnd") },
+          ...(moves.length || form.tooOld === "move"
+            ? [{ value: "move", label: t("gym.memberships.plans.tooOldMove") }]
+            : []),
+        ]}
+        value={form.tooOld ?? AS_SETTINGS}
+        onPick={(value) => {
+          const first = moves.length === 1 ? moves[0] : undefined;
+          onChange({
+            tooOld: value === AS_SETTINGS ? null : (value as NonNullable<PlanForm["tooOld"]>),
+            ...(value === "move" && !form.tooOldPlan && first
+              ? { tooOldPlan: first.planId, tooOldPrice: first.priceId }
+              : {}),
+          });
+        }}
+      />
+      {form.tooOld === "move" ? (
+        <Sentence
+          before={t("gym.memberships.plans.tooOldTo")}
+          choices={[
+            ...(held ? [] : [{ value: PICK, label: t("gym.memberships.plans.tooOldPick") }]),
+            ...moves.map((m) => ({ value: m.priceId, label: m.label })),
+          ]}
+          value={held?.priceId ?? PICK}
+          onPick={(value) => {
+            const picked = moves.find((m) => m.priceId === value);
+            if (picked) onChange({ tooOldPlan: picked.planId, tooOldPrice: picked.priceId });
+          }}
+        />
+      ) : null}
+      {problem ? <FieldError>{problem}</FieldError> : null}
+    </>
+  );
+}
+
+type Extra = "who" | "ages" | "trial" | "payDay" | "description" | "group" | "hide" | "showAs";
 
 export function PlanEditor({
   memberships,
   plan,
+  plans = [],
   currency,
   backHref,
+  proofsHref,
   recordHref,
   onBack,
   onSaved,
@@ -196,8 +264,12 @@ export function PlanEditor({
   memberships: Hooks;
   /** The plan open; left out, a new one. */
   plan?: StaffPlan | undefined;
+  /** The business's plans: what someone too old for this one can move to, or a price's people be on. */
+  plans?: readonly StaffPlan[];
   currency: string | null;
   backHref?: string | undefined;
+  /** Where kinds of proof are kept. */
+  proofsHref?: string | undefined;
   /** The plan's own record: its days, times and pauses. */
   recordHref?: string | undefined;
   onBack: () => void;
@@ -211,6 +283,12 @@ export function PlanEditor({
   const save = memberships.useSavePlan();
   const classTypes = useChoices(memberships, "bookings.classtype");
   const services = useChoices(memberships, "bookings.service");
+  const kinds = memberships.useProofKinds();
+  const who: WhoChoices = {
+    proofs: (kinds.data?.items ?? []).map((k) => ({ value: k.id, label: k.name })),
+    plans: plans.filter((p) => p.id !== plan?.id).map((p) => ({ value: p.id, label: p.title })),
+    proofsHref,
+  };
   const body = useRef<HTMLDivElement>(null);
   const nameId = useId();
 
@@ -221,6 +299,7 @@ export function PlanEditor({
   };
   const open = (extra: Extra) => setOpened((was) => new Set([...was, extra]));
   const shows: Record<Extra, boolean> = {
+    who: opened.has("who") || form.who.whoCan.length > 0,
     ages: opened.has("ages") || form.agesFrom !== "" || form.agesTo !== "",
     trial: opened.has("trial") || form.trialDays !== "",
     payDay: opened.has("payDay") || form.payDay !== null,
@@ -423,6 +502,7 @@ export function PlanEditor({
                   at={at}
                   currency={currency}
                   problem={problems?.prices[price.key]}
+                  who={who}
                   onChange={(change) => {
                     setForm((f) => withPrice(f, price.key, change));
                     setProblems(null);
@@ -503,6 +583,28 @@ export function PlanEditor({
             ) : null}
           </Section>
 
+          <Section title={t("gym.memberships.plans.joining")}>
+            <JoiningFees
+              form={form}
+              currency={currency}
+              problems={problems?.fees}
+              onChange={(fees) => set({ fees })}
+            />
+          </Section>
+          {shows.who ? (
+            <Section title={t("gym.memberships.plans.who")}>
+              <WhoPick
+                value={form.who}
+                onChange={(next) => {
+                  open("who");
+                  set({ who: { ...form.who, ...next } });
+                }}
+                {...who}
+                problem={problems?.who ?? null}
+              />
+            </Section>
+          ) : null}
+
           {shows.ages ? (
             <Section title={t("gym.memberships.plans.ages")}>
               <Sentence
@@ -548,6 +650,15 @@ export function PlanEditor({
                   });
                 }}
               />
+              {form.agesTo ? (
+                <TooOldChoice
+                  form={form}
+                  plans={plans}
+                  currency={currency}
+                  problem={problems?.tooOld}
+                  onChange={set}
+                />
+              ) : null}
             </Section>
           ) : null}
 
@@ -676,6 +787,9 @@ export function PlanEditor({
 
           <Section>
             <div className="flex flex-wrap gap-x-4">
+              {shows.who ? null : (
+                <AddLink onClick={() => open("who")}>{t("gym.memberships.plans.who")}</AddLink>
+              )}
               {shows.ages ? null : (
                 <AddLink onClick={() => open("ages")}>{t("gym.memberships.plans.ages")}</AddLink>
               )}
@@ -704,7 +818,7 @@ export function PlanEditor({
           </Section>
         </div>
         <aside className="desk:sticky desk:top-4 desk:self-start">
-          <PlanPreview form={form} currency={currency} />
+          <PlanPreview form={form} currency={currency} who={who} />
         </aside>
       </div>
     </div>

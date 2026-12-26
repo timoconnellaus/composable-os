@@ -153,6 +153,12 @@ export interface PaymentsSubscriptionCheckoutInput {
    * for Checkout). Not with `trialDays` or `trialEnd`.
    */
   firstPart?: { amount: number; until: string; description: string };
+  /**
+   * What is charged once with the first payment, each its own line on the first invoice (a joining
+   * fee; stage 160): 1 to 10, each with the host's `ref`. Charged on the page even when the plan
+   * itself starts free (`trialDays`, `trialEnd`). Taxed as the plan is.
+   */
+  fees?: { ref: string; amount: number; description: string }[];
   /** The plan's title, 1 to 200 characters, shown on the provider's page and invoices. */
   description: string;
   /** As for a checkout: https, or http on localhost. */
@@ -247,6 +253,37 @@ export interface PaymentsInvoice {
   hostedUrl: string | null;
   /** The provider's tax inside `amountPaid`, when it calculated tax on the invoice. */
   tax?: { amount: number; country: string | null };
+  /**
+   * The charges `addCharge()` put on it (stage 160): the host's id, the provider's reference and
+   * the amount, which is inside `amountDue`. Left out when there is none.
+   */
+  charges?: { chargeId: string; ref: string; amount: number }[];
+}
+
+/**
+ * What `addCharge()` takes (stage 160): one amount for the subscription's next invoice, as its own
+ * line beside the plan's (a late cancel, a fee for a failed payment). Nothing is charged now.
+ */
+export interface PaymentsAddChargeInput {
+  /** The host's id for it (1 to 64 characters of `[A-Za-z0-9_-]`): one charge each, ever. */
+  chargeId: string;
+  /** The provider's subscription reference, and its payer's. */
+  subscriptionRef: string;
+  customerRef: string;
+  /** Minor units, more than 0, tax included. */
+  amount: number;
+  currency: string;
+  /** What it is for, 1 to 200 characters: the payer reads it on the invoice. */
+  description: string;
+  /** As the subscription's own tax. Left out, nothing about tax is sent. */
+  tax?: { behavior: "inclusive"; taxCode: string };
+}
+
+/** What `removeCharge()` takes: a charge not yet on a payment. */
+export interface PaymentsRemoveChargeInput {
+  chargeId: string;
+  /** The reference `addCharge()` answered. */
+  ref: string;
 }
 
 /** What `cancelSubscription()` takes. */
@@ -742,6 +779,18 @@ export interface PaymentsSession {
    * open invoice it made. The host's own call only.
    */
   voidPendingUpdate(input: PaymentsVoidUpdateInput): Promise<PaymentsSubscriptionChangeReceipt>;
+  /**
+   * Puts one amount on the subscription's next invoice (stage 160). Records an observation first.
+   * No approval: nothing is charged until the provider's schedule makes that invoice, and
+   * `removeCharge` takes it off until then. The same `chargeId` adds nothing twice. The host's own
+   * call only.
+   */
+  addCharge(input: PaymentsAddChargeInput): Promise<{ ref: string }>;
+  /**
+   * Takes a charge off the next invoice. `removed: false`: it is already on a payment. One gone
+   * already answers true. Records an observation first. The host's own call only.
+   */
+  removeCharge(input: PaymentsRemoveChargeInput): Promise<{ removed: boolean }>;
   /**
    * Opens the provider's customer portal for one customer, with only the card, billing details and
    * past invoices on (no cancelling or plan changes there). Records an observation first.

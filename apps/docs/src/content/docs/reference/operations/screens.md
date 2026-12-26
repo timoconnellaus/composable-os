@@ -46,6 +46,7 @@ No fields.
 | `screens[].record.at` | `"tab"`, `"header"` | yes |   |   |
 | `screens[].record.covers` | array of string | yes |   |   |
 | `screens[].writes` | array of string | yes |   |   |
+| `screens[].with` | array of string |   |   |   |
 | `screens[].page` | object or null | yes |   |   |
 | `screens[].page.object` | string | yes |   |   |
 | `words` | map of string | yes | default `{}` |   |

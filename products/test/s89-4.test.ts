@@ -215,7 +215,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     occupies: {
       ends: "endsAt",
       live: ["scheduled", "done"],
-      only: "exclusive",
+      only: ["exclusive", "bookable"],
       starts: "startsAt",
       thing: "room",
       title: "title",
@@ -518,6 +518,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           { value: "birth_date_needed", label: "No date of birth" },
           { value: "person_on_hold", label: "On hold" },
           { value: "person_limited", label: "Outside what they can book" },
+          { value: "who_can", label: "Not who it is for" },
           { value: "not_open", label: "Booking had not opened" },
           { value: "closed", label: "Booking had closed" },
           { value: "overlap", label: "Another class at the same time" },
@@ -555,6 +556,8 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       },
     },
     icon: "calendar-heart",
+    // Since stage 170: someone who came to one has been here before.
+    joined: { person: "person", states: ["attended"] },
     indexes: [
       ["startsAt"],
       ["staffMember", "startsAt"],
@@ -570,7 +573,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
       before: { field: "service.bufferBefore" },
       ends: "endsAt",
       live: ["pending", "unpaid", "booked", "attended", "no_show"],
-      only: "exclusive",
+      only: ["exclusive", "bookable"],
       starts: "startsAt",
       thing: "room",
     },

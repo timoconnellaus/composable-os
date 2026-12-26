@@ -332,6 +332,36 @@ export interface RecurringSpec {
    * and, optionally, the plan's own fields that take their place. See PlanPayDaySpec.
    */
   payDay?: PlanPayDaySpec;
+  /**
+   * What happens to a subscription when its holder gets too old for the plan (stage 163, ADR 2233).
+   * See PlanTooOldSpec. The plan declares `ages`.
+   */
+  tooOld?: PlanTooOldSpec;
+  /**
+   * What someone pays once, on joining (stage 160, ADR 2200): another object of this extension,
+   * each record one fee of one plan. The host adds them to the first payment, each as its own
+   * line, and never to somebody who already holds a plan of this object. See JoiningFeesSpec.
+   */
+  joiningFees?: JoiningFeesSpec;
+}
+
+/**
+ * Where a plan's joining fees are (ADR 2200). Every value names a field of `object`:
+ *
+ * - `plan`: a required relation to the plan.
+ * - `price`: optional, a relation to one of the plan's prices (`recurring.prices`): the fee is
+ *   charged at that price only. Empty: at every price of the plan.
+ * - `name`: a required text field, what the buyer reads.
+ * - `amount`: a required number or currency field, in the major unit; more than 0.
+ * - `order`: optional, a number: the order fees are listed in.
+ */
+export interface JoiningFeesSpec {
+  object: string;
+  plan: string;
+  price?: string;
+  name: string;
+  amount: string;
+  order?: string;
 }
 
 /** How often a plan's price is paid: by the week, month or year, or `once`, upfront. */
@@ -355,6 +385,8 @@ export const PLAN_PRICE_MAX_COUNT: Readonly<Record<"week" | "month" | "year", nu
  * - `lengthUnit`: a select of exactly PLAN_PRICE_LENGTHS (empty: none), and `length`, a number: how
  *   long the price lasts. A price paid `once` needs one, in weeks or months.
  * - `next`: optional, a relation to the price it moves to when its length is over.
+ * - `after`: optional, a relation to the price somebody moves to when they stop being who this one is
+ *   for (`whoCan`, stage 170): empty, the plan's usual one.
  * - `shown`: optional, a select with the value `shown`: any other is a price only staff see and sell.
  *   The object's own `public` must leave the others out: a customer buys only what they may read.
  * - `order`: optional, a number: the order prices are listed in.
@@ -369,6 +401,7 @@ export interface PlanPricesSpec {
   lengthUnit: string;
   length: string;
   next?: string;
+  after?: string;
   shown?: string;
   order?: string;
   saleWindow?: { from?: string; until?: string };
@@ -392,6 +425,21 @@ export interface PlanPayDayFields {
   date: string;
   first: string;
 }
+
+/**
+ * What happens on the birthday someone gets too old for a plan (ADR 2233), by the plan's own fields:
+ * `what`, a select of exactly `PLAN_TOO_OLD` (empty: as Settings, Ages and families, says);
+ * `plan`, a relation to the plan object, the plan they move to; `price`, a relation to its prices'
+ * object, the price they pay from then (empty: that plan's only one). The host tells the family
+ * before, with the day and the price, and does it.
+ */
+export interface PlanTooOldSpec {
+  what: string;
+  plan: string;
+  price?: string;
+}
+/** Move them to a plan, end the plan, or ask the family. */
+export const PLAN_TOO_OLD = ["move", "end", "ask"] as const;
 
 /** The longest cooling-off period the host keeps (days); a longer setting reads as this. */
 export const MAX_COOLING_OFF_DAYS = 90;
@@ -566,6 +614,7 @@ export const sellableManifestSchema = z
             lengthUnit: fieldName,
             length: fieldName,
             next: fieldName.optional(),
+            after: fieldName.optional(),
             shown: fieldName.optional(),
             order: fieldName.optional(),
             saleWindow: z
@@ -575,8 +624,23 @@ export const sellableManifestSchema = z
           })
           .strict()
           .optional(),
+        joiningFees: z
+          .object({
+            object: z.string().max(40),
+            plan: fieldName,
+            price: fieldName.optional(),
+            name: fieldName,
+            amount: fieldName,
+            order: fieldName.optional(),
+          })
+          .strict()
+          .optional(),
         payDay: z
           .object({ settings: payDayFields, plan: payDayFields.optional() })
+          .strict()
+          .optional(),
+        tooOld: z
+          .object({ what: fieldName, plan: fieldName, price: fieldName.optional() })
           .strict()
           .optional(),
         grants: z
@@ -745,8 +809,14 @@ export function checkObjectSellable(
         contract,
       );
     }
+    if (sellable.recurring.joiningFees) {
+      checkJoiningFees(m, name, object, sellable.recurring, `${path}.recurring`, contract);
+    }
     if (sellable.recurring.payDay) {
       checkPayDay(m, object, name, sellable.recurring.payDay, `${path}.recurring.payDay`, contract);
+    }
+    if (sellable.recurring.tooOld) {
+      checkTooOld(m, object, name, sellable.recurring, `${path}.recurring.tooOld`, contract);
     }
     if (sellable.recurring.grants) {
       checkRecurringGrants(
@@ -1396,6 +1466,76 @@ type FieldSpecLike = {
   options?: readonly (string | { value: string })[] | undefined;
 };
 
+/** `recurring.joiningFees` against the object it names (stage 160, ADR 2200). */
+function checkJoiningFees(
+  m: ExtensionManifest,
+  name: string,
+  plan: ObjectManifest,
+  recurring: NonNullable<SellableManifest["recurring"]>,
+  at: string,
+  contract: (path: string, message: string) => void,
+): void {
+  const fees = recurring.joiningFees;
+  if (!fees) return;
+  const path = `${at}.joiningFees`;
+  const localOf = (object: string) =>
+    object.startsWith(`${m.id}.`) ? object.slice(m.id.length + 1) : object;
+  const local = localOf(fees.object);
+  const object = Object.hasOwn(m.objects, local) ? m.objects[local] : undefined;
+  if (!object || local === name) {
+    contract(`${path}.object`, `"${fees.object}" must be another of this extension's objects`);
+    return;
+  }
+  if (object.sellable) {
+    contract(`${path}.object`, `${local} is itself sellable; a joining fee is not sold on its own`);
+  }
+  const field = (key: string) =>
+    Object.hasOwn(object.fields, key) ? object.fields[key] : undefined;
+  const to = field(fees.plan);
+  if (to?.type !== "relation" || to.many || to.to !== `${m.id}.${name}` || !to.required) {
+    contract(
+      `${path}.plan`,
+      `"${fees.plan}" must be a required relation (one record) of ${local} to ${m.id}.${name}`,
+    );
+  }
+  if (fees.price !== undefined) {
+    const f = field(fees.price);
+    const prices = recurring.prices ? `${m.id}.${localOf(recurring.prices.object)}` : null;
+    if (f?.type !== "relation" || f.many || !prices || f.to !== prices) {
+      contract(
+        `${path}.price`,
+        `"${fees.price}" must be a relation (one record) of ${local} to the object holding ${name}'s prices`,
+      );
+    }
+  }
+  const text = field(fees.name);
+  if (text?.type !== "text" || !text.required) {
+    contract(`${path}.name`, `"${fees.name}" must be a required text field of ${local}`);
+  }
+  const amount = field(fees.amount);
+  if (
+    (amount?.type !== "number" && amount?.type !== "currency") ||
+    amount.many ||
+    !amount.required
+  ) {
+    contract(
+      `${path}.amount`,
+      `"${fees.amount}" must be a required number or currency field of ${local}`,
+    );
+  }
+  const currency = (f: typeof amount) => (f?.type === "currency" ? (f.currency ?? null) : null);
+  const planPrice = plan.sellable ? plan.fields[plan.sellable.price] : undefined;
+  if (amount && planPrice && currency(amount) !== currency(planPrice)) {
+    contract(`${path}.amount`, `"${fees.amount}" must be in the currency ${name}'s price is in`);
+  }
+  if (fees.order !== undefined) {
+    const f = field(fees.order);
+    if (f?.type !== "number" || f.many) {
+      contract(`${path}.order`, `"${fees.order}" must be a number field of ${local}`);
+    }
+  }
+}
+
 /** `recurring.prices` against the object it names (stage 151, ADR 2110). */
 function checkPlanPrices(
   m: ExtensionManifest,
@@ -1482,6 +1622,15 @@ function checkPlanPrices(
       contract(
         `${path}.next`,
         `"${prices.next}" must be a relation (one record) to ${m.id}.${local}`,
+      );
+    }
+  }
+  if (prices.after !== undefined) {
+    const f = field(prices.after);
+    if (f?.type !== "relation" || f.many || f.to !== `${m.id}.${local}`) {
+      contract(
+        `${path}.after`,
+        `"${prices.after}" must be a relation (one record) to ${m.id}.${local}`,
       );
     }
   }
@@ -1572,6 +1721,42 @@ function checkPayDay(
         `"${named.date}" must be a number ${what} from 1 to at most 28: every month has the day`,
       );
     }
+  }
+}
+
+/** `recurring.tooOld` against the plan's own fields it names (ADR 2233). */
+function checkTooOld(
+  m: ExtensionManifest,
+  plan: ObjectManifest,
+  name: string,
+  recurring: NonNullable<SellableManifest["recurring"]>,
+  path: string,
+  contract: (path: string, message: string) => void,
+): void {
+  const { tooOld, prices } = recurring;
+  if (!tooOld) return;
+  if (!plan.ages) contract(path, `${name} needs ages: without them nobody is too old for it`);
+  const find = (key: string) =>
+    Object.hasOwn(plan.fields, key) ? (plan.fields[key] as FieldSpecLike) : undefined;
+  if (!offersExactly(find(tooOld.what), PLAN_TOO_OLD)) {
+    contract(
+      `${path}.what`,
+      `"${tooOld.what}" must be a select field of ${name} offering ${PLAN_TOO_OLD.join(", ")}`,
+    );
+  }
+  const own = (object: string) => (object.includes(".") ? object : `${m.id}.${object}`);
+  const names = (key: string, to: string) => {
+    const field = plan.fields[key];
+    return field?.type === "relation" && !field.many && field.to === own(to);
+  };
+  if (!names(tooOld.plan, name)) {
+    contract(`${path}.plan`, `"${tooOld.plan}" must be a relation of ${name} to one ${own(name)}`);
+  }
+  if (tooOld.price && (!prices || !names(tooOld.price, prices.object))) {
+    contract(
+      `${path}.price`,
+      `"${tooOld.price}" must be a relation of ${name} to one of its prices (recurring.prices)`,
+    );
   }
 }
 
@@ -1759,9 +1944,10 @@ export function checkGrantedHolder(
   for (const target of spendsOnList(h)) {
     for (const clause of target.when ?? []) {
       for (const v of [clause.in, clause.atLeast, clause.below]) {
-        if (typeof v === "string") terms.add(v);
+        if (typeof v === "string") terms.add(v.split(".")[0] as string);
       }
     }
+    if (target.apart) terms.add(target.apart.uses.split(".")[0] as string);
   }
   const customer = customerWritable(m, local);
   for (const term of terms) {

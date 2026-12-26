@@ -20,7 +20,16 @@ import { ConflictError, NotFoundError, OperationError, ValidationError } from ".
 import { getObject, listObjects } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
-import { loadOwingDays, OWING_DAYS_SETTING, owingDaysSchema } from "../person-stops/computed.ts";
+import { saveSetting } from "../orders/settings.ts";
+import {
+  loadOwingHold,
+  OWING_CHILDREN_SETTING,
+  OWING_DAYS_SETTING,
+  OWING_ENTRY_SETTING,
+  owingDaysSchema,
+} from "../owing/hold-settings.ts";
+// Money owed as a reason, wherever the question is asked.
+import "../person-stops/computed.ts";
 import {
   queueStopMail,
   queueStopOver,
@@ -619,48 +628,58 @@ const settingsOut = z.object({
   owingDays: z
     .number()
     .nullable()
-    .describe("Money owed for more than this many days stops bookings; null: it never does"),
+    .describe(
+      "Bookings go on hold once money has been owed this many days: 0 is at once, null never",
+    ),
+  owingChildren: z.boolean().describe("Whether the children of whoever owes it are held too"),
+  owingEntry: z.boolean().describe("Whether it also stops them getting in at the door"),
 });
 
 export const personHoldSettingsGet = defineOperation({
   name: "person.hold.settings.get",
-  description: "Whether money owed stops bookings, and after how many days. Read-only.",
+  description:
+    "Whether money owed stops bookings, after how many days, and whether it also holds the " +
+    "children of whoever owes it and stops them getting in. Read-only.",
   input: z.object({}),
   output: settingsOut,
   permission: "records:read",
   risk: "read",
   mcp: { idempotent: true },
-  async handler(_input, ctx) {
-    return { owingDays: await loadOwingDays(ctx.db as Kysely<CoreDatabase>) };
-  },
+  handler: (_input, ctx) => loadOwingHold(ctx.db as Kysely<CoreDatabase>),
 });
 
 export const personHoldSettingsUpdate = defineOperation({
   name: "person.hold.settings.update",
   description:
-    "Set how many days money may be owed before it stops bookings, or null for never. It stops " +
-    "whoever owes it, from the moment it is asked, and is over as soon as it is paid. Bookings " +
-    "already made stay. Admins only, and only a human can call it.",
-  input: z.object({ owingDays: owingDaysSchema.nullable() }),
+    "Set how many days money may be owed before it stops bookings (0 for at once, null for " +
+    "never), whether the children of whoever owes it are held too, and whether it also stops " +
+    "them getting in. It counts from the moment it is asked, and is over as soon as it is paid. " +
+    "Bookings already made stay. Admins only, and only a human can call it.",
+  input: z
+    .object({
+      owingDays: owingDaysSchema.nullable().optional(),
+      owingChildren: z.boolean().optional(),
+      owingEntry: z.boolean().optional(),
+    })
+    .refine((v) => Object.values(v).some((x) => x !== undefined), "Give a setting to change"),
   output: settingsOut,
   permission: "settings:manage",
   risk: "write",
   ...ADMIN_ONLY,
   async handler(input, ctx) {
-    if (input.owingDays === null) {
-      ctx.write(ctx.db.deleteFrom("core_settings").where("key", "=", OWING_DAYS_SETTING));
-    } else {
-      const value = JSON.stringify(input.owingDays);
-      ctx.write(
-        ctx.db
-          .insertInto("core_settings")
-          .values({ key: OWING_DAYS_SETTING, value, updated_at: ctx.now, updated_by: ctx.user.id })
-          .onConflict((oc) =>
-            oc.column("key").doUpdateSet({ value, updated_at: ctx.now, updated_by: ctx.user.id }),
-          ),
-      );
+    const now = await loadOwingHold(ctx.db as Kysely<CoreDatabase>);
+    for (const [key, value] of [
+      [OWING_DAYS_SETTING, input.owingDays],
+      [OWING_CHILDREN_SETTING, input.owingChildren],
+      [OWING_ENTRY_SETTING, input.owingEntry],
+    ] as const) {
+      if (value !== undefined) ctx.write(saveSetting(ctx, key, value));
     }
-    return { owingDays: input.owingDays };
+    return {
+      owingDays: input.owingDays === undefined ? now.owingDays : input.owingDays,
+      owingChildren: input.owingChildren ?? now.owingChildren,
+      owingEntry: input.owingEntry ?? now.owingEntry,
+    };
   },
 });
 

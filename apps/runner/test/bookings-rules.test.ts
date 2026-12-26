@@ -95,14 +95,14 @@ const shown = async (who: CustomerPrincipal, startsAt: string, classId: string) 
     )
   ).classes.find((c) => c.id === classId);
 
-/** How many places they hold or wait for, as the database has it. */
+/** How many places they hold (paid for or still paying) or wait for, as the database has it. */
 const live = async (who: CustomerPrincipal) => {
   const { items } = await run<{ items: { values: { state: string } }[] }>(
     "record.list",
     { object: BOOKING, filter: { field: "person", op: "eq", value: who.personId }, limit: 100 },
     staff(),
   );
-  return items.filter((b) => ["booked", "waiting", "held"].includes(b.values.state)).length;
+  return items.filter((b) => ["booked", "waiting", "pending"].includes(b.values.state)).length;
 };
 
 /** The fake provider's page: pay. */

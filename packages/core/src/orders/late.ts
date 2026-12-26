@@ -153,7 +153,7 @@ export async function honourLatePayment(ctx: HandlerContext, row: OrderRow): Pro
     const agreed = await enforcePurchase(
       ctx,
       pointsOfObjects(objects),
-      { guest: false, participant: row.person_id, payer: row.person_id },
+      { guest: false, participant: row.for_person_id ?? row.person_id, payer: row.person_id },
       undefined,
     );
     if (agreed.guards.length) ctx.write(...agreed.guards);

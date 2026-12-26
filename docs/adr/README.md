@@ -2,7 +2,7 @@
 
 One file per decision, numbered in the order the blocks were claimed
 ([`../parallel-work.md`](../parallel-work.md)). A decision that changes is amended with a dated
-note in its own file; it is not rewritten or deleted.
+note in its own file; it is not rewritten.
 
 ## The records before 0400 keep the names of their time
 

@@ -10,6 +10,7 @@ import type { AnyOperation, RecordChange } from "../operation.ts";
 import { type Actor, originSchema } from "../principals.ts";
 import { restrictedInputKeys } from "../records/restricted.ts";
 import type { InvocationContext } from "./context.ts";
+import { privateInputKeys } from "./private-changes.ts";
 
 export type AuditOutcome = "ok" | "forbidden" | "denied" | "review" | "error";
 
@@ -50,7 +51,12 @@ export function mergeReadAudit(
  * words, even a refused write's.
  */
 export function auditRedactions(op: AnyOperation, input: unknown): readonly string[] {
-  const extra = [...(op.auditRedact ?? []), ...restrictedInputKeys(input)];
+  const extra = [
+    ...(op.auditRedact ?? []),
+    ...restrictedInputKeys(input),
+    // A private record's words (ADR 2030).
+    ...privateInputKeys(input),
+  ];
   return extra.length ? [...(op.redact ?? []), ...extra] : (op.redact ?? []);
 }
 

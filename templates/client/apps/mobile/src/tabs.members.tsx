@@ -20,6 +20,8 @@ import { calendarTab } from "./blocks/bookings-native-calendar/calendar-tab.tsx"
 import { type MemberTab, memberTabs } from "./blocks/bookings-native-member-app/member-app.tsx";
 import { oneToOneOpener } from "./blocks/bookings-native-one-to-ones/calendar-opener.tsx";
 import { useOneToOnesPart } from "./blocks/bookings-native-one-to-ones/one-to-ones-part.tsx";
+import { roomOpener } from "./blocks/bookings-native-rooms/calendar-opener.tsx";
+import { useRoomsPart } from "./blocks/bookings-native-rooms/rooms-part.tsx";
 import { newsPart } from "./blocks/content-native-news/news-part.tsx";
 import { levelsPart } from "./blocks/levels-native-mine/my-levels.tsx";
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
@@ -54,6 +56,12 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     agreements: account.agreements,
     mediaUrl,
   });
+  // A sauna, a studio, a court: beside them once the business opens one to its members.
+  const rooms = useRoomsPart({
+    bookings: hooks.bookings,
+    agreements: account.agreements,
+    mediaUrl,
+  });
   return useMemo(
     () =>
       memberTabs({
@@ -65,11 +73,11 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
             openUrl: (url) => void Linking.openURL(url),
           }),
         ],
-        book: oneToOnes ? [oneToOnes] : [],
+        book: oneToOnes ? (rooms ? [oneToOnes, rooms] : [oneToOnes]) : rooms ? [rooms] : [],
         calendar: calendarTab({
           calendar: account.calendarLink.calendar,
           bookings: hooks.bookings,
-          openers: oneToOneOpener(hooks.bookings),
+          openers: { ...oneToOneOpener(hooks.bookings), ...roomOpener(hooks.bookings) },
           addToPhone,
         }),
         training: <TrainingTab programs={hooks.programs} />,
@@ -81,6 +89,6 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},
       }),
-    [account, hooks, mediaUrl, oneToOnes],
+    [account, hooks, mediaUrl, oneToOnes, rooms],
   );
 }

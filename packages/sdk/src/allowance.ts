@@ -33,6 +33,9 @@ export const ALLOWANCE_VALUES = ["used", "left"] as const;
  *
  * - `value` (stage 49, ADR 0764), in place of `field`: what every record of the spender is, a fixed
  *   word compared with `in` ("sessions": an appointment, never a class). No caller sets it.
+ * - `in` may also be `<relation>.<field>` (stage 158, ADR 2182): a field of the record one of the
+ *   holder's relations names (`plan.rooms`), read when the holder is judged, so a change to a plan
+ *   is a change for everyone on it.
  * - `empty` (stage 49, ADR 0764): `"none"` makes an empty holder field for `in` allow nothing
  *   instead of anything: a pass that names no services covers no appointment. Left out, `"any"`.
  */
@@ -50,6 +53,12 @@ export interface AllowanceSpendsOn {
   /** This extension's object (`booking`) or another extension's (`bookings.booking`). */
   object: string;
   when?: readonly AllowanceCondition[];
+  /**
+   * Counted on its own (stage 158, ADR 2182): these records take none of the holder's `uses`. They
+   * are counted a week or a month at a time against `uses`, a number field of the holder or
+   * `<relation>.<field>`, read at each spend; empty is as many as they like.
+   */
+  apart?: { uses: string; per: "week" | "month" };
 }
 
 /**
@@ -73,7 +82,7 @@ export interface AllowanceSpendsOn {
  * - `windows` (stage 153, ADR 2130): numbers this holder gives a window of what it pays for, by
  *   name: a number field, or one through a relation (`{ opensDays: "plan.opensDays" }`), read when
  *   the window is judged, so a change to the plan is a change for everyone on it. A window names
- *   one with `held`.
+ *   one with `held`. A boolean field says whether they may (`repeats.allowed`, ADR 2260).
  *
  * None of these fields, nor the holder fields a condition compares with, may be writable by a
  * customer by any route (`customer.write`, or a tool's `customerFields`): a customer does not set
@@ -182,7 +191,7 @@ const conditionSchema = z
   .object({
     field: fieldName.optional(),
     value: z.string().min(1).max(100).optional(),
-    in: z.union([fieldName, z.array(z.string().max(200)).min(1).max(100)]).optional(),
+    in: z.union([path, z.array(z.string().max(200)).min(1).max(100)]).optional(),
     atLeast: z.union([fieldName, z.number()]).optional(),
     below: z.union([fieldName, z.number()]).optional(),
     empty: z.enum(["any", "none"]).optional(),
@@ -190,7 +199,14 @@ const conditionSchema = z
   .strict();
 
 const spendsOnSchema = z
-  .object({ object: path, when: z.array(conditionSchema).max(10).optional() })
+  .object({
+    object: path,
+    when: z.array(conditionSchema).max(10).optional(),
+    apart: z
+      .object({ uses: path, per: z.enum(["week", "month"]) })
+      .strict()
+      .optional(),
+  })
   .strict();
 
 export const allowanceManifestSchema = z.union([
@@ -404,10 +420,10 @@ export function checkObjectAllowance(
     for (const [term, at] of Object.entries(h.windows ?? {})) {
       const wp = `${hp}.windows.${term}`;
       const field = resolveFieldPath(m, object, at);
-      if (field?.type !== "number" || field.many) {
+      if ((field?.type !== "number" && field?.type !== "boolean") || field.many) {
         contract(
           wp,
-          `"${at}" must be a number field of ${name}, or <relation>.<field> on a record it points to, declared by this extension`,
+          `"${at}" must be a number or boolean field of ${name}, or <relation>.<field> on a record it points to, declared by this extension`,
         );
       }
       notCustomerWritten(at.split(".")[0] as string, wp, "when its holder may book");
@@ -420,8 +436,33 @@ export function checkObjectAllowance(
         );
       }
     }
+    /** A field of the holder, or one through a relation of it to a record of this extension. */
+    const throughHolder = (at: string) =>
+      at.split(".").length <= 2 ? resolveFieldPath(m, object, at) : undefined;
     spendsOnList(h).forEach((target, i) => {
       const sp = Array.isArray(h.spendsOn) ? `${hp}.spendsOn.${i}` : `${hp}.spendsOn`;
+      if (target.apart) {
+        const field = throughHolder(target.apart.uses);
+        if (field?.type !== "number" || field.many) {
+          contract(
+            `${sp}.apart.uses`,
+            `"${target.apart.uses}" must be a number field of ${name}, or <relation>.<field> on a record it points to, declared by this extension`,
+          );
+        }
+        const first = target.apart.uses.split(".")[0] as string;
+        notCustomerWritten(first, `${sp}.apart.uses`, "the holder's uses");
+      }
+      for (const [j, clause] of (target.when ?? []).entries()) {
+        if (typeof clause.in !== "string" || !clause.in.includes(".")) continue;
+        if (!throughHolder(clause.in)) {
+          contract(
+            `${sp}.when.${j}.in`,
+            `"${clause.in}" must be <relation>.<field> on a record ${name} points to, declared by this extension`,
+          );
+        }
+        const first = clause.in.split(".")[0] as string;
+        notCustomerWritten(first, `${sp}.when.${j}.in`, "a limit");
+      }
       const own = ownObject(target.object);
       if (!own) {
         if (!target.object.includes(".") || target.object.startsWith(`${m.id}.`)) {
@@ -463,10 +504,12 @@ export function checkObjectAllowance(
             `"${clause.field}" must be a field ${spenderName}'s host fills (its copy or local), so no caller sets what pays for it`,
           );
         }
-        if (typeof clause.in === "string" && !fieldOf(object, clause.in)) {
+        const own = typeof clause.in === "string" && !clause.in.includes(".");
+        if (own && !fieldOf(object, clause.in as string)) {
           contract(`${cp}.in`, `"${clause.in}" is not a field of ${name}`);
         }
-        if (typeof clause.in === "string") notCustomerWritten(clause.in, `${cp}.in`, "a limit");
+        if (own && typeof clause.in === "string")
+          notCustomerWritten(clause.in, `${cp}.in`, "a limit");
         for (const bound of ["atLeast", "below"] as const) {
           const value = clause[bound];
           if (typeof value !== "string") continue;
@@ -540,11 +583,11 @@ export function checkObjectAllowance(
         contract(`${sp}.at`, `"${s.at}" must be a datetime field of ${name}`);
       }
       // A client who picks their own time (stage 152, ADR 2121): the host lets them have only a
-      // free one (`staffed.open.customer`), and they choose it once, when they make the record.
-      const picked =
-        object.staffed?.open?.customer === true &&
-        object.staffed.starts === s.at &&
-        object.customer?.createOnly?.includes(s.at) === true;
+      // free one (`staffed.open.customer`, `occupies.open`), and they choose it once, when they make the record.
+      const free =
+        (object.staffed?.open?.customer === true && object.staffed.starts === s.at) ||
+        (object.occupies?.open !== undefined && object.occupies.starts === s.at);
+      const picked = free && object.customer?.createOnly?.includes(s.at) === true;
       if (!picked) notCustomerWritten(s.at, `${sp}.at`, "the time a use is counted at");
     }
   }

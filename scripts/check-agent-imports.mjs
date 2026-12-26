@@ -127,7 +127,7 @@ export function checkAgentImports(root) {
             continue;
           }
           problems.push(
-            `${rel}: imports "${specifier}", which agent-* packages may not use (ADR 0350)`,
+            `${rel}: imports "${specifier}", which agent-* packages may not use: only each other, zod, ai and React (ADR 0350)`,
           );
         }
       }

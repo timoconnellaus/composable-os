@@ -74,6 +74,24 @@ import { bookingsDashboards } from "./dashboards.ts";
 import { memberOneToOneTools } from "./one-to-ones.ts";
 import { coachOneToOneTools } from "./one-to-ones-coach.ts";
 import { oneToOneSetupTools } from "./one-to-ones-setup.ts";
+import {
+  bookDates,
+  change,
+  changeOptions,
+  repeatFollow,
+  repeatFor,
+  repeatSet,
+  repeatSetFor,
+  repeatSkip,
+  repeatStop,
+  repeatStopFor,
+  repeats,
+  repeatsFor,
+} from "./repeats.ts";
+import { ROOM_READ, roomBookingFields, roomObjects } from "./room-objects.ts";
+import { memberRoomTools } from "./rooms.ts";
+import { roomSetupTools } from "./rooms-setup.ts";
+import { staffRoomTools } from "./rooms-staff.ts";
 import { bookingsRoutineMail } from "./routine-mail.ts";
 import { STREAM_COLOUR_OPTIONS, STREAM_ICON_OPTIONS } from "./streams.ts";
 import {
@@ -387,6 +405,10 @@ export default defineExtension({
       // puts in two classes at once (stage 153, ADRs 2130 and 2131).
       "capacity.entry",
       "capacity.clashes",
+      // Whether someone may repeat a class every week (stage 166, ADR 2260).
+      "repeat.may",
+      // How many are left on the pack that paid for the last one, for the message.
+      "repeat.left",
       "duplicate.check",
       "waitlist.position",
       "me.family",
@@ -408,6 +430,11 @@ export default defineExtension({
       "outside.classes",
       // A special day (stage 145): whether that date has hours of its own.
       "openingHours.day.get",
+      // Rooms booked by time (stage 158): when one is free, what is in it, and what a booking passes.
+      "rooms.free",
+      "rooms.passes",
+      "rooms.week",
+      "rooms.check",
     ],
     modules: ["ops", "routine-mail", "email-send", "storage"],
   },
@@ -625,7 +652,7 @@ export default defineExtension({
       titleField: "name",
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New room", fields: ["name", "places", "exclusive", "hours"] },
-      description: "Where classes are held.",
+      description: "Where classes are held, and what {term:customers} book for themselves.",
       navigation: "settings",
       place: { key: "bookings" },
       fields: {
@@ -660,11 +687,15 @@ export default defineExtension({
             { value: "own", label: "Its own hours" },
           ],
         },
+        // Booked by {term:customers} themselves (stage 158): its rules, off until turned on.
+        ...roomBookingFields,
         notes: { type: "longText", label: "Notes" },
       },
       keepsHours: { field: "hours" },
-      public: { read: ["name", "hours"] },
+      ages: AGES,
+      public: { read: ROOM_READ },
     },
+    ...roomObjects,
     staffmember: {
       // Was `coach` (stage 78 step 3, ADR 1130): renamed in place where a host holds it.
       renamedFrom: "coach",
@@ -978,13 +1009,13 @@ export default defineExtension({
         payAfter: { field: "classType.rosterAfterMinutes" },
         evidence: { object: "booking", link: "class", by: "markedBy" },
       },
-      // A class takes its room while it is on, when the room takes one booking at a time (stage
-      // 49, ADR 0765): the host refuses a second class (or, later, an appointment) in it at an
+      // A class takes its room while it is on, when the room takes one booking at a time or
+      // customers book it (stage 49, ADR 0765; stage 158): the host refuses a second class (or, later, an appointment) in it at an
       // overlapping time, for every writer. A shared room is never claimed. The room calendar
       // shows it by its title (stage 57, ADR 0844).
       occupies: {
         live: ["scheduled", "done"],
-        only: "exclusive",
+        only: ["exclusive", "bookable"],
         title: "title",
       },
       // A cancelled one stays, so that somebody looking for it reads that it is off (stage 154).
@@ -1170,7 +1201,14 @@ export default defineExtension({
           label: "Moved from",
           to: "bookings.booking",
           readOnly: true,
-          description: "The booking this one replaced when staff moved it to this class.",
+          description: "The booking this one replaced when it was moved to this class.",
+        },
+        repeat: {
+          type: "relation",
+          label: "Booked every week by",
+          to: "bookings.repeat",
+          readOnly: true,
+          description: "The weekly booking that made this one. Empty when it was booked by hand.",
         },
         note: { type: "longText", label: "Staff note" },
         // "Book anyway" (stage 144, ADR 2041): what staff let them past, written by the desk's tools.
@@ -1240,7 +1278,8 @@ export default defineExtension({
           from: FOLLOW_CANCEL,
         },
         // A member asks to cancel; the host picks in time or late by its clock (ADR 0503).
-        requests: { cancel: ["cancelled", "late_cancelled"] },
+        // "change" answers until when they may move it to another time (stage 166).
+        requests: { cancel: ["cancelled", "late_cancelled"], change: ["moved"] },
         moves: [
           { from: "pending", to: "booked", by: ["host"] },
           { from: "pending", to: "expired", by: ["host"], final: true },
@@ -1299,14 +1338,17 @@ export default defineExtension({
           { from: FOLLOW_CANCEL, to: "cancelled_by_us", by: ["host"], final: true },
           // A move to another class: made only by making the new booking (`movedFrom`), in its
           // batch (ADR 0551), and only before the class starts; after it, giving the use back is a
-          // person's act (returnUse).
+          // person's act (returnUse). A member's own change is free until their cancel would be
+          // late, and not made after it (stage 166, ADR 2262).
           {
             from: "booked",
             to: "moved",
-            by: ["staff"],
+            by: ["staff", "customer"],
             final: true,
             window: { until: "class.startsAt" },
             bindsStaff: true,
+            customerWindow: { until: lateFrom },
+            customerIf: "changeAllowed",
           },
         ],
         // 30 minutes after a class ends, a booking still booked is a no-show, only when someone
@@ -1325,6 +1367,8 @@ export default defineExtension({
       // A class's bookings are the list its coach reads (stage 44, ADR 0643): the host may mark a
       // health note beside each Person on it, asked for by the class's id only.
       healthNotes: { list: "class", person: "person" },
+      // Someone who came to a class has been here (stage 170, ADR 2300).
+      joined: { person: "person", states: ["attended"] },
       // The class type's ages (stage 144, ADR 2041): how old they are on the day of the class.
       agesOf: {
         person: "person",
@@ -1481,6 +1525,7 @@ export default defineExtension({
           "paidOtherwise",
           "dropInPrice",
           "dropInOrder",
+          "repeat",
           "online",
         ],
         write: ["class", "state", "holder", "online"],
@@ -1519,6 +1564,185 @@ export default defineExtension({
       },
       timelineLinks: ["person"],
       indexes: [["class", "state"], ["person", "state"], ["state"]],
+    },
+    // The same class every week (stage 166, ADR 2260): someone wants a place at one weekday and
+    // time, and the host books each week's as booking opens for them, before anyone else can.
+    repeat: {
+      label: "Weekly booking",
+      plural: "Weekly bookings",
+      icon: "repeat",
+      titleField: "title",
+      titleDefault: { from: ["classType"] },
+      description:
+        "A {term:customer}'s class every week at one day and time, which books itself as booking " +
+        "opens for them.",
+      place: { key: "bookings", order: 33 },
+      fields: {
+        title: { type: "text", label: "Title" },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        classType: {
+          type: "relation",
+          label: "Class type",
+          to: "bookings.classtype",
+          required: true,
+        },
+        weekday: {
+          type: "number",
+          label: "Weekday",
+          format: "weekday",
+          required: true,
+          min: 1,
+          max: 7,
+          step: 1,
+        },
+        minute: {
+          type: "number",
+          label: "Starts at",
+          format: "timeOfDay",
+          description: "By the class's own clock, in minutes after midnight.",
+          required: true,
+          min: 0,
+          max: 1_439,
+          step: 1,
+        },
+        from: { type: "date", label: "From", description: "Empty: from when it was set." },
+        until: { type: "date", label: "Until", description: "Empty: until it is stopped." },
+        waits: {
+          type: "boolean",
+          label: "Joins the waitlist when full",
+          default: true,
+        },
+        skips: {
+          type: "longText",
+          label: "Weeks skipped",
+          description: "The dates left out (2027-02-09), separated by spaces.",
+        },
+        state: {
+          type: "select",
+          label: "State",
+          track: "timeline",
+          options: [
+            { value: "active", label: "On" },
+            { value: "asking", label: "Class has moved" },
+            { value: "ended", label: "Stopped" },
+          ],
+        },
+        setAt: {
+          type: "datetime",
+          label: "Set",
+          readOnly: true,
+          description: "When it was set: the host books them in this order.",
+        },
+        setBy: {
+          type: "user",
+          label: "Set by",
+          readOnly: true,
+          description: "The staff account that set it. Empty when the {term:customer} did.",
+        },
+        madeBy: {
+          type: "relation",
+          label: "Set by ({term:customer})",
+          to: "person",
+          readOnly: true,
+          description: "The {term:customer} who set it: the person, or their parent or guardian.",
+        },
+        series: {
+          type: "relation",
+          label: "Weekly class",
+          to: "bookings.series",
+          readOnly: true,
+          description: "The weekly class it was set on, by which the host sees that it moved.",
+        },
+        newWeekday: {
+          type: "number",
+          label: "Moved to weekday",
+          format: "weekday",
+          readOnly: true,
+        },
+        newMinute: {
+          type: "number",
+          label: "Moved to time",
+          format: "timeOfDay",
+          readOnly: true,
+        },
+        through: { type: "datetime", label: "Booked up to", readOnly: true },
+        nextAt: { type: "datetime", label: "Looked at next", readOnly: true, internal: true },
+        lastClass: {
+          type: "relation",
+          label: "Last class",
+          to: "bookings.class",
+          readOnly: true,
+        },
+        lastReason: {
+          type: "text",
+          label: "Why the last was not booked",
+          format: "reason",
+          readOnly: true,
+        },
+        lastAt: { type: "datetime", label: "Last looked at", readOnly: true },
+      },
+      states: {
+        field: "state",
+        initial: "active",
+        moves: [
+          // Its weekly class has no class at this time any more: they are asked before it follows.
+          { from: "active", to: "asking", by: ["host"] },
+          { from: ["active", "asking"], to: "ended", by: ["staff", "customer"], final: true },
+        ],
+      },
+      repeats: {
+        makes: "booking",
+        link: "repeat",
+        person: "person",
+        madeBy: "madeBy",
+        of: "classType",
+        weekday: "weekday",
+        minute: "minute",
+        on: { starts: "startsAt", zone: "timezone", of: "classType", series: "series" },
+        from: "from",
+        until: "until",
+        skips: "skips",
+        waits: "waits",
+        setAt: "setAt",
+        series: "series",
+        suggests: { weekday: "newWeekday", minute: "newMinute" },
+        state: "active",
+        asks: "asking",
+        through: "through",
+        nextAt: "nextAt",
+        last: { on: "lastClass", reason: "lastReason", at: "lastAt" },
+        kept: "repeatPlaces",
+        allowed: { setting: "repeatAllowed", held: "repeats" },
+      },
+      unique: [
+        { fields: ["person", "classType", "weekday", "minute"], states: ["active", "asking"] },
+      ],
+      // Their own, and a child's by the parent or guardian staff linked (ADR 0540).
+      customer: {
+        field: "person",
+        read: [
+          "person",
+          "classType",
+          "weekday",
+          "minute",
+          "from",
+          "until",
+          "waits",
+          "skips",
+          "state",
+          "setAt",
+          "newWeekday",
+          "newMinute",
+          "lastClass",
+          "lastReason",
+          "lastAt",
+        ],
+        write: ["classType", "weekday", "minute", "from", "until", "waits", "skips", "state"],
+        createOnly: ["classType", "weekday", "minute", "from"],
+        guardians: { write: true, madeBy: "madeBy" },
+      },
+      timelineLinks: ["person"],
+      indexes: [["person", "state"], ["state"], ["classType", "state"]],
     },
     service: {
       label: "Service",
@@ -2121,7 +2345,7 @@ export default defineExtension({
         live: APPOINTMENT_LIVE,
         before: { field: "service.bufferBefore" },
         after: { field: "service.bufferAfter" },
-        only: "exclusive",
+        only: ["exclusive", "bookable"],
       },
       // A spender of the Memberships pack's holders, as a class booking is: booked spends one
       // session of a pass or membership that covers the service; an in-time cancel, a move, an
@@ -2165,6 +2389,7 @@ export default defineExtension({
         // A visit too (stage 169, ADR 2290).
         came: { state: "attended", ends: "endsAt", at: "markedAt" },
       },
+      joined: { person: "person", states: ["attended"] },
       // The service's ages (stage 144, ADR 2041), on the day of the appointment.
       agesOf: {
         person: "person",
@@ -2349,6 +2574,20 @@ export default defineExtension({
       },
       sort: { field: "startsAt", direction: "asc" },
       columns: ["title", "person", "staffMember", "startsAt", "amount", "state"],
+    },
+    // And for a room (stage 158).
+    roomsToPay: {
+      label: "Rooms to pay",
+      object: "bookings.roombooking",
+      filter: {
+        and: [
+          { field: "amount", op: "gt", value: 0 },
+          { field: "paidAt", op: "is_null" },
+          { field: "state", op: "in", value: ["booked", "attended"] },
+        ],
+      },
+      sort: { field: "startsAt", direction: "asc" },
+      columns: ["title", "person", "room", "startsAt", "people", "amount"],
     },
     // Step 9's saved views: this month's, by when the booking last changed (became one).
     noShowsThisMonth: {
@@ -2627,6 +2866,41 @@ export default defineExtension({
       default: true,
       personApproves: true,
     },
+    // The same class every week, and changing to another time (stage 166, ADRs 2260 and 2262).
+    repeatAllowed: {
+      type: "select",
+      label: "{Term:customers} can repeat a class",
+      description:
+        "Whether a {term:customer} can have the same class booked for them every week. For chosen " +
+        "plans: tick Repeat a class on the plan or pass type. Staff can always set one. Turning " +
+        "it off stops new ones; those already set go on until they are stopped.",
+      options: [
+        { value: "everyone", label: "On" },
+        { value: "plans", label: "For chosen plans" },
+        { value: "nobody", label: "Off" },
+      ],
+      default: "everyone",
+      personApproves: true,
+    },
+    changeAllowed: {
+      type: "boolean",
+      label: "{Term:customers} can change to another time",
+      description:
+        "Whether a {term:customer} can move a booking to another time of the same class, for free " +
+        "until a cancel would be late.",
+      default: true,
+      personApproves: true,
+    },
+    repeatPlaces: {
+      type: "number",
+      label: "Places kept for repeats",
+      description:
+        "The most places in a class that weekly bookings can take before booking opens. Empty: all.",
+      min: 1,
+      max: 1_000,
+      step: 1,
+      personApproves: true,
+    },
     lateMinutes: {
       type: "number",
       label: "Late cancel from (minutes before)",
@@ -2771,7 +3045,7 @@ export default defineExtension({
       label: "Where {term:customers} see their bookings",
       description:
         "The page on your site where a signed-in {term:customer} sees their bookings (https), linked from " +
-        "every booking email, when it is on your site (Settings → Routine email). Empty: the emails " +
+        "every booking email, when it is on your site (Settings → Messages). Empty: the emails " +
         "say to sign in.",
       // The link every member email carries: a person's to change, as the booking rules are.
       personApproves: true,
@@ -2898,7 +3172,23 @@ export default defineExtension({
     ...memberOneToOneTools,
     ...coachOneToOneTools,
     ...oneToOneSetupTools,
+    // Rooms a member books, the desk's day of a room, and the set-up screen (stage 158).
+    ...memberRoomTools,
+    ...staffRoomTools,
+    ...roomSetupTools,
     screenClasses,
+    repeats,
+    repeatFor,
+    repeatSet,
+    bookDates,
+    repeatSkip,
+    repeatStop,
+    repeatFollow,
+    changeOptions,
+    change,
+    repeatsFor,
+    repeatSetFor,
+    repeatStopFor,
   },
   automations: bookingsAutomations,
   dashboards: bookingsDashboards,
@@ -2934,6 +3224,23 @@ export default defineExtension({
       place: { key: "bookings", order: 20 },
       opens: ["roster", "markAttended"],
       record: { object: "bookings.class", as: "classId", tab: "bookings" },
+    },
+    // Who has a class every week (stage 166), beside its list, for the desk.
+    classWeekly: {
+      label: "Every week",
+      block: "bookings-weekly",
+      export: "ClassWeekly",
+      width: "narrow",
+      opens: ["repeatsFor", "repeatSetFor", "repeatStopFor"],
+      record: { object: "bookings.class", as: "classId", tab: "bookings" },
+    },
+    personWeekly: {
+      label: "Every week",
+      block: "bookings-weekly",
+      export: "PersonWeekly",
+      width: "narrow",
+      opens: ["repeatsFor", "repeatStopFor"],
+      record: { object: "person", as: "personId", tab: "bookings" },
     },
     // Today's classes on Today (stage 96 step 7): still to run and done, from the day view. Placed
     // in no menu: it leads Today's page (ADR 1410) for whoever reads the day.
@@ -2996,6 +3303,27 @@ export default defineExtension({
         ],
       },
     },
+    // The rooms on a day (stage 158): who has each, booking someone in, and keeping one for
+    // something else.
+    roomDay: {
+      label: "Rooms",
+      block: "bookings-room-day",
+      export: "RoomDay",
+      width: "wide",
+      place: { key: "bookings", order: 15 },
+      opens: ["roomDay", "roomFor"],
+    },
+    // Setting rooms up: what customers book, for how much, and which plans include it, where the
+    // business has plans.
+    roomSetup: {
+      label: "Room settings",
+      block: "bookings-room-setup",
+      export: "RoomSetup",
+      width: "standard",
+      place: { key: "bookings", order: 65 },
+      opens: ["roomSetup", "roomSave"],
+      usesIfInstalled: ["memberships"],
+    },
   },
   // Today's classes on a screen on the wall (stage 83 step 5; decision 17): from the booking
   // system's loaded timetable, about no one person, so the TV's remote may choose it.
@@ -3034,6 +3362,13 @@ export default defineExtension({
       web: { block: "bookings-one-to-ones", export: "OneToOnes" },
       order: 11,
       has: ["bookings.appointment", "bookings.booking"],
+    },
+    // On the website (stage 158); in the phone app they are under Book.
+    rooms: {
+      label: "Rooms",
+      web: { block: "bookings-rooms", export: "Rooms" },
+      order: 12,
+      has: ["bookings.roombooking", "bookings.booking"],
     },
   },
 });
