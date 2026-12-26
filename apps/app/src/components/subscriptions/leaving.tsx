@@ -21,6 +21,7 @@ import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-g
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { toast } from "sonner";
+import { useHoldAccess } from "#/components/people/hold-access";
 import { formatMoney } from "#/lib/money";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
@@ -79,6 +80,8 @@ function costWords(
 /** The terms agreed at joining, and where somebody who is leaving has got to. */
 export function LeavingCard({ subscription: s }: { subscription: SubscriptionData }) {
   const { item } = useLeavingOf(s.id, s.state === "ended" || s.state === "expired");
+  // The request, why and the proof are for whoever answers it (`subscriptions:manage`).
+  const { pauses: manages } = useHoldAccess();
   if (!item || (!item.terms && !item.leaving && !item.startsAt)) return null;
   const { terms, leaving, left } = item;
   return (
@@ -112,7 +115,7 @@ export function LeavingCard({ subscription: s }: { subscription: SubscriptionDat
           {leaving?.freeReason && <Line label="Reason">{leaving.freeReason}</Line>}
           {leaving?.why && <Line label="Why">{leaving.why}</Line>}
         </dl>
-        {leaving?.state === "asked" && (
+        {leaving?.state === "asked" && manages && (
           <LeavingAnswer
             request={{ id: leaving.id, askedAt: leaving.askedAt, proof: leaving.proof }}
           />

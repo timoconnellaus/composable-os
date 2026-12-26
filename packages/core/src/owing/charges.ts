@@ -319,7 +319,21 @@ export function strandedCharges(db: Db) {
     .limit(BATCH);
 }
 
-/** Moves each stranded charge to the person's next payment, or makes it an order to pay. */
+/** Whether a leaving fee is owed no more: they left another way than the one it was for. */
+async function feeForgone(db: Db, row: PendingCharge): Promise<boolean> {
+  if (row.rule !== "leaving") return false;
+  const leaving = await db
+    .selectFrom("core_subscription_leaving")
+    .select("fee")
+    .where("fee_charge_id", "=", row.id)
+    .executeTakeFirst();
+  return leaving !== undefined && Number(leaving.fee) === 0;
+}
+
+/**
+ * Moves each stranded charge to the person's next payment, or makes it an order to pay. A leaving
+ * fee nobody owes any more is taken off instead.
+ */
 export async function rehomeCharges(ctx: HandlerContext): Promise<number> {
   const db = ctx.db as Db;
   let moved = 0;
@@ -328,16 +342,36 @@ export async function rehomeCharges(ctx: HandlerContext): Promise<number> {
     const over = row.subscription_state !== "unpaid";
     const free = await takeBack(ctx.integrations, db, row, over).catch(() => false);
     if (!free) continue;
-    const next = await comingPayment(db, row.person_id, row.currency, row.subscription_id);
-    const set = next
-      ? { subscription_id: next.id, tax_code: next.tax_code, claimed_at: null, provider_ref: null }
-      : {
-          state: "ordered" as const,
-          order_id: await orderFor(ctx, row),
+    const forgone = await feeForgone(db, row);
+    // Given with no answer: on a subscription that is over it is never charged, so it can go.
+    if (forgone && row.claimed_at && !row.provider_ref) {
+      ctx.write(
+        db.updateTable("core_pending_charge").set({ claimed_at: null }).where("id", "=", row.id),
+      );
+    }
+    const next = forgone
+      ? undefined
+      : await comingPayment(db, row.person_id, row.currency, row.subscription_id);
+    const set = forgone
+      ? {
+          state: "removed" as const,
           settled_at: ctx.now,
-          subscription_id: null,
-          provider_ref: null,
-        };
+          removed_reason: "They left another way, which has no leaving fee",
+        }
+      : next
+        ? {
+            subscription_id: next.id,
+            tax_code: next.tax_code,
+            claimed_at: null,
+            provider_ref: null,
+          }
+        : {
+            state: "ordered" as const,
+            order_id: await orderFor(ctx, row),
+            settled_at: ctx.now,
+            subscription_id: null,
+            provider_ref: null,
+          };
     ctx.write(
       db
         .updateTable("core_pending_charge")

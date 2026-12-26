@@ -602,6 +602,222 @@ describe("staying after all", () => {
   });
 });
 
+describe("a leaving fee already waiting", () => {
+  /** In the contract with no notice: the fee waits for a payment from the moment they cancel. */
+  const NOW_AND_200 = { leaveEarly: "amount", leaveAmount: 200 };
+  const fee = (id: string) =>
+    rawSql.first<{ state: string; order_id: string | null }>(
+      "SELECT c.state, c.order_id FROM core_pending_charge c JOIN core_subscription_leaving l ON l.fee_charge_id = c.id WHERE l.subscription_id = ?",
+      id,
+    );
+  const rehome = () =>
+    run(
+      "charge.sweep",
+      {},
+      { ...staff(), actor: "automation", origin: { surface: "system", automationId: "owing" } },
+    );
+  /** What the provider holds for its next payment. */
+  const waitingAt = (id: string) =>
+    [...gw.charges.values()].filter((c) => c.subscriptionRef === `fsub_${id}`).length;
+  const leaveWithFee = async () => {
+    const { id, schedule } = await join(priya, await newPlan(NOW_AND_200));
+    now = plusDays(now, 1);
+    expect(await cancel(priya, id)).toMatchObject({ state: "leaving", fee: 20_000 });
+    await schedule.hear();
+    await runOwingDue(deps());
+    expect(await fee(id)).toEqual({ state: "waiting", order_id: null });
+    expect(waitingAt(id)).toBe(1);
+    return { id, schedule };
+  };
+
+  it("is owed as an order when they leave on the day", async () => {
+    const { id, schedule } = await leaveWithFee();
+    expect(await schedule.renew()).toBe(false);
+    await rehome();
+    expect((await fee(id))?.state).toBe("ordered");
+  });
+
+  it("is taken off when they use the cooling off instead", async () => {
+    await settings({ coolingOffDays: 7 });
+    const { id, schedule } = await leaveWithFee();
+    await run("subscription.coolOff", { id }, as(priya));
+    await schedule.hear();
+    expect((await row(id))?.state).toBe("ended");
+    await rehome();
+    expect(await fee(id)).toEqual({ state: "removed", order_id: null });
+    expect(waitingAt(id)).toBe(0);
+  });
+
+  it("is taken off when staff end it now, on the last day too", async () => {
+    const { id, schedule } = await leaveWithFee();
+    now = "2027-03-02T08:00:00.000Z";
+    await run("subscription.cancel", { id, now: true }, staff());
+    await schedule.hear();
+    expect((await row(id))?.state).toBe("ended");
+    await rehome();
+    expect(await fee(id)).toEqual({ state: "removed", order_id: null });
+  });
+});
+
+describe("who reads why", () => {
+  it("staff who manage subscriptions; others read the days and payments, and the log has neither", async () => {
+    const { id } = await join(priya, await newPlan(TWO_AND_200));
+    const said = { freeReason: "Medical", reason: "My knee", proof: await proof(priya) };
+    await cancel(priya, id, said);
+    const words = async (user: ActingUser, more = {}) => {
+      const { items } = await run<{ items: Leaving[] }>(
+        "subscription.leaving",
+        { ids: [id] },
+        { ...context(user, { integrations: runtime, events, clock }), ...more },
+      );
+      return items[0] as Leaving;
+    };
+    const coach = await createUser("member");
+    const hidden = { state: "asked", why: null, freeReason: null, proof: null };
+    const shown = { why: "My knee", freeReason: "Medical", proof: said.proof };
+    expect((await words(coach)).leaving).toMatchObject(hidden);
+    expect((await words(admin)).leaving).toMatchObject(shown);
+    // An assistant whose token does not carry the permission.
+    expect((await words(admin, { grantedPermissions: ["records:read"] })).leaving).toMatchObject(
+      hidden,
+    );
+    expect((await read(priya, id)).leaving).toMatchObject(shown);
+
+    const asked = (await read(priya, id)).leaving?.id as string;
+    await run(
+      "subscription.leavingAnswer",
+      { id: asked, allow: false, answer: "Your knee is fine" },
+      staff(),
+    );
+    expect((await words(coach)).answered).toMatchObject({ answer: null });
+    expect((await words(admin)).answered).toMatchObject({ answer: "Your knee is fine" });
+    const log = await rawSql.all<{ input: unknown }>(
+      "SELECT input FROM core_audit WHERE operation IN ('subscription.cancel', 'subscription.leavingAnswer') AND at >= ? AND (input::text LIKE ? OR input::text LIKE ?)",
+      JOINED,
+      `%${id}%`,
+      `%${asked}%`,
+    );
+    expect(log.length).toBeGreaterThanOrEqual(2);
+    expect(JSON.stringify(log)).not.toMatch(/knee|Medical/i);
+  });
+});
+
+describe("two things at once", () => {
+  const STAFF_ONLY = { noticeCount: 14, noticeUnit: "days", leaveEarly: "staff" };
+
+  it("staff's yes fails when the member took it back as they said it", async () => {
+    const { id, schedule } = await join(priya, await newPlan(STAFF_ONLY));
+    now = plusDays(now, 3);
+    await cancel(priya, id);
+    const asked = (await read(priya, id)).leaving?.id as string;
+    // The member's write is held open for a second: staff read the request before it lands.
+    const back = rawSql.batch([
+      rawSql.statement(
+        "UPDATE core_subscription_leaving SET state = 'withdrawn', closed_at = ? WHERE id = ?",
+        now,
+        asked,
+      ),
+      rawSql.statement("SELECT pg_sleep(1)"),
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const yes = await refusal(
+      run("subscription.leavingAnswer", { id: asked, allow: true }, staff()),
+    );
+    await back;
+    expect(yes).toMatchObject({ code: "conflict" });
+    expect(await schedule.hear()).toEqual([]);
+    expect((await read(priya, id)).leaving).toBeNull();
+    await mail();
+    expect(mails(priya).some((m) => /last day/i.test(m.subject))).toBe(false);
+  });
+
+  it("the sweep does not ask for an end somebody has taken back since it read them", async () => {
+    const { id } = await join(priya, await newPlan(TWO_AND_200));
+    const sam = await createBuyer(admin, unique("sam"));
+    const second = await join(sam, await newPlan(TWO_AND_200));
+    now = plusDays(now, 1);
+    for (const [buyer, sub] of [
+      [priya, id],
+      [sam, second.id],
+    ] as const) {
+      gw.nextCancel = "throw";
+      await cancel(buyer, sub);
+    }
+    now = plusDays(now, 1);
+    const from = gw.changes.length;
+    // While the first is being asked for, the other stays.
+    gw.beforeCancel = async () => {
+      const [first] = gw.changes.slice(from);
+      const other = first?.request.subscriptionId === id ? second.id : id;
+      await run("subscription.resume", { id: other }, as(other === id ? priya : sam));
+    };
+    await sweep();
+    const asked = gw.changes.slice(from).filter((c) => c.method === "cancelSubscription");
+    expect(asked).toHaveLength(1);
+  });
+});
+
+describe("notice in payments", () => {
+  it("counts a payment made while staff had not answered", async () => {
+    const plan = { ...TWO_AND_200, leaveEarly: "staff" };
+    const { id, schedule } = await join(priya, await newPlan(plan));
+    now = plusDays(now, 3);
+    await cancel(priya, id);
+    const asked = (await read(priya, id)).leaving?.id as string;
+    await schedule.renew();
+    now = plusDays(now, 2);
+    // Two more from 5 February: 2 March, taken already, and 2 April.
+    expect(
+      await run("subscription.leavingAnswer", { id: asked, allow: true }, staff()),
+    ).toMatchObject({ lastDay: "2027-05-02" });
+    await schedule.renew();
+    expect(await schedule.renew()).toBe(false);
+    expect(schedule.taken).toEqual([5900, 5900, 5900]);
+  });
+
+  it("is over with what is paid once they have all been made", async () => {
+    const plan = { ...TWO_AND_200, leaveEarly: "staff" };
+    const { id, schedule } = await join(priya, await newPlan(plan));
+    now = plusDays(now, 3);
+    await cancel(priya, id);
+    const asked = (await read(priya, id)).leaving?.id as string;
+    for (let i = 0; i < 3; i++) await schedule.renew();
+    now = plusDays(now, 2);
+    expect(
+      await run("subscription.leavingAnswer", { id: asked, allow: true }, staff()),
+    ).toMatchObject({ lastDay: "2027-06-02" });
+  });
+});
+
+describe("a paused member", () => {
+  it("who takes ten minutes to confirm is not refused, and one who takes days is", async () => {
+    const plan = { noticeCount: 6, noticeUnit: "weeks" };
+    const { id, schedule } = await join(
+      priya,
+      await newPlan(plan, { lengthUnit: "none", length: null, contract: false }),
+    );
+    now = plusDays(now, 3);
+    schedule.sub = { ...schedule.sub, status: "paused" };
+    await schedule.deliver("updated");
+    expect((await row(id))?.state).toBe("paused");
+    const { lastDay, total } = option(await read(priya, id));
+    const opened = now;
+    now = new Date(Date.parse(opened) + 10 * 60_000).toISOString();
+    expect(option(await read(priya, id))).toMatchObject({ lastDay });
+    expect(option(await read(priya, id)).total).toBeLessThan(total);
+    // Later the same day it has moved too far.
+    now = new Date(Date.parse(opened) + 9 * 3_600_000).toISOString();
+    expect(await refusal(cancel(priya, id, { seen: { lastDay, total } }))).toMatchObject({
+      details: { rule: "figures_changed" },
+    });
+    now = new Date(Date.parse(opened) + 10 * 60_000).toISOString();
+    expect(await cancel(priya, id, { seen: { lastDay, total } })).toMatchObject({
+      state: "leaving",
+      lastDay,
+    });
+  });
+});
+
 describe("staff, for somebody", () => {
   it("end it on a day, without the fee, or at once; the member can do neither", async () => {
     const { id, schedule } = await join(priya, await newPlan(TWO_AND_200));

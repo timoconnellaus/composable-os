@@ -192,6 +192,37 @@ async function standingOf(db: Db, row: SubscriptionRow, now: string): Promise<St
   return { schedule: { start, end, price, moves }, now: null, before: false };
 }
 
+/**
+ * Payments made since notice was given at `given`: the periods begun since then, paid or being
+ * tried again. A payment for a part of one (a dearer plan) ends when its period does, so it is not
+ * another.
+ */
+async function paymentsSince(
+  db: Db,
+  row: SubscriptionRow,
+  { schedule, now, before }: Standing,
+  given: string,
+): Promise<number> {
+  const paid = await db
+    .selectFrom("core_order")
+    .select(["period_start", "period_end"])
+    .where("subscription_id", "=", row.id)
+    .where("period_end", ">", given)
+    .execute();
+  const ends = (since: boolean) =>
+    paid.flatMap((o) =>
+      o.period_start && o.period_end && at(o.period_start) > at(given) === since
+        ? [at(o.period_end)]
+        : [],
+    );
+  const made = new Set(ends(true));
+  for (const end of ends(false)) made.delete(end);
+  // A period under way whose payment failed, or whose event has not arrived.
+  const underWay = !now && !before && schedule.start !== schedule.end;
+  if (underWay && at(schedule.start) > at(given)) made.add(at(schedule.end));
+  return made.size;
+}
+
 const zoneOf = async (db: Db) => (await loadGeneralSettings(db)).timezone || "UTC";
 
 async function waitingCharges(db: Db, subscriptionId: string, leaveOut: string | null) {
@@ -245,12 +276,16 @@ async function pictureOf(
   const paused = row.state === "paused";
   const open = await openLeaving(db, row.id);
   const last = open?.ends_at ?? row.cancel_at;
+  const taken =
+    terms?.notice?.unit === "payments" && at(given) < at(now)
+      ? await paymentsSince(db, row, standing, given)
+      : 0;
   const after =
     row.state === "unpaid" || (paused && !terms?.notice)
       ? now
       : before
         ? schedule.end
-        : lastDayAfterNotice(schedule, terms?.notice ?? null, given, zone);
+        : lastDayAfterNotice(schedule, terms?.notice ?? null, given, zone, taken);
   const options = [option("notice", after)];
   const [first] = options;
   // Waiting for the contract to end costs nothing more than its payments: offered when leaving now
@@ -340,6 +375,16 @@ export interface Leaving {
   endsAt: string | null;
   fee: number;
   requested: true;
+}
+
+/**
+ * How far a total may be from the one shown. A paused subscription starts again the moment they
+ * confirm, so its last part of a period shrinks while they read: an hour's worth. Any other: nothing.
+ */
+function driftAllowed(row: SubscriptionRow, { schedule: { start, end, price, moves } }: Standing) {
+  if (row.state !== "paused") return 0;
+  const dearest = Math.max(price.amount, moves?.amount ?? 0);
+  return Math.ceil((dearest * HOUR) / Math.max(HOUR, at(end) - at(start)));
 }
 
 /** The last moment of the day staff chose, on the schedule. */
@@ -442,7 +487,10 @@ export async function leave(
     (picture.options[0] as LeavingOption);
   if (input.seen && !input.endsOn) {
     const { seen } = input;
-    if (seen.lastDay !== option.lastDay || seen.total !== option.total) {
+    if (
+      seen.lastDay !== option.lastDay ||
+      Math.abs(seen.total - option.total) > driftAllowed(row, standing)
+    ) {
       throw new ConflictError(
         "What this comes to has changed since you opened it. Look at it again, then cancel",
         { subscription: row.id, rule: "figures_changed", lastDay: option.lastDay },
@@ -541,7 +589,7 @@ async function begin(
   ctx: HandlerContext,
   row: SubscriptionRow,
   leaving: LeavingRow,
-): Promise<() => Promise<CallOutcome>> {
+): Promise<() => Promise<CallOutcome | null>> {
   if (leaving.ends_at) await releaseBookingsAhead(ctx, row, LEAVING_BOOKINGS, leaving.ends_at);
   await queueSubscriptionMail(ctx, row, "leaving", leaving.id);
   // The next payment is the last, or there is none: the fee goes with it now.
@@ -550,6 +598,38 @@ async function begin(
     await chargeFee(ctx, row, leaving);
   }
   return prepareAsk(ctx, row, leaving, leaving.why ?? "Cancelled");
+}
+
+/**
+ * Writes `set` on a leaving that must still be in `from`. Where it has moved since it was read (they
+ * took it back as staff said yes), the batch fails, `moved_meanwhile`, and nothing of it happens:
+ * bookings stay, nobody is emailed and the provider is not asked.
+ */
+function moveLeaving(
+  ctx: HandlerContext,
+  id: string,
+  from: LeavingRow["state"],
+  set: Partial<LeavingRow>,
+): void {
+  const moved = ctx.db
+    .updateTable("core_subscription_leaving")
+    .set({ ...set, updated_at: ctx.now })
+    .where("id", "=", id)
+    .where("state", "=", from)
+    .returning("id");
+  // One statement, so the row judged is the row written. The guard can never hold (a history count
+  // is never -1), as in records/still-in-state.ts.
+  ctx.write(
+    sql`WITH moved AS (${moved}) INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', 'subscription_leaving', CAST(${id} AS text), -1 WHERE NOT EXISTS (SELECT 1 FROM moved)`.compile(
+      ctx.db,
+    ),
+  );
+}
+
+/** It is ended another way than they were leaving: no fee is owed for it (owing/charges.ts). */
+export async function forgoLeavingFee(ctx: HandlerContext, subscriptionId: string): Promise<void> {
+  const open = await openLeaving(ctx.db as Db, subscriptionId);
+  if (open && Number(open.fee) > 0) moveLeaving(ctx, open.id, open.state, { fee: 0 });
 }
 
 /** Puts the leaving fee on the next payment, once. */
@@ -583,7 +663,7 @@ async function prepareAsk(
   row: SubscriptionRow,
   leaving: LeavingRow,
   reason: string,
-): Promise<() => Promise<CallOutcome>> {
+): Promise<() => Promise<CallOutcome | null>> {
   const endsAt = leaving.ends_at as string;
   const end = row.state === "trialing" ? row.trial_end : row.current_period_end;
   const { open } = await openChange(ctx.db, row.id, ctx.now);
@@ -599,6 +679,7 @@ async function prepareAsk(
     const resume = await pauseToEnd(ctx, row).catch(() => null);
     if (resume) {
       return async () => {
+        if (!(await stillLeaving(ctx, leaving))) return null;
         const outcome = await resume(reason).catch(() => "refused" as const);
         // Nothing asked yet of the end itself: the sweep does as soon as it runs.
         if (outcome === "refused")
@@ -616,18 +697,37 @@ async function prepareAsk(
         : { when: "at" as const, at: endsAt };
   return async () => {
     // A pause that has not begun is taken back first: the provider refuses an end beside one.
-    if (scheduled) await scheduled(reason).catch(() => undefined);
-    return askEnd(ctx, row, leaving.id, when, reason);
+    if (scheduled && (await stillLeaving(ctx, leaving))) {
+      await scheduled(reason).catch(() => undefined);
+    }
+    return askEnd(ctx, row, leaving, when, reason);
   };
 }
 
+/** Whether `leaving` still holds as it was read: they may have stayed, or it may have ended, since. */
+async function stillLeaving(ctx: HandlerContext, leaving: LeavingRow): Promise<boolean> {
+  const row = await ctx.db
+    .selectFrom("core_subscription_leaving")
+    .select(["state", "ends_at"])
+    .where("id", "=", leaving.id)
+    .executeTakeFirst();
+  return (
+    row?.state === "leaving" &&
+    row.ends_at !== null &&
+    leaving.ends_at !== null &&
+    at(row.ends_at) === at(leaving.ends_at)
+  );
+}
+
+/** Asks for the end; null when it is not wanted any more, and nothing was asked. */
 async function askEnd(
   ctx: HandlerContext,
   row: SubscriptionRow,
-  leavingId: string,
+  leaving: LeavingRow,
   when: { when: "now" | "period_end" | "at"; at?: string },
   reason: string,
-): Promise<CallOutcome> {
+): Promise<CallOutcome | null> {
+  if (!(await stillLeaving(ctx, leaving))) return null;
   const target = await paymentsTarget(ctx.db);
   let outcome: CallOutcome = "refused";
   let error: string | null = null;
@@ -648,7 +748,7 @@ async function askEnd(
       error = thrown instanceof Error ? thrown.message.slice(0, 500) : String(thrown);
     }
   }
-  await recordAsk(ctx, leavingId, outcome, error);
+  await recordAsk(ctx, leaving.id, outcome, error);
   return outcome;
 }
 
@@ -733,16 +833,9 @@ export async function answerLeaving(
     decided_by: ctx.user.id,
     decided_at: ctx.now,
     answer: input.answer ?? null,
-    updated_at: ctx.now,
   };
   const set = (values: Partial<LeavingRow>) =>
-    ctx.write(
-      ctx.db
-        .updateTable("core_subscription_leaving")
-        .set({ ...decided, ...values })
-        .where("id", "=", asked.id)
-        .where("state", "=", "asked"),
-    );
+    moveLeaving(ctx, asked.id, "asked", { ...decided, ...values });
   if (!input.allow) {
     set({ state: "declined", closed_at: ctx.now });
     postLeaving(ctx, row, "declined");
@@ -813,21 +906,18 @@ export async function stay(
     }
   }
   const asked = open.state === "asked";
-  ctx.write(
-    ctx.db
-      .updateTable("core_subscription_leaving")
-      .set({ state: asked ? "withdrawn" : "kept", closed_at: ctx.now, updated_at: ctx.now })
-      .where("id", "=", open.id)
-      .where("state", "=", open.state),
-    ...(open.how === "stops"
-      ? [
-          ctx.db
-            .updateTable("core_subscription")
-            .set({ stops_at: null, updated_at: ctx.now })
-            .where("id", "=", row.id),
-        ]
-      : []),
-  );
+  moveLeaving(ctx, open.id, open.state, {
+    state: asked ? "withdrawn" : "kept",
+    closed_at: ctx.now,
+  });
+  if (open.how === "stops") {
+    ctx.write(
+      ctx.db
+        .updateTable("core_subscription")
+        .set({ stops_at: null, updated_at: ctx.now })
+        .where("id", "=", row.id),
+    );
+  }
   postLeaving(ctx, row, asked ? "withdrawn" : "kept");
   return { found: true, ask: !asked, endsAt: open.ends_at };
 }
@@ -843,20 +933,19 @@ export async function followLeaving(ctx: HandlerContext, row: SubscriptionRow): 
   if (!OVER.has(row.state)) return;
   const open = await openLeaving(ctx.db as Db, row.id);
   if (!open) return;
-  // Ended some other way before the day (its payments failed): no fee for leaving was agreed to.
-  const asPlanned = open.ends_at !== null && at(row.ended_at ?? ctx.now) >= at(open.ends_at) - DAY;
+  // Ended some other way (its payments failed, a cooling off): no fee for leaving was agreed to, and
+  // one already waiting for a payment is taken off, never owed (`rehomeCharges`).
+  const asPlanned =
+    open.ends_at !== null &&
+    at(row.ended_at ?? ctx.now) >= at(open.ends_at) - DAY &&
+    !(await coolOffOpen(ctx.db, row.id, ctx.now));
   if (asPlanned) await chargeFee(ctx, row, open);
-  ctx.write(
-    ctx.db
-      .updateTable("core_subscription_leaving")
-      .set({
-        state: open.state === "asked" ? "withdrawn" : "left",
-        closed_at: ctx.now,
-        updated_at: ctx.now,
-      })
-      .where("id", "=", open.id)
-      .where("state", "=", open.state),
-  );
+  // Read again and applied again when it has moved meanwhile (orders/events.ts).
+  moveLeaving(ctx, open.id, open.state, {
+    state: open.state === "asked" ? "withdrawn" : "left",
+    closed_at: ctx.now,
+    ...(asPlanned ? {} : { fee: 0 }),
+  });
   if (open.state === "leaving") postLeaving(ctx, row, "left");
 }
 
@@ -971,7 +1060,7 @@ export async function sweepLeaving(
   ctx: HandlerContext,
 ): Promise<AfterCommit<{ asked: number; fees: number; told: number }>> {
   const due = await dueLeaving(ctx.db as Db, ctx.now);
-  const asks: (() => Promise<CallOutcome>)[] = [];
+  const asks: (() => Promise<CallOutcome | null>)[] = [];
   const out = { asked: 0, fees: 0, told: 0 };
   for (const { leaving, row, ask, fee } of due.leaving) {
     if (fee) {
@@ -1033,8 +1122,7 @@ export async function sweepLeaving(
   }
   return afterCommit(async () => {
     for (const ask of asks) {
-      await ask();
-      out.asked += 1;
+      if (await ask()) out.asked += 1;
     }
     return out;
   });

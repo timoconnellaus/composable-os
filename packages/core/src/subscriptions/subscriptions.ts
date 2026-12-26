@@ -40,7 +40,7 @@ import { coolingOffDaysNow, coolOffOpen } from "./cooling-off.ts";
 import { refuseWithoutBoth } from "./erase.ts";
 import { loadSubscriptionRow, type SubscriptionRow } from "./events.ts";
 import { feesFor, feesTotal, type JoiningFee } from "./fees.ts";
-import { stay } from "./leaving.ts";
+import { forgoLeavingFee, stay } from "./leaving.ts";
 import { contractPayments } from "./leaving-terms.ts";
 import { holdOfferStatements, prepareOfferTake } from "./offers.ts";
 import type { PlanPrice } from "./prices.ts";
@@ -546,7 +546,9 @@ async function holderFor(
 
 /**
  * The subscription `id`, for a change its caller asks: a customer's own (as payer) only, through
- * the seam, so another's is not found; staff any.
+ * the seam, so another's is not found; staff any. It checks no permission of staff's: the caller
+ * does, by its operation's (`subscriptions:manage`), and `subscription.leaving`, which any staff
+ * read, leaves out what only that permission may see (leaving-read.ts).
  */
 export async function subscriptionForChange(
   ctx: HandlerContext,
@@ -646,6 +648,8 @@ export async function cancelNow(
     "cancelSubscription",
     { subscriptionId: row.id, subscriptionRef: row.provider_ref, when: "now", reason },
   );
+  // Somebody already leaving: ended now, nothing more is charged, their leaving fee either.
+  await forgoLeavingFee(ctx, row.id);
 }
 
 /**

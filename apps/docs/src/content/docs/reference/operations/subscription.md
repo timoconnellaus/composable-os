@@ -311,7 +311,7 @@ Get one subscription: its plan, price per period, state (trial, active, past due
 
 ## subscription.leaving
 
-What leaving a subscription takes, before anybody asks: the notice and fee agreed to at joining, the last day if they left today, every payment until then by date, the leaving fee, the reasons that make it free and the bookings that would be cancelled; and for somebody already leaving, their last day and what is still to pay. A signed-in customer reads their own. Read-only.
+What leaving a subscription takes, before anybody asks: the notice and fee agreed to at joining, the last day if they left today, every payment until then by date, the leaving fee, the reasons that make it free and the bookings that would be cancelled; and for somebody already leaving, their last day and what is still to pay. A signed-in customer reads their own. Why they leave, their proof and staff's answer are for staff with subscriptions:manage. Read-only.
 
 |  |  |
 | --- | --- |
@@ -372,14 +372,14 @@ What leaving a subscription takes, before anybody asks: the notice and fee agree
 | `items[].leaving.askedAt` | string | yes |   |   |
 | `items[].leaving.lastDay` | string or null | yes |   |   |
 | `items[].leaving.fee` | number | yes |   |   |
-| `items[].leaving.freeReason` | string or null | yes |   |   |
+| `items[].leaving.freeReason` | string or null | yes |   | As why |
 | `items[].leaving.payments` | array of object | yes |   |   |
 | `items[].leaving.payments[].at` | string | yes |   | When it is taken |
 | `items[].leaving.payments[].amount` | number | yes |   |   |
 | `items[].leaving.payments[].part` | boolean | yes |   | Only a part of a period: the days up to the last one |
 | `items[].leaving.stayingCosts` | number | yes |   | Taken at once on staying: the rest of a last period already cut short |
-| `items[].leaving.why` | string or null | yes |   |   |
-| `items[].leaving.proof` | string or null | yes |   | The private file; open it with photo.open |
+| `items[].leaving.why` | string or null | yes |   | Null for staff without subscriptions:manage, whatever was said |
+| `items[].leaving.proof` | string or null | yes |   | As why. The private file; open it with photo.open |
 | `items[].answered` | object or null | yes |   | The last request staff said no to, while nothing has been asked since |
 | `items[].answered.at` | string | yes |   |   |
 | `items[].answered.answer` | string or null | yes |   |   |

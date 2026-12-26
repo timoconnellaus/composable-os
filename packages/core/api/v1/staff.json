@@ -118615,7 +118615,7 @@
     },
     {
       "name": "subscription.leaving",
-      "description": "What leaving a subscription takes, before anybody asks: the notice and fee agreed to at joining, the last day if they left today, every payment until then by date, the leaving fee, the reasons that make it free and the bookings that would be cancelled; and for somebody already leaving, their last day and what is still to pay. A signed-in customer reads their own. Read-only.",
+      "description": "What leaving a subscription takes, before anybody asks: the notice and fee agreed to at joining, the last day if they left today, every payment until then by date, the leaving fee, the reasons that make it free and the bookings that would be cancelled; and for somebody already leaving, their last day and what is still to pay. A signed-in customer reads their own. Why they leave, their proof and staff's answer are for staff with subscriptions:manage. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -118945,6 +118945,7 @@
                           "type": "number"
                         },
                         "freeReason": {
+                          "description": "As why",
                           "type": [
                             "string",
                             "null"
@@ -118980,13 +118981,14 @@
                           "description": "Taken at once on staying: the rest of a last period already cut short"
                         },
                         "why": {
+                          "description": "Null for staff without subscriptions:manage, whatever was said",
                           "type": [
                             "string",
                             "null"
                           ]
                         },
                         "proof": {
-                          "description": "The private file; open it with photo.open",
+                          "description": "As why. The private file; open it with photo.open",
                           "type": [
                             "string",
                             "null"

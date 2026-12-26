@@ -245,8 +245,9 @@ export function paymentsUntil(s: Schedule, last: string, slack = 0): ComingPayme
 export const totalOf = (payments: readonly { amount: number }[]): number =>
   payments.reduce((sum, p) => sum + p.amount, 0);
 
-/** The end of what `count` more payments pay for. */
+/** The end of what `count` more payments pay for; with none left, of what is paid. */
 function afterPayments(s: Schedule, count: number): string {
+  if (count <= 0) return s.end;
   let n = 0;
   for (const p of periodsAhead(s)) {
     n += 1;
@@ -275,16 +276,17 @@ export function endOfDay(date: { year: number; month: number; day: number }, tim
 
 /**
  * The last day when notice is given at `given`: the notice counted from that day, and never before
- * what is already paid runs out.
+ * what is already paid runs out. `taken`: payments made since then, which notice in payments counts.
  */
 export function lastDayAfterNotice(
   s: Schedule,
   notice: LeaveTerms["notice"],
   given: string,
   timeZone: string,
+  taken = 0,
 ): string {
   if (!notice) return s.end;
-  if (notice.unit === "payments") return afterPayments(s, notice.count);
+  if (notice.unit === "payments") return afterPayments(s, notice.count - taken);
   const from = localParts(given, timeZone);
   let date: { year: number; month: number; day: number };
   if (notice.unit === "months") {

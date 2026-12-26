@@ -49,6 +49,8 @@ export interface Gateway {
   providerReads: Map<string, Record<string, unknown>>;
   /** Run before the next plan change, pause or unpause answers (a verified read landing meanwhile). */
   beforeAnswer: (() => Promise<void>) | null;
+  /** Run once before the next cancelSubscription answers (somebody else staying meanwhile). */
+  beforeCancel?: (() => Promise<void>) | undefined;
   /** Stage 160: what waits at the provider for each subscription's next invoice, by its own ref. */
   charges: Map<
     string,
@@ -225,6 +227,11 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
         if (changing && gw.beforeAnswer) {
           const hook = gw.beforeAnswer;
           gw.beforeAnswer = null;
+          await hook();
+        }
+        if (cancelling && gw.beforeCancel) {
+          const hook = gw.beforeCancel;
+          gw.beforeCancel = undefined;
           await hook();
         }
         if (how === "throw") throw new Error("the gatekeeper did not answer");

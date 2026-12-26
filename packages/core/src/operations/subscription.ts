@@ -621,6 +621,8 @@ export const subscriptionCancel = defineOperation({
     ...(input.now ? { now: true } : {}),
     ...(input.leaveOutFee ? { leaveOutFee: true } : {}),
   }),
+  // Why somebody leaves is read by whoever manages subscriptions, not from the audit log.
+  auditRedact: ["reason", "freeReason"],
   async handler(input, ctx) {
     const row = await subscriptionForChange(ctx, input.id);
     // A cooling off under way is refused by both (ADR 0647, subscriptions/subscriptions.ts).
@@ -699,13 +701,16 @@ const leavingSchema = z.object({
       askedAt: z.string(),
       lastDay: lastDay.nullable(),
       fee: z.number(),
-      freeReason: z.string().nullable(),
+      freeReason: z.string().nullable().describe("As why"),
       payments: z.array(comingPayment),
       stayingCosts: z
         .number()
         .describe("Taken at once on staying: the rest of a last period already cut short"),
-      why: z.string().nullable(),
-      proof: z.string().nullable().describe("The private file; open it with photo.open"),
+      why: z
+        .string()
+        .nullable()
+        .describe("Null for staff without subscriptions:manage, whatever was said"),
+      proof: z.string().nullable().describe("As why. The private file; open it with photo.open"),
     })
     .nullable()
     .describe("Leaving, or waiting for staff's answer"),
@@ -723,7 +728,8 @@ export const subscriptionLeaving = defineOperation({
     "joining, the last day if they left today, every payment until then by date, the leaving fee, " +
     "the reasons that make it free and the bookings that would be cancelled; and for somebody " +
     "already leaving, their last day and what is still to pay. A signed-in customer reads their " +
-    "own. Read-only.",
+    "own. Why they leave, their proof and staff's answer are for staff with subscriptions:manage. " +
+    "Read-only.",
   input: z.object({ ids: z.array(subscriptionId).min(1).max(20) }),
   output: z.object({ items: z.array(leavingSchema) }),
   permission: "records:read",
@@ -799,6 +805,7 @@ export const subscriptionLeavingAnswer = defineOperation({
   audiences: ["staff"],
   actors: ["human"],
   mcp: { expose: false },
+  auditRedact: ["answer"],
   async handler(input, ctx) {
     return answerLeaving(ctx, input);
   },

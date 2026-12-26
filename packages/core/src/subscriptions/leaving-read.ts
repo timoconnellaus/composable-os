@@ -5,6 +5,7 @@ import type { Kysely } from "kysely";
 import type { HandlerContext } from "../operation.ts";
 import { titleOf } from "../operations/record-defaults.ts";
 import type { SubscriptionLeaving } from "../operations/subscription.ts";
+import { holdsPermission } from "../principals.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localParts } from "../time/local.ts";
 import { loadSubscriptionRow, type SubscriptionRow } from "./events.ts";
@@ -24,6 +25,20 @@ export const termsTold = (terms: LeaveTerms | null) =>
         reasons: terms.reasons,
       }
     : null;
+
+/**
+ * Whether the caller may read what was said about leaving: why, the reason that makes it free (an
+ * injury, say), its proof and staff's answer. The person themselves, and staff who manage
+ * subscriptions; any other staff read the days and the payments only.
+ */
+function readsWords(ctx: HandlerContext): boolean {
+  if (ctx.principal.kind === "customer") return true;
+  return (
+    ctx.principal.kind === "staff" &&
+    holdsPermission(ctx.user, ctx.permissionGrants, "subscriptions:manage") &&
+    (ctx.grantedPermissions?.includes("subscriptions:manage") ?? true)
+  );
+}
 
 export async function leavingAnswer(
   ctx: HandlerContext,
@@ -55,6 +70,7 @@ export async function leavingAnswer(
               : {}),
           })),
         );
+  const words = readsWords(ctx);
   const no = open
     ? undefined
     : await db
@@ -83,15 +99,17 @@ export async function leavingAnswer(
           askedAt: open.asked_at,
           lastDay: open.ends_at ? localParts(open.ends_at, zone).date : null,
           fee: Number(open.fee),
-          freeReason: open.free_reason,
+          freeReason: words ? open.free_reason : null,
           payments: (picture.toCome ?? []).map(said),
           stayingCosts: stayingCosts(row),
-          why: open.why,
-          proof: open.proof_file,
+          why: words ? open.why : null,
+          proof: words ? open.proof_file : null,
         }
       : null,
     answered:
-      no?.state === "declined" && no.decided_at ? { at: no.decided_at, answer: no.answer } : null,
+      no?.state === "declined" && no.decided_at
+        ? { at: no.decided_at, answer: words ? no.answer : null }
+        : null,
   };
 }
 
