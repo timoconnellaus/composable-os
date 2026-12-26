@@ -37,7 +37,7 @@ import type {
   voidPass,
 } from "../tools.ts";
 import { chargedWords, type SubscriptionEvery, type SubscriptionPrice } from "./plan-prices.ts";
-import { membershipsQueueFilter } from "./queue-filter.ts";
+import { membershipsQueueRequest } from "./queue-filter.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   input: z.input<T["input"]>;
@@ -1059,13 +1059,7 @@ function allMembershipsHooks(
      * groups them; which state a subscription is in is the provider's, mirrored by the host.
      */
     useMembershipsQueue() {
-      return useQuery(
-        api.query("subscription.list", {
-          filter: membershipsQueueFilter(PLAN),
-          sort: { field: "name", direction: "asc" },
-          limit: 100,
-        }),
-      );
+      return useQuery(api.query("subscription.list", membershipsQueueRequest(PLAN)));
     },
     /** Staff: the names of these people, for a list that holds their ids. */
     usePeopleNames(ids: readonly string[]) {
