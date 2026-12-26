@@ -1,4 +1,4 @@
-// Tell members (stage 188, ADR 2480; agreed mock-up: .kim/mockups/gym/tell-members/gym-screens.html,
+// Tell members (stage 188, ADR 2480; agreed mock-up: .kim/mockups/gym/community/gym-screens.html,
 // "Tell members"): what the business has told its people, newest first, with how many have opened
 // it (`notice.list`). Kind: a day's-work list, wide.
 import { Badge } from "@composable-os/ui/components/badge";

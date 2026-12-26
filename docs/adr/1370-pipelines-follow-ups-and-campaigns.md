@@ -292,3 +292,8 @@ owner's decision: marketing after someone says no isn't acceptable. For every pr
 Decision 1 said the card is written by hand, because the staged archetype requires a lost reason. The
 archetype may now leave that out ([ADR 1920](1920-one-kind-of-board.md)), so the card takes it. A card
 still moves to "Not now" with no reason given, and nothing stored changes.
+
+## Amended 2026-12-26 (stage 188)
+
+A campaign stays the way to send news and offers. Telling people about a change is not a campaign and
+needs no yes (ADR [2480](2480-telling-people-about-a-change-is-a-purpose-of-its-own.md)).

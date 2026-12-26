@@ -66,11 +66,12 @@ export function WhatsChanged({
         return (
           <li key={key} className="rounded-md border" data-notice={notice.id}>
             <h3>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
                 aria-expanded={shown}
                 aria-controls={`notice-${key}`}
-                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-md p-3 text-left hover:bg-muted"
+                className="h-auto min-h-11 w-full justify-between gap-3 p-3 text-left font-normal"
                 onClick={() => (shown ? setOpen(null) : show(notice))}
               >
                 <span className="grid">
@@ -78,7 +79,7 @@ export function WhatsChanged({
                   <span className="text-muted-foreground text-sm">{accountDay(notice.at)}</span>
                 </span>
                 {notice.isNew ? <span className="text-sm font-medium">New</span> : null}
-              </button>
+              </Button>
             </h3>
             {shown ? (
               <div id={`notice-${key}`} className="grid gap-3 p-3 pt-0">

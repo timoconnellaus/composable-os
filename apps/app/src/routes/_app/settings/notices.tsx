@@ -1,8 +1,7 @@
-// Settings, Telling members (stage 188, ADR 2481): how a new price is told to people who have
+// Settings, Telling people (stage 188, ADR 2481): how a new price is told to people who have
 // already joined, and whether it can be at all. Off until an admin turns it on, with the warning to
 // ask a lawyer first always on the page. Kind: a set-up page, narrow; each line saves as it is
 // changed.
-import { say } from "@composable-os/client";
 import type { CoreInput } from "@composable-os/core";
 import { Alert, AlertDescription, AlertTitle } from "@composable-os/ui/components/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
@@ -42,7 +41,7 @@ function NoticeSettingsPage() {
   const s = settings.data;
   return (
     <PageLayout
-      title={say("Telling {term:customers}")}
+      title="Telling people"
       back={{ to: "/settings", label: "Settings" }}
     >
       {s ? (

@@ -20,7 +20,7 @@ export const CORE_PAGES = {
   subscriptions: { label: "Subscriptions" },
   owing: { label: "Owes money" },
   // What people were told of a change (ADR 2480). Offered only where people join something.
-  tell: { label: "Tell members" },
+  tell: { label: "Tell people" },
   dashboards: { label: "Dashboards" },
   settings: { label: "Settings" },
   // The machinery (ADR 1000 decision 1): pages a product puts in no menu. They are reached from

@@ -142,3 +142,9 @@ An answer about news and offers on a form is written with where it came from (`r
 name, and "not signed in" where the host could not confirm who typed it). A no counts for everyone on
 file with the address or the mobile typed; a yes only where the host knows who gave it. The rule is
 in [ADR 1370](1370-pipelines-follow-ups-and-campaigns.md) as amended the same day.
+
+## Amended 2026-12-26 (stage 188): a notice about a change
+
+A fourth purpose, `service`, is for a notice about somebody's own plan or the place they belong to. It
+isn't news and offers and needs no yes. Only the host sends one (ADR
+[2480](2480-telling-people-about-a-change-is-a-purpose-of-its-own.md)).

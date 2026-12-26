@@ -61,3 +61,8 @@ offer is a move of price kept here; one that stands on something is worked out a
 The host's move by itself also takes a plan's holder to another plan and price on the birthday they
 grow out of theirs, as the family was told beforehand. It reads what was told, not the plan as it is
 that day.
+
+## Amended 2026-12-26 (stage 188)
+
+The price kept on a subscription can now change without the member choosing it, only through a new price
+they were told of first (ADR [2481](2481-a-new-price-for-people-who-have-joined.md)).

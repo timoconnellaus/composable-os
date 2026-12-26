@@ -135,6 +135,8 @@ and nothing stronger than the repository shows:
 - Joining fees and late payments (stage 160, ADRs 2200 to 2203): the same lines say a joining fee can be
   taken with the first payment. The page doesn't mention failed payments, "Owes money" or an amount added
   to a next payment. All of it has run on the pretend payment provider only.
+- Telling members about a change (stage 188, ADRs 2480 to 2483): not on the page. Raising the price for
+  people who have joined is off until a lawyer has looked, so it is not claimed.
 - Online programs (stage 93 step 19, ADR 1280): row 5's and G4's Programs, Courses and Memberships
   lines say a program can be sold online as a course, each person picking their own starting
   level, and that a plan can include online courses. The online set-up screen and the member's

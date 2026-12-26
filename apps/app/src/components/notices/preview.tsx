@@ -1,5 +1,5 @@
 // What one person reads, beside the form that writes it (stage 188; mock-up:
-// .kim/mockups/gym/tell-members/gym-screens.html, "Tell members"): staff's words, then for a new
+// .kim/mockups/gym/community/gym-screens.html, "Tell members"): staff's words, then for a new
 // price the lines the host adds, which staff can't change (`notice.check`).
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import type { NoticeChecked } from "#/components/notices/words";

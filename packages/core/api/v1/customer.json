@@ -3125,6 +3125,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -3366,6 +3367,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -3573,6 +3575,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -4859,6 +4862,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -5034,6 +5038,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -5266,6 +5271,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -5327,6 +5333,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -5480,6 +5487,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -5735,6 +5743,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -6078,6 +6087,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -6496,6 +6506,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -6569,6 +6580,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -6748,6 +6760,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -6838,6 +6851,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -6909,6 +6923,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -6980,6 +6995,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -7077,6 +7093,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -7154,6 +7171,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -7283,6 +7301,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -8296,6 +8315,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -8601,6 +8621,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -8707,6 +8728,290 @@
       "invalidates": []
     },
     {
+      "name": "me.notices.list",
+      "description": "What the business told you has changed in the last year, the newest first: hours, rules, your price. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When you were told"
+                },
+                "startsOn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "isNew": {
+                  "type": "boolean",
+                  "description": "Sent to you and not opened yet"
+                },
+                "price": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "subscriptionId": {
+                          "type": "string",
+                          "description": "The membership it is about, for the cancel screen"
+                        },
+                        "planObject": {
+                          "description": "What kind of plan it is on (memberships.plan)",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "lines": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Your price now, the new one, and by when to leave"
+                        },
+                        "from": {
+                          "type": "number"
+                        },
+                        "to": {
+                          "type": "number"
+                        },
+                        "currency": {
+                          "type": "string"
+                        },
+                        "on": {
+                          "type": "string",
+                          "description": "The first payment at the new price"
+                        },
+                        "leaveBefore": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "subscriptionId",
+                        "planObject",
+                        "lines",
+                        "from",
+                        "to",
+                        "currency",
+                        "on",
+                        "leaveBefore"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "words",
+                "at",
+                "startsOn",
+                "isNew",
+                "price"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.notices.open",
+      "description": "Read one thing the business told you has changed. Opening it is remembered, so the business does not send it to you again.",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^ntc_.*"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When you were told"
+                },
+                "startsOn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "isNew": {
+                  "type": "boolean",
+                  "description": "Sent to you and not opened yet"
+                },
+                "price": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "subscriptionId": {
+                          "type": "string",
+                          "description": "The membership it is about, for the cancel screen"
+                        },
+                        "planObject": {
+                          "description": "What kind of plan it is on (memberships.plan)",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "lines": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Your price now, the new one, and by when to leave"
+                        },
+                        "from": {
+                          "type": "number"
+                        },
+                        "to": {
+                          "type": "number"
+                        },
+                        "currency": {
+                          "type": "string"
+                        },
+                        "on": {
+                          "type": "string",
+                          "description": "The first payment at the new price"
+                        },
+                        "leaveBefore": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "subscriptionId",
+                        "planObject",
+                        "lines",
+                        "from",
+                        "to",
+                        "currency",
+                        "on",
+                        "leaveBefore"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "words",
+                "at",
+                "startsOn",
+                "isNew",
+                "price"
+              ],
+              "additionalProperties": false
+            },
+            "description": "One for each membership it is about"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.getIn",
+        "me.location.get",
+        "me.may",
+        "me.notices.list",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.sessions.list",
+        "my.get",
+        "my.given",
+        "my.list"
+      ]
+    },
+    {
       "name": "me.phone.alerts",
       "description": "Whether the business sends alerts to its app, and whether they can reach the phone this call was made from, as a signed-in customer. Read-only.",
       "risk": "read",
@@ -8801,6 +9106,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -8883,6 +9189,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -8940,6 +9247,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -9020,6 +9328,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -9077,6 +9386,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -9144,6 +9454,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -9368,6 +9679,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -9538,6 +9850,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -9681,6 +9994,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -9737,6 +10051,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -9865,6 +10180,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -19908,6 +20224,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -20420,6 +20737,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -20596,6 +20914,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -21038,6 +21357,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -21488,6 +21808,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -21986,6 +22307,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -22426,6 +22748,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -22770,6 +23093,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -23100,6 +23424,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -23813,6 +24138,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -23999,6 +24325,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -26963,6 +27290,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -27658,6 +27986,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -28051,6 +28380,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -29791,6 +30121,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -30669,6 +31000,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -31097,6 +31429,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -31517,6 +31850,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -33192,6 +33526,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -34330,6 +34665,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -34410,6 +34746,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -34531,6 +34868,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -35032,6 +35370,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -35103,6 +35442,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -35178,6 +35518,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -35269,6 +35610,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -35331,6 +35673,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -35410,6 +35753,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -35481,6 +35825,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -35558,6 +35903,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -35730,6 +36076,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -36911,6 +37258,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -37011,6 +37359,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -37273,6 +37622,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -37590,6 +37940,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -37692,6 +38043,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -38242,6 +38594,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -38374,6 +38727,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -39996,6 +40350,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -40369,6 +40724,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -40497,6 +40853,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -40623,6 +40980,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -41080,6 +41438,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -41194,6 +41553,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -41456,6 +41816,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -41677,6 +42038,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -41911,6 +42273,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -42757,6 +43120,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -43659,6 +44023,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -43846,6 +44211,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -44068,6 +44434,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
@@ -45176,6 +45543,7 @@
         "me.getIn",
         "me.location.get",
         "me.may",
+        "me.notices.list",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",

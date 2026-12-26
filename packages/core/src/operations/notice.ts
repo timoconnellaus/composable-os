@@ -164,7 +164,7 @@ const mayChangeRules = (ctx: HandlerContext) =>
 export const noticeOptions = defineOperation({
   name: "notice.options",
   description:
-    "What a notice to members can be about and who it can go to: the prices paid each period, " +
+    "What a notice to customers can be about and who it can go to: the prices paid each period, " +
     "the booking rules that can change on a day, plans, locations and coming classes, and which " +
     "ways of sending are set up. Read-only.",
   input: z.object({}),
@@ -589,7 +589,7 @@ export const noticeSend = defineOperation({
       if (!riseOn) {
         throw new ConflictError(
           "Raising the price of people who have already joined is off. An admin turns it on in " +
-            "Settings, Telling members, after asking a lawyer.",
+            "Settings, Telling people, after asking a lawyer.",
           { rule: "price_rise_off" },
         );
       }
@@ -802,7 +802,7 @@ async function noticesOut(ctx: HandlerContext, id?: string) {
 export const noticeList = defineOperation({
   name: "notice.list",
   description:
-    "What members were told, the newest first: when, how, how many heard and how many opened it. " +
+    "What customers were told, the newest first: when, how, how many heard and how many opened it. " +
     "Read-only.",
   input: z.object({}),
   output: z.object({ items: z.array(noticeOut) }),

@@ -1,5 +1,5 @@
 // A message about a change (stage 188, ADRs 2480 to 2482; agreed mock-up:
-// .kim/mockups/gym/tell-members/gym-screens.html, "Tell members"): what's changing, who hears, the
+// .kim/mockups/gym/community/gym-screens.html, "Tell members"): what's changing, who hears, the
 // words, how and when, with what one person gets beside it. For a new price the host works out who
 // it is for, the soonest day and each person's own first payment (`notice.check`), and it can only
 // be sent once an admin has turned that on. Kind: an editor, standard, as its form is one column.
@@ -324,7 +324,8 @@ function Writer({ options }: { options: NoticeOptions }) {
                   onList={() => setListing(true)}
                 />
               )}
-              {isPrice && checked && <RiseWho checked={checked} onList={() => setListing(true)} />}
+              {/* Always there, so that nothing moves while the price is typed. */}
+              {isPrice && <RiseWho checked={checked} onList={() => setListing(true)} />}
               <Card>
                 <CardHeader>
                   <CardTitle>The message</CardTitle>
@@ -489,7 +490,6 @@ function PriceCard({ form, set, options, checked }: PartProps & { checked: Notic
             onChange={(event) => set({ to: event.target.value.replace(/[^\d.]/g, "") })}
           />
         </SettingLine>
-        {bad && <FieldError>Write an amount, like 68.00</FieldError>}
         <SettingLine
           says={`Your notice for a new price is ${settings.noticeDays} days.${
             checked?.soonest ? ` The soonest it can start is ${dayWords(checked.soonest)}.` : ""
@@ -500,15 +500,13 @@ function PriceCard({ form, set, options, checked }: PartProps & { checked: Notic
             type="date"
             className="h-8 w-40 max-sm:h-11"
             aria-label="The first day of the new price"
+            aria-invalid={checked?.tooSoon ? true : undefined}
             min={checked?.soonest ?? options.today}
             value={form.startsOn}
             onChange={(event) => set({ startsOn: event.target.value })}
           />
           <span>at each person's next payment</span>
         </SettingLine>
-        {checked?.tooSoon && checked.soonest && (
-          <FieldError>{`Too soon. Pick ${dayWords(checked.soonest)} or later.`}</FieldError>
-        )}
         <SettingLine>
           <span>Leave out</span>
           <SettingChoice
@@ -529,7 +527,19 @@ function PriceCard({ form, set, options, checked }: PartProps & { checked: Notic
 }
 
 /** Who a new price reaches now, later and not at all, with the names a press away. */
-function RiseWho({ checked, onList }: { checked: NoticeChecked; onList: () => void }) {
+function RiseWho({ checked, onList }: { checked: NoticeChecked | null; onList: () => void }) {
+  if (!checked) {
+    return (
+      <Card data-cos="part:notice.who">
+        <CardHeader>
+          <CardTitle>Who hears</CardTitle>
+        </CardHeader>
+        <CardContent className="text-sm text-muted-foreground">
+          Type the new price and its first day to see who hears.
+        </CardContent>
+      </Card>
+    );
+  }
   const contracts = checked.later.filter((p) => p.reason === "contract").length;
   const waiting = checked.later.length - contracts;
   const lines = [
@@ -747,16 +757,18 @@ function WhoCard({
             />
           </div>
         )}
-        {checked && (
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-            <span>{peopleWords(checked.count)}</span>
-            {checked.count > 0 && (
-              <Button variant="outline" size="sm" className="max-sm:h-11" onClick={onList}>
-                See who
-              </Button>
-            )}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <span>{checked ? peopleWords(checked.count) : "Pick who to see how many"}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="max-sm:h-11"
+            disabled={!checked?.count}
+            onClick={onList}
+          >
+            See who
+          </Button>
+        </div>
         <p className="text-sm text-muted-foreground">
           A child's message goes to their parent or guardian.
         </p>

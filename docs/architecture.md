@@ -4013,6 +4013,18 @@ renewal that fails is a row owed until it is paid; the email, the fee, the hold 
 the children and telling staff are settings, and nothing new happens until one is set (`owingInUse`).
 Staff read it all at `/owing` (`owing.list`) and on a person's page (`owing.get`).
 
+**Telling members about a change** (stage 188, ADRs
+[2480](adr/2480-telling-people-about-a-change-is-a-purpose-of-its-own.md) to
+[2483](adr/2483-what-the-business-said-is-kept-for-people.md), `packages/core/src/notices/`, migration
+2680). A person with `notices:send` sends a notice (`core_notice`) to people worked out when it goes
+(`audience.ts`, `start.ts`), a row each. The runner's minute step (`runNoticesDue`) sends it with the
+purpose `service`, which needs no yes to news and offers, and follows each message (`follow.ts`). A new
+price (`rise.ts`) judges each membership by itself: told now, told later or left out. The move is written
+on the subscription (`plan-move.ts`) only once its payer was told, from the same facts their message
+said. A rule with a day (`core_rule_change`) is written to its setting on that day, and a booking made
+before is read with the setting as it was (`records/rule-changes.ts`). Members read it all with
+`me.notices.list`.
+
 **Subscriptions** (stage 32a, ADRs [0485](adr/0485-recurring-billing-the-provider-runs-the-schedule.md)
 to [0487](adr/0487-the-payer-and-the-holder.md), `packages/core/src/subscriptions/`). The provider
 runs the schedule: it keeps the card, charges each period, retries and ends the subscription; the

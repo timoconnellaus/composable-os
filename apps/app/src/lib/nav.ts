@@ -169,7 +169,7 @@ export const MAIN_NAV: NavItem[] = [
   },
   {
     to: "/tell",
-    label: "Tell members",
+    label: "Tell people",
     icon: MegaphoneIcon,
     keywords: ["announce", "notice", "new hours", "price rise", "raise price", "rules", "message"],
     permission: "notices:send",
@@ -279,7 +279,7 @@ export const SETTINGS_NAV: NavItem[] = [
   },
   {
     to: "/settings/notices",
-    label: "Telling members",
+    label: "Telling people",
     icon: MegaphoneIcon,
     keywords: ["price rise", "notice", "new price", "leave with no fee", "settings"],
     adminOnly: true,

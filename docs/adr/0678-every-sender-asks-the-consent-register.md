@@ -197,3 +197,9 @@ stop links are written in one statement per 18 when it goes. Tests count both.
   still checked at submit.
 - The `add-automations-tools-dashboards` skill and the Consent to be contacted overview document
   `purpose` as the way an automation emails people.
+
+## Amended 2026-12-26 (stage 188)
+
+`service` passes the same check as every other send: the suppression list and a child's address stop it,
+a no to news and offers doesn't. A caller other than the host that declares it is refused (ADR
+[2480](2480-telling-people-about-a-change-is-a-purpose-of-its-own.md)).
