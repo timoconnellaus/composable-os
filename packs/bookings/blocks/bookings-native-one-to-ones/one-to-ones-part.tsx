@@ -3,10 +3,11 @@
 // The app puts it on Book beside the classes, and the page of one already booked on Calendar
 // (calendar-opener.tsx):
 //
-//   const oneToOnes = useOneToOnesPart({ bookings, agreements, mediaUrl });
+//   const oneToOnes = useOneToOnesPart({ bookings, agreements, mediaUrl, pay });
 //   memberTabs({ …, book: oneToOnes ? [oneToOnes] : [], calendar: calendarTab({ …, openers }) })
 //
 // A business that offers customers none has no such switch at all.
+import type { PayInApp } from "@composable-os/client";
 import type { BookingsHooks, MyOneToOne } from "@composable-os/pack-bookings/client";
 import { bookedWith, lengthsAndPrice } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
@@ -37,6 +38,8 @@ export interface OneToOnesProps {
     >;
   agreements?: OneToOneAgreements;
   mediaUrl?: (id: string, width: number) => string;
+  /** Paying by card in the app (stage 171). Without it one is paid for at the business. */
+  pay?: PayInApp;
   /** The coaches' own pages (`useCoachPages`). */
   coaches?: OneToOneCoaches | null;
 }
@@ -58,7 +61,7 @@ export function oneToOnesPart(props: OneToOnesProps): OneToOnesPart {
 
 /** The part, once the business offers customers a one to one; nothing until then. */
 export function useOneToOnesPart(props: OneToOnesProps): OneToOnesPart | null {
-  const { bookings, agreements, mediaUrl, coaches } = props;
+  const { bookings, agreements, mediaUrl, pay, coaches } = props;
   const offered = (bookings.useOneToOnes().data?.services.length ?? 0) > 0;
   return useMemo(
     () =>
@@ -67,10 +70,11 @@ export function useOneToOnesPart(props: OneToOnesProps): OneToOnesPart | null {
             bookings,
             ...(agreements ? { agreements } : {}),
             ...(mediaUrl ? { mediaUrl } : {}),
+            ...(pay ? { pay } : {}),
             ...(coaches ? { coaches } : {}),
           })
         : null,
-    [offered, bookings, agreements, mediaUrl, coaches],
+    [offered, bookings, agreements, mediaUrl, pay, coaches],
   );
 }
 
@@ -84,6 +88,7 @@ export function OneToOnesScreen({
   bookings,
   agreements,
   mediaUrl,
+  pay,
   coaches,
   context,
 }: OneToOnesProps & { context: Pick<TabPartContext, "from" | "location"> }) {
@@ -147,6 +152,9 @@ export function OneToOnesScreen({
           coaches={coaches}
           back={context.from}
           onBack={() => setOpened(null)}
+          pay={pay}
+          // Paid for: taking it back is a refund, so there is no Undo.
+          onSaid={(message) => say(message)}
           onBooked={(made, forName) => say(bookedWith(made, forName), made.appointmentId)}
         />
       );

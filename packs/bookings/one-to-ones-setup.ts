@@ -45,6 +45,9 @@ export const oneToOnePaid = defineTool({
         object: APPOINTMENT,
         id: input.appointmentId,
       });
+      if (text(found.values.paidOrder)) {
+        return no("other", "This one is paid for by card in the app, not at the desk.");
+      }
       if (!flag(found.values.owes)) {
         return no("other", "This one is not paid for at the desk: a pass or membership paid.");
       }
