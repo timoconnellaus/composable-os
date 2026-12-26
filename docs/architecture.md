@@ -3765,7 +3765,12 @@ shows what members see.
 **Ticketing** (`packs/ticketing`, stage 27) is the first pack that is not about a CRM: events,
 ticket types and tickets, built from these behaviours alone, with tools that compose the host's
 operations (`eventsOnSale`, `orderStart`, `myTickets`, `salesSummary`, `checkIn`, `undoCheckIn`)
-and hold no rule.
+and hold no rule. Since stage 183 an event is booked by name (`core_order_person`, ADR 2433): the buyer,
+their children and guests, each with a ticket, a guest signing at `/guest/<id>` from their own link. What a
+place costs somebody on a plan is `sellable.memberPrice` (ADR 2430, `orders/member-price.ts`), an order may
+come to nothing where the thing says so (ADR 2431), the buyer may say the amount or add a gift where it asks
+(ADR 2432), and one place is given up at a time by the event's steps (`order.pullOut`, ADR 2434,
+`orders/pull-outs.ts`).
 A product turns it on by listing it in `packs`; the CRM does not.
 
 **Pack roles** ([ADR 0436](adr/0436-pack-roles-and-the-door-role.md),

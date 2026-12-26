@@ -41,6 +41,21 @@ export function eventSteps(o: DemoOptions): DemoStep[] {
             places: 24,
           },
         },
+        // Free for members and their children, $15 for a guest (stage 183).
+        {
+          key: "event:barbecue",
+          values: {
+            name: "Sunset barbecue",
+            startsAt: at(26, "18:00"),
+            endsAt: at(26, "21:00"),
+            timezone: o.timeZone,
+            venue: "The yard out the back",
+            description: "Bring the family. We cook, you bring something to drink.",
+            status: "on_sale",
+            places: 60,
+            goodToKnow: "Bring a chair and something to drink.",
+          },
+        },
         {
           key: "event:open-day",
           values: {
@@ -66,19 +81,13 @@ export function eventSteps(o: DemoOptions): DemoStep[] {
             event: ref("event:workshop"),
             name: "General",
             price: 65,
-            places: 20,
+            memberPrice: 45,
             maxPerOrder: 2,
           },
         },
         {
-          key: "tickettype:workshop-member",
-          values: {
-            event: ref("event:workshop"),
-            name: "Members",
-            price: 45,
-            places: 4,
-            maxPerOrder: 1,
-          },
+          key: "tickettype:barbecue",
+          values: { event: ref("event:barbecue"), name: "Place", price: 15, memberPrice: 0 },
         },
         {
           key: "tickettype:open-day",

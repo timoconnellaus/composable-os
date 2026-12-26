@@ -126,7 +126,7 @@ export const SOLUTIONS: readonly Solution[] = [
         },
         {
           title: "Events and camps",
-          body: "Ticket types with their own places, paying in full or by deposit, tickets in your app, and scanning at the door.",
+          body: "Ticket types with their own places, paying in full or by deposit, tickets in your app, and scanning at the door. An event can be free for members and paid for everyone else, or pay what you like. A member books for their children and the friends they bring, by name, and each friend gets their own link to sign the waiver. You choose what giving a place up gives back, money, gym credit or nothing, and they are told before they pay. You see who is coming, send everyone a message, and call it off with the money going back once you say yes. The app's screens are not yet tried on real phones.",
           status: "built",
         },
         {

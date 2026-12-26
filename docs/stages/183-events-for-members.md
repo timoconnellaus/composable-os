@@ -74,4 +74,9 @@ Courses with set dates, teams and results, parties, and school groups.
 - **Step 3** — in progress — branch `claude/project-thread-zcqoe6` — One place given up at a time, pay what
   you like, and gifts. ADRs 2432 and 2434. Migration 2630.
 
-- **Step 4** — not built — needs: step 3 — The screens
+- **Step 4** — in progress — branch `claude/project-thread-zcqoe6` — The screens: the event page, Home
+  card and calendar in the app (`ticketing-native-events`), booking on a site (`ticketing-book-event`),
+  giving a ticket up from My tickets, a guest's page (`/guest/<id>`), and staff's "Who's coming" on an
+  event. Member prices on casual visits and one to ones. No drawing shows most of them: they wait for the
+  owner's look. Left: the card in the Home feed (piece 16), a chat for an event (piece 19), member prices
+  in the shop (piece 45) and gear on a ticket.

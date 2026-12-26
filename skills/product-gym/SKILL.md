@@ -42,7 +42,7 @@ unchanged) or **domain** (serves one kind of business); see
 | `rostering` | general | Who works when: duties, shifts, offers, time off |
 | `shop` | general | Things sold online or in person, stock, and shipments to send |
 | `signage` | general | The screens on the gym's walls (its TV) |
-| `ticketing` | general | Events, ticket types and tickets, with check-in at the door |
+| `ticketing` | general | Events, ticket types and tickets, booked by name, with check-in at the door |
 
 ## Words
 
@@ -396,6 +396,15 @@ The reasons are written elsewhere; read them, do not copy them here.
   number written `{free cancel time}` follows its setting, except in a signed paper, which staff are
   told needs a new version. The demo gym asks for grip socks and offers a towel in Mobility. Not
   built: counting what is borrowed, gear on event tickets, putting desk money for gear through the till.
+- [Stage 183](../../docs/stages/183-events-for-members.md) (ADRs 2430 to 2434): a ticket, a casual
+  visit or a one to one has one member price field, for any plan or chosen plans, and it needs
+  a live plan on the day of booking. An event is booked by name: a member, their children and up to
+  so many guests, each guest with their own link to sign. A new event starts with one place a person,
+  six a booking, five guests, money back until 7 days before, credit until 48 hours, then nothing;
+  one made before keeps no limits and no steps until the gym sets them. "Who's coming" on an event's
+  page ticks people in, sends one line to everyone and calls it off, and the refunds wait for a yes.
+  "Tell me" keeps no place. The demo gym has a barbecue free for members. Not built: gear on
+  tickets, a chat for an event and its card in the Home feed (both wait for those pieces).
 - [ADR 1350](../../docs/adr/1350-streams-group-classes.md): a stream groups classes ("Strength",
   "Mobility") and gives them a colour and icon; a class type is in one at most; members see the
   stream's name with a class; a class is added inside its stream, a weekly class for each time;
