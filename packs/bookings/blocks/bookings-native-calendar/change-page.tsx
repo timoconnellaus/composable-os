@@ -12,7 +12,8 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { Fragment, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View, Text as Words } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { TimeRow } from "../bookings-native-timetable/time-row.tsx";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
 import { List } from "../native-base/list.tsx";
@@ -70,7 +71,8 @@ export function ChangePage({
             <Fragment key={klass.id}>
               {i > 0 ? <View style={styles.divider} /> : null}
               <TimeRow
-                klass={klass}
+                {...timeOf(klass)}
+                action={t("gym.repeat.change")}
                 busy={change.to === klass.id}
                 disabled={change.to !== null}
                 onPress={() => void change.changeTo(klass.id)}
@@ -85,87 +87,13 @@ export function ChangePage({
   );
 }
 
-/** One time: when, who coaches it and the places left. The whole row is the press. */
-function TimeRow({
-  klass,
-  busy,
-  disabled,
-  onPress,
-}: {
-  klass: TimetableClass;
-  busy: boolean;
-  disabled: boolean;
-  onPress: () => void;
-}) {
+/** One time: when, who coaches it and the places left. */
+function timeOf(klass: TimetableClass) {
   const when = klass.startsAt ? dayAndTime(klass.startsAt, klass.timeZone) : "";
   const detail = [klass.staffMember?.name, placesLabel(klass.places)].filter(Boolean).join(" · ");
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${t("gym.repeat.changeTo")} ${when}, ${detail}`}
-      aria-busy={busy}
-      aria-disabled={disabled}
-      disabled={disabled}
-      onPress={onPress}
-      style={styles.row}
-    >
-      <View style={styles.words}>
-        <Words style={styles.when}>{when}</Words>
-        <Words style={styles.detail}>{detail}</Words>
-      </View>
-      <View style={[styles.pill, disabled && !busy ? styles.off : null]}>
-        {busy ? (
-          <View aria-hidden>
-            <ActivityIndicator color={theme.color.onPrimary} />
-          </View>
-        ) : (
-          <Words style={styles.change}>{t("gym.repeat.change")}</Words>
-        )}
-      </View>
-    </Pressable>
-  );
+  return { when, detail, said: `${t("gym.repeat.changeTo")} ${when}, ${detail}` };
 }
 
 const styles = StyleSheet.create({
   divider: { height: 1, alignSelf: "stretch", backgroundColor: theme.color.border },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    minHeight: 64,
-    paddingLeft: theme.space.md,
-    paddingRight: 12,
-    paddingVertical: 12,
-  },
-  words: { flex: 1, minWidth: 0, gap: 2 },
-  when: {
-    fontFamily: theme.font.family,
-    fontSize: theme.font.body,
-    lineHeight: 19,
-    fontWeight: "500",
-    fontVariant: ["tabular-nums"],
-    color: theme.color.text,
-  },
-  detail: {
-    fontFamily: theme.font.family,
-    fontSize: theme.font.small,
-    lineHeight: 16,
-    color: theme.color.muted,
-  },
-  pill: {
-    minWidth: 84,
-    minHeight: 40,
-    paddingHorizontal: theme.space.md,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 20,
-    backgroundColor: theme.color.primary,
-  },
-  change: {
-    fontFamily: theme.font.family,
-    fontSize: theme.font.body,
-    fontWeight: "600",
-    color: theme.color.onPrimary,
-  },
-  off: { opacity: 0.5 },
 });

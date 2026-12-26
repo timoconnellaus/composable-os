@@ -108,16 +108,19 @@ export function BookingPage({
     onDone: (was, what) => {
       // A late cancel or a waitlist left says what it cost; one in time can be taken back.
       if (what.kind !== "cancelled") return done({ message: what.said });
-      const message = t("gym.app.booking.cancelled", {
-        className: was.title ?? "Class",
-        when: startsLabel(was),
-      });
+      // With the make-up it gave, where it gave one, and until when that can be used.
+      const message = what.makeUpId
+        ? what.said
+        : t("gym.app.booking.cancelled", {
+            className: was.title ?? "Class",
+            when: startsLabel(was),
+          });
       // A class paid for by itself is refunded, not booked again.
       if (!was.classId || was.dropInOrderId) return done({ message: what.said });
       done({
         message,
         action: t("gym.app.undo"),
-        onAction: () => void bookBack(was, was.classId as string),
+        onAction: () => void bookBack(was, was.classId as string, what.makeUpId ?? was.holderId),
       });
     },
   });
@@ -164,13 +167,16 @@ export function BookingPage({
     };
   }
 
-  /** Undo: the same class for the same person, from what it was booked with, if it can be had. */
-  async function bookBack(was: MyBooking, classId: string) {
+  /**
+   * Undo: the same class for the same person, if it can be had: with the make-up the cancel gave in
+   * its place, or from what it was booked with.
+   */
+  async function bookBack(was: MyBooking, classId: string, holderId: string | null) {
     try {
       const answer = await book.mutateAsync({
         classId,
         ...(child ? { forPersonId: child } : {}),
-        ...(was.holderId ? { holderId: was.holderId } : {}),
+        ...(holderId ? { holderId } : {}),
         ...(was.online?.joining ? { online: true } : {}),
         waitlist: false,
       });

@@ -8,6 +8,7 @@
     "x.bookings.mine",
     "me.family",
     "x.bookings.book",
+    "x.bookings.payWith",
     "x.bookings.cancel",
     "x.bookings.leaveWaitlist",
     "x.bookings.repeatFor",
@@ -37,6 +38,8 @@
     "classes-view.tsx",
     "class-view.tsx",
     "repeat-parts.tsx",
+    "pay-with.tsx",
+    "time-row.tsx",
     "LICENSE"
   ],
   "dependsOn": ["native-agree", "native-base", "native-birth-date", "native-family"],

@@ -58,6 +58,7 @@ import {
   startsLabel,
   streamHex,
   useClassFinder,
+  usePaying,
   waitingFor,
   waitlistCloses,
   waitlistOpen,
@@ -71,6 +72,7 @@ import { SignStep } from "../web-family/sign-step.tsx";
 import { WhoFor } from "../web-family/who-for.tsx";
 import { type PayHooks, PayOrder } from "../web-pay/pay.tsx";
 import { useClassLink, useClock } from "./class-link.ts";
+import { PayWith } from "./pay-with.tsx";
 import {
   TimetableView,
   type TimetableViewAction,
@@ -92,7 +94,8 @@ type Hooks = Pick<
   | "useJoinLink"
   | "useGiveBirthDate"
 > &
-  Partial<SigningHooks>;
+  Partial<SigningHooks> &
+  Partial<Pick<BookingsHooks, "usePayWith">>;
 
 /** A cancel the host has answered "in time" or "late" for, waiting for the member to confirm. */
 type Preview = { classId: string; state: "cancelled" | "late_cancelled"; message: string };
@@ -358,6 +361,19 @@ export function Timetable({
     (opened && bookingFor(opened.id, mine.data?.bookings)) ?? null,
     now,
   );
+  // What pays for the opened class, while it is still to book.
+  const paysWith = usePaying(
+    { useState },
+    bookings,
+    opened &&
+      mine.data &&
+      opened.state !== "cancelled" &&
+      !opened.running &&
+      !opensLabel(opened) &&
+      !bookingFor(opened.id, mine.data.bookings)
+      ? { classId: opened.id, forPersonId: chosen?.personId }
+      : null,
+  );
   // A class that has started or ended since it was read: the host says what is on now.
   const passed = classes.some(
     (k) =>
@@ -434,10 +450,16 @@ export function Timetable({
   async function bookIt(klass: TimetableClass, online = false, said: string | null = null) {
     const name = klass.title ?? "Class";
     const first = said ? `${said} ` : "";
+    const holderId = paysWith.holderFor(klass.id, forPerson?.id);
     let outcome: AgreementsOutcome<BookResult>;
     try {
       outcome = await withAgreements(() =>
-        book.mutateAsync({ classId: klass.id, ...forWhom, ...(online ? { online: true } : {}) }),
+        book.mutateAsync({
+          classId: klass.id,
+          ...forWhom,
+          ...(holderId ? { holderId } : {}),
+          ...(online ? { online: true } : {}),
+        }),
       );
     } catch (error) {
       if (signingAsked(klass, error, online ? "online" : "book")) return;
@@ -644,7 +666,14 @@ export function Timetable({
         }
         empty={find.empty()}
         more={find.more}
-        opened={opened ? openedClass(opened, data, link, on, now) : null}
+        opened={
+          opened
+            ? {
+                ...openedClass(opened, data, link, on, now),
+                more: <PayWith paying={paysWith} zone={opened.timeZone} />,
+              }
+            : null
+        }
         onClose={() => setOpenId(null)}
         sheet={{
           ...find.sheet,

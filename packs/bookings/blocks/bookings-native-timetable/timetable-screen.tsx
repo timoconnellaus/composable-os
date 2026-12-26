@@ -94,6 +94,7 @@ import { WhoFor } from "../native-family/who-for.tsx";
 import { useClassLink, useClock, withLink } from "./class-link.tsx";
 import { ClassView, type ClassViewAction, type ClassViewProps } from "./class-view.tsx";
 import { FilterSheet } from "./filter-sheet.tsx";
+import { usePayWithRow } from "./pay-with.tsx";
 import { DatesPage, StopSheet } from "./repeat-parts.tsx";
 import {
   TimetableView,
@@ -118,7 +119,8 @@ type Hooks = Pick<
   | "useRepeatFollow"
   | "useBookDates"
 > &
-  Partial<SigningHooks>;
+  Partial<SigningHooks> &
+  Partial<Pick<BookingsHooks, "usePayWith">>;
 
 /** The agreements hooks the inline step uses; with the ask ones, a child can ask a parent. */
 export type TimetableAgreements = Pick<AgreementsHooks, "useDue" | "useAccept"> & Partial<AskHooks>;
@@ -412,6 +414,7 @@ export function TimetableScreen({
       setDue(null);
     };
     setProblem(null);
+    const holderId = paysWith.holderFor(klass.id, who?.id);
     let outcome: AgreementsOutcome<BookResult>;
     try {
       outcome = await withAgreements(() =>
@@ -419,6 +422,8 @@ export function TimetableScreen({
           classId: klass.id,
           ...(who ? { forPersonId: who.id } : {}),
           ...(press === "online" ? { online: true } : {}),
+          // The one they picked on its page to pay with, in place of the host's own.
+          ...(holderId ? { holderId } : {}),
           ...(agreed && press === "book" ? { waitlist: false } : {}),
         }),
       );
@@ -666,6 +671,13 @@ export function TimetableScreen({
   const answering = cancel.isPending || leave.isPending;
   const openedBooking = opened && bookingFor(opened.id, mine.data?.bookings);
   const link = useClassLink(bookings, openedBooking ?? null, now);
+  // What pays for the opened class, while it is still to book.
+  const paysWith = usePayWithRow(
+    bookings,
+    opened && mine.data && !openedBooking && !isPast(opened) && !opensLabel(opened)
+      ? { classId: opened.id, forPersonId: chosen?.personId, zone: opened.timeZone }
+      : null,
+  );
   // A class that has started or ended since it was read: the host says what is on now.
   const passed = classes.some(
     (k) =>
@@ -883,9 +895,10 @@ export function TimetableScreen({
       };
     }
     return {
-      // What would pay for the class is not given by the host before booking: the words name
-      // what a member holds.
-      line: t("gym.bookings.bookedWith", { membershipName: "your membership or pass" }),
+      // What the host says would pay for it; until it has, the words name what a member holds.
+      line: t("gym.bookings.bookedWith", {
+        membershipName: paysWith.title ?? "your membership or pass",
+      }),
       actions: [bookClass, ...joinOnline],
     };
   }
@@ -1011,7 +1024,7 @@ export function TimetableScreen({
           toast={toast}
           problem={(refusedHere && !refusedHere.agreed ? refusedHere.text : null) ?? weekly.problem}
           repeat={repeatOf(opened)}
-          rows={datesOf(opened)}
+          rows={[...paysWith.rows, ...datesOf(opened)]}
           {...footOf(opened)}
         />
       ) : (
@@ -1068,6 +1081,7 @@ export function TimetableScreen({
         }}
       />
       <StopSheet steps={weekly} />
+      {paysWith.sheet}
     </View>
   );
 }

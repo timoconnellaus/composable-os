@@ -21,6 +21,8 @@ type Asked = { bookingId: string } & (
 /** What was done, once the host has done it. */
 export interface CancelDone {
   kind: "cancelled" | "late_cancelled" | "left";
+  /** The make-up class it gave in place of the class (stage 182): what booking it back is paid with. */
+  makeUpId?: string | null;
   /** What it says of it: "Mobility: Cancelled. The class is back on your membership or pass." */
   said: string;
 }
@@ -93,7 +95,11 @@ export function useBookingCancel({
           refuse(booking.id, refusalMessage(result));
           return;
         }
-        done = { kind: sure.state, said: `${name}: ${result.message}` };
+        done = {
+          kind: sure.state,
+          makeUpId: result.makeUp?.id ?? null,
+          said: `${name}: ${result.message}`,
+        };
       }
       setAsked(null);
       onDone(booking, done);

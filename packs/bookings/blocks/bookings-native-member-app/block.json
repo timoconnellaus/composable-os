@@ -6,6 +6,7 @@
   "files": ["member-app.tsx", "home-screen.tsx", "book-tab.tsx", "LICENSE"],
   "dependsOn": [
     "bookings-native-check-in",
+    "bookings-native-make-ups",
     "bookings-native-parts",
     "bookings-native-timetable",
     "native-account",

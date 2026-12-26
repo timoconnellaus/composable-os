@@ -81,6 +81,7 @@ export function memberTabs({
   trainingParts?: readonly TabPart[];
   bookings: ComponentProps<typeof TimetableScreen>["bookings"] &
     ComponentProps<typeof BookingsScreen>["bookings"] &
+    ComponentProps<typeof HomeScreen>["bookings"] &
     CheckInHooks;
   /** Draws a QR code. With it, Account has the member's check-in code. */
   Qr?: QrCode;
@@ -124,9 +125,10 @@ export function memberTabs({
       icon: House,
       ownScreen: true,
       parts: home,
-      render: ({ open }) => (
+      render: ({ open, show }) => (
         <HomeScreen
           bookings={bookings}
+          show={show}
           onOpenBooking={(id) => open("calendar", id)}
           onBook={() => open("book")}
           bookLabel={bookLabel}

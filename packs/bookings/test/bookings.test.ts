@@ -179,6 +179,9 @@ describe("bookings pack (test host)", () => {
       "reminderMinutes",
       "dropInPrice",
       "staffOnly",
+      // Missed classes made up (stage 182).
+      "makeUps",
+      "makeUpIn",
       // Who it is for (stage 144, ADR 2041).
       "agesFrom",
       "agesTo",
@@ -445,6 +448,10 @@ describe("bookings pack (test host)", () => {
       ["repeatFollow", ["customer"], "write"],
       ["changeOptions", ["customer"], "read"],
       ["change", ["customer"], "write"],
+      // Stage 182: their make-up classes, the classes that take one, and what pays for a class.
+      ["makeUps", ["customer"], "read"],
+      ["makeUpClasses", ["customer"], "read"],
+      ["payWith", ["customer"], "read"],
     ]);
     // A parent or guardian staff linked reads and books for the child (ADR 0540).
     expect(m.objects.booking?.customer?.guardians).toEqual({ write: true, madeBy: "madeBy" });

@@ -53,6 +53,7 @@ import type {
   coachTimes,
 } from "../one-to-ones-coach.ts";
 import type { oneToOnePaid, oneToOneSave, oneToOneSetup } from "../one-to-ones-setup.ts";
+import type { payWith } from "../pay-with.ts";
 import type {
   bookDates,
   change,
@@ -120,6 +121,7 @@ import type {
 } from "../tools.ts";
 import type { ExtensionSettings, SettingChanges } from "./settings.ts";
 
+export * from "./make-ups.ts";
 export * from "./settings.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
@@ -147,6 +149,7 @@ export type BookingsOperations = SigningOperations & {
   "x.bookings.cancel": { kind: "mutation" } & Io<typeof cancel>;
   // Make-up classes (stage 182).
   "x.bookings.makeUps": { kind: "query" } & Io<typeof makeUps>;
+  "x.bookings.payWith": { kind: "query" } & Io<typeof payWith>;
   "x.bookings.makeUpClasses": { kind: "query" } & Io<typeof makeUpClasses>;
   "x.bookings.makeUpsFor": { kind: "query" } & Io<typeof makeUpsFor>;
   "x.bookings.makeUpGive": { kind: "mutation" } & Io<typeof makeUpGive>;
@@ -811,6 +814,7 @@ export const BOOKINGS_HOOKS_CALL = {
   useRoomHoursSave: ["openingHours.set"],
   useClassTypes: ["record.list"],
   useTerms: ["record.list"],
+  usePayWith: ["x.bookings.payWith"],
   useMakeUps: ["x.bookings.makeUps"],
   useMakeUpClasses: ["x.bookings.makeUpClasses"],
   useMakeUpsFor: ["x.bookings.makeUpsFor"],
@@ -1022,9 +1026,16 @@ function allBookingsHooks(
         }),
       );
     },
-    /** Someone's own make-up classes still to use, or a child's. */
-    useMakeUps(input: In<"x.bookings.makeUps"> = {}) {
-      return useQuery(api.query("x.bookings.makeUps", input));
+    /** The make-up classes the member and their children still have to use. */
+    useMakeUps() {
+      return useQuery(api.query("x.bookings.makeUps", {}));
+    },
+    /** What pays for a class, for them to change; not read until it is given (null). */
+    usePayWith(input: In<"x.bookings.payWith"> | null) {
+      return useQuery({
+        ...api.query("x.bookings.payWith", input ?? { classId: "none" }),
+        enabled: input !== null,
+      });
     },
     /** The classes that take one of their make-ups; not read until it is given (null). */
     useMakeUpClasses(input: In<"x.bookings.makeUpClasses"> | null) {

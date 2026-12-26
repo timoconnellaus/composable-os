@@ -1,7 +1,7 @@
 // The make-ups' tools (stage 182): a person's own make-ups and the classes that take one, and staff
 // adding one or taking it off with a reason. What a make-up pays for, for whom and until when is the
 // host's (ADR 2422).
-import { defineTool, momentAt, OpsCallError, z } from "@composable-os/sdk";
+import { dateIn, defineTool, momentAt, OpsCallError, z } from "@composable-os/sdk";
 import { MAKEUP } from "./make-ups.ts";
 import {
   byIds,
@@ -11,6 +11,7 @@ import {
   classOutput,
   DAY,
   describeClasses,
+  familyOf,
   type ListShape,
   type RecordShape,
   text,
@@ -27,6 +28,7 @@ const number = (value: unknown): number | null =>
 const makeUp = z.object({
   id: z.string(),
   until: z.string().nullable().describe("The end of its last day; null: no last day"),
+  lastDay: z.string().nullable().describe("Its last day, YYYY-MM-DD where the business is"),
   withinHours: z
     .number()
     .nullable()
@@ -45,17 +47,17 @@ interface AllowanceView {
   period?: { left?: number | null } | null;
 }
 
-/** Someone's make-ups still to use, the one that ends first first. */
+/** The make-ups of these people still to use, with whose each is, the one that ends first first. */
 async function readyOf(
   ctx: Ctx,
   read: "my.list" | "record.list",
-  personId: string,
-): Promise<(MakeUp & { reason: string | null })[]> {
+  people: readonly string[],
+): Promise<(MakeUp & { personId: string | null; reason: string | null })[]> {
   const { items } = await ctx.ops.call<ListShape>(read, {
     object: MAKEUP,
     filter: {
       and: [
-        { field: "person", op: "eq", value: personId },
+        { field: "person", op: "in", value: people },
         { field: "state", op: "eq", value: "ready" },
       ],
     },
@@ -95,12 +97,21 @@ async function readyOf(
     CLASS,
     [...missed.values()].map((b) => text(b.class)),
   );
+  // Their last days, by the business's own clock.
+  const zone = ready.some((r) => r.values.until)
+    ? (await ctx.ops.call<{ timezone: string }>("settings.timezone", {})).timezone
+    : null;
+  // In the order they end, one with no last day after the rest, whatever the database's order.
+  const ends = (r: RecordShape) => Date.parse(text(r.values.until) ?? "") || Number.MAX_VALUE;
+  ready.sort((a, b) => ends(a) - ends(b));
   return ready.map((r) => {
     const booking = missed.get(text(r.values.missed) ?? "");
     const klass = classes.get(text(booking?.class) ?? "");
     return {
       id: r.id,
+      personId: text(r.values.person),
       until: text(r.values.until),
+      lastDay: r.values.until ? dateIn(text(r.values.until), zone) : null,
       withinHours: number(r.values.withinHours),
       classTypes: listed(r.values.classTypes).flatMap((id) => {
         const name = text(types.get(id)?.name);
@@ -116,20 +127,41 @@ const id = z.string().min(1).max(64);
 
 export const makeUps = defineTool({
   description:
-    "The signed-in customer's own make-up classes still to use, or a child's (personId): each one's " +
-    "last day, the class types it can be used in, and the class it was for missing. A make-up is " +
+    "The make-up classes the signed-in customer, and each child linked to them, still has to use: " +
+    "whose each is, its last day, the class types it can be used in, and the class it was for missing. A make-up is " +
     "used by booking a class it is for (`book`, naming it as holderId, or left to the host), and " +
     "only for the person whose it is, never a brother or sister. Read-only.",
-  input: z.object({ personId: id.optional().describe("A child linked to them") }),
-  output: z.object({ makeUps: z.array(makeUp) }),
+  input: z.object({}),
+  output: z.object({
+    people: z
+      .array(
+        z.object({
+          personId: z.string(),
+          name: z.string(),
+          self: z.boolean(),
+          makeUps: z.array(makeUp),
+        }),
+      )
+      .describe("Only those with one still to use"),
+  }),
   risk: "read",
   audiences: ["customer"],
-  async handler(input, ctx) {
-    const whose =
-      input.personId ??
-      (await ctx.ops.call<{ self: { personId: string } }>("me.family", {})).self.personId;
-    const found = await readyOf(ctx, "my.list", whose);
-    return { makeUps: found.map(({ reason: _reason, ...rest }) => rest) };
+  async handler(_input, ctx) {
+    const { self, dependants } = await familyOf(ctx);
+    const everyone = [{ ...self, self: true }, ...dependants.map((d) => ({ ...d, self: false }))];
+    const found = await readyOf(
+      ctx,
+      "my.list",
+      everyone.map((one) => one.personId),
+    );
+    return {
+      people: everyone.flatMap((one) => {
+        const theirs = found
+          .filter((m) => m.personId === one.personId)
+          .map(({ reason: _reason, personId: _personId, ...rest }) => rest);
+        return theirs.length ? [{ ...one, makeUps: theirs }] : [];
+      }),
+    };
   },
 });
 
@@ -211,7 +243,7 @@ export const makeUpsFor = defineTool({
   permission: "bookings:desk",
   async handler(input, ctx) {
     const [found, settings, types] = await Promise.all([
-      readyOf(ctx, "record.list", input.personId),
+      readyOf(ctx, "record.list", [input.personId]),
       ctx.ops.call<{ items: { extension: string; values: Record<string, unknown> }[] }>(
         "extensionSettings.list",
         { extension: "bookings" },
@@ -224,7 +256,7 @@ export const makeUpsFor = defineTool({
     ]);
     const given = settings.items.find((s) => s.extension === "bookings")?.values.makeUps ?? "off";
     return {
-      makeUps: found,
+      makeUps: found.map(({ personId: _personId, ...rest }) => rest),
       on: given !== "off",
       classTypes: types.items.map((r) => ({
         id: r.id,

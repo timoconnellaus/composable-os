@@ -76,6 +76,7 @@ import { MAKE_UP_FIELDS, MAKE_UP_SPEC, makeUpObjects, makeUpSettings } from "./m
 import { memberOneToOneTools } from "./one-to-ones.ts";
 import { coachOneToOneTools } from "./one-to-ones-coach.ts";
 import { oneToOneSetupTools } from "./one-to-ones-setup.ts";
+import { payWith } from "./pay-with.ts";
 import {
   bookDates,
   change,
@@ -3205,6 +3206,8 @@ export default defineExtension({
     repeatStopFor,
     // Make-up classes (stage 182).
     ...makeUpTools,
+    // Which of what they hold pays for a class, for them to change (stage 182).
+    payWith,
   },
   automations: bookingsAutomations,
   dashboards: bookingsDashboards,
@@ -3328,6 +3331,15 @@ export default defineExtension({
       width: "wide",
       place: { key: "bookings", order: 15 },
       opens: ["roomDay", "roomFor"],
+    },
+    // A person's make-up classes (stage 182), for the desk: add one or take one off, with a reason.
+    personMakeUps: {
+      label: "Make-up classes",
+      block: "bookings-make-ups",
+      export: "PersonMakeUps",
+      width: "narrow",
+      opens: ["makeUpsFor", "makeUpGive"],
+      record: { object: "person", as: "personId", tab: "bookings" },
     },
     // Setting rooms up: what customers book, for how much, and which plans include it, where the
     // business has plans.
