@@ -74,7 +74,8 @@ const factLookStyles = StyleSheet.create({
     textAlign: "right",
   },
   ticked: { flexDirection: "row", alignItems: "center", gap: 6 },
-  fills: { flex: 1, minWidth: 0 },
+  // Next to a long label both give way, so neither is squeezed to a letter a line.
+  fills: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
   value2: { textDecorationLine: "underline", color: theme.color.primaryText },
 });
 

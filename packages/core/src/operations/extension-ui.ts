@@ -13,17 +13,21 @@ import {
   type ObjectManifest,
   RECORD_TAB_KEYS,
   type RecordViewManifest,
+  type SaidNumber,
   type ScreenManifest,
   type SettingManifest,
+  saidAs,
   type ToolManifest,
   tabLabel,
 } from "@composable-os/sdk";
 import { z } from "zod";
+import { papersToRenew } from "../agreements/numbers.ts";
 import { ValidationError } from "../errors.ts";
 import { extensionLabel } from "../extensions/label.ts";
 import { getObject } from "../fields/index.ts";
 import type { Filter } from "../filter.ts";
-import { defineOperation } from "../operation.ts";
+import { notifyStatements } from "../notifications/send.ts";
+import { defineOperation, type HandlerContext } from "../operation.ts";
 import { currentProduct, inProductWords } from "../product.ts";
 import { assertRecordedFrom } from "../staffing/pay.ts";
 import { recordedFromDeclaration } from "../staffing/rosterers.ts";
@@ -45,7 +49,7 @@ interface ActiveManifest {
   };
 }
 
-async function activeManifests(ctx: {
+export async function activeManifests(ctx: {
   db: import("kysely").Kysely<import("@composable-os/db").CoreDatabase>;
 }): Promise<ActiveManifest[]> {
   const rows = await ctx.db
@@ -420,6 +424,7 @@ const extensionSettingsSchema = z.object({
       label: z.string(),
       description: z.string().nullable(),
       required: z.boolean(),
+      byLocation: z.boolean().describe("A location may have its own (location.values.set)"),
       default: settingValue,
       min: z.number().nullable(),
       max: z.number().nullable(),
@@ -461,6 +466,7 @@ function describeSettings(
       label: s.label,
       description: s.description ?? null,
       required: Boolean(s.required),
+      byLocation: Boolean(s.byLocation),
       default: s.default ?? null,
       min: s.min ?? null,
       max: s.max ?? null,
@@ -503,6 +509,85 @@ export const extensionSettingsList = defineOperation({
   },
 });
 
+/** Whether a setting takes a value: the usual one, or a location's own (ADR 2280). */
+export function settingAccepts(setting: SettingManifest, value: unknown): boolean {
+  return (
+    (setting.type === "text" && typeof value === "string") ||
+    (setting.type === "boolean" && typeof value === "boolean") ||
+    (setting.type === "number" &&
+      typeof value === "number" &&
+      Number.isFinite(value) &&
+      (setting.min === undefined || value >= setting.min) &&
+      (setting.max === undefined || value <= setting.max)) ||
+    (setting.type === "select" &&
+      typeof value === "string" &&
+      (setting.options ?? []).some((o) => o.value === value))
+  );
+}
+/**
+ * A number a paper states changed (ADR 2392): the admins are told which papers now say the old one.
+ * The papers people signed, and the version in force, keep their words.
+ */
+async function tellOfPapers(
+  ctx: HandlerContext,
+  declared: Record<string, SettingManifest>,
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+): Promise<void> {
+  const say = (values: Record<string, unknown>): SaidNumber[] =>
+    Object.entries(declared).flatMap(([name, s]) => {
+      const value = values[name] ?? s.default;
+      return s.says && typeof value === "number"
+        ? [{ name: s.says.name, words: saidAs(value, s.says.as), label: s.label }]
+        : [];
+    });
+  for (const paper of await papersToRenew(ctx.db, say(before), say(after))) {
+    const plan = await notifyStatements(
+      ctx.db,
+      {
+        to: [{ role: "admin" }],
+        type: "system.message",
+        title: paper.title,
+        body: paper.body,
+        dedupeKey: `agreement.numbers:${paper.id}:${ctx.now}`,
+        source: { actor: "system" },
+      },
+      ctx.now,
+    );
+    ctx.write(...plan.statements);
+  }
+}
+
+/**
+ * The settings of the extension whose tool asks, and of no other (stage 143, ADR 2031): a member's
+ * call follows a setting of its pack (whether members may make their own workouts) without
+ * `extensionSettings.list`, which is staff's. The host names the extension, never the input, and
+ * what of it the member hears is the tool's own reviewed answer.
+ */
+export const extensionSettingsMine = defineOperation({
+  name: "extensionSettings.mine",
+  description:
+    "From a tool: the current values of the calling extension's own settings (defaults where " +
+    "unset), for a tool that customers and visitors may call. Never another extension's. " +
+    "Read-only.",
+  input: z.object({}).strict(),
+  output: z.object({ values: z.record(z.string(), settingValue) }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["staff", "customer", "public"],
+  toolOnly: true,
+  // Reads one row of core_extension_settings, which the visibility seam does not cover (ADR 0413).
+  hostInternal: true,
+  mcp: { expose: false },
+  async handler(_input, ctx) {
+    const id = ctx.callingTool?.extension ?? ctx.extension?.id;
+    const ext = id ? (await activeManifests(ctx)).find((e) => e.id === id) : undefined;
+    if (!ext) throw new ValidationError("Only an active extension's own tool may ask");
+    const stored = await storedSettings(ctx, [ext.id]);
+    return { values: describeSettings(ext, stored.get(ext.id)).values };
+  },
+});
+
 export const extensionSettingsUpdate = defineOperation({
   name: "extensionSettings.update",
   description:
@@ -537,18 +622,7 @@ export const extensionSettingsUpdate = defineOperation({
         delete next[name];
         continue;
       }
-      const ok =
-        (setting.type === "text" && typeof value === "string") ||
-        (setting.type === "boolean" && typeof value === "boolean") ||
-        (setting.type === "number" &&
-          typeof value === "number" &&
-          Number.isFinite(value) &&
-          (setting.min === undefined || value >= setting.min) &&
-          (setting.max === undefined || value <= setting.max)) ||
-        (setting.type === "select" &&
-          typeof value === "string" &&
-          (setting.options ?? []).some((o) => o.value === value));
-      if (!ok) {
+      if (!settingAccepts(setting, value)) {
         throw new ValidationError(`Invalid value for ${setting.label}`, { field: name });
       }
       next[name] = value;
@@ -580,6 +654,7 @@ export const extensionSettingsUpdate = defineOperation({
           }),
         ),
     );
+    await tellOfPapers(ctx, declared, stored?.value ?? {}, next);
     ctx.recordChange({
       object: "extension",
       id: ext.id,
@@ -594,5 +669,6 @@ export const extensionSettingsUpdate = defineOperation({
 export const extensionUiOperations = [
   viewRecordViews,
   extensionSettingsList,
+  extensionSettingsMine,
   extensionSettingsUpdate,
 ] as const;

@@ -15,6 +15,8 @@ export interface ClassListViewWorkRow {
   divider: boolean;
   /** Their bookings are on hold: said beside the name, never why (stage 146). */
   onHold?: boolean;
+  /** What the class needs that they do not have (any more): "Needs Reformer Intro" (stage 157). */
+  missing?: string | null;
   /** Said beside the name, with the line written for coaches under it, never an answer (stage 177). */
   healthNote?: boolean;
   healthLine?: string;
@@ -34,6 +36,8 @@ export interface ClassListViewField {
   line: string;
   checked: boolean;
   onHold?: boolean;
+  /** What the class needs that they do not have (any more): "Needs Reformer Intro" (stage 157). */
+  missing?: string | null;
   /** Said beside the name, with the line written for coaches under it, never an answer (stage 177). */
   healthNote?: boolean;
   healthLine?: string;
@@ -52,11 +56,30 @@ export interface ClassListViewProps {
   pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
 }
 
-function HealthNoteBadge() {
+/** What staff see beside a name: on hold and never why, what they are missing, and a health note. */
+function Marks({
+  onHold,
+  missing,
+  healthNote,
+}: Pick<ClassListViewField, "onHold" | "missing" | "healthNote">) {
   return (
-    <Badge variant="secondary" data-cos="part:booking.healthNote">
-      {t("gym.bookings.healthNote")}
-    </Badge>
+    <>
+      {onHold ? (
+        <Badge className="phone:self-start" variant="warning">
+          {t("gym.bookings.onHold")}
+        </Badge>
+      ) : null}
+      {missing ? (
+        <Badge className="phone:self-start" variant="warning">
+          {missing}
+        </Badge>
+      ) : null}
+      {healthNote ? (
+        <Badge className="phone:self-start" variant="secondary" data-cos="part:booking.healthNote">
+          {t("gym.bookings.healthNote")}
+        </Badge>
+      ) : null}
+    </>
   );
 }
 
@@ -111,10 +134,7 @@ export function ClassListView({
                           <div className="flex flex-col gap-1.5 items-start min-w-0 flex-1 overflow-hidden">
                             <div className="flex flex-wrap gap-2 items-center">
                               <FieldLabel>{field.name}</FieldLabel>
-                              {field.onHold && (
-                                <Badge variant="warning">{t("gym.bookings.onHold")}</Badge>
-                              )}
-                              {field.healthNote && <HealthNoteBadge />}
+                              <Marks {...field} />
                             </div>
                             <FieldDescription className="self-stretch">
                               {field.line}
@@ -149,13 +169,10 @@ export function ClassListView({
                     state="default"
                     divider={workRow.divider}
                     fact1={workRow.fact1}
-                    hasAction={workRow.onHold || workRow.healthNote || false}
+                    hasAction={Boolean(workRow.onHold || workRow.missing || workRow.healthNote)}
                     action={
                       <div className="flex flex-wrap gap-2 phone:self-start">
-                        {workRow.onHold && (
-                          <Badge variant="warning">{t("gym.bookings.onHold")}</Badge>
-                        )}
-                        {workRow.healthNote && <HealthNoteBadge />}
+                        <Marks {...workRow} />
                       </div>
                     }
                     hasAttention={false}

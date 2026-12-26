@@ -58,6 +58,15 @@ async function create(object: string, values: Record<string, unknown>): Promise<
   ).id;
 }
 
+const newChild = async () =>
+  (
+    await run<{ id: string }>(
+      "person.create",
+      { givenName: "Leo", familyName: unique("Nair"), birthDate: "2017-05-01" },
+      staff(),
+    )
+  ).id;
+
 /** A plan at `amount` (in dollars) every fortnight, with these joining fees. */
 async function newPlan(amount: number, fees: [string, number][] = [], every = {}) {
   const plan = await create("plan", { title: unique("Unlimited"), status: "on_sale", uses: 3 });
@@ -385,6 +394,61 @@ describe("joining fees", () => {
     expect((await quote()).fees).toHaveLength(1);
   });
 
+  it("a year paid at once for a child makes the child a member, and not who paid", async () => {
+    const year = await newPlan(1200, [["Joining fee", 90]], {
+      unit: "once",
+      count: null,
+      lengthUnit: "months",
+      length: 12,
+    });
+    const leo = await newChild();
+    await run(
+      "person.link.add",
+      { guardianId: priya.principal.personId, dependantId: leo },
+      staff(),
+    );
+    const buy = (forPersonId?: string) =>
+      run<{ id: string; total: number }>(
+        "order.start",
+        {
+          lines: [{ object: PLAN, id: year.plan, quantity: 1, priceId: year.price }],
+          ...(forPersonId ? { forPersonId } : {}),
+        },
+        as(priya),
+      );
+    const paid = async (order: { id: string }) => {
+      await run("order.checkout", { id: order.id, returnUrl: RETURN }, as(priya));
+      await payments.providerPays(order.id);
+    };
+    const quoted = async (by: ReturnType<typeof as>, personId?: string) =>
+      (
+        await run<{ today: number }>(
+          "subscription.quote",
+          {
+            plan: { object: PLAN, id: year.plan },
+            priceId: year.price,
+            once: true,
+            ...(personId ? { personId } : {}),
+          },
+          by,
+        )
+      ).today;
+    const first = await buy(leo);
+    expect(first.total).toBe(129_000);
+    await paid(first);
+    // What each is told before they pay is what the order comes to.
+    expect((await buy(leo)).total).toBe(120_000);
+    expect(await quoted(as(priya), leo)).toBe(120_000);
+    expect(await quoted(as(priya))).toBe(129_000);
+    expect(await refusal(quoted(as(priya), await newChild()))).toMatchObject({
+      code: "not_found",
+    });
+    const own = await buy();
+    expect(own.total).toBe(129_000);
+    await paid(own);
+    expect((await buy()).total).toBe(120_000);
+  });
+
   it("staff leave one out for a person; the person cannot", async () => {
     const bought = await newPlan(62, [["Joining fee", 75]]);
     const fees = await run<{ items: { id: string }[] }>(
@@ -597,15 +661,7 @@ describe("a payment that fails", () => {
 
   it("the children of who owes are held only when the business says so", async () => {
     await on(null);
-    const child = String(
-      (
-        (await run(
-          "person.create",
-          { givenName: "Leo", familyName: unique("Nair"), birthDate: "2017-05-01" },
-          staff(),
-        )) as { id: string }
-      ).id,
-    );
+    const child = await newChild();
     await run(
       "person.link.add",
       { guardianId: priya.principal.personId, dependantId: child },
@@ -617,6 +673,13 @@ describe("a payment that fails", () => {
     const childMay = async () => (await personMay(db.query, child, now)).book;
     expect(await childMay()).toBe(true);
     await run("person.hold.settings.update", { owingChildren: true }, staff());
+    expect(await childMay()).toBe(false);
+    // Grown up, and nobody was asked to stay linked: a parent's debt is not theirs any more.
+    const birthDate = async (value: string) =>
+      run("person.birthDate.set", { personId: child, birthDate: value }, staff());
+    await birthDate("2000-05-01");
+    expect(await childMay()).toBe(true);
+    await birthDate("2017-05-01");
     expect(await childMay()).toBe(false);
     await run("person.hold.settings.update", { owingChildren: false }, staff());
   });

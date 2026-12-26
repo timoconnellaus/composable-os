@@ -19,9 +19,11 @@ import {
   PageLayout as PageLayoutPart,
   type PageLayoutProps as PartProps,
 } from "@composable-os/ui/components/page-layout";
-import { Link, type LinkProps, useMatches } from "@tanstack/react-router";
+import { Link, type LinkProps, useMatches, useRouter } from "@tanstack/react-router";
 import { useRef } from "react";
+import { useWayBack } from "#/lib/back-trail";
 import { useScrollMemory } from "#/lib/scroll-memory";
+import { HrefLink } from "../href-link.tsx";
 
 export { SaveBar, useScrollElement } from "@composable-os/ui/components/page-layout";
 export type { PageWidth };
@@ -59,20 +61,41 @@ export function PageLayout({ back, scrollId = "page", width, ...props }: PageLay
   }
   // With scroll "none" there is no body element, and nothing is kept.
   useScrollMemory(bodyRef, scrollId);
+  const router = useRouter();
+  // With the one side menu, where the person came from (ADR 2700); else the page's own way back.
+  const wayBack = useWayBack(() =>
+    back
+      ? {
+          href: router.buildLocation({
+            to: back.to,
+            search: back.search,
+            params: back.params,
+          } as never).href,
+          label: back.label,
+        }
+      : null,
+  );
   return (
     <PageLayoutPart
       {...props}
       width={pageWidth}
       bodyRef={bodyRef}
       back={
-        back && (
+        wayBack ? (
+          <PageBack asChild>
+            <HrefLink href={wayBack.href}>
+              <PageBackMark />
+              {wayBack.label}
+            </HrefLink>
+          </PageBack>
+        ) : back ? (
           <PageBack asChild>
             <Link to={back.to} search={back.search} params={back.params}>
               <PageBackMark />
               {back.label}
             </Link>
           </PageBack>
-        )
+        ) : undefined
       }
     />
   );

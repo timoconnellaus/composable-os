@@ -1,0 +1,17 @@
+{
+  "name": "web-locations",
+  "pack": null,
+  "skin": "web",
+  "operations": [
+    "location.shown",
+    "location.page",
+    "me.location.get",
+    "me.location.set",
+    "openingHours.now"
+  ],
+  "files": ["location-page.tsx", "your-location.tsx", "LICENSE"],
+  "dependsOn": ["ui-badge", "ui-button", "ui-field"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

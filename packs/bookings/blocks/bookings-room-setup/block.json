@@ -5,6 +5,7 @@
   "operations": [
     "x.bookings.roomSetup",
     "x.bookings.roomSave",
+    "needs.choices",
     "openingHours.get",
     "openingHours.set"
   ],
@@ -17,6 +18,7 @@
     "ui-field",
     "ui-input",
     "ui-item",
+    "ui-needs-pick",
     "ui-page-layout",
     "ui-picker",
     "ui-select",

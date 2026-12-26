@@ -66,6 +66,8 @@ const fixture = (id: string) =>
       inDay: { type: "number", label: "In a day" },
       inRow: { type: "number", label: "In a row" },
       overlap: { type: "boolean", label: "Two at the same time", default: true },
+      late: { type: "number", label: "Free to change until, minutes before", default: 60 },
+      changes: { type: "boolean", label: "Members can change to another time", default: true },
     },
     objects: {
       kind: {
@@ -136,11 +138,12 @@ const fixture = (id: string) =>
           person: { type: "relation", label: "Person", to: "person" },
           holder: { type: "text", label: "Paid from" },
           kindId: { type: "relation", label: "Kind", to: `${id}.kind`, readOnly: true },
+          movedFrom: { type: "relation", label: "Moved from", to: `${id}.booking` },
           paidOtherwise: { type: "boolean", label: "Paid at the desk", readOnly: true },
           state: {
             type: "select",
             label: "State",
-            options: ["booked", "waiting", "cancelled"].map((value) => ({
+            options: ["booked", "waiting", "cancelled", "moved"].map((value) => ({
               value,
               label: value,
             })),
@@ -158,6 +161,16 @@ const fixture = (id: string) =>
               to: "cancelled",
               by: ["staff", "customer"],
               final: true,
+            },
+            {
+              from: "booked",
+              to: "moved",
+              by: ["staff", "customer"],
+              final: true,
+              customerWindow: {
+                until: { at: "klass.startsAt", minutesBefore: { setting: "late" } },
+              },
+              customerIf: "changes",
             },
           ],
         },
@@ -183,7 +196,8 @@ const fixture = (id: string) =>
             person: "person",
             holder: "holder",
             spendIn: ["booked"],
-            returnIn: ["cancelled"],
+            returnIn: ["cancelled", "moved"],
+            movedFrom: { field: "movedFrom", state: "moved" },
             at: "klass.startsAt",
             copy: { kindId: "klass.kind" },
             waived: "paidOtherwise",
@@ -726,5 +740,71 @@ describe("who may ask", () => {
     await expect(ask({ kind: "public" }, b.principal.personId)).rejects.toMatchObject({
       code: "forbidden",
     });
+  });
+});
+
+describe("a member changing to another time (ADR 2262)", () => {
+  const FIRST = "2026-03-03T07:00:00.000Z";
+  const OTHER = "2026-03-04T07:00:00.000Z";
+  const stateOf = async (id: string) =>
+    (await rawSql.first<{ state: string }>(`SELECT state FROM x_${ext}_booking WHERE id = ?`, id))
+      ?.state;
+
+  it("holds the new place and gives the old one up together, inside the limit", async () => {
+    await setting({ atOnce: 1 });
+    const who = await person();
+    const old = await casual(await klass(FIRST), who);
+    const made = await casual(await klass(OTHER), who, NOW, { movedFrom: old });
+    expect(await stateOf(old)).toBe("moved");
+    expect(await stateOf(made)).toBe("booked");
+  });
+
+  it("to a full class changes nothing", async () => {
+    const who = await person();
+    const old = await casual(await klass(FIRST), who);
+    const full = await klass(OTHER, { places: 1 });
+    await casual(full, await person());
+    const error = await refused(casual(full, who, NOW, { movedFrom: old }));
+    expect(error.details).toMatchObject({ rule: "capacity" });
+    expect(await stateOf(old)).toBe("booked");
+    expect(await activeOf(who)).toBe(1);
+  });
+
+  it("is refused once a cancel would be late, and to a class not open yet", async () => {
+    const who = await person();
+    const old = await casual(await klass(FIRST), who);
+    const other = await klass(OTHER);
+    const late = await refused(casual(other, who, "2026-03-03T06:00:01.000Z", { movedFrom: old }));
+    expect(late.details).toMatchObject({ rule: "state_window_closed" });
+    const far = await klass("2026-03-20T07:00:00.000Z");
+    const early = await refused(casual(far, who, NOW, { movedFrom: old }));
+    expect(early.details).toMatchObject({ rule: "state_window_not_open" });
+    expect(await stateOf(old)).toBe("booked");
+  });
+
+  it("is refused where the business turned it off", async () => {
+    await setting({ changes: false });
+    const who = await person();
+    const old = await casual(await klass(FIRST), who);
+    const error = await refused(casual(await klass(OTHER), who, NOW, { movedFrom: old }));
+    expect(error.details).toMatchObject({ rule: "state_staff_only" });
+    expect(await stateOf(old)).toBe("booked");
+  });
+
+  it("never someone else's: it is a booking that is not there", async () => {
+    const old = await casual(await klass(FIRST), await person());
+    const error = await refused(
+      casual(await klass(OTHER), await person(), NOW, { movedFrom: old }),
+    );
+    expect(error.code).toBe("not_found");
+    expect(await stateOf(old)).toBe("booked");
+  });
+
+  it("takes a boolean setting, on a move by a customer", () => {
+    const broken = JSON.parse(JSON.stringify(fixture("badmove")));
+    broken.objects.booking.states.moves[2].customerIf = "atOnce";
+    expect(validateManifest(broken).issues.map((i) => i.path)).toContain(
+      "objects.booking.states.moves.2.customerIf",
+    );
   });
 });

@@ -5,9 +5,13 @@
 // Linking reads people only through the existing same-email rule (`checkPerson`, ADR 0247), and
 // creates a Person only through `person.create`, so uniqueness, search, assignment and audit hold
 // as for any Person.
+
 import { type CoreDatabase, type CrmDb, type CustomerLinkState, flag } from "@composable-os/db";
 import { type Compilable, type Kysely, type RawBuilder, sql } from "kysely";
 import { z } from "zod";
+import { ageOn } from "../ages/dates.ts";
+import { loadAgeSettings } from "../ages/settings.ts";
+import { birthDatesOf, businessDayAt } from "../ages/store.ts";
 import { checkPerson } from "../duplicates/check.ts";
 import { ConfigError, ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { newId } from "../ids.ts";
@@ -50,20 +54,17 @@ export function foldedSql(column: string): RawBuilder<string> {
 }
 
 /**
- * The People one-per-Person rules count as `personId` (ADR 0692): the Person, and every Person
- * with an address whose folded form is one of theirs (one in the Trash too: their trial and intro
- * offer still count while they could be restored). A subquery of `person_id`, for
- * `where(column, "in", …)`: two bound values, however many People share the address.
+ * The People one-per-Person rules count as `personId` (ADRs 0692 and 2303): the Person, and every
+ * Person with the same address (its +tag aside), the same mobile, or the same name and date of
+ * birth. The database's own rule (`core_same_people`, migration 2500), which its triggers ask too,
+ * so a limit read before a purchase and the one its write meets are the same. One in the Trash
+ * counts while they could be restored. A subquery of `person_id`, for `where(column, "in", …)`:
+ * one bound value.
  */
 export function samePeople(db: Kysely<CoreDatabase>, personId: string) {
   return db
-    .selectFrom("core_person_emails as mine")
-    .innerJoin("core_person_emails as theirs", (join) =>
-      join.on(sql<boolean>`${foldedSql("theirs.email")} = ${foldedSql("mine.email")}`),
-    )
-    .select("theirs.person_id")
-    .where("mine.person_id", "=", personId)
-    .union(db.selectFrom("core_person").select("id as person_id").where("id", "=", personId));
+    .selectFrom(sql<{ person_id: string }>`core_same_people(${personId})`.as("same"))
+    .select("same.person_id");
 }
 
 export interface CustomerAccount {
@@ -187,6 +188,7 @@ export async function customerCodeReason(
   if (await isErased(db, address)) return null;
   const account = await loadCustomerByEmail(db, address);
   if (account) return account.status === "active" ? "account" : null;
+  if ((await tooYoungToSignIn(db, address, now)).length) return null;
   const signup = await loadCustomerSignup(db);
   if (signup === "open") return "open";
   const invite = await db
@@ -204,6 +206,29 @@ export async function customerCodeReason(
     if (found.state === "on_sale") return "subscription";
   }
   return null;
+}
+
+/**
+ * The people `address` belongs to when every one of them is a child under the age the business gives
+ * a sign-in of their own from (stage 163, ADR 2230; Settings, Ages and families); empty otherwise. A
+ * parent acts for them until then. Someone with no date of birth held is not known to be a child. Not
+ * asked for an account that is there already.
+ */
+export async function tooYoungToSignIn(
+  db: Kysely<CoreDatabase>,
+  address: string,
+  now: string,
+): Promise<string[]> {
+  const people = await sameEmailPeople(db, address);
+  if (!people.length) return [];
+  const { signInFrom } = await loadAgeSettings(db);
+  const today = await businessDayAt(db, now);
+  const dates = await birthDatesOf(db, people);
+  const young = people.every((id) => {
+    const held = dates.get(id);
+    return held !== undefined && ageOn(held.birthDate, today) < signInFrom;
+  });
+  return young ? people : [];
 }
 
 /**

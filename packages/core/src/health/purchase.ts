@@ -104,10 +104,16 @@ export async function enforceHealthPurchase(
     guest: boolean;
     personId: string | null;
     agreements: readonly GuestAcceptance[] | undefined;
+    /** What the bought record books, when it is made in this batch and cannot be read. */
+    books?: readonly HeldThing[] | undefined;
   },
 ): Promise<void> {
   const training = lines.filter((l) => pointsOfObjects([l.object]).length > 0);
   if (!training.length) return;
+  const everythingBought = async () => [
+    ...(await Promise.all(training.map((l) => boughtThings(ctx, l)))).flat(),
+    ...(buying.books ?? []),
+  ];
   const refuse = (message: string, logged: string | null) =>
     new ValidationError(message, {
       rule: HELD_RULE,
@@ -116,7 +122,7 @@ export async function enforceHealthPurchase(
   if (buying.guest) {
     const held = await answersHold(ctx.db, buying.agreements);
     if (!held.length) return;
-    const bought = (await Promise.all(training.map((l) => boughtThings(ctx, l)))).flat();
+    const bought = await everythingBought();
     const stops = held.find(
       (h) =>
         !h.only.length ||
@@ -142,7 +148,7 @@ export async function enforceHealthPurchase(
     );
   }
   if (!may.some.length) return;
-  const bought = (await Promise.all(training.map((l) => boughtThings(ctx, l)))).flat();
+  const bought = await everythingBought();
   const held: StopReason[] = holdingThese(may, bought);
   if (held.length) {
     throw refuse(heldThingWords(held, hears), heldThingWords(held, { why: false }));

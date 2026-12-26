@@ -12,7 +12,7 @@ Each tool is called as `x.offers.<tool>`. Its description is the one a model rea
 
 ### discounts
 
-The business's discounts (promo codes, members' prices and customer rates): their terms, state (draft, active = live, paused, ended), and how often each was used and what it took off paid orders (in minor units, cents). Use state to narrow it ('which codes are live?'). Never shows single-use codes (they are kept as their hash). Read-only.
+The business's offers (promo codes, members' prices, offers on memberships and passes): their terms, who can have each, state (draft, active = live, paused, ended), how often each was used, what it took off and what the people who used it have paid since (in minor units, cents). Use state to narrow it ('which codes are live?'). Never shows single-use codes (they are kept as their hash). Read-only.
 
 |  |  |
 | --- | --- |
@@ -46,10 +46,31 @@ The business's discounts (promo codes, members' prices and customer rates): thei
 | `discounts[].totalUses` | number or null | yes |   |   |
 | `discounts[].perPerson` | number or null | yes |   |   |
 | `discounts[].minSpend` | number or null | yes |   |   |
-| `discounts[].used` | number | yes |   | Orders paid with it |
-| `discounts[].held` | number | yes |   | Unpaid orders holding a use of it |
-| `discounts[].given` | number | yes |   | Money it took off paid orders, in the currency's minor unit |
+| `discounts[].note` | string or null | yes |   |   |
+| `discounts[].organisations` | array of string | yes |   |   |
+| `discounts[].tag` | string or null | yes |   |   |
+| `discounts[].payments` | number or null | yes |   | Of a membership's first payments; null: every one |
+| `discounts[].second` | number or null | yes |   |   |
+| `discounts[].third` | number or null | yes |   |   |
+| `discounts[].later` | number or null | yes |   |   |
+| `discounts[].gift` | string or null | yes |   |   |
+| `discounts[].giftPass` | string or null | yes |   |   |
+| `discounts[].plans` | array of string | yes |   | Only these membership plans; empty: as appliesTo says |
+| `discounts[].whoCan` | array of string | yes |   | Who can have it; empty: anyone |
+| `discounts[].whoAway` | number or null | yes |   |   |
+| `discounts[].whoPostcodes` | string or null | yes |   |   |
+| `discounts[].whoProofs` | array of string | yes |   |   |
+| `discounts[].whoPlans` | array of string | yes |   |   |
+| `discounts[].agesFrom` | number or null | yes |   |   |
+| `discounts[].agesTo` | number or null | yes |   |   |
+| `discounts[].agesIn` | `"years"`, `"months"` | yes |   |   |
+| `discounts[].used` | number | yes |   | Orders and memberships paid with it |
+| `discounts[].held` | number | yes |   | Unpaid ones holding a use of it |
+| `discounts[].given` | number | yes |   | Money it took off what was paid, in the currency's minor unit |
+| `discounts[].paidAfter` | number | yes |   | What the people who used it have paid since, beside that purchase, less refunds, in the minor unit |
 | `truncated` | boolean | yes |   |   |
+| `currency` | string or null | yes |   | What the amounts are in; null: not chosen yet |
+| `sold` | array of `"bookings.booking"`, `"ticketing.tickettype"`, `"memberships.plan"`, `"memberships.passtype"`, `"courses.course"`, `"courses.bundle"`, `"shop.variant"` | yes |   | What this business has for an offer to be on |
 
 ### codeBatches
 
@@ -81,7 +102,7 @@ The batches of single-use codes made for one discount: how many were made, how m
 
 ### draftDiscount
 
-Draft a discount: a promo code for a campaign (code = a word such as JANUARY26), a member's price (automatic = true, who = members, kind = price or percent, appliesTo = what it covers), a customer rate (automatic, who = organisation with organisations) or a discount for single-use codes (no code; a person then makes a batch). It is made as a draft and applies to nobody until a person makes it live with activateDiscount. The host refuses a code shorter than 6 characters or one another discount has. Returns the draft.
+Draft an offer: a promo code for a campaign (code = a word such as JANUARY26), a member's price (automatic = true, who = members, kind = price or percent, appliesTo = what it covers), an offer on memberships (appliesTo memberships.plan, or plans, with payments for the first few), a family discount (whoCan families, with second, third and later), something free with a purchase (kind free), a customer rate (automatic, who = organisation with organisations) or one for single-use codes (no code; a person then makes a batch). whoCan says who can have it. It is made as a draft and applies to nobody until a person makes it live with activateDiscount. The host refuses a code shorter than 6 characters or one another discount has. Returns the draft.
 
 |  |  |
 | --- | --- |
@@ -94,7 +115,7 @@ Draft a discount: a promo code for a campaign (code = a word such as JANUARY26),
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `name` | string | yes | min length 1, max length 120 |   |
-| `kind` | `"percent"`, `"amount"`, `"price"` | yes |   | percent: a percentage off; amount: money off the order; price: a set price each |
+| `kind` | `"percent"`, `"amount"`, `"price"`, `"free"` | yes |   | percent: a percentage off; amount: money off the order, or off each payment of a membership; price: a set price each; free: something given with it (gift, giftPass) |
 | `percent` | number |   | ≥ 1, ≤ 100 | For percent: 1 to 100 |
 | `amount` | number |   | ≥ 0 | For amount: the money off, in the currency's major unit; for price: what each costs |
 | `automatic` | boolean |   |   | True: applies by itself with no code (a member's price, a customer rate) |
@@ -102,13 +123,28 @@ Draft a discount: a promo code for a campaign (code = a word such as JANUARY26),
 | `who` | `"anyone"`, `"signed_in"`, `"members"`, `"new_customers"`, `"organisation"`, `"tag"` |   |   | Who it is for. Anything but anyone needs a signed-in buyer |
 | `organisations` | array of string |   | at most 50 | Organisation ids, for who = organisation |
 | `tag` | string |   | max length 80 | The tag, for who = tag |
-| `appliesTo` | array of `"bookings.booking"`, `"ticketing.tickettype"`, `"memberships.passtype"`, `"courses.course"`, `"courses.bundle"`, `"shop.variant"` |   | at most 6 | What it covers (drop-ins, tickets, passes, courses, goods). Empty: everything |
+| `appliesTo` | array of `"bookings.booking"`, `"ticketing.tickettype"`, `"memberships.plan"`, `"memberships.passtype"`, `"courses.course"`, `"courses.bundle"`, `"shop.variant"` |   | at most 7 | What it covers (drop-ins, tickets, passes, courses, goods). Empty: everything |
 | `from` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | First day it applies, in the business's time zone |
 | `until` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Last day it applies, in the business's time zone |
 | `totalUses` | integer |   | ≥ 1, ≤ 9007199254740991 | Most orders in total |
 | `perPerson` | integer |   | ≥ 1, ≤ 9007199254740991 | Most orders per person |
 | `minSpend` | number |   | ≥ 0 | Least the covered lines must cost |
 | `note` | string |   | max length 2000 | Why it exists, for staff |
+| `payments` | integer |   | ≥ 1, ≤ 12 | On a membership: the first so many payments. Left out: every payment, for as long as it is theirs; with a code, the first |
+| `second` | number |   | ≥ 1, ≤ 100 | For families: % off the second child's plan |
+| `third` | number |   | ≥ 1, ≤ 100 | % off the third child's; left out: the second's |
+| `later` | number |   | ≥ 1, ≤ 100 | % off every later child's; left out: the third's |
+| `gift` | string |   | max length 120 | For free: what they get, as they read it |
+| `giftPass` | string |   | min length 1, max length 64 | For free: the pass type they are given when they pay (Memberships) |
+| `plans` | array of string |   | at most 50 | Only these membership plans; leave memberships.plan out of appliesTo with it |
+| `whoCan` | array of `"new"`, `"returning"`, `"locals"`, `"proof"`, `"families"`, `"members"` |   | at most 6 | Who can have it, more than one: new (never a plan, a pass or a class), returning (away whoAway months), locals (whoPostcodes), proof (whoProofs), families, members (whoPlans). Empty: anyone |
+| `whoAway` | integer |   | ≥ 1, ≤ 120 | For returning: months away |
+| `whoPostcodes` | string |   | max length 2000 | For locals: postcodes with commas between |
+| `whoProofs` | array of string |   | at most 50 | For proof: the kinds taken. Empty: any |
+| `whoPlans` | array of string |   | at most 50 | For members: on these plans. Empty: any |
+| `agesFrom` | integer |   | ≥ 0, ≤ 120 | The youngest it is for |
+| `agesTo` | integer |   | ≥ 0, ≤ 120 | The oldest it is for, included |
+| `agesIn` | `"years"`, `"months"` |   |   | What the ages are in |
 
 #### Output
 
@@ -129,6 +165,24 @@ Draft a discount: a promo code for a campaign (code = a word such as JANUARY26),
 | `totalUses` | number or null | yes |   |   |
 | `perPerson` | number or null | yes |   |   |
 | `minSpend` | number or null | yes |   |   |
+| `note` | string or null | yes |   |   |
+| `organisations` | array of string | yes |   |   |
+| `tag` | string or null | yes |   |   |
+| `payments` | number or null | yes |   | Of a membership's first payments; null: every one |
+| `second` | number or null | yes |   |   |
+| `third` | number or null | yes |   |   |
+| `later` | number or null | yes |   |   |
+| `gift` | string or null | yes |   |   |
+| `giftPass` | string or null | yes |   |   |
+| `plans` | array of string | yes |   | Only these membership plans; empty: as appliesTo says |
+| `whoCan` | array of string | yes |   | Who can have it; empty: anyone |
+| `whoAway` | number or null | yes |   |   |
+| `whoPostcodes` | string or null | yes |   |   |
+| `whoProofs` | array of string | yes |   |   |
+| `whoPlans` | array of string | yes |   |   |
+| `agesFrom` | number or null | yes |   |   |
+| `agesTo` | number or null | yes |   |   |
+| `agesIn` | `"years"`, `"months"` | yes |   |   |
 | `open` | object | yes |   |   |
 | `open.object` | string | yes |   |   |
 | `open.id` | string | yes |   |   |
@@ -150,21 +204,36 @@ Change a discount's terms: what is off, what it covers, who it is for, its dates
 | --- | --- | --- | --- | --- |
 | `discountId` | string | yes | min length 1, max length 64 |   |
 | `name` | string |   | min length 1, max length 120 |   |
-| `kind` | `"percent"`, `"amount"`, `"price"` |   |   | percent: a percentage off; amount: money off the order; price: a set price each |
+| `kind` | `"percent"`, `"amount"`, `"price"`, `"free"` |   |   | percent: a percentage off; amount: money off the order, or off each payment of a membership; price: a set price each; free: something given with it (gift, giftPass) |
+| `automatic` | boolean |   |   | True: applies by itself with no code (a member's price, a customer rate) |
+| `who` | `"anyone"`, `"signed_in"`, `"members"`, `"new_customers"`, `"organisation"`, `"tag"` |   |   | Who it is for. Anything but anyone needs a signed-in buyer |
 | `percent` | number or null |   |   |   |
 | `amount` | number or null |   |   |   |
-| `automatic` | boolean |   |   | True: applies by itself with no code (a member's price, a customer rate) |
 | `code` | string or null |   |   |   |
-| `who` | `"anyone"`, `"signed_in"`, `"members"`, `"new_customers"`, `"organisation"`, `"tag"` |   |   | Who it is for. Anything but anyone needs a signed-in buyer |
 | `organisations` | array of string or null |   |   |   |
 | `tag` | string or null |   |   |   |
-| `appliesTo` | array of `"bookings.booking"`, `"ticketing.tickettype"`, `"memberships.passtype"`, `"courses.course"`, `"courses.bundle"`, `"shop.variant"` or null |   |   |   |
+| `appliesTo` | array of `"bookings.booking"`, `"ticketing.tickettype"`, `"memberships.plan"`, `"memberships.passtype"`, `"courses.course"`, `"courses.bundle"`, `"shop.variant"` or null |   |   |   |
 | `from` | string or null |   |   |   |
 | `until` | string or null |   |   |   |
 | `totalUses` | integer or null |   |   |   |
 | `perPerson` | integer or null |   |   |   |
 | `minSpend` | number or null |   |   |   |
 | `note` | string or null |   |   |   |
+| `payments` | integer or null |   |   |   |
+| `second` | number or null |   |   |   |
+| `third` | number or null |   |   |   |
+| `later` | number or null |   |   |   |
+| `gift` | string or null |   |   |   |
+| `giftPass` | string or null |   |   |   |
+| `plans` | array of string or null |   |   |   |
+| `whoCan` | array of `"new"`, `"returning"`, `"locals"`, `"proof"`, `"families"`, `"members"` or null |   |   |   |
+| `whoAway` | integer or null |   |   |   |
+| `whoPostcodes` | string or null |   |   |   |
+| `whoProofs` | array of string or null |   |   |   |
+| `whoPlans` | array of string or null |   |   |   |
+| `agesFrom` | integer or null |   |   |   |
+| `agesTo` | integer or null |   |   |   |
+| `agesIn` | `"years"`, `"months"` or null |   |   |   |
 
 #### Output
 
@@ -185,6 +254,111 @@ Change a discount's terms: what is off, what it covers, who it is for, its dates
 | `totalUses` | number or null | yes |   |   |
 | `perPerson` | number or null | yes |   |   |
 | `minSpend` | number or null | yes |   |   |
+| `note` | string or null | yes |   |   |
+| `organisations` | array of string | yes |   |   |
+| `tag` | string or null | yes |   |   |
+| `payments` | number or null | yes |   | Of a membership's first payments; null: every one |
+| `second` | number or null | yes |   |   |
+| `third` | number or null | yes |   |   |
+| `later` | number or null | yes |   |   |
+| `gift` | string or null | yes |   |   |
+| `giftPass` | string or null | yes |   |   |
+| `plans` | array of string | yes |   | Only these membership plans; empty: as appliesTo says |
+| `whoCan` | array of string | yes |   | Who can have it; empty: anyone |
+| `whoAway` | number or null | yes |   |   |
+| `whoPostcodes` | string or null | yes |   |   |
+| `whoProofs` | array of string | yes |   |   |
+| `whoPlans` | array of string | yes |   |   |
+| `agesFrom` | number or null | yes |   |   |
+| `agesTo` | number or null | yes |   |   |
+| `agesIn` | `"years"`, `"months"` | yes |   |   |
+
+### saveOffer
+
+Save a whole offer from the offer editor, a new one or one there is: what they get, on what, who can have it, when, and how it is taken. A term left out is emptied; who it was for under the older `who` stays unless given. `live` true puts it on sale, or keeps it on sale; false leaves its state as it is (a new one is a draft). An offer that could never apply is not put on sale, and the answer says what it lacks. What people already bought stays as it was. For a person with offers:manage; the assistant's call waits for one. Returns the offer.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `offers:manage` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `offerId` | string |   | min length 1, max length 64 | The offer to change; left out, a new one |
+| `name` | string | yes | min length 1, max length 120 |   |
+| `kind` | `"percent"`, `"amount"`, `"price"`, `"free"` | yes |   | percent: a percentage off; amount: money off the order, or off each payment of a membership; price: a set price each; free: something given with it (gift, giftPass) |
+| `automatic` | boolean |   | default `true` | True: applies by itself with no code (a member's price, a customer rate) |
+| `who` | `"anyone"`, `"signed_in"`, `"members"`, `"new_customers"`, `"organisation"`, `"tag"` |   |   | Who it is for. Anything but anyone needs a signed-in buyer |
+| `percent` | number or null |   |   |   |
+| `amount` | number or null |   |   |   |
+| `code` | string or null |   |   |   |
+| `organisations` | array of string or null |   |   |   |
+| `tag` | string or null |   |   |   |
+| `appliesTo` | array of `"bookings.booking"`, `"ticketing.tickettype"`, `"memberships.plan"`, `"memberships.passtype"`, `"courses.course"`, `"courses.bundle"`, `"shop.variant"` or null |   |   |   |
+| `from` | string or null |   |   |   |
+| `until` | string or null |   |   |   |
+| `totalUses` | integer or null |   |   |   |
+| `perPerson` | integer or null |   |   |   |
+| `minSpend` | number or null |   |   |   |
+| `note` | string or null |   |   |   |
+| `payments` | integer or null |   |   |   |
+| `second` | number or null |   |   |   |
+| `third` | number or null |   |   |   |
+| `later` | number or null |   |   |   |
+| `gift` | string or null |   |   |   |
+| `giftPass` | string or null |   |   |   |
+| `plans` | array of string or null |   |   |   |
+| `whoCan` | array of `"new"`, `"returning"`, `"locals"`, `"proof"`, `"families"`, `"members"` or null |   |   |   |
+| `whoAway` | integer or null |   |   |   |
+| `whoPostcodes` | string or null |   |   |   |
+| `whoProofs` | array of string or null |   |   |   |
+| `whoPlans` | array of string or null |   |   |   |
+| `agesFrom` | integer or null |   |   |   |
+| `agesTo` | integer or null |   |   |   |
+| `agesIn` | `"years"`, `"months"` or null |   |   |   |
+| `live` | boolean |   | default `false` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `name` | string or null | yes |   |   |
+| `state` | string or null | yes |   |   |
+| `kind` | string or null | yes |   |   |
+| `percent` | number or null | yes |   |   |
+| `amount` | number or null | yes |   |   |
+| `automatic` | boolean | yes |   |   |
+| `code` | string or null | yes |   | The shared promo code, if it has one |
+| `who` | string or null | yes |   |   |
+| `appliesTo` | array of string | yes |   |   |
+| `from` | string or null | yes |   |   |
+| `until` | string or null | yes |   |   |
+| `totalUses` | number or null | yes |   |   |
+| `perPerson` | number or null | yes |   |   |
+| `minSpend` | number or null | yes |   |   |
+| `note` | string or null | yes |   |   |
+| `organisations` | array of string | yes |   |   |
+| `tag` | string or null | yes |   |   |
+| `payments` | number or null | yes |   | Of a membership's first payments; null: every one |
+| `second` | number or null | yes |   |   |
+| `third` | number or null | yes |   |   |
+| `later` | number or null | yes |   |   |
+| `gift` | string or null | yes |   |   |
+| `giftPass` | string or null | yes |   |   |
+| `plans` | array of string | yes |   | Only these membership plans; empty: as appliesTo says |
+| `whoCan` | array of string | yes |   | Who can have it; empty: anyone |
+| `whoAway` | number or null | yes |   |   |
+| `whoPostcodes` | string or null | yes |   |   |
+| `whoProofs` | array of string | yes |   |   |
+| `whoPlans` | array of string | yes |   |   |
+| `agesFrom` | number or null | yes |   |   |
+| `agesTo` | number or null | yes |   |   |
+| `agesIn` | `"years"`, `"months"` | yes |   |   |
 
 ### activateDiscount
 
@@ -223,6 +397,24 @@ Make a draft or paused discount live: from now on the host applies it to every o
 | `totalUses` | number or null | yes |   |   |
 | `perPerson` | number or null | yes |   |   |
 | `minSpend` | number or null | yes |   |   |
+| `note` | string or null | yes |   |   |
+| `organisations` | array of string | yes |   |   |
+| `tag` | string or null | yes |   |   |
+| `payments` | number or null | yes |   | Of a membership's first payments; null: every one |
+| `second` | number or null | yes |   |   |
+| `third` | number or null | yes |   |   |
+| `later` | number or null | yes |   |   |
+| `gift` | string or null | yes |   |   |
+| `giftPass` | string or null | yes |   |   |
+| `plans` | array of string | yes |   | Only these membership plans; empty: as appliesTo says |
+| `whoCan` | array of string | yes |   | Who can have it; empty: anyone |
+| `whoAway` | number or null | yes |   |   |
+| `whoPostcodes` | string or null | yes |   |   |
+| `whoProofs` | array of string | yes |   |   |
+| `whoPlans` | array of string | yes |   |   |
+| `agesFrom` | number or null | yes |   |   |
+| `agesTo` | number or null | yes |   |   |
+| `agesIn` | `"years"`, `"months"` | yes |   |   |
 
 ### pauseDiscount
 
@@ -261,6 +453,24 @@ Pause a live discount: it applies to no new order until it is made live again. O
 | `totalUses` | number or null | yes |   |   |
 | `perPerson` | number or null | yes |   |   |
 | `minSpend` | number or null | yes |   |   |
+| `note` | string or null | yes |   |   |
+| `organisations` | array of string | yes |   |   |
+| `tag` | string or null | yes |   |   |
+| `payments` | number or null | yes |   | Of a membership's first payments; null: every one |
+| `second` | number or null | yes |   |   |
+| `third` | number or null | yes |   |   |
+| `later` | number or null | yes |   |   |
+| `gift` | string or null | yes |   |   |
+| `giftPass` | string or null | yes |   |   |
+| `plans` | array of string | yes |   | Only these membership plans; empty: as appliesTo says |
+| `whoCan` | array of string | yes |   | Who can have it; empty: anyone |
+| `whoAway` | number or null | yes |   |   |
+| `whoPostcodes` | string or null | yes |   |   |
+| `whoProofs` | array of string | yes |   |   |
+| `whoPlans` | array of string | yes |   |   |
+| `agesFrom` | number or null | yes |   |   |
+| `agesTo` | number or null | yes |   |   |
+| `agesIn` | `"years"`, `"months"` | yes |   |   |
 
 ### endDiscount
 
@@ -299,6 +509,24 @@ End a discount for good: it applies to no new order and cannot be made live agai
 | `totalUses` | number or null | yes |   |   |
 | `perPerson` | number or null | yes |   |   |
 | `minSpend` | number or null | yes |   |   |
+| `note` | string or null | yes |   |   |
+| `organisations` | array of string | yes |   |   |
+| `tag` | string or null | yes |   |   |
+| `payments` | number or null | yes |   | Of a membership's first payments; null: every one |
+| `second` | number or null | yes |   |   |
+| `third` | number or null | yes |   |   |
+| `later` | number or null | yes |   |   |
+| `gift` | string or null | yes |   |   |
+| `giftPass` | string or null | yes |   |   |
+| `plans` | array of string | yes |   | Only these membership plans; empty: as appliesTo says |
+| `whoCan` | array of string | yes |   | Who can have it; empty: anyone |
+| `whoAway` | number or null | yes |   |   |
+| `whoPostcodes` | string or null | yes |   |   |
+| `whoProofs` | array of string | yes |   |   |
+| `whoPlans` | array of string | yes |   |   |
+| `agesFrom` | number or null | yes |   |   |
+| `agesTo` | number or null | yes |   |   |
+| `agesIn` | `"years"`, `"months"` | yes |   |   |
 
 ### generateCodes
 
@@ -387,6 +615,10 @@ Stop single-use codes working, typed as they were given out (a code that leaked)
 
 None.
 
+## Offers on memberships and passes
+
+An offer can be on chosen membership plans, give a pass free, and be for people on chosen plans. On only while [memberships](/packs/memberships/) is installed and on.
+
 ## Dashboards
 
 | Dashboard | Label | Widgets |
@@ -398,5 +630,7 @@ None.
 The operations its code may call through `ctx.ops`, as its manifest asks for them.
 
 - [`query.sql`](/reference/operations/query/#querysql)
+- [`order.settings.get`](/reference/operations/order/#ordersettingsget)
+- [`schema.objects`](/reference/operations/schema/#schemaobjects)
 
 Host modules it asks for: `ops`.

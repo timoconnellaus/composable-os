@@ -165,6 +165,7 @@ One version of an item that is bought and counted (large, black), with its price
   },
   "sellable": {
     "price": "price",
+    "usedIn": "in_person",
     "maxPerOrder": "maxPerOrder",
     "goods": {
       "soldIn": "item.whereSold"
@@ -258,6 +259,7 @@ A way an order's goods reach the buyer: posted, collected, or taken now at the b
   },
   "sellable": {
     "price": "price",
+    "usedIn": "in_person",
     "delivery": {
       "kind": "kind",
       "freeOver": "freeOver",

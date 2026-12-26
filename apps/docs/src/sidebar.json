@@ -60,6 +60,36 @@
         ]
       },
       {
+        "label": "Community",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "packs/community"
+          },
+          {
+            "slug": "packs/community/data-model"
+          },
+          {
+            "slug": "packs/community/tools"
+          },
+          {
+            "slug": "packs/community/permissions"
+          },
+          {
+            "slug": "packs/community/screens"
+          },
+          {
+            "slug": "packs/community/messages"
+          },
+          {
+            "slug": "packs/community/settings"
+          },
+          {
+            "slug": "packs/community/decisions"
+          }
+        ]
+      },
+      {
         "label": "Content",
         "collapsed": true,
         "items": [
@@ -1140,6 +1170,30 @@
             "slug": "capabilities/today/decisions"
           }
         ]
+      },
+      {
+        "label": "Who can have it",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/who-can-have-it"
+          },
+          {
+            "slug": "capabilities/who-can-have-it/operations"
+          },
+          {
+            "slug": "capabilities/who-can-have-it/permissions"
+          },
+          {
+            "slug": "capabilities/who-can-have-it/behaviours"
+          },
+          {
+            "slug": "capabilities/who-can-have-it/screens"
+          },
+          {
+            "slug": "capabilities/who-can-have-it/decisions"
+          }
+        ]
       }
     ]
   },
@@ -1218,6 +1272,9 @@
             "slug": "reference/operations/automation"
           },
           {
+            "slug": "reference/operations/bring"
+          },
+          {
             "slug": "reference/operations/build"
           },
           {
@@ -1237,6 +1294,9 @@
           },
           {
             "slug": "reference/operations/checklist"
+          },
+          {
+            "slug": "reference/operations/circle"
           },
           {
             "slug": "reference/operations/code"
@@ -1308,6 +1368,9 @@
             "slug": "reference/operations/extensionsettings"
           },
           {
+            "slug": "reference/operations/family"
+          },
+          {
             "slug": "reference/operations/fieldoptions"
           },
           {
@@ -1377,6 +1440,9 @@
             "slug": "reference/operations/my"
           },
           {
+            "slug": "reference/operations/needs"
+          },
+          {
             "slug": "reference/operations/note"
           },
           {
@@ -1410,6 +1476,9 @@
             "slug": "reference/operations/personcode"
           },
           {
+            "slug": "reference/operations/phone"
+          },
+          {
             "slug": "reference/operations/photo"
           },
           {
@@ -1425,6 +1494,9 @@
             "slug": "reference/operations/practitioner"
           },
           {
+            "slug": "reference/operations/proof"
+          },
+          {
             "slug": "reference/operations/public"
           },
           {
@@ -1438,6 +1510,9 @@
           },
           {
             "slug": "reference/operations/recurring"
+          },
+          {
+            "slug": "reference/operations/repeat"
           },
           {
             "slug": "reference/operations/residency"
@@ -1474,6 +1549,9 @@
           },
           {
             "slug": "reference/operations/setup"
+          },
+          {
+            "slug": "reference/operations/signing"
           },
           {
             "slug": "reference/operations/staffing"
@@ -1540,6 +1618,9 @@
           },
           {
             "slug": "reference/operations/widget"
+          },
+          {
+            "slug": "reference/operations/wording"
           }
         ]
       },

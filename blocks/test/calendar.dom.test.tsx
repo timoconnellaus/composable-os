@@ -46,7 +46,11 @@ afterEach(() => {
   Object.assign(phone, { action: "saved", granted: true, asked: 0, events: [] });
 });
 
-const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+// Turns, not a wait in milliseconds: on a busy machine an answer can take longer than any one wait.
+const settle = () =>
+  act(async () => {
+    for (let i = 0; i < 20; i++) await new Promise((done) => setTimeout(done, 0));
+  });
 const words = () => el.textContent ?? "";
 const button = (name: string | RegExp) => {
   const found = [...el.querySelectorAll("rn-pressable, button, a")].find((b) => {

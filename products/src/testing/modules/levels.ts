@@ -1,5 +1,6 @@
 import { expect } from "vitest";
-import { dateOf, first, holding, type Journey } from "./journey.ts";
+import type { Customer, ProductHost } from "../index.ts";
+import { create, dateOf, first, HOUR, holding, type Journey, ZONE } from "./journey.ts";
 
 type Set = {
   id: string;
@@ -18,9 +19,34 @@ type Mine = {
   }[];
 };
 
+type Said = { result: string; reason?: string; message?: string };
+
+/** A session that needs the ticket first, and what it says to somebody before they have it. */
+async function needing(host: ProductHost, customer: Customer, skillId: string | undefined) {
+  const type = await create(host.admin, "bookings.classtype", {
+    name: "Roof access",
+    needs: { match: "all", items: [{ of: "levels.skill", id: skillId }] },
+  });
+  const startsAt = Date.now() + 5 * HOUR;
+  const session = await create(host.admin, "bookings.class", {
+    classType: type.id,
+    startsAt: new Date(startsAt).toISOString(),
+    endsAt: new Date(startsAt + HOUR).toISOString(),
+    timezone: ZONE,
+    places: 6,
+  });
+  const input = { classId: session.id, personId: customer.personId, paidAtDesk: true };
+  return {
+    atTheDesk: () => host.staff.call<Said>("x.bookings.bookFor", input),
+    themselves: () => customer.call<Said>("x.bookings.book", { classId: session.id }),
+  };
+}
+
 /**
  * The owner sets up two grades and a ticket that lasts a year. Staff give someone the ticket and
  * the first grade, tick what the next takes and move them up; the person sees where they are.
+ * A session that needs the ticket is booked by nobody without it, and by them the moment it is
+ * ticked (stage 157).
  */
 export const levels: Journey = async (host) => {
   const save = async (input: Record<string, unknown>) =>
@@ -42,7 +68,13 @@ export const levels: Journey = async (host) => {
   const customer = await host.customer("grader");
   const { personId } = customer;
   const coach = holding(host, "staffmember");
+  const roof = await needing(host, customer, ticket.skill?.id);
+  for (const told of [await roof.atTheDesk(), await roof.themselves()]) {
+    expect(told).toMatchObject({ result: "refused", reason: "needs" });
+    expect(told.message).toContain("Roof access needs Working at heights first.");
+  }
   await coach.call("x.levels.tickSkill", { personId, skillId: ticket.skill?.id });
+  expect((await roof.atTheDesk()).result).toBe("booked");
   await coach.call("x.levels.move", { personId, levelId: one?.id, from: null });
   const task = first(two?.skills, "the second grade's skill");
   await coach.call("x.levels.tickSkill", { personId, skillId: task.id });

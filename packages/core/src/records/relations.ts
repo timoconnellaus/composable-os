@@ -6,6 +6,8 @@
 
 import { catalogue, jsonColumn } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
+import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
+import { listObjects } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 
 const IDENT = /^[a-z][a-z0-9_]*$/;
@@ -44,6 +46,64 @@ export async function relationColumnsTo(
   return out;
 }
 
+/**
+ * Two People merged can each hold a private record (ADR 2030) a uniqueness rule allows one of: a
+ * weekly goal each. No staff can read either, so none could settle it before the merge: the
+ * survivor's stays, and the duplicate's goes in the Trash. Queued before the records move.
+ */
+function queuePrivateDuplicates(ctx: HandlerContext, fromId: string, toId: string): void {
+  for (const object of listObjects()) {
+    const kept = object.customer?.private;
+    const owner = object.customer?.field;
+    const table = objectTableOf(object.name);
+    if (kept === undefined || !owner || !table) continue;
+    const column = (field: string) => {
+      const name = fieldStorage(object.name, field)?.column;
+      return name ? q(name) : null;
+    };
+    const person = column(owner);
+    const by = typeof kept === "object" ? column(kept.field) : null;
+    if (!person || (typeof kept === "object" && !by)) continue;
+    for (const rule of object.unique ?? []) {
+      if (!rule.fields.includes(owner)) continue;
+      const others = rule.fields.filter((f) => f !== owner).map(column);
+      const state = rule.states && object.states ? column(object.states.field) : null;
+      const empty = rule.whenEmpty === undefined ? null : column(rule.whenEmpty);
+      // A rule whose column is gone has no index (reconcile/indexes.ts).
+      if (others.includes(null) || (rule.states && !state)) continue;
+      if (rule.whenEmpty !== undefined && !empty) continue;
+      const params: string[] = [];
+      const bind = (value: string) => {
+        params.push(value);
+        return "?";
+      };
+      const counted = (alias: string) => [
+        `${alias}.deleted_at IS NULL`,
+        ...(state ? [`${alias}.${state} IN (${(rule.states ?? []).map(bind).join(", ")})`] : []),
+        ...(empty ? [`${alias}.${empty} IS NULL`] : []),
+      ];
+      const set = `deleted_at = ${bind(ctx.now)}, deleted_by = ${bind(ctx.user.id)}`;
+      const theirs = [
+        `d.${person} = ${bind(fromId)}`,
+        ...counted("d"),
+        ...(typeof kept === "object" ? [`d.${by} IN (${kept.in.map(bind).join(", ")})`] : []),
+      ];
+      const survivors = [
+        `s.${person} = ${bind(toId)}`,
+        ...counted("s"),
+        ...others.map((c) => `s.${c} = d.${c}`),
+      ];
+      ctx.write(
+        CompiledQuery.raw(
+          `UPDATE ${q(table)} AS d SET ${set} WHERE ${theirs.join(" AND ")}
+             AND EXISTS (SELECT 1 FROM ${q(table)} AS s WHERE ${survivors.join(" AND ")})`,
+          params,
+        ),
+      );
+    }
+  }
+}
+
 /** Queues one UPDATE per relation column pointing at `object`, moving `fromId` to `toId`. */
 export async function queueRepointRelations(
   ctx: HandlerContext,
@@ -51,6 +111,7 @@ export async function queueRepointRelations(
   fromId: string,
   toId: string,
 ): Promise<void> {
+  if (object === "person") queuePrivateDuplicates(ctx, fromId, toId);
   for (const { table, column, many } of await relationColumnsTo(ctx, object)) {
     const t = q(table);
     const c = q(column);

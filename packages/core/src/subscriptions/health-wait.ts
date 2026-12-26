@@ -25,11 +25,11 @@ import { JOINING_FEE } from "../owing/charges.ts";
 import { jsonList } from "../records/common.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { NO_MOVE, readFromProvider } from "./changes.ts";
+import { type AgreedPrice, dealTerms } from "./deals.ts";
 import { askEraseEnd } from "./erase.ts";
 import type { SubscriptionRow } from "./events.ts";
 import type { JoiningFee } from "./fees.ts";
-import type { PlanPrice } from "./prices.ts";
-import { addLength, joiningTerms, type PayDay } from "./terms.ts";
+import { addLength, type PayDay } from "./terms.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -47,9 +47,8 @@ const ASK_AGAIN_MS = 60 * MINUTE;
 const PAGE_OVER_MS = 3 * DAY;
 const ASKS_A_TICK = 50;
 
-/** What was agreed at joining, for `joiningTerms` to count from the day they can train. */
-export interface WaitTerms {
-  price: PlanPrice;
+/** What was agreed at joining, its offer too, for `dealTerms` to count from the day they can train. */
+export interface WaitTerms extends AgreedPrice {
   trialDays: number | null;
   freeUntil: string | null;
   payDay: PayDay | null;
@@ -262,8 +261,9 @@ async function startOne(ctx: Asking, row: Waiting, now: string): Promise<boolean
       }
     }
     const soon = plus(now, START_SOON_MS);
-    const joined = joiningTerms({
-      ...terms,
+    const joined = dealTerms(terms, {
+      trialDays: terms.trialDays,
+      payDay: terms.payDay,
       freeUntil: terms.freeUntil && terms.freeUntil > soon ? terms.freeUntil : null,
       now: soon,
       timeZone: (await loadGeneralSettings(ctx.db)).timezone || "UTC",
@@ -279,7 +279,8 @@ async function startOne(ctx: Asking, row: Waiting, now: string): Promise<boolean
     await ctx.db
       .updateTable("core_subscription")
       .set({
-        ...(checkout
+        // A move of its own agreed at joining; one written since (a birthday) is left alone.
+        ...(checkout?.moves_after
           ? moveFrom(
               { ...checkout, first_until: null },
               { trialEnd: startsAt, currentPeriodStart: null },

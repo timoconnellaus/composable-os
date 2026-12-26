@@ -43,6 +43,7 @@ import {
   type ViewDefaults,
   type ViewSearch,
 } from "#/components/views/view-state";
+import { useAddAsked } from "#/lib/back-trail";
 import { countQueryOptions, useRecordCount } from "#/lib/count";
 import { callOp } from "#/lib/operations";
 import { errorMessage, readCached } from "#/lib/query";
@@ -146,6 +147,8 @@ function ObjectList({ info }: { info: ObjectInfo }) {
   );
   const view = useViewState({ object: definition, defaults, search, setSearch });
   const [creating, setCreating] = useState(false);
+  // Add in the one side menu opens the list with its form open (ADR 2700).
+  useAddAsked(() => setCreating(Boolean(info.byHand)));
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
   // Selection (and bulk actions) only when the object has an owner to assign by rules, or a bulk

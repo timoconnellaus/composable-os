@@ -12,6 +12,8 @@
 // in its `operations`, and no price, buy hook or checkout in its code. Stage 32a adds the
 // subscription's billing operations (start, cancel, resume, the portal) and their hooks, and holds
 // every native block to them whether marked or not: in the app a subscription is read only.
+// Stage 171 lets the app sell what is used in person, by card: a block that does is not marked, and
+// a marked one may not name that either.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,6 +22,8 @@ import {
   BILLING_HOOK,
   BILLING_OPERATION,
   codeOnly,
+  IN_APP_HOOK,
+  IN_APP_OPERATION,
   PURCHASE_OPERATION,
 } from "../packages/create-composable-os/src/purchase-rules.ts";
 
@@ -73,7 +77,7 @@ export function lintNoPurchase(source) {
   codeOnly(source)
     .split("\n")
     .forEach((line, index) => {
-      if (PURCHASE_CODE.test(line))
+      if (PURCHASE_CODE.test(line) || IN_APP_HOOK.test(line))
         problems.push({ line: index + 1, rule: "no-purchase", message: NO_PURCHASE });
     });
   return problems;
@@ -413,6 +417,84 @@ export function lintDependsOn(dir, spec, names, given = GIVEN) {
   return problems;
 }
 
+// A pack's block never reaches into another pack by a path (ADR 1790): `cos add` does not copy a
+// path out of the pack, so the copy would not compile. Nor does one skin import the other's screens
+// (ADR 0401), from a library or from the block beside it: web and native share a pack's client,
+// never a view.
+
+/** Blocks that reached into another pack before the rule. Remove one with its import. */
+export const REACHES = {
+  "rostering-away": "jobs",
+  "rostering-time": "jobs",
+};
+
+const NATIVE_ONLY = /^(?:react-native(?:$|[-/])|expo(?:$|[-/])|@react-native|@expo\/)/;
+const WEB_ONLY = /^(?:react-dom|radix-ui|@radix-ui|lucide-react|@composable-os\/ui)(?:$|\/)/;
+
+/** The skin of the block a path is in (`undefined` when it is in no block). */
+function skinAt(root, path) {
+  const block = /^(?:.*\/)?blocks\/[^/]+(?=\/)/.exec(path)?.[0];
+  const spec = block && join(root, block, "block.json");
+  return spec && existsSync(spec) ? JSON.parse(readFileSync(spec, "utf8")).skin : undefined;
+}
+
+/** The imports a block may not have: another pack's files, and the other skin's screens. */
+export function lintReach(dir, spec, root, reaches = REACHES) {
+  const problems = [];
+  const pack = /^packs\/([^/]+)\//.exec(relative(root, dir).split(sep).join("/"))?.[1];
+  let reached = false;
+  for (const file of codeFiles(dir)) {
+    if (/\.test\./.test(file)) continue;
+    codeOnlyKeepingStrings(readFileSync(file, "utf8"))
+      .split("\n")
+      .forEach((text, index) => {
+        for (const match of text.matchAll(/(?:\bfrom\s+|\bimport\s*\(?\s*)["']([^"']+)["']/g)) {
+          const at = (rule, message) => problems.push({ file, line: index + 1, rule, message });
+          const from = match[1];
+          if (from.startsWith(".")) {
+            const target = relative(root, resolve(dirname(file), from))
+              .split(sep)
+              .join("/");
+            const other = /^packs\/([^/]+)\//.exec(target)?.[1];
+            if (!other || other === pack) {
+              const skin = skinAt(root, target);
+              if (spec.skin && skin && skin !== spec.skin)
+                at(
+                  "other-skin",
+                  `is a ${spec.skin} block that imports ${target}, a ${skin} one: share the logic, not the screen (ADR 0401)`,
+                );
+              continue;
+            }
+            reached = true;
+            if (reaches[basename(dir)] !== other)
+              at(
+                "other-pack",
+                `imports ${target}: cos add does not copy a path into another pack, so a client app would not compile (docs/guides/client-apps-and-blocks.md)`,
+              );
+          } else if (spec.skin === "web" && NATIVE_ONLY.test(from))
+            at(
+              "other-skin",
+              `is a web block that imports ${from}: share the logic, not the screen (ADR 0401)`,
+            );
+          else if (spec.skin === "native" && WEB_ONLY.test(from))
+            at(
+              "other-skin",
+              `is a native block that imports ${from}: share the logic, not the screen (ADR 0401)`,
+            );
+        }
+      });
+  }
+  if (reaches[basename(dir)] && !reached)
+    problems.push({
+      file: join(dir, "block.json"),
+      line: 1,
+      rule: "other-pack",
+      message:
+        "is in REACHES and reaches no other pack: remove the entry (scripts/check-blocks.mjs)",
+    });
+  return problems;
+}
+
 /**
  * The files a block has and its block.json does not list: `cos add` copies exactly what `files`
  * lists, so a client app would be missing them. And the files it lists that are not there.
@@ -473,6 +555,9 @@ export function lintBlocks(folders, root) {
     for (const p of lintFiles(dir, spec)) {
       out.push(`${relative(root, p.file)}:${p.line}: files: the block ${p.message}`);
     }
+    for (const p of lintReach(dir, spec, root)) {
+      out.push(`${relative(root, p.file)}:${p.line}: ${p.rule}: the block ${p.message}`);
+    }
     const noPurchase = spec.noPurchase === true;
     // The screens a push may open (ADR 0670): a native block's, each a name a kind's `open` uses.
     if (spec.screens !== undefined) {
@@ -497,7 +582,7 @@ export function lintBlocks(folders, root) {
     }
     if (noPurchase) {
       for (const op of spec.operations ?? []) {
-        if (PURCHASE_OPERATION.test(op)) {
+        if (PURCHASE_OPERATION.test(op) || IN_APP_OPERATION.test(op)) {
           out.push(
             `${relative(root, join(dir, "block.json"))}: no-purchase: the block lists ${op}: ${NO_PURCHASE}`,
           );

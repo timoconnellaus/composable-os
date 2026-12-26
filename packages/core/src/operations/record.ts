@@ -25,8 +25,9 @@ import { holderTrash, setAllowanceRecordUpdate } from "../allowance/records.ts";
 import { assertChecklistHolderMove, checklistRecordRestored } from "../checklists/writes.ts";
 import { NotFoundError, ValidationError } from "../errors.ts";
 import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
-import { listObjects } from "../fields/index.ts";
+import { getObject, listObjects } from "../fields/index.ts";
 import { listInputSchema, pageSchema, runListQuery } from "../list.ts";
+import { oneLocation } from "../locations/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { looksAfterWhere } from "../pack-role-looks-after.ts";
 import { mineWhere } from "../pack-role-mine.ts";
@@ -386,6 +387,22 @@ export const recordList = defineOperation({
   },
 });
 
+/** An object as a business with one location sees it: nothing about where a record is. */
+function withoutLocations(info: ReturnType<typeof objectInfo>): ReturnType<typeof objectInfo> {
+  const works = getObject(info.name)?.worksAt?.field;
+  const hidden = (f: { name: string; options: Record<string, unknown> | null }) =>
+    f.options?.to === "location" || f.name === works;
+  if (!info.fields.some(hidden)) return info;
+  const gone = new Set(info.fields.filter(hidden).map((f) => f.name));
+  return {
+    ...info,
+    fields: info.fields.map((f) => (gone.has(f.name) ? { ...f, internal: true } : f)),
+    ...(info.byHand
+      ? { byHand: { ...info.byHand, fields: info.byHand.fields.filter((f) => !gone.has(f)) } }
+      : {}),
+  };
+}
+
 export const schemaObjects = defineOperation({
   name: "schema.objects",
   description:
@@ -401,9 +418,11 @@ export const schemaObjects = defineOperation({
   permission: "records:read",
   risk: "read",
   mcp: { idempotent: true },
-  async handler(input) {
+  async handler(input, ctx) {
     const objects = input.object ? [requireObject(input.object)] : listObjects();
-    return { objects: objects.map(objectInfo) };
+    const infos = objects.map(objectInfo);
+    // With one location nobody chooses or reads one (stage 168): the host fills it.
+    return { objects: (await oneLocation(ctx.db)) ? infos.map(withoutLocations) : infos };
   },
 });
 

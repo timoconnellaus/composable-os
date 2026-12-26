@@ -44,3 +44,9 @@ the empty desk.
 - An object that is a `closures` object of a `recurring` series is what counts, so the rule is not
   Bookings' alone.
 - Closures for one location come with the location's own timetable (stage 64, later steps).
+
+## Note (2026-12-25, stage 168, ADR 2285): a closure at one location
+
+A closure may name the locations it shuts, and a special day makes one for its own location, so
+closing from Settings no longer waits for one open location. A schedule whose closure cannot name
+them (no `closures.at`) still does.

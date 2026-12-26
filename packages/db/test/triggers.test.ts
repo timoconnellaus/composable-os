@@ -72,9 +72,10 @@ const ADDED = {
   ],
   /** Triggers that share a function above: credit and its entries are both kept by one. */
   sharing: ["core_stored_value_entry_kept"],
-  views: ["rec_stored_value", "rec_stored_value_entry"],
+  views: ["rec_person_location", "rec_proof_kind", "rec_stored_value", "rec_stored_value_entry"],
   codes: [
     "core_agreement_not_a_minor",
+    "core_guardian_signing_not_open",
     "core_health_check_kept",
     "core_health_decision_fixed",
     "core_limit_at_once",

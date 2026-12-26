@@ -32,6 +32,7 @@ End a subscription when its current paid period (or trial) ends: nothing more is
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
+| `asked` | `"sent"`, `"pending"`, `"unknown"` | yes |   | Whether the payment provider was asked: sent, waiting for approval, or no clear answer (it may have been sent). A refusal is an error and changes nothing |
 | `requested` | `true` | yes |   | Asked of the provider; the subscription shows it once the provider confirms |
 
 ## subscription.change
@@ -55,8 +56,8 @@ Move a subscription to another plan of the same kind (a membership from 3 a week
 | `planId` | string | yes | min length 1, max length 64 | The plan to move to (a record of the same object) |
 | `priceId` | string |   | min length 1, max length 64 | Which of that plan's prices; needed when it has several |
 | `reason` | string |   | min length 1, max length 500, default `"Changed by the payer"` | Why |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 10 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 ### Output
@@ -229,6 +230,31 @@ No fields.
 | `lapsed` | number | yes |   |   |
 | `mailed` | number | yes |   |   |
 
+## subscription.dealSweep
+
+The host's daily look at what a membership's price stands on: ends proof whose last day has passed, tells people four weeks before theirs ends, and works out the next payment of each membership on a price or an offer that can stop being theirs. Bounded; nothing when nothing is due. The host's own cron only.
+
+|  |  |
+| --- | --- |
+| Permission | `subscriptions:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `automation` |
+| Also | a host step: never queued for review when the host itself calls it (`hostStep`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ended` | number | yes |   | Proofs ended |
+| `told` | number | yes |   | People told theirs ends soon |
+| `looked` | number | yes |   | Memberships looked at |
+| `changed` | number | yes |   | Memberships whose next payment changed |
+
 ## subscription.get
 
 Get one subscription: its plan, price per period, state (trial, active, past due, ended…), the current period and whether it ends when that period does. A signed-in customer gets the subscriptions they pay for only; anyone else's is not found. Read-only.
@@ -296,6 +322,31 @@ Get one subscription: its plan, price per period, state (trial, active, past due
 | `change.callOutcome` | `"sent"`, `"pending"`, `"unknown"`, `"refused"` or null | yes |   | What came of asking the provider: unknown means it may or may not have reached it, and the provider's next event decides; staff can withdraw it |
 | `change.actionUrl` | string or null | yes |   | The provider's page to confirm an upgrade's charge, while it waits |
 | `change.endOutcome` | `"sent"`, `"pending"`, `"unknown"`, `"refused"` or null | yes |   | What came of ending a pause early: refused or unknown, ask again |
+
+## subscription.inAppState
+
+How a plan the signed-in customer started in the phone app stands: `to_pay` (its page is still open), `paying` (the payment provider has it and the host is waiting to hear), `paid` (the plan is theirs) or `gone` (the page was closed for good). With `waits`, nothing is charged until its holder can train (a health answer). Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | subscriptionId, as the start gave |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `state` | `"to_pay"`, `"paying"`, `"paid"`, `"gone"` | yes |   |   |
+| `waits` | boolean | yes |   | The first payment starts when its holder can train |
 
 ## subscription.list
 
@@ -671,7 +722,6 @@ What a plan costs at one of its prices, before anyone pays: what is taken today,
 | Risk | `read` |
 | Audiences | `staff`, `customer`, `public` |
 | Also | host-internal (`hostInternal`) |
-| Staff-only input | `personId` |
 
 ### Input
 
@@ -681,8 +731,10 @@ What a plan costs at one of its prices, before anyone pays: what is taken today,
 | `plan.object` | string | yes | min length 1, max length 80 | The plan's object |
 | `plan.id` | string | yes | min length 1, max length 64 | The plan |
 | `priceId` | string |   | min length 1, max length 64 | Which of the plan's prices; needed when it has several |
+| `location` | string |   | min length 1, max length 64 | The home location to price it at; left out, the caller's own, else the main one |
 | `once` | boolean |   | default `false` | The price is one paid once, upfront |
-| `personId` | string |   | min length 1, max length 64 | Staff only: who would hold it. Someone already on such a plan pays no joining fee. |
+| `code` | string |   | min length 1, max length 64 | A promo code to try |
+| `personId` | string |   | min length 1, max length 64 | Who would hold it, whose offers and trial are counted: for staff, anyone; for a signed-in customer, a child on their account. Someone already on such a plan pays no joining fee. |
 
 ### Output
 
@@ -713,10 +765,22 @@ What a plan costs at one of its prices, before anyone pays: what is taken today,
 | `committedUntil` | string or null | yes |   | The contract's last moment; null with no contract |
 | `movesAt` | string or null | yes |   | When the price moves to the next one |
 | `endsAt` | string or null | yes |   | When a plan paid once ends by itself |
+| `offer` | object or null | yes |   | What makes this cheaper than the usual price; null: nothing does |
+| `offer.title` | string | yes |   | The offer, or the price for some people |
+| `offer.usual` | number | yes |   | One payment without it, in minor units |
+| `offer.gift` | string or null | yes |   | Something given free with it |
+| `offer.standing` | object or null | yes |   | Theirs only while something stays true; what is paid once it does not |
+| `offer.standing.until` | string or null | yes |   | The last day of the proof it stands on; null: no day is known |
+| `offer.standing.after` | object | yes |   |   |
+| `offer.standing.after.amount` | number | yes |   |   |
+| `offer.standing.after.every` | object | yes |   |   |
+| `offer.standing.after.every.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `offer.standing.after.every.count` | number | yes |   |   |
+| `code` | `"applied"`, `"better_offer"`, `"not_valid"` or null | yes |   | What came of the code: it applies, a better offer already does, or it does not |
 
 ## subscription.resume
 
-Keep a subscription going that was set to end when its period does, before that happens: the provider charges the next period as usual. A signed-in customer resumes their own; staff any, with the subscriptions:manage permission. An end date set at the provider another way is refused: staff change it there. Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.
+Keep a subscription going that was set to end when its period does, before that happens: the provider charges the next period as usual. A signed-in customer resumes their own; staff any, with the subscriptions:manage permission. An end date set at the provider another way is refused: staff change it there. One ending because its holder gets too old for the plan carries on when staff resume it; a customer chooses another plan instead (me.family.tooOldAnswer). Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.
 
 |  |  |
 | --- | --- |
@@ -737,6 +801,7 @@ Keep a subscription going that was set to end when its period does, before that 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
+| `asked` | `"sent"`, `"pending"`, `"unknown"` | yes |   | Whether the payment provider was asked: sent, waiting for approval, or no clear answer (it may have been sent). A refusal is an error and changes nothing |
 | `requested` | `true` | yes |   | Asked of the provider; the subscription shows it once the provider confirms |
 
 ## subscription.start
@@ -749,7 +814,7 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | Risk | `write` |
 | Audiences | `staff`, `customer`, `public` |
 | Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
-| Staff-only input | `holderPersonId`, `anyway`, `leaveOutFees` |
+| Staff-only input | `anyway`, `leaveOutFees` |
 
 ### Input
 
@@ -759,10 +824,11 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `plan.object` | string | yes | min length 1, max length 80 | The plan's object |
 | `plan.id` | string | yes | min length 1, max length 64 | The plan |
 | `priceId` | string |   | min length 1, max length 64 | The plan's price to join on; needed when the plan has several |
+| `location` | string |   | min length 1, max length 64 | The home location of someone new here: whose price they pay. Kept as theirs. Refused (rule home_location) when it is not the home location they have, which is the main one for anybody who already holds something and never chose |
 | `returnUrl` | string | yes | min length 1, max length 2000 | Where the payer comes back to |
 | `email` | string |   | max length 320 | The payer's email. Required unless the caller is a signed-in customer. |
 | `offerId` | string |   | min length 1, max length 64 | Take your continuation offer (subscription.offer.mine): free until its date, then charged. A signed-in customer's own offer only. |
-| `holderPersonId` | string |   | min length 1, max length 64 | Staff only: the Person who holds what it gives (a child whose parent pays), when not the payer. The payer, named by email, is billed; the trial and access are the holder's. |
+| `holderPersonId` | string |   | min length 1, max length 64 | The Person who holds what it gives, when not the payer: a child whose parent pays. A signed-in customer names a child linked to them; staff anyone. The payer is billed; the trial and access are the holder's. |
 | `agreements` | array of object |   | at most 20 | A visitor without an account only: what they agreed to on the way to paying, one entry per document the host says is due (each document's current version, the name they typed, a signature for a document agreed to by drawing, every answer for a health form). A signed-in customer agrees first (me.agreements.accept); staff never agree for anyone. |
 | `agreements[].versionId` | string | yes | min length 1, max length 64 | The version's id (agv_…) the visitor read |
 | `agreements[].typedName` | string | yes | min length 1, max length 200 | The name the person typed beside the box: personal data, never shown to an AI |
@@ -774,10 +840,58 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `agreements[].answers[].key` | string | yes | min length 1, max length 40 |   |
 | `agreements[].answers[].yes` | boolean | yes |   |   |
 | `agreements[].answers[].note` | string |   | max length 1000 |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, on hold, outside what they can book, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"person_on_hold"`, `"person_limited"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 10 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `code` | string |   | min length 1, max length 64 | A promo code: refused when it does not apply to this plan for this person |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 | `leaveOutFees` | array of string |   | at most 10 | Staff only: joining fees not charged to this person, by id |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `subscriptionId` | string | yes |   |   |
+| `url` | string | yes |   | The provider's page |
+| `amount` | number | yes |   |   |
+| `currency` | string | yes |   |   |
+| `interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `intervalCount` | number | yes |   | Paid every this many of `interval` |
+| `today` | number | yes |   | Paid on the provider's page now, joining fees with it, in minor units |
+| `fees` | array of object | yes |   | Joining fees inside `today`, charged once; none for someone already on such a plan |
+| `fees[].id` | string | yes |   | The fee's record |
+| `fees[].name` | string | yes |   |   |
+| `fees[].amount` | number | yes |   | In minor units, tax included |
+| `committedUntil` | string or null | yes |   | The contract's last moment, or null |
+| `trialDays` | number or null | yes |   | The free days given; null: charged from the start |
+| `freeUntil` | string or null | yes |   | Free until this moment (a continuation offer taken), then charged; else null |
+| `noTrial` | `"sign_in"`, `"used"`, `"permission"`, `"held"`, `"unconfirmed"`, `"continuation"` or null | yes |   | Why the plan's trial was not given: sign_in (a guest: only a signed-in customer gets a trial), used (one trial per person per plan, had already), permission (staff without subscriptions:manage), held (another page with the trial is open for this person), unconfirmed (the payment provider could not say whether an earlier page was completed; try again later for the trial), continuation (this person has an open continuation offer on this plan, or a subscription from one still running: no trial on top of it). Null otherwise |
+| `waits` | boolean | yes |   | Nothing is charged yet: their bookings are on hold, and the first payment starts once that is over |
+| `expiresAt` | string or null | yes |   |   |
+
+## subscription.startInApp
+
+Start a plan from the phone app, as the signed-in customer: as subscription.start, whose terms and price it answers, with the payment provider's page opened in the app's browser sheet. Only a plan used in person; one used online is refused (rule online_only) and bought on the website, and every one is while the business has paying in the app turned off. Coming back to the app changes nothing: ask subscription.inAppState.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `plan` | object | yes |   |   |
+| `plan.object` | string | yes | min length 1, max length 80 | The plan's object |
+| `plan.id` | string | yes | min length 1, max length 64 | The plan |
+| `priceId` | string |   | min length 1, max length 64 | The plan's price to join on; needed when the plan has several |
+| `location` | string |   | min length 1, max length 64 | The home location of someone new here: whose price they pay. Kept as theirs. Refused (rule home_location) when it is not the home location they have, which is the main one for anybody who already holds something and never chose |
+| `offerId` | string |   | min length 1, max length 64 | Take your continuation offer (subscription.offer.mine): free until its date, then charged. A signed-in customer's own offer only. |
+| `holderPersonId` | string |   | min length 1, max length 64 | The Person who holds what it gives, when not the payer: a child whose parent pays. A signed-in customer names a child linked to them; staff anyone. The payer is billed; the trial and access are the holder's. |
+| `code` | string |   | min length 1, max length 64 | A promo code: refused when it does not apply to this plan for this person |
 
 ### Output
 

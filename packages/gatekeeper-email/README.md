@@ -5,7 +5,7 @@ host as a synced mailbox's mail does. Vendored from cloudflare-os ([`UPSTREAM.md
 where it was a Cloudflare Email Worker. Since stage 73 step 6 it is a module of the connections
 process (`apps/runner/src/connections/modules/email.ts`, ADR 1310 decisions 17 and 22), and mail
 arrives through Amazon SES receiving in Sydney. This package keeps the mailbox rules, the parser,
-the configurator and the agent-facing types, with no Worker imports.
+the configurator and the agent-facing types.
 
 ## How mail arrives
 

@@ -12,9 +12,11 @@
 // code and an import alike, and closed to customers and the public (staff audience only). What a
 // live link allows is decided at the visibility seam alone (visibility/guardians.ts); nothing
 // here widens what anyone reads.
+
 import { sql } from "kysely";
 import { z } from "zod";
 import { ConflictError, NotFoundError, OperationError, ValidationError } from "../errors.ts";
+import { isGrown } from "../family/turning.ts";
 import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { holdsPermission } from "../principals.ts";
@@ -117,6 +119,10 @@ export const personLinkAdd = defineOperation({
     guardianId: personId.describe("The parent or guardian (per_…)"),
     dependantId: personId.describe("The child they may act for (per_…)"),
     note: z.string().trim().max(500).optional().describe("Why, e.g. mother, legal guardian"),
+    grownAgreed: z
+      .boolean()
+      .optional()
+      .describe("Someone who is 18 or over said yes to this. Asked for only then (ADR 2234)"),
   }),
   output: linkSchema,
   permission: "people:link",
@@ -155,6 +161,14 @@ export const personLinkAdd = defineOperation({
         { rule: "person_link" },
       );
     }
+    // At 18 a link gives nothing unless the grown child said yes to it (ADR 2234).
+    const grown = await isGrown(ctx, input.dependantId);
+    if (grown && !input.grownAgreed) {
+      throw new ConflictError(
+        `${dependantName} is 18 or over. Ask them first, then say that they agreed.`,
+        { rule: "grown_agrees" },
+      );
+    }
     const id = newId("personLink");
     ctx.write(
       ctx.db.insertInto("core_person_link").values({
@@ -165,6 +179,7 @@ export const personLinkAdd = defineOperation({
         note: input.note || null,
         created_by: ctx.user.id,
         created_at: ctx.now,
+        ...(grown ? { kept_at: ctx.now } : {}),
       }),
     );
     // On both timelines, naming no one (an erase of either leaves nothing of the other behind).

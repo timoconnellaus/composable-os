@@ -116,3 +116,25 @@ export function waitlistSteps(list: Member[], classes: PlannedClass[]): DemoStep
     tolerate: ["refused"],
   }));
 }
+
+/**
+ * Regulars who have their class every week, set at the desk on next week's: the host books each week
+ * from here on as it opens. Members with a membership or a pass that lasts.
+ */
+export function weeklySteps(list: Member[], classes: PlannedClass[]): DemoStep[] {
+  const steps: DemoStep[] = [];
+  for (const m of list) {
+    if (steps.length === 12) break;
+    if (m.habit !== "regular" || !covered(m, 14)) continue;
+    const next = classes.find((c) => c.offset >= 7 && m.slots.includes(c.series.key));
+    if (!next) continue;
+    steps.push({
+      key: `weekly:${m.n}`,
+      op: "x.bookings.repeatSetFor",
+      input: { classId: classRef(next), personId: ref(m.key) },
+      makes: { object: "bookings.repeat", idField: "repeatId" },
+      tolerate: ["refused"],
+    });
+  }
+  return steps;
+}

@@ -10,6 +10,7 @@ Settings are typed, edited in Settings → Extensions. They are about the place 
 
 | Setting | Type | Label | Default | Limits | Description |
 | --- | --- | --- | --- | --- | --- |
+| `plansUrl` | `text` | Where your plans are |   | a person's to change | The page on your site with your plans (https), linked from the email sent before an intro pass ends, when it is on your site (Settings → Routine email). Empty: no link. |
 | `payDay` | `select` | Payment day | `"joined"` | one of joined, shared | When members who join from now on are charged. A plan can have its own. |
 | `payWeekday` | `select` | Payment weekday |   | one of 1, 2, 3, 4, 5, 6, 7 | For prices paid by the week, when everybody pays on the same day. |
 | `payDate` | `number` | Payment date |   | min 1; max 28 | For prices paid by the month or year, when everybody pays on the same day. |

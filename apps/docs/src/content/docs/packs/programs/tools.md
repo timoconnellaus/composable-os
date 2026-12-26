@@ -47,7 +47,7 @@ Give a published program to a person or to a class type from a start date: pins 
 
 ### today
 
-A person's own sessions on a date (default today, the gym's day); for an online program, done in order on any day, its next session not yet done and any done that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only.
+A person's own sessions on a date (default today, the gym's day); for an online program, done in order on any day, its next session not yet done and any done that day. A workout of their own is not here (ownTraining). Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only.
 
 |  |  |
 | --- | --- |
@@ -83,6 +83,8 @@ A person's own sessions on a date (default today, the gym's day); for an online 
 | `sessions[].classTypeName` | string or null | yes |   |   |
 | `sessions[].focus` | string or null | yes |   |   |
 | `sessions[].state` | string or null | yes |   |   |
+| `sessions[].own` | boolean |   |   | The person's own workout: no program and no coach set it |
+| `sessions[].ownKey` | string or null |   |   |   |
 | `sessions[].plan` | map of any or null | yes |   | The session of the layout: blocks, items, levels and typed sets |
 | `sessions[].exercises` | array of object | yes |   |   |
 | `sessions[].exercises[].id` | string | yes |   |   |
@@ -137,6 +139,8 @@ One session: its plan, the bank exercises it uses with the person's last numbers
 | `session.classTypeName` | string or null | yes |   |   |
 | `session.focus` | string or null | yes |   |   |
 | `session.state` | string or null | yes |   |   |
+| `session.own` | boolean |   |   | The person's own workout: no program and no coach set it |
+| `session.ownKey` | string or null |   |   |   |
 | `session.plan` | map of any or null | yes |   | The session of the layout: blocks, items, levels and typed sets |
 | `exercises` | array of object | yes |   |   |
 | `exercises[].id` | string | yes |   |   |
@@ -167,6 +171,7 @@ One session: its plan, the bank exercises it uses with the person's last numbers
 | `logged[].actual.reps` | number or null | yes |   |   |
 | `logged[].actual.seconds` | number or null | yes |   |   |
 | `logged[].actual.load` | number or null | yes |   |   |
+| `logged[].actual.metres` | number or null |   |   | A set of a workout of their own |
 | `logged[].rpe` | number or null | yes |   |   |
 | `logged[].note` | string or null | yes |   |   |
 | `logged[].recordedAs` | string or null | yes |   |   |
@@ -212,6 +217,8 @@ A class type's sessions on a date (default today, the gym's day), with their pla
 | `sessions[].classTypeName` | string or null | yes |   |   |
 | `sessions[].focus` | string or null | yes |   |   |
 | `sessions[].state` | string or null | yes |   |   |
+| `sessions[].own` | boolean |   |   | The person's own workout: no program and no coach set it |
+| `sessions[].ownKey` | string or null |   |   |   |
 | `sessions[].plan` | map of any or null | yes |   | The session of the layout: blocks, items, levels and typed sets |
 | `sessions[].exercises` | array of object | yes |   |   |
 | `sessions[].exercises[].id` | string | yes |   |   |
@@ -281,6 +288,7 @@ Log one set done on a session: the item (A1), the exercise when the item has mor
 | `actual.reps` | number or null | yes |   |   |
 | `actual.seconds` | number or null | yes |   |   |
 | `actual.load` | number or null | yes |   |   |
+| `actual.metres` | number or null |   |   | A set of a workout of their own |
 | `rpe` | number or null | yes |   |   |
 | `note` | string or null | yes |   |   |
 | `recordedAs` | string or null | yes |   |   |
@@ -356,6 +364,7 @@ Change a logged set's numbers, effort or note. A member changes their own sets o
 | `actual.reps` | number or null | yes |   |   |
 | `actual.seconds` | number or null | yes |   |   |
 | `actual.load` | number or null | yes |   |   |
+| `actual.metres` | number or null |   |   | A set of a workout of their own |
 | `rpe` | number or null | yes |   |   |
 | `note` | string or null | yes |   |   |
 | `recordedAs` | string or null | yes |   |   |
@@ -400,6 +409,8 @@ Mark one of a person's sessions done or skipped (or back to planned). A member m
 | `session.classTypeName` | string or null | yes |   |   |
 | `session.focus` | string or null | yes |   |   |
 | `session.state` | string or null | yes |   |   |
+| `session.own` | boolean |   |   | The person's own workout: no program and no coach set it |
+| `session.ownKey` | string or null |   |   |   |
 | `session.plan` | map of any or null | yes |   | The session of the layout: blocks, items, levels and typed sets |
 
 ### history
@@ -444,6 +455,7 @@ Every set a person logged of one exercise, oldest first (date, set, level, targe
 | `sets[].actual.reps` | number or null | yes |   |   |
 | `sets[].actual.seconds` | number or null | yes |   |   |
 | `sets[].actual.load` | number or null | yes |   |   |
+| `sets[].actual.metres` | number or null |   |   | A set of a workout of their own |
 | `sets[].rpe` | number or null | yes |   |   |
 | `sets[].note` | string or null | yes |   |   |
 | `sets[].recordedAs` | string or null | yes |   |   |
@@ -454,11 +466,12 @@ Every set a person logged of one exercise, oldest first (date, set, level, targe
 | `best.load` | number or null | yes |   | Heaviest load in one set |
 | `best.reps` | number or null | yes |   | Most reps in one set |
 | `best.seconds` | number or null | yes |   | Longest time in one set |
+| `best.metres` | number or null |   |   | Furthest in one set, when one had a distance |
 | `capped` | boolean | yes |   |   |
 
 ### progress
 
-A person's training at a glance: for each exercise they logged, how many sets, the first and last date, and their bests; for each of their assignments, sessions planned, done and skipped; and `tally`, the sessions they trained this week (Monday to Sunday, in the business's time zone), the weeks in a row they trained, and their sessions in all. A session counts on the date its sets carry: a planned session's own date, a weekly class's day. Optionally only one assignment (the tally is always all their training). A member reads their own; staff name the person. Worked out over at most 2,000 sets (`capped`). Read-only.
+A person's training at a glance: for each exercise they logged, how many sets, the first and last date, and their bests; for each of their assignments, sessions planned, done and skipped; the workouts of their own they finished; and `tally`, the sessions they trained this week (Monday to Sunday, in the business's time zone), the weeks in a row they trained, and their sessions in all. A session counts on the date its sets carry: a planned session's own date, a weekly class's day. Optionally only one assignment (the tally is always all their training). A member reads their own; staff name the person. Worked out over at most 2,000 sets (`capped`). Read-only.
 
 |  |  |
 | --- | --- |
@@ -487,6 +500,7 @@ A person's training at a glance: for each exercise they logged, how many sets, t
 | `exercises[].best.load` | number or null | yes |   | Heaviest load in one set |
 | `exercises[].best.reps` | number or null | yes |   | Most reps in one set |
 | `exercises[].best.seconds` | number or null | yes |   | Longest time in one set |
+| `exercises[].best.metres` | number or null |   |   | Furthest in one set, when one had a distance |
 | `assignments` | array of object | yes |   |   |
 | `assignments[].id` | string | yes |   |   |
 | `assignments[].title` | string or null | yes |   |   |
@@ -494,6 +508,7 @@ A person's training at a glance: for each exercise they logged, how many sets, t
 | `assignments[].done` | number | yes |   |   |
 | `assignments[].skipped` | number | yes |   |   |
 | `assignments[].planned` | number | yes |   |   |
+| `own` | number |   |   | Workouts of their own they finished |
 | `tally` | object | yes |   |   |
 | `tally.thisWeek` | number | yes |   | Sessions trained this week, Monday to Sunday |
 | `tally.weeksInARow` | number | yes |   | Weeks in a row with a session, up to this week or last week |
@@ -1771,6 +1786,269 @@ No fields.
 | `later[].title` | string | yes |   |   |
 | `later[].startDate` | string | yes |   |   |
 
+### ownTraining
+
+For the signed-in member: their own workouts. Whether the gym lets members make them and add exercises of their own, their weekly goal (this week and the weeks in a row they met it, counting every finished session, their own or not), the workouts they keep to do again, one they have started or set up for today or later, and the ones they finished, newest first. Each with its exercises and sets, so a phone starts one with no signal. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `today` | string | yes |   |   |
+| `allowed` | boolean | yes |   | The gym lets members make their own workouts |
+| `ownExercises` | boolean | yes |   | The gym lets them add an exercise it doesn't have |
+| `goal` | object | yes |   |   |
+| `goal.perWeek` | number | yes |   |   |
+| `goal.thisWeek` | number | yes |   | Workouts finished this week, Monday to Sunday |
+| `goal.weeksInARow` | number | yes |   | Weeks in a row the goal was met, up to this week or last |
+| `workouts` | array of object | yes |   |   |
+| `workouts[].id` | string | yes |   |   |
+| `workouts[].key` | string or null | yes |   |   |
+| `workouts[].changedAt` | number or null | yes |   |   |
+| `workouts[].name` | string or null | yes |   |   |
+| `workouts[].exercises` | array of object | yes |   |   |
+| `workouts[].exercises[].exercise` | string | yes |   |   |
+| `workouts[].exercises[].name` | string or null | yes |   |   |
+| `workouts[].exercises[].measure` | `"weight_reps"`, `"reps"`, `"time"`, `"hold"`, `"distance"` | yes |   |   |
+| `workouts[].exercises[].sets` | array of object | yes |   |   |
+| `workouts[].exercises[].sets[].reps` | number |   |   |   |
+| `workouts[].exercises[].sets[].seconds` | number |   |   |   |
+| `workouts[].exercises[].sets[].load` | number |   |   |   |
+| `workouts[].exercises[].sets[].metres` | number |   |   |   |
+| `workouts[].exercises[].sets[].done` | boolean |   |   |   |
+| `workouts[].lastDone` | string or null | yes |   | The day last done |
+| `open` | array of object | yes |   | Started and not finished, or set for today or later |
+| `open[].id` | string | yes |   |   |
+| `open[].key` | string or null | yes |   |   |
+| `open[].changedAt` | number or null | yes |   |   |
+| `open[].name` | string or null | yes |   |   |
+| `open[].exercises` | array of object | yes |   |   |
+| `open[].exercises[].exercise` | string | yes |   |   |
+| `open[].exercises[].name` | string or null | yes |   |   |
+| `open[].exercises[].measure` | `"weight_reps"`, `"reps"`, `"time"`, `"hold"`, `"distance"` | yes |   |   |
+| `open[].exercises[].sets` | array of object | yes |   |   |
+| `open[].exercises[].sets[].reps` | number |   |   |   |
+| `open[].exercises[].sets[].seconds` | number |   |   |   |
+| `open[].exercises[].sets[].load` | number |   |   |   |
+| `open[].exercises[].sets[].metres` | number |   |   |   |
+| `open[].exercises[].sets[].done` | boolean |   |   |   |
+| `open[].date` | string or null | yes |   |   |
+| `open[].state` | `"planned"`, `"started"`, `"done"` | yes |   |   |
+| `open[].startedAt` | string or null | yes |   |   |
+| `open[].minutes` | number or null | yes |   |   |
+| `open[].workoutKey` | string or null | yes |   |   |
+| `done` | array of object | yes |   | Finished, newest first: at most 20 |
+| `done[].id` | string | yes |   |   |
+| `done[].key` | string or null | yes |   |   |
+| `done[].changedAt` | number or null | yes |   |   |
+| `done[].name` | string or null | yes |   |   |
+| `done[].exercises` | array of object | yes |   |   |
+| `done[].exercises[].exercise` | string | yes |   |   |
+| `done[].exercises[].name` | string or null | yes |   |   |
+| `done[].exercises[].measure` | `"weight_reps"`, `"reps"`, `"time"`, `"hold"`, `"distance"` | yes |   |   |
+| `done[].exercises[].sets` | array of object | yes |   |   |
+| `done[].exercises[].sets[].reps` | number |   |   |   |
+| `done[].exercises[].sets[].seconds` | number |   |   |   |
+| `done[].exercises[].sets[].load` | number |   |   |   |
+| `done[].exercises[].sets[].metres` | number |   |   |   |
+| `done[].exercises[].sets[].done` | boolean |   |   |   |
+| `done[].date` | string or null | yes |   |   |
+| `done[].state` | `"planned"`, `"started"`, `"done"` | yes |   |   |
+| `done[].startedAt` | string or null | yes |   |   |
+| `done[].minutes` | number or null | yes |   |   |
+| `done[].workoutKey` | string or null | yes |   |   |
+
+### ownBank
+
+For the signed-in member: every exercise they can put in a workout, the gym's bank and their own, by name; and for each one they have logged, the sets of the last time they did it, that day, and their best before today's workout (heaviest, most reps, longest, furthest). What the picker and the workout screen read, kept on the phone. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `exceptKey` | string |   | min length 8, max length 64, pattern `^[A-Za-z0-9_-]+$` | Leave out the sets of this workout: the one under way |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `exercises` | array of object | yes |   |   |
+| `exercises[].id` | string | yes |   |   |
+| `exercises[].name` | string | yes |   |   |
+| `exercises[].measure` | `"weight_reps"`, `"reps"`, `"time"`, `"hold"`, `"distance"` | yes |   |   |
+| `exercises[].own` | boolean | yes |   |   |
+| `exercises[].lastDay` | string or null | yes |   |   |
+| `exercises[].last` | array of object | yes |   |   |
+| `exercises[].last[].reps` | number |   |   |   |
+| `exercises[].last[].seconds` | number |   |   |   |
+| `exercises[].last[].load` | number |   |   |   |
+| `exercises[].last[].metres` | number |   |   |   |
+| `exercises[].last[].done` | boolean |   |   |   |
+| `exercises[].best` | object or null | yes |   |   |
+| `exercises[].best.load` | number or null | yes |   |   |
+| `exercises[].best.reps` | number or null | yes |   |   |
+| `exercises[].best.seconds` | number or null | yes |   |   |
+| `exercises[].best.metres` | number or null | yes |   |   |
+
+### ownSave
+
+For the signed-in member: save a workout of their own, whole, as it is now: its name, day, exercises in order with their sets, which sets are done, and whether it is set up for later (planned), under way (started) or finished (done). The first save under a key makes it, each later one changes it to match: a set ticked is logged, one no longer ticked is taken back. Sending it twice, or an older save late, changes nothing. An exercise the gym doesn't have is made the member's own when the gym allows it. No program and no coach is needed. Only the member and the coach they are with now can read it. Returns the session's id.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+| Kept from the audit log | `name`, `exercises` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `key` | string | yes | min length 8, max length 64, pattern `^[A-Za-z0-9_-]+$` | Made on the phone and kept by it: a save sent twice makes one record |
+| `changedAt` | integer | yes | ≥ 0, ≤ 8640000000000000 | The phone's clock when it was last changed, in milliseconds: an older save is ignored |
+| `name` | string | yes | min length 1, max length 80 |   |
+| `date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The day it is done, or set for |
+| `state` | `"planned"`, `"started"`, `"done"` | yes |   |   |
+| `startedAt` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `minutes` | integer |   | ≥ 0, ≤ 1440 | How long it took |
+| `workoutKey` | string |   | min length 8, max length 64, pattern `^[A-Za-z0-9_-]+$` | The saved workout it was made from |
+| `exercises` | array of object | yes | at most 30 |   |
+| `exercises[].exerciseId` | string |   | min length 1, max length 64 | An exercise of the bank, or one of the member's own |
+| `exercises[].own` | object |   |   | An exercise the gym doesn't have: made the member's own the first time it is saved |
+| `exercises[].own.key` | string | yes | min length 8, max length 64, pattern `^[A-Za-z0-9_-]+$` | Made on the phone and kept by it: a save sent twice makes one record |
+| `exercises[].own.name` | string | yes | min length 1, max length 80 |   |
+| `exercises[].own.measure` | `"weight_reps"`, `"reps"`, `"time"`, `"hold"`, `"distance"` | yes |   |   |
+| `exercises[].sets` | array of object | yes | at least 1, at most 12 |   |
+| `exercises[].sets[].reps` | integer |   | ≥ 0, ≤ 999 |   |
+| `exercises[].sets[].seconds` | integer |   | ≥ 0, ≤ 7200 |   |
+| `exercises[].sets[].load` | number |   | ≥ 0, ≤ 1000 | Kilograms |
+| `exercises[].sets[].metres` | integer |   | ≥ 0, ≤ 100000 |   |
+| `exercises[].sets[].done` | boolean |   |   | Ticked: it is logged |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `saved` | boolean | yes |   | False: a newer save was already there, and stays |
+| `exercises` | array of string | yes |   | The exercises' ids in order, new ones of the member's own included |
+
+### ownDelete
+
+For the signed-in member: delete a workout of their own, finished or not, with the sets logged on it. It leaves their history, their bests and their weekly goal. Never a session of a program. One that is not there changes nothing. It cannot be undone by the gym's staff, who do not read it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `key` | string | yes | min length 8, max length 64, pattern `^[A-Za-z0-9_-]+$` | Made on the phone and kept by it: a save sent twice makes one record |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `deleted` | boolean | yes |   |   |
+
+### workoutSave
+
+For the signed-in member: keep a workout to do again, or change one they keep: its name and its exercises with their sets. Under a key, so saving it twice keeps one, and an older save arriving late changes nothing. Theirs alone. Returns its id.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+| Kept from the audit log | `name`, `exercises` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `key` | string | yes | min length 8, max length 64, pattern `^[A-Za-z0-9_-]+$` | Made on the phone and kept by it: a save sent twice makes one record |
+| `changedAt` | integer | yes | ≥ 0, ≤ 8640000000000000 | The phone's clock when it was last changed, in milliseconds: an older save is ignored |
+| `name` | string | yes | min length 1, max length 80 |   |
+| `exercises` | array of object | yes | at least 1, at most 30 |   |
+| `exercises[].exerciseId` | string |   | min length 1, max length 64 | An exercise of the bank, or one of the member's own |
+| `exercises[].own` | object |   |   | An exercise the gym doesn't have: made the member's own the first time it is saved |
+| `exercises[].own.key` | string | yes | min length 8, max length 64, pattern `^[A-Za-z0-9_-]+$` | Made on the phone and kept by it: a save sent twice makes one record |
+| `exercises[].own.name` | string | yes | min length 1, max length 80 |   |
+| `exercises[].own.measure` | `"weight_reps"`, `"reps"`, `"time"`, `"hold"`, `"distance"` | yes |   |   |
+| `exercises[].sets` | array of object | yes | at least 1, at most 12 |   |
+| `exercises[].sets[].reps` | integer |   | ≥ 0, ≤ 999 |   |
+| `exercises[].sets[].seconds` | integer |   | ≥ 0, ≤ 7200 |   |
+| `exercises[].sets[].load` | number |   | ≥ 0, ≤ 1000 | Kilograms |
+| `exercises[].sets[].metres` | integer |   | ≥ 0, ≤ 100000 |   |
+| `exercises[].sets[].done` | boolean |   |   | Ticked: it is logged |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `saved` | boolean | yes |   |   |
+
+### workoutDelete
+
+For the signed-in member: stop keeping a workout to do again. The times they did it stay in their history. One that is not there changes nothing.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `key` | string | yes | min length 8, max length 64, pattern `^[A-Za-z0-9_-]+$` | Made on the phone and kept by it: a save sent twice makes one record |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `deleted` | boolean | yes |   |   |
+
+### goalSet
+
+For the signed-in member: how many workouts a week they go for, 1 to 7, from this week on. Weeks they already met on the number they had stay met. Returns this week against it and the weeks in a row.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `perWeek` | integer | yes | ≥ 1, ≤ 7 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `perWeek` | number | yes |   |   |
+| `thisWeek` | number | yes |   | Workouts finished this week, Monday to Sunday |
+| `weeksInARow` | number | yes |   | Weeks in a row the goal was met, up to this week or last |
+
 ## Automations
 
 ### startOnDate
@@ -1803,5 +2081,6 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 
 - [`settings.timezone`](/reference/operations/settings/#settingstimezone)
 - [`record.usedBy`](/reference/operations/record/#recordusedby)
+- [`extensionSettings.mine`](/reference/operations/extensionsettings/#extensionsettingsmine)
 
 Host modules it asks for: `ops`, `ai`.

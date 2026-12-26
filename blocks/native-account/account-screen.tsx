@@ -9,6 +9,9 @@
 // and the card, cancelling and changing plan open the business's website account page in the
 // browser (`websiteUrl`). No block here calls a billing operation.
 //
+// The member's children are on the list's first page (stage 163, `native-account-family`): each opens
+// their own screen, and "Add a child" shows where the business lets parents add one.
+//
 // Which sections this customer has, in what order, and whether Payment method shows is the host's
 // answer (me.portal, ADR 0710). The app's own rows (`rows`: a gym's check-in code) come after them,
 // and Sign out is the last. In the phone app's shell (native-app), what a row opens takes the
@@ -31,6 +34,7 @@ import {
   type AgreementsHooks,
   type CalendarHooks,
   type CreditHooks,
+  type FamilyHooks,
   healthPeople,
   healthStatus,
   portalSections,
@@ -38,12 +42,18 @@ import {
 import { type ComponentType, createElement, type ReactNode, useMemo, useState } from "react";
 import { Linking, SafeAreaView, StyleSheet, Text, View } from "react-native";
 import { NeedsAttention } from "../native-account-attention/attention.tsx";
-import { ContactPreferences } from "../native-account-contact/contact.tsx";
+import { type AlertsOff, ContactPreferences } from "../native-account-contact/contact.tsx";
 import { YourCredit } from "../native-account-credit/credit.tsx";
 import { DeleteAccount } from "../native-account-delete/delete.tsx";
 import { YourDetails } from "../native-account-details/details.tsx";
 import { SignInAndDevices } from "../native-account-devices/devices.tsx";
-import { YourFamily } from "../native-account-family/family.tsx";
+import {
+  type FamilyAt,
+  FamilyRows,
+  FamilyScreen,
+  hasFamilyPage,
+  useFamilyOf,
+} from "../native-account-family/family.tsx";
 import { YourOrders } from "../native-account-orders/orders.tsx";
 import { PaymentMethod } from "../native-account-payment/payment.tsx";
 import { Button } from "../native-base/button.tsx";
@@ -122,7 +132,7 @@ type Hooks = Pick<
   | "useConfirmEmail"
   | "useDeleteAccount"
 > &
-  Partial<Pick<AccountHooks, "useOwing">>;
+  Partial<FamilyHooks & Pick<AccountHooks, "useOwing">>;
 
 export function AccountScreen({
   title = "My account",
@@ -143,6 +153,7 @@ export function AccountScreen({
   openUrl = (url) => void Linking.openURL(url),
   onDownload,
   childAgreed,
+  alerts,
 }: {
   /** The screen's title, which its sections' way back names. */
   title?: string;
@@ -195,11 +206,16 @@ export function AccountScreen({
   onDownload?: (acceptanceId: string) => void;
   /** What a parent is told once everything due for a child is agreed to: "Mia can book now". */
   childAgreed?: (firstName: string) => string;
+  /** Given while the business's alerts are off on this phone: Contact preferences says how to turn them on. */
+  alerts?: AlertsOff | undefined;
 }) {
   const me = account.useMe();
   const portal = account.usePortal();
   const asked = healthPeople(health?.health.useHealth().data);
+  const family = useFamilyOf(account);
   const [open, setOpen] = useState<string | null>(null);
+  // Where Family opens: its own page, a child, Add a child.
+  const [familyAt, setFamilyAt] = useState<FamilyAt>("list");
   const [signingOut, setSigningOut] = useState(false);
   const [stillIn, setStillIn] = useState(false);
   const toList = () => setOpen(null);
@@ -232,10 +248,9 @@ export function AccountScreen({
     ...(calendarLink ? { calendarLink: () => <CalendarLink {...calendarLink} /> } : {}),
     orders: () => <YourOrders account={account} openUrl={openUrl} onManage={manage} />,
     ...(credit ? { credit: () => <YourCredit credit={credit} /> } : {}),
-    family: () => <YourFamily account={account} />,
     payment: () => <PaymentMethod account={account} onManage={manage} />,
     details: () => <YourDetails account={account} signIn={signIn} />,
-    contact: () => <ContactPreferences account={account} />,
+    contact: () => <ContactPreferences account={account} alerts={alerts} />,
     devices: () => (
       <>
         <SignInAndDevices account={account} onSignOut={() => void leave()} />
@@ -253,7 +268,11 @@ export function AccountScreen({
   };
   // Only the base sections drawn here (Agreements has its own screen): one a newer host lists
   // that this copy has no part for is left out, never shown empty.
-  const shown = portalSections(portal.data, sections, [...Object.keys(base), "agreements"]);
+  const shown = portalSections(portal.data, sections, [
+    ...Object.keys(base),
+    "agreements",
+    "family",
+  ]);
 
   if (open === "row:health" && health) {
     return (
@@ -267,6 +286,17 @@ export function AccountScreen({
   }
   const row = rows.find((r) => `row:${r.key}` === open);
   if (row) return row.render({ onBack: toList });
+  if (open === "family") {
+    return (
+      <FamilyScreen
+        account={account}
+        at={familyAt}
+        back={title}
+        onBack={toList}
+        onManage={manage}
+      />
+    );
+  }
   const section = shown.find((s) => s.key === open);
   if (section) {
     const content = base[section.key];
@@ -300,24 +330,41 @@ export function AccountScreen({
     );
   }
 
+  // The children are on this page; Family is a row of its own only for what else it says.
+  const listed = shown.filter((s) => s.key !== "family" || hasFamilyPage(family.data));
   return (
     <Screen title={title}>
       {me.data ? <Text style={styles.muted}>{me.data.displayName}</Text> : null}
       <NeedsAttention
         account={account}
         sections={shown}
-        onSection={setOpen}
+        onSection={(key) => {
+          setFamilyAt("list");
+          setOpen(key);
+        }}
         onManage={manage}
         onFillForm={onFillForm}
       />
+      {family.data ? (
+        <FamilyRows
+          family={family.data}
+          onOpen={(at) => {
+            setFamilyAt(at);
+            setOpen("family");
+          }}
+        />
+      ) : null}
       <List>
-        {shown.map((s) => (
+        {listed.map((s) => (
           <ItemRow
             key={s.key}
             title={s.label}
             hasDetail={false}
             hasStatus={false}
-            onPress={() => setOpen(s.key)}
+            onPress={() => {
+              setFamilyAt("list");
+              setOpen(s.key);
+            }}
           />
         ))}
         {asked.length ? (

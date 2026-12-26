@@ -29,6 +29,7 @@ import { recordReceivedText, recordSentText, settleSentText } from "../texts/his
 import { loadRoutineMailSettings, routineKinds } from "./index.ts";
 import { PRIMARY_PHONE, phoneDigits, phoneField, valueHash } from "./marks.ts";
 import { mobileInCountries } from "./numbers.ts";
+import { releaseTextsAfterPush } from "./pushes.ts";
 import type { Reached } from "./reach.ts";
 
 type Db = Kysely<CoreDatabase>;
@@ -75,7 +76,7 @@ export function textMonth(at: string, zone: string | null): string {
 export async function textReach(db: Db, personId: string): Promise<Reached> {
   const settings = await loadRoutineMailSettings(db);
   if (!settings.textCountries.length) {
-    return { reason: "no country is set that texts may go to (Settings → Routine email)" };
+    return { reason: "no country is set that texts may go to (Settings → Messages)" };
   }
   const phones = await db
     .selectFrom("core_person_phones")
@@ -404,10 +405,9 @@ export async function claimRoutineText(
   }
   const business = settings.senderName?.trim() ?? "";
   const price = settings.textSegmentPriceMinor;
-  if (!business)
-    return settle("failed", "set the name texts begin with (Settings → Routine email)");
+  if (!business) return settle("failed", "set the name texts begin with (Settings → Messages)");
   if (!price) {
-    return settle("failed", "set the price of one text segment (Settings → Routine email)");
+    return settle("failed", "set the price of one text segment (Settings → Messages)");
   }
   const segments = Math.max(1, row.segments ?? 1);
   const send = (spend: RoutineTextRow["spend"]): ClaimedText => ({
@@ -516,7 +516,7 @@ export async function claimRoutineText(
     await tellAdmins(
       db,
       "Texts reached this month's limit",
-      `This month's texts have reached the limit set in Settings → Routine email. Texts stop until the month turns or the limit is raised; emails carry on.`,
+      `This month's texts have reached the limit set in Settings → Messages. Texts stop until the month turns or the limit is raised; emails carry on.`,
       `routine-text.limit:${now.slice(0, 10)}`,
       now,
     );
@@ -527,7 +527,7 @@ export async function claimRoutineText(
     await tellAdmins(
       db,
       "Texts are at 80% of this month's limit",
-      "This month's texts have used 80% of the limit set in Settings → Routine email. At the limit, texts stop until the month turns; emails carry on.",
+      "This month's texts have used 80% of the limit set in Settings → Messages. At the limit, texts stop until the month turns; emails carry on.",
       `routine-text.80:${month}`,
       now,
     );
@@ -848,6 +848,8 @@ export async function sendReadyTexts(
   if (!send) return out;
   const now = options.now ?? new Date().toISOString();
   if (options.ids && !options.ids.length) return out;
+  // Texts whose push is decided now (ADR 2081) are ready, or needless.
+  await releaseTextsAfterPush(deps.db, { ...(options.ids ? { ids: options.ids } : {}), now });
   let query = deps.db
     .selectFrom("core_routine_mail")
     .select("id")

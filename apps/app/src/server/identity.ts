@@ -32,8 +32,9 @@ const DEV_PUBLIC_PATHS = new Set(["/blocks"]);
 // authenticates its own routes with nonces and signatures. /order/: a guest's order page, opened
 // by the order's token (stage 25); the page shows nothing without it. /quote/ and /invoice/: the
 // customer's page for one quote or invoice, opened by its emailed link's token (stage 35 step 8,
-// ADR 1640), and as empty without it.
-const PUBLIC_PREFIXES = ["/api/auth/", "/gatekeeper/", "/order/", "/quote/", "/invoice/"];
+// ADR 1640), and as empty without it. /sign/: where a parent or guardian signs for a child, opened
+// the same way (stage 163, ADR 2232).
+const PUBLIC_PREFIXES = ["/api/auth/", "/gatekeeper/", "/order/", "/quote/", "/invoice/", "/sign/"];
 
 /**
  * Server functions callable without a Principal live in files named `*.public.ts`. Every other

@@ -33,8 +33,7 @@ Each is written to `.kim/mockups/<folder>/<name>.html`. A designed screen gets a
 the state it is drawn in, the width, and for a staff screen the shell it sits in (one of `shells`
 by name, with what is open in it). Copy the entry of a screen of the same kind. The fixtures are in
 `apps/screens/previews/frames`, and beside the view for a screen that is not wired yet
-(`apps/screens/waiting`). `scripts/check-design-lists.mjs`, in `pnpm lint`, refuses an entry in
-`mockups.json` or `parts.json` that names a view, a state, a shell or a part that is not there.
+(`apps/screens/waiting`).
 
 To show a change left the screens alone, draw them before and after and compare the pages.
 
@@ -95,8 +94,8 @@ node design/tools/parts-a11y.mjs --check         # all of them against known-fau
 node design/tools/parts-a11y.mjs --update        # after fixing one: takes it off the list
 ```
 
-It draws each variant and reads it for names, roles, ARIA and contrast (U23). A part or a variant
-added to `packages/ui` is added to `parts.json` in the same pull request. A finding that comes from
+It draws each variant and reads it for names, roles, ARIA and contrast (U23). A variant, or another
+part in a file that has one, is added to `parts.json` too. A finding that comes from
 drawing a part alone (a checkbox with no label round it) is recorded by its rule in the part's
 `meant`, with the reason. What is left is a part to fix, or a sample in `apps/screens/parts` that
 gives a control no name; `known-faults.json` holds those there already are. The tools need the

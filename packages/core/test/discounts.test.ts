@@ -589,6 +589,9 @@ describe("prices are the host's: a caller sends at most a code", () => {
       const json = z.toJSONSchema(schema, { io: "input" }) as { properties: object };
       const keys = Object.keys(json.properties);
       for (const forbidden of ["amount", "percent", "total", "discount", "price", "deal"]) {
+        // A pack's own tool may send the price it worked out, only where its object says so (ADR
+        // 2310; anybody else's is refused: pay-in-app.test.ts).
+        if (name === "order.startHeld" && forbidden === "price") continue;
         expect(keys, name).not.toContain(forbidden);
       }
     }
@@ -943,6 +946,35 @@ describe("a member's price applies by itself (criterion 7)", () => {
       toolCtx(admin),
     );
     expect(forGuest).toMatchObject({ total: 2_000, discount: 0 });
+
+    // For a child (stage 170): who it is for has the offer, and uses it, not who pays.
+    const parent = await createBuyer(admin, unique("parent"));
+    const kids = [await createBuyer(admin, unique("leo")), await createBuyer(admin, unique("ava"))];
+    const code = word("ONCE");
+    await discount({ kind: "percent", percent: 50, code, perPerson: 1 });
+    const bookFor = async (kid: Buyer, more: Record<string, unknown> = { code }) =>
+      run<OrderOut>(
+        "order.startHeld",
+        {
+          object: BOOKING,
+          values: { class: await create(KLASS, { name: unique("Spin"), price: 20, places: 10 }) },
+          email: parent.email,
+          forPersonId: kid.principal.personId,
+          ...more,
+        },
+        toolCtx(admin),
+      );
+    const [leo, ava] = kids as [Buyer, Buyer];
+    const first = await bookFor(leo);
+    expect(first).toMatchObject({ total: 1_000 });
+    expect((await usesOf(first.id)).map((u) => u.person_id)).toEqual([leo.principal.personId]);
+    expect(await bookFor(ava)).toMatchObject({ total: 1_000 });
+    expect((await refusal(bookFor(leo))).details).toMatchObject({ rule: "code_not_valid" });
+    // A code put on afterwards asks the same of the same child.
+    const later = await bookFor(leo, {});
+    expect(
+      (await refusal(run("order.applyCode", { id: later.id, code }, staff()))).details,
+    ).toMatchObject({ reason: "used_up" });
   });
 });
 

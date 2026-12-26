@@ -12,6 +12,7 @@ import {
   currencyDigits,
   dateIn,
   formatDayTime,
+  type OrderQuoteOperation,
   type PackClient,
   packHooks,
   sameWallClock,
@@ -54,6 +55,8 @@ export type TicketingOperations = {
   "x.ticketing.undoCheckIn": { kind: "mutation" } & Io<typeof undoCheckIn>;
   "order.get": { kind: "query"; input: { id: string }; output: BuyerOrder };
   "order.view": { kind: "query"; input: { id: string; token: string }; output: BuyerOrder };
+  // What the tickets chosen come to with an offer or a promo code (stage 170).
+  "order.quote": OrderQuoteOperation;
   "order.checkout": {
     kind: "mutation";
     input: { id: string; token?: string; returnUrl: string; amount?: number };
@@ -276,6 +279,7 @@ export const TICKETING_HOOKS_CALL = {
   useEventsOnSale: ["x.ticketing.eventsOnSale"],
   useTicketPicker: [],
   useStartOrder: ["x.ticketing.orderStart"],
+  useTicketQuote: ["order.quote"],
   useCheckout: ["order.checkout"],
   useOrder: ["order.view", "order.get"],
   useMyTickets: ["x.ticketing.myTickets"],
@@ -335,6 +339,20 @@ function allTicketingHooks(
       // A visitor's agreements (a name typed, a signature, health answers) go in this call:
       // not kept in the app's cache once it is over (stage 44, issue #292).
       return useMutation({ ...api.mutation("x.ticketing.orderStart"), gcTime: 0 });
+    },
+    /** What the tickets chosen come to, with an offer or a code: the host's price of them. */
+    useTicketQuote(lines: ReturnType<typeof pickerLines>, code: string | null, enabled = true) {
+      return useQuery({
+        ...api.query("order.quote", {
+          lines: lines.map((line) => ({
+            object: "ticketing.tickettype",
+            id: line.ticketTypeId,
+            quantity: line.quantity,
+          })),
+          ...(code ? { code } : {}),
+        }),
+        enabled: enabled && lines.length > 0,
+      });
     },
     /** Opens the payment provider's page for an order (the first payment, or a balance). */
     useCheckout() {

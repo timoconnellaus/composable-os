@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The gym's one menu</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* The mock-up's look: the app's own theme values (design/tokens/tokens.css, packages/ui). */
+.app{--bg:#fff;--card:#fff;--rmd:8px;--rcard:12px;--warn:#b93607;
+ position:relative;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:14px/20px "Inter Mock",Inter,system-ui,sans-serif;text-align:left;overflow:hidden;color-scheme:light}
+.app.gym{--fg:#0b1437;--mut:#5a6182;--line:#e1e3ee;--soft:#f2f3f8;--pri:#c4f23a;--pfg:#0b1437;--acc:#f0efff;--bar:#0b1437;--bmut:#a9aecb;--bfg:#f3f4fb;--cur:#c4f23a;--dot:#b8b5ff;--rb:999px;--hw:800;--hc:uppercase}
+.app.trade{--fg:#13110f;--mut:#6a6965;--line:#e5e3de;--soft:#f5f3ef;--pri:#ddf924;--pfg:#171613;--acc:#fbfee3;--bar:#171613;--bmut:#a8a8a3;--bfg:#f5f5f2;--cur:#ddf924;--dot:#ddf924;--rb:8px;--hw:600;--hc:none}
+.app.desk{width:1280px;height:780px}.app.phone{width:390px;height:780px}
+.app *{box-sizing:border-box}
+.app button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left}
+.app :focus-visible{outline:2px solid var(--cur);outline-offset:1px;box-shadow:0 0 0 4px var(--bar)}
+.app h1:focus{outline:none;box-shadow:none}
+.app .i{flex:none;display:block}
+.app input{font:inherit;color:inherit}
+/* top bar */
+.app .top{display:flex;align-items:center;gap:8px;height:56px;flex:none;padding:0 16px;background:var(--bar);color:var(--bfg);position:relative}
+.app .biz{font-size:16px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:224px;flex:none}
+.app .biz.short{width:auto;margin-right:12px}
+.app .sp{flex:1}
+.app .tb{display:flex;align-items:center;gap:6px;height:36px;padding:0 10px;border-radius:var(--rb);color:var(--bfg);font-weight:500;white-space:nowrap;flex:none;position:relative}
+.app .tb:hover{background:rgba(255,255,255,.09)}
+.app .tb.sq{width:36px;padding:0;justify-content:center}.app .tb.who{padding:0 4px}
+.app .tb.add{background:var(--pri);color:var(--pfg);padding:0 14px 0 10px}
+.app .ava{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:99px;background:rgba(255,255,255,.16);font-size:11px;font-weight:600}
+.app .find{display:flex;align-items:center;gap:8px;height:36px;border:1px solid rgba(255,255,255,.16);border-radius:var(--rb);padding:0 12px;color:var(--bmut);flex:none;white-space:nowrap;overflow:hidden}
+.app .find span{flex:1;overflow:hidden;text-overflow:ellipsis}
+.app .find.small{width:230px}.app .find.wide{width:440px}.app .find.huge{width:560px}
+.app .find kbd{font:500 12px/16px inherit;font-family:inherit;opacity:.8}
+.app .tops{display:flex;align-self:stretch}
+.app .tops button{display:flex;align-items:center;gap:6px;padding:0 12px;color:var(--bmut);border-bottom:2px solid transparent;white-space:nowrap}
+.app .tops button[aria-current]{color:var(--bfg);font-weight:600;border-color:var(--cur)}
+.app u{display:block;width:7px;height:7px;border-radius:9px;background:var(--dot);text-decoration:none;flex:none}
+.app .tb u{position:absolute;top:7px;right:7px}
+/* menu down the side */
+.app .mid{display:flex;flex:1;min-height:0}
+.app .side{width:240px;flex:none;background:var(--bar);color:var(--bfg);padding:8px;display:flex;flex-direction:column;border-top:1px solid rgba(255,255,255,.1)}
+.app .side .scroll{flex:1;min-height:0;overflow-y:auto}
+.app .side .foot{flex:none;padding-top:8px;margin-top:8px;border-top:1px solid rgba(255,255,255,.1)}
+.app .side hr{border:0;border-top:1px solid rgba(255,255,255,.1);margin:8px 4px}
+.app .side h4{margin:14px 10px 4px;font-size:12px;line-height:16px;font-weight:500;color:var(--bmut)}
+.app .ar{position:relative}
+.app .it{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:0 10px;border-radius:var(--rmd);font-weight:500}
+.app .it span{flex:1}
+.app .it:hover,.app .sub:hover{background:rgba(255,255,255,.06)}
+.app .it[aria-current]{background:rgba(255,255,255,.12);box-shadow:inset 3px 0 0 var(--cur);font-weight:600}
+.app .ar.on .it{font-weight:600}
+.app .it em{font-style:normal;font-size:12px;font-weight:600;min-width:20px;padding:0 6px;border-radius:99px;background:var(--bfg);color:var(--bar);text-align:center}
+.app .tw{position:absolute;right:2px;top:2px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;color:var(--bmut);border-radius:6px}
+.app .tw+*{}
+.app .ar .it em{margin-right:24px}.app .ar.on .it em{margin-right:0}
+.app .subs{margin:2px 0 6px 17px;border-left:1px solid rgba(255,255,255,.18);padding-left:8px}
+.app .sub{display:block;width:100%;min-height:30px;padding:5px 10px;border-radius:var(--rmd);color:var(--bmut)}
+.app .sub[aria-current]{color:var(--bfg);background:rgba(255,255,255,.12);font-weight:600;box-shadow:inset 3px 0 0 var(--cur)}
+.app .side .crumb{color:var(--bfg);margin:2px 0 4px;padding:8px 6px}
+/* page */
+.app main{flex:1;min-width:0;overflow:auto;padding:20px 24px 72px;background:var(--bg)}
+.app .crumb{display:inline-flex;align-items:center;gap:2px;color:var(--mut);font-weight:500;margin-bottom:6px;padding:4px 6px 4px 0}
+.app .path{display:flex;align-items:center;gap:4px;color:var(--mut);margin-bottom:8px;font-size:13px}.app .path button{font-weight:500;color:var(--fg);padding:4px 0}
+.app .ph{display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap}
+.app h1{margin:0;font-size:24px;line-height:32px;font-weight:var(--hw);text-transform:var(--hc);letter-spacing:-.01em}
+.app h1 .n{font-weight:500;color:var(--mut);font-size:16px}
+.app h2{margin:0 0 8px;font-size:16px;line-height:24px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.app h3{margin:16px 0 6px;font-size:14px;font-weight:600}
+.app .acts{display:flex;gap:8px;align-items:center;flex:none}
+.app .b{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:var(--rb);border:1px solid var(--line);background:#fff;font-weight:500;white-space:nowrap}
+.app .b:hover{background:var(--acc)}.app .b.p{background:var(--pri);color:var(--pfg);border-color:transparent}.app .b.on{background:var(--soft)}
+.app .gear{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 8px;color:var(--mut);font-weight:500}
+.app .sub{}.app p.sub{color:var(--mut);margin:0 0 12px;padding:0;min-height:0}
+.app .views{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:var(--soft);margin-bottom:12px}
+.app .views button{height:30px;padding:0 12px;border-radius:7px;color:var(--mut);font-weight:500;white-space:nowrap}.app .views button span{opacity:.75}
+.app .views button[aria-pressed=true]{background:#fff;color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.app .tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin-bottom:14px;overflow-x:auto}
+.app .tabs button{padding:8px 0;color:var(--mut);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap;flex:none}
+.app .tabs button[aria-selected=true]{color:var(--fg);border-color:var(--fg)}
+.app .ptabs{display:flex;gap:18px;margin:-20px -24px 18px;padding:0 24px;border-bottom:1px solid var(--line);overflow-x:auto}
+.app .ptabs button{padding:9px 0;color:var(--mut);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap;flex:none}
+.app .ptabs button[aria-current]{color:var(--fg);border-color:var(--fg)}
+.app .t{width:100%;border-collapse:collapse}
+.app .t th{text-align:left;font-weight:500;color:var(--mut);padding:8px 12px 8px 0;border-bottom:1px solid var(--line)}
+.app .t td{padding:6px 12px 6px 0;height:48px;border-bottom:1px solid var(--line)}
+.app .t .end{text-align:right;padding-right:0}
+.app .t.g td{height:56px}
+.app .lk{font-weight:600;padding:6px 0;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.app .warn{color:var(--warn);font-weight:500}
+.app .rows{border-top:1px solid var(--line)}
+.app .row{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);min-height:56px}
+.app .rowgo{flex:1;min-width:0;padding:8px 0;display:block}
+.app .rowgo b,.app .rowgo small{display:block}.app .rowgo b{font-weight:600}.app .rowgo small{font-size:13px;color:var(--mut)}
+.app .card{border:1px solid var(--line);border-radius:var(--rcard);padding:16px;margin-bottom:16px}
+.app .card .rows{border-top:0}.app .card .row:last-child{border-bottom:0}
+.app .two{display:flex;gap:16px;align-items:flex-start}.app .two .card{flex:1}
+.app .big{font-size:28px;line-height:36px;font-weight:700;margin:0}
+.app .cards{display:flex;flex-wrap:wrap;gap:12px}.app .cards .opt{width:300px}
+.app .opt{display:block;width:100%;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:8px;background:#fff}
+.app .opt:hover{background:var(--acc)}.app .opt b,.app .opt small{display:block}.app .opt b{font-weight:600}.app .opt small{color:var(--mut)}
+.app .opt.ln{display:flex;gap:10px;align-items:center;border:0;margin:0;padding:10px}
+.app .feat .where{color:var(--mut);font-size:13px}
+.app input[role=switch]{appearance:none;width:40px;height:24px;border-radius:99px;background:var(--line);position:relative;margin:0;cursor:pointer;flex:none}
+.app input[role=switch]::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:99px;background:#fff}
+.app input[role=switch]:checked{background:var(--bar)}.app input[role=switch]:checked::after{left:19px;background:var(--cur)}
+.app .sent{margin:0;padding:8px 0;line-height:36px}.app .val{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid var(--line);border-radius:var(--rmd);font-weight:500}
+/* calendar */
+.app .wk{display:flex;padding-left:52px;position:relative}
+.app .wk .hrs{position:absolute;left:0;top:32px;width:46px}.app .wk .hrs span{position:absolute;right:0;font-size:12px;line-height:14px;color:var(--mut);white-space:nowrap}
+.app .day{flex:1;border-left:1px solid var(--line)}.app .day>b{display:block;height:32px;padding-left:8px;font-weight:600}
+.app .day>div{position:relative;height:var(--h);border-top:1px solid var(--line)}
+.app .ev{position:absolute;left:3px;right:3px;border:1px solid var(--line);border-left:3px solid var(--mut);border-radius:6px;background:#fff;padding:1px 6px;overflow:hidden}
+.app .ev b,.app .ev small{display:block;font-size:12px;line-height:14px;white-space:nowrap}.app .ev b{font-weight:600}.app .ev small{color:var(--mut)}
+.app .ev.v{border-left-color:#7c3aed}.app .ev.t{border-left-color:#0d9488}.app .ev.s{border-left-color:#0284c7}
+/* over the page */
+.app .veil{position:absolute;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.4);z-index:5}
+.app .dlg{position:absolute;z-index:6;left:50%;top:110px;width:480px;margin-left:-240px;background:#fff;border-radius:14px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.app .dlg .x{color:var(--mut);margin:-6px -8px -6px 0}
+.app .fld{display:block;font-weight:500;margin-bottom:12px}.app .fld input{display:block;width:100%;height:40px;margin-top:4px;border:1px solid var(--line);border-radius:var(--rmd);padding:0 12px;font-size:16px;background:#fff}
+.app .msg{background:var(--soft);border-radius:12px;padding:12px 14px;margin:0 0 14px}
+.app .srch{width:600px;margin-left:-300px;top:64px;padding:0;overflow:hidden}
+.app .q{display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);color:var(--mut)}
+.app .q input{flex:1;min-width:0;height:52px;border:0;outline:0;box-shadow:none;font-size:16px;color:var(--fg);background:none}
+.app .res{padding:8px}.app .res button{display:flex;gap:10px;align-items:center;width:100%;min-height:44px;padding:6px 10px;border-radius:8px}.app .res button:hover{background:var(--acc)}
+.app .res b{font-weight:500;flex:1}.app .res small{color:var(--mut)}.app .res p{padding:10px;margin:0}
+.app .pop{position:absolute;z-index:6;background:#fff;color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.18);width:230px}
+.app .addp{top:52px;right:150px}.app .acct{top:52px;right:12px}.app .acct .opt{border:0;margin:0;padding:9px 10px}.app .acct .sub{padding:8px 10px;margin:0}
+.app .more{left:560px;top:52px}.app .more button{display:flex;align-items:center;gap:6px;width:100%;padding:9px 10px;border-radius:8px}
+.app .toast{position:absolute;z-index:7;bottom:16px;left:50%;width:380px;margin-left:-190px;background:var(--bar);color:var(--bfg);border-radius:12px;padding:12px 16px;display:flex;gap:10px;align-items:center;font-weight:500}
+/* phone */
+.app.phone .top{padding:0 6px 0 16px;gap:0;height:52px}.app.phone .top .tb.sq:first-child{margin-left:-12px}
+.app.phone .top .biz{flex:1;width:auto}.app.phone .tb.sq,.app.phone .tb.who{width:44px;height:44px;justify-content:center;padding:0}
+.app.phone main{padding:14px 16px 72px}.app.phone .b{height:44px}.app.phone .views button{height:38px}.app.phone h1{font-size:22px;line-height:28px}
+.app.phone .chips{display:flex;gap:18px;padding:0 16px;background:var(--bar);overflow-x:auto;flex:none;border-top:1px solid rgba(255,255,255,.1)}
+.app.phone .chips button{color:var(--bmut);height:44px;white-space:nowrap;flex:none;border-bottom:2px solid transparent;font-weight:500}.app.phone .chips button[aria-current]{color:var(--bfg);border-color:var(--cur)}
+.app.phone nav.foot{display:flex;flex:none;background:var(--bar);border-top:1px solid rgba(255,255,255,.1);padding:4px 4px 10px}
+.app.phone nav.foot button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:50px;font-size:11px;line-height:14px;color:var(--bmut);white-space:nowrap;text-align:center}
+.app.phone nav.foot button[aria-current]{color:var(--bfg);font-weight:600}.app.phone nav.foot button[aria-current] .i{color:var(--cur)}
+.app.phone .ic{position:relative}.app.phone .ic .i{width:21px;height:21px}.app.phone .ic u{position:absolute;top:-2px;right:-5px}
+.app.phone .foot.one{background:var(--bar);padding:10px 12px 16px;display:flex}.app.phone .foot.one .find{width:auto;flex:1;height:44px}
+.app.phone .tops.ph2{height:44px;flex:none;background:var(--bar);overflow-x:auto;padding:0 6px;align-self:auto}.app.phone .tops button{flex:none;padding:0 10px}
+.app.phone .ptabs{margin:0;padding:0 16px;flex:none}.app.phone .ptabs button{height:44px}
+.app.phone main.menu{background:var(--bar);padding:8px 8px 40px}.app.phone .menu .side{width:auto;border:0;padding:4px 8px}
+.app.phone .menu .it{min-height:46px;font-size:16px}.app.phone .menu .sub{min-height:44px;font-size:15px;padding-top:11px}.app.phone .menu .tw{top:1px;width:44px;height:44px}
+.app.phone .two{display:block}.app.phone .dlg{left:0;right:0;top:auto;bottom:0;width:auto;margin:0;border-radius:16px 16px 0 0;padding:18px 16px 24px}
+.app.phone .srch{top:0;bottom:auto;border-radius:0 0 16px 16px;padding:0}.app.phone .toast{left:12px;right:12px;width:auto;margin:0;bottom:78px}
+.app.phone .gear{width:44px;height:44px;justify-content:center;padding:0}.app.phone h1{white-space:nowrap}
+.app.phone .cards .opt{width:100%;margin:0}
+/* every page at once */
+.app .all{display:flex;flex-wrap:wrap;gap:20px 28px}.app .all section{width:220px}.app .all h4{display:flex;gap:8px;align-items:center;margin:0 0 6px;font-size:15px;font-weight:600}
+.app .all .sub{color:var(--fg);padding-left:24px}.app .all .sub:hover{background:var(--acc)}.app.phone .all{gap:16px 0}.app.phone .all section{width:50%}.app.phone .all .sub{min-height:44px;padding-top:12px}
+.app .ev.off{border-left-color:var(--line);background:var(--soft)}
+.app.phone .menu h4{display:flex;gap:10px;align-items:center;font-size:16px;line-height:24px;color:var(--bfg);font-weight:500;margin:10px 10px 0}
+.app.phone .duo{display:flex;flex-wrap:wrap;padding-left:26px}.app.phone .duo .sub{width:50%}.app.phone .menu .ar .it em{margin-right:0}
+
+html,body{margin:0;height:100%}#app,#app>.app{width:100%;height:100vh;border:0;border-radius:0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// Lucide icons (ISC licence), the set the app uses.
+const ICONS={
+ "sun": "<circle cx=\"12\" cy=\"12\" r=\"4\" /> <path d=\"M12 2v2\" /> <path d=\"M12 20v2\" /> <path d=\"m4.93 4.93 1.41 1.41\" /> <path d=\"m17.66 17.66 1.41 1.41\" /> <path d=\"M2 12h2\" /> <path d=\"M20 12h2\" /> <path d=\"m6.34 17.66-1.41 1.41\" /> <path d=\"m19.07 4.93-1.41 1.41\" />",
+ "inbox": "<polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\" /> <path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11\" />",
+ "calendar-days": "<path d=\"M8 2v3\" /> <path d=\"M16 2v3\" /> <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" /> <path d=\"M3 9h18\" /> <path d=\"M8 13h.01\" /> <path d=\"M12 13h.01\" /> <path d=\"M16 13h.01\" /> <path d=\"M8 17h.01\" /> <path d=\"M12 17h.01\" /> <path d=\"M16 17h.01\" />",
+ "users": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\" /> <path d=\"M16 3.128a4 4 0 0 1 0 7.744\" /> <path d=\"M22 21v-2a4 4 0 0 0-3-3.87\" /> <circle cx=\"9\" cy=\"7\" r=\"4\" />",
+ "dumbbell": "<path d=\"M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z\" /> <path d=\"m2.5 21.5 1.4-1.4\" /> <path d=\"m20.1 3.9 1.4-1.4\" /> <path d=\"M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z\" /> <path d=\"m9.6 14.4 4.8-4.8\" />",
+ "shopping-bag": "<path d=\"M16 10a4 4 0 0 1-8 0\" /> <path d=\"M3.103 6.034h17.794\" /> <path d=\"M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z\" />",
+ "banknote": "<rect width=\"20\" height=\"12\" x=\"2\" y=\"6\" rx=\"2\" /> <circle cx=\"12\" cy=\"12\" r=\"2\" /> <path d=\"M6 12h.01M18 12h.01\" />",
+ "contact": "<path d=\"M16 2v2\" /> <path d=\"M7 21v-2a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2\" /> <path d=\"M8 2v2\" /> <circle cx=\"12\" cy=\"10\" r=\"3\" /> <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" />",
+ "wrench": "<path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z\" />",
+ "megaphone": "<path d=\"M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z\" /> <path d=\"M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14\" /> <path d=\"M8 6v8\" />",
+ "chart-column": "<path d=\"M3 3v16a2 2 0 0 0 2 2h16\" /> <path d=\"M18 17V9\" /> <path d=\"M13 17V5\" /> <path d=\"M8 17v-3\" />",
+ "settings": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />",
+ "search": "<path d=\"m21 21-4.34-4.34\" /> <circle cx=\"11\" cy=\"11\" r=\"8\" />",
+ "plus": "<path d=\"M5 12h14\" /> <path d=\"M12 5v14\" />",
+ "bell": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\" /> <path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\" />",
+ "sparkles": "<path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\" /> <path d=\"M20 2v4\" /> <path d=\"M22 4h-4\" /> <circle cx=\"4\" cy=\"20\" r=\"2\" />",
+ "menu": "<path d=\"M4 5h16\" /> <path d=\"M4 12h16\" /> <path d=\"M4 19h16\" />",
+ "chevron-down": "<path d=\"m6 9 6 6 6-6\" />",
+ "chevron-left": "<path d=\"m15 18-6-6 6-6\" />",
+ "chevron-right": "<path d=\"m9 18 6-6-6-6\" />",
+ "briefcase": "<path d=\"M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16\" /> <rect width=\"20\" height=\"14\" x=\"2\" y=\"6\" rx=\"2\" />",
+ "map-pin": "<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\" /> <circle cx=\"12\" cy=\"10\" r=\"3\" />",
+ "package": "<path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\" /> <path d=\"M12 22V12\" /> <polyline points=\"3.29 7 12 12 20.71 7\" /> <path d=\"m7.5 4.27 9 5.15\" />",
+ "layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\" /> <rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\" />",
+ "x": "<path d=\"M18 6 6 18\" /> <path d=\"m6 6 12 12\" />",
+ "check": "<path d=\"M20 6 9 17l-5-5\" />",
+ "triangle-alert": "<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\" /> <path d=\"M12 9v4\" /> <path d=\"M12 17h.01\" />",
+ "phone": "<path d=\"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384\" />",
+ "message-square": "<path d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\" />",
+ "ticket": "<path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\" /> <path d=\"M13 5v2\" /> <path d=\"M13 17v2\" /> <path d=\"M13 11v2\" />",
+ "graduation-cap": "<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\" /> <path d=\"M22 10v6\" /> <path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\" />",
+ "globe": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\" /> <path d=\"M2 12h20\" />",
+ "monitor": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\" /> <line x1=\"8\" x2=\"16\" y1=\"21\" y2=\"21\" /> <line x1=\"12\" x2=\"12\" y1=\"17\" y2=\"21\" />",
+ "repeat": "<path d=\"m17 2 4 4-4 4\" /> <path d=\"M3 11v-1a4 4 0 0 1 4-4h14\" /> <path d=\"m7 22-4-4 4-4\" /> <path d=\"M21 13v1a4 4 0 0 1-4 4H3\" />",
+ "calendar-clock": "<path d=\"M16 2v3\" /> <path d=\"M17 15.5v1.7l1 .625\" /> <path d=\"M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935\" /> <path d=\"M3 9h9.873\" /> <path d=\"M8 2v3\" /> <circle cx=\"17\" cy=\"17\" r=\"5\" />",
+ "users-round": "<path d=\"M18 21a8 8 0 0 0-16 0\" /> <circle cx=\"10\" cy=\"8\" r=\"5\" /> <path d=\"M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3\" />",
+ "credit-card": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\" /> <line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\" /> <path d=\"M6 14h2\" />",
+ "panel-left": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /> <path d=\"M9 3v18\" />",
+ "clock": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M12 6v6l4 2\" />",
+ "navigation": "<path d=\"M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z\" />",
+ "truck": "<path d=\"M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2\" /> <path d=\"M15 18H9\" /> <path d=\"M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14\" /> <circle cx=\"17\" cy=\"18\" r=\"2\" /> <circle cx=\"7\" cy=\"18\" r=\"2\" />",
+ "file-text": "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\" /> <path d=\"M14 2v5a1 1 0 0 0 1 1h5\" /> <path d=\"M10 9H8\" /> <path d=\"M16 13H8\" /> <path d=\"M16 17H8\" />",
+ "user-plus": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\" /> <circle cx=\"9\" cy=\"7\" r=\"4\" /> <line x1=\"19\" x2=\"19\" y1=\"8\" y2=\"14\" /> <line x1=\"22\" x2=\"16\" y1=\"11\" y2=\"11\" />",
+ "calendar-plus": "<path d=\"M16 18h6\" /> <path d=\"M16 2v3\" /> <path d=\"M19 15v6\" /> <path d=\"M21 11.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8.3\" /> <path d=\"M3 9h18\" /> <path d=\"M8 2v3\" />",
+ "receipt": "<path d=\"M12 17V7\" /> <path d=\"M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8\" /> <path d=\"M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z\" />",
+ "undo-2": "<path d=\"M9 14 4 9l5-5\" /> <path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11\" />",
+ "building-2": "<path d=\"M10 12h4\" /> <path d=\"M10 8h4\" /> <path d=\"M14 21v-3a2 2 0 0 0-4 0v3\" /> <path d=\"M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2\" /> <path d=\"M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16\" />",
+ "house": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" /> <path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />",
+ "maximize-2": "<path d=\"M15 3h6v6\" /> <path d=\"m21 3-7 7\" /> <path d=\"m3 21 7-7\" /> <path d=\"M9 21H3v-6\" />",
+ "minimize-2": "<path d=\"m14 10 7-7\" /> <path d=\"M20 10h-6V4\" /> <path d=\"m3 21 7-7\" /> <path d=\"M4 14h6v6\" />",
+ "message-circle": "<path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\" />",
+ "circle-user-round": "<path d=\"M17.925 20.056a6 6 0 0 0-11.851.001\" /> <circle cx=\"12\" cy=\"11\" r=\"4\" /> <circle cx=\"12\" cy=\"12\" r=\"10\" />",
+ "more-horizontal": "<circle cx=\"12\" cy=\"12\" r=\"1\" /> <circle cx=\"19\" cy=\"12\" r=\"1\" /> <circle cx=\"5\" cy=\"12\" r=\"1\" />",
+ "ellipsis": "<circle cx=\"12\" cy=\"12\" r=\"1\" /> <circle cx=\"19\" cy=\"12\" r=\"1\" /> <circle cx=\"5\" cy=\"12\" r=\"1\" />"
+};
+
+// The menus. AREAS is the recommended menu, by product; the two other options use the same areas
+// and names, so what is compared is the way of getting around. NOW is today's menu, copied from
+// products/gym/product.ts (26 December 2026) and, for a trade business, from the project's notes.
+
+const AREAS = {
+  gym: [
+    { k: "today", l: "Today", i: "sun", p: ["today"] },
+    { k: "inbox", l: "Inbox", i: "inbox", p: ["inbox"] },
+    { k: "classes", l: "Classes", i: "calendar-days", p: ["timetable", "oneonones", "rooms", "events"] },
+    { k: "members", l: "Members", i: "users", p: ["members", "enquiries", "levels", "plans", "community"] },
+    { k: "programs", l: "Programs", i: "dumbbell", p: ["classprograms", "clients", "onlineprograms", "courses", "exercises"] },
+    { k: "shop", l: "Shop", i: "shopping-bag", p: ["orders", "items", "stock", "suppliers"] },
+    { k: "money", l: "Money", i: "banknote", p: ["overdue", "payments", "recurring"], line: 1 },
+    { k: "team", l: "Team", i: "contact", p: ["roster", "timeoff", "pay", "staff", "checklists", "procedures"] },
+    { k: "equipment", l: "Equipment", i: "wrench", p: ["equipment"] },
+    { k: "marketing", l: "Marketing", i: "megaphone", p: ["website", "campaigns", "tv"] },
+    { k: "reports", l: "Reports", i: "chart-column", p: ["reports"] },
+  ],
+  trade: [
+    { k: "today", l: "Today", i: "sun", p: ["today"] },
+    { k: "inbox", l: "Inbox", i: "inbox", p: ["inbox"] },
+    { k: "schedule", l: "Schedule", i: "calendar-days", p: ["schedule"] },
+    { k: "jobs", l: "Jobs", i: "briefcase", p: ["jobs", "workorders", "quotes", "sites"] },
+    { k: "customers", l: "Customers", i: "users", p: ["customers", "agencies", "pastcustomers"] },
+    { k: "stock", l: "Stock", i: "package", p: ["stock", "transfers", "stocktakes", "parts"] },
+    { k: "money", l: "Money", i: "banknote", p: ["invoices", "payments"], line: 1 },
+    { k: "team", l: "Team", i: "contact", p: ["hours", "timeoff", "staff", "licences"] },
+    { k: "marketing", l: "Marketing", i: "megaphone", p: ["website", "campaigns"] },
+    { k: "reports", l: "Reports", i: "chart-column", p: ["reports"] },
+  ],
+};
+
+// What each role sees of the areas, and the bar along the foot of its phone (five at most).
+const ROLES = {
+  gym: {
+    owner: { l: "Owner", who: "Mel Tanner", bar: ["today", "inbox", "classes", "members"], set: true },
+    desk: {
+      l: "Front desk", who: "Jade Wu", bar: ["today", "classes", "members", "inbox"],
+      only: { classes: 0, members: ["members", "enquiries", "plans"], shop: ["orders", "items", "stock"], equipment: 0, inbox: 0, today: 0, mywork: 0 },
+    },
+    coach: {
+      l: "Coach", who: "Theo Marks", bar: ["today", "classes", "members", "programs", "mywork"],
+      only: { today: 0, classes: ["timetable", "oneonones"], members: ["members"], programs: ["classprograms", "clients", "exercises"], mywork: 0 },
+    },
+  },
+  trade: {
+    owner: { l: "Owner", who: "Dan Marsh", bar: ["today", "schedule", "jobs", "inbox"], set: true },
+    desk: {
+      l: "Office", who: "Jo Marsh", bar: ["today", "schedule", "jobs", "inbox"],
+      only: { today: 0, inbox: 0, schedule: 0, jobs: 0, customers: 0, stock: 0, money: ["invoices"], team: ["hours", "timeoff"] },
+    },
+    coach: {
+      l: "Tradie", who: "Sam Okafor", bar: ["today", "schedule", "van", "mywork"],
+      only: { today: 0, schedule: 0, van: 0, mywork: 0 },
+      names: { today: "My day" },
+    },
+  },
+};
+const OWN_WORK = {
+  gym: { k: "mywork", l: "My shifts", i: "clock", p: ["myshifts", "mytimeoff", "myprocedures"], line: 1 },
+  trade: { k: "mywork", l: "My hours", i: "clock", p: ["myshifts", "mytimeoff"], line: 1 },
+};
+const VAN = { k: "van", l: "Van stock", i: "truck", p: ["van"] };
+
+// What a business can switch on and off, and the pages each one brings.
+const FEATURES = {
+  gym: [
+    { k: "programs", l: "Programs", d: "Class programs, clients and exercises", p: ["classprograms", "clients", "exercises"] },
+    { k: "online", l: "Online programs and courses", d: "Sold on your website, done at home", p: ["onlineprograms", "courses"] },
+    { k: "oneonones", l: "One to ones", d: "Personal training, booked by time", p: ["oneonones"] },
+    { k: "rooms", l: "Rooms", d: "Sauna, studio or court, booked by the hour", p: ["rooms"] },
+    { k: "events", l: "Events", d: "Workshops and comps with tickets", p: ["events"] },
+    { k: "enquiries", l: "Enquiries", d: "Follow up trials and new leads", p: ["enquiries"] },
+    { k: "levels", l: "Levels", d: "Belts, swim levels and skills", p: ["levels"] },
+    { k: "community", l: "Community", d: "Posts and groups for members", p: ["community"] },
+    { k: "shop", l: "Shop", d: "Items, orders and stock", p: ["orders", "items", "stock", "suppliers"] },
+    { k: "roster", l: "Roster and pay", d: "Shifts, time off and hours to pay", p: ["roster", "timeoff", "pay"] },
+    { k: "checklists", l: "Checklists and procedures", d: "Opening, closing and how things are done", p: ["checklists", "procedures"] },
+    { k: "equipment", l: "Equipment", d: "Faults and servicing", p: ["equipment"] },
+    { k: "website", l: "Website and forms", d: "Pages, posts and form answers", p: ["website", "forms"] },
+    { k: "campaigns", l: "Campaigns", d: "Emails and texts to groups of people", p: ["campaigns"] },
+    { k: "tv", l: "TV screens", d: "What shows on the gym's TVs", p: ["tv"] },
+  ],
+  trade: [
+    { k: "workorders", l: "Work orders", d: "Jobs ordered by agencies and builders", p: ["workorders", "agencies"] },
+    { k: "sites", l: "Sites", d: "Every address you work at", p: ["sites"] },
+    { k: "stock", l: "Stock", d: "The warehouse and each van", p: ["stock", "transfers", "stocktakes", "parts"] },
+    { k: "team", l: "Team", d: "Hours, time off and licences", p: ["hours", "timeoff", "licences"] },
+    { k: "past", l: "Past customers", d: "Service reminders a year on", p: ["pastcustomers"] },
+    { k: "website", l: "Website", d: "Pages and the booking form", p: ["website"] },
+    { k: "campaigns", l: "Campaigns", d: "Emails and texts to groups of people", p: ["campaigns"] },
+    { k: "reports", l: "Reports", d: "Sales, hours and parts used", p: ["reports"] },
+  ],
+};
+const FEW = { gym: ["enquiries"], trade: [] };
+
+// Today's menu: links across the top, a menu down the side for each, and tabs over the page.
+const NOW = {
+  gym: {
+    top: [
+      { l: "Today", places: [{ l: "Today", i: "sun", tabs: [["Today", "today"], ["Tasks", "n_tasks"], ["Waiting for you", "n_approvals"], ["Door", "n_door"], ["Front desk", "n_desk"]] }] },
+      {
+        l: "Classes", set: ["Class settings", "s_classes"], places: [
+          { l: "Timetable", i: "calendar-days", tabs: [["Timetable", "timetable"], ["Class list", "n_classlist"], ["My one to ones", "oneonones"], ["Rooms", "rooms"], ["Book someone in", "n_bookin"]] },
+          { l: "Bookings", i: "ticket", tabs: [["Bookings", "n_bookings"], ["Room bookings", "n_roombookings"], ["Room bookings to pay", "n_roomspay"]] },
+          { l: "Appointments", i: "calendar-clock", tabs: [["Appointments", "n_appointments"], ["Appointments to pay", "n_appspay"]] },
+          { l: "Weekly classes", i: "repeat", tabs: [["Weekly classes", "n_weekly"]] },
+          { l: "Equipment", i: "wrench", tabs: [["Equipment", "equipment"], ["Faults", "n_faults"], ["Maintenance", "n_maint"], ["Service plans", "n_splans"]] },
+        ],
+      },
+      { l: "Programs", places: [{ l: "Programs", i: "dumbbell", tabs: [["Programs", "classprograms"], ["Plan", "n_plan"], ["Library", "n_library"], ["Exercise bank", "exercises"], ["Clients", "clients"], ["Online", "onlineprograms"], ["Progressions", "n_progressions"]] }] },
+      {
+        l: "Members", set: ["Member settings", "s_members"], places: [
+          { l: "Members", i: "users", tabs: [["Everyone", "members"], ["Levels", "levels"], ["Pipelines", "enquiries"], ["Campaigns", "campaigns"], ["To sort", "n_tosort"], ["Plans and passes", "plans"], ["Memberships", "n_memberships"], ["Passes", "n_passes"]] },
+          { l: "Inbox", i: "inbox", tabs: [["Inbox", "inbox"]] },
+          { l: "Community", i: "message-circle", tabs: [["To check", "community"], ["Posts", "n_posts"], ["Groups", "n_groups"], ["Settings", "n_commset"]] },
+        ],
+      },
+      { l: "Events", set: ["Event settings", "s_events"], places: [{ l: "Events", i: "ticket", tabs: [["Events", "events"], ["Tickets", "n_tickets"]] }] },
+      { l: "Shop", set: ["Shop settings", "s_shop"], places: [{ l: "Shop", i: "shopping-bag", tabs: [["To send", "orders"], ["Items", "items"], ["Stock", "stock"], ["Suppliers", "suppliers"]] }] },
+      { l: "Online", set: ["Online settings", "s_online"], places: [{ l: "Courses", i: "graduation-cap", tabs: [["Courses", "courses"], ["Bundles", "n_bundles"], ["Students", "n_students"]] }] },
+      { l: "Team", set: ["Team settings", "s_team"], places: [{ l: "Team", i: "contact", tabs: [["Team home", "n_teamhome"], ["Roster", "roster"], ["Time off", "timeoff"], ["Pay", "pay"], ["Procedures", "procedures"], ["Patterns", "n_patterns"], ["Who may do what", "n_quals"], ["Checklists", "checklists"], ["Read status", "n_read"], ["Checklist history", "n_checkhist"]] }] },
+      { l: "Website", set: ["Website settings", "s_website"], places: [{ l: "Website", i: "globe", tabs: [["Posts", "website"], ["Help pages", "n_help"], ["Forms", "n_forms"], ["Answers", "forms"]] }, { l: "Screens", i: "monitor", tabs: [["Screens", "tv"], ["Slides", "n_slides"]] }] },
+    ],
+    across: [
+      { l: "People", i: "users-round", tabs: [["Duplicates", "n_duplicates"], ["Recent activity", "n_activity"]] },
+      { l: "Payments", i: "credit-card", tabs: [["Orders", "payments"], ["Recurring payments", "recurring"], ["Owes money", "overdue"]] },
+      { l: "Reports", i: "chart-column", tabs: [["Reports", "reports"]] },
+      { l: "Settings", i: "settings", tabs: [["Settings", "settings"]] },
+    ],
+    coach: {
+      top: [
+        { l: "Today", places: [{ l: "Today", i: "sun", tabs: [["Today", "today"], ["Door", "n_door"], ["Front desk", "n_desk"]] }] },
+        { l: "Classes", places: [{ l: "Timetable", i: "calendar-days", tabs: [["Timetable", "timetable"], ["Class list", "n_classlist"], ["My one to ones", "oneonones"], ["Rooms", "rooms"], ["Book someone in", "n_bookin"]] }] },
+        { l: "Programs", places: [{ l: "Programs", i: "dumbbell", tabs: [["Programs", "classprograms"], ["Plan", "n_plan"], ["Library", "n_library"], ["Exercise bank", "exercises"], ["Clients", "clients"]] }] },
+        { l: "Members", places: [{ l: "Members", i: "users", tabs: [["Everyone", "members"], ["Levels", "levels"]] }] },
+        { l: "Team", places: [{ l: "My shifts", i: "calendar-clock", tabs: [["My shifts", "myshifts"], ["On offer", "n_offers"], ["My time off", "mytimeoff"], ["My calendar", "n_mycal"]] }, { l: "To read", i: "file-text", tabs: [["To read", "myprocedures"], ["All procedures", "procedures"]] }] },
+      ],
+      across: [],
+    },
+  },
+  trade: {
+    top: [
+      { l: "Today", places: [{ l: "Today", i: "sun", tabs: [["Today", "today"], ["Tasks", "n_tasks"], ["Waiting for you", "n_approvals"]] }] },
+      {
+        l: "Jobs", set: ["Job settings", "s_jobs"], places: [
+          { l: "Jobs", i: "briefcase", tabs: [["Schedule", "schedule"], ["Work orders", "workorders"], ["Jobs", "jobs"], ["Visits", "n_visits"], ["Sites", "sites"]] },
+          { l: "Texts", i: "message-square", tabs: [["Texts", "n_texts"]] },
+        ],
+      },
+      {
+        l: "Customers", places: [
+          { l: "Customers", i: "users", tabs: [["Everyone", "customers"], ["Pipelines", "quotes"], ["Campaigns", "campaigns"]] },
+          { l: "Businesses", i: "building-2", tabs: [["Businesses", "agencies"]] },
+          { l: "Inbox", i: "inbox", tabs: [["Inbox", "inbox"]] },
+        ],
+      },
+      { l: "Stock", set: ["Stock settings", "s_stock"], places: [{ l: "Stock", i: "package", tabs: [["Stock", "stock"], ["Transfers", "transfers"], ["Stocktakes", "stocktakes"], ["Parts", "parts"]] }] },
+      { l: "Team", places: [{ l: "Team", i: "contact", tabs: [["Hours", "hours"], ["Time off", "timeoff"], ["Who may do what", "licences"], ["Team settings", "s_team"]] }] },
+    ],
+    across: [
+      { l: "Payments", i: "credit-card", tabs: [["Invoices", "invoices"], ["Orders", "payments"], ["Owes money", "n_owing"]] },
+      { l: "Reports", i: "chart-column", tabs: [["Reports", "reports"]] },
+      { l: "Settings", i: "settings", tabs: [["Settings", "settings"]] },
+    ],
+    coach: {
+      top: [
+        { l: "Today", places: [{ l: "Today", i: "sun", tabs: [["Today", "today"]] }] },
+        { l: "Jobs", places: [{ l: "Jobs", i: "briefcase", tabs: [["Schedule", "schedule"]] }] },
+        { l: "Stock", places: [{ l: "Stock", i: "package", tabs: [["Van stock", "van"]] }] },
+        { l: "Team", places: [{ l: "My shifts", i: "calendar-clock", tabs: [["My shifts", "myshifts"], ["My time off", "mytimeoff"]] }] },
+      ],
+      across: [],
+    },
+  },
+};
+
+// Settings: its own menu, with the same area names as the main one.
+const SETTINGS = {
+  gym: [
+    { h: "Your gym", p: [["s_details", "Gym details"], ["s_hours", "Opening hours"], ["s_messages", "Messages we send"], ["s_agreements", "Agreements"]] },
+    { h: "By area", p: [["s_classes", "Classes"], ["s_members", "Members"], ["s_shop", "Shop"], ["s_money", "Money"], ["s_team", "Team"]] },
+    { h: "Devices", p: [["s_tablets", "Tablets"]] },
+    { h: "System", p: [["s_features", "Features"], ["s_connections", "Connections"], ["s_automations", "Automations"]] },
+  ],
+  trade: [
+    { h: "Your business", p: [["s_details", "Gym details"], ["s_hours", "Opening hours"], ["s_messages", "Messages we send"]] },
+    { h: "By area", p: [["s_jobs", "Jobs"], ["s_stock", "Stock"], ["s_money", "Money"], ["s_team", "Team"]] },
+    { h: "Devices", p: [["s_phones", "Phones"]] },
+    { h: "System", p: [["s_features", "Features"], ["s_connections", "Connections"], ["s_automations", "Automations"]] },
+  ],
+};
+// Which settings page an area's own pages link to.
+const AREA_SET = { classes: ["s_classes", "Class settings"], members: ["s_members", "Member settings"], shop: ["s_shop", "Shop settings"], money: ["s_money", "Money settings"], team: ["s_team", "Team settings"], jobs: ["s_jobs", "Job settings"], stock: ["s_stock", "Stock settings"], schedule: ["s_jobs", "Job settings"] };
+
+// Five broad links across the top for the second option, and what sits down the side of each.
+const TOPS = {
+  gym: [["Today", ["today"]], ["Classes", ["classes"]], ["Members", ["members"]], ["Programs", ["programs"]], ["Shop", ["shop"]], ["Business", ["money", "team", "equipment", "marketing", "reports"]], ["My shifts", ["mywork"]]],
+  trade: [["Today", ["today"]], ["Schedule", ["schedule"]], ["Jobs", ["jobs"]], ["Customers", ["customers"]], ["Stock", ["stock", "van"]], ["Business", ["money", "team", "marketing", "reports"]], ["My hours", ["mywork"]]],
+};
+
+const ADDS = {
+  gym: {
+    owner: [["a_member", "Member", "user-plus"], ["a_book", "Booking", "calendar-plus"], ["a_class", "Class", "calendar-days"], ["a_sale", "Sale", "receipt"], ["a_fault", "Equipment fault", "wrench"], ["a_task", "Task", "check"]],
+    desk: [["a_member", "Member", "user-plus"], ["a_book", "Booking", "calendar-plus"], ["a_sale", "Sale", "receipt"], ["a_fault", "Equipment fault", "wrench"], ["a_task", "Task", "check"]],
+    coach: [["a_book", "Booking", "calendar-plus"], ["a_program", "Program", "dumbbell"], ["a_fault", "Equipment fault", "wrench"]],
+  },
+  trade: {
+    owner: [["a_job", "Job", "briefcase"], ["a_visit", "Visit", "calendar-plus"], ["a_quote", "Quote", "file-text"], ["a_invoice", "Invoice", "receipt"], ["a_customer", "Customer", "user-plus"], ["a_task", "Task", "check"]],
+    desk: [["a_job", "Job", "briefcase"], ["a_visit", "Visit", "calendar-plus"], ["a_quote", "Quote", "file-text"], ["a_invoice", "Invoice", "receipt"], ["a_customer", "Customer", "user-plus"], ["a_task", "Task", "check"]],
+    coach: [["a_part", "Part used", "package"], ["a_photo", "Photo", "map-pin"]],
+  },
+};
+
+// What the pages hold. Made-up people and figures. Each page returns HTML; engine.js draws the
+// menus round it and does what a press asks for (data-go opens a page, data-do changes something).
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const ico = (n, c = "") => `<svg class="i ${c}" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ""}</svg>`;
+const btn = (label, attrs = "", kind = "") => `<button class="b ${kind}" ${attrs}>${label}</button>`;
+const initials = (n) => n.split(" ").map((w) => w[0]).slice(0, 2).join("");
+const ava = (n) => `<span class="ava" aria-hidden="true">${initials(n)}</span>`;
+
+const PEOPLE = {
+  gym: {
+    ava: { n: "Ava Nguyen", m: "Unlimited membership", ph: "0400 000 101", since: "Mar 2025", next: "Strength, Thu 6:00 pm" },
+    ben: { n: "Ben Carter", m: "Unlimited membership", ph: "0400 000 102", since: "Jun 2024", next: "Bodyweight, Wed 6:00 am", owes: "$62.00" },
+    chloe: { n: "Chloe Adams", m: "10 class pass, 4 left", ph: "0400 000 103", since: "Nov 2026", note: "Sore left shoulder. No overhead work.", next: "Strength, today 6:00 pm" },
+    dev: { n: "Dev Kapoor", m: "Twice a week", ph: "0400 000 104", since: "Jan 2026", next: "Strength, today 6:00 pm" },
+    erin: { n: "Erin Walsh", m: "Unlimited membership", ph: "0400 000 105", since: "Aug 2023", next: "Strength, today 6:00 pm" },
+    finn: { n: "Finn Doyle", m: "Twice a week", ph: "0400 000 106", since: "Feb 2026", next: "Mobility, Fri 7:00 am" },
+    grace: { n: "Grace Osei", m: "Unlimited membership", ph: "0400 000 107", since: "Oct 2025", next: "Strength, today 6:00 pm" },
+    hana: { n: "Hana Sato", m: "Free trial, ends Sunday", ph: "0400 000 108", since: "Jan 2027", next: "None booked" },
+  },
+  trade: {
+    nick: { n: "Nick Papadakis", m: "Customer", ph: "0400 000 201", next: "Hot water unit, Wed 7:00 am" },
+    emma: { n: "Emma Sutherland", m: "Customer", ph: "0400 000 202", next: "Leaking shower mixer, Wed 10:30 am" },
+    frank: { n: "Frank Romano", m: "Customer", ph: "0400 000 203", next: "None booked", owes: "$1,240.00" },
+    linh: { n: "Linh Pham", m: "Tenant", ph: "0400 000 204", next: "Kitchen tap, today 9:00 am" },
+    paul: { n: "Paul Ioannou", m: "Customer", ph: "0400 000 206", next: "Gas leak at the meter, today 2:30 pm" },
+    wei: { n: "Wei Chen", m: "Customer", ph: "0400 000 205", next: "Blocked sink, today 12:00 pm" },
+  },
+};
+const CLASSES = {
+  str18: { n: "Strength", d: "Tue 12 Jan", t: "6:00 pm", c: "Theo Marks", cap: 12, who: ["chloe", "dev", "erin", "grace"], col: "v" },
+  bw17: { n: "Bodyweight", d: "Tue 12 Jan", t: "5:00 pm", c: "Theo Marks", cap: 14, who: ["finn", "ben"], col: "t" },
+  strtue: { n: "Strength", d: "Tue 12 Jan", t: "6:00 am", c: "Priya Lal", cap: 12, who: ["ava", "erin"], col: "v" },
+  bwmon: { n: "Bodyweight", d: "Mon 11 Jan", t: "6:00 am", c: "Priya Lal", cap: 14, who: ["finn"], col: "t" },
+  mobmon: { n: "Mobility", d: "Mon 11 Jan", t: "9:00 am", c: "Theo Marks", cap: 10, who: ["hana"], col: "s" },
+  strthu: { n: "Strength", d: "Thu 14 Jan", t: "6:00 am", c: "Priya Lal", cap: 12, who: ["ava", "erin", "dev"], col: "v" },
+};
+const JOBS = {
+  j1041: { n: "Replace hot water unit", no: "J-1041", a: "44 Edgeware Road, Enmore", c: "nick", st: "Booked", v: "Wed 13 Jan, 7:00 am", crew: "Sam Okafor", q: "$2,480.00" },
+  j1043: { n: "Leaking shower mixer", no: "J-1043", a: "9 Trafalgar Street, Annandale", c: "emma", st: "Booked", v: "Wed 13 Jan, 10:30 am", crew: "Sam Okafor", q: "$310.00" },
+  j1036: { n: "Gas heater not lighting", no: "J-1036", a: "31 Balmain Road, Leichhardt", c: "frank", st: "Done", v: "Mon 21 Dec, 1:00 pm", crew: "Priya Shah", q: "$1,240.00" },
+  j1044: { n: "Replace kitchen tap", no: "J-1044", a: "8 Calvert Street, Marrickville", c: "linh", st: "Booked", v: "Today, 9:00 am", crew: "Sam Okafor", q: "$280.00" },
+  j1047: { n: "Toilet won't stop running", no: "J-1047", a: "5 Holden Street, Ashfield", c: "emma", st: "Booked", v: "Today, 11:00 am", crew: "Sam Okafor", q: "$190.00" },
+  j1048: { n: "Gas leak at the meter", no: "J-1048", a: "27 Unwins Bridge Road, Tempe", c: "paul", st: "Booked", v: "Today, 2:30 pm", crew: "Sam Okafor", q: "$260.00" },
+  j1046: { n: "Blocked kitchen sink", no: "J-1046", a: "19 Edwin Street, Croydon", c: "wei", st: "Booked", v: "Today, 12:00 pm", crew: "Dale Nguyen", q: "$220.00" },
+};
+const HOME = { person: { gym: "members", trade: "customers" }, class: { gym: "timetable" }, job: { trade: "jobs" } };
+
+// A page's head: its title, the ways to look at the same thing, its settings link, its main action.
+function head(t, o = {}) {
+  const set = o.noset ? "" : E.settingsLink();
+  return `${E.trail()}<div class="ph"><h1 tabindex="-1">${esc(t)}${o.count != null ? ` <span class="n">${o.count}</span>` : ""}</h1><div class="acts">${set}${o.act || ""}</div></div>${o.views ? views(o.views) : ""}`;
+}
+const views = (v) => `<div class="views" role="group" aria-label="Show">${v.map(([l, n], i) => `<button data-view="${i}" aria-pressed="${(S.view || 0) === i}">${l}${n != null ? ` <span>${n}</span>` : ""}</button>`).join("")}</div>`;
+
+// A list: on a computer in columns, on a phone the name with the rest under it.
+function list(cols, rows) {
+  if (S.width === "phone")
+    return `<div class="rows">${rows.map((r) => `<div class="row">${r.go ? `<button class="rowgo" data-go="${r.go}">` : "<div class=rowgo>"}<b>${r.c[0]}</b><small>${r.c.slice(1).filter(Boolean).join(" · ")}</small>${r.go ? "</button>" : "</div>"}${r.end || ""}</div>`).join("")}</div>`;
+  return `<table class="t"><thead><tr>${cols.map((c) => `<th>${c}</th>`).join("")}${rows.some((r) => r.end) ? "<th></th>" : ""}</tr></thead><tbody>${rows.map((r) => `<tr>${r.c.map((c, i) => `<td>${i === 0 && r.go ? `<button class="lk" data-go="${r.go}">${c}</button>` : c || ""}</td>`).join("")}${rows.some((x) => x.end) ? `<td class="end">${r.end || ""}</td>` : ""}</tr>`).join("")}</tbody></table>`;
+}
+const warn = (s) => `<span class="warn">${s}</span>`;
+// A list with views: each view is [name, rows], or [name, rows, 1] to show how many there are.
+const seen = (t, cols, vs, o = {}) => head(t, { ...o, views: vs.map(([l, rs, n]) => (n ? [l, rs.length] : [l])) }) + list(cols, (vs[S.view || 0] || vs[0])[1].map((r) => (Array.isArray(r) ? { c: r } : r)));
+const add = (l) => btn(`${ico("plus")}${l}`, 'data-do="noop"', "p");
+const simple = (t, cols, rows, o = {}) => () => head(t, { count: o.nocount ? null : rows.length, act: o.act && btn(`${ico("plus")}${o.act}`, 'data-do="noop"', "p"), views: o.views }) + list(cols, rows.map((r) => (Array.isArray(r) ? { c: r } : r)));
+
+const card = (t, body, more = "") => `<section class="card"><h2>${t}${more}</h2>${body}</section>`;
+const lines = (rs) => `<div class="rows">${rs.join("")}</div>`;
+const line = (a, b, go, end = "") => `<div class="row">${go ? `<button class="rowgo" data-go="${go}">` : "<div class=rowgo>"}<b>${a}</b><small>${b}</small>${go ? "</button>" : "</div>"}${end}</div>`;
+
+const P = { gym: {}, trade: {} };
+
+// Today ------------------------------------------------------------------------------------------
+P.gym.today = () => {
+  const me = S.role;
+  const cls = lines([
+    line("Bodyweight", `5:00 pm · Theo Marks · ${2} of 14 booked`, "class:bw17"),
+    line("Strength", `6:00 pm · Theo Marks · ${classWho("str18").length} of 12 booked`, "class:str18"),
+  ]);
+  const waits = {
+    owner: [line("Failed membership payment", "Ben Carter, $62.00, 3 days ago", "overdue"), line("Time off to approve", "Priya Lal, 22 to 24 Jan", "timeoff"), line("Trial ends Sunday", "Hana Sato, no class booked since", F.on.has("enquiries") ? "enquiries" : "person:hana")],
+    desk: [line("Trial ends Sunday", "Hana Sato, no class booked since", "person:hana"), line("2 orders to send", "Oldest from Sunday", F.on.has("shop") ? "orders" : null)],
+    coach: [line("New procedure to read", "Rower service, 2 minutes", S.design === "now" ? "myprocedures" : "myprocedures"), line("Grace's program ends Friday", "Write the next one", F.on.has("programs") ? "clients" : null)],
+  }[me];
+  return head(S.role === "coach" ? "Today" : "Today", { noset: 1 }) + `<div class="two">${card("Classes today", cls)}${card("To do", lines(waits))}</div>`;
+};
+P.trade.today = () => {
+  if (S.role === "coach")
+    return head(S.design === "now" ? "Today" : "My day", { noset: 1 }) + lines([line("Next, 9:00 am · 8 Calvert Street, Marrickville", "Replace kitchen tap · Linh Pham", "job:j1044"), line("11:00 am · 5 Holden Street, Ashfield", "Toilet won't stop running · Emma Sutherland", "job:j1047"), line("2:30 pm · 27 Unwins Bridge Road, Tempe", "Gas leak at the meter · Paul Ioannou", "job:j1048")]);
+  return head("Today", { noset: 1 }) + `<div class="two">${card("On the road", lines([line("Sam Okafor", "9:00 am, 8 Calvert Street, Marrickville", "job:j1044"), line("Dale Nguyen", "12:00 pm, 19 Edwin Street, Croydon", "job:j1046")]))}${card("To do", lines([line("Invoice 20 days late", "Frank Romano, $1,240.00", "invoices"), line("2 visits to book", "Oldest from Friday", "schedule"), ...(F.on.has("stock") ? [line("4 parts below minimum", "3 of them on vans", "stock")] : [])]))}</div>`;
+};
+
+// Records ----------------------------------------------------------------------------------------
+const classWho = (id) => [...CLASSES[id].who, ...(F.in[id] || [])];
+P.gym.class = (id) => {
+  const c = CLASSES[id];
+  const t = F.moved && id === "strthu" ? "7:00 am" : c.t;
+  const who = classWho(id);
+  const row = (k) => {
+    const p = PEOPLE.gym[k];
+    const on = F.tick[id + k];
+    return line(p.n, p.note ? warn(p.note) : p.m, "person:" + k, btn(on ? `${ico("check")}Here` : "Check in", `data-do="tick:${id}${k}" aria-pressed="${!!on}"`, on ? "on" : ""));
+  };
+  const acts = (S.role !== "coach" ? btn("Move", `data-do="sheet:move"`) : "") + btn(`${ico("plus")}Add someone`, `data-do="sheet:addto"`, "p");
+  const tabs = ["Who's coming", "Program"];
+  const body = S.tab === 1 ? card("Block A", lines([line("Back squat", "5 x 5, 2 minutes rest"), line("Split squat", "3 x 10 each side")])) + card("Block B", lines([line("Bench press", "4 x 8"), line("Row", "4 x 10")])) : lines(who.map(row));
+  return head(`${c.n}`, { noset: 1, act: acts }) + `<p class="sub">${c.d}, ${t} · ${c.c} · ${who.length} of ${c.cap} booked</p>` + tabsOf(tabs) + body;
+};
+const tabsOf = (ts) => `<div class="tabs" role="tablist">${ts.map((t, i) => `<button role="tab" data-tab="${i}" aria-selected="${(S.tab || 0) === i}">${t}</button>`).join("")}</div>`;
+P.gym.person = (id) => {
+  const p = PEOPLE.gym[id];
+  const t = S.tab || 0;
+  const here = classWho("str18").includes(id);
+  const acts = btn(`${ico("message-square")}Message`, 'data-do="noop"') + btn(`${ico("calendar-plus")}Book in`, 'data-do="sheet:bookin"', "p");
+  const body = [
+    `<div class="two">${card("What they hold", lines([line(p.m, `Member since ${p.since}`)]))}${card("Coming up", lines([line(here ? "Strength, today 6:00 pm" : p.next, here && F.tick["str18" + id] ? "Checked in" : "Next booking")]))}</div>${p.owes ? card("Needs attention", lines([line(`Owes ${p.owes}`, "Card declined on Saturday", null, btn("Send reminder", `data-do="sheet:remind"`))])) : ""}`,
+    lines([line("Strength, Thu 7 Jan", "Came"), line("Bodyweight, Tue 5 Jan", "Came")]),
+    lines([line("Strength base", "Week 3 of 8")]),
+    lines([line("Membership, 9 Jan", p.owes ? "Card declined" : "$62.00 paid")]),
+    lines([line("Welcome to the gym", "Text, sent when they joined")]),
+    lines([line("Gym agreement", "Signed")]),
+  ][t];
+  return head(p.n, { noset: 1, act: acts }) + `<p class="sub">${p.ph} · ${p.m}</p>` + tabsOf(["Overview", "Bookings", "Training", "Payments", "Messages", "Paperwork"]) + body;
+};
+P.trade.person = (id) => {
+  const p = PEOPLE.trade[id];
+  const js = Object.entries(JOBS).filter(([, j]) => j.c === id);
+  return head(p.n, { noset: 1, act: btn(`${ico("message-square")}Message`, 'data-do="noop"') + btn(`${ico("plus")}New job`, 'data-do="noop"', "p") }) + `<p class="sub">${p.ph} · ${p.m}</p>` + tabsOf(["Jobs", "Invoices", "Messages"]) + ((S.tab || 0) === 0 ? lines(js.map(([k, j]) => line(j.n, `${j.a} · ${j.st}`, "job:" + k))) : (S.tab === 1 ? lines(js.map(([, j]) => line(j.n, j.st === "Done" ? `${j.q}, 20 days late` : "Not invoiced yet"))) : lines([line("See you Wednesday at 7", "Text, sent yesterday")])));
+};
+P.trade.job = (id) => {
+  const j = JOBS[id];
+  const v = F.moved && id === "j1041" ? "Thu 14 Jan, 8:00 am" : j.v;
+  const acts = S.role === "coach" ? btn(`${ico("navigation")}Start driving`, 'data-do="noop"', "p") : btn("Move visit", 'data-do="sheet:move"') + btn(`${ico("message-square")}Message`, 'data-do="noop"', "p");
+  const c = PEOPLE.trade[j.c];
+  return head(j.n, { noset: 1, act: acts }) + `<p class="sub">${j.no} · ${j.a}</p>` + tabsOf(["Overview", "Visits", "Quote", "Invoice", "Photos"]) +
+    `<div class="two">${card("Next visit", lines([line(v, j.crew)]))}${card("Customer", lines([line(c.n, c.ph, "person:" + j.c)]))}</div>${card("Quote", lines([line(j.q, "Accepted")]))}`;
+};
+
+// Calendars --------------------------------------------------------------------------------------
+function week(days, items, from, to) {
+  const H = 34;
+  return `<div class="wk" style="--h:${(to - from) * H}px"><div class="hrs">${Array.from({ length: to - from }, (_, i) => `<span style="top:${i * H}px">${((from + i + 11) % 12) + 1} ${from + i < 12 ? "am" : "pm"}</span>`).join("")}</div>${days.map((d, i) => `<div class="day"><b>${d}</b><div>${items.filter((x) => x.d === i).map((x) => `<button class="ev ${x.col || ""}" aria-label="${x.t}, ${d}, ${x.sub}" style="${x.col === "off" ? "left:55%;" : days.length < 6 && items.some((y) => y.d === i && y.col === "off") ? "right:46%;" : ""}top:${(x.s - from) * H}px;height:${(x.len || 1) * H - 3}px" ${x.go ? `data-go="${x.go}"` : 'data-do="noop"'}><b>${x.t}</b><small>${x.sub}</small></button>`).join("")}</div></div>`).join("")}</div>`;
+}
+const WEEK = ["Mon 11", "Tue 12", "Wed 13", "Thu 14", "Fri 15", "Sat 16", "Sun 17"];
+const clock = (h) => `${((Math.floor(h) + 11) % 12) + 1}:${h % 1 ? "30" : "00"} ${h < 12 ? "am" : "pm"}`;
+const classesThisWeek = () => {
+  const it = [];
+  const put = (ds, s, t, c, go) => ds.forEach((d) => it.push({ d, s, t, sub: clock(s), col: { Strength: "v", Bodyweight: "t", Mobility: "s" }[t], c, go: "class:" + (go[d] || go.all) }));
+  put([0, 2, 4], 6, "Bodyweight", "Priya Lal", { all: "bwmon" });
+  put([1], 6, "Strength", "Priya Lal", { all: "strtue" });
+  put([3], F.moved ? 7 : 6, "Strength", "Priya Lal", { all: "strthu" });
+  put([0, 2, 4], 9, "Mobility", "Theo Marks", { all: "mobmon" });
+  put([1, 3], 17, "Bodyweight", "Theo Marks", { all: "bw17" });
+  put([0, 1, 2, 3], 18, "Strength", "Theo Marks", { all: "str18" });
+  put([5], 8, "Strength", "Jade Wu", { all: "strtue" });
+  return it.sort((a, b) => a.d - b.d || a.s - b.s);
+};
+P.gym.timetable = () => {
+  const it = classesThisWeek();
+  const act = S.role === "coach" ? "" : btn(`${ico("plus")}Add class`, 'data-do="noop"', "p");
+  const phone = S.width === "phone";
+  const vs = phone ? [["Day"], ["List"]] : [["Week"], ["Day"], ["List"]];
+  const day = (d) => `<h3>${WEEK[d]} Jan</h3>` + lines(it.filter((x) => x.d === d).map((x) => line(x.t, `${x.sub} · ${x.c}`, x.go)));
+  const v = vs[S.view || 0][0];
+  return head("Timetable", { act, views: vs }) + (v === "Week" ? week(WEEK, it, 6, 20) : v === "Day" ? day(1) : [1, 2, 3, 4, 5].map(day).join(""));
+};
+P.trade.schedule = () => {
+  const mv = F.moved;
+  const it = [
+    { d: 1, s: 7, len: 8, t: "Time off", sub: "Dale Nguyen", col: "off" },
+    { d: 0, s: 9, len: 1, t: "Kitchen tap", sub: "Sam · Marrickville", go: "job:j1044" },
+    { d: 0, s: 11, len: 1, t: "Running toilet", sub: "Sam · Ashfield", go: "job:j1047" },
+    { d: 0, s: 14.5, len: 1, t: "Gas leak", sub: "Sam · Tempe", go: "job:j1048" },
+    { d: 0, s: 12, len: 1, t: "Blocked sink", sub: "Dale · Croydon", go: "job:j1046" },
+    { d: mv ? 2 : 1, s: mv ? 8 : 7, len: 3, t: "Hot water unit", sub: "Sam · Enmore", go: "job:j1041" },
+    { d: 1, s: 10.5, len: 1, t: "Shower mixer", sub: "Sam · Annandale", go: "job:j1043" },
+    { d: 2, s: 12, len: 2, t: "Gas heater service", sub: "Priya · Tempe" },
+    { d: 3, s: 7, len: 5, t: "Bathroom rough-in", sub: "Dale · Ashfield" },
+  ];
+  if (S.role === "coach") for (let i = it.length; i--; ) if (!it[i].sub.startsWith("Sam")) it.splice(i, 1);
+  const act = S.role === "coach" ? "" : btn(`${ico("plus")}Book visit`, 'data-do="noop"', "p");
+  const phone = S.width === "phone";
+  const D = ["Tue 12", "Wed 13", "Thu 14", "Fri 15"];
+  const vs = S.role === "coach" || phone ? [["Day"], ["Week"]] : [["Week"], ["Day"], ["To book", 2]];
+  const v = vs[S.view || 0][0];
+  const day = (d) => `<h3>${D[d]} Jan</h3>` + lines(it.filter((x) => x.d === d).sort((a, b) => a.s - b.s).map((x) => line(x.t, `${x.col === "off" ? "All day" : clock(x.s)} · ${x.sub}`, x.go)));
+  return head("Schedule", { act, views: vs }) + (v === "To book" ? lines([line("Gutter leak, 12 King Street", "Harbour Strata · Asked for on Friday"), line("Smoke alarms, 3 Wells Street", "Northside Property · Waiting on the tenant")]) : v === "Day" ? day(0) + day(1) : phone ? [0, 1, 2, 3].map(day).join("") : week(D, it, 7, 17));
+};
+const grid = (days, rows) => S.width === "phone"
+  ? `<h3>${days[1]}, tomorrow</h3>` + lines(rows.map((r) => line(r[0], r[2])))
+  : `<table class="t g"><thead><tr><th></th>${days.map((d, i) => `<th>${d}${i === 1 ? ", tomorrow" : i === 0 ? ", today" : ""}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr><td><b>${r[0]}</b></td>${r.slice(1).map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+P.gym.roster = () => head("Roster", { act: btn(`${ico("plus")}Add shift`, 'data-do="noop"', "p") }) + grid(["Tue 12", "Wed 13", "Thu 14", "Fri 15"], [["Theo Marks", "4 to 8 pm", "5 am to 12 pm", "4 to 8 pm", "Off"], ["Priya Lal", "5 am to 12 pm", "Off", "5 am to 12 pm", "5 am to 12 pm"], ["Jade Wu", "3 to 8 pm", "3 to 8 pm", "Off", "3 to 8 pm"]]);
+P.trade.hours = () => head("Hours", { act: btn("Change usual hours", 'data-do="noop"', "p") }) + grid(["Tue 12", "Wed 13", "Thu 14", "Fri 15"], [["Sam Okafor", "7 am to 3 pm", "7 am to 3 pm", "7 am to 3 pm", "7 am to 3 pm"], ["Dale Nguyen", "7 am to 3 pm", "Time off", "7 am to 3 pm", "7 am to 3 pm"], ["Liam Kelly", "7 am to 3 pm", "At TAFE", "7 am to 3 pm", "7 am to 3 pm"], ["Priya Shah", "7 am to 3 pm", "7 am to 3 pm", "7 am to 3 pm", "Off"]]);
+
+// Money ------------------------------------------------------------------------------------------
+P.gym.overdue = () => head("Overdue", { count: F.remind ? 1 : 2 }) + list(["Member", "Owes", "Why", ""], [
+  { c: ["Ben Carter", "$62.00", F.remind ? "Reminder sent just now" : "Card declined on Saturday"], go: "person:ben", end: F.remind ? "" : btn("Send reminder", 'data-do="sheet:remind"') },
+  { c: ["Finn Doyle", "$41.00", "Bank account closed"], go: "person:finn", end: btn("Send reminder", 'data-do="noop"') },
+]);
+P.trade.invoices = () => seen("Invoices", ["Customer", "Invoice", "Amount", "Due", ""], [["Unpaid", [
+  { c: ["Frank Romano", "INV-2036", "$1,240.00", F.remind ? "Reminder sent just now" : warn("20 days late")], go: "person:frank", end: F.remind ? "" : btn("Send reminder", 'data-do="sheet:remind"') },
+  { c: ["Hartley Homes", "INV-2041", "$3,900.00", "Due Friday"] }, { c: ["Emma Sutherland", "INV-2044", "$310.00", "Due 20 Jan"], go: "person:emma" },
+], 1], ["To send", [{ c: ["Wei Chen", "INV-2045", "$220.00", "Not sent yet"], go: "person:wei" }, { c: ["Linh Pham", "INV-2046", "$280.00", "Not sent yet"], go: "person:linh" }], 1], ["Paid", [["Linh Pham", "INV-2040", "$280.00", "Paid yesterday"], ["Hartley Homes", "INV-2032", "$2,100.00", "Paid 8 Jan"]]]], { act: add("New invoice") });
+P.trade.n_owing = simple("Owes money", ["Customer", "Owes", "Since"], [{ c: ["Frank Romano", "$1,240.00", "23 Dec"], go: "person:frank" }]);
+P.gym.payments = simple("Payments", ["Person", "For", "Amount", "When"], [{ c: ["Erin Walsh", "Unlimited membership", "$62.00", "Today"], go: "person:erin" }, { c: ["Dev Kapoor", "Twice a week", "$41.00", "Yesterday"], go: "person:dev" }, ["Lara Quinn", "Chalk, 2", "$24.00", "Sunday"]], { nocount: 1 });
+P.trade.payments = simple("Payments", ["Customer", "For", "Amount", "When"], [["Linh Pham", "INV-2040", "$280.00", "Yesterday"], ["Hartley Homes", "INV-2032", "$2,100.00", "8 Jan"]], { nocount: 1 });
+P.gym.recurring = simple("Recurring payments", ["Person", "Plan", "Next payment"], [{ c: ["Ava Nguyen", "Unlimited", "Sat 16 Jan"], go: "person:ava" }, { c: ["Erin Walsh", "Unlimited", "Sat 16 Jan"], go: "person:erin" }, { c: ["Dev Kapoor", "Twice a week", "Sun 17 Jan"], go: "person:dev" }], { nocount: 1 });
+P.gym.plans = () => head("Plans and passes", { count: 4, act: btn(`${ico("plus")}Add plan`, 'data-do="noop"', "p") }) + list(["Plan", "Price", "Held by", ""], [
+  { c: ["Unlimited", F.price ? "$65.00 a week" : "$62.00 a week", "96 members"], end: btn("Change price", 'data-do="sheet:price"') },
+  { c: ["Twice a week", "$41.00 a week", "38 members"], end: btn("Change price", 'data-do="noop"') }, { c: ["10 class pass", "$180.00", "14 members"], end: btn("Change price", 'data-do="noop"') }, { c: ["Drop in", "$25.00", ""], end: btn("Change price", 'data-do="noop"') }]);
+
+// Lists ------------------------------------------------------------------------------------------
+const gp = (k, ...c) => ({ c: [PEOPLE.gym[k].n, ...c], go: "person:" + k });
+P.gym.members = () => {
+  const all = Object.keys(PEOPLE.gym).map((k) => gp(k, PEOPLE.gym[k].m, PEOPLE.gym[k].next));
+  return seen(S.design === "now" ? "People" : "Everyone", ["Name", "Holds", "Next booking"], S.role === "coach" ? [["Everyone", all], ["My clients", ["grace", "dev", "chloe"].map((k) => gp(k, PEOPLE.gym[k].m, PEOPLE.gym[k].next))]] : [["Everyone", all], ["On hold", [["Marcus Bell", "Twice a week, back 1 Feb", "None booked"]]], ["Left", [["Tess Moran", "Left in November", ""]]]], { act: S.role === "coach" ? "" : add("Add member") });
+};
+const tp = (k, ...c) => ({ c: [PEOPLE.trade[k].n, ...c], go: "person:" + k });
+P.trade.customers = () => head("Everyone", { act: btn(`${ico("plus")}Add customer`, 'data-do="noop"', "p") }) + list(["Name", "Phone", "Next visit"], Object.keys(PEOPLE.trade).map((k) => tp(k, PEOPLE.trade[k].ph, PEOPLE.trade[k].next)));
+P.trade.jobs = () => {
+  const row = ([k, j]) => ({ c: [j.n, j.a, PEOPLE.trade[j.c].n, k === "j1041" && F.moved ? "Thu 14 Jan, 8:00 am" : j.v], go: "job:" + k });
+  const js = Object.entries(JOBS);
+  return seen("All jobs", ["Job", "Address", "Customer", "Visit"], [["Open", js.filter(([, j]) => j.st !== "Done").map(row), 1], ["To book", [["Gutter leak", "12 King Street, Newtown", "Harbour Strata", "Not booked yet"], ["Smoke alarms", "3 Wells Street, Redfern", "Northside Property", "Waiting on the tenant"]], 1], ["Done", js.filter(([, j]) => j.st === "Done").map(row)]], { act: add("New job") });
+};
+P.trade.workorders = simple("Work orders", ["Work order", "Ordered by", "Where it's up to"], [["Kitchen tap, 8 Calvert Street", "Northside Property", "Booked"], ["Smoke alarms, 3 Wells Street", "Northside Property", "Waiting on the tenant"], ["Gutter leak, 12 King Street", "Harbour Strata", "Order received"]], { act: "Add work order" });
+P.trade.quotes = simple("Quotes", ["Quote", "Customer", "Amount", "Where it's up to"], [["Bathroom rough-in", "Hartley Homes", "$8,400.00", "Sent 3 days ago"], ["Second toilet", "Wei Chen", "$2,150.00", "Accepted"]], { act: "Write a quote" });
+P.trade.sites = simple("Sites", ["Address", "Who", "Jobs"], [["44 Edgeware Road, Enmore", "Nick Papadakis", "1"], ["8 Calvert Street, Marrickville", "Linh Pham", "3"], ["31 Balmain Road, Leichhardt", "Frank Romano", "2"]], { act: "Add site" });
+P.trade.agencies = simple("Agencies", ["Agency", "Open work orders", "Owes"], [["Northside Property", "2", "$560.00"], ["Harbour Strata", "1", ""]], { act: "Add agency" });
+P.trade.pastcustomers = simple("Past customers", ["Customer", "Last job", "Service due"], [["Grace Lee", "Hot water unit, Jan 2026", "This month"], ["Paul Ioannou", "Gas heater, Feb 2026", "Next month"]]);
+P.trade.stock = () => {
+  const low = [
+    { c: ["15 mm coupling", "Van 2", F.stock ? "12 asked for" : warn("2"), "10"], end: F.stock ? "" : btn("Move stock in", 'data-do="sheet:stock"') }, { c: ["Tap washer", "Van 1", warn("4"), "20"], end: btn("Move stock in", 'data-do="noop"') }, { c: ["Flexible hose", "Van 2", warn("1"), "4"], end: btn("Move stock in", 'data-do="noop"') }, { c: ["Ball valve", "Warehouse", warn("3"), "8"], end: btn("Add to order", 'data-do="noop"') }];
+  const rest = [["15 mm coupling", "Warehouse", "85", "40"], ["15 mm coupling", "Van 3", "16", "10"], ["Tap washer", "Warehouse", "120", "50"]].map((c) => ({ c }));
+  return seen("Stock levels", ["Part", "Where", "Has", "Minimum", ""], [["Below minimum", low, 1], ["All parts", [...low, ...rest]], ["By van", [...low, ...rest].filter((r) => r.c[1] !== "Warehouse").sort((a, b) => a.c[1].localeCompare(b.c[1]))]]);
+};
+P.trade.transfers = simple("Transfers", ["From and to", "Parts", "Where it's up to"], [["Warehouse to Van 1", "6", "Sent"], ["Van 3 to Warehouse", "2", "Received"]], { act: "New transfer" });
+P.trade.stocktakes = simple("Stocktakes", ["Place", "Counted by", "When"], [["Van 2", "Dale Nguyen", "18 Dec"], ["Warehouse", "Jo Marsh", "30 Nov"]], { act: "New stocktake" });
+P.trade.parts = simple("Parts", ["Part", "Price", "Places"], [["15 mm coupling", "$3.20", "4"], ["Tap washer", "$0.60", "4"], ["Ball valve", "$18.50", "2"]], { act: "Add part" });
+P.trade.licences = simple("Licences", ["Person", "Licence", "Runs out"], [["Sam Okafor", "Plumber, gasfitter", "Aug 2028"], ["Dale Nguyen", "Plumber", "Mar 2027"]], { act: "Add licence" });
+P.trade.van = simple("Van stock", ["Part", "On the van", "Minimum"], [["15 mm coupling", "14", "10"], ["Tap washer", warn("4"), "20"], ["Flexible hose", "6", "4"]], { nocount: 1 });
+
+P.gym.oneonones = simple("One to ones", ["When", "Who", "Coach"], [["Today, 1:00 pm", "Grace Osei", "Theo Marks"], ["Wed, 10:00 am", "Dev Kapoor", "Priya Lal"]], { act: "Book one to one" });
+P.gym.rooms = simple("Rooms", ["Room", "Today", "Next free"], [["Sauna", "4 bookings", "2:00 pm"], ["Studio", "1 booking", "Now"]], { act: "Book room" });
+P.gym.events = simple("Events", ["Event", "When", "Tickets sold"], [["Handstand workshop", "Sat 23 Jan", "14 of 20"], ["Kettlebell day", "Sun 7 Feb", "6 of 24"]], { act: "Add event" });
+P.gym.enquiries = simple("Enquiries", ["Person", "Where they're up to", "Last contact"], [{ c: ["Hana Sato", "Free trial, ends Sunday", "Friday"], go: "person:hana" }, ["Owen Blake", "Asked about prices", "Yesterday"], ["Isla Grant", "Trial booked", "Today"]], { act: "Add enquiry" });
+P.gym.levels = simple("Levels", ["Level", "Members", "Ready to move up"], [["White belt", "12", "3"], ["Yellow belt", "8", "1"], ["Handstand 1", "15", ""]]);
+P.gym.community = simple("Community", ["Post", "By", "Likes"], [["Saturday comp photos", "Erin Walsh", "24"], ["New chalk is in", "The gym", "11"]], { act: "New post", nocount: 1 });
+P.gym.classprograms = simple("Class programs", ["Class", "Now", "Ends"], [["Strength", "Base, week 3 of 8", "14 Feb"], ["Bodyweight", "Rings, week 6 of 6", warn("Ends Sunday")], ["Mobility", "No end date", ""]], { act: "New program" });
+P.gym.clients = simple("Clients", ["Client", "Program", "Ends"], [gp("grace", "Pull-up plan", warn("Ends Friday")), gp("dev", "Knee rehab", "12 Mar"), gp("chloe", "None yet", "")], { act: "New program" });
+P.gym.onlineprograms = simple("Online programs", ["Program", "People on it", "Price"], [["Handstand in 12 weeks", "41", "$89.00"], ["Home strength", "27", "$59.00"]], { act: "New online program" });
+P.gym.courses = simple("Courses", ["Course", "Students", "Price"], [["Learn to lift", "33", "$120.00"]], { act: "New course" });
+P.gym.exercises = () => seen("Exercises", ["Name", "Trains", "In programs"], [["Exercises", [["Back squat", "Legs", "9"], ["Ring row", "Back", "6"], ["Pike push-up", "Shoulders", "4"]]], ["Saved blocks", [["Warm-up, hips", "Hips", "5"], ["Pull-up ladder", "Back", "3"]]]], { act: add("Add exercise") });
+P.gym.orders = simple("Orders to send", ["Order", "Buyer", "Waiting"], [["Gym shirt, chalk", "Lara Quinn", "Since Sunday"], ["Resistance bands", "Finn Doyle", "Since today"]]);
+P.gym.items = simple("Items", ["Item", "Price", "In stock"], [["Gym shirt", "$45.00", "18"], ["Chalk", "$12.00", "30"], ["Resistance bands", "$35.00", "7"]], { act: "Add item" });
+P.gym.stock = simple("Stock", ["Item", "Size", "In stock"], [["Gym shirt", "M", warn("1")], ["Gym shirt", "L", "6"], ["Chalk", "", "30"]], { nocount: 1 });
+P.gym.suppliers = simple("Suppliers", ["Supplier", "Supplies"], [["Coastal Print Co", "Shirts"], ["Grip Supply", "Chalk, bands"]], { act: "Add supplier" });
+P.gym.timeoff = P.trade.timeoff = simple("Time off", ["Who", "When", ""], [{ c: ["Priya", "22 to 24 Jan", "Family"], end: btn("Approve", 'data-do="noop"') }, ["Dale", "Wed 13 Jan", "Approved"]], { act: "Add time off", nocount: 1 });
+P.gym.pay = simple("Pay", ["Who", "Hours", "To pay"], [["Theo Marks", "31", "$1,240.00"], ["Priya Lal", "28", "$1,120.00"]], { nocount: 1 });
+P.gym.staff = P.trade.staff = simple("Staff", ["Name", "Role", "Signs in with"], [["Theo Marks", "Coach", "0400 000 301"], ["Priya Lal", "Coach", "0400 000 302"], ["Jade Wu", "Front desk", "0400 000 303"]], { act: "Add staff" });
+P.trade.staff = simple("Staff", ["Name", "Role", "Signs in with"], [["Sam Okafor", "Tradie", "0400 000 401"], ["Dale Nguyen", "Tradie", "0400 000 402"], ["Jo Marsh", "Office", "0400 000 403"]], { act: "Add staff" });
+P.gym.checklists = simple("Checklists", ["Checklist", "Today", "Done by"], [["Opening", "9 of 9", "Priya Lal"], ["Closing", "Due at 8 pm", ""]], { act: "Add checklist", nocount: 1 });
+P.gym.procedures = simple("Procedures", ["Procedure", "Read by"], [["Rower service", "2 of 5"], ["Fire and first aid", "5 of 5"]], { act: "Add procedure" });
+P.gym.equipment = () => {
+  const all = [["Rower 1", "Main floor", "Fine"], ["Rower 2", "Main floor", F.fault ? warn("Broken, reported just now") : "Fine"], ["Cable machine", "Main floor", warn("Broken, part ordered")], ["Air bike", "Studio", "Fine, service due 20 Jan"]];
+  return seen("Equipment", ["Equipment", "Where", "State"], [["Everything", all], ["Faults", all.filter((r) => r[2].includes("Broken")), 1], ["Service due", all.filter((r) => r[2].includes("service due")), 1]], { act: btn("Report a fault", 'data-do="sheet:fault"', "p") });
+};
+P.gym.website = () => {
+  const posts = [["Summer timetable", "On the website"], ["February challenge", "Draft"]], forms = [["Free trial form", "On the website"]], pages = [["Putting your membership on hold", "On the website"]];
+  return seen("Website", ["Page, post or form", "State"], [["Everything", [["Meet the coaches", "On the website"], ...posts, ...forms, ...pages]], ["Posts", posts], ["Forms", forms], ["Help pages", pages]], { act: add("Add to website") });
+};
+P.trade.website = simple("Website", ["Page", "State"], [["Home", "On the website"], ["Book a job", "On the website"]], { act: "New page" });
+P.gym.forms = simple("Forms", ["Form", "New answers"], [["Free trial", "3"], ["Kids holiday program", "0"]], { act: "Add form" });
+P.gym.campaigns = P.trade.campaigns = simple("Campaigns", ["Campaign", "To", "State"], [["Back for the new year", "People who left in 2026", "Sent 4 Jan"], ["February offer", "Everyone who said yes to offers", "Draft"]], { act: "New campaign" });
+P.gym.tv = simple("TV screens", ["TV", "Showing"], [["Main wall", "Strength, today"], ["Entry", "Timetable"]], { nocount: 1 });
+P.gym.reports = P.trade.reports = () => head("Reports") + `<div class="two">${card("This month", `<p class="big">${S.prod === "gym" ? "$31,480" : "$48,900"}</p><p class="sub">Up 6% on December</p>`)}${card(S.prod === "gym" ? "Classes" : "Jobs", `<p class="big">${S.prod === "gym" ? "71% full" : "38 done"}</p><p class="sub">Up from last month</p>`)}</div>`;
+const inbox = (msgs, forms, reports) => () => {
+  const old = S.design === "now";
+  const vs = old ? null : [["Everything", msgs.length + forms.length + reports.length], ["Messages", msgs.length], ["Form answers", forms.length], ...(reports.length ? [["Reported posts", reports.length]] : [])];
+  const show = old ? msgs : [[...msgs, ...forms, ...reports], msgs, forms, reports][S.view || 0];
+  return head(S.page === "n_texts" ? "Texts" : "Inbox", { act: btn(`${ico("plus")}New message`, 'data-do="noop"', "p"), views: vs }) + lines(show);
+};
+P.gym.inbox = () => inbox([line("Ava Nguyen", "Text · Did my booking go through for tonight?", "person:ava"), line("Finn Doyle", "Text · Can I pause for two weeks?", "person:finn")], F.on.has("website") ? [line("Owen Blake", "Free trial form · Wants to start in February")] : [], F.on.has("community") ? [line("Saturday comp photos", "Post by Erin Walsh · Reported by one member")] : [])();
+P.trade.inbox = P.trade.n_texts = () => inbox([line("Nick Papadakis", "Text · I can't do Wednesday now. Is Thursday OK?", "person:nick"), line("Northside Property", "Email · New work order, 3 Wells Street")], F.on.has("website") ? [line("Grace Lee", "Booking form · Hot water not working")] : [], [])();
+P.gym.myshifts = P.trade.myshifts = () => head(S.prod === "gym" ? "My shifts" : "My hours") + lines([line("Today", S.prod === "gym" ? "4 to 8 pm" : "7 am to 3 pm"), line("Wed 13 Jan", S.prod === "gym" ? "5 am to 12 pm" : "7 am to 3 pm"), line("Thu 14 Jan", S.prod === "gym" ? "4 to 8 pm" : "7 am to 3 pm")]);
+P.gym.mytimeoff = P.trade.mytimeoff = () => head("My time off", { act: btn("Ask for time off", 'data-do="noop"', "p") }) + lines([line("2 to 6 Feb", "Approved")]);
+P.gym.myprocedures = () => head("To read") + lines([line("Rower service", "New, 2 minutes"), line("Fire and first aid", "Read in October")]);
+
+// Pages only today's menu has. Each is a plain list, as the app draws it.
+const only = (t, cols, rows, act) => simple(t, cols, rows, { act });
+Object.assign(P.gym, {
+  n_tasks: only("Tasks", ["Task", "Due"], [["Call Owen Blake", "Today"]], "New task"), n_approvals: only("Waiting for you", ["Change", "From"], [["Refund $24.00", "Jade Wu"]]),
+  n_door: only("Door", ["Person", "Came in"], [gp("erin", "4:52 pm")]), n_desk: only("Front desk", ["Tablet", "Last seen"], [["Desk tablet", "Now"]]),
+  n_classlist: only("Class list", ["Class", "Time", "Booked"], [{ c: ["Bodyweight", "5:00 pm", "2"], go: "class:bw17" }, { c: ["Strength", "6:00 pm", "4"], go: "class:str18" }]),
+  n_bookin: () => head("Book someone in", { act: btn("Find someone", 'data-do="sheet:addto"', "p") }) + lines([line("Bodyweight", "5:00 pm", "class:bw17"), line("Strength", "6:00 pm", "class:str18")]),
+  n_bookings: only("Bookings", ["Booking", "Class", "State"], [gp("erin", "Strength, 6:00 pm", "Booked"), gp("dev", "Strength, 6:00 pm", "Booked"), gp("finn", "Bodyweight, 5:00 pm", "Booked")]),
+  n_roombookings: only("Room bookings", ["Room", "When"], [["Sauna", "2:00 pm"]], "New room booking"), n_roomspay: only("Room bookings to pay", ["Room", "Owes"], [["Studio", "$40.00"]]),
+  n_appointments: only("Appointments", ["Who", "When"], [gp("grace", "1:00 pm")]), n_appspay: only("Appointments to pay", ["Who", "Owes"], [gp("dev", "$90.00")]),
+  n_weekly: only("Weekly classes", ["Class", "Day", "Time"], [["Strength", "Tuesday", "6:00 am"], ["Strength", "Thursday", "6:00 am"], ["Bodyweight", "Monday", "6:00 am"]], "New weekly class"),
+  n_faults: () => head("Faults", { act: btn("Report a fault", 'data-do="sheet:fault"', "p") }) + list(["Fault", "State"], [{ c: ["Cable machine", "Part ordered"] }]),
+  n_maint: only("Maintenance", ["Equipment", "Due"], [["Rower 1", "February"]], "New maintenance"), n_splans: only("Service plans", ["Plan", "Every"], [["Rowers", "6 months"]], "New service plan"),
+  n_plan: only("Plan", ["Class", "Weeks"], [["Strength", "8"]]), n_library: only("Library", ["Block", "Used in"], [["Warm-up A", "5"]]), n_progressions: only("Progressions", ["Progression", "Levels"], [["Handstand", "6"]], "New progression"),
+  n_tosort: () => head("To sort") + list(["Member", "What", ""], [{ c: ["Ben Carter", F.remind ? "Reminder sent just now" : "Payment failed, $62.00"], go: "person:ben", end: F.remind ? "" : btn("Send reminder", 'data-do="sheet:remind"') }]),
+  n_memberships: only("Memberships", ["Member", "Plan", "State"], [gp("ava", "Unlimited", "Active"), gp("ben", "Unlimited", "Past due"), gp("dev", "Twice a week", "Active")]), n_passes: only("Passes", ["Member", "Left"], [gp("chloe", "4 of 10")]),
+  n_posts: only("Posts", ["Post", "By"], [["Saturday comp photos", "Erin Walsh"]]), n_groups: only("Groups", ["Group", "People"], [["6 am crew", "18"]], "New group"), n_commset: only("Settings", ["Setting", "Value"], [["Members can post", "On"]]),
+  n_tickets: only("Tickets", ["Ticket", "Event"], [["Lara Quinn", "Handstand workshop"]]), n_bundles: only("Bundles", ["Bundle", "Price"], [["Lift and handstand", "$180.00"]], "New bundle"), n_students: only("Students", ["Student", "Course"], [gp("finn", "Learn to lift")]),
+  n_teamhome: () => head("Team home") + card("To do", lines([line("Time off to approve", "Priya Lal, 22 to 24 Jan", "timeoff")])),
+  n_patterns: only("Patterns", ["Pattern", "Repeats"], [["Mornings", "Weekly"]], "New pattern"), n_quals: only("Who may do what", ["Person", "May"], [["Theo Marks", "Coach strength"]]), n_read: only("Read status", ["Procedure", "Read"], [["Rower service", "2 of 5"]]), n_checkhist: only("Checklist history", ["Day", "Done"], [["Mon 11 Jan", "18 of 18"]]),
+  n_help: only("Help pages", ["Page", "State"], [["How to pause", "On the website"]], "New help page"), n_forms: only("Forms", ["Form", "State"], [["Free trial", "On"]], "New form"), n_slides: only("Slides", ["Slide", "State"], [["Welcome", "On"]], "New slide"),
+  n_duplicates: only("Duplicates", ["Person", "Looks like"], [["Finn Doyle", "Finn Doile"]]), n_activity: only("Recent activity", ["What", "When"], [["Erin Walsh booked Strength", "4 minutes ago"]]),
+  n_offers: only("On offer", ["Shift", "From"], [["Sat 16 Jan, 7 to 11 am", "Priya Lal"]]), n_mycal: only("My calendar", ["Calendar", "State"], [["Google Calendar", "Connected"]]),
+});
+Object.assign(P.trade, { n_tasks: P.gym.n_tasks, n_approvals: only("Waiting for you", ["Change", "From"], [["Refund $40.00", "Jo Marsh"]]), n_visits: only("Visits", ["Visit", "When", "Crew"], [{ c: ["Hot water unit", "Wed 13 Jan, 7:00 am", "Sam Okafor"], go: "job:j1041" }, { c: ["Kitchen tap", "Today, 9:00 am", "Sam Okafor"], go: "job:j1044" }]) });
+
+// Settings ---------------------------------------------------------------------------------------
+const sentence = (a, v, b = "") => `<p class="sent">${a} <button class="val" data-do="noop">${v}${ico("chevron-down")}</button> ${b}</p>`;
+const SP = {
+  s_hours: () => head("Opening hours", { noset: 1, act: btn(`${ico("plus")}Add a different day`, 'data-do="sheet:hours"', "p") }) + card("Usual hours", lines([line("Monday to Friday", S.prod === "gym" ? "5:00 am to 8:00 pm" : "7:00 am to 4:00 pm"), line("Saturday", S.prod === "gym" ? "7:00 am to 12:00 pm" : "Closed"), line("Sunday", "Closed")])) + card("Different days", lines([...(F.hours ? [line("Tue 26 Jan", "Closes at 12:00 pm, Australia Day")] : []), line("Fri 26 Mar", "Closed, Good Friday")])),
+  s_features: () => {
+    const fs = FEATURES[S.prod];
+    return head("Features", { noset: 1 }) + `<div class="rows">${fs.map((f) => { const a = E.areaOfPages(f.p); return `<label class="row feat"><span class="rowgo"><b>${f.l}</b><small>${f.d}</small></span><span class="where">${S.design === "now" || !a ? "" : `In ${a}`}</span><input type="checkbox" role="switch" data-feat="${f.k}" ${F.on.has(f.k) ? "checked" : ""} aria-label="${f.l}"></label>`; }).join("")}</div>`;
+  },
+  s_classes: () => head("Classes", { noset: 1 }) + card("Booking", sentence("Booking opens", "7 days", "before a class.") + sentence("Members can cancel free up to", "2 hours", "before.")) + card("Class types", lines([line("Strength", "Usual booking rules"), line("Bodyweight", "Usual booking rules")])) + card("Rooms", lines([line("Main floor", "24 people"), line("Studio", "12 people")])),
+  s_members: () => head("Members", { noset: 1 }) + card("Memberships", sentence("After a failed payment, try again", "3 times", "over 7 days.")) + card("Ages and families", sentence("Members under", "16", "need a parent's agreement.")),
+  s_jobs: () => head("Jobs", { noset: 1 }) + card("Prices", sentence("Work is charged at", "$120.00", "an hour.") + sentence("The call-out fee is", "$95.00", ".")) + card("Visits", sentence("Leave", "30 minutes", "between visits.")),
+};
+const SETNAMES = Object.fromEntries([...SETTINGS.gym, ...SETTINGS.trade].flatMap((g) => g.p));
+const settingsPage = (k) => (SP[k] ? SP[k]() : head(SETNAMES[k] || { s_events: "Events", s_online: "Online", s_website: "Website" }[k] || "Settings", { noset: 1 }) + card("Usual settings", sentence("Tell", "Mel Tanner".replace("Mel Tanner", S.prod === "gym" ? "Mel Tanner" : "Dan Marsh"), "about changes here.")));
+
+// Small windows over a page ------------------------------------------------------------------------
+const pick = (l, d, s) => `<button class="opt" data-do="${d}"><b>${l}</b>${s ? `<small>${s}</small>` : ""}</button>`;
+const SHEETS = {
+  move: () => S.prod === "gym"
+    ? [`Move ${CLASSES[S.arg].n}, ${CLASSES[S.arg].d}`, S.arg === "strthu" ? pick("Thu 7:00 am", "movepick", "Priya Lal is free") + pick("Thu 5:00 pm", "noop", "Priya Lal is free") : pick("Tue 7:00 pm", "movedone", "Theo Marks is free")]
+    : S.arg !== "j1041" ? ["Move visit", pick("Thu 14 Jan, 1:00 pm", "movedone", "The crew is free")] : ["Move hot water unit", pick("Thu 14 Jan, 8:00 am", "movedone", "Sam Okafor is free") + pick("Fri 15 Jan, 7:00 am", "noop", "Sam Okafor is free")],
+  movehow: () => ["Move to Thu 7:00 am", pick("Only Thu 14 Jan", "movedone") + pick("Every Thursday from 14 Jan", "noop")],
+  addto: () => [`Add someone to ${S.page === "class" ? `${CLASSES[S.arg].n}, ${CLASSES[S.arg].t}` : "Strength, today 6:00 pm"}`, `<label class="fld">Name or mobile<input id="who" value="" placeholder="Search members" data-in="who"></label>` + pick("Ava Nguyen", "addava", "Unlimited membership, not booked") + pick("Finn Doyle", "noop", "Twice a week, not booked")],
+  bookin: () => ["Book " + PEOPLE.gym[S.arg].n + " in", pick("Strength, today 6:00 pm", "addava", "8 places left") + pick("Bodyweight, today 5:00 pm", "noop", "12 places left")],
+  remind: () => ["Text " + (S.prod === "gym" ? "Ben Carter" : "Frank Romano"), `<p class="msg">${S.prod === "gym" ? "Hi Ben, your $62.00 membership payment didn't go through. You can update your card at pay.harbourstrength.example" : "Hi Frank, invoice INV-2036 for $1,240.00 was due on 23 December. You can pay here: link"}</p>` + btn("Send text", 'data-do="remind"', "p")],
+  price: () => ["Unlimited, weekly price", `<label class="fld">Price a week<input id="price" value="$65.00"></label><label class="fld">From<input id="from" value="1 Feb 2027"></label>` + btn("Save price", 'data-do="price"', "p")],
+  hours: () => ["Add a different day", `<label class="fld">Day<input id="day" value="Tue 26 Jan, Australia Day"></label>` + pick("Close early at 12:00 pm", "hours") + pick("Closed all day", "noop")],
+  fault: () => ["Report a fault", `<label class="fld">Equipment<input id="eq" value="Rower 2"></label><label class="fld">What's wrong<input id="wrong" value="Chain slips"></label>` + btn("Report fault", 'data-do="fault"', "p")],
+  stock: () => ["Move 15 mm couplings to Van 2", pick("12 from the warehouse", "stock", "It has 85") + pick("5 from Van 3", "noop", "It has 16")],
+};
+
+// The clickable mock-up: which menus are drawn round a page, and what a press does. Four ways of
+// getting round the same pages: "one" (the pick), "top", "find" and "now" (today's app).
+
+const S = { prod: "gym", role: "owner", width: "desk", design: "one", page: "today", arg: null, tab: 0, view: 0, back: [], open: {}, ui: null, q: "", toast: null, slice: null, presses: 0, job: null, recent: [] };
+let F;
+const allOn = (prod) => new Set(FEATURES[prod].map((f) => f.k));
+const reset = () => { F = { on: S.few ? new Set(FEW[S.prod]) : allOn(S.prod), in: {}, tick: {} }; };
+
+const RECORDS = ["person", "class", "job"];
+const OLD_NAMES = { exercises: "exercise bank", enquiries: "pipelines leads trials", overdue: "owes money to sort failed debts", payments: "orders", orders: "to send shipments", members: "people everyone memberships passes", oneonones: "appointments personal training pt", licences: "who may do what qualifications", inbox: "texts messages email", customers: "people clients", agencies: "businesses organisations", equipment: "faults maintenance broken", roster: "who works shifts", hours: "roster who works", s_hours: "closed holiday close early", staff: "users roles logins coaches", plans: "prices memberships passes", timetable: "weekly classes bookings calendar", s_features: "extensions packs switch on", invoices: "owes money unpaid late", stock: "below minimum parts low" };
+
+const E = {
+  role() { return ROLES[S.prod][S.role]; },
+  // Whether a page's feature is switched on.
+  has(p) { const f = FEATURES[S.prod].find((x) => x.p.includes(p)); return !f || F.on.has(f.k); },
+  // The areas this person sees, each with only the pages they may open and that are switched on.
+  areas() {
+    const r = E.role();
+    let as = AREAS[S.prod];
+    if (r.only) {
+      const extra = r.only.van === 0 ? [VAN] : [];
+      as = [...as, ...extra, OWN_WORK[S.prod]].filter((a) => a.k in r.only).map((a) => ({ ...a, p: r.only[a.k] || a.p }));
+    }
+    as = as.map((a) => ({ ...a, l: (r.names && r.names[a.k]) || a.l, p: a.p.filter(E.has) })).filter((a) => a.p.length);
+    let seen = false;
+    return as.map((a) => { const line = a.line && !seen; if (a.line) seen = true; return { ...a, line }; }).map((a, i, all) => ({ ...a, line: a.line || (!all.slice(0, i).some((x) => x.line) && i > 0 && ["money", "team", "equipment", "marketing", "reports"].includes(a.k)) }));
+  },
+  areaOfPages(ps) { const a = AREAS[S.prod].find((x) => x.p.some((p) => ps.includes(p))); return a && a.l; },
+  title(p) {
+    const own = S.design === "now" ? {} : { members: "Everyone", customers: "Everyone", jobs: "All jobs", ...(S.prod === "trade" ? { stock: "Stock levels" } : {}) };
+    const fixed = { ...own, today: E.role().names ? E.role().names.today : "Today", oneonones: "One to ones", classprograms: "Class programs", onlineprograms: "Online programs", plans: "Plans and passes", orders: "Orders to send", recurring: "Recurring payments", timeoff: "Time off", tv: "TV screens", workorders: "Work orders", pastcustomers: "Past customers", myshifts: S.prod === "gym" ? "Shifts" : "Hours", mytimeoff: "Time off", myprocedures: "To read", van: "Van stock" };
+    return fixed[p] || SETNAMES[p] || p[0].toUpperCase() + p.slice(1);
+  },
+  home() { return RECORDS.includes(S.page) ? HOME[S.page][S.prod] : S.page; },
+  area() { const h = E.home(); return E.areas().find((a) => a.p.includes(h)); },
+  nameOf(page, arg) { return page === "person" ? PEOPLE[S.prod][arg].n : page === "class" ? CLASSES[arg].n : page === "job" ? JOBS[arg].n : E.title(page); },
+  settingsLink() {
+    const a = E.area();
+    const s = a && AREA_SET[a.k];
+    return S.design !== "now" && s && E.role().set ? `<button class="gear" data-nav="${s[0]}" ${S.width === "phone" ? `aria-label="${s[1]}"` : ""}>${ico("settings")}${S.width === "phone" ? "" : s[1]}</button>` : "";
+  },
+  // Above a record: the way back. Today's app always names the list, wherever you came from.
+  trail() {
+    if (S.page.startsWith("s_") && S.design === "now") return `<button class="crumb" data-nav="settings">${ico("chevron-left")}Settings</button>`;
+    if (S.design === "find") {
+      const a = E.area();
+      const bits = [`<button data-nav="today">Today</button>`];
+      if (S.page.startsWith("s_")) bits.push("<span>Settings</span>");
+      else if (a && a.k !== "today" && a.l !== E.title(S.page)) bits.push(`<span>${a.l}</span>`);
+      if (S.back.length) bits.push(`<button data-ui="back">${E.nameOf(...S.back.at(-1))}</button>`);
+      return S.page === "today" ? "" : `<div class="path">${bits.join(ico("chevron-right"))}</div>`;
+    }
+    if (!RECORDS.includes(S.page)) return "";
+    if (S.design === "now") { const h = HOME[S.page][S.prod]; return `<button class="crumb" data-nav="${h}">${ico("chevron-left")}${S.page === "person" ? "People" : E.title(h)}</button>`; }
+    const b = S.back.at(-1) || [HOME[S.page][S.prod]];
+    return `<button class="crumb" data-ui="back">${ico("chevron-left")}${E.nameOf(...b)}</button>`;
+  },
+  go(to, fromMenu) {
+    const [page, arg = null] = to.split(":");
+    if (fromMenu) S.back = [];
+    else if (RECORDS.includes(page)) S.back.push([S.page, S.arg]);
+    else S.back = [];
+    Object.assign(S, { page, arg, tab: 0, view: 0, ui: null, q: "" });
+    if (RECORDS.includes(page)) S.recent = [to, ...S.recent.filter((r) => r !== to)].slice(0, 4);
+  },
+  body() {
+    if (S.page === "settings") return E.settingsIndex();
+    if (S.page.startsWith("s_") && S.page !== "stock") return settingsPage(S.page);
+    const f = P[S.prod][S.page] || P.gym[S.page];
+    return f ? f(S.arg) : head(E.title(S.page));
+  },
+  // Today's Settings opens on cards.
+  settingsIndex() {
+    return `<div class="ph"><h1 tabindex="-1">Settings</h1></div>` + SETTINGS[S.prod].map((g) => `<h3>${g.h}</h3><div class="cards">${g.p.map(([k, l]) => `<button class="opt" data-nav="${k}"><b>${l}</b></button>`).join("")}</div>`).join("");
+  },
+};
+
+// The parts every design shares --------------------------------------------------------------------
+const business = () => (S.prod === "gym" ? "Harbour Strength" : "Marsh Plumbing & Gas");
+const waitingFor = (k) => ({ gym: { inbox: 2 + F.on.has("website") + F.on.has("community"), money: F.remind ? 1 : 2 }, trade: { inbox: 2 + F.on.has("website"), money: F.remind ? 0 : 1 } })[S.prod][k] || 0;
+const count = (k) => (waitingFor(k) ? `<em aria-label="${waitingFor(k)} waiting">${waitingFor(k)}</em>` : "");
+const searchBox = (w = "") => `<button class="find ${w}" data-ui="search">${ico("search")}<span>Search people, ${S.prod === "gym" ? "pages" : "jobs"} and settings</span><kbd>⌘K</kbd></button>`;
+const ends = (o = {}) => `${o.noadd ? "" : `<button class="tb add" data-ui="add">${ico("plus")}Add</button>`}${S.prod === "gym" && S.role !== "coach" ? `<button class="tb" data-ui="ask">${ico("sparkles")}Ask AI</button>` : ""}<button class="tb sq" data-ui="notices" aria-label="Notices">${ico("bell")}</button><button class="tb who" data-ui="account" aria-label="${E.role().who}">${ava(E.role().who)}</button>`;
+
+const inSettings = () => S.page.startsWith("s_");
+const settingsMenu = () => `<nav class="side" aria-label="Settings"><button class="crumb" data-nav="today">${ico("chevron-left")}Back to ${S.prod === "gym" ? "the gym" : "work"}</button>${SETTINGS[S.prod].map((g) => `<h4>${g.h}</h4>${g.p.map(([k, l]) => `<button class="it" data-nav="${k}" ${S.page === k ? 'aria-current="page"' : ""}>${l}</button>`).join("")}`).join("")}</nav>`;
+
+// The pick: one menu down the side ---------------------------------------------------------------
+function areaRows() {
+  const cur = E.area();
+  const h = E.home();
+  return E.areas().map((a) => {
+    const on = cur && cur.k === a.k && !inSettings();
+    const many = a.p.length > 1;
+    const open = many && (on || S.open[a.k]);
+    return `${a.line ? "<hr>" : ""}<div class="ar ${on ? "on" : ""}"><button class="it" data-nav="${a.p[0]}" ${on && !many ? 'aria-current="page"' : ""}>${ico(a.i)}<span>${a.l}</span>${count(a.k)}</button>${many && !on ? `<button class="tw" data-ui="toggle:${a.k}" aria-expanded="${!!open}" aria-label="Show what is in ${a.l}">${ico(open ? "chevron-down" : "chevron-right")}</button>` : ""}</div>${open ? `<div class="subs">${a.p.map((p) => `<button class="sub" data-nav="${p}" ${h === p && !inSettings() ? 'aria-current="page"' : ""}>${E.title(p)}</button>`).join("")}</div>` : ""}`;
+  }).join("");
+}
+// On a phone the Menu shows every page at once, so any page is one press from it.
+const phoneMenu = () => E.areas().map((a) => {
+  const row = (p, l, c) => `<button class="${c}" data-nav="${p}" ${S.page === p ? 'aria-current="page"' : ""}>${c === "it" ? ico(a.i) : ""}<span>${l}</span>${c === "it" ? count(a.k) : ""}</button>`;
+  return (a.line ? "<hr>" : "") + (a.p.length === 1 ? `<div class="ar">${row(a.p[0], a.l, "it")}</div>` : `<h4>${ico(a.i)}${a.l}</h4><div class="duo">${a.p.map((p) => row(p, E.title(p), "sub")).join("")}</div>`);
+}).join("");
+const settingsRow = () => (E.role().set ? `<div class="ar foot ${inSettings() ? "on" : ""}"><button class="it" data-nav="s_details">${ico("settings")}<span>Settings</span></button></div>` : "");
+const chips = () => {
+  const a = E.area();
+  if (inSettings()) return `<button class="crumb pad" data-ui="menu">${ico("chevron-left")}Settings</button>`;
+  return a && a.p.length > 1 && !RECORDS.includes(S.page) ? `<div class="chips" role="navigation" aria-label="${a.l}">${a.p.map((p) => `<button data-nav="${p}" ${S.page === p ? 'aria-current="page"' : ""}>${E.title(p)}</button>`).join("")}</div>` : "";
+};
+const footBar = () => {
+  const as = E.areas();
+  const r = E.role();
+  const cur = E.area();
+  const bar = r.bar.map((k) => as.find((a) => a.k === k)).filter(Boolean);
+  const all = bar.length === as.length && !r.set;
+  return `<nav class="foot" aria-label="Main">${bar.map((a) => `<button data-nav="${a.p[0]}" ${cur && cur.k === a.k && !inSettings() && S.ui !== "menu" ? 'aria-current="page"' : ""}><span class="ic">${ico(a.i)}${waitingFor(a.k) ? "<u></u>" : ""}</span>${a.l}</button>`).join("")}${all ? "" : `<button data-ui="menu" ${S.ui === "menu" ? 'aria-current="page"' : ""}><span class="ic">${ico("menu")}</span>Menu</button>`}</nav>`;
+};
+const phoneTop = (left = "") => `<header class="top">${left}<b class="biz">${business()}</b><button class="tb sq" data-ui="search" aria-label="Search">${ico("search")}</button><button class="tb sq" data-ui="add" aria-label="Add">${ico("plus")}</button><button class="tb who" data-ui="account" aria-label="${E.role().who}">${ava(E.role().who)}</button></header>`;
+
+const FRAMES = {
+  one: {
+    desk: () => `<header class="top"><b class="biz">${business()}</b>${searchBox("wide")}<span class="sp"></span>${ends()}</header><div class="mid">${inSettings() ? settingsMenu() : `<nav class="side" aria-label="Main"><div class="scroll">${areaRows()}</div>${settingsRow()}</nav>`}<main>${E.body()}</main></div>`,
+    phone: () => `${phoneTop()}${S.ui === "menu" ? `<main class="menu">${inSettings() && E.role().set ? settingsMenu() : `<nav class="side" aria-label="Everything">${phoneMenu()}${settingsRow()}</nav>`}</main>` : `${chips()}<main>${E.body()}</main>`}${footBar()}`,
+  },
+  top: {
+    tops() { const as = E.areas(); return TOPS[S.prod].map(([l, ks]) => ({ l: l === "Today" && E.role().names ? E.role().names.today : l, as: ks.map((k) => as.find((a) => a.k === k)).filter(Boolean) })).filter((t) => t.as.length); },
+    cur() { const a = E.area(); return FRAMES.top.tops().find((t) => a && t.as.some((x) => x.k === a.k)); },
+    links() { const c = FRAMES.top.cur(); return FRAMES.top.tops().map((t) => `<button data-nav="${t.as[0].p[0]}" ${c && c.l === t.l && !inSettings() ? 'aria-current="page"' : ""}>${t.l}${t.as.some((a) => waitingFor(a.k)) ? "<u></u>" : ""}</button>`).join(""); },
+    side() {
+      const c = FRAMES.top.cur();
+      const h = E.home();
+      const row = (p) => `<button class="it" data-nav="${p}" ${h === p ? 'aria-current="page"' : ""}><span>${E.title(p)}</span></button>`;
+      if (!c || c.l === "Today" || c.l === "My day" || (c.as.length === 1 && c.as[0].p.length === 1)) return "";
+      return `<nav class="side" aria-label="${c.l}"><div class="scroll">${c.as.map((a) => (c.as.length > 1 ? `<h4>${a.l}</h4>` : "") + a.p.map(row).join("")).join("")}</div></nav>`;
+    },
+    desk: () => `<header class="top"><b class="biz short">${business()}</b><nav class="tops" aria-label="Main">${FRAMES.top.links()}</nav><span class="sp"></span>${searchBox("small")}<button class="tb sq" data-ui="add" aria-label="Add">${ico("plus")}</button><button class="tb sq" data-nav="inbox" aria-label="Inbox">${ico("inbox")}<u></u></button>${E.role().set ? `<button class="tb sq" data-nav="s_details" aria-label="Settings">${ico("settings")}</button>` : ""}<button class="tb who" data-ui="account" aria-label="${E.role().who}">${ava(E.role().who)}</button></header><div class="mid">${inSettings() ? settingsMenu() : FRAMES.top.side()}<main>${E.body()}</main></div>`,
+    phone: () => `${phoneTop(`<button class="tb sq" data-ui="menu" aria-label="Menu">${ico("menu")}</button>`)}<nav class="tops ph2" aria-label="Main">${FRAMES.top.links()}</nav>${S.ui === "menu" ? `<main class="menu">${inSettings() ? settingsMenu() : FRAMES.top.side() || ""}<nav class="side"><button class="it" data-nav="inbox">${ico("inbox")}<span>Inbox</span></button>${E.role().set ? `<button class="it" data-nav="s_details">${ico("settings")}<span>Settings</span></button>` : ""}</nav></main>` : `<main>${E.body()}</main>`}`,
+  },
+  find: {
+    all: () => `<div class="all">${E.areas().map((a) => `<section><h4>${ico(a.i)}${a.l}</h4>${a.p.map((p) => `<button class="sub" data-nav="${p}">${E.title(p)}</button>`).join("")}</section>`).join("")}${E.role().set ? `<section><h4>${ico("settings")}Settings</h4>${SETTINGS[S.prod].flatMap((g) => g.p).map(([k, l]) => `<button class="sub" data-nav="${k}">${l}</button>`).join("")}</section>` : ""}</div>`,
+    desk: () => `<header class="top"><button class="tb" data-ui="menu" aria-expanded="${S.ui === "menu"}">${ico("layout-grid")}All pages</button><b class="biz short">${business()}</b>${searchBox("huge")}<span class="sp"></span>${ends()}</header><div class="mid"><main>${S.ui === "menu" ? FRAMES.find.all() : E.body()}</main></div>`,
+    phone: () => `<header class="top"><button class="tb sq" data-ui="menu" aria-label="All pages">${ico("layout-grid")}</button><b class="biz">${business()}</b><button class="tb sq" data-ui="add" aria-label="Add">${ico("plus")}</button><button class="tb who" data-ui="account" aria-label="${E.role().who}">${ava(E.role().who)}</button></header><main>${S.ui === "menu" ? FRAMES.find.all() : E.body()}</main><div class="foot one">${searchBox("huge")}</div>`,
+  },
+  now: {
+    menu() {
+      const m = S.role === "coach" ? NOW[S.prod].coach : NOW[S.prod];
+      const off = (p) => !E.has(p) || (S.few && (NOW_FEATURE[p] ? !F.on.has(NOW_FEATURE[p]) : false));
+      const cut = (pl) => ({ ...pl, tabs: pl.tabs.filter(([, p]) => !off(p) && !(S.role === "desk" && ["reports", "settings", "n_approvals"].includes(p))) });
+      const top = m.top.map((t) => ({ ...t, set: E.role().set ? t.set : null, places: t.places.map(cut).filter((p) => p.tabs.length) })).filter((t) => t.places.length);
+      return { top, across: m.across.map(cut).filter((p) => p.tabs.length) };
+    },
+    where() {
+      const m = FRAMES.now.menu();
+      const h = E.home();
+      for (const t of m.top) { if (t.set && t.set[1] === S.page) return { t, set: true }; for (const p of t.places) if (p.tabs.some(([, x]) => x === h)) return { t, p }; }
+      for (const p of m.across) if (p.tabs.some(([, x]) => x === h) || (S.page.startsWith("s_") && p.l === "Settings")) return { across: true, p };
+      return {};
+    },
+    links(ts, w) { return ts.map((t) => `<button data-nav="${t.places[0].tabs[0][1]}" ${w.t && w.t.l === t.l ? 'aria-current="page"' : ""}>${t.l}${["Members", "Shop"].includes(t.l) || (S.prod === "trade" && t.l === "Jobs") ? "<u></u>" : ""}</button>`).join(""); },
+    side() {
+      const m = FRAMES.now.menu();
+      const w = FRAMES.now.where();
+      const it = (p) => `<button class="it" data-nav="${p.tabs[0][1]}" ${w.p && w.p.l === p.l ? 'aria-current="page"' : ""}>${ico(p.i)}<span>${p.l}</span></button>`;
+      const own = w.t && w.t.l !== "Today" ? w.t.places.map(it).join("") + (w.t.set ? `<button class="it" data-nav="${w.t.set[1]}" ${w.set ? 'aria-current="page"' : ""}>${ico("settings")}<span>${w.t.set[0]}</span></button>` : "") : "";
+      return own || m.across.length ? `<nav class="side" aria-label="Main"><div class="scroll">${own}${own && m.across.length ? "<hr>" : ""}${m.across.length ? `<h4>Across the business</h4>${m.across.map(it).join("")}` : ""}</div></nav>` : "";
+    },
+    tabs() {
+      const w = FRAMES.now.where();
+      if (!w.p || RECORDS.includes(S.page) || w.p.tabs.length < 2 || S.page.startsWith("s_")) return "";
+      return `<div class="ptabs" role="navigation" aria-label="${w.p.l}">${w.p.tabs.map(([l, p]) => `<button data-nav="${p}" ${S.page === p ? 'aria-current="page"' : ""}>${l}</button>`).join("")}</div>`;
+    },
+    desk() {
+      const m = FRAMES.now.menu();
+      const w = FRAMES.now.where();
+      const fit = m.top.length > 5 ? 4 : m.top.length;
+      const rest = m.top.slice(fit);
+      return `<header class="top"><button class="tb sq" data-do="noop" aria-label="Show or hide the menu">${ico("panel-left")}</button><b class="biz">${business()}</b><nav class="tops" aria-label="Slices">${FRAMES.now.links(m.top.slice(0, fit), w)}${rest.length ? `<button data-ui="more" ${rest.some((t) => w.t && t.l === w.t.l) ? 'aria-current="page"' : ""}>More<u></u></button>` : ""}</nav>${S.ui === "more" ? `<div class="pop more">${FRAMES.now.links(rest, w)}</div>` : ""}<span class="sp"></span>${S.role === "coach" ? "" : searchBox("small")}${ends({ noadd: 1 })}</header><div class="mid">${FRAMES.now.side()}<main>${FRAMES.now.tabs()}${E.body()}</main></div>`;
+    },
+    phone() {
+      const m = FRAMES.now.menu();
+      const w = FRAMES.now.where();
+      return `<header class="top"><button class="tb sq" data-ui="menu" aria-label="Menu">${ico("menu")}</button><b class="biz">${business()}</b><button class="tb sq" data-ui="notices" aria-label="Notices">${ico("bell")}</button></header>${m.top.length > 1 ? `<nav class="tops ph2" aria-label="Slices">${FRAMES.now.links(m.top, w)}</nav>` : ""}${S.ui === "menu" ? `<main class="menu">${FRAMES.now.side()}${S.role === "coach" ? "" : `<nav class="side"><button class="it" data-ui="search">${ico("search")}<span>Search</span></button></nav>`}</main>` : `${FRAMES.now.tabs()}<main>${E.body()}</main>`}`;
+    },
+  },
+};
+const NOW_FEATURE = { n_bookings: null, n_roombookings: "rooms", n_roomspay: "rooms", n_appointments: "oneonones", n_appspay: "oneonones", n_faults: "equipment", n_maint: "equipment", n_splans: "equipment", n_plan: "programs", n_library: "programs", n_progressions: "programs", n_posts: "community", n_groups: "community", n_commset: "community", n_tickets: "events", n_bundles: "online", n_students: "online", n_teamhome: "roster", n_patterns: "roster", n_quals: "roster", n_read: "checklists", n_checkhist: "checklists", n_help: "website", n_forms: "website", n_slides: "tv" };
+
+// Search: people, jobs, pages and settings in one list, each with where it lives --------------------
+function results(q) {
+  const t = q.trim().toLowerCase();
+  const hit = (s) => t && t.split(/\s+/).every((w) => ` ${s.toLowerCase()}`.includes(` ${w}`)); // each word typed starts a word
+  const out = [];
+  if (S.prod === "gym") {
+    for (const [k, p] of Object.entries(PEOPLE.gym)) hit(p.n + " " + p.ph) && out.push(["person:" + k, p.n, p.m, "circle-user-round"]);
+    for (const x of classesThisWeek()) x.d > 0 && hit(`${x.t} ${WEEK[x.d]} ${["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][x.d]} class ${x.sub}`) && out.push([x.go, `${x.t}, ${x.sub}`, `${WEEK[x.d]} Jan`, "calendar-days"]);
+  }
+  else {
+    for (const [k, j] of Object.entries(JOBS)) hit([j.n, j.a, j.no, PEOPLE.trade[j.c].n, PEOPLE.trade[j.c].ph].join(" ")) && out.push(["job:" + k, j.n, j.a, "briefcase"]);
+    if (S.role !== "coach") for (const [k, p] of Object.entries(PEOPLE.trade)) hit(p.n + " " + p.ph) && out.push(["person:" + k, p.n, p.m, "circle-user-round"]);
+  }
+  const pages = S.design === "now" ? FRAMES.now.menu().top.flatMap((x) => x.places).concat(FRAMES.now.menu().across).flatMap((p) => p.tabs.map(([l, k]) => [k, l, p.l])) : E.areas().flatMap((a) => a.p.map((p) => [p, E.title(p), a.l === E.title(p) ? "" : a.l]));
+  for (const [k, l, a] of pages) hit(l + " " + a + " " + (OLD_NAMES[k] || "")) && out.push([k, l, a, "file-text"]);
+  if (E.role().set) for (const [k, l] of SETTINGS[S.prod].flatMap((g) => g.p)) hit(l + " settings " + (OLD_NAMES[k] || "")) && out.push([k, l, "Settings", "settings"]);
+  return out.slice(0, 8);
+}
+function overlay() {
+  if (S.ui === "search") {
+    const rs = S.q ? results(S.q) : (S.recent.length ? S.recent : S.prod === "gym" ? ["person:erin", "person:dev", "class:str18"] : ["job:j1044", "job:j1046"]).map((r) => { const [p, a] = r.split(":"); return [r, E.nameOf(p, a), "Opened lately", p === "person" ? "circle-user-round" : p === "job" ? "briefcase" : "calendar-days"]; });
+    return `<div class="veil" data-ui="close"></div><div class="dlg srch" role="dialog" aria-label="Search"><div class="q">${ico("search")}<input id="q" data-in="q" placeholder="Name, phone, address, page or setting" value="${esc(S.q)}" autocomplete="off"></div><div class="res">${rs.length ? rs.map(([to, l, w, i]) => `<button data-go="${to}">${ico(i)}<b>${esc(l)}</b><small>${esc(w)}</small></button>`).join("") : `<p class="sub">Nothing by that name. Try part of the name or a phone number.</p>`}</div></div>`;
+  }
+  if (S.ui === "add") return `<div class="veil" data-ui="close"></div><div class="${S.width === "phone" ? "dlg" : "pop addp"}" role="dialog" aria-label="Add">${ADDS[S.prod][S.role].map(([k, l, i]) => `<button class="opt ln" data-do="${k === "a_fault" ? "sheet:fault" : k === "a_book" ? "sheet:addto" : "noop"}">${ico(i)}<b>${l}</b></button>`).join("")}</div>`;
+  if (S.ui === "notices") return `<div class="veil" data-ui="close"></div><div class="${S.width === "phone" ? "dlg" : "pop acct"}" role="dialog" aria-label="Notices"><button class="opt" data-go="${S.prod === "gym" ? "class:str18" : "job:j1041"}"><b>${S.prod === "gym" ? "Grace booked Strength, 6:00 pm" : "Nick texted about Wednesday"}</b><small>10 minutes ago</small></button></div>`;
+  if (S.ui === "ask") return `<div class="veil" data-ui="close"></div><div class="dlg" role="dialog" aria-label="Ask AI"><h2>Ask AI<button class="tb sq x" data-ui="close" aria-label="Close">${ico("x")}</button></h2>${["Who hasn't come this month?", "How full were classes last week?"].map((l) => `<button class="opt" data-ui="close"><b>${l}</b></button>`).join("")}</div>`;
+  if (S.ui === "account") return `<div class="veil" data-ui="close"></div><div class="${S.width === "phone" ? "dlg" : "pop acct"}" role="dialog" aria-label="Your account"><p class="sub"><b>${E.role().who}</b><br>${E.role().l}</p>${["My notifications", "Light or dark", "Sign out"].map((l) => `<button class="opt" data-do="noop"><b>${l}</b></button>`).join("")}</div>`;
+  if (S.ui && S.ui.startsWith("sheet:")) { const [t, b] = SHEETS[S.ui.slice(6)](); return `<div class="veil" data-ui="close"></div><div class="dlg" role="dialog" aria-label="${esc(t)}"><h2>${esc(t)}<button class="tb sq x" data-ui="close" aria-label="Close">${ico("x")}</button></h2>${b}</div>`; }
+  return "";
+}
+
+// What a press does --------------------------------------------------------------------------------
+const say = (t) => { S.toast = t; };
+const DO = {
+  noop() { S.ui = null; },
+  addava() {
+    const c = S.page === "class" ? S.arg : "str18";
+    if (!classWho(c).includes("ava")) (F.in[c] ||= []).push("ava");
+    F.tick[c + "ava"] = true; S.ui = null; say("Ava is booked and checked in");
+  },
+  movepick() { S.ui = "sheet:movehow"; },
+  movedone() { if (!["strthu", "j1041"].includes(S.arg)) return void ((S.ui = null), say("Moved")); F.moved = true; S.ui = null; say(S.prod === "gym" ? "Moved to Thu 14 Jan, 7:00 am. 3 people told" : "Moved to Thu 14 Jan, 8:00 am. Nick told by text"); },
+  remind() { F.remind = true; S.ui = null; say("Reminder sent"); },
+  price() { F.price = true; S.ui = null; say("New price from 1 Feb 2027"); },
+  hours() { F.hours = true; S.ui = null; say("Tue 26 Jan closes at 12:00 pm"); },
+  fault() { F.fault = true; S.ui = null; say("Rower 2 reported"); },
+  stock() { F.stock = true; S.ui = null; say("12 couplings asked for from the warehouse"); },
+};
+function press(el) {
+  const d = el.dataset;
+  S.toast = null;
+  if (d.nav) E.go(d.nav, true);
+  else if (d.go) E.go(d.go, S.ui === "search");
+  else if (d.tab) S.tab = +d.tab;
+  else if (d.view) S.view = +d.view;
+  else if (d.feat) { F.on.has(d.feat) ? F.on.delete(d.feat) : F.on.add(d.feat); }
+  else if (d.ui) {
+    if (d.ui === "close") S.ui = null;
+    else if (d.ui === "back") { const b = S.back.pop() || [HOME[S.page][S.prod], null]; Object.assign(S, { page: b[0], arg: b[1], tab: 0, ui: null }); }
+    else if (d.ui.startsWith("toggle:")) { const k = d.ui.slice(7); S.open[k] = !S.open[k]; }
+    else S.ui = S.ui === d.ui ? null : d.ui;
+    S.q = "";
+  } else if (d.do) {
+    if (d.do.startsWith("sheet:")) S.ui = d.do;
+    else if (d.do.startsWith("tick:")) { const k = d.do.slice(5); F.tick[k] = !F.tick[k]; }
+    else DO[d.do]();
+  }
+  S.presses++;
+}
+const SELECTOR = "[data-nav],[data-go],[data-ui],[data-do],[data-tab],[data-view],[data-feat]";
+const html = () => `<div class="app ${S.width} d-${S.design} ${S.prod}">${FRAMES[S.design][S.width]()}${overlay()}${S.toast ? `<div class="toast" role="status">${ico("check")}${S.toast}</div>` : ""}</div>`;
+
+// The jobs the designs were tested on ---------------------------------------------------------------
+const TASKS = [
+  { k: "checkin", prod: "gym", role: "desk", w: "desk", l: "Check in a member who can't find their booking", say: "Ava says she booked tonight's 6:00 pm Strength class, but she isn't on the list. Get her in.", q: ["ava"], done: () => F.tick.str18ava },
+  { k: "moveclass", prod: "gym", role: "owner", w: "desk", l: "Move a class for one day", say: "Thursday's 6:00 am Strength has to run at 7:00 am, this week only.", q: ["timetable"], done: () => S.prod === "gym" && F.moved },
+  { k: "debt", prod: "gym", role: "owner", w: "desk", l: "Chase an unpaid membership", say: "Ben Carter's membership payment failed. Send him a reminder.", q: ["ben", "overdue"], done: () => S.prod === "gym" && F.remind },
+  { k: "hours", prod: "gym", role: "owner", w: "desk", l: "Close early on a holiday", say: "The gym closes at noon on Australia Day, 26 January.", q: ["opening"], done: () => F.hours },
+  { k: "works", prod: "gym", role: "owner", w: "desk", l: "See who works tomorrow", say: "Who is working tomorrow?", q: ["roster"], done: () => S.page === "roster" },
+  { k: "price", prod: "gym", role: "owner", w: "desk", l: "Put up a membership price", say: "Unlimited goes to $65 a week from February.", q: ["plans"], done: () => F.price },
+  { k: "coach", prod: "gym", role: "coach", w: "phone", l: "See who's coming and who is sore", say: "Before the 6:00 pm class: who is coming, and does anyone have an injury?", q: ["strength"], done: () => S.page === "class" && S.arg === "str18" },
+  { k: "fault", prod: "gym", role: "desk", w: "desk", l: "Report a broken rower", say: "The chain on Rower 2 slips. Report it.", q: ["equipment"], done: () => F.fault },
+  { k: "call", prod: "trade", role: "desk", w: "desk", l: "Find a job from a phone call", say: "A caller says it's about the hot water in Edgeware Road. Open their job.", q: ["edgeware"], done: () => S.page === "job" && S.arg === "j1041" },
+  { k: "visit", prod: "trade", role: "desk", w: "desk", l: "Move a visit", say: "Nick Papadakis can't do Wednesday for the hot water unit. Move it to Thursday.", q: ["nick", "hot water"], done: () => S.prod === "trade" && F.moved },
+  { k: "invoice", prod: "trade", role: "owner", w: "desk", l: "Chase an unpaid invoice", say: "Frank Romano's invoice is 20 days late. Send a reminder.", q: ["frank", "invoices"], done: () => S.prod === "trade" && F.remind },
+  { k: "parts", prod: "trade", role: "desk", w: "desk", l: "Restock a van", say: "Van 2 is short of 15 mm couplings. Move some in from the warehouse.", q: ["stock"], done: () => F.stock },
+  { k: "off", prod: "trade", role: "owner", w: "desk", l: "See who is off tomorrow", say: "Who can't work tomorrow?", q: ["hours"], done: () => ["hours", "timeoff"].includes(S.page) },
+  { k: "next", prod: "trade", role: "coach", w: "phone", l: "Get to the next visit", say: "Where is the next job, and who is there?", q: ["kitchen"], done: () => S.page === "job" && S.arg === "j1044" },
+];
+const startTask = (t, design = S.design) => { Object.assign(S, { prod: t.prod, role: t.role, width: t.w, design, few: false, page: "today", arg: null, tab: 0, view: 0, back: [], open: {}, ui: null, q: "", toast: null, recent: [], presses: 0, job: t.k }); reset(); };
+reset();
+
+
+// Here on its own: the gym, on a computer or a phone by the width of the window. ?role=desk, coach.
+{
+  const app = document.getElementById("app");
+  const asked = new URLSearchParams(location.search).get("role");
+  if (asked && ROLES.gym[asked]) S.role = asked;
+  const draw = (focus) => {
+    S.width = innerWidth < 768 ? "phone" : "desk";
+    app.innerHTML = html();
+    const q = document.getElementById("q");
+    if (q) { q.focus({ preventScroll: true }); q.setSelectionRange(q.value.length, q.value.length); }
+    else if (focus) {
+      const same = Object.entries(focus).map(([k, v]) => `[data-${k}="${v}"]`).join("");
+      const el = (S.ui && app.querySelector(".dlg button,.pop button")) || app.querySelector(same) || app.querySelector("h1");
+      if (el) el.focus({ preventScroll: true });
+    }
+  };
+  app.addEventListener("click", (e) => {
+    const el = e.target.closest(SELECTOR);
+    if (!el || (el.dataset.feat && e.target !== el)) return;
+    const was = { ...el.dataset };
+    press(el);
+    draw(was);
+  });
+  app.addEventListener("input", (e) => {
+    if (e.target.id !== "q") return;
+    S.q = e.target.value;
+    draw();
+  });
+  addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && S.ui) { S.ui = null; draw({}); }
+    if (e.key === "k" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); S.ui = "search"; draw(); }
+  });
+  addEventListener("resize", () => draw());
+  draw();
+}
+
+</script>
+</body>
+</html>

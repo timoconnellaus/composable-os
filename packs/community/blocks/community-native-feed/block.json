@@ -1,0 +1,35 @@
+{
+  "name": "community-native-feed",
+  "pack": "community",
+  "skin": "native",
+  "operations": [
+    "x.community.feed",
+    "x.community.comments",
+    "x.community.groups",
+    "x.community.blocked",
+    "x.community.write",
+    "x.community.comment",
+    "x.community.like",
+    "x.community.takeBack",
+    "x.community.report",
+    "x.community.block",
+    "x.community.unblock",
+    "x.community.join",
+    "x.community.leave",
+    "x.community.rulesRead",
+    "x.community.askAgain"
+  ],
+  "files": [
+    "feed-screen.tsx",
+    "feed-view.tsx",
+    "post-card.tsx",
+    "new-post-view.tsx",
+    "groups-view.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": ["native-base"],
+  "packages": {
+    "@composable-os/pack-community": "*"
+  },
+  "noPurchase": true
+}

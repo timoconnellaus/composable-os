@@ -11,6 +11,7 @@
 import { creditNoteObject, invoiceObject, quoteObject } from "./invoice.ts";
 import { locationObject } from "./location.ts";
 import { mediaObject } from "./media.ts";
+import { proofObject } from "./proof.ts";
 import { subscriptionObject } from "./subscription.ts";
 import { defineObject, type ObjectDefinition, type StatesDefinition } from "./types.ts";
 
@@ -90,6 +91,7 @@ export const orderObject = defineObject({
       "periodStart",
       "periodEnd",
       "discount",
+      "forPersonId",
     ],
     write: [],
   },
@@ -162,6 +164,15 @@ export const orderObject = defineObject({
     { ...when, name: "refundedAt", label: "Refunded on", column: "refunded_at" },
     { ...when, name: "createdAt", label: "Created", column: "created_at" },
     { ...when, name: "updatedAt", label: "Updated", column: "updated_at" },
+    // Where it was priced (stage 168, ADR 2285); the main one for an order made before.
+    {
+      ...id,
+      name: "location",
+      label: "Location",
+      column: "location",
+      fieldType: "relation",
+      options: { to: "location" },
+    },
     // Tax at checkout (ADR 0479): the provider's figures, inside the amounts above.
     { ...amount, name: "taxAmount", label: "Tax", column: "tax_amount" },
     { ...amount, name: "taxRefunded", label: "Tax refunded", column: "tax_refunded" },
@@ -190,6 +201,14 @@ export const orderObject = defineObject({
     },
     // Adjustments (stage 34, ADR 0690): money off, already taken out of the total.
     { ...amount, name: "discount", label: "Discount", column: "discount" },
+    {
+      ...id,
+      name: "forPersonId",
+      label: "Bought for",
+      column: "for_person_id",
+      fieldType: "relation",
+      options: { to: "person" },
+    },
   ],
 });
 
@@ -283,6 +302,8 @@ export const BASE_OBJECTS = {
   creditNote: creditNoteObject,
   // Stage 64 (ADR 0910): a place the business works from.
   location: locationObject,
+  // Stage 170 (ADR 2301): a kind of proof the business takes.
+  proof: proofObject,
 } as const satisfies Record<string, ObjectDefinition>;
 
 export type BaseObjectName = keyof typeof BASE_OBJECTS;
@@ -297,4 +318,5 @@ export const BASE_TABLES = {
   invoice: "core_invoice",
   creditNote: "core_credit_note",
   location: "core_location",
+  proof: "core_proof_kind",
 } as const satisfies Record<BaseObjectName, string>;

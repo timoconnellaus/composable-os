@@ -40,3 +40,17 @@ they join, which day staff will clear them. The provider wants a date.
 - Between two payment days, the part of a period before the first shared day is not charged.
 - The words on the provider's own page come from the provider. They were read against the fake, and
   need a look in the provider's test mode before a business turns this on.
+
+## Note, 2026-12-26: offers, paying in the app, and birthdays
+
+- **An offer waits with the membership.** The price agreed at joining, its offer, and its free
+  payments are kept with the wait. Three payments at half price are the first three once it starts. A price that stands on
+  a proof (a student card) is asked at the first daily check after the start whether the proof still
+  holds, and moves as any other does.
+- **A price moved by a birthday while it waited stays moved** when it starts.
+- **Paying by card in the app is refused in the same place as any booking** (ADR 2371), before a
+  place is held, an order is made or the provider is asked. A plan can always be joined there, and
+  `subscription.inAppState` says `waits`, so the app says when the first payment starts and never
+  "Paid".
+- **A class booked every week is not booked while its person is held.** The weekly booking goes on,
+  and its next class is tried as usual. Staff read "they are on hold" and nothing about health.

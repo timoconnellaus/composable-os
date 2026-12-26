@@ -1,0 +1,14 @@
+{
+  "apps/app/src/components/ai/summary.tsx": 2,
+  "apps/app/src/components/automations/source-tabs.tsx": 1,
+  "apps/app/src/lib/guest-api.ts": 1,
+  "apps/app/src/lib/query.ts": 1,
+  "apps/app/src/routes/_app.tsx": 1,
+  "apps/app/src/routes/_app/automations/index.tsx": 2,
+  "apps/app/src/routes/_app/settings/extensions.tsx": 1,
+  "apps/app/src/routes/_app/settings/plan.tsx": 1,
+  "packages/core/src/http/files.ts": 1,
+  "packages/core/src/http/photos.ts": 1,
+  "packs/jobs/blocks/jobs-schedule/move.tsx": 1,
+  "packs/knowledge/client/index.ts": 1
+}

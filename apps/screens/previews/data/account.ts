@@ -15,13 +15,16 @@ import {
   createAccountHooks,
   createAgreementsHooks,
   type DeletePreview,
+  type FamilyView,
   type MyRecord,
+  type TooOldOption,
 } from "@composable-os/client";
 import {
   MEMBERSHIPS_HOOKS_CALL,
   type MembershipsOperations,
 } from "@composable-os/pack-memberships/client";
 import { at, dayAfter, fakeClient, react } from "../../src/fake.ts";
+import { forAnyone } from "./memberships.ts";
 
 type Out<N extends keyof AccountOperations> = AccountOperations[N]["output"];
 type AgreementsOut<N extends keyof AgreementsOperations> = AgreementsOperations[N]["output"];
@@ -51,6 +54,96 @@ export const family: AccountFamily = {
   ],
   guardians: [],
 };
+
+const NO_SIGN_IN = { may: false, has: false, email: null, from: 13 };
+
+/** Her children: Leo about to be too old for Junior, and Maya, who still has to be signed for. */
+export const familyView: FamilyView = {
+  mayAdd: true,
+  children: [
+    {
+      personId: LEO,
+      firstName: "Leo",
+      name: "Leo Okafor",
+      age: 12,
+      plans: [
+        {
+          title: "Junior",
+          subscriptionId: "sub_leo",
+          state: "on",
+          endsAt: null,
+          yours: true,
+          price: {
+            amount: 1800,
+            currency: "GBP",
+            interval: "week",
+            intervalCount: 1,
+            nextAt: at("09:00", dayAfter(3)),
+          },
+        },
+      ],
+      next: {
+        title: "Junior Gymnastics",
+        startsAt: at("16:00", dayAfter(1)),
+        timeZone: "Europe/London",
+      },
+      signing: { state: "signed", by: "Hannah Okafor" },
+      turns18On: null,
+      kept: false,
+      signIn: { ...NO_SIGN_IN },
+      waiting: [],
+    },
+    {
+      personId: "per_maya",
+      firstName: "Maya",
+      name: "Maya Okafor",
+      age: 6,
+      plans: [],
+      next: null,
+      signing: { state: "needed", by: null },
+      turns18On: null,
+      kept: false,
+      signIn: { ...NO_SIGN_IN },
+      waiting: [],
+    },
+  ],
+  checking: [],
+  tooOld: [
+    {
+      id: "old_leo",
+      subscriptionId: "sub_leo",
+      personId: LEO,
+      firstName: "Leo",
+      planTitle: "Junior",
+      age: 13,
+      birthday: "2026-03-24",
+      what: "ask",
+      happensOn: "2026-03-24",
+      toPlanTitle: null,
+      price: null,
+      yours: true,
+      answered: false,
+      says: "Leo turns 13 on 24 March. That is too old for Junior.",
+    },
+  ],
+  self: {
+    signing: { state: "none", by: null },
+    turns18On: null,
+    parents: [],
+    mayChoose: false,
+  },
+};
+
+export const tooOldOptions: TooOldOption[] = [
+  {
+    planId: "plan_teens",
+    planTitle: "Teens",
+    priceId: "price_teens",
+    amount: 2200,
+    interval: "week",
+    intervalCount: 1,
+  },
+];
 
 /** Where she is signed in; `current` says which one the picture is taken from. */
 export function sessions(current: "browser" | "device"): Out<"me.sessions.list"> {
@@ -549,6 +642,9 @@ export const memberships: {
         weekdays: [],
         fromMinute: null,
         untilMinute: null,
+        worksAt: "every",
+        locations: [],
+        locationNames: null,
       },
       {
         id: "pas_10",
@@ -571,6 +667,9 @@ export const memberships: {
         weekdays: [],
         fromMinute: null,
         untilMinute: null,
+        worksAt: "every",
+        locations: [],
+        locationNames: null,
       },
     ],
   },
@@ -585,6 +684,7 @@ export const memberships: {
         description: null,
         group: null,
         covers: ["classes"],
+        includesOnline: false,
         showAs: "weeks",
         prices: [
           {
@@ -595,17 +695,23 @@ export const memberships: {
             lengthUnit: "none",
             length: null,
             next: null,
+            ...forAnyone,
           },
         ],
         uses: null,
         ages: null,
         fits: true,
+        who: forAnyone.who,
+        needs: null,
         per: null,
         trialDays: 7,
         classTypes: [],
         weekdays: ["1", "2", "3", "4", "5"],
         fromMinute: null,
         untilMinute: 960,
+        worksAt: "every",
+        locations: [],
+        locationNames: null,
       },
       {
         id: "pln_unlimited",
@@ -614,6 +720,7 @@ export const memberships: {
         description: null,
         group: null,
         covers: ["classes"],
+        includesOnline: false,
         showAs: "weeks",
         prices: [
           {
@@ -624,17 +731,23 @@ export const memberships: {
             lengthUnit: "none",
             length: null,
             next: null,
+            ...forAnyone,
           },
         ],
         uses: null,
         ages: null,
         fits: true,
+        who: forAnyone.who,
+        needs: null,
         per: null,
         trialDays: 7,
         classTypes: [],
         weekdays: [],
         fromMinute: null,
         untilMinute: null,
+        worksAt: "every",
+        locations: [],
+        locationNames: null,
       },
     ],
   },
@@ -803,6 +916,11 @@ export function accountHooks(current: "browser" | "device") {
       "me.sessions.list": sessions(current),
       "me.contact.choices": contactChoices,
       "me.family": family,
+      "me.family.view": familyView,
+      "me.family.tooOldOptions": { options: tooOldOptions, currency: "GBP" },
+      "me.family.statement": ({ personId }) => ({
+        statement: `I'm ${personId === LEO ? "Leo" : "Maya"}'s parent or guardian and I agree for them to join.`,
+      }),
       "my.list": myList,
       "subscription.list": subscriptions,
     }),

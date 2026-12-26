@@ -69,10 +69,12 @@ the phone parts.
 - Children's accounts may not share photos until an admin turns it on (`photo.settings.set`). It is
   off, with a warning that a lawyer should look first. A child's private files and profile picture
   work without it.
+- A photo of a card sent as proof ([Who can have it](/capabilities/who-can-have-it/)) is private too, and
+  is deleted as soon as staff answer.
 
 ## What is built
 
 The upload, the two sizes, the addresses, taking down, putting back and removing, profile pictures,
-the limits, the children's switch and the phone parts. The switch's place in Settings and the list
-of photos to check are part of the Community work, and what other members see of a person comes with
-"What others see".
+the limits, the children's switch and the phone parts. The Community pack's screens show the photos
+to check (under To check) and the children's switch (in its settings). What other members see of a
+person comes with "What others see".

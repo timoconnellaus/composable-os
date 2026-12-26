@@ -70,11 +70,12 @@ const forSale = (label: string, extra: Record<string, unknown> = {}) => ({
     price: { type: "currency", label: "Price", currency: CURRENCY },
   },
   public: { read: ["name", "price"] },
-  sellable: { price: "price" },
+  sellable: { price: "price", usedIn: "in_person" },
   ...extra,
 });
 
 const fixture = manifest(EXT, {
+  permissions: { operations: ["order.startHeld"] },
   objects: {
     kind: {
       label: "Kind",
@@ -85,6 +86,7 @@ const fixture = manifest(EXT, {
     plan: forSale("Plan", {
       sellable: {
         price: "price",
+        usedIn: "in_person",
         recurring: {
           interval: "month",
           joiningFees: { object: "fee", plan: "plan", name: "name", amount: "amount" },
@@ -112,7 +114,10 @@ const fixture = manifest(EXT, {
         name: { type: "text", label: "Name", required: true },
         startsAt: { type: "datetime", label: "Starts at" },
         kind: { type: "relation", label: "Kind", to: KIND },
+        places: { type: "number", label: "Places" },
+        price: { type: "number", label: "Price" },
       },
+      capacity: { places: "places" },
       public: { read: ["name", "startsAt"] },
     },
     booking: {
@@ -127,14 +132,22 @@ const fixture = manifest(EXT, {
         state: {
           type: "select",
           label: "State",
-          options: ["booked", "cancelled"].map((value) => ({ value, label: value })),
+          options: ["booked", "pending", "expired", "cancelled"].map((value) => ({
+            value,
+            label: value,
+          })),
         },
+        paid: { type: "number", label: "Paid", readOnly: true },
+        order: { type: "text", label: "Order", readOnly: true },
         ...anywayFields(),
       },
       states: {
         field: "state",
         initial: "booked",
+        create: { in: { pending: ["host"] } },
         moves: [
+          { from: "pending", to: "booked", by: ["host"] },
+          { from: "pending", to: "expired", by: ["host"], final: true },
           { from: "booked", to: "cancelled", by: ["staff", "customer", "host"], final: true },
         ],
       },
@@ -144,6 +157,19 @@ const fixture = manifest(EXT, {
         write: ["klass", "state"],
         createOnly: ["klass"],
         guardians: { write: true, madeBy: "madeBy" },
+      },
+      claims: { on: "klass", held: ["pending"], confirmed: ["booked"] },
+      sellable: {
+        price: "paid",
+        usedIn: "in_person",
+        moves: {
+          held: "pending",
+          paid: "booked",
+          expired: "expired",
+          price: { field: "klass.price" },
+          title: "klass.name",
+          order: "order",
+        },
       },
       personRules: {
         person: "person",
@@ -213,7 +239,7 @@ const visitor = (now = NOW) => outside(PUBLIC, extras(now) as never);
 const create = async (object: string, values: Record<string, unknown>) =>
   (await run("record.create", { object, values }, staff())).id as string;
 const klass = (kind: string, at = later(2)) =>
-  create(KLASS, { name: unique("Class"), startsAt: at, kind });
+  create(KLASS, { name: unique("Class"), startsAt: at, kind, places: 10, price: 24 });
 const bookFor = (who: Buyer, k: string, ctx = staff()) =>
   run(
     "record.create",
@@ -283,7 +309,11 @@ beforeAll(async () => {
   await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
     EXT,
-    JSON.stringify(fixture),
+    JSON.stringify({
+      ...fixture,
+      // The pack's own tool holds a place for a member who pays by card in the app.
+      tools: { book: { description: "Book", risk: "write", audiences: ["customer"] } },
+    }),
     admin.id,
     NOW,
     NOW,
@@ -834,6 +864,121 @@ describe("paying", () => {
     await answer(held, ["heart"]);
     await buy([], held.email);
     await does("expecting", "read", { only: [{ object: KIND, id: boxing }] });
+  });
+});
+
+describe("paying by card in the app", () => {
+  /** Everything the host or the payment provider would have if a place were held or money asked. */
+  const nothing = async () => ({
+    records: await rawSql.all(`SELECT id FROM x_${EXT}_booking`),
+    orders: await rawSql.all("SELECT id FROM core_order"),
+    claims: await rawSql.all("SELECT held, taken FROM core_capacity WHERE held + taken > 0"),
+    pages: payments.gw.checkouts.length,
+    plans: payments.gw.subscriptions.length,
+  });
+  const holdPlace = (who: Buyer, id: string, forPersonId?: string) =>
+    run(
+      "order.startHeld",
+      {
+        object: BOOKING,
+        values: { klass: id },
+        inApp: true,
+        ...(forPersonId ? { forPersonId } : {}),
+      },
+      as(who, NOW, { tool: { extension: EXT, tool: "book" } }),
+    );
+
+  it("a class: refused before a place is held or a page opens, and told why", async () => {
+    const who = await buyer();
+    const on = await klass(yoga);
+    expect(await holdPlace(who, on)).toMatchObject({ total: 2400, state: "pending" });
+    const held = await buyer();
+    await answer(held, ["heart"]);
+    const before = await nothing();
+    const refused = await refusal(holdPlace(held, on));
+    expect(refused.details.rule).toBe("person_on_hold");
+    expect(refused.message).toContain("letter");
+    expect(await nothing()).toEqual(before);
+  });
+
+  it("a class a yes holds by its kind is refused too, and another kind is sold", async () => {
+    await does("expecting", "read", { only: [{ object: KIND, id: boxing }] });
+    const who = await buyer();
+    await answer(who, ["expecting"]);
+    const before = await nothing();
+    expect((await refusal(holdPlace(who, await klass(boxing)))).details.rule).toBe(
+      "person_on_hold",
+    );
+    expect(await nothing()).toEqual(before);
+    expect((await holdPlace(who, await klass(yoga))).state).toBe("pending");
+  });
+
+  it("for a child, it is the child's answers that hold, and a pass is refused the same way", async () => {
+    const parent = await buyer("parent");
+    const child = await buyer("child");
+    await run(
+      "person.link.add",
+      { guardianId: parent.principal.personId, dependantId: child.principal.personId },
+      staff(),
+    );
+    const forPersonId = child.principal.personId;
+    await answer(parent, ["heart"], NOW, { forPersonId });
+    await answer(parent, []);
+    const on = await klass(yoga);
+    const before = await nothing();
+    expect((await refusal(holdPlace(parent, on, forPersonId))).details.rule).toBe("person_on_hold");
+    const buy = (who?: string) =>
+      run(
+        "order.startInApp",
+        { lines: [{ object: PASS, id: pass }], ...(who ? { forPersonId: who } : {}) },
+        as(parent),
+      );
+    expect((await refusal(buy(forPersonId))).details.rule).toBe("person_on_hold");
+    expect(await nothing()).toEqual(before);
+    expect((await buy()).state).toBe("pending");
+  });
+
+  it("a plan: they join, nothing is charged, and the app is told that it waits", async () => {
+    const who = await buyer();
+    await answer(who, ["heart"]);
+    const charged = payments.gw.checkouts.length;
+    const { subscriptionId: id } = await run(
+      "subscription.startInApp",
+      { plan: { object: PLAN, id: plan } },
+      as(who),
+    );
+    const state = () => run("subscription.inAppState", { id }, as(who));
+    expect(await state()).toEqual({ state: "to_pay", waits: true });
+    const page = payments.gw.subscriptions.find((s) => s.subscriptionId === id) as Any;
+    expect(Date.parse(page.trialEnd)).toBeGreaterThan(Date.parse(later(700)));
+    await deliver(
+      providers(id, {
+        amount: page.amount,
+        trialEnd: page.trialEnd,
+        currentPeriodEnd: page.trialEnd,
+      }),
+      "checkout_completed",
+    );
+    expect(await state()).toEqual({ state: "paid", waits: true });
+    expect(payments.gw.checkouts).toHaveLength(charged);
+    expect(payments.gw.changes.filter((c) => c.request.subscriptionId === id)).toEqual([]);
+    await sendLetter(who, later(1));
+    await decide(who, { what: "ok" }, later(2));
+    expect(await state()).toEqual({ state: "paid", waits: false });
+  });
+
+  it("a plan for somebody not held says nothing of waiting", async () => {
+    const who = await buyer();
+    await answer(who, []);
+    const { subscriptionId: id } = await run(
+      "subscription.startInApp",
+      { plan: { object: PLAN, id: plan } },
+      as(who),
+    );
+    expect(await run("subscription.inAppState", { id }, as(who))).toEqual({
+      state: "to_pay",
+      waits: false,
+    });
   });
 });
 

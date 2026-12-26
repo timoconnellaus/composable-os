@@ -39,3 +39,8 @@ seven of its own rules as empty boxes, when most gyms change one.
 - The shared `ui-setting-sentence` part gained `SettingLine` and `SettingChoice`, for a sentence with
   more than one choice in it.
 - A plan's own days show here only when Memberships is installed; they are saved on the plan.
+
+## Amended 2026-12-25 (stage 186, ADR 2462)
+
+Class settings gain **Coach pages**: "A page about each coach is on" and "What they write about themselves
+shows straight away". See [ADR 2462](2462-a-page-about-each-coach.md).

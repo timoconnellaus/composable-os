@@ -4,7 +4,7 @@
 // personal link went to, or the address they typed), refuses one for answers kept as spam,
 // entered by staff or sent anonymously, and sends at most three a day to one mailbox and a daily
 // number for the organisation of its own. Its words are fixed and show only the business's name
-// (the one a human admin gave in Settings → Routine email) and the form's title, a person's
+// (the one a human admin gave in Settings → Messages) and the form's title, a person's
 // write: never anything the sender typed, not even their name.
 import type { RoutineMailSpec } from "@composable-os/sdk";
 

@@ -12,11 +12,13 @@ import { Alert, AlertDescription } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { NeedsPick } from "../ui-needs-pick/needs-pick.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { Picker } from "../ui-picker/picker.tsx";
 import { SelectItem } from "../ui-select/select.tsx";
 import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
+import { At, type AtDraft, type LocationHooks, priceOf, useDraftAt } from "./at-locations.tsx";
 import {
   blankLength,
   type Draft,
@@ -29,7 +31,7 @@ import {
 import { Preview } from "./preview.tsx";
 
 /** What sits behind a "+" until it is wanted, or already holds something. */
-type Extra = "uses" | "costs" | "room" | "gap" | "times" | "members" | "video" | "words";
+type Extra = "uses" | "costs" | "room" | "gap" | "times" | "members" | "video" | "needs" | "words";
 
 const holds: Record<Extra, (d: Draft) => boolean> = {
   uses: (d) => d.lengths.some((l) => l.uses !== "1"),
@@ -39,6 +41,7 @@ const holds: Record<Extra, (d: Draft) => boolean> = {
   times: (d) => d.opensDays !== null || d.closesMinutes !== null,
   members: (d) => d.membersOnly,
   video: (d) => d.video,
+  needs: (d) => d.needs !== null,
   words: (d) => Boolean(d.description),
 };
 const EXTRAS = Object.keys(holds) as Extra[];
@@ -50,6 +53,9 @@ const GAPS = [0, 5, 10, 15, 30, 60];
 /** The usual choices, with the one there is when it is not among them. */
 const withNow = (choices: readonly number[], now: number) =>
   [...new Set([...choices, now])].sort((a, b) => a - b);
+
+const beforeWords = (n: number) =>
+  n ? t("gym.setUp.before", { time: howLong(n) }) : t("gym.setUp.starts");
 
 /** A sentence with a number to pick in it. */
 function Pick({
@@ -117,7 +123,7 @@ export function EditOneToOne({
   start,
   onBack,
 }: {
-  bookings: Pick<BookingsHooks, "useOneToOneSave">;
+  bookings: Pick<BookingsHooks, "useOneToOneSave" | "useNeedsChoices"> & LocationHooks;
   links: ScreenLinks | undefined;
   setup: OneToOneSetup;
   currency: string | null;
@@ -125,13 +131,18 @@ export function EditOneToOne({
   onBack: () => void;
 }) {
   const save = bookings.useOneToOneSave();
+  const choices = bookings.useNeedsChoices();
+  /** What one could need: none where nothing here says what people have. */
+  const lists = choices.data?.lists ?? [];
   const [draft, setDraft] = useState(start);
   /** As it was last saved; before that, as it was opened. */
   const [saved, setSaved] = useState(start);
   const [open, setOpen] = useState<readonly Extra[]>([]);
   const [problems, setProblems] = useState<Problems>({});
   const [failed, setFailed] = useState<string | null>(null);
-  const [said, setSaid] = useState<{ words: string; undo: Draft | null } | null>(null);
+  const [said, setSaid] = useState<{ words: string; undo: Draft | null; at: AtDraft } | null>(null);
+  /** What differs at a location, saved with the rest. */
+  const at = useDraftAt(bookings, start);
   const change = (values: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...values }));
     setProblems({});
@@ -144,8 +155,15 @@ export function EditOneToOne({
   const title = draft.title.trim() || t("gym.setUp.new");
   const nameOf = (id: string) => setup.staffMembers.find((m) => m.id === id)?.name ?? "";
 
-  async function store(next: Draft, words: (online: boolean) => string, undo: Draft | null) {
+  async function store(
+    next: Draft,
+    nextAt: AtDraft,
+    words: (online: boolean) => string,
+    undo: Draft | null,
+  ) {
     setFailed(null);
+    const before = at.saved;
+    let isSaved = false;
     try {
       const answer = await save.mutateAsync(saveOf(next));
       // What was new has an id now, so saving again changes it rather than making another.
@@ -156,12 +174,19 @@ export function EditOneToOne({
       };
       setDraft(kept);
       setSaved(kept);
+      isSaved = true;
+      await at.save(kept, nextAt);
       setSaid({
+        at: before,
         words: words(answer.online),
         // A new one's undo closes it to customers; a change's puts back what was there.
         undo: undo && (undo.serviceId ? undo : { ...kept, online: false }),
       });
     } catch (error) {
+      if (isSaved) {
+        setFailed(t("gym.setUp.atNotSaved"));
+        return;
+      }
       const { code, message } = (error ?? {}) as { code?: string; message?: string };
       setFailed(code === "invalid_input" && message ? message : t("gym.setUp.notSaved"));
     }
@@ -169,18 +194,22 @@ export function EditOneToOne({
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const wrong = problemsOf(draft);
+    const wrong = {
+      ...(at.badPrice ? { lengths: t("gym.setUp.badPrice") } : {}),
+      ...problemsOf(draft),
+    };
     setProblems(wrong);
     if (Object.keys(wrong).length || save.isPending) return;
     const opens = draft.online && !(saved.serviceId && saved.online);
-    void store(draft, () => t(opens ? "gym.setUp.savedOnline" : "gym.setUp.saved"), saved);
+    void store(draft, at.now, () => t(opens ? "gym.setUp.savedOnline" : "gym.setUp.saved"), saved);
   }
 
   const more = EXTRAS.filter(
     (extra) =>
       !shown(extra) &&
       !(extra === "room" && !setup.rooms.length) &&
-      !(extra === "costs" && !draft.staff.length),
+      !(extra === "costs" && !draft.staff.length) &&
+      !(extra === "needs" && !lists.length),
   );
   const picked = draft.staff.map((s) => setup.staffMembers.find((m) => m.id === s.id));
   const noAccount = picked.filter((m) => m && !m.account).map((m) => m?.name);
@@ -232,7 +261,8 @@ export function EditOneToOne({
                   className="max-md:h-11"
                   disabled={save.isPending}
                   onClick={() => {
-                    if (said.undo) void store(said.undo, () => t("gym.setUp.undone"), null);
+                    if (said.undo)
+                      void store(said.undo, said.at, () => t("gym.setUp.undone"), null);
                   }}
                 >
                   {t("gym.app.undo")}
@@ -293,6 +323,27 @@ export function EditOneToOne({
                       <XIcon aria-hidden />
                     </Button>
                   ) : null}
+                  <At
+                    at={at}
+                    whose={priceOf(draft, l.key)}
+                    field="price"
+                    label={t("gym.setUp.priceLabel", nth)}
+                    usual={l.price}
+                    onChange={() => change({})}
+                  >
+                    {(there) => (
+                      <>
+                        <span>{symbol}</span>
+                        <Input
+                          className="w-24 max-md:h-11"
+                          inputMode="decimal"
+                          aria-label={there.label}
+                          value={there.value}
+                          onChange={(e) => there.set(e.target.value)}
+                        />
+                      </>
+                    )}
+                  </At>
                 </div>
               );
             })}
@@ -366,11 +417,27 @@ export function EditOneToOne({
               after={t("gym.setUp.thenUses")}
               choices={BEFORE}
               value={late}
-              words={(n) =>
-                n ? t("gym.setUp.before", { time: howLong(n) }) : t("gym.setUp.starts")
-              }
+              words={beforeWords}
               onPick={(n) => change({ lateMinutes: own(n, setup.defaults.lateMinutes) })}
             />
+            <At
+              at={at}
+              whose="service"
+              field="lateMinutes"
+              label={t("gym.setUp.cancelling")}
+              usual={late}
+              onChange={() => change({})}
+            >
+              {(there) => (
+                <Pick
+                  before={t("gym.setUp.freeUntil")}
+                  choices={BEFORE}
+                  value={there.value}
+                  words={beforeWords}
+                  onPick={there.set}
+                />
+              )}
+            </At>
           </Part>
           <Part label={t("gym.setUp.booking")}>
             <SettingSentence
@@ -382,6 +449,16 @@ export function EditOneToOne({
                 onCheckedChange: (online: boolean) => change({ online }),
               }}
             />
+            <At
+              at={at}
+              whose="service"
+              field="notHere"
+              label={t("gym.setUp.offered")}
+              usual={true}
+              onChange={() => change({})}
+            >
+              {() => <span>{t("gym.setUp.notHere")}</span>}
+            </At>
             <SettingSentence
               control="switch"
               before={t("gym.oneToOne.payThere")}
@@ -416,15 +493,50 @@ export function EditOneToOne({
                   words={(count) => t("gym.setUp.days", { count })}
                   onPick={(n) => change({ opensDays: own(n, setup.defaults.opensDays) })}
                 />
+                <At
+                  at={at}
+                  whose="service"
+                  field="opensDays"
+                  label={t("gym.setUp.opens")}
+                  usual={opensDays}
+                  onChange={() => change({})}
+                >
+                  {(there) => (
+                    <Pick
+                      before={t("gym.setUp.opens")}
+                      after={t("gym.setUp.ahead")}
+                      choices={DAYS}
+                      value={there.value}
+                      words={(count) => t("gym.setUp.days", { count })}
+                      onPick={there.set}
+                    />
+                  )}
+                </At>
                 <Pick
                   before={t("gym.setUp.closes")}
                   choices={BEFORE}
                   value={closes}
-                  words={(n) =>
-                    n ? t("gym.setUp.before", { time: howLong(n) }) : t("gym.setUp.starts")
-                  }
+                  words={beforeWords}
                   onPick={(n) => change({ closesMinutes: own(n, setup.defaults.closesMinutes) })}
                 />
+                <At
+                  at={at}
+                  whose="service"
+                  field="closesMinutes"
+                  label={t("gym.setUp.closes")}
+                  usual={closes}
+                  onChange={() => change({})}
+                >
+                  {(there) => (
+                    <Pick
+                      before={t("gym.setUp.closes")}
+                      choices={BEFORE}
+                      value={there.value}
+                      words={beforeWords}
+                      onPick={there.set}
+                    />
+                  )}
+                </At>
               </>
             ) : null}
             {shown("gap") ? (
@@ -473,6 +585,16 @@ export function EditOneToOne({
                 </Field>
               ) : null}
               {problems.video ? <FieldError>{problems.video}</FieldError> : null}
+            </Part>
+          ) : null}
+          {shown("needs") ? (
+            <Part label={t("gym.setUp.needs")}>
+              <NeedsPick
+                lists={lists}
+                value={draft.needs}
+                onChange={(needs) => change({ needs })}
+              />
+              <p className="text-muted-foreground text-sm">{t("gym.setUp.needsSays")}</p>
             </Part>
           ) : null}
           {shown("words") ? (

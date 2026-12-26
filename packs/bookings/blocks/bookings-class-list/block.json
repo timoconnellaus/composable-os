@@ -10,6 +10,7 @@
   ],
   "files": ["class-list.tsx", "class-list-view.tsx", "LICENSE"],
   "dependsOn": [
+    "bookings-one-to-one-parts",
     "ui-button",
     "ui-badge",
     "ui-field",

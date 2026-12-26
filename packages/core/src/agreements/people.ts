@@ -200,6 +200,9 @@ export async function queueEraseAgreements(
       -- An email about a hold on them, or to them as a parent of who it is on (ADR 2062).
       UNION SELECT s.pending_action_id FROM core_person_stop_mail s
       WHERE s.person_id IN ${people} AND s.pending_action_id IS NOT NULL
+      -- An email about their proof or their price (ADRs 2301, 2302).
+      UNION SELECT o.pending_action_id FROM core_offer_mail o
+      WHERE o.person_id IN ${people} AND o.pending_action_id IS NOT NULL
       -- And one about a health check (ADR 2371).
       UNION SELECT h.pending_action_id FROM core_health_mail h
       WHERE h.person_id IN ${people} AND h.pending_action_id IS NOT NULL

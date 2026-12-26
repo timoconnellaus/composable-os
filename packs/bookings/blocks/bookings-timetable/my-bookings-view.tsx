@@ -28,6 +28,8 @@ export interface MyBookingsViewRow {
   attention?: string | undefined;
   /** "Cancel booking", "Leave the waitlist"; none when there is nothing to do. */
   action?: { label: string; press?: ComponentProps<typeof RowAction>["buttonPress"] } | undefined;
+  /** A second press before it: "Change booking". */
+  more?: MyBookingsViewRow["action"];
   /** The class's link, once it is open. */
   link?: string | undefined;
 }
@@ -130,7 +132,7 @@ function Groups({ groups, touch }: { groups: MyBookingsViewGroup[]; touch: boole
           strongFact2={row.strong}
           fact2={row.status}
           hasFact3={false}
-          hasAction={Boolean(row.action || row.link)}
+          hasAction={Boolean(row.action || row.more || row.link)}
           action={
             <>
               {row.link ? (
@@ -143,6 +145,14 @@ function Groups({ groups, touch }: { groups: MyBookingsViewGroup[]; touch: boole
                     {t("gym.classes.openLink")}
                   </a>
                 </Button>
+              ) : null}
+              {row.more ? (
+                <RowAction
+                  className={touch ? "self-stretch" : undefined}
+                  touch={touch}
+                  label={row.more.label}
+                  buttonPress={row.more.press}
+                />
               ) : null}
               {row.action ? (
                 <RowAction

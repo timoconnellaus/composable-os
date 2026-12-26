@@ -101,3 +101,7 @@ a holder still reads the ticket type of an ended event and cannot buy another.
   0447's check reads their scope).
 - An order's lines keep the title they were bought with (stage 25), so the order page (`order.get`,
   `order.view`) names what was bought whatever its state; it needed no change.
+
+## Amended 2026-12-25 (stage 149, ADR 2090)
+A `circle` is a third way to read a record that is not one's own: what people make for each other.
+An object in one declares no `customerVia`, so each record has one door.

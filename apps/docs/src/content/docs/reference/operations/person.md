@@ -964,6 +964,7 @@ Link a guardian (a parent) to a dependant (a child) they may act for: while the 
 | `guardianId` | string | yes | min length 1, max length 64 | The parent or guardian (per_…) |
 | `dependantId` | string | yes | min length 1, max length 64 | The child they may act for (per_…) |
 | `note` | string |   | max length 500 | Why, e.g. mother, legal guardian |
+| `grownAgreed` | boolean |   |   | Someone who is 18 or over said yes to this. Asked for only then (ADR 2234) |
 
 ### Output
 
@@ -1139,6 +1140,76 @@ List live people, one page at a time. Filter with structured filter JSON over pe
 | `items[].updatedAt` | string |   |   |   |
 | `nextCursor` | string or null | yes |   |   |
 
+## person.location.get
+
+A person's home location, and, with `to`, what they would pay with it there. Staff only. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The Person (per_…) |
+| `to` | string |   | min length 1, max length 64 | A location's id (loc_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | string or null | yes |   | The home location; the main one until they choose |
+| `chosen` | boolean | yes |   | Whether anyone has said it for them, or it is only the main one |
+| `prices` | array of object | yes |   | What they pay that changes with it; empty: nothing does |
+| `prices[].subscriptionId` | string | yes |   |   |
+| `prices[].title` | string | yes |   | The plan |
+| `prices[].was` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | One payment now, in minor units |
+| `prices[].amount` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | One payment there, in minor units |
+| `prices[].currency` | string | yes |   |   |
+| `prices[].every` | object | yes |   |   |
+| `prices[].every.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `prices[].every.count` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `prices[].from` | string | yes |   | The first payment at the new price |
+
+## person.location.set
+
+Change a person's home location for them, whatever the business lets customers do. What they pay moves to the new location's price when the business says (person.location.get with `to` shows it first). An AI's request waits for a person.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human`, `assistant`, `mcp` |
+| Also | always reviewed when called by `assistant`, `mcp` (`alwaysReview`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The Person (per_…) |
+| `location` | string | yes | min length 1, max length 64 | A location's id (loc_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | string or null | yes |   | The home location; the main one until they choose |
+| `chosen` | boolean | yes |   | Whether anyone has said it for them, or it is only the main one |
+| `prices` | array of object | yes |   | What they pay that changes with it; empty: nothing does |
+| `prices[].subscriptionId` | string | yes |   |   |
+| `prices[].title` | string | yes |   | The plan |
+| `prices[].was` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | One payment now, in minor units |
+| `prices[].amount` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | One payment there, in minor units |
+| `prices[].currency` | string | yes |   |   |
+| `prices[].every` | object | yes |   |   |
+| `prices[].every.interval` | `"week"`, `"month"`, `"year"` | yes |   |   |
+| `prices[].every.count` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `prices[].from` | string | yes |   | The first payment at the new price |
+
 ## person.may
 
 Whether these people may book, and come in, right now: a hold staff set, or a reason the host works out (money owed), stops them until it ends. Says that someone is on hold and until when. Why is said only to a person on the staff with people:hold, never to an AI, and nobody is given the private note here. Read-only.
@@ -1235,6 +1306,55 @@ Merge a duplicate person (mergedId) into another (survivorId). The survivor keep
 | `familyLinks.ended` | number | yes |   | Live links ended: a duplicate, or one whose other way round is linked |
 | `familyLinks.deleted` | number | yes |   | Links between the two People, deleted |
 | `familyLinks.history` | number | yes |   | Links that had already ended, moved as history |
+
+## person.postcode.get
+
+The postcode someone lives in, which decides what is theirs of the things for locals. Null when nobody has given it. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `postcode` | string or null | yes |   |   |
+
+## person.postcode.set
+
+Record or change the postcode someone lives in (null removes it). It decides what is theirs of the things for locals, from the next purchase. Only a person on the staff.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
+| `postcode` | string or null | yes |   |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `postcode` | string or null | yes |   |   |
 
 ## person.restore
 
@@ -1460,3 +1580,36 @@ Set the same fields on many people at once: owner, location, timezone, and tags 
 | --- | --- | --- | --- | --- |
 | `ids` | array of string | yes |   |   |
 | `count` | number | yes |   |   |
+
+## person.whoFits
+
+Which of some records that say who can have them (plans, prices, passes, tickets, offers) are for a person today. fits says so; words says who each is for, null when anyone; needs says what would open one that is not: a proof to send, one being checked, or a postcode. Staff ask about anyone they see; a customer about themselves or someone they act for; a visitor is told who each is for. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer`, `public` |
+| Also | host-internal (`hostInternal`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 | The object, e.g. x.memberships.plan |
+| `ids` | array of string | yes | at least 1, at most 200 |   |
+| `personId` | string |   | min length 1, max length 64 | Who; a customer may leave it out for themselves |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string or null | yes |   | Who it is about; null for a visitor |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].words` | string or null | yes |   |   |
+| `items[].fits` | boolean | yes |   |   |
+| `items[].needs` | `"sign_in"`, `"proof"`, `"proof_waiting"`, `"postcode"` or null | yes |   |   |
+| `items[].proofs` | array of object | yes |   | The kinds of proof that would open it |
+| `items[].proofs[].id` | string | yes |   |   |
+| `items[].proofs[].name` | string | yes |   |   |

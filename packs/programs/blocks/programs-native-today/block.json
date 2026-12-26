@@ -9,7 +9,7 @@
     "x.programs.keyDateSet"
   ],
   "files": ["today-screen.tsx", "training-view.tsx", "LICENSE"],
-  "dependsOn": ["native-base"],
+  "dependsOn": ["native-base", "programs-native-own"],
   "packages": {
     "@composable-os/pack-programs": "*"
   }

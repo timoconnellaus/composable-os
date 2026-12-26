@@ -36,21 +36,26 @@ const GYM: Record<string, Record<string, string>> = {
 };
 
 /** The extension host of a deployment whose product lists Bookings, Memberships and Programs. */
-export const gymHost: ExtensionHost = {
-  ...host,
-  shipped: async () => [
-    ...(await host.shipped()).filter((s) => !(s.id in GYM)),
-    { id: "bookings", version: "0.1.0" },
-    { id: "memberships", version: "0.1.0" },
-    { id: "programs", version: "0.1.0" },
-  ],
-  commitShipped: (id) =>
-    GYM[id]
-      ? host.commit({
-          id,
-          files: GYM[id],
-          message: `Shipped ${id} 0.1.0`,
-          author: { name: "Composable OS", email: "release@composableos.dev" },
-        })
-      : host.commitShipped(id),
-};
+export const gymHost: ExtensionHost = hostOf(GYM);
+
+/** The same with Levels, for a gym that asks for a level or a skill first (stage 157). */
+export const levelsHost: ExtensionHost = hostOf({ ...GYM, levels: packFiles("levels") });
+
+function hostOf(packs: Record<string, Record<string, string>>): ExtensionHost {
+  return {
+    ...host,
+    shipped: async () => [
+      ...(await host.shipped()).filter((s) => !(s.id in packs)),
+      ...Object.keys(packs).map((id) => ({ id, version: "0.1.0" })),
+    ],
+    commitShipped: (id) =>
+      packs[id]
+        ? host.commit({
+            id,
+            files: packs[id],
+            message: `Shipped ${id} 0.1.0`,
+            author: { name: "Composable OS", email: "release@composableos.dev" },
+          })
+        : host.commitShipped(id),
+  };
+}

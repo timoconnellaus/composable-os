@@ -4,7 +4,9 @@
 import type { Kysely } from "kysely";
 import { registryFieldName } from "../extensions/naming.ts";
 import { getObject, listObjects } from "../fields/index.ts";
+import { MAIN_LOCATION_ID } from "../fields/location.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { locationOfRecord } from "../locations/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { titleOf } from "../operations/record-defaults.ts";
 import { bookedThing } from "../person-stops/enforce.ts";
@@ -16,6 +18,8 @@ export interface BookedNow {
   object: ObjectDefinition;
   id: string;
   title: string;
+  /** The location it is at (stage 168); the main one for something at none. */
+  location: string;
   startsAt: string;
   endsAt: string;
   /** They have been marked as here. */
@@ -64,12 +68,16 @@ async function mayTick(
   return !(await windowRefusal(ctx, reader, move.window, object.label));
 }
 
-/** What a person has booked, or came to, that ends after `from` and starts before `until`. */
+/**
+ * What a person has booked, or came to, that ends after `from` and starts before `until`: at one
+ * location (`at`), as a booking opens no other's door, or at any.
+ */
 export async function bookedBetween(
   ctx: HandlerContext,
   personId: string,
   from: string,
   until: string,
+  at?: string,
 ): Promise<BookedNow[]> {
   const out: BookedNow[] = [];
   const reader = orgReader(ctx.db);
@@ -109,15 +117,18 @@ export async function bookedBetween(
     for (const row of rows) {
       const values: Record<string, unknown> = {};
       for (const field of object.fields) {
-        const at = viewColumnOf(field);
-        if (at && Object.hasOwn(row, at)) values[field.name] = row[at];
+        const column = viewColumnOf(field);
+        if (column && Object.hasOwn(row, column)) values[field.name] = row[column];
       }
+      const location = (await locationOfRecord(ctx, object, values)) ?? MAIN_LOCATION_ID;
+      if (at && location !== at) continue;
       const came = row[state] === rules.came.state;
       const kind = (await bookedThing(ctx, object, values)).what[0];
       out.push({
         object,
         id: String(row.id),
         title: (kind ? await titleOf(reader, kind.object, kind.id) : null) ?? object.label,
+        location,
         startsAt: String(row.came_starts),
         endsAt: String(row.came_ends),
         came,
