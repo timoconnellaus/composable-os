@@ -769,6 +769,20 @@ describe("a side menu (ADR 2700)", () => {
     ).toContain('"money" is along the foot and not an area of the role');
   });
 
+  it("refuses an Add that opens nothing, makes nothing known, or is not there", () => {
+    const add = (line: object) => broken((side) => side.add.push(line as never)).join("\n");
+    const line = { key: "fault", label: "Fault", icon: "wrench" };
+    expect(add({ ...line, opens: { screen: "deals/none" } })).toContain("fault");
+    expect(add({ ...line, create: "invoice" })).not.toBe("");
+    expect(add({ ...line, key: "member", create: "person" })).toContain("member");
+    expect(
+      broken((side) => {
+        const admin = side.roles.admin as Side["roles"][string];
+        admin.add = [...admin.add, "fault"];
+      }).join("\n"),
+    ).toContain("fault");
+  });
+
   it("refuses what the host could not read, and a setting there is not", () => {
     const shape = "sideMenu: it is not a side menu";
     const bad: ((side: Record<string, never> & Side, product: Product) => void)[] = [

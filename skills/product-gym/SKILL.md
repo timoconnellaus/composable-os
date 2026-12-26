@@ -1,6 +1,6 @@
 ---
 name: product-gym
-description: What the Gym product is - who it is for, its 16 packs, the gym's words, the owner's slices and places and the coach's menu, the decisions behind them, the known gaps and where its files live. Read before any work that touches the Gym product (products/gym/, its packs, menu, words, setup, demo or scenarios), or a client that runs it.
+description: What the Gym product is - who it is for, its 16 packs, the gym's words, the side menu, the owner's slices and places and the coach's menu, the decisions behind them, the known gaps and where its files live. Read before any work that touches the Gym product (products/gym/, its packs, menu, words, setup, demo or scenarios), or a client that runs it.
 ---
 
 # The Gym product
@@ -85,6 +85,11 @@ pages for the owner, the front desk (the `member` role) and a coach. It opens th
 same addresses. A screen or list added to a place goes on a page there too; the product check says
 when it is missing. A coach's Clients is listed for when a coach may write a client; today it may
 not, so it is not shown.
+
+Its areas for the owner: Today, Inbox, Classes, Members, Programs, Shop, then Money, Team, Equipment,
+Marketing and Reports, with Settings at the foot. Events is a page of Classes and Courses a page of
+Programs. `add` in the same file is what each role's Add lists, `bar` the four or five along the
+foot of a phone, and `words` the old names a page is found by. The gym's rules for it are U25 and U29.
 
 With the switch off, the staff app is in slices (stage 86, ADR 1080): links across the top, the open slice's places as
 the sidebar with its settings link, then the places across the business. The owner's menu (the

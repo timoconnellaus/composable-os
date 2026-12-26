@@ -98722,6 +98722,56 @@
                   "additionalProperties": false
                 }
               },
+              "add": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "icon": {
+                      "type": "string"
+                    },
+                    "create": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "person",
+                            "organisation",
+                            "task"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "route": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "form": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "label",
+                    "icon",
+                    "create",
+                    "route",
+                    "form"
+                  ],
+                  "additionalProperties": false
+                }
+              },
               "bar": {
                 "type": "array",
                 "items": {
@@ -98766,12 +98816,32 @@
                                     "items": {
                                       "type": "string"
                                     }
+                                  },
+                                  "under": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "label": {
+                                          "type": "string"
+                                        },
+                                        "route": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "label",
+                                        "route"
+                                      ],
+                                      "additionalProperties": false
+                                    }
                                   }
                                 },
                                 "required": [
                                   "label",
                                   "route",
-                                  "words"
+                                  "words",
+                                  "under"
                                 ],
                                 "additionalProperties": false
                               }
@@ -98800,6 +98870,7 @@
             },
             "required": [
               "areas",
+              "add",
               "bar",
               "more",
               "settings"

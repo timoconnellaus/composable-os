@@ -37,7 +37,7 @@ import { type Theme, useTheme } from "./theme.tsx";
  * A person's own preferences (stage 79 step 11, U15): in the account menu, not in Settings. Each
  * keeps its page and URL. `ai` ones are the assistant's: left out while AI is off (ADR 1800).
  */
-const PREFERENCES = [
+export const PREFERENCES = [
   { to: "/settings/notifications", label: "Notifications", Icon: Bell, ai: false },
   { to: "/settings/voice", label: "Voice", Icon: Mic, ai: true },
   {
@@ -56,6 +56,7 @@ export function UserMenu({
   signOutUrl,
   confirmEmail = true,
   preferences = true,
+  named = true,
 }: {
   principal: Principal;
   /** Set when sign-out is a plain URL; otherwise Better Auth's API is used. */
@@ -67,6 +68,8 @@ export function UserMenu({
   confirmEmail?: boolean;
   /** Links to the person's own preferences; false in a fixed-role account's small shell. */
   preferences?: boolean;
+  /** The name beside the picture where there is room; false draws the picture alone. */
+  named?: boolean;
 }) {
   const { theme, setTheme } = useTheme();
   const aiOn = useAiOn();
@@ -85,11 +88,15 @@ export function UserMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="gap-2 px-2" data-testid="user-menu">
-          <Avatar className="size-7">
+        <Button
+          variant="ghost"
+          className={named ? "gap-2 px-2" : "px-1 phone:h-11 phone:px-2"}
+          data-testid="user-menu"
+        >
+          <Avatar className="size-7" aria-hidden={named ? undefined : true}>
             <AvatarFallback>{initials(principal.name)}</AvatarFallback>
           </Avatar>
-          <span className="hidden text-sm @lg:inline">{principal.name}</span>
+          <span className={named ? "hidden text-sm @lg:inline" : "sr-only"}>{principal.name}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">

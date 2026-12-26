@@ -319,6 +319,44 @@
       ]
     },
     {
+      "name": "SideShell",
+      "ref": "packages/ui/src/components/side-shell.tsx#SideShell",
+      "variants": [
+        {
+          "values": {
+            "breakpoint": "desktop",
+            "menu": "closed"
+          },
+          "width": 1280,
+          "viewport": 1280
+        },
+        {
+          "values": {
+            "breakpoint": "desktop",
+            "menu": "open"
+          },
+          "width": 1280,
+          "viewport": 1280
+        },
+        {
+          "values": {
+            "breakpoint": "phone",
+            "menu": "closed"
+          },
+          "width": 390,
+          "viewport": 390
+        },
+        {
+          "values": {
+            "breakpoint": "phone",
+            "menu": "open"
+          },
+          "width": 390,
+          "viewport": 390
+        }
+      ]
+    },
+    {
       "name": "SliceShell",
       "ref": "packages/ui/src/components/slice-shell.tsx#SliceShell",
       "variants": [

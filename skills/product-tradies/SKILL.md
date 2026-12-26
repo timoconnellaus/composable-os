@@ -52,6 +52,14 @@ written in the private repository (ADR 1180), which is also where a deployed bus
 configuration goes; this repository holds the packs, the plans and made-up sample data only. What
 the definition must say is in the spec ("For the product definition").
 
+A business whose switch is on (`COS_SIDE_MENU`, off for everyone;
+[ADR 2700](../../docs/adr/2700-one-side-menu-behind-a-switch.md)) has the one side menu instead:
+Today, Inbox, Schedule, Jobs, Customers, Stock, Money, Team, Marketing, Reports and one Settings
+for the owner; the office has fewer, a tradie has Today and their time off, the stockroom adds
+Stock. It is `products/tradies/side-menu.ts` in the private repository, and a place added to the
+menu there is added to it too. Enquiries, quotes and past customers are one page until each board
+has its own.
+
 ## Words
 
 The trades words are in the glossary of [`docs/domains/trades.md`](../../docs/domains/trades.md#glossary).

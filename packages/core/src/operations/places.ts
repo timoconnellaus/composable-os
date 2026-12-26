@@ -9,7 +9,7 @@
 // with. Every pack role reaches it (`PACK_ROLE_CORE_READS`): its answer is the account's own.
 
 import { jsonColumn } from "@composable-os/db";
-import { CORE_PAGES, type CorePageId } from "@composable-os/products";
+import { CORE_PAGES, type CorePageId, SIDE_CREATES } from "@composable-os/products";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { z } from "zod";
 import { aiOff } from "../ai/switch.ts";
@@ -43,9 +43,9 @@ import { inboxSettingsGet, inboxSettingsUpdate } from "./inbox-settings.ts";
 import { noteKindsList, noteKindsSave } from "./note-kind.ts";
 import { openingHoursGet, openingHoursSet } from "./opening-hours.ts";
 import { orderList, orderSettingsGet, orderSettingsUpdate } from "./order.ts";
-import { organisationList } from "./organisation.ts";
+import { organisationCreate, organisationList } from "./organisation.ts";
 import { owingList } from "./owing.ts";
-import { personList } from "./person.ts";
+import { personCreate, personList } from "./person.ts";
 import { personFind } from "./person-basics.ts";
 import { proofKindSave, proofKinds, proofToCheck } from "./proof.ts";
 import { recordCreate, recordList } from "./record.ts";
@@ -54,7 +54,7 @@ import { hasDoor, myScreens } from "./screens.ts";
 import { settingsGet, settingsUpdate } from "./settings.ts";
 import { subscriptionList } from "./subscription.ts";
 import { suggestedContactList } from "./suggestions.ts";
-import { taskListMine } from "./task.ts";
+import { taskCreate, taskListMine } from "./task.ts";
 import { todayGet } from "./today.ts";
 import { warningSettingsGet, warningSettingsUpdate } from "./warning.ts";
 
@@ -94,6 +94,18 @@ const sideOut = z.object({
       packs: z.array(z.string()),
     }),
   ),
+  add: z.array(
+    z.object({
+      key: z.string(),
+      label: z.string(),
+      icon: z.string(),
+      /** A form of the app's own, else `route`. */
+      create: z.enum(SIDE_CREATES).nullable(),
+      route: z.string().nullable(),
+      /** `route` is a list that opens with its form. */
+      form: z.boolean(),
+    }),
+  ),
   bar: z.array(z.string()),
   more: z.boolean(),
   settings: z
@@ -104,13 +116,25 @@ const sideOut = z.object({
         z.object({
           label: z.string(),
           entries: z.array(
-            z.object({ label: z.string(), route: z.string(), words: z.array(z.string()) }),
+            z.object({
+              label: z.string(),
+              route: z.string(),
+              words: z.array(z.string()),
+              under: z.array(z.object({ label: z.string(), route: z.string() })),
+            }),
           ),
         }),
       ),
     })
     .nullable(),
 });
+
+/** The operations the app's own forms save with, for what Add offers. */
+const CREATES = {
+  person: personCreate,
+  organisation: organisationCreate,
+  task: taskCreate,
+} as const;
 
 const placesOut = z.object({
   /**
@@ -532,6 +556,15 @@ export const placesMine = defineOperation({
               settings: business,
               platform,
               isAdmin,
+              mayCreate: (what) => {
+                const own = CREATES[what as keyof typeof CREATES];
+                return own
+                  ? personMayCall(own as AnyOperation, ctx.user, rights)
+                  : personMayCall(recordCreate as AnyOperation, ctx.user, rights, {
+                      object: what,
+                      values: {},
+                    });
+              },
             }),
           }
         : {}),
