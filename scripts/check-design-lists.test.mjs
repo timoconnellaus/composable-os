@@ -76,3 +76,15 @@ test("names that cannot be read off the file are not refused", () => {
 test("the repository's own lists pass", () => {
   assert.deepEqual(problems(join(dirname(fileURLToPath(import.meta.url)), "..")), []);
 });
+
+test("a shared part with no entry fails, and so does a reason nothing needs any more", () => {
+  const dir = repo();
+  mkdirSync(join(dir, "packages/ui/src/components"), { recursive: true });
+  writeFileSync(join(dir, "packages/ui/src/components/slider.tsx"), "export function Slider() {}");
+  assert.match(problems(dir, {})[0], /slider\.tsx: has no entry in design\/parts\.json/);
+  assert.deepEqual(problems(dir, { "slider.tsx": "why" }), []);
+  assert.match(
+    problems(dir, { "slider.tsx": "why", "gone.tsx": "why" })[0],
+    /gone\.tsx, which is gone/,
+  );
+});

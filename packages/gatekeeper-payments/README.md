@@ -11,8 +11,7 @@ Since stage 73 step 4 it is a module of the connections process
 (`apps/runner/src/connections/modules/payments.ts`, ADR 1310 decision 17), not a Worker: the
 `cos-gatekeeper-payments` Worker, its `PaymentsEvents` and `FakePaymentsLedger` Durable Objects and
 its Workers tests are deleted. This package keeps the provider code (Stripe and the fake provider),
-the routes, the input guards, the action descriptions' helpers and the types agents code against,
-with no Worker imports.
+the routes, the input guards, the action descriptions' helpers and the types agents code against.
 
 - **Keys are the connection's, sealed.** A business's Stripe secret key and webhook signing secret
   are set through the configurator (`setStripeKeys`), sealed in `core_connection_secret` with the
