@@ -37,6 +37,8 @@
     "me.calendarFeed.status",
     "me.calendarFeed.rotate",
     "me.calendarFeed.revoke",
+    "me.warnings",
+    "me.warning.answer",
     "credit.mine",
     "giftCard.add",
     "order.toPay",
@@ -55,6 +57,7 @@
     "web-account-family",
     "web-account-orders",
     "web-account-payment",
+    "web-account-warnings",
     "web-my-agreements",
     "web-pay"
   ],

@@ -89,6 +89,7 @@ import { Route as AppSettingsSupportAccessRouteImport } from './routes/_app/sett
 import { Route as AppSettingsUpdatesRouteImport } from './routes/_app/settings/updates'
 import { Route as AppSettingsUsersRouteImport } from './routes/_app/settings/users'
 import { Route as AppSettingsVoiceRouteImport } from './routes/_app/settings/voice'
+import { Route as AppSettingsWarningsRouteImport } from './routes/_app/settings/warnings'
 import { Route as AppSubscriptionsIndexRouteImport } from './routes/_app/subscriptions/index'
 import { Route as AppSubscriptionsIdRouteImport } from './routes/_app/subscriptions/$id'
 import { Route as ApiAssistantThreadRouteImport } from './routes/api/assistant/thread'
@@ -97,6 +98,7 @@ import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build/chat'
 import { Route as ApiBuildTurnRouteImport } from './routes/api/build/turn'
 import { Route as AppPeopleIdHoldRouteImport } from './routes/_app/people/$id_.hold'
+import { Route as AppPeopleIdWarningRouteImport } from './routes/_app/people/$id_.warning'
 import { Route as AppSPackScreenRouteImport } from './routes/_app/s.$pack.$screen'
 import { Route as AppSettingsAgreementsIndexRouteImport } from './routes/_app/settings/agreements.index'
 import { Route as AppSettingsAgreementsIdRouteImport } from './routes/_app/settings/agreements.$id'
@@ -521,6 +523,11 @@ const AppSettingsVoiceRoute = AppSettingsVoiceRouteImport.update({
   path: '/settings/voice',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsWarningsRoute = AppSettingsWarningsRouteImport.update({
+  id: '/settings/warnings',
+  path: '/settings/warnings',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSubscriptionsIndexRoute = AppSubscriptionsIndexRouteImport.update({
   id: '/subscriptions/',
   path: '/subscriptions/',
@@ -559,6 +566,11 @@ const ApiBuildTurnRoute = ApiBuildTurnRouteImport.update({
 const AppPeopleIdHoldRoute = AppPeopleIdHoldRouteImport.update({
   id: '/people/$id_/hold',
   path: '/people/$id/hold',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPeopleIdWarningRoute = AppPeopleIdWarningRouteImport.update({
+  id: '/people/$id_/warning',
+  path: '/people/$id/warning',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSPackScreenRoute = AppSPackScreenRouteImport.update({
@@ -718,6 +730,7 @@ export interface FileRoutesByFullPath {
   '/settings/updates': typeof AppSettingsUpdatesRoute
   '/settings/users': typeof AppSettingsUsersRoute
   '/settings/voice': typeof AppSettingsVoiceRoute
+  '/settings/warnings': typeof AppSettingsWarningsRoute
   '/subscriptions/$id': typeof AppSubscriptionsIdRoute
   '/api/assistant/thread': typeof ApiAssistantThreadRouteWithChildren
   '/api/assistant/turn': typeof ApiAssistantTurnRoute
@@ -733,6 +746,7 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof AppSettingsIndexRoute
   '/subscriptions/': typeof AppSubscriptionsIndexRoute
   '/people/$id/hold': typeof AppPeopleIdHoldRoute
+  '/people/$id/warning': typeof AppPeopleIdWarningRoute
   '/s/$pack/$screen': typeof AppSPackScreenRoute
   '/settings/agreements/$id': typeof AppSettingsAgreementsIdRoute
   '/settings/agreements/acceptances': typeof AppSettingsAgreementsAcceptancesRoute
@@ -822,6 +836,7 @@ export interface FileRoutesByTo {
   '/settings/updates': typeof AppSettingsUpdatesRoute
   '/settings/users': typeof AppSettingsUsersRoute
   '/settings/voice': typeof AppSettingsVoiceRoute
+  '/settings/warnings': typeof AppSettingsWarningsRoute
   '/subscriptions/$id': typeof AppSubscriptionsIdRoute
   '/api/assistant/thread': typeof ApiAssistantThreadRouteWithChildren
   '/api/assistant/turn': typeof ApiAssistantTurnRoute
@@ -837,6 +852,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AppSettingsIndexRoute
   '/subscriptions': typeof AppSubscriptionsIndexRoute
   '/people/$id/hold': typeof AppPeopleIdHoldRoute
+  '/people/$id/warning': typeof AppPeopleIdWarningRoute
   '/s/$pack/$screen': typeof AppSPackScreenRoute
   '/settings/agreements/$id': typeof AppSettingsAgreementsIdRoute
   '/settings/agreements/acceptances': typeof AppSettingsAgreementsAcceptancesRoute
@@ -928,6 +944,7 @@ export interface FileRoutesById {
   '/_app/settings/updates': typeof AppSettingsUpdatesRoute
   '/_app/settings/users': typeof AppSettingsUsersRoute
   '/_app/settings/voice': typeof AppSettingsVoiceRoute
+  '/_app/settings/warnings': typeof AppSettingsWarningsRoute
   '/_app/subscriptions/$id': typeof AppSubscriptionsIdRoute
   '/api/assistant/thread': typeof ApiAssistantThreadRouteWithChildren
   '/api/assistant/turn': typeof ApiAssistantTurnRoute
@@ -943,6 +960,7 @@ export interface FileRoutesById {
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/subscriptions/': typeof AppSubscriptionsIndexRoute
   '/_app/people/$id_/hold': typeof AppPeopleIdHoldRoute
+  '/_app/people/$id_/warning': typeof AppPeopleIdWarningRoute
   '/_app/s/$pack/$screen': typeof AppSPackScreenRoute
   '/_app/settings/agreements/$id': typeof AppSettingsAgreementsIdRoute
   '/_app/settings/agreements/acceptances': typeof AppSettingsAgreementsAcceptancesRoute
@@ -1034,6 +1052,7 @@ export interface FileRouteTypes {
     | '/settings/updates'
     | '/settings/users'
     | '/settings/voice'
+    | '/settings/warnings'
     | '/subscriptions/$id'
     | '/api/assistant/thread'
     | '/api/assistant/turn'
@@ -1049,6 +1068,7 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/subscriptions/'
     | '/people/$id/hold'
+    | '/people/$id/warning'
     | '/s/$pack/$screen'
     | '/settings/agreements/$id'
     | '/settings/agreements/acceptances'
@@ -1138,6 +1158,7 @@ export interface FileRouteTypes {
     | '/settings/updates'
     | '/settings/users'
     | '/settings/voice'
+    | '/settings/warnings'
     | '/subscriptions/$id'
     | '/api/assistant/thread'
     | '/api/assistant/turn'
@@ -1153,6 +1174,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/subscriptions'
     | '/people/$id/hold'
+    | '/people/$id/warning'
     | '/s/$pack/$screen'
     | '/settings/agreements/$id'
     | '/settings/agreements/acceptances'
@@ -1243,6 +1265,7 @@ export interface FileRouteTypes {
     | '/_app/settings/updates'
     | '/_app/settings/users'
     | '/_app/settings/voice'
+    | '/_app/settings/warnings'
     | '/_app/subscriptions/$id'
     | '/api/assistant/thread'
     | '/api/assistant/turn'
@@ -1258,6 +1281,7 @@ export interface FileRouteTypes {
     | '/_app/settings/'
     | '/_app/subscriptions/'
     | '/_app/people/$id_/hold'
+    | '/_app/people/$id_/warning'
     | '/_app/s/$pack/$screen'
     | '/_app/settings/agreements/$id'
     | '/_app/settings/agreements/acceptances'
@@ -1861,6 +1885,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsVoiceRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/warnings': {
+      id: '/_app/settings/warnings'
+      path: '/settings/warnings'
+      fullPath: '/settings/warnings'
+      preLoaderRoute: typeof AppSettingsWarningsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/subscriptions/': {
       id: '/_app/subscriptions/'
       path: '/subscriptions'
@@ -1915,6 +1946,13 @@ declare module '@tanstack/react-router' {
       path: '/people/$id/hold'
       fullPath: '/people/$id/hold'
       preLoaderRoute: typeof AppPeopleIdHoldRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/people/$id_/warning': {
+      id: '/_app/people/$id_/warning'
+      path: '/people/$id/warning'
+      fullPath: '/people/$id/warning'
+      preLoaderRoute: typeof AppPeopleIdWarningRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/s/$pack/$screen': {
@@ -2083,6 +2121,7 @@ interface AppRouteChildren {
   AppSettingsUpdatesRoute: typeof AppSettingsUpdatesRoute
   AppSettingsUsersRoute: typeof AppSettingsUsersRoute
   AppSettingsVoiceRoute: typeof AppSettingsVoiceRoute
+  AppSettingsWarningsRoute: typeof AppSettingsWarningsRoute
   AppSubscriptionsIdRoute: typeof AppSubscriptionsIdRoute
   AppAutomationsIndexRoute: typeof AppAutomationsIndexRoute
   AppDashboardsIndexRoute: typeof AppDashboardsIndexRoute
@@ -2093,6 +2132,7 @@ interface AppRouteChildren {
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
   AppSubscriptionsIndexRoute: typeof AppSubscriptionsIndexRoute
   AppPeopleIdHoldRoute: typeof AppPeopleIdHoldRoute
+  AppPeopleIdWarningRoute: typeof AppPeopleIdWarningRoute
   AppSPackScreenRoute: typeof AppSPackScreenRoute
   AppSettingsAgreementsIdRoute: typeof AppSettingsAgreementsIdRoute
   AppSettingsAgreementsAcceptancesRoute: typeof AppSettingsAgreementsAcceptancesRoute
@@ -2164,6 +2204,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsUpdatesRoute: AppSettingsUpdatesRoute,
   AppSettingsUsersRoute: AppSettingsUsersRoute,
   AppSettingsVoiceRoute: AppSettingsVoiceRoute,
+  AppSettingsWarningsRoute: AppSettingsWarningsRoute,
   AppSubscriptionsIdRoute: AppSubscriptionsIdRoute,
   AppAutomationsIndexRoute: AppAutomationsIndexRoute,
   AppDashboardsIndexRoute: AppDashboardsIndexRoute,
@@ -2174,6 +2215,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsIndexRoute: AppSettingsIndexRoute,
   AppSubscriptionsIndexRoute: AppSubscriptionsIndexRoute,
   AppPeopleIdHoldRoute: AppPeopleIdHoldRoute,
+  AppPeopleIdWarningRoute: AppPeopleIdWarningRoute,
   AppSPackScreenRoute: AppSPackScreenRoute,
   AppSettingsAgreementsIdRoute: AppSettingsAgreementsIdRoute,
   AppSettingsAgreementsAcceptancesRoute: AppSettingsAgreementsAcceptancesRoute,

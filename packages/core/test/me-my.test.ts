@@ -118,6 +118,9 @@ const OPENED = [
   "me.sessions.revoke",
   "me.signOut",
   "me.update",
+  // A warning they or their child were given (stage 180, ADR 2400).
+  "me.warning.answer",
+  "me.warnings",
   "my.get",
   // Stage 154 (ADR 2141): a field given for a while, as an online class's link is.
   "my.given",
@@ -195,6 +198,8 @@ describe("what this step opens", () => {
           "me.sessions.list",
           "me.sessions.revoke",
           "me.signOut",
+          "me.warning.answer",
+          "me.warnings",
         ].includes(entry.name),
       );
     }

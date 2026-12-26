@@ -3,7 +3,7 @@
 // may be changed. A page of its own (a decision with several parts, not a dialog), for someone
 // with people:hold. Drawn from .kim/mockups/gym/on-hold/put-on-hold.html (warning 5 of the gym's
 // drawings).
-import type { CoreInput, CoreOutput } from "@composable-os/core";
+import type { CoreInput } from "@composable-os/core";
 import { Button } from "@composable-os/ui/components/button";
 import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
@@ -15,13 +15,14 @@ import { named } from "@composable-os/ui/lib/cos-name";
 import { keepPreviousData } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { useBusinessZone, useHoldAccess } from "#/components/people/hold-access";
+import { BookingsRow, MessageRow, Row } from "#/components/people/hold-rows";
 import { UntilSentence } from "#/components/people/hold-until";
-import { formatDateTime, holdDay, nextDay } from "#/lib/format";
+import { holdDay, nextDay } from "#/lib/format";
 import { callOp } from "#/lib/operations";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
@@ -77,7 +78,6 @@ function HoldPage() {
 }
 
 type Covers = NonNullable<CoreInput<"person.hold.start">["covers"]>;
-type Preview = CoreOutput<"person.hold.preview">;
 
 const COVERS: Record<Covers, string> = {
   both: "book or get in",
@@ -287,7 +287,12 @@ function HoldForm({ personId, name, zone }: { personId: string; name: string; zo
               {day ? `From now until ${day}, then it ends by itself` : "From now until you end it"}
             </Row>
             {covers === "door" ? null : (
-              <BookingsRow bookings={shown.bookings} cancel={cancel} onCancelChange={setCancel} />
+              <BookingsRow
+                bookings={shown.bookings}
+                choice={cancel ? "cancel" : "keep"}
+                choices={{ cancel: "cancelled", keep: "kept" }}
+                onChoiceChange={(next) => setCancel(next === "cancel")}
+              />
             )}
             {day && running.length ? (
               <div className="px-4 py-2">
@@ -341,139 +346,5 @@ function HoldForm({ personId, name, zone }: { personId: string; name: string; zo
         </div>
       </div>
     </Form>
-  );
-}
-
-function Row({ title, children }: { title: string; children?: ReactNode }) {
-  return (
-    <div className="grid gap-0.5 px-4 py-3">
-      <p className="text-sm font-medium">{title}</p>
-      {children ? <div className="text-sm text-muted-foreground">{children}</div> : null}
-    </div>
-  );
-}
-
-function BookingsRow({
-  bookings,
-  cancel,
-  onCancelChange,
-}: {
-  bookings: Preview["bookings"];
-  cancel: boolean;
-  onCancelChange: (cancel: boolean) => void;
-}) {
-  if (!bookings.length) return <Row title="Nothing they have booked is in that time" />;
-  const count = bookings.length === 1 ? "1 booking is" : `${bookings.length} bookings are`;
-  return (
-    <div className="grid gap-1 px-4 py-2">
-      <SettingSentence
-        before={count}
-        value={cancel ? "cancelled" : "kept"}
-        hasAfter={false}
-        selectTriggerProps={{
-          value: cancel ? "cancel" : "keep",
-          onValueChange: (next) => onCancelChange(next === "cancel"),
-        }}
-        selectTriggerChildren={
-          <>
-            <SelectItem value="cancel">cancelled</SelectItem>
-            <SelectItem value="keep">kept</SelectItem>
-          </>
-        }
-      />
-      <ul className="grid gap-0.5 pb-1 text-sm text-muted-foreground">
-        {bookings.map((b) => (
-          <li key={b.id}>{`${b.title}, ${formatDateTime(b.startsAt, b.zone)}`}</li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function MessageRow({
-  name,
-  preview,
-  ours,
-  ready,
-  tell,
-  onTellChange,
-  message,
-  onMessageChange,
-}: {
-  name: string;
-  preview: Preview;
-  /** The host's own message, with the words as they were last read. */
-  ours: string;
-  /** False while a newer one is on its way. */
-  ready: boolean;
-  tell: boolean;
-  onTellChange: (tell: boolean) => void;
-  message: string | null;
-  onMessageChange: (message: string | null) => void;
-}) {
-  if (!preview.tells.length) {
-    return (
-      <Row title="Nobody is told">
-        {preview.child
-          ? `There is no email address for a parent or guardian of ${name}.`
-          : `There is no email address for ${name}.`}
-      </Row>
-    );
-  }
-  const who = preview.tells.join(" and ");
-  if (!tell) {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
-        <p className="text-sm font-medium">{`${who} ${preview.tells.length > 1 ? "are" : "is"} not told`}</p>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="max-md:h-11"
-          onClick={() => onTellChange(true)}
-        >
-          Tell them
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <div className="grid gap-2 px-4 py-3">
-      <p className="text-sm font-medium" id="hold-message-label">
-        {`${who} ${preview.tells.length > 1 ? "get" : "gets"} this email`}
-      </p>
-      {message === null ? (
-        <p className="whitespace-pre-line rounded-md bg-muted px-3 py-2 text-sm">{ours}</p>
-      ) : (
-        <Textarea
-          aria-labelledby="hold-message-label"
-          maxLength={2000}
-          rows={5}
-          value={message}
-          onChange={(event) => onMessageChange(event.target.value)}
-        />
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="max-md:h-11"
-          disabled={message === null && !ready}
-          onClick={() => onMessageChange(message === null ? ours : null)}
-        >
-          {message === null ? "Change" : "Use ours"}
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="max-md:h-11"
-          onClick={() => onTellChange(false)}
-        >
-          Don't send it
-        </Button>
-      </div>
-    </div>
   );
 }

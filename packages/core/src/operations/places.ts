@@ -56,6 +56,7 @@ import { subscriptionList } from "./subscription.ts";
 import { suggestedContactList } from "./suggestions.ts";
 import { taskListMine } from "./task.ts";
 import { todayGet } from "./today.ts";
+import { warningSettingsGet, warningSettingsUpdate } from "./warning.ts";
 
 const partOut = z.object({
   kind: z.enum(["screen", "list", "core"]),
@@ -240,6 +241,10 @@ const CORE_SETTINGS_GATES: Readonly<Record<string, { reads: AnyOperation; writes
     agreements: { reads: agreementList as AnyOperation, writes: agreementCreate as AnyOperation },
     ages: { reads: agesSettings as AnyOperation, writes: agesUpdateSettings as AnyOperation },
     proof: { reads: proofKinds as AnyOperation, writes: proofKindSave as AnyOperation },
+    warnings: {
+      reads: warningSettingsGet as AnyOperation,
+      writes: warningSettingsUpdate as AnyOperation,
+    },
     notes: { reads: noteKindsList as AnyOperation, writes: noteKindsSave as AnyOperation },
     duplicates: {
       reads: duplicateSettings as AnyOperation,
@@ -337,6 +342,7 @@ function offersOf(
   let anyAges = false;
   let anyWho = false;
   let anyDoor = false;
+  let anyRules = false;
   for (const row of rows) {
     let manifest: ExtensionManifest;
     try {
@@ -348,6 +354,7 @@ function offersOf(
     for (const [name, object] of Object.entries(manifest.objects ?? {})) {
       const ref = `${row.id}.${name}`;
       if (object.ages) anyAges = true;
+      if (object.houseRules) anyRules = true;
       if (object.whoCan) anyWho = true;
       if (hasDoor(object)) anyDoor = true;
       if (object.navigation === "settings") {
@@ -425,10 +432,12 @@ function offersOf(
     }
   }
   // Ages, and proof for a price, are for a business with something to set them on (ADRs 2041 and
-  // 2301), and getting in is for one people come to (ADR 2290): a trades business has none of them.
+  // 2301), and getting in is for one people come to (ADR 2290). Warnings
+  // are for one with house rules (ADR 2400). A trades business has none of them.
   if (!anyWho) offers.delete("proofs");
   const none = new Set([
     ...(anyAges ? [] : ["ages"]),
+    ...(anyRules ? [] : ["warnings"]),
     ...(anyWho ? [] : ["proof"]),
     ...(anyDoor ? [] : ["gettingIn"]),
   ]);

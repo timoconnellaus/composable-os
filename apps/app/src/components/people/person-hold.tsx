@@ -17,6 +17,7 @@ import { Button } from "@composable-os/ui/components/button";
 import { named } from "@composable-os/ui/lib/cos-name";
 import { CirclePauseIcon } from "lucide-react";
 import { toast } from "sonner";
+import { WarningBanner } from "#/components/warnings/warning-banner";
 import { formatDate, holdDay } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { useBusinessZone, useHoldAccess } from "./hold-access.tsx";
@@ -99,35 +100,39 @@ function HoldsWithWhy({ personId, name }: { personId: string; name: string }) {
 
   return (
     <div className="grid gap-2" {...named("part", "person-holds")}>
-      {live.map((hold) => (
-        <Alert key={hold.id} variant="warning" role="status">
-          <CirclePauseIcon aria-hidden />
-          <AlertTitle className="line-clamp-none">{holdTitle(hold, zone)}</AlertTitle>
-          <AlertDescription className="text-warning-foreground">
-            {hold.words ? <p>{`${name} reads: ${hold.words}`}</p> : null}
-            {hold.note ? (
-              <p {...named("part", "hold-note")}>{`Private note: ${hold.note}`}</p>
-            ) : null}
-            <p className="text-xs">
-              {[
-                hold.setBy?.name ? `Set by ${hold.setBy.name}` : "Set",
-                formatDate(hold.setAt),
-              ].join(" on ")}
-            </p>
-          </AlertDescription>
-          <AlertAction>
-            <Button
-              size="sm"
-              variant="outline"
-              className="max-md:h-11"
-              disabled={end.isPending}
-              onClick={() => void onEnd(hold)}
-            >
-              End it now
-            </Button>
-          </AlertAction>
-        </Alert>
-      ))}
+      {live.map((hold) =>
+        hold.kind === "suspended" ? (
+          <WarningBanner key={hold.id} personId={personId} name={name} until={hold.until} />
+        ) : (
+          <Alert key={hold.id} variant="warning" role="status">
+            <CirclePauseIcon aria-hidden />
+            <AlertTitle className="line-clamp-none">{holdTitle(hold, zone)}</AlertTitle>
+            <AlertDescription className="text-warning-foreground">
+              {hold.words ? <p>{`${name} reads: ${hold.words}`}</p> : null}
+              {hold.note ? (
+                <p {...named("part", "hold-note")}>{`Private note: ${hold.note}`}</p>
+              ) : null}
+              <p className="text-xs">
+                {[
+                  hold.setBy?.name ? `Set by ${hold.setBy.name}` : "Set",
+                  formatDate(hold.setAt),
+                ].join(" on ")}
+              </p>
+            </AlertDescription>
+            <AlertAction>
+              <Button
+                size="sm"
+                variant="outline"
+                className="max-md:h-11"
+                disabled={end.isPending}
+                onClick={() => void onEnd(hold)}
+              >
+                End it now
+              </Button>
+            </AlertAction>
+          </Alert>
+        ),
+      )}
       {workedOut ? (
         <Alert variant="warning" role="status">
           <CirclePauseIcon aria-hidden />

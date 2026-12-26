@@ -120,6 +120,7 @@ export const SIDE_SETTINGS: readonly string[] = [
   "agreements",
   "ages",
   "proof",
+  "warnings",
   "notes",
   "duplicates",
   "checklists",

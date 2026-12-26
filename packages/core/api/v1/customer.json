@@ -2843,6 +2843,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -3083,6 +3084,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -3289,6 +3291,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -4574,6 +4577,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -4748,6 +4752,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -4979,6 +4984,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -5039,6 +5045,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -5191,6 +5198,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -5445,6 +5453,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -5787,6 +5796,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -6204,6 +6214,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -6276,6 +6287,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -6454,6 +6466,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -6543,6 +6556,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -6613,6 +6627,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -6683,6 +6698,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -6779,6 +6795,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -6855,6 +6872,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -6983,6 +7001,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -7995,6 +8014,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -8194,6 +8214,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -8275,6 +8296,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -8331,6 +8353,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -8410,6 +8433,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -8466,6 +8490,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -8532,6 +8557,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -8755,6 +8781,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -8924,6 +8951,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -9066,6 +9094,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -9121,6 +9150,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -9248,10 +9278,255 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
       ]
+    },
+    {
+      "name": "me.warning.answer",
+      "description": "Tell the business your side of a warning you were given, or a child linked to you was. Staff who may put people on hold read it and can answer.",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The warning (wrn_…)"
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "id",
+          "words"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.getIn",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.sessions.list",
+        "me.warnings",
+        "my.get",
+        "my.given",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.warnings",
+      "description": "The warnings, suspensions and set fees you were given, as a signed-in customer, or a child linked to you was, the newest first: which house rule, what you were told, until when, whether it was taken back, and what you and the business said since. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "person": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "self": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "self"
+                  ],
+                  "additionalProperties": false
+                },
+                "does": {
+                  "type": "string",
+                  "enum": [
+                    "warn",
+                    "suspend",
+                    "end",
+                    "fee"
+                  ]
+                },
+                "about": {
+                  "description": "The house rule, or the fee's name",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "told": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "until": {
+                  "description": "When a suspension ends; null: when staff say",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "live": {
+                  "type": "boolean",
+                  "description": "It stops them booking and coming in now"
+                },
+                "over": {
+                  "type": "boolean",
+                  "description": "A suspension that has ended"
+                },
+                "fee": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "number"
+                        },
+                        "currency": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "currency"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "takenBackAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "mayAnswer": {
+                  "type": "boolean"
+                },
+                "messages": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "mine": {
+                        "type": "boolean"
+                      },
+                      "words": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "mine",
+                      "words",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "person",
+                "does",
+                "about",
+                "told",
+                "at",
+                "from",
+                "until",
+                "live",
+                "over",
+                "fee",
+                "takenBackAt",
+                "mayAnswer",
+                "messages"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "media.play",
@@ -19221,6 +19496,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -19705,6 +19981,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -19878,6 +20155,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -20311,6 +20589,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -20758,6 +21037,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -21228,6 +21508,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -21640,6 +21921,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -21981,6 +22263,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -22308,6 +22591,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -22969,6 +23253,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -23152,6 +23437,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -25697,6 +25983,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -26361,6 +26648,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -26751,6 +27039,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -28361,6 +28650,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -29187,6 +29477,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -29587,6 +29878,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -29979,6 +30271,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -31542,6 +31835,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -32643,6 +32937,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -32722,6 +33017,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -32842,6 +33138,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -33342,6 +33639,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -33412,6 +33710,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -33486,6 +33785,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -33576,6 +33876,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -33637,6 +33938,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -33715,6 +34017,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -33785,6 +34088,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -33861,6 +34165,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -34032,6 +34337,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -35212,6 +35518,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -35311,6 +35618,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -35572,6 +35880,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list"
@@ -35888,6 +36197,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -35989,6 +36299,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -36532,6 +36843,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -36657,6 +36969,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -38167,6 +38480,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -38539,6 +38853,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -38666,6 +38981,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -38791,6 +39107,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -39247,6 +39564,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -39360,6 +39678,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -39621,6 +39940,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -39841,6 +40161,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -40074,6 +40395,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -40919,6 +41241,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -41820,6 +42143,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -42006,6 +42330,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -42227,6 +42552,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
@@ -43334,6 +43660,7 @@
         "me.postcode.get",
         "me.proof.list",
         "me.sessions.list",
+        "me.warnings",
         "my.get",
         "my.given",
         "my.list",
