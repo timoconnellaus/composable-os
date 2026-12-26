@@ -218,6 +218,10 @@ test("a coach sees only a coach's pages, by the menu, by search and by Add", asy
     expect(await words(adds)).toEqual(side.add.map((a) => a.label));
     await watch.settled();
     expect(watch.refused).toEqual([]);
+
+    // An owner's page, by its address: not a coach's to open.
+    await coach.page.goto("/tasks");
+    await expect(coach.page.getByTestId("not-found")).toContainText("Page not found");
   } finally {
     await coach.context.close();
   }

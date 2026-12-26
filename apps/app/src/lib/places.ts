@@ -136,9 +136,13 @@ export function placeIcon(name: string | null): LucideIcon {
  * before it was turned on has none).
  */
 export function useSide(): NonNullable<MyPlaces["side"]> | "loading" | null {
-  const { sideMenu } = useRouteContext({ from: "/_app" });
-  const mine = useMyPlaces();
-  if (!sideMenu) return null;
+  // A page the shell refuses is drawn before its context is made: no person, and no switch.
+  const { sideMenu, user }: { sideMenu?: boolean; user?: { id: string } } = useRouteContext({
+    from: "/_app",
+  });
+  const on = Boolean(sideMenu && user);
+  const mine = useQuery({ ...myPlacesQuery(user?.id ?? ""), enabled: on });
+  if (!on) return null;
   if (mine.data) return mine.data.side ?? null;
   return mine.isPending ? "loading" : null;
 }
