@@ -70,7 +70,8 @@ export interface TimetableViewClass {
   when: string;
   /** Over the facts: "Cancelled. Mia is away today." */
   notice?: string | null;
-  facts: ClassFact[];
+  /** `href`: the page of what the value names, the coach's own. */
+  facts: (ClassFact & { href?: string })[];
   /** With the actions: what it costs, or what a waitlist does. */
   line?: string | null;
   actions: TimetableViewAction[];
@@ -383,7 +384,15 @@ function OpenedClass({
         {opened.facts.map((fact) => (
           <div key={fact.label} className="flex justify-between gap-4 px-4 py-3 text-sm">
             <dt className="text-muted-foreground">{fact.label}</dt>
-            <dd className="text-right font-medium">{fact.value}</dd>
+            <dd className="text-right font-medium">
+              {fact.href ? (
+                <a href={fact.href} className="underline underline-offset-4">
+                  {fact.value}
+                </a>
+              ) : (
+                fact.value
+              )}
+            </dd>
           </div>
         ))}
       </dl>

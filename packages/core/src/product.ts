@@ -27,6 +27,8 @@ import {
   type ProductTheme,
   platformProblems,
   SETUP_REQUIREMENTS,
+  type StaffRole,
+  type StaffRoleWords,
 } from "@composable-os/products";
 import { productById } from "@composable-os/products/built";
 import { applyGlossary, type Glossary, glossaryIssues, resolveGlossary } from "@composable-os/sdk";
@@ -75,6 +77,7 @@ export function productDefinitionOf(env: object): string | null {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+const isWords = (value: unknown) => typeof value === "string" && value.trim() !== "";
 const isStrings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((v) => typeof v === "string");
 
@@ -122,6 +125,20 @@ export function parseBespokeProduct(value: unknown): Product | string {
   const platform = platformProblems(menu.platform);
   if (platform[0]) return `its menu's platform: ${platform[0]}`;
   if (product.words !== undefined && !isRecord(product.words)) return "its words are not a map";
+  // Its words for the staff roles (ADR 2461): core's roles only, each with a name and a line.
+  if (product.staffRoles !== undefined) {
+    if (!isRecord(product.staffRoles)) return "its staffRoles is not a map";
+    for (const [role, words] of Object.entries(product.staffRoles)) {
+      if (!Object.hasOwn(STAFF_ROLE_WORDS, role)) return `its staffRoles names no role "${role}"`;
+      if (!isRecord(words) || !isWords(words.label) || !isWords(words.description)) {
+        return `its staffRoles gives "${role}" no label or no description`;
+      }
+    }
+  }
+  if (product.packRoleLines !== undefined) {
+    if (!isRecord(product.packRoleLines) || !Object.values(product.packRoleLines).every(isWords))
+      return "its packRoleLines is not a map of words";
+  }
   // Its glossary gives words only for the platform's terms (stage 78 step 10, ADR 1400).
   const glossaryIssue = glossaryIssues(product.glossary)[0];
   if (glossaryIssue) return `its glossary is refused: ${glossaryIssue}`;
@@ -257,6 +274,31 @@ export function currentProductTheme(): ProductTheme | null {
  */
 export function currentGlossary(): Glossary {
   return resolveGlossary(currentProduct()?.glossary);
+}
+
+/** The platform's own words for the staff roles. */
+export const STAFF_ROLE_WORDS: Readonly<Record<StaffRole, StaffRoleWords>> = {
+  admin: { label: "Admin", description: "Everything, including users, policy and erase" },
+  manager: {
+    label: "Manager",
+    description: "A member who also does refunds, memberships, holds and the roster",
+  },
+  member: { label: "Member", description: "Read and write records" },
+  viewer: { label: "Viewer", description: "Read only" },
+};
+
+/**
+ * What the business calls each staff role (ADR 2461): the product's words, the platform's where
+ * it gives none. Words only: what a role may do is the same in every product.
+ */
+export function currentStaffRoles(): Record<StaffRole, StaffRoleWords> {
+  return { ...STAFF_ROLE_WORDS, ...currentProduct()?.staffRoles };
+}
+
+/** The product's short line for a pack's role, by the role's key; null when it gives none. */
+export function packRoleLine(key: string): string | null {
+  const lines = currentProduct()?.packRoleLines;
+  return lines && Object.hasOwn(lines, key) ? (lines[key] ?? null) : null;
 }
 
 /**

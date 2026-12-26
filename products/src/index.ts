@@ -79,6 +79,8 @@ export {
   SETUP_REQUIREMENTS,
   type SetupRequirement,
   type SetupScreen,
+  type StaffRole,
+  type StaffRoleWords,
   sliceOfPlace,
   tabItems,
 } from "./product.ts";
@@ -116,6 +118,7 @@ export {
   SIDE_AREAS_MAX,
   SIDE_BAR_MAX,
   SIDE_CREATES,
+  SIDE_MANAGER,
   SIDE_PAGES_MAX,
   SIDE_SETTINGS,
   SIDE_SETTINGS_PAGE,

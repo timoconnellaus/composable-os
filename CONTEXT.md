@@ -3271,6 +3271,22 @@ Once the business has a leave type, leave is asked for (below) and a person says
 time off here; approved leave is written here as unavailability.
 _Avoid_: skill, certification, availability (say when they are away)
 
+**Certificate** (stage 186: [ADR 2460](docs/adr/2460-certificates-staff-hold-and-work-that-needs-them.md))
+A paper a member of staff holds, with a number, a photo or file, and dates: first aid, a working with
+children check. The business keeps the list it **asks for**, each **needed** or nice to have, by role or
+by kind of work (a class type, a duty). One **counts** once somebody else has checked it, for a shift it
+covers whole. A needed one that is missing or out of date is a warning, or the person can't be put on that
+work, as the business sets. Its holder and whoever rosters read it; a customer reads only the name of one
+the holder chose to show. Not a **qualification**, which says a person may do a kind of work and has no
+end date.
+_Avoid_: qualification, licence (unless it is one), document
+
+**Coach's page** (stage 186: [ADR 2462](docs/adr/2462-a-page-about-each-coach.md))
+What members and visitors read about one coach: photo, a few words, what they teach, the certificates
+they show, their next classes, and booking a one to one. The coach writes the words on **My page**; the
+business sets the photo and the name, and may check the words first.
+_Avoid_: bio page, trainer profile
+
 **Leave** and **Leave balance** (stage 58, built in step 4: ADR 0853)
 **Leave** is approved time off of a **leave type** the business sets (annual, personal, unpaid:
 none ship), counted in hours or days. A **leave request** asks for it, for whole days or part of
@@ -3985,6 +4001,13 @@ permission the pack declares grantable. Read from the account on every call; it 
 account's role, and with a pack role too when it is a pack's permission (a core one is refused to a
 fixed role's account, ADR 0600); it never lets an AI actor do what only a person may.
 _Avoid_: role (a role is admin, member or viewer), scope (an MCP token's)
+
+**Manager** and **Works at** (stage 186: [ADR 2461](docs/adr/2461-managers-and-where-people-work.md))
+A **manager** is a member of staff with a named set of permission grants for day-to-day work (the roster,
+refunds, holds, finance reports). It is no role of its own, holds no settings, and is given by an admin.
+**Works at** is the locations an account may change things at; none is everywhere. It limits what the
+account changes, not what it sees, and never an admin.
+_Avoid_: supervisor, site admin
 
 **Restricted permission**
 A pack tool permission held by admins and by a permission grant only (ADR 0625): a member or

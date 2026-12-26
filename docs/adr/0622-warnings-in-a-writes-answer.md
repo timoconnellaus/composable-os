@@ -82,3 +82,8 @@ A shift booked at free times (`staffed.open`) adds two warnings for staff writes
 `outside_hours` (outside its person's open hours for its kind) and `client_busy` (its client has
 another live one at that time). A customer's or the public's write is answered with no warnings
 ([ADR 0763](0763-the-customers-check-on-a-free-time.md)).
+
+## Amended 2026-12-25 (stage 186, ADR 2460)
+
+A `certificate` warning joins the list: the person holds none that counts for the whole shift. It is the
+one warning a business can turn into a refusal (`staffing.settings.certificateRule`). See [ADR 2460](2460-certificates-staff-hold-and-work-that-needs-them.md).

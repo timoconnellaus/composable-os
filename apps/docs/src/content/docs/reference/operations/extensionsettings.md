@@ -35,13 +35,13 @@ List the typed settings every active extension declares, with their current valu
 
 ## extensionSettings.mine
 
-From a tool: the current values of the calling extension's own settings (defaults where unset), for a tool that customers may call. Never another extension's. Read-only.
+From a tool: the current values of the calling extension's own settings (defaults where unset), for a tool that customers and visitors may call. Never another extension's. Read-only.
 
 |  |  |
 | --- | --- |
 | Permission | `records:read` |
 | Risk | `read` |
-| Audiences | `staff`, `customer` |
+| Audiences | `staff`, `customer`, `public` |
 | Also | called only from a tool's run (`toolOnly`); host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
 
 ### Input

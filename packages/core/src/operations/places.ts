@@ -9,7 +9,7 @@
 // with. Every pack role reaches it (`PACK_ROLE_CORE_READS`): its answer is the account's own.
 
 import { jsonColumn } from "@composable-os/db";
-import { CORE_PAGES, type CorePageId, SIDE_CREATES } from "@composable-os/products";
+import { CORE_PAGES, type CorePageId, SIDE_CREATES, SIDE_MANAGER } from "@composable-os/products";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { z } from "zod";
 import { aiOff } from "../ai/switch.ts";
@@ -56,6 +56,7 @@ import { subscriptionList } from "./subscription.ts";
 import { suggestedContactList } from "./suggestions.ts";
 import { taskCreate, taskListMine } from "./task.ts";
 import { todayGet } from "./today.ts";
+import { isManager } from "./user-places.ts";
 
 const partOut = z.object({
   kind: z.enum(["screen", "list", "core"]),
@@ -527,6 +528,12 @@ export const placesMine = defineOperation({
     const places = buildPlaces({ menu, role, packRole, offers });
     const platform = buildPlatform(menu, isAdmin, ai);
     const sideMenu = sideMenuOn() ? menu?.sideMenu : undefined;
+    // A manager is a member with more granted (ADR 2461): the side menu may arrange theirs its own way.
+    const manager =
+      !packRole &&
+      ctx.user.role === "member" &&
+      sideMenu?.roles[SIDE_MANAGER] !== undefined &&
+      (await isManager(ctx.db, ctx.user.id));
     return {
       preset: product?.id ?? null,
       role,
@@ -540,7 +547,7 @@ export const placesMine = defineOperation({
         ? {
             side: buildSideMenu({
               menu: { ...menu, sideMenu },
-              role,
+              role: manager ? SIDE_MANAGER : role,
               packRole,
               offers,
               places,

@@ -1,0 +1,23 @@
+{
+  "name": "bookings-coach-words",
+  "pack": "bookings",
+  "skin": "web",
+  "operations": [
+    "x.bookings.myCoachPage",
+    "x.bookings.myCoachPageSave",
+    "x.bookings.coachWords",
+    "x.bookings.coachWordsCheck"
+  ],
+  "files": ["my-coach-page.tsx", "coach-words.tsx", "LICENSE"],
+  "dependsOn": [
+    "bookings-one-to-one-parts",
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-page-layout",
+    "ui-textarea"
+  ],
+  "packages": {
+    "@composable-os/pack-bookings": "*"
+  }
+}

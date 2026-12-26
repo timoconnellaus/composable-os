@@ -551,12 +551,13 @@ export const extensionSettingsMine = defineOperation({
   name: "extensionSettings.mine",
   description:
     "From a tool: the current values of the calling extension's own settings (defaults where " +
-    "unset), for a tool that customers may call. Never another extension's. Read-only.",
+    "unset), for a tool that customers and visitors may call. Never another extension's. " +
+    "Read-only.",
   input: z.object({}).strict(),
   output: z.object({ values: z.record(z.string(), settingValue) }),
   permission: "records:read",
   risk: "read",
-  audiences: ["staff", "customer"],
+  audiences: ["staff", "customer", "public"],
   toolOnly: true,
   // Reads one row of core_extension_settings, which the visibility seam does not cover (ADR 0413).
   hostInternal: true,

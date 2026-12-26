@@ -275,14 +275,18 @@ export function openedClass(
   link: { line?: string; action?: TimetableViewAction },
   on: TimetableHandlers,
   now = Date.now(),
+  coachHref?: (id: string) => string | undefined,
 ): TimetableViewClass {
+  const coachAt = klass.staffMember ? coachHref?.(klass.staffMember.id) : undefined;
   const booked = bookingFor(klass.id, data.bookings);
   const waiting = waitingFor(klass.id, data.bookings);
   const page: TimetableViewClass = {
     name: klass.title ?? "Class",
     when: classTime(klass),
     notice: klass.state === "cancelled" ? cancelledLine(klass) : null,
-    facts: classFacts(klass, booked, waiting, now),
+    facts: classFacts(klass, booked, waiting, now).map((fact) =>
+      coachAt && fact.label === t("gym.bookings.coach") ? { ...fact, href: coachAt } : fact,
+    ),
     line: null,
     actions: [],
   };
@@ -391,6 +395,7 @@ export function Timetable({
   credit,
   storage,
   payReturnUrl,
+  coachHref,
   onOneToOne,
   offerHref,
 }: {
@@ -406,6 +411,8 @@ export function Timetable({
   storage?: DeviceStorage | undefined;
   /** Where the payment provider sends a member back after paying for a class (a drop-in). */
   payReturnUrl?: string;
+  /** The address of a coach's own page (the CoachList block); undefined for one who has none. */
+  coachHref?: (id: string) => string | undefined;
   /** Opens the one to one somebody gets a skill in. Without it, its button is left out. */
   onOneToOne?: (serviceId: string) => void;
   /**
@@ -871,7 +878,9 @@ export function Timetable({
         }
         empty={find.empty()}
         more={find.more}
-        opened={opened ? withGear(openedClass(opened, data, link, on, now), bring) : null}
+        opened={
+          opened ? withGear(openedClass(opened, data, link, on, now, coachHref), bring) : null
+        }
         openedMore={<WhatToBring bring={bring} />}
         onClose={() => setOpenId(null)}
         sheet={{

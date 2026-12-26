@@ -20,6 +20,7 @@ import {
   SIDE_AREAS_MAX,
   SIDE_BAR_MAX,
   SIDE_CREATES,
+  SIDE_MANAGER,
   SIDE_PAGES_MAX,
   SIDE_SETTINGS,
   SIDE_SETTINGS_PAGE,
@@ -149,7 +150,8 @@ export function checkSideMenu(menu: Menu): ProductIssue[] {
   for (const [role, held] of Object.entries(side.roles)) {
     const at = `roles.${role}`;
     // The same roles the menu names: a role is never known to one and not the other.
-    if (!Object.hasOwn(menu.menus, role)) issue(at, `"${role}" is no role of the menu`);
+    if (role !== SIDE_MANAGER && !Object.hasOwn(menu.menus, role))
+      issue(at, `"${role}" is no role of the menu`);
     const mine = held.areas.map((a) => (typeof a === "string" ? { key: a, pages: null } : a));
     if (mine.length + 1 > SIDE_AREAS_MAX) {
       issue(at, `${SIDE_AREAS_MAX} areas at most with Settings, not ${mine.length + 1}`);

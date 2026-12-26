@@ -68,5 +68,6 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2390](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2390-a-business-says-what-to-bring-and-the-host-asks.md) | A business says what to bring, and the host asks |
 | [ADR 2391](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2391-a-reminder-says-what-is-still-needed.md) | A reminder says what somebody still needs |
 | [ADR 2392](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2392-numbers-in-the-businesss-own-words.md) | Numbers in the business's own words |
+| [ADR 2462](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2462-a-page-about-each-coach.md) | A page about each coach |
 
 The specification is stage 31's, [31-bookings.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/31-bookings.md).

@@ -134,6 +134,8 @@ Invite a person to a staff account by email, with the role, and optionally the p
 | `role` | `"admin"`, `"member"`, `"viewer"` |   | default `"member"` | The account's role: admin, member or viewer |
 | `packRole` | string or null |   | default `null` | A pack's fixed role (`ticketing.door`), or null. Makes the role viewer. |
 | `permissions` | array of string |   | at most 20, default `[]` | Permissions granted one by one (user.grantablePermissions lists them) |
+| `manager` | boolean |   | default `false` | Make them a manager (user.setManager): a member with a manager's permissions |
+| `locations` | array of string |   | at most 100, default `[]` | The locations they work at (user.setLocations); empty: everywhere |
 
 ### Output
 
@@ -144,6 +146,8 @@ Invite a person to a staff account by email, with the role, and optionally the p
 | `role` | `"admin"`, `"member"`, `"viewer"` | yes |   |   |
 | `packRole` | string or null | yes |   |   |
 | `permissions` | array of string | yes |   |   |
+| `manager` | boolean | yes |   |   |
+| `locations` | array of string | yes |   |   |
 | `invitedBy` | string | yes |   |   |
 | `createdAt` | string | yes |   |   |
 | `expiresAt` | string | yes |   |   |
@@ -176,6 +180,8 @@ No fields.
 | `items[].role` | `"admin"`, `"member"`, `"viewer"` | yes |   |   |
 | `items[].packRole` | string or null | yes |   |   |
 | `items[].permissions` | array of string | yes |   |   |
+| `items[].manager` | boolean | yes |   |   |
+| `items[].locations` | array of string | yes |   |   |
 | `items[].invitedBy` | string | yes |   |   |
 | `items[].createdAt` | string | yes |   |   |
 | `items[].expiresAt` | string | yes |   |   |
@@ -265,9 +271,48 @@ No fields.
 | `items[].name` | string | yes |   |   |
 | `items[].label` | string | yes |   |   |
 | `items[].description` | string | yes |   |   |
+| `items[].line` | string or null | yes |   |   |
 | `items[].permissions` | array of string | yes |   |   |
 | `items[].read` | array of string | yes |   |   |
 | `items[].packs` | array of string | yes |   |   |
+
+## user.places
+
+Which staff accounts are managers, which locations each account works at, and what the business calls each staff role. An account that isn't listed under places works everywhere. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `managers` | array of string | yes |   | User ids |
+| `places` | array of object | yes |   |   |
+| `places[].user` | string | yes |   |   |
+| `places[].locations` | array of string | yes |   |   |
+| `managerGrants` | array of string | yes |   | The permissions a new manager starts with |
+| `roles` | object | yes |   |   |
+| `roles.admin` | object | yes |   |   |
+| `roles.admin.label` | string | yes |   |   |
+| `roles.admin.description` | string | yes |   |   |
+| `roles.manager` | object | yes |   |   |
+| `roles.manager.label` | string | yes |   |   |
+| `roles.manager.description` | string | yes |   |   |
+| `roles.member` | object | yes |   |   |
+| `roles.member.label` | string | yes |   |   |
+| `roles.member.description` | string | yes |   |   |
+| `roles.viewer` | object | yes |   |   |
+| `roles.viewer.label` | string | yes |   |   |
+| `roles.viewer.description` | string | yes |   |   |
 
 ## user.reactivate
 
@@ -346,6 +391,59 @@ No fields.
 | --- | --- | --- | --- | --- |
 | `sentTo` | string | yes |   |   |
 | `expiresAt` | string | yes |   |   |
+
+## user.setLocations
+
+Say which locations a staff account works at; an empty list is everywhere. It limits what the account changes, whatever its role: anything at a location (a class, a room, a booking) is changed only by someone who works there. It doesn't limit what they see. An admin works everywhere. Admins only, and only a human can call it.
+
+|  |  |
+| --- | --- |
+| Permission | `users:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | User id (usr_…) |
+| `locations` | array of string | yes | at most 100 | Location ids (loc_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `locations` | array of string | yes |   |   |
+
+## user.setManager
+
+Make a staff account a manager, or a member again. A manager is a member who also holds the day-to-day permissions of a location, granted at once: refunds and money off, ending and changing memberships, holds, families, the finance reports, checklists, the wall screens and rostering. Never settings, prices, pay or staff accounts. An admin may take any of them away or add others afterwards (user.setPermissions). An account with a pack's fixed role, or an admin, is changed first. Admins only, and only a human can call it.
+
+|  |  |
+| --- | --- |
+| Permission | `users:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | User id (usr_…) |
+| `manager` | boolean | yes |   |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `manager` | boolean | yes |   |   |
+| `permissions` | array of string | yes |   |   |
 
 ## user.setPackRole
 
@@ -433,6 +531,8 @@ Change what a pending staff invite will give: its role, pack role and permission
 | `role` | `"admin"`, `"member"`, `"viewer"` |   | default `"member"` | The account's role: admin, member or viewer |
 | `packRole` | string or null |   | default `null` | A pack's fixed role (`ticketing.door`), or null. Makes the role viewer. |
 | `permissions` | array of string |   | at most 20, default `[]` | Permissions granted one by one (user.grantablePermissions lists them) |
+| `manager` | boolean |   | default `false` | Make them a manager (user.setManager): a member with a manager's permissions |
+| `locations` | array of string |   | at most 100, default `[]` | The locations they work at (user.setLocations); empty: everywhere |
 
 ### Output
 
@@ -443,6 +543,8 @@ Change what a pending staff invite will give: its role, pack role and permission
 | `role` | `"admin"`, `"member"`, `"viewer"` | yes |   |   |
 | `packRole` | string or null | yes |   |   |
 | `permissions` | array of string | yes |   |   |
+| `manager` | boolean | yes |   |   |
+| `locations` | array of string | yes |   |   |
 | `invitedBy` | string | yes |   |   |
 | `createdAt` | string | yes |   |   |
 | `expiresAt` | string | yes |   |   |
@@ -450,7 +552,7 @@ Change what a pending staff invite will give: its role, pack role and permission
 
 ## user.updateRole
 
-Change a user's role: admin (everything, including erase, users and the approval policy), member (read and write records) or viewer (read only). Admins only, and only a human can call it. The last admin cannot be demoted. Returns the user.
+Change a user's role: admin (everything, including erase, users and the approval policy), member (read and write records) or viewer (read only). Admins only, and only a human can call it. The last admin cannot be demoted. A manager given another role is one no longer. Returns the user.
 
 |  |  |
 | --- | --- |

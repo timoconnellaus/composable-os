@@ -247,10 +247,13 @@
     },
     {
       "name": "extensionSettings.mine",
-      "audiences": ["staff", "customer"],
+      "audiences": ["staff", "customer", "public"],
       "risk": "read",
       "hostInternal": true,
-      "toolOnly": true
+      "toolOnly": true,
+      "perAddress": {
+        "tier": "read"
+      }
     },
     {
       "name": "giftCard.add",
@@ -1115,6 +1118,16 @@
       }
     },
     {
+      "name": "staffing.certificates.shown",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true,
+      "perAddress": {
+        "tier": "read"
+      }
+    },
+    {
       "name": "staffing.free",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",
@@ -1319,6 +1332,24 @@
     },
     {
       "name": "x.bookings.classGet",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.coaches",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.coachPage",
       "audiences": ["customer", "public"],
       "risk": "read",
       "perAddress": {

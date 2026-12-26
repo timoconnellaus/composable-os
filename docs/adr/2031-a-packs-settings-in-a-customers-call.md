@@ -19,3 +19,9 @@ never from the input, so there is no way to ask for another pack's. What a custo
 is what the pack's reviewed tool answers.
 
 A setting's value is never a secret (secrets are environment only), so no setting is marked as readable.
+
+## Amended 2026-12-26 (stage 186, ADR 2462): a visitor's call too
+
+`extensionSettings.mine` is open to `public` as well: anybody may open a coach's page on the website, and
+the tool that answers it asks whether the business shows such pages. The rest stands. It runs only inside
+a tool, the host names the pack, and a visitor hears what the tool answers.

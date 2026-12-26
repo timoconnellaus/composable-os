@@ -251,3 +251,8 @@ routes, the tokens and the session table are unchanged.
 session a customer's new sign-in replaces; the host ends it once the sign-in has worked
 ([ADR 0715](0715-the-account-blocks-signing-in-again-in-place-and-one-subscriptions-part.md),
 amended 2026-11-26).
+
+## Amended 2026-12-25 (stage 186, ADR 2461): a manager, and where they work
+
+An invite may say that the person is a manager and which locations they work at. Both are set when the
+invite is accepted. See [ADR 2461](2461-managers-and-where-people-work.md).

@@ -160,3 +160,9 @@ each file named in `scripts/industry-words.mjs` with why.
 - `products/test/products.test.ts`: the check's refusals, and the kit carrying the Gym's glossary.
 - `packages/create-composable-os/test/client-repo.test.ts`: `cos product copy gym` writes the
   glossary; `cos deploy` pins a changed one and refuses a word for no term.
+
+## Amended 2026-12-25 (stage 186, ADR 2461): the staff roles
+
+A product may also name the staff roles (`staffRoles`: a gym's admin is its Owner) and give one short line
+for each pack's role (`packRoleLines`). Only what an admin reads where roles are chosen changes. See
+[ADR 2461](2461-managers-and-where-people-work.md).

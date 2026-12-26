@@ -88,6 +88,15 @@ export interface MenuSlice {
   settingsLabel?: string;
 }
 
+/** A staff role a product may name: core's, and a manager (a member with more granted). */
+export type StaffRole = "admin" | "manager" | "member" | "viewer";
+
+/** A staff role's name and one line on what it may do. */
+export interface StaffRoleWords {
+  label: string;
+  description: string;
+}
+
 /** A product's menu: the places, their tabs, each role's menu and Settings by place. */
 export interface Menu {
   /** The places, in menu order. A role's menu is some of these, in this order. */
@@ -257,6 +266,19 @@ export interface Product {
    * them to the pack's screen, which falls back to its own neutral words. Left out: the pack's.
    */
   words?: Readonly<Record<string, string>>;
+  /**
+   * What this kind of business calls the staff roles (ADR 2461), each with a line on what it may
+   * do: a gym's admin is its Owner and a member of staff is the Front desk. A pack's fixed role
+   * (Coach) brings its own words. The role itself, and what it may do, never changes. Left out,
+   * whole or one: the platform's words.
+   */
+  staffRoles?: Readonly<Partial<Record<StaffRole, StaffRoleWords>>>;
+  /**
+   * One short line for a pack's fixed role, by the role's key (`staffmember`), shown where an
+   * admin picks a role (ADR 2461). A role several packs declare reads as a long list without one.
+   * The whole description still shows for the role picked. Left out: the packs' description.
+   */
+  packRoleLines?: Readonly<Record<string, string>>;
   /**
    * The set-up records and settings a business starts with, in order (stage 91 Part B, ADR 1160):
    * written in `products/<id>/setup.ts`. Each entry makes a record of a listed pack's object (or

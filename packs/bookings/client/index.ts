@@ -40,6 +40,14 @@ import type {
   houseRulesSave,
   whatToBring,
 } from "../bring.ts";
+import type {
+  coaches,
+  coachPage,
+  coachWords,
+  coachWordsCheck,
+  myCoachPage,
+  myCoachPageSave,
+} from "../coach-pages.ts";
 import { t } from "../messages/en.ts";
 import type {
   bookOneToOne,
@@ -319,6 +327,13 @@ export type BookingsOperations = SigningOperations & {
   "x.bookings.oneToOneSetup": { kind: "query" } & Io<typeof oneToOneSetup>;
   "x.bookings.oneToOneSave": { kind: "mutation" } & Io<typeof oneToOneSave>;
   "x.bookings.oneToOnePaid": { kind: "mutation" } & Io<typeof oneToOnePaid>;
+  // A page about each coach (stage 186): what members read, a coach's own words, the gym's yes.
+  "x.bookings.coaches": { kind: "query" } & Io<typeof coaches>;
+  "x.bookings.coachPage": { kind: "query" } & Io<typeof coachPage>;
+  "x.bookings.myCoachPage": { kind: "query" } & Io<typeof myCoachPage>;
+  "x.bookings.myCoachPageSave": { kind: "mutation" } & Io<typeof myCoachPageSave>;
+  "x.bookings.coachWords": { kind: "query" } & Io<typeof coachWords>;
+  "x.bookings.coachWordsCheck": { kind: "mutation" } & Io<typeof coachWordsCheck>;
   // Rooms (stage 158): a member's own, the desk's and the set-up.
   "x.bookings.rooms": { kind: "query" } & Io<typeof rooms>;
   "x.bookings.roomTimes": { kind: "query" } & Io<typeof roomTimes>;
@@ -420,6 +435,7 @@ export {
   streamHex,
   streamInk,
 } from "../streams.ts";
+export * from "./coach-pages.ts";
 export * from "./finder.ts";
 export * from "./one-to-ones.ts";
 export * from "./repeats.ts";
@@ -831,6 +847,12 @@ export const BOOKINGS_HOOKS_CALL = {
   useCoachBookNext: ["x.bookings.coachBookNext"],
   useOneToOneSetup: ["x.bookings.oneToOneSetup"],
   useOneToOneSave: ["x.bookings.oneToOneSave"],
+  useCoachList: ["x.bookings.coaches"],
+  useCoachPage: ["x.bookings.coachPage"],
+  useMyCoachPage: ["x.bookings.myCoachPage"],
+  useSaveMyCoachPage: ["x.bookings.myCoachPageSave"],
+  useCoachWords: ["x.bookings.coachWords"],
+  useCheckCoachWords: ["x.bookings.coachWordsCheck"],
   useWhatToBring: ["x.bookings.whatToBring"],
   useHouseRules: ["x.bookings.houseRules"],
   useChangeGear: ["x.bookings.changeGear"],
@@ -1279,6 +1301,30 @@ function allBookingsHooks(
     /** A person on the staff: saves a one to one, or makes a new one. */
     useOneToOneSave() {
       return useMutation(api.mutation("x.bookings.oneToOneSave"));
+    },
+    /** The coaches with a page members can open; none when the business shows no such pages. */
+    useCoachList() {
+      return useQuery(api.query("x.bookings.coaches", {}));
+    },
+    /** One coach's page: their words, certificates by name, classes and one to ones. */
+    useCoachPage(staffMemberId: string) {
+      return useQuery(api.query("x.bookings.coachPage", { staffMemberId }));
+    },
+    /** A coach: their own page, and words of theirs waiting to be checked. */
+    useMyCoachPage() {
+      return useQuery(api.query("x.bookings.myCoachPage", {}));
+    },
+    /** A coach: changes what their page says about them. */
+    useSaveMyCoachPage() {
+      return useMutation(api.mutation("x.bookings.myCoachPageSave"));
+    },
+    /** Staff: one coach's page, with words waiting to be checked. */
+    useCoachWords(staffMemberId: string) {
+      return useQuery(api.query("x.bookings.coachWords", { staffMemberId }));
+    },
+    /** Staff: shows a coach's new words to members, or keeps the page as it is. */
+    useCheckCoachWords() {
+      return useMutation(api.mutation("x.bookings.coachWordsCheck"));
     },
     /** What a class or a one to one needs, before it is booked or once it is (null: nothing open). */
     useWhatToBring(input: BringOf | null) {

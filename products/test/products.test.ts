@@ -265,7 +265,7 @@ describe("the check refuses", () => {
     const p = placesOnly(gym);
     p.menu.places[1]?.holds.push({ screen: "bookings/frontDesk" });
     expect(messages(p)).toEqual([
-      'places.timetable.holds[5]: pack bookings has no screen "frontDesk"',
+      'places.timetable.holds[6]: pack bookings has no screen "frontDesk"',
     ]);
   });
 
@@ -279,11 +279,11 @@ describe("the check refuses", () => {
       { core: "home" },
     );
     expect(messages(p)).toEqual([
-      'places.timetable.holds[5]: pack bookings has no object "lesson"',
-      "places.timetable.holds[6]: saved view bookings.lateCancels lists bookings.booking, not bookings.class",
-      'places.timetable.holds[7]: no pack "salon" is carried (list salon.chair)',
-      "places.timetable.holds[7]: names pack salon, which the product does not list",
-      'places.timetable.holds[8]: core has no page "home"',
+      'places.timetable.holds[6]: pack bookings has no object "lesson"',
+      "places.timetable.holds[7]: saved view bookings.lateCancels lists bookings.booking, not bookings.class",
+      'places.timetable.holds[8]: no pack "salon" is carried (list salon.chair)',
+      "places.timetable.holds[8]: names pack salon, which the product does not list",
+      'places.timetable.holds[9]: core has no page "home"',
       // The gym leaves bookings.class to search (its timetable is the way in): a view of it held.
       "leaves: bookings.class is both held and left to search",
     ]);
@@ -297,7 +297,7 @@ describe("the check refuses", () => {
       shop: { packs: ["shop"], lists: ["shop.delivery", "shop.item"] },
     };
     expect(messages(p)).toEqual([
-      "places.team.holds[10]: list shop.item is held twice: here and at places.shop.holds[1] (U2, one way in)",
+      "places.team.holds[11]: list shop.item is held twice: here and at places.shop.holds[1] (U2, one way in)",
       "settings.shop: list shop.item is held twice: here and at places.shop.holds[1] (U2, one way in)",
     ]);
   });
@@ -488,7 +488,7 @@ describe("the product check (stage 81 step 2)", () => {
     p.menu.places[1]?.holds.push({ list: "deals.deal" });
     p.menu.settings = { ...p.menu.settings, classes: { packs: ["bookings", "deals"] } };
     expect(messages(p)).toEqual([
-      "places.timetable.holds[5]: names pack deals, which the product does not list",
+      "places.timetable.holds[6]: names pack deals, which the product does not list",
       "settings.classes: names pack deals, which the product does not list",
       "packs.bookings: screen bookings/oneToOneSetup suggests a place and the product neither holds nor leaves it",
       "packs.bookings: screen bookings/bringSetup suggests a place and the product neither holds nor leaves it",
@@ -722,6 +722,11 @@ describe("a side menu (ADR 2700)", () => {
       "Reports",
     ]);
     expect(said("staffmember")).toEqual(["Today", "Classes", "Members", "Programs", "My shifts"]);
+    // No role of the menu's: a member who is a manager (ADR 2461).
+    expect(said("manager")).toEqual(expect.arrayContaining(["Money", "Team", "Reports"]));
+    expect(broken((side) => Object.assign(side.roles, { boss: side.roles.manager }))[0]).toContain(
+      '"boss" is no role of the menu',
+    );
   });
 
   it("refuses more than twelve areas or six pages", () => {

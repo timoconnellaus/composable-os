@@ -79,6 +79,8 @@ describe("the manifest", () => {
       "classReminder",
       // Stage 154: somebody else takes the class, told only where the business chose to.
       "coachChanged",
+      // Stage 186: a coach wrote words for their page that somebody checks first.
+      "coachWordsWaiting",
       "dropInOrder",
       // Stage 29 step 5: feedback after a class, by a personal link to a Forms form.
       "feedbackAfterClass",
@@ -132,10 +134,11 @@ describe("the manifest", () => {
       to: "cancelled",
       includeBulk: true,
     });
-    // Every mail goes out from the one email-send connection a person binds; the staff notice
-    // is in the app.
+    // Every mail goes out from the one email-send connection a person binds; the staff notices
+    // are in the app.
     for (const [name, automation] of Object.entries(a)) {
-      if (name === "noAttendanceTaken") expect(automation.connections).toBeUndefined();
+      if (["noAttendanceTaken", "coachWordsWaiting"].includes(name))
+        expect(automation.connections).toBeUndefined();
       else
         expect(automation.connections).toEqual([
           expect.objectContaining({ gatekeeper: "email-send" }),

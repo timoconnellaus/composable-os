@@ -47,7 +47,7 @@ const TEAM = ["rostering:team", "rostering:roster"];
 /** The permissions that let someone use a tool. */
 const holders = (tool: string): string[] => [tools[tool]?.permission ?? []].flat();
 
-const TEAMS_SCREENS = ["roster", "myShifts", "offers", "myTimeOff", "myCalendar"];
+const TEAMS_SCREENS = ["roster", "myShifts", "offers", "myTimeOff", "myCalendar", "myCertificates"];
 const ROSTERERS_SCREENS = [
   "home",
   "patterns",
@@ -56,12 +56,13 @@ const ROSTERERS_SCREENS = [
   "settings",
   "checklists",
   "hours",
+  "certificates",
 ];
 
 describe("who sees which screen", () => {
   it("every screen is one of the team's, the rosterers' or pay's", () => {
     expect(Object.keys(screens).sort()).toEqual(
-      [...TEAMS_SCREENS, ...ROSTERERS_SCREENS, "pay"].sort(),
+      [...TEAMS_SCREENS, ...ROSTERERS_SCREENS, "certificateSetup", "pay"].sort(),
     );
   });
 
@@ -85,6 +86,25 @@ describe("who sees which screen", () => {
       for (const tool of screens[name]?.opens ?? []) {
         expect(holders(tool), `${name} opens ${tool}`).toEqual(["rostering:manage"]);
       }
+    }
+  });
+
+  it("what is asked for is set up by whoever rosters, though the team may read it", () => {
+    expect(screens.certificateSetup?.opens).toContain("certificateSave");
+    expect(holders("certificateSave")).toEqual(["rostering:manage"]);
+    expect(holders("certificatesAsked")).toEqual(TEAM);
+  });
+
+  it("a certificate's dates, number and file are a person's at the screen, never an assistant's", () => {
+    for (const tool of [
+      "certificatesTeam",
+      "certificatesPerson",
+      "certificateHold",
+      "certificateCheck",
+      "certificateShow",
+      "certificateDrop",
+    ]) {
+      expect(tools[tool]?.humanOnly, tool).toBe(true);
     }
   });
 
@@ -156,7 +176,7 @@ describe("who sees which screen", () => {
 describe("what the pack may ask of the host", () => {
   // Every file with tools. A pack reads and writes its own objects' records without asking (the
   // day-off reasons, in hours-tools.ts), so those calls are not operations it declares.
-  const source = ["tools.ts", "hours-tools.ts"]
+  const source = ["tools.ts", "hours-tools.ts", "certificate-tools.ts"]
     .map((file) => readFileSync(join(dir, file), "utf8"))
     .join("\n");
   const called = [

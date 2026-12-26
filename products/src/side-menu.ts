@@ -112,7 +112,10 @@ export interface SideMenu {
   areas: SideArea[];
   /** Everything Add may offer; a role is given some (`SideRole.add`). */
   add: SideAdd[];
-  /** By role key, as `menu.menus`. The admin's is always given. */
+  /**
+   * By role key, as `menu.menus`. The admin's is always given. `manager` (`SIDE_MANAGER`) is a member
+   * who is a manager (ADR 2461), and sees the member's when it is left out.
+   */
   roles: Record<string, SideRole>;
   settings: {
     /** The way back from the settings menu: "Back to the gym". */
@@ -120,6 +123,9 @@ export interface SideMenu {
     groups: SideSettingsGroup[];
   };
 }
+
+/** A manager's key in `roles`: a manager is a member with more granted, and no role of `menu.menus`. */
+export const SIDE_MANAGER = "manager";
 
 /** How many areas a side menu has at most, Settings among them. */
 export const SIDE_AREAS_MAX = 12;

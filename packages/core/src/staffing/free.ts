@@ -35,6 +35,7 @@ import type { MarkSource } from "../routine-mail/marks.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { instantSeconds, localParts, wallClockOf, wallClockToInstant } from "../time/local.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
+import { certificateBook, certificatesBlock, gapsOn, shiftDates } from "./certificates.ts";
 import { type KindRef, openRanges, type Range } from "./hours.ts";
 import { queuedClaims } from "./index.ts";
 import { kindObjectOf } from "./kinds.ts";
@@ -611,10 +612,28 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
     ? await windowJudge(host, reader, rules.window, def.starts)
     : () => true;
 
+  // Somebody lacking a certificate the kind needs is not free where that stops them (ADR 2460):
+  // read once, and judged once for each person and day.
+  const book = (await certificatesBlock(ctx.db)) ? await certificateBook(ctx.db, accounts) : null;
+  const judged = new Map<string, boolean>();
+  const certified = (account: string, starts: number) => {
+    if (!book) return true;
+    const dates = shiftDates(starts, starts + length, zone);
+    const id = `${account}\u0000${dates.from}\u0000${dates.until}`;
+    const known = judged.get(id);
+    if (known !== undefined) return known;
+    const ok = !gapsOn(book, account, kindRef, dates.from, dates.until).length;
+    judged.set(id, ok);
+    return ok;
+  };
+
   const out: FreeTime[] = [];
   for (const s of grid(from, to, step, zone)) {
     if (blocked(closed, s)) continue;
-    const free = plans.filter((p) => covered(p.ranges, s, length) && !blocked(p.busy, s));
+    const free = plans.filter(
+      (p) =>
+        covered(p.ranges, s, length) && !blocked(p.busy, s) && certified(p.provider.account, s),
+    );
     if (!free.length) continue;
     const roomsFree = rooms
       ? rooms.filter((r) => r.taken === null || !blocked(r.taken, s)).map((r) => r.id)

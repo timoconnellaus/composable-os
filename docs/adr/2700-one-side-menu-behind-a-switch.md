@@ -68,4 +68,6 @@ its staff must see no change until the business chooses it.
   every role of the fixture and the gym (`packages/core/test/side-menu.test.ts`).
 - Until a business is moved, a product with a side menu keeps two menus. A new screen goes in a
   place and on a page; the product check says when one is missing.
+- A manager (ADR 2461) is a member with more granted, so `menu.menus` has no role of theirs. The side
+  menu may give them a list of their own, `roles.manager`; without one they see the member's.
 - A page that will be made of several of today's pages shows them as its tabs until it is built.

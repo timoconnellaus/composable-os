@@ -18,8 +18,10 @@ import {
   invokeByName,
   loadPackRole,
   PACK_ROLE_CORE_READS,
+  PACK_ROLE_OWN_FILE,
   PACK_ROLE_READS,
   PACK_ROLE_TEXTS,
+  PACK_ROLE_UPLOADS,
   PACK_ROLE_WRITES,
   packRoleReaches,
   personMayCall,
@@ -86,6 +88,8 @@ const ROOM_DAY = "bookings/roomDay";
 const CLASSES = [
   "bookings/classList",
   "bookings/desk",
+  // What a coach's own page says about them (stage 186).
+  "bookings/myPage",
   // A coach's own one to ones (stage 152).
   "bookings/oneToOnes",
   ROOM_DAY,
@@ -101,6 +105,8 @@ const BOOKINGS = [
   ...WEEKLY,
   ASKS,
   "bookings/classTypeRules",
+  // The words on a coach's page, checked by whoever may change their profile (stage 186).
+  "bookings/coachWords",
   "bookings/settings",
 ].sort();
 // What one to ones there are, their lengths and prices (stage 152): whoever may change records,
@@ -114,12 +120,17 @@ const ROOM_SETUP = "bookings/roomSetup";
 const COACHED = CLASSES.filter((screen) => screen !== ROOM_DAY);
 const TEAM = [
   "rostering/myCalendar",
+  // Their own certificates (stage 186).
+  "rostering/myCertificates",
   "rostering/myShifts",
   "rostering/myTimeOff",
   "rostering/offers",
   "rostering/roster",
 ];
 const ROSTERERS = [
+  // What certificates are asked for, and who holds which (stage 186).
+  "rostering/certificateSetup",
+  "rostering/certificates",
   "rostering/checklists",
   // Team home (stage 96 step 4): what waits on whoever approves.
   "rostering/home",
@@ -621,9 +632,12 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
         role.people === "basics" && role.looksAfter !== undefined ? PACK_ROLE_TEXTS : [];
       // And the record writes of a role that makes or changes records itself (ADR 1001).
       const writes = Object.keys(role.writes ?? {}).length ? PACK_ROLE_WRITES : [];
+      // And its own files, for a role that uploads (stage 186: a photo of a certificate).
+      const files = role.uploads ? [...PACK_ROLE_UPLOADS, PACK_ROLE_OWN_FILE] : [];
       expect(reached.sort()).toEqual(
         [
           ...before,
+          ...files,
           ...anyStaff,
           ...PACK_ROLE_CORE_READS,
           ...own,
@@ -641,6 +655,7 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
           ...(role.read.length ? PACK_ROLE_READS : []),
           ...PACK_ROLE_CORE_READS,
           ...own,
+          ...files,
           ...staffReads,
           ...todays,
           ...people,

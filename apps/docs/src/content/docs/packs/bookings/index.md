@@ -79,6 +79,9 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
   hold and their bookings, and ticks names on today's classes only; no cancelling, moving or money.
   Programs and Rostering give parts of the same role (the same key, `staffmember`): with them installed,
   a coach also sees the clients they coach and their own shifts, and an admin gives one Coach.
+- **A coach's page**: what members and visitors read about one coach: photo, a few words, what they
+  teach, the certificates they chose to show, their next classes and booking a one to one. The coach
+  writes the words; the business sets the photo and the name, and can have the words checked first.
 - **Gear** (`bookings.gear`): a thing people need for a class, a one to one or a room, such as grip
   socks: a must-have or nice to have, which they can borrow, free or at a price. With the Shop pack
   they can buy one, and with Memberships it can be free with some plans.
@@ -298,10 +301,15 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
    the way, and cancels them only when asked again.
 19. **Set a room up.** Rooms in the settings reads and saves a room whole (`roomSetup`, `roomSave`, a person
    only). With Memberships installed, the plans that include it are set there too.
-20. **Tell people.** The host emails confirmations, waitlist news, changes, cancellations, a
+20. **Read about a coach.** Anybody opens the list of coaches (`coaches`) or one coach's page
+   (`coachPage`), from a class, a one to one or the site, while `coachPages` is on. A coach reads and
+   changes their own words (`myCoachPage`, `myCoachPageSave`), which show straight away, or wait when
+   `coachWords` is "checked": somebody else on the staff then reads them (`coachWords`) and shows or drops
+   them (`coachWordsCheck`).
+21. **Tell people.** The host emails confirmations, waitlist news, changes, cancellations, a
    reminder before the class with an add-to-calendar file, and drop-in refunds; staff are told of
    a class whose list was not taken.
-21. **Ask for feedback.** Choose a Forms form in the settings; members ticked as come are asked
+22. **Ask for feedback.** Choose a Forms form in the settings; members ticked as come are asked
    by email (`feedbackAfterClass`) and in the app, and answer once by their personal link.
 
 ## What is built
@@ -328,6 +336,8 @@ Stage 31a's steps 3 to 9, as the code has them:
   sessions, paying at the business where it is allowed, the phone, website and My account screens, a
   coach's own day, the set-up screen, and the confirmation, change and reminder emails, each with a
   calendar file and also a text where the business turns texts on;
+- a page about each coach (stage 186), in the app and on the website, with My page for the coach and
+  "Their page" on the coach's record; the certificates on it are Rostering's, by name only;
 - a class every week and changing to another time (stage 166): on the phone's class page, calendar and
   booking page, in the website's My bookings, in Class settings, and under "Every week" on a class and a
   person for the desk (`bookings-weekly`), with the Weekly bookings emails;

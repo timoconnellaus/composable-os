@@ -103,7 +103,10 @@ describe("the screens registry (ADR 0660)", () => {
       "bookings/classList",
       "bookings/classTypeRules",
       "bookings/classWeekly",
+      // The words on a coach's page, checked, and a coach's own page (stage 186).
+      "bookings/coachWords",
       "bookings/desk",
+      "bookings/myPage",
       // A coach's own one to ones, and what there is to book (stage 152).
       "bookings/oneToOnes",
       "bookings/oneToOneSetup",
@@ -156,10 +159,14 @@ describe("the screens registry (ADR 0660)", () => {
       "programs/library",
       "programs/online",
       "programs/plan",
+      // Certificates: what is asked for, who holds what, and a person's own (stage 186).
+      "rostering/certificates",
+      "rostering/certificateSetup",
       "rostering/checklists",
       "rostering/home",
       "rostering/hours",
       "rostering/myCalendar",
+      "rostering/myCertificates",
       "rostering/myShifts",
       "rostering/myTimeOff",
       "rostering/offers",

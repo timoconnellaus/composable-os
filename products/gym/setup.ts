@@ -78,6 +78,12 @@ export const setup = [
     key: "bookings:settings:overlap",
     settings: { pack: "bookings", values: { overlapAllowed: false } },
   },
+  // Rostering: the certificates every gym asks its coaches for (stage 186, ADR 2460). New gyms only,
+  // and nobody has to hold one until the gym says who needs it.
+  {
+    key: "rostering:certificates:start",
+    call: { op: "staffing.certificates.start", input: { names: ["First aid", "CPR"] } },
+  },
   // Pipelines (stage 103, ADR 1370 as amended 2026-12-22): what a gym's boards start from. Each
   // is an ordinary record the gym changes or removes in Pipeline settings; none is made again.
   // What moves a card by itself, in a gym's words, and the signals of Bookings and Memberships

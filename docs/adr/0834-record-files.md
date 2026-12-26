@@ -172,6 +172,12 @@ the role to be served a file of a record its tools vouch for.
 The level this ADR calls `coaches` is stored, sent and answered as `carers`
 ([ADR 1940](1940-the-platforms-stored-words-name-no-industry.md)). The rule is the same.
 
+## Amended 2026-12-25 (stage 186, ADR 2460): a certificate's file
+
+A record file may belong to a certificate a member of staff holds (object type `staffCertificate`), which
+is no record. Its holder and whoever rosters are served it, a holder with a fixed role included; nobody
+else is, whatever they may read. See [ADR 2460](2460-certificates-staff-hold-and-work-that-needs-them.md).
+
 ## Amended 2026-12-25 (stage 150): a member's files, beside these
 
 A member now adds pictures and private files from their own app

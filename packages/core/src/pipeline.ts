@@ -126,6 +126,7 @@ import { resolveInputFilter } from "./relative.ts";
 import { type MarkedChange, markStatements, type Standing } from "./routine-mail/marks.ts";
 import { loadApprovalPolicy } from "./settings.ts";
 import { joinsUnit, needsApprovalInUnit, notInUnit } from "./unit-operations.ts";
+import { assertWorksThere } from "./user-locations.ts";
 import { SYSTEM_USER } from "./users.ts";
 import { recordAccess } from "./visibility/records.ts";
 
@@ -1019,6 +1020,8 @@ async function invokeOnce<O extends AnyOperation>(
     // record a bulk write touched), queued last, in this same batch.
     for (let i = 0; i < beforeCommits.length; i++)
       await (beforeCommits[i] as () => Promise<void>)();
+    // Nothing at a location its account doesn't work at (stage 186, ADR 2461).
+    if (op.risk !== "read" && changes.length) await assertWorksThere(handlerCtx, changes);
   } catch (error) {
     if (ctx.simulate && op.risk === "read" && isDryRunRefusal(error)) {
       return notRunRead(error) as OperationOutput<O>;

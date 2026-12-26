@@ -36,6 +36,7 @@ describe("a warning on a shift", () => {
       "not_qualified",
       "outside_hours",
       "client_busy",
+      "certificate",
       "uncovered",
     ];
     const words = codes.map(warningLabel);
@@ -44,6 +45,7 @@ describe("a warning on a shift", () => {
       "Not qualified",
       "Outside open hours",
       "Client already booked",
+      "Certificate missing",
       "Nobody on it",
     ]);
     expect(new Set(words).size).toBe(codes.length);

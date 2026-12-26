@@ -27,6 +27,7 @@ const CLASS = "bookings.class";
 const BOOKING = "bookings.booking";
 const REPEAT = "bookings.repeat";
 const CLASS_TYPE = "bookings.classtype";
+const STAFF_MEMBER = "bookings.staffmember";
 
 /**
  * The email-send connection the host sends from: a person binds it to each automation, which is
@@ -847,6 +848,42 @@ export const noAttendanceTaken = defineAutomation({
   },
 });
 
+// --- Staff: words for a coach's page to check (stage 186) ---------------------------------------
+
+export const coachWordsWaiting = defineAutomation({
+  label: "{Term:staffmember} wrote words to check",
+  description:
+    "When a {term:staffmember} writes what their page says about them and the {term:business} checks " +
+    "those first, tells the admins in the app, so somebody reads them. {Term:customers} read the " +
+    "page as it was until then.",
+  trigger: { type: "fieldChanged", object: STAFF_MEMBER, field: "bioWaiting" },
+  conditions: { field: "bioWaiting", op: "is_not_null" },
+  steps: [
+    {
+      name: "notify",
+      label: "Tell the admins",
+      notifies: [
+        {
+          to: "admins",
+          message: "Check what {record} wrote for their page",
+          body: "Nobody outside reads it until somebody has checked it.",
+        },
+      ],
+    },
+  ],
+  async run(event, step, ctx) {
+    if (!event.record?.id) return { skipped: "no profile" };
+    await step.do("notify", () =>
+      ctx.notify("admins", {
+        title: "Check what {record} wrote for their page",
+        body: "Nobody outside reads it until somebody has checked it.",
+        link: "record",
+      }),
+    );
+    return { notified: true };
+  },
+});
+
 // --- Feedback after a class (stage 29 step 5, decision 4) ---------------------------------------
 
 export const feedbackAfterClass = defineAutomation({
@@ -1128,5 +1165,6 @@ export const bookingsAutomations = {
   classReminder,
   dropInOrder,
   noAttendanceTaken,
+  coachWordsWaiting,
   feedbackAfterClass,
 };

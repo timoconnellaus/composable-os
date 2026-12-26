@@ -119,6 +119,9 @@ export const ID_PREFIXES = {
   /** A time a Person came in, and what happened at the door (stage 169, ADR 2290). */
   visit: "vis",
   doorEvent: "dre",
+  // Stage 186 (ADR 2460): a certificate staff are asked for, and one a person holds.
+  certificate: "crt",
+  staffCertificate: "sct",
   /** Stage 56 (ADR 0831): a staff account that looks after a Person. */
   personCarer: "pcr",
   /** A kind of note and its template (stage 56 step 2, ADR 0833). */

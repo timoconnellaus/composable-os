@@ -458,6 +458,9 @@ describe("the coach role (ADR 0889)", () => {
       "x.bookings.markAll",
       "x.bookings.markAttended",
       "x.bookings.markNoShow",
+      // Their own page: read it and change their own words (stage 186).
+      "x.bookings.myCoachPage",
+      "x.bookings.myCoachPageSave",
       "x.bookings.roster",
       "x.bookings.undoAttended",
       "x.bookings.whatToBring",

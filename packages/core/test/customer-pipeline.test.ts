@@ -819,6 +819,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 163 (ADR 2232): the signing its link opened, and the documents due for that child.
       "signing.sign",
       "signing.view",
+      // Stage 186 (ADR 2460): it reads who holds which certificate and answers names only.
+      "staffing.certificates.shown",
       // Stage 49 step 4 (ADR 0763): free times read open hours, time off and the time and room
       // claims, core tables, and answer only when someone is free.
       "staffing.free",

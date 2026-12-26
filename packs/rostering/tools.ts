@@ -43,7 +43,14 @@ const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 
 const warning = z.object({
   // The last two only for a shift booked at free times (an appointment, ADR 0763).
-  code: z.enum(["unavailable", "not_qualified", "uncovered", "outside_hours", "client_busy"]),
+  code: z.enum([
+    "unavailable",
+    "not_qualified",
+    "uncovered",
+    "certificate",
+    "outside_hours",
+    "client_busy",
+  ]),
   object: z.string(),
   id: z.string(),
   account: z.string().nullable(),

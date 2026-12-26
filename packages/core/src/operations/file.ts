@@ -43,6 +43,7 @@ import type { FieldDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { loadStaffRights } from "../pack-roles.ts";
 import {
   DEFAULT_FILES_CAP_BYTES,
   downloadName,
@@ -58,6 +59,8 @@ import {
   STAGED_FILES_PER_UPLOADER,
 } from "../records/files.ts";
 import { fileFieldsOf } from "../records/record-files.ts";
+import { CERTIFICATE_FILE_OBJECT } from "../staffing/certificates.ts";
+import { isRosterer } from "../staffing/rosterers.ts";
 import { type Activity, assertMayChange, levelOf, loadActivity } from "./activity.ts";
 import { loadNoteKind } from "./note-kind.ts";
 import { loadRecord } from "./record.ts";
@@ -428,7 +431,9 @@ export const fileServe = defineOperation({
   async handler(input, ctx) {
     const row = await attachedFile(ctx, input.id);
     if (!row) throw fileNotFound();
+    const { packRole } = await loadStaffRights(ctx.db, ctx.user.id);
     if (row.note_id) {
+      if (packRole) throw fileNotFound();
       // Its note, through the seam, now: its level and the caller's rights, a private activity's
       // owner, the Trash. Not readable: the same not-found as no file at all.
       const note = await loadActivity(ctx, row.note_id);
@@ -436,6 +441,22 @@ export const fileServe = defineOperation({
         throw fileNotFound();
       }
       if (levelOf(note) !== "staff") ctx.auditRead?.({ files: [row.id], notes: [note.id] });
+    } else if (row.object_type === CERTIFICATE_FILE_OBJECT) {
+      // A certificate's (ADR 2460): its holder and whoever rosters, and nobody else.
+      const held = await ctx.db
+        .selectFrom("core_staff_certificate")
+        .select("account_id")
+        .where("id", "=", row.record_id)
+        .where("file_id", "=", row.id)
+        .executeTakeFirst();
+      if (!held) throw fileNotFound();
+      if (held.account_id !== ctx.user.id) {
+        if (!(await isRosterer(ctx.db, ctx.user.id))) throw fileNotFound();
+        ctx.auditRead?.({ files: [row.id], certificates: [row.record_id] });
+      }
+    } else if (packRole) {
+      // A fixed role is served certificates and nothing else (ADR 0834, amended 2026-12-25).
+      throw fileNotFound();
     } else if (!(await readableRecordOf(ctx, row))) {
       // Its record, through the seam, now (ADR 0834, amended 2026-12-16): the Trash, the
       // caller's rights. Not readable: the same not-found.

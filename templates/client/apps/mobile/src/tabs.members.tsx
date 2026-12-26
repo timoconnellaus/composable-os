@@ -17,6 +17,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Linking } from "react-native";
 import { type AppParts, useAccount } from "./account.tsx";
 import { calendarTab } from "./blocks/bookings-native-calendar/calendar-tab.tsx";
+import { coachesParts, useCoachPages } from "./blocks/bookings-native-coaches/coaches-part.tsx";
 import { type MemberTab, memberTabs } from "./blocks/bookings-native-member-app/member-app.tsx";
 import { oneToOneOpener } from "./blocks/bookings-native-one-to-ones/calendar-opener.tsx";
 import { useOneToOnesPart } from "./blocks/bookings-native-one-to-ones/one-to-ones-part.tsx";
@@ -50,11 +51,18 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     }),
     [session],
   );
+  // A page about each coach, opened from Home, a class and a one to one.
+  const coaches = useCoachPages({
+    bookings: hooks.bookings,
+    agreements: account.agreements,
+    mediaUrl,
+  });
   // What a member books with one coach: beside the classes under Book, once the business offers one.
   const oneToOnes = useOneToOnesPart({
     bookings: hooks.bookings,
     agreements: account.agreements,
     mediaUrl,
+    coaches,
   });
   // A sauna, a studio, a court: beside them once the business opens one to its members.
   const rooms = useRoomsPart({
@@ -72,7 +80,9 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
             mediaUrl,
             openUrl: (url) => void Linking.openURL(url),
           }),
+          ...coachesParts(coaches),
         ],
+        coaches,
         book: oneToOnes ? (rooms ? [oneToOnes, rooms] : [oneToOnes]) : rooms ? [rooms] : [],
         calendar: calendarTab({
           calendar: account.calendarLink.calendar,
@@ -89,6 +99,6 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},
       }),
-    [account, hooks, mediaUrl, oneToOnes, rooms],
+    [account, hooks, mediaUrl, coaches, oneToOnes, rooms],
   );
 }

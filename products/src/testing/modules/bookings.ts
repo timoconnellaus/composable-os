@@ -46,6 +46,23 @@ async function limited(host: ProductHost, classType: string, personId: string): 
   await settings({ mostAtOnce: null });
 }
 
+/** Who gives them has a page the customer reads, until the business turns the pages off. */
+async function aboutThem(host: ProductHost, customer: Customer): Promise<void> {
+  const them = await create(host.admin, "bookings.staffmember", {
+    name: "Robin Page",
+    bio: "Ten years of showing people how.",
+    active: true,
+  });
+  const page = async () =>
+    JSON.stringify(await customer.call("x.bookings.coachPage", { staffMemberId: them.id }));
+  expect(await page()).toContain("Ten years of showing people how.");
+  const pages = (coachPages: string) =>
+    host.admin.call("extensionSettings.update", { extension: "bookings", values: { coachPages } });
+  await pages("off");
+  expect(await page()).not.toContain("Ten years");
+  await pages("on");
+}
+
 /** Another is found by its label, joined online, and called off with a reason customers read. */
 async function foundAndCalledOff(host: ProductHost, customer: Customer): Promise<void> {
   const label = await create(host.admin, "bookings.label", { name: "Refresher" });
@@ -356,5 +373,6 @@ export const bookings: Journey = async (host) => {
   }>("x.bookings.roomDay", { date: dateOf(new Date(slot.startsAt)), roomId: bay.roomId });
   expect(JSON.stringify(desk.rooms)).toContain("booker");
   await foundAndCalledOff(host, customer);
+  await aboutThem(host, customer);
   await whatToBring(host, customer);
 };

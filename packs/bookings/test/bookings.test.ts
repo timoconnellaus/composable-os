@@ -362,6 +362,9 @@ describe("bookings pack (test host)", () => {
       "outside.classes",
       // A special day (stage 145).
       "openingHours.day.get",
+      // A coach's page (stage 186): certificates by name, and whether there are pages at all.
+      "staffing.certificates.shown",
+      "extensionSettings.mine",
       // What to bring, and the numbers the business's own words state (stage 179).
       "bring.options",
       "wording.numbers",
@@ -433,6 +436,9 @@ describe("bookings pack (test host)", () => {
       ["myOneToOnes", ["customer"], "read"],
       ["cancelOneToOne", ["customer"], "write"],
       ["moveOneToOne", ["customer"], "write"],
+      // Coaches and a coach's page (stage 186).
+      ["coaches", ["customer", "public"], "read"],
+      ["coachPage", ["customer", "public"], "read"],
       // What to bring (stage 179): read before booking, by staff at the desk too, and changed after.
       ["whatToBring", ["staff", "customer", "public"], "read"],
       ["houseRules", ["customer", "public"], "read"],

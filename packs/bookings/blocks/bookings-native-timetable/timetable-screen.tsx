@@ -55,6 +55,7 @@ import {
 import type {
   BookingsHooks,
   BookResult,
+  CoachPageAt,
   DeviceStorage,
   MyBooking,
   TimetableClass,
@@ -86,7 +87,7 @@ import {
   weekdayName,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AppState, View } from "react-native";
 import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
 import { AgreementStep } from "../native-agree/agreement-step.tsx";
@@ -130,6 +131,12 @@ type Hooks = Pick<
 
 /** The agreements hooks the inline step uses; with the ask ones, a child can ask a parent. */
 export type TimetableAgreements = Pick<AgreementsHooks, "useDue" | "useAccept"> & Partial<AskHooks>;
+
+/** Which coaches have a page, and how one is drawn. */
+export interface CoachPageOpener {
+  has: (id: string) => boolean;
+  render: (at: CoachPageAt) => ReactNode;
+}
 
 /** Without the ask hooks nobody is asked; which it is does not change while the screen is up. */
 const NO_ASK: Pick<AskHooks, "useAsked" | "useAsk"> = {
@@ -284,6 +291,7 @@ export function TimetableScreen({
   bookings,
   agreements,
   storage,
+  coaches,
   onOneToOne,
 }: {
   /** The screen's title, which an opened class's way back names. */
@@ -293,6 +301,8 @@ export function TimetableScreen({
   agreements?: TimetableAgreements;
   /** Where the phone keeps what the classes are filtered by. Without it, until the app closes. */
   storage?: DeviceStorage | undefined;
+  /** The coaches' own pages (`useCoachPages`): a class's coach opens theirs. */
+  coaches?: CoachPageOpener | null | undefined;
   /** Opens one to ones, where somebody gets a skill in one. Without it, its button is left out. */
   onOneToOne?: ((serviceId: string) => void) | undefined;
 }) {
@@ -326,6 +336,8 @@ export function TimetableScreen({
   // The class opened (its own page), and what waits there for the member's yes.
   const [openId, setOpenId] = useState<string | null>(null);
   const [asked, setAsked] = useState<Asked | null>(null);
+  // The coach whose page is open over the class.
+  const [coachOf, setCoachOf] = useState<{ classId: string; id: string } | null>(null);
   // What the host said must be agreed to first, for which class and person, and what was pressed.
   const [due, setDue] = useState<{
     klass: TimetableClass;
@@ -1139,6 +1151,22 @@ export function TimetableScreen({
     rows: one.items.map((klass) => classRow(klass, mine.data?.bookings, bookingId, presses)),
   }));
   const undo = notice?.undo;
+  if (opened && coaches && coachOf?.classId === opened.id) {
+    return coaches.render({
+      id: coachOf.id,
+      back: opened.title ?? "Class",
+      onBack: () => setCoachOf(null),
+      onClass: (klass) => {
+        clear();
+        setCoachOf(null);
+        // What they filter by may leave the class out: it is asked for by its day alone.
+        find.clear();
+        find.pickDay(dateIn(klass.startsAt, klass.timeZone));
+        setOpenId(klass.id);
+      },
+    });
+  }
+  const coach = opened?.staffMember?.id;
   const refusedHere = problem && problem.classId === opened?.id ? problem : null;
   return (
     <View style={{ flex: 1 }}>
@@ -1156,6 +1184,10 @@ export function TimetableScreen({
             bookingFor(opened.id, mine.data?.bookings),
             waitingFor(opened.id, mine.data?.bookings),
             now,
+          ).map((fact) =>
+            coach && coaches?.has(coach) && fact.label === t("gym.bookings.coach")
+              ? { ...fact, onPress: () => setCoachOf({ classId: opened.id, id: coach }) }
+              : fact,
           )}
           notice={noticeOf(opened)}
           toast={toast}

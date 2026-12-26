@@ -155,9 +155,12 @@ export const PACK_ROLE_WRITES: readonly string[] = [
  * The file operations a pack role reaches when a part of it declares `uploads` (ADR 0834, amended
  * 2026-12-23): a waiting upload of its own (never onto a note), which only a tool of its pack that
  * it may call attaches to a record. Nothing else of files: no serve, no delete, no read of bytes
- * for an agent, nothing of the storage cap. What it uploaded it cannot read back.
+ * for an agent, nothing of the storage cap. What it uploaded it cannot read back, but for its
+ * holder's own certificates (stage 186, ADR 2460): `file.serve` answers those and nothing else to
+ * an account with a pack role.
  */
 export const PACK_ROLE_UPLOADS: readonly string[] = ["file.checkUpload", "file.upload"];
+export const PACK_ROLE_OWN_FILE = "file.serve";
 
 /** The reads a pack role's `read` opens, on the objects it lists. Nothing else reads for it. */
 export const PACK_ROLE_READS: readonly string[] = ["record.get", "record.list"];
@@ -722,7 +725,9 @@ export function packRoleReaches(role: HeldPackRole, op: AnyOperation): boolean {
   if (PACK_ROLE_CORE_READS.includes(op.name)) return true;
   if (PACK_ROLE_TODAY.includes(op.name)) return true;
   if (PACK_ROLE_PEOPLE.includes(op.name)) return role.people === "basics";
-  if (PACK_ROLE_UPLOADS.includes(op.name)) return role.uploads === true;
+  if (PACK_ROLE_UPLOADS.includes(op.name) || op.name === PACK_ROLE_OWN_FILE) {
+    return role.uploads === true;
+  }
   if (PACK_ROLE_TEXTS.includes(op.name)) return readsItsPeoplesTexts(role);
   if (op.name === PACK_ROLE_CONTACTS) return Object.values(role.mine ?? {}).some((r) => r.contacts);
   if (op.name === PACK_ROLE_FIT) return Object.keys(role.mine ?? {}).length > 0;
@@ -938,6 +943,8 @@ export function packRoleAllows(role: HeldPackRole, op: AnyOperation, input: unkn
   if (PACK_ROLE_UPLOADS.includes(op.name)) {
     return role.uploads === true && (input as { note?: unknown } | null)?.note === undefined;
   }
+  // One file: the operation serves this account its own certificates and no other (ADR 2460).
+  if (op.name === PACK_ROLE_OWN_FILE) return role.uploads === true;
   // The texts of the People its holder looks after (stage 98): the operation holds the limit.
   if (PACK_ROLE_TEXTS.includes(op.name)) return readsItsPeoplesTexts(role);
   // The People a reached record names (record.contacts): only of an object whose reach declares

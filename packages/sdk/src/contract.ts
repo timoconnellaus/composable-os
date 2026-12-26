@@ -2262,6 +2262,12 @@ export interface StaffingRulesSpec {
     payPeriodStart?: string;
     /** The day of the month (1 to 28) a monthly period starts: a number setting. */
     payPeriodDay?: string;
+    /** What a certificate that has run out does (ADR 2460): a select of `warn` and `block`. */
+    certificateRule?: string;
+    /** Days before a certificate ends its first reminder goes (0: none). A number setting. */
+    certificateRemindFirst?: string;
+    /** Days before a certificate ends its last reminder goes (0: none). A number setting. */
+    certificateRemindLast?: string;
   };
 }
 

@@ -36,7 +36,7 @@ Tool-only (a shipped pack's tool): put a staff account on a shift, or nobody (nu
 | `shift.startsAt` | string or null | yes |   |   |
 | `shift.endsAt` | string or null | yes |   |   |
 | `warnings` | array of object | yes |   |   |
-| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
+| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"certificate"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
 | `warnings[].object` | string | yes |   |   |
 | `warnings[].id` | string | yes |   |   |
 | `warnings[].account` | string or null | yes |   |   |
@@ -179,7 +179,7 @@ Tool-only (a shipped pack's tool): who could be put on a shift, for someone who 
 | `people[].eligible` | boolean | yes |   |   |
 | `people[].noProfile` | boolean | yes |   |   |
 | `people[].warnings` | array of object | yes |   |   |
-| `people[].warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
+| `people[].warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"certificate"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
 | `people[].warnings[].object` | string | yes |   |   |
 | `people[].warnings[].id` | string | yes |   |   |
 | `people[].warnings[].account` | string or null | yes |   |   |
@@ -190,7 +190,357 @@ Tool-only (a shipped pack's tool): who could be put on a shift, for someone who 
 | `people[].clash.title` | string | yes |   |   |
 | `people[].clash.startsAt` | string | yes |   |   |
 | `people[].clash.endsAt` | string | yes |   |   |
+| `people[].blocked` | boolean | yes |   |   |
 | `truncated` | boolean | yes |   | More staff than one answer works out |
+
+## staffing.certificates.asked
+
+Tool-only (a shipped pack's tool): the certificates the business asks its staff for (first aid, a working with children check): each one's name, whether it is needed or nice to have, how many months it lasts and who needs it (kinds of work, staff roles). For someone who rosters, also the kinds of work and roles to choose from, each kind with whether it is for children only. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Also | called only from a tool's run (`toolOnly`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `certificates` | array of object | yes |   |   |
+| `certificates[].id` | string | yes |   |   |
+| `certificates[].name` | string | yes |   |   |
+| `certificates[].needed` | boolean | yes |   | Needed; false is nice to have, which never stops anybody |
+| `certificates[].lastsMonths` | integer or null | yes |   |   |
+| `certificates[].needs` | array of object | yes |   |   |
+| `certificates[].needs[].object` | string | yes | min length 1, max length 81 | A kind of work's object (a class type), or "role" |
+| `certificates[].needs[].id` | string | yes | min length 1, max length 90 | The kind's record, or the staff role |
+| `rosters` | boolean | yes |   |   |
+| `maySet` | boolean | yes |   | The reader may change what one that has run out does (an admin) |
+| `rule` | `"warn"`, `"block"` | yes |   | What one that has run out does |
+| `remindDays` | array of integer | yes |   |   |
+| `kinds` | array of object | yes |   |   |
+| `kinds[].object` | string | yes |   |   |
+| `kinds[].objectLabel` | string | yes |   |   |
+| `kinds[].id` | string | yes |   |   |
+| `kinds[].name` | string | yes |   |   |
+| `kinds[].children` | boolean | yes |   | Its ages are all under 18 |
+| `roles` | array of object | yes |   |   |
+| `roles[].id` | string | yes |   |   |
+| `roles[].label` | string | yes |   |   |
+
+## staffing.certificates.check
+
+Tool-only (a shipped pack's tool): say you have checked a certificate a member of staff holds, so it counts, or that it no longer does. Someone who rosters, never for their own (an admin may). Only a person.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Also | called only from a tool's run (`toolOnly`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string (starts_with) | yes | max length 64, pattern `^sct_.*` |   |
+| `checked` | boolean |   | default `true` |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `checked` | boolean | yes |   |   |
+
+## staffing.certificates.drop
+
+Tool-only (a shipped pack's tool): delete a certificate a member of staff holds, with its file. Their own while nobody has checked it, or anybody's for someone who rosters. It can't be brought back. Only a person.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Also | called only from a tool's run (`toolOnly`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string (starts_with) | yes | max length 64, pattern `^sct_.*` |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+
+## staffing.certificates.hold
+
+Tool-only (a shipped pack's tool): add a certificate a member of staff holds (its number, the dates it covers and a photo or file of it the caller uploaded), or correct one nobody has checked yet. A person's own, or anybody's for someone who rosters, who is then the one who checked it. One a person adds for themselves counts once somebody who rosters has checked it. A new one is added beside the old, which counts until it ends. Only a person.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Also | called only from a tool's run (`toolOnly`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string (starts_with) |   | max length 64, pattern `^sct_.*` | Left out: a new one |
+| `account` | string |   | min length 1, max length 64 | Whose; left out: your own |
+| `certificate` | string (starts_with) | yes | max length 64, pattern `^crt_.*` |   |
+| `number` | string or null |   | default `null` |   |
+| `from` | string or null |   | default `null` |   |
+| `until` | string or null |   | default `null` |   |
+| `file` | string (starts_with) or null |   |   | A file you uploaded; null takes the old one away; left out keeps it |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `checked` | boolean | yes |   |   |
+
+## staffing.certificates.person
+
+Tool-only (a shipped pack's tool): one member of staff's certificates: how they stand on each the business asks of them, everything they hold (number, dates, file, who checked it), and their work ahead that needs a stand-in. A person's own; someone who rosters reads anybody's. Only for a person at the screen, and a read of somebody else's is recorded. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Also | called only from a tool's run (`toolOnly`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `account` | string |   | min length 1, max length 64 | Left out: your own |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `account` | string | yes |   |   |
+| `name` | string | yes |   |   |
+| `own` | boolean | yes |   |   |
+| `mayCheck` | boolean | yes |   | The reader may say these are checked |
+| `standing` | array of object | yes |   |   |
+| `standing[].certificate` | string | yes |   |   |
+| `standing[].name` | string | yes |   |   |
+| `standing[].needed` | boolean | yes |   | This person needs it; false is nice to have |
+| `standing[].state` | `"fine"`, `"soon"`, `"ran_out"`, `"missing"`, `"unchecked"`, `"not_started"` | yes |   | fine; soon (it ends within the first reminder's days); ran_out; missing (none on file); unchecked (waiting for whoever rosters to check it); not_started |
+| `standing[].until` | string or null | yes |   | The last day it covers, or null when it doesn't end |
+| `held` | array of object | yes |   |   |
+| `held[].id` | string | yes |   |   |
+| `held[].certificate` | string | yes |   |   |
+| `held[].name` | string | yes |   |   |
+| `held[].number` | string or null | yes |   |   |
+| `held[].from` | string or null | yes |   |   |
+| `held[].until` | string or null | yes |   |   |
+| `held[].file` | object or null | yes |   | Served by /api/files/&lt;id&gt; to its holder and whoever rosters |
+| `held[].file.id` | string | yes |   |   |
+| `held[].file.name` | string | yes |   |   |
+| `held[].file.type` | string | yes |   |   |
+| `held[].shown` | boolean | yes |   | Its holder shows its name on their own page |
+| `held[].checkedBy` | string or null | yes |   | Who checked it, by name; null: nobody has yet |
+| `held[].checkedAt` | string or null | yes |   |   |
+| `asked` | array of object | yes |   |   |
+| `asked[].id` | string | yes |   |   |
+| `asked[].name` | string | yes |   |   |
+| `asked[].lastsMonths` | integer or null | yes |   |   |
+| `standIns` | array of object | yes |   |   |
+| `standIns[].object` | string | yes |   |   |
+| `standIns[].id` | string | yes |   |   |
+| `standIns[].title` | string | yes |   |   |
+| `standIns[].startsAt` | string | yes |   |   |
+| `standIns[].endsAt` | string or null | yes |   |   |
+| `standIns[].account` | string | yes |   |   |
+| `standIns[].name` | string | yes |   |   |
+| `standIns[].why` | array of string | yes |   |   |
+
+## staffing.certificates.remove
+
+Tool-only (a shipped pack's tool): stop asking for a certificate. Nobody needs it from then on, and nobody is reminded of it; what people hold of it is kept, and asking for one of the same name again starts afresh. Someone who rosters; an AI's request waits for a person.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Also | called only from a tool's run (`toolOnly`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string (starts_with) | yes | max length 64, pattern `^crt_.*` |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+
+## staffing.certificates.save
+
+Tool-only (a shipped pack's tool): add a certificate the business asks its staff for, or change one: its name, whether it is needed (or nice to have), how many months it lasts and who needs it (kinds of work and staff roles; the whole list each time). Someone who rosters; an AI's request waits for a person. Nobody is taken off work they already have.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Also | called only from a tool's run (`toolOnly`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string (starts_with) |   | max length 64, pattern `^crt_.*` | Left out: a new one |
+| `name` | string | yes | min length 1, max length 80 |   |
+| `needed` | boolean | yes |   |   |
+| `lastsMonths` | integer or null | yes |   |   |
+| `needs` | array of object | yes | at most 300 |   |
+| `needs[].object` | string | yes | min length 1, max length 81 | A kind of work's object (a class type), or "role" |
+| `needs[].id` | string | yes | min length 1, max length 90 | The kind's record, or the staff role |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `name` | string | yes |   |   |
+| `needed` | boolean | yes |   | Needed; false is nice to have, which never stops anybody |
+| `lastsMonths` | integer or null | yes |   |   |
+| `needs` | array of object | yes |   |   |
+| `needs[].object` | string | yes | min length 1, max length 81 | A kind of work's object (a class type), or "role" |
+| `needs[].id` | string | yes | min length 1, max length 90 | The kind's record, or the staff role |
+
+## staffing.certificates.show
+
+Tool-only (a shipped pack's tool): whether a certificate of your own is named on your page. Customers read its name and nothing else, and only while it is checked and in date. Only the person it belongs to.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Also | called only from a tool's run (`toolOnly`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string (starts_with) | yes | max length 64, pattern `^sct_.*` |   |
+| `shown` | boolean | yes |   |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `shown` | boolean | yes |   |   |
+
+## staffing.certificates.shown
+
+Tool-only (a shipped pack's tool): the names of the certificates a member of staff chose to show on their page, by their staff profile. Only ones somebody has checked and that are in date today; never a date, a number, a file or whether one is missing. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer`, `public` |
+| Also | called only from a tool's run (`toolOnly`); host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 | The staff profile's object |
+| `ids` | array of string | yes | at least 1, at most 50 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].names` | array of string | yes |   |   |
+
+## staffing.certificates.start
+
+Ask staff for some certificates by name (First aid, CPR), none of them needed yet, so nobody is warned about or stopped by one. A name already asked for is left as it is. What a new business starts with; who needs each is said afterwards. Admins only.
+
+|  |  |
+| --- | --- |
+| Permission | `settings:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `names` | array of string | yes | at least 1, at most 10 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `added` | array of string | yes |   |   |
+
+## staffing.certificates.team
+
+Tool-only (a shipped pack's tool): how the staff stand on the certificates the business asks for: per person, each one they need or hold and whether it is fine, runs out soon, ran out, is missing or waits to be checked; and the work in the next four weeks whose person lacks one it needs, to find a stand-in. Someone who rosters. No numbers or files. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Also | called only from a tool's run (`toolOnly`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `people` | array of object | yes |   |   |
+| `people[].account` | string | yes |   |   |
+| `people[].name` | string | yes |   |   |
+| `people[].certificates` | array of object | yes |   |   |
+| `people[].certificates[].certificate` | string | yes |   |   |
+| `people[].certificates[].name` | string | yes |   |   |
+| `people[].certificates[].needed` | boolean | yes |   | This person needs it; false is nice to have |
+| `people[].certificates[].state` | `"fine"`, `"soon"`, `"ran_out"`, `"missing"`, `"unchecked"`, `"not_started"` | yes |   | fine; soon (it ends within the first reminder's days); ran_out; missing (none on file); unchecked (waiting for whoever rosters to check it); not_started |
+| `people[].certificates[].until` | string or null | yes |   | The last day it covers, or null when it doesn't end |
+| `standIns` | array of object | yes |   |   |
+| `standIns[].object` | string | yes |   |   |
+| `standIns[].id` | string | yes |   |   |
+| `standIns[].title` | string | yes |   |   |
+| `standIns[].startsAt` | string | yes |   |   |
+| `standIns[].endsAt` | string or null | yes |   |   |
+| `standIns[].account` | string | yes |   |   |
+| `standIns[].name` | string | yes |   |   |
+| `standIns[].why` | array of string | yes |   |   |
+| `truncated` | boolean | yes |   |   |
 
 ## staffing.check
 
@@ -216,7 +566,7 @@ Tool-only (a shipped pack's tool): the dry run of putting someone on a shift. Fo
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `warnings` | array of object | yes |   |   |
-| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
+| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"certificate"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
 | `warnings[].object` | string | yes |   |   |
 | `warnings[].id` | string | yes |   |   |
 | `warnings[].account` | string or null | yes |   |   |
@@ -230,7 +580,7 @@ Tool-only (a shipped pack's tool): the dry run of putting someone on a shift. Fo
 
 ## staffing.due
 
-Platform use only (the minute cron, as the host): open offers past their cut-off lapse and their offerers and the rosterers are told; once a day the rosterers hear of every shift with nobody on it in the uncovered window; a time entry left open past its finish is marked finish missing and its person told; once a day each approver hears how many time entries wait. Returns what it did.
+Platform use only (the minute cron, as the host): open offers past their cut-off lapse and their offerers and the rosterers are told; once a day the rosterers hear of every shift with nobody on it in the uncovered window; a time entry left open past its finish is marked finish missing and its person told; once a day each approver hears how many time entries wait, and whoever holds a certificate about to end is reminded, with whoever rosters. Returns what it did.
 
 |  |  |
 | --- | --- |
@@ -253,6 +603,7 @@ No fields.
 | `uncovered` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `finishMissing` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `certificates` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 
 ## staffing.feed.revoke
 
@@ -398,7 +749,7 @@ Tool-only (a shipped pack's tool): put a shift of a weekly pattern back to its p
 | `object` | string | yes |   |   |
 | `id` | string | yes |   |   |
 | `warnings` | array of object | yes |   |   |
-| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
+| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"certificate"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
 | `warnings[].object` | string | yes |   |   |
 | `warnings[].id` | string | yes |   |   |
 | `warnings[].account` | string or null | yes |   |   |
@@ -1999,7 +2350,7 @@ Tool-only (a shipped pack's tool): take an offered shift. Nobody approves it, be
 | `shift.startsAt` | string or null | yes |   |   |
 | `shift.endsAt` | string or null | yes |   |   |
 | `warnings` | array of object | yes |   |   |
-| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
+| `warnings[].code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"certificate"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
 | `warnings[].object` | string | yes |   |   |
 | `warnings[].id` | string | yes |   |   |
 | `warnings[].account` | string or null | yes |   |   |
@@ -2793,7 +3144,7 @@ Tool-only (a shipped pack's tool): the roster, every live shift of every kind (c
 | `shifts[].offer.to` | string or null | yes |   |   |
 | `shifts[].offer.from` | string or null | yes |   |   |
 | `shifts[].warnings` | array of object or null | yes |   | Someone who rosters only (null otherwise): unavailable, not_qualified, uncovered |
-| `shifts[].warnings.code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
+| `shifts[].warnings.code` | `"unavailable"`, `"not_qualified"`, `"uncovered"`, `"certificate"`, `"outside_hours"`, `"client_busy"` | yes |   |   |
 | `shifts[].warnings.object` | string | yes |   |   |
 | `shifts[].warnings.id` | string | yes |   |   |
 | `shifts[].warnings.account` | string or null | yes |   |   |

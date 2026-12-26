@@ -82,6 +82,14 @@ export const ALLOWED = {
     words: ["member"],
     why: "The account role `member`.",
   },
+  "packages/core/src/operations/user-places.ts": {
+    words: ["member"],
+    why: "The account role `member`, which a manager holds.",
+  },
+  "packages/core/src/product.ts": {
+    words: ["member"],
+    why: "The account role `member`, in the platform's own words for the staff roles.",
+  },
   "packages/core/src/operations/invite.ts": {
     words: ["member"],
     why: "The account role `member`.",

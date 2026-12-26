@@ -63,6 +63,13 @@ export const sideMenu: SideMenu = {
           holds: [{ screen: "bookings/oneToOnes" }, { list: "bookings.appointment" }],
           words: ["appointments", "personal training", "pt"],
         },
+        // What members read about a coach, for the coach to write.
+        {
+          key: "myPage",
+          label: "My page",
+          holds: [{ screen: "bookings/myPage" }],
+          words: ["photo", "about me"],
+        },
         {
           key: "rooms",
           label: "Rooms",
@@ -232,8 +239,8 @@ export const sideMenu: SideMenu = {
         {
           key: "staff",
           label: "Staff",
-          holds: [{ screen: "rostering/qualifications" }],
-          words: ["who may do what", "qualifications", "coaches"],
+          holds: [{ screen: "rostering/qualifications" }, { screen: "rostering/certificates" }],
+          words: ["who may do what", "qualifications", "coaches", "certificates"],
         },
         {
           key: "checklists",
@@ -331,6 +338,11 @@ export const sideMenu: SideMenu = {
             { screen: "knowledge/procedures", label: "All procedures" },
           ],
         },
+        {
+          key: "myCertificates",
+          label: "My certificates",
+          holds: [{ screen: "rostering/myCertificates" }],
+        },
       ],
     },
   ],
@@ -390,10 +402,28 @@ export const sideMenu: SideMenu = {
       bar: ["today", "classes", "members", "inbox"],
       add: ["member", "booking", "task"],
     },
+    // The front desk's areas, with the roster, refunds and reports. Everybody's time off is in Team;
+    // their own they find by search, since one name can't stand for both.
+    manager: {
+      areas: [
+        "today",
+        "inbox",
+        "classes",
+        { key: "members", pages: ["everyone", "enquiries", "plans"] },
+        { key: "shop", pages: ["ordersToSend", "items", "stock"] },
+        "money",
+        "team",
+        "equipment",
+        "reports",
+        { key: "myShifts", pages: ["shifts", "toRead", "myCertificates"] },
+      ],
+      bar: ["today", "classes", "members", "team", "inbox"],
+      add: ["member", "booking", "class", "task"],
+    },
     staffmember: {
       areas: [
         "today",
-        { key: "classes", pages: ["timetable", "oneToOnes"] },
+        { key: "classes", pages: ["timetable", "oneToOnes", "myPage"] },
         { key: "members", pages: ["everyone"] },
         { key: "programs", pages: ["classPrograms", "clients", "exercises"] },
         "myShifts",

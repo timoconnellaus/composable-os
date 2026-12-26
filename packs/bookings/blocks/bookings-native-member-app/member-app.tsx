@@ -62,6 +62,7 @@ export function memberTabs({
   training,
   trainingParts = [],
   bookings,
+  coaches,
   Qr,
   storage,
   hours,
@@ -87,6 +88,8 @@ export function memberTabs({
     ComponentProps<typeof BookingsScreen>["bookings"] &
     CheckInHooks &
     HouseRulesHooks;
+  /** The coaches' own pages (`useCoachPages`), opened from a class. */
+  coaches?: ComponentProps<typeof TimetableScreen>["coaches"];
   /** Draws a QR code. With it, Account has the member's check-in code. */
   Qr?: QrCode;
   /** Keeps what they filter classes by on this phone. Without it the filter lasts while the app is open. */
@@ -163,6 +166,7 @@ export function memberTabs({
                   bookings={bookings}
                   agreements={account.agreements}
                   storage={storage}
+                  coaches={coaches}
                   onOneToOne={
                     book.some((part) => part?.key === ONE_TO_ONES)
                       ? () => toPart("book", ONE_TO_ONES)

@@ -72,7 +72,10 @@ as best practice without asking, below). Build may start.
   emails, dashboards.
 
 - **Step 5** — not built — needs: step 2 — Staff limits: `core_user_location` (1391), `user.locations.*`,
-  the limit beside "today", the registry-wide test.
+  the limit beside "today", the registry-wide test. Part of it came with
+  [stage 186](186-coach-profiles-and-certificates.md) (2026-12-25, ADR 2461): `core_user_location`
+  (migration 2660), `user.setLocations`, and the limit on what an account other than an admin
+  changes, at one place in the pipeline. Left: what each may read.
 
 - **Step 6** — not built — needs: step 5 — Rostering: duty series and duty shifts located, the grid
   filter, offers and notices by location, the warning.

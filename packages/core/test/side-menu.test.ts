@@ -21,6 +21,7 @@ import {
   sideMenuSwitch,
 } from "../src/index.ts";
 import type { MyPlaces } from "../src/operations/places.ts";
+import { managerGrants } from "../src/operations/user-places.ts";
 import { CORE_SETTINGS } from "../src/places.ts";
 import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
@@ -261,16 +262,38 @@ describe("the gym's menu, by role", () => {
     const answer = await mine(await account(ROLES[3]));
     expect(drawn(answer)).toEqual({
       Today: ["Today"],
-      Classes: ["Timetable", "One to ones"],
+      Classes: ["Timetable", "One to ones", "My page"],
       Members: ["Everyone"],
       Programs: ["Class programs", "Exercises"],
-      "My shifts": ["Shifts", "Time off", "To read"],
+      "My shifts": ["Shifts", "Time off", "To read", "My certificates"],
     });
     expect(sideOf(answer)).toMatchObject({
       bar: ["today", "classes", "members", "programs", "myShifts"],
       more: false,
       settings: null,
     });
+  });
+
+  // A manager is a member with more granted (ADR 2461), which no role of the menu says.
+  it("gives a manager the roster, refunds and reports, and the front desk none of them", async () => {
+    await use("gym", "on");
+    const desk = drawn(await mine(await account(ROLES[1])));
+    for (const area of ["Money", "Team", "Reports"]) expect(desk).not.toHaveProperty(area);
+    const manager = await account(ROLES[1]);
+    await rawSql.run(
+      "UPDATE core_user SET granted_permissions = ? WHERE id = ?",
+      JSON.stringify(await managerGrants(db.query)),
+      manager.id,
+    );
+    await db.query
+      .insertInto("core_staff_manager")
+      .values({ account_id: manager.id, set_by: owner.id, set_at: NOW })
+      .execute();
+    const theirs = drawn(await mine(manager));
+    expect(theirs.Money).toContain("Payments");
+    expect(theirs.Team).toEqual(expect.arrayContaining(["Roster", "Time off", "Staff"]));
+    expect(theirs.Reports).toEqual(["Reports"]);
+    expect(theirs["My shifts"]).toEqual(["Shifts", "To read", "My certificates"]);
   });
 
   it("gives the owner the agreed areas and one Settings, with its own menu", async () => {

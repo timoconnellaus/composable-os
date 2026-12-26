@@ -1,6 +1,6 @@
 // Settings → Users and roles (admin): every user (user.list) with their role (user.updateRole),
 // pack role (user.setPackRole, ADR 0436) and permissions granted one by one (user.setPermissions,
-// ADR 0449); staff invites (user.invite, user.invites, user.revokeInvite, ADR 0455); and the
+// ADR 0449); who is a manager and where each person works (user.places, ADR 2461); staff invites (user.invite, user.invites, user.revokeInvite, ADR 0455); and the
 // connection the host's own mail goes out from (sign-in codes and invite notices). The last
 // admin cannot be demoted; that refusal is shown inline on the row.
 
@@ -54,6 +54,15 @@ import { toast } from "sonner";
 import { UnconfirmedEmailNotice } from "#/components/confirm-email";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
+import {
+  packOfChoice,
+  RoleChoice,
+  STAFF_ROLES,
+  type StaffRole,
+  useStaffAccess,
+  WorksAtDialog,
+  WorksAtSwitches,
+} from "#/components/settings/staff-access";
 import { formatDate, initials } from "#/lib/format";
 import { splitGrants, toggledGrants } from "#/lib/grants";
 import { OperationCallError } from "#/lib/operations";
@@ -64,14 +73,6 @@ export const Route = createFileRoute("/_app/settings/users")({
   staticData: { pageWidth: "standard" },
   component: UsersPage,
 });
-
-type Role = "admin" | "member" | "viewer";
-
-const ROLE_COPY: Record<Role, { label: string; description: string }> = {
-  admin: { label: "Admin", description: "Everything, including users, policy and erase" },
-  member: { label: "Member", description: "Read and write records" },
-  viewer: { label: "Viewer", description: "Read only" },
-};
 
 const NONE = "__none__";
 /** The host's built-in sender in the host's mail list (ADR 0991): choosing it chooses none. */
@@ -103,17 +104,26 @@ function UsersPage() {
       {isAdmin && <InviteCard />}
       {isAdmin && <PendingInvites />}
       <UserList />
-      <dl className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-[6rem_1fr]">
-        {(Object.keys(ROLE_COPY) as Role[]).map((r) => (
-          <div key={r} className="contents">
-            <dt className="font-medium">{ROLE_COPY[r].label}</dt>
-            <dd>{ROLE_COPY[r].description}</dd>
-          </div>
-        ))}
-      </dl>
+      <RoleWordsList />
       {isAdmin && <HostMailCard />}
       {isAdmin && <CustomerSignupCard />}
     </PageLayout>
+  );
+}
+
+/** What each role may do, in the business's own words for them. */
+function RoleWordsList() {
+  const { roles } = useStaffAccess();
+  if (!roles) return null;
+  return (
+    <dl className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-[6rem_1fr]">
+      {STAFF_ROLES.map((r) => (
+        <div key={r} className="contents">
+          <dt className="font-medium">{roles[r].label}</dt>
+          <dd>{roles[r].description}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -183,8 +193,12 @@ function InviteCard() {
   const { packRoles, grantable } = useAccessChoices();
   const invite = useOpMutation("user.invite", { invalidates: ["user.invites"] });
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<Role>("member");
-  const [packRole, setPackRole] = useState<string>(NONE);
+  const { roles, locations } = useStaffAccess();
+  // One choice of every role there is: a pack's fixed role, or core's.
+  const [choice, setChoice] = useState<string>("member");
+  const packRole = packOfChoice(choice);
+  const role = packRole ? "member" : (choice as StaffRole);
+  const [worksAt, setWorksAt] = useState<string[]>([]);
   const [permissions, setPermissions] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -194,11 +208,14 @@ function InviteCard() {
     try {
       const result = await invite.mutateAsync({
         email,
-        role,
-        packRole: packRole === NONE ? null : packRole,
+        role: role === "manager" ? "member" : role,
+        manager: role === "manager",
+        packRole,
+        // An admin works everywhere.
+        locations: role === "admin" ? [] : worksAt,
         // A fixed role's account may be granted a pack's permissions only (ADR 0600).
         permissions:
-          packRole === NONE
+          packRole === null
             ? permissions
             : permissions.filter((p) =>
                 grantable.some((g) => g.permission === p && g.forFixedRole),
@@ -213,7 +230,8 @@ function InviteCard() {
       );
       setEmail("");
       setPermissions([]);
-      setPackRole(NONE);
+      setChoice("member");
+      setWorksAt([]);
     } catch (caught) {
       setError(errorMessage(caught));
     }
@@ -239,56 +257,24 @@ function InviteCard() {
               onChange={(e) => setEmail(e.target.value)}
             />
           </Field>
-          <div className="flex flex-wrap gap-4">
-            <Field className="grid gap-1.5">
-              <FieldLabel htmlFor="invite-role">Role</FieldLabel>
-              <Select
-                value={role}
-                onValueChange={(v) => setRole(v as Role)}
-                disabled={packRole !== NONE}
-              >
-                <SelectTrigger id="invite-role" className="w-36">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(Object.keys(ROLE_COPY) as Role[]).map((r) => (
-                    <SelectItem key={r} value={r}>
-                      {ROLE_COPY[r].label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            {packRoles.length > 0 && (
-              <Field className="grid gap-1.5">
-                <FieldLabel htmlFor="invite-pack-role">Fixed role</FieldLabel>
-                <Select value={packRole} onValueChange={setPackRole}>
-                  <SelectTrigger id="invite-pack-role" className="w-56">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NONE}>None</SelectItem>
-                    {packRoles.map((r) => (
-                      <SelectItem key={r.name} value={r.name}>
-                        {r.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            )}
-          </div>
-          {packRole !== NONE && (
+          {roles ? (
+            <RoleChoice value={choice} onChange={setChoice} roles={roles} packRoles={packRoles} />
+          ) : (
+            <Skeleton className="h-28" />
+          )}
+          {locations.length > 0 && role !== "admin" && (
+            <WorksAtSwitches locations={locations} value={worksAt} onChange={setWorksAt} />
+          )}
+          {packRole && (
             <p className="text-xs text-muted-foreground">
-              {listedPackRole(packRoles, packRole)?.description} This, and what you tick below, is
-              all the account may do.
+              What the role says, and what you tick below, is all the account may do.
             </p>
           )}
           <PermissionChecks
             idPrefix="invite"
             value={permissions}
             onChange={setPermissions}
-            fixedRole={packRole !== NONE}
+            fixedRole={packRole !== null}
           />
           {error && <FieldError>{error}</FieldError>}
           <Button type="submit" className="justify-self-start" disabled={invite.isPending}>
@@ -303,6 +289,7 @@ function InviteCard() {
 function PendingInvites() {
   const invites = useOp("user.invites", {});
   const { packRoles } = useAccessChoices();
+  const access = useStaffAccess();
   const revoke = useOpMutation("user.revokeInvite", { invalidates: ["user.invites"] });
   if (invites.isPending) return <Skeleton className="h-16" />;
   if (invites.isError) {
@@ -332,12 +319,14 @@ function PendingInvites() {
                 {invite.status === "expired"
                   ? `Expired ${formatDate(invite.expiresAt)}`
                   : `Expires ${formatDate(invite.expiresAt)}`}
+                {invite.locations.length > 0 &&
+                  ` · Works at ${access.placeNames(invite.locations)}`}
               </span>
             </div>
             <Badge variant="outline">
               {invite.packRole
                 ? (listedPackRole(packRoles, invite.packRole)?.label ?? "Fixed role")
-                : ROLE_COPY[invite.role].label}
+                : access.roles?.[invite.manager ? "manager" : invite.role].label}
             </Badge>
             {invite.permissions.map((p) => (
               <Badge key={p} variant="secondary">
@@ -372,10 +361,13 @@ function UserList() {
   const { isAdmin, user: me } = Route.useRouteContext();
   const users = useOp("user.list", ALL_USERS_INPUT);
   const { packRoles } = useAccessChoices();
+  const access = useStaffAccess();
   const update = useOpMutation("user.updateRole");
   const setPack = useOpMutation("user.setPackRole");
+  const setManager = useOpMutation("user.setManager");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [granting, setGranting] = useState<ListedUser | null>(null);
+  const [placing, setPlacing] = useState<ListedUser | null>(null);
 
   async function run(id: string, action: () => Promise<string>) {
     setErrors(({ [id]: _, ...rest }) => rest);
@@ -388,7 +380,17 @@ function UserList() {
     }
   }
 
-  if (users.isPending) return <Skeleton className="h-40" />;
+  /** Gives the role: a manager is a member first, so an admin or a viewer is made one before. */
+  async function giveRole(user: ListedUser, next: StaffRole) {
+    if (next !== "manager") {
+      await update.mutateAsync({ id: user.id, role: next });
+      return;
+    }
+    if (user.role === "admin") await update.mutateAsync({ id: user.id, role: "member" });
+    await setManager.mutateAsync({ id: user.id, manager: true });
+  }
+
+  if (users.isPending || (!access.ready && !access.error)) return <Skeleton className="h-40" />;
   if (users.isError) {
     return (
       <ErrorState
@@ -398,12 +400,17 @@ function UserList() {
       />
     );
   }
+  const roles = access.roles;
+  if (!roles) {
+    return <ErrorState title="Could not load roles" error={access.error} onRetry={access.retry} />;
+  }
   return (
     <>
       <ul className="grid divide-y rounded-md border" aria-label="Users">
         {users.data.items.map((u) => {
           const name = u.name ?? u.email ?? u.id;
-          const role = u.role ?? "member";
+          const role = access.roleOf(u);
+          const worksAt = access.worksAt(u.id);
           return (
             <li
               key={u.id}
@@ -424,6 +431,11 @@ function UserList() {
                   {u.email}
                   {u.createdAt ? ` · joined ${formatDate(u.createdAt)}` : ""}
                 </span>
+                {access.locations.length > 0 && worksAt.length > 0 && (
+                  <span className="text-xs text-muted-foreground">
+                    Works at {access.placeNames(worksAt)}
+                  </span>
+                )}
                 {(u.permissions ?? []).length > 0 && (
                   <span className="text-xs text-muted-foreground">
                     Also: {(u.permissions ?? []).join(", ")}
@@ -471,19 +483,19 @@ function UserList() {
                       value={role}
                       onValueChange={(next) =>
                         void run(u.id, async () => {
-                          const result = await update.mutateAsync({ id: u.id, role: next as Role });
-                          return `${name} is now ${ROLE_COPY[result.role].label.toLowerCase()}`;
+                          await giveRole(u, next as StaffRole);
+                          return `${name}'s role is now ${roles[next as StaffRole].label}`;
                         })
                       }
-                      disabled={update.isPending}
+                      disabled={update.isPending || setManager.isPending}
                     >
                       <SelectTrigger size="sm" className="w-32" aria-label={`Role for ${name}`}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {(Object.keys(ROLE_COPY) as Role[]).map((r) => (
+                        {STAFF_ROLES.map((r) => (
                           <SelectItem key={r} value={r}>
-                            {ROLE_COPY[r].label}
+                            {roles[r].label}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -494,19 +506,38 @@ function UserList() {
                       Permissions
                     </Button>
                   )}
+                  {access.locations.length > 0 && role !== "admin" && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Where ${name} works`}
+                      onClick={() => setPlacing(u)}
+                    >
+                      Works at
+                    </Button>
+                  )}
                   {u.packRole && <FixedRoleGrants user={u} />}
                 </>
               ) : (
                 <Badge variant="outline">
                   {u.packRole
                     ? (listedPackRole(packRoles, u.packRole)?.label ?? "Fixed role")
-                    : ROLE_COPY[role].label}
+                    : roles[role].label}
                 </Badge>
               )}
             </li>
           );
         })}
       </ul>
+      {placing && (
+        <WorksAtDialog
+          user={placing.id}
+          name={placing.name ?? placing.email ?? placing.id}
+          locations={access.locations}
+          current={access.worksAt(placing.id)}
+          onClose={() => setPlacing(null)}
+        />
+      )}
       {granting && <GrantsDialog user={granting} onClose={() => setGranting(null)} />}
     </>
   );
