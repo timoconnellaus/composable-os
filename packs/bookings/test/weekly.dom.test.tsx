@@ -31,7 +31,11 @@ afterEach(() => {
   el.remove();
 });
 
-const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+// Turns, not a wait in milliseconds: on a busy machine an answer can take longer than any one wait.
+const settle = () =>
+  act(async () => {
+    for (let i = 0; i < 20; i++) await new Promise((done) => setTimeout(done, 0));
+  });
 const words = () => document.body.textContent ?? "";
 async function until<T>(what: string, read: () => T | null | undefined | false): Promise<T> {
   for (let tries = 0; tries < 200; tries++) {
