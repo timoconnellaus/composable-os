@@ -1612,14 +1612,22 @@ async function myBookings(
   return { items: items.slice(0, input.limit), classes, types };
 }
 
-/** Whether a waiter is being asked about a place, or was told of one, that they may still have. */
-function placeFor(values: Record<string, unknown>): "asked" | "open" | null {
+/**
+ * Where a waiter stands with the last place that came free: asked and still in time, told of one
+ * that is still free, or somebody else has it. null when there was none, or they said no to it.
+ */
+function placeFor(
+  values: Record<string, unknown>,
+  full: boolean,
+): "asked" | "open" | "gone" | null {
   if (text(values.state) !== "waiting") return null;
-  const answerBy = text(values.answerBy);
   const answer = text(values.answer);
-  if (answerBy && !answer && Date.parse(answerBy) > Date.now()) return "asked";
-  const toldAt = text(values.toldAt);
-  return toldAt && toldAt > (text(values.askedAt) ?? "") ? "open" : null;
+  const answerBy = text(values.answerBy);
+  const askedAt = text(values.askedAt) ?? "";
+  if ((text(values.toldAt) ?? "") > askedAt) return full ? "gone" : "open";
+  if (answer === "no_answer") return "gone";
+  if (!answerBy || answer) return null;
+  return Date.parse(answerBy) > Date.now() ? "asked" : "gone";
 }
 
 /** The classes still to come whose places a member asked to be told of (ADR 2250). */
@@ -1630,14 +1638,22 @@ async function placeAlertsOf(ctx: Ctx, whose: string) {
       and: [
         { field: "person", op: "eq", value: whose },
         { field: "active", op: "eq", value: true },
-        { field: "class.startsAt", op: "gt", value: new Date().toISOString() },
       ],
     },
+    sort: { field: "id", direction: "desc" },
     limit: 100,
   });
+  const classes = await byIds(
+    ctx,
+    "public.list",
+    CLASS,
+    page.items.map((bell) => text(bell.values.class)),
+  );
   return page.items.flatMap(({ id, values }) => {
-    const classId = text(values.class);
-    return classId ? [{ id, classId }] : [];
+    const classId = text(values.class) ?? "";
+    const startsAt = text(classes.get(classId)?.startsAt);
+    if (!startsAt || Date.parse(startsAt) <= Date.now()) return [];
+    return [{ id, classId, startsAt, timeZone: text(classes.get(classId)?.timezone) }];
   });
 }
 
@@ -1677,12 +1693,13 @@ export const mine = defineTool({
           .nullable()
           .describe("While waiting: their place on the waitlist (1 is next); otherwise null"),
         place: z
-          .enum(["asked", "open"])
+          .enum(["asked", "open", "gone"])
           .nullable()
           .describe(
             "While waiting: asked, a place is kept for them until answerBy and they are asked if " +
               "they want it; open, they were told a place is free to whoever takes it first. " +
-              "Either way, answer with answerPlace. null when there is nothing to answer",
+              "Either way, answer with answerPlace. gone: somebody else has the place they were " +
+              "asked or told about. null when there is nothing to say",
           ),
         answerBy: z.string().nullable().describe("With place asked: say yes by (ISO 8601)"),
         fromWaitlist: z
@@ -1695,7 +1712,15 @@ export const mine = defineTool({
           .nullable()
           .describe(
             "While booked: until when a cancel is in time and gives the class back (ISO 8601), as " +
-              "the host says; null once a cancel would be late, or when not booked",
+              "the host says; null once a cancel would be late. With a place to answer, the same " +
+              "for the place if they take it. null for any other",
+          ),
+        freeMinutes: z
+          .number()
+          .nullable()
+          .describe(
+            "With a place to answer that cancelBy is too late for: for how many minutes after " +
+              "saying yes they may still cancel for free. Otherwise null",
           ),
         dropInOrderId: z
           .string()
@@ -1731,7 +1756,7 @@ export const mine = defineTool({
       }),
     ),
     placeAlerts: z
-      .array(z.object({ id: z.string(), classId: z.string() }))
+      .array(z.object({ id: z.string(), classId: z.string(), startsAt: z.string(), timeZone }))
       .describe(
         "The full classes still to come that they asked to be told about if a place opens (see " +
           "tellMeIfPlaceOpens)",
@@ -1767,6 +1792,17 @@ export const mine = defineTool({
     const cancelBy = new Map(bookedIds.map((id, i) => [id, inTimeUntil[i] ?? null]));
     // When each online class's link opens, for the bookings that are given it.
     const linkTimes = new Map<string, LinkTimes>();
+    // The class as it is for somebody taking a place now, for those with one to answer about.
+    const now = Date.now();
+    const offered = new Map<string, Awaited<ReturnType<typeof placesOf>>>();
+    await Promise.all(
+      items
+        .filter((b) => placeFor(b.values, false))
+        .map(async (b) => {
+          const classId = text(b.values.class);
+          if (classId) offered.set(b.id, await placesOf(ctx, classId));
+        }),
+    );
     for (const booking of items) {
       const classId = text(booking.values.class) ?? "";
       const klass = classes.get(classId);
@@ -1785,7 +1821,10 @@ export const mine = defineTool({
         const usual = text(klass.usualStaffMember);
         const link = GIVEN_IN.has(text(booking.values.state)) ? linkTimes.get(classId ?? "") : null;
         const only = onlineMode(klass, types.get(text(klass.classType) ?? "")) === "only";
-        const place = placeFor(booking.values);
+        const free = offered.get(booking.id);
+        const place = placeFor(booking.values, free?.places.status === "sold_out");
+        const inTime = free?.cancelBy && Date.parse(free.cancelBy) > now ? free.cancelBy : null;
+        const answering = place === "asked" || place === "open";
         return {
           id: booking.id,
           personId: text(booking.values.person),
@@ -1797,7 +1836,8 @@ export const mine = defineTool({
             text(booking.values.state) === "booked" && text(booking.values.promotedAt) !== null,
           holderId: text(booking.values.holder),
           bookedAt: text(booking.createdAt),
-          cancelBy: cancelBy.get(booking.id) ?? null,
+          cancelBy: answering ? inTime : (cancelBy.get(booking.id) ?? null),
+          freeMinutes: answering && !inTime ? (free?.waitlist?.freeMinutes ?? null) : null,
           dropInOrderId: text(booking.values.dropInOrder),
           classId,
           title: text(klass.title),

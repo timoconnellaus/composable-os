@@ -10,6 +10,8 @@ import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 export interface ClassListViewWorkRow {
   id: string;
   fact1: string;
+  /** Of a waiter: whether they were asked about a place, and what they said. */
+  fact2?: string;
   title: string;
   divider: boolean;
   /** Their bookings are on hold: said beside the name, never why (stage 146). */
@@ -113,8 +115,10 @@ export function ClassListView({
               count={count}
             />
           )}
-          {!checkIn &&
-            queueGroups.map((queueGroup) => (
+          {queueGroups
+            // On the class's own day who is booked is the check-in, over this.
+            .filter((queueGroup) => !checkIn || queueGroup.id !== "booked")
+            .map((queueGroup) => (
               <QueueGroup
                 key={queueGroup.id}
                 className="self-stretch"
@@ -136,7 +140,8 @@ export function ClassListView({
                     }
                     hasAttention={false}
                     hasFact1
-                    hasFact2={false}
+                    hasFact2={Boolean(workRow.fact2)}
+                    fact2={workRow.fact2}
                     hasFact3={false}
                     hasLine={false}
                     hasName={false}

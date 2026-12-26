@@ -25,6 +25,9 @@ const on: TimetableHandlers = {
   confirmCancel: none,
   keep: none,
   see: none,
+  answer: none,
+  leave: none,
+  tellMe: none,
 };
 const klass = busyDay.find((one) => one.title === "Kids Gymnastics");
 if (!klass) throw new Error("the made-up gym changed");

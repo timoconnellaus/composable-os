@@ -285,8 +285,9 @@ describe("booked (criterion 13)", () => {
       { bookingId: out.bookingId, confirm: true, expect: "cancelled" },
       as(who),
     );
-    // Its place was given back after the cut-off? No: two days ahead, the waiting list's.
-    await finished("placeFree", out.bookingId as string);
+    // Time for an email that should not come; and nobody waits, so nobody is told of the place.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(await runsFor("placeFree", out.bookingId as string)).toEqual([]);
     expect(await mailTo(who.email)).toHaveLength(1);
   });
 });

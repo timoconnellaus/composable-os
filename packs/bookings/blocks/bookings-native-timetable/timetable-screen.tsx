@@ -23,6 +23,10 @@
 // What is filtered is the host's to answer, over every class in the days shown. The filter is kept
 // on the phone. An online class's link is asked for only by whoever is booked, once it is open.
 //
+// A waiter's class says where they are in line, or asks about a place that came free (stage 165,
+// .kim/mockups/gym/classes, "ref" to "ask"). A full class has a bell beside its waitlist: be told
+// when a place opens, without joining. An alert about one opens the class (`openAt`).
+//
 // Not designed yet, so the old screen's way stays: booking for a child.
 // Not built: a class the membership does not cover (the host says so only when a booking is
 // refused) and classes kept while there is no signal.
@@ -49,9 +53,11 @@ import type {
   TimetableClass,
 } from "@composable-os/pack-bookings/client";
 import {
+  bellFor,
   bookingFor,
   byDay,
   cancelledLine,
+  canJoinWaitlist,
   classFacts,
   classLength,
   classLine,
@@ -64,7 +70,10 @@ import {
   streamHex,
   useClassFinder,
   waitingFor,
-  waitlistCloses,
+  waitingNotice,
+  waitingStatus,
+  waitlistDoes,
+  waitlistFull,
   waitlistOpen,
   waitlistPlace,
 } from "@composable-os/pack-bookings/client";
@@ -77,6 +86,7 @@ import { Button } from "../native-base/button.tsx";
 import { Text } from "../native-base/text.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
 import { BirthDateStep } from "../native-birth-date/birth-date-step.tsx";
+import { useAnswerPlace } from "./answer-place.ts";
 import { useClassLink, useClock, withLink } from "./class-link.tsx";
 import { ClassView, type ClassViewAction } from "./class-view.tsx";
 import { FilterSheet } from "./filter-sheet.tsx";
@@ -93,6 +103,8 @@ type Hooks = Pick<
   | "useBook"
   | "useCancel"
   | "useLeaveWaitlist"
+  | "useAnswerPlace"
+  | "useTellMe"
   | "useFamily"
   | "useJoinLink"
   | "useGiveBirthDate"
@@ -188,12 +200,12 @@ export function classRow(
   };
   if (klass.state === "cancelled") row.status = t("gym.classes.cancelled");
   else if (booking) Object.assign(row, { status: t("gym.bookings.booked"), mine: true });
-  else if (waiting) Object.assign(row, { status: waitlistPlace(waiting.position), mine: true });
+  else if (waiting) Object.assign(row, { status: waitingStatus(waiting), mine: true });
   else if (bookings && !klass.running && !opensLabel(klass)) {
     const full = klass.places.status === "sold_out";
     // A full class can still be joined online where it is that too: its own page has both.
     const also = klass.online && !klass.online.only;
-    if (!full || waitlistOpen(klass)) {
+    if (!full || canJoinWaitlist(klass)) {
       const label = t(full ? "gym.classes.waitlist" : "gym.app.class.book");
       row.action = {
         label,
@@ -231,6 +243,7 @@ export function TimetableScreen({
   bookings,
   agreements,
   storage,
+  openAt,
 }: {
   /** The screen's title, which an opened class's way back names. */
   title?: string;
@@ -239,6 +252,8 @@ export function TimetableScreen({
   agreements?: TimetableAgreements;
   /** Where the phone keeps what the classes are filtered by. Without it, until the app closes. */
   storage?: DeviceStorage | undefined;
+  /** The class to open on, by the bell a member has on it: what an alert about a place names. */
+  openAt?: string | undefined;
 }) {
   const now = useClock();
   const family = bookings.useFamily();
@@ -255,7 +270,7 @@ export function TimetableScreen({
   // the class it was refused for (none: an Undo's, from the list).
   const [notice, setNotice] = useState<{
     message: string;
-    undo?: { bookingId: string; klass: TimetableClass };
+    undo?: { bookingId: string; klass: TimetableClass; waiting?: true };
   } | null>(null);
   // The class being booked from its row.
   const [bookingId, setBookingId] = useState<string | null>(null);
@@ -292,6 +307,16 @@ export function TimetableScreen({
       : NO_ASK;
   const guardian = useAsked();
   const askAgain = useAsk();
+  const tellMe = bookings.useTellMe();
+  const place = useAnswerPlace({
+    bookings,
+    onRefused: () => void reload(),
+    onDone: (booking, { said }) => {
+      if (booking.classId) close(booking.classId);
+      setNotice({ message: said });
+      void reload();
+    },
+  });
   // What is on the screen now, for an answer that comes in later.
   const shown = useRef({ openId, personId });
   shown.current = { openId, personId };
@@ -329,6 +354,7 @@ export function TimetableScreen({
     setProblem(null);
     setAsked(null);
     setToast(null);
+    place.clear();
   };
   /** Back to the list, unless the member has since opened another class. */
   const close = (classId: string) => setOpenId((id) => (id === classId ? null : id));
@@ -421,7 +447,13 @@ export function TimetableScreen({
         undo: { bookingId: result.bookingId, klass },
       });
     }
-    // Waiting: the page now says their place on the waitlist.
+    // Waiting: the class's page now says where they are in line, and the list does in a line.
+    if (result.result === "waiting" && !from) {
+      setNotice({
+        message: t("gym.waitlist.joined", { place: waitlistPlace(result.position) }),
+        undo: { bookingId: result.bookingId, klass, waiting: true },
+      });
+    }
     void reload();
   }
 
@@ -517,7 +549,9 @@ export function TimetableScreen({
       return { title: problem.text, line: t("gym.app.agree.saved") };
     }
     const theirs = bookingFor(klass.id, mine.data?.bookings);
-    if (!mine.data || theirs || waitingFor(klass.id, mine.data.bookings)) return null;
+    const inLine = waitingFor(klass.id, mine.data?.bookings);
+    if (inLine) return waitingNotice(inLine);
+    if (!mine.data || theirs) return null;
     // Not open for them yet: when it opens, before anything they may be asked to agree to.
     const opens = klass.running ? "" : opensLabel(klass);
     if (opens) return { title: `${opens}.` };
@@ -547,11 +581,44 @@ export function TimetableScreen({
       : null;
   }
 
-  /** Takes back a booking just made. One that would now cost a late cancel is asked about. */
-  async function undoBooking({ bookingId, klass }: { bookingId: string; klass: TimetableClass }) {
+  /** Turns the bell on a full class on or off: told when a place opens, without joining. */
+  async function ring(klass: TimetableClass, on: boolean) {
+    setProblem(null);
+    try {
+      const answer = await tellMe.mutateAsync({
+        classId: klass.id,
+        on,
+        ...(forPerson ? { forPersonId: forPerson.id } : {}),
+      });
+      if (answer.result === "refused") refuse(klass.id, answer.message);
+      else await mine.refetch?.();
+    } catch {
+      refuse(klass.id, t("gym.waitlist.bellFailed"));
+    }
+  }
+
+  /**
+   * Takes back a booking just made, or a place on a waitlist. A booking that would now cost a late
+   * cancel is asked about.
+   */
+  async function undoBooking({
+    bookingId,
+    klass,
+    waiting,
+  }: {
+    bookingId: string;
+    klass: TimetableClass;
+    waiting?: true;
+  }) {
     setNotice(null);
     setProblem(null);
     try {
+      if (waiting) {
+        const left = await leave.mutateAsync({ bookingId });
+        if (left.result === "refused") refuse(null, left.message);
+        else reload();
+        return;
+      }
       const answer = await cancel.mutateAsync({ bookingId });
       if (answer.result === "refused") {
         refuse(null, answer.message);
@@ -577,6 +644,17 @@ export function TimetableScreen({
       refuse(null, CANCEL_FAILED);
     }
   }
+
+  // Opened from an alert about a place in a full class: that class, on its own day.
+  const rung = bellFor(openAt, mine.data?.placeAlerts);
+  const rungClass = rung?.classId;
+  const rungDay = rung && dateIn(rung.startsAt, rung.timeZone);
+  const { pickDay } = find;
+  useEffect(() => {
+    if (!rungClass || !rungDay) return;
+    pickDay(rungDay);
+    setOpenId(rungClass);
+  }, [rungClass, rungDay, pickDay]);
 
   const classes = timetable.data?.classes ?? [];
   const opened = classes.find((k) => k.id === openId);
@@ -702,6 +780,8 @@ export function TimetableScreen({
       busy: book.isPending || mine.isPending,
       onPress: () => void bookIt(klass, "book", forPerson),
     };
+    const answer = waiting && place.footOf(waiting);
+    if (answer) return answer;
     if (waiting) {
       return {
         actions: [
@@ -719,17 +799,31 @@ export function TimetableScreen({
       };
     }
     if (full) {
-      // Full, and its waitlist has closed: nothing to offer.
-      if (!waitlistOpen(klass)) return { actions: joinOnline };
-      const time = waitlistCloses(klass);
+      // The bell, whether or not the waitlist still takes people: a place may open to anyone.
+      const rings = Boolean(bellFor(klass.id, mine.data?.placeAlerts));
+      const bell: ClassViewAction = {
+        label: t(rings ? "gym.waitlist.bellOff" : "gym.waitlist.bellOn"),
+        quiet: true,
+        busy: tellMe.isPending || mine.isPending,
+        onPress: () => void ring(klass, !rings),
+      };
+      const says = rings ? t("gym.waitlist.bellIsOn") : null;
+      if (!canJoinWaitlist(klass)) {
+        const closed = waitlistFull(klass) && waitlistOpen(klass) ? waitlistDoes(klass) : null;
+        return {
+          line: [closed, says].filter(Boolean).join(" "),
+          actions: [bell, ...joinOnline],
+        };
+      }
       return {
-        line: time ? t("gym.bookings.aPlaceThatComesFreeBefore", { time }) : undefined,
+        line: says ?? waitlistDoes(klass),
         actions: [
           {
             label: t("gym.app.class.joinWaitlist"),
             busy: book.isPending || mine.isPending,
             onPress: () => void bookIt(klass, "join", forPerson),
           },
+          bell,
           ...joinOnline,
         ],
       };
@@ -818,6 +912,8 @@ export function TimetableScreen({
   }));
   const undo = notice?.undo;
   const refusedHere = problem && problem.classId === opened?.id ? problem : null;
+  const openedWaiting = opened && waitingFor(opened.id, mine.data?.bookings);
+  const notAnswered = openedWaiting ? place.problemOf(openedWaiting) : null;
   return (
     <View style={{ flex: 1 }}>
       {opened ? (
@@ -829,15 +925,10 @@ export function TimetableScreen({
           }}
           className={opened.title ?? "Class"}
           when={classTime(opened)}
-          facts={classFacts(
-            opened,
-            bookingFor(opened.id, mine.data?.bookings),
-            waitingFor(opened.id, mine.data?.bookings),
-            now,
-          )}
+          facts={classFacts(opened, bookingFor(opened.id, mine.data?.bookings), openedWaiting, now)}
           notice={noticeOf(opened)}
           toast={toast}
-          problem={refusedHere && !refusedHere.agreed ? refusedHere.text : null}
+          problem={notAnswered ?? (refusedHere && !refusedHere.agreed ? refusedHere.text : null)}
           {...footOf(opened)}
         />
       ) : (

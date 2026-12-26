@@ -466,7 +466,7 @@ test("the desk cancels a place from a class's sheet, and books someone onto its 
   await sheet.getByRole("button", { name: `${booked.name}: move or cancel` }).click();
   await page.getByRole("menuitem", { name: "Cancel place" }).click();
   const ask = page.getByRole("alertdialog", { name: `Cancel ${booked.name}'s place?` });
-  await expect(ask).toContainText(`goes to ${first.name}, 1st on the waitlist`);
+  await expect(ask).toContainText(`${first.name} is next in line`);
   await ask.getByRole("button", { name: "Cancel place" }).click();
   await expect(ask).toHaveCount(0);
   // The host gives the place to the first waiting on its minute cron (local dev has no ticks).

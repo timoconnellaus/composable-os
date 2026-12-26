@@ -45,7 +45,7 @@ const answer = (operations: Fakes, yes = true) =>
   host(operations).runTool("answerPlace", { bookingId: "bkg_1", yes }, { caller: MEMBER });
 
 describe("what a business chooses", () => {
-  const { settings, objects } = bookings;
+  const { settings, objects } = createTestHost(bookings).manifest;
 
   it("starts as a waitlist always was: the next person is booked in, with no limit on the list", () => {
     expect(settings?.waitlistWay).toMatchObject({ type: "select", default: "next" });
@@ -57,7 +57,7 @@ describe("what a business chooses", () => {
   });
 
   it("is a person's to change, for the business and for a class type", () => {
-    const type = objects?.classtype?.fields ?? {};
+    const type = objects.classtype?.fields ?? {};
     for (const name of ["waitlistWay", "answerMinutes", "waitlistMost"]) {
       expect(settings?.[name]?.personApproves).toBe(true);
       expect(type[name]?.personApproves).toBe(true);
@@ -65,7 +65,7 @@ describe("what a business chooses", () => {
   });
 
   it("gives somebody moved in late the same longer time in both of a cancel's windows", () => {
-    const moves = objects?.booking?.states?.moves ?? [];
+    const moves = objects.booking?.states?.moves ?? [];
     const window = (to: string) => moves.find((m) => m.from === "booked" && m.to === to)?.window;
     expect(window("cancelled")?.until).toMatchObject({ orLater: "freeUntil" });
     expect(window("late_cancelled")?.from).toEqual(window("cancelled")?.until);

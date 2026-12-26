@@ -4,18 +4,29 @@
 // Each row's action asks its question in the view's dialog: Cancel booking, in time or late as the
 // host answers it first (27290 late, 27610 in time), and Leave the waitlist. Not designed yet (stage 96 step 8's Status): the
 // screen with nothing booked, the host's answer after a press, and
-// loading. A class the gym cancelled stays with the words it wrote for its members (stage 154).
-import { dateIn, formatClock, formatDay, todayIn } from "@composable-os/client";
+// loading. A place that came free is asked about first, in the same dialog (stage 165). A class the gym cancelled stays with the words it wrote for its members (stage 154).
+import {
+  dateIn,
+  formatClock,
+  formatDay,
+  purchaseErrorWords,
+  todayIn,
+  withAgreements,
+} from "@composable-os/client";
 import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/client";
 import {
+  answered,
+  askFacts,
   cancelledWords,
   coachOf,
   hasPlace,
   isShownBooking,
   lengthAndCoach,
   linkOpen,
+  placeAsk,
   refusalMessage,
-  waitlistPlace,
+  waitingStatus,
+  youAreInLine,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
@@ -31,25 +42,33 @@ import {
 
 type Hooks = Pick<
   BookingsHooks,
-  "useMyBookings" | "useFamily" | "useCancel" | "useLeaveWaitlist" | "useJoinLink"
+  | "useMyBookings"
+  | "useFamily"
+  | "useCancel"
+  | "useLeaveWaitlist"
+  | "useAnswerPlace"
+  | "useJoinLink"
 >;
 
 /** The question a row's action opened: a cancel the host answered (in time or late), or a leave. */
 export type Asked =
   | { kind: "cancel"; booking: MyBooking; state: "cancelled" | "late_cancelled"; message: string }
-  | { kind: "leave"; booking: MyBooking };
+  | { kind: "leave"; booking: MyBooking }
+  | { kind: "place"; booking: MyBooking };
 
 /** What a row's action and the dialog's buttons do. */
 export interface MyBookingsActions {
   ask(booking: MyBooking): void;
   confirm(asked: Asked): void;
+  /** No to a place that came free. */
+  decline(booking: MyBooking): void;
   close(): void;
 }
 
 /** A booking's status: booked, its waitlist place, a drop-in not yet paid, or cancelled. */
 function statusOf(booking: MyBooking): string {
   if (booking.classState === "cancelled") return t("gym.classes.cancelled");
-  if (booking.state === "waiting") return waitlistPlace(booking.position);
+  if (booking.state === "waiting") return waitingStatus(booking);
   if (booking.state === "pending") return "Not paid yet";
   return booking.online?.joining ? t("gym.classes.joiningOnline") : t("gym.bookings.booked");
 }
@@ -73,14 +92,19 @@ export function myBookingsProps(
   const row = (b: MyBooking, withDay: boolean): MyBookingsViewRow => {
     const cancelled = b.classState === "cancelled";
     const name = b.title ?? "Class";
-    const label = b.state === "waiting" ? "Leave the waitlist" : "Cancel booking";
+    const ask = cancelled ? null : placeAsk(b);
+    const label = ask
+      ? t("gym.waitlist.answer")
+      : b.state === "waiting"
+        ? "Leave the waitlist"
+        : "Cancel booking";
     return {
       id: b.id,
       title: [withDay ? whenOf(b) : formatClock(b.startsAt, b.timeZone), name].join(" · "),
       lengthAndCoach: lengthAndCoach(b, coachOf(b), b.stream?.name),
       status: statusOf(b),
       strong: !cancelled,
-      attention: cancelled ? cancelledWords(b) : undefined,
+      attention: cancelled ? cancelledWords(b) : ask?.line,
       link: link?.bookingId === b.id ? link.href : undefined,
       // Once marked as come there is nothing to cancel.
       action:
@@ -119,11 +143,26 @@ function questionOf(
   const { booking } = asked;
   const className = booking.title ?? "Class";
   const presses = { busy, onKeep: () => on?.close(), onYes: () => on?.confirm(asked) };
+  if (asked.kind === "place") {
+    const ask = placeAsk(booking);
+    const facts = askFacts(booking).map((fact) => `${fact.label}: ${fact.value}.`);
+    return {
+      busy,
+      title: ask?.title ?? className,
+      line: [`${whenOf(booking)}.`, ask?.line, ...facts.slice(-1)].filter(Boolean).join(" "),
+      keep: t("gym.waitlist.no"),
+      yes: t("gym.waitlist.yes"),
+      gives: true,
+      onKeep: () => on?.decline(booking),
+      onYes: () => on?.confirm(asked),
+      onClose: () => on?.close(),
+    };
+  }
   if (asked.kind === "leave") {
     return {
       ...presses,
       title: t("gym.bookings.leaveWaitlist", { className }),
-      line: `${whenOf(booking)}. You are ${waitlistPlace(booking.position).replace(/^On/, "on")}. Leaving gives up that place.`,
+      line: `${whenOf(booking)}. ${youAreInLine(booking.position)}. Leaving gives up that place.`,
       keep: t("gym.bookings.stayOnWaitlist"),
       yes: t("gym.app.class.leaveWaitlist"),
     };
@@ -143,8 +182,33 @@ function questionOf(
 }
 
 export function MyBookings({ bookings }: { bookings: Hooks }) {
-  const mine = bookings.useMyBookings({});
-  const family = bookings.useFamily();
+  const people = bookings.useFamily().data?.people ?? [];
+  const self = people.find((p) => p.self);
+  return (
+    <>
+      <Bookings bookings={bookings} name={self?.name ?? ""} />
+      {/* A child's place is answered here too: the email about it comes to their parent. */}
+      {people
+        .filter((p) => !p.self)
+        .map((p) => (
+          <Bookings key={p.personId} bookings={bookings} name={p.name} childId={p.personId} />
+        ))}
+    </>
+  );
+}
+
+/** One person's bookings; of a child's, only those with a place to answer about. */
+function Bookings({
+  bookings,
+  name: who,
+  childId,
+}: {
+  bookings: Hooks;
+  name: string;
+  childId?: string;
+}) {
+  const mine = bookings.useMyBookings(childId ? { personId: childId } : {});
+  const place = bookings.useAnswerPlace();
   const cancel = bookings.useCancel();
   const leave = bookings.useLeaveWaitlist();
   const [asked, setAsked] = useState<Asked | null>(null);
@@ -153,13 +217,31 @@ export function MyBookings({ bookings }: { bookings: Hooks }) {
   // One class at a time has its link open: the one on now or about to start.
   const joining = mine.data?.bookings.find((b) => hasPlace(b) && linkOpen(b.online, now)) ?? null;
   const link = useClassLink(bookings, joining, now);
-  const self = family.data?.people.find((p) => p.self);
   const FAILED = "We could not do that just now. Check the connection and try again.";
+  const answer = (booking: MyBooking, yes: boolean) => {
+    withAgreements(() => place.mutateAsync({ bookingId: booking.id, yes }))
+      .then((outcome) =>
+        outcome.kind === "done"
+          ? answered(outcome.value, booking)
+          : outcome.kind === "due"
+            ? t("gym.waitlist.agreeFirst", {
+                names: outcome.documents.map((d) => d.title).join(", "),
+              })
+            : outcome.message,
+      )
+      .then(setMessage, (error) =>
+        setMessage(purchaseErrorWords(error) ?? t("gym.waitlist.failed")),
+      )
+      .finally(() => {
+        setAsked(null);
+        mine.refetch?.();
+      });
+  };
   const on: MyBookingsActions = {
     ask(booking) {
       setMessage(null);
       if (booking.state === "waiting") {
-        setAsked({ kind: "leave", booking });
+        setAsked({ kind: placeAsk(booking) ? "place" : "leave", booking });
         return;
       }
       // In time or late is the host's answer, asked before the member confirms.
@@ -173,7 +255,14 @@ export function MyBookings({ bookings }: { bookings: Hooks }) {
         () => setMessage(FAILED),
       );
     },
+    decline(booking) {
+      answer(booking, false);
+    },
     confirm(question) {
+      if (question.kind === "place") {
+        answer(question.booking, true);
+        return;
+      }
       const name = question.booking.title ?? "Class";
       const done =
         question.kind === "leave"
@@ -193,17 +282,20 @@ export function MyBookings({ bookings }: { bookings: Hooks }) {
       setAsked(null);
     },
   };
+  // What was answered stays to be read once the question is gone.
+  const shown = (mine.data?.bookings ?? []).filter((b) => !childId || placeAsk(b));
+  if (childId && !shown.length) return message ? <p role="status">{message}</p> : null;
   if (mine.isPending) return <p aria-busy="true">Loading your bookings…</p>;
   if (mine.error || !mine.data) {
     return <FieldError>We could not load your bookings. Try again soon.</FieldError>;
   }
   const props = myBookingsProps(
-    mine.data.bookings,
-    self?.name ?? "",
+    shown,
+    who,
     asked,
     on,
     joining && { bookingId: joining.id, href: link.action?.href },
-    cancel.isPending || leave.isPending,
+    cancel.isPending || leave.isPending || place.isPending,
   );
   return (
     <section className="grid gap-4" aria-label="My bookings">

@@ -4,11 +4,12 @@
 // cancel-booking.ts, which the calendar's own page for a booking uses too.
 // A class the business cancelled stays until its day has passed, with what it wrote for its
 // members. One joined online has its link here once it is open (stage 154).
-// Not designed yet, so the old way stays: loading and a failed load. Not built:
-// a place that came free.
+// A place that came free is asked about on its own page (stage 165, .kim/mockups/gym/classes, "ask").
+// Not designed yet, so the old way stays: loading and a failed load.
 import { dateIn, formatDay, say, todayIn } from "@composable-os/client";
 import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/client";
 import {
+  askFacts,
   bookedAtLabel,
   cancelByLabel,
   cancelledWords,
@@ -19,7 +20,8 @@ import {
   lengthAndCoach,
   linkLine,
   timeAndTitle,
-  waitlistPlace,
+  waitingNotice,
+  waitingStatus,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useState } from "react";
@@ -27,6 +29,7 @@ import { View } from "react-native";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
+import { useAnswerPlace } from "./answer-place.ts";
 import { useBookingCancel } from "./cancel-booking.ts";
 import { useClassLink, useClock, withLink } from "./class-link.tsx";
 import { ClassView, type ClassViewFact } from "./class-view.tsx";
@@ -34,7 +37,7 @@ import { ClassesView, type ClassesViewDay, type ClassesViewRow } from "./classes
 
 type Hooks = Pick<
   BookingsHooks,
-  "useMyBookings" | "useCancel" | "useLeaveWaitlist" | "useJoinLink"
+  "useMyBookings" | "useCancel" | "useLeaveWaitlist" | "useAnswerPlace" | "useJoinLink"
 >;
 
 const NOTHING_TO_DO = { actions: [] };
@@ -45,7 +48,7 @@ const NOTICE_MS = 8000;
 /** A booking's status: booked, its waitlist place, or a drop-in not yet paid. */
 function statusOf(booking: MyBooking): string {
   if (booking.classState === "cancelled") return say("Cancelled by the {term:business}");
-  if (booking.state === "waiting") return waitlistPlace(booking.position);
+  if (booking.state === "waiting") return waitingStatus(booking);
   if (booking.state === "pending") return "Not paid yet";
   return t("gym.bookings.booked");
 }
@@ -98,8 +101,7 @@ export function bookingFacts(booking: MyBooking, now = Date.now()): ClassViewFac
     add(t("gym.classes.online"), linkLine(booking.online, booking.timeZone, now));
   }
   if (booking.state === "waiting") {
-    add(t("gym.bookings.yourPlace"), waitlistPlace(booking.position));
-    return facts;
+    return [...facts, ...askFacts(booking)];
   }
   add(t("gym.bookings.booked"), bookedAtLabel(booking));
   add(t("gym.bookings.cancelForFree"), cancelByLabel(booking));
@@ -124,6 +126,16 @@ export function BookingsScreen({
   const [openId, setOpenId] = useState<string | null>(openAt ?? null);
   const [notice, setNotice] = useState<string | null>(null);
   const cancelling = useBookingCancel({
+    bookings,
+    onDone: (booking, done) => {
+      setOpenId((id) => (id === booking.id ? null : id));
+      setNotice(done.said);
+      mine.refetch?.();
+    },
+    onRefused: () => void mine.refetch?.(),
+  });
+
+  const answering = useAnswerPlace({
     bookings,
     onDone: (booking, done) => {
       setOpenId((id) => (id === booking.id ? null : id));
@@ -167,15 +179,22 @@ export function BookingsScreen({
           onBack={() => {
             setOpenId(null);
             cancelling.clear();
+            answering.clear();
           }}
           className={opened.title ?? "Class"}
           when={classTime(opened)}
           facts={bookingFacts(opened, now)}
-          notice={opened.classState === "cancelled" ? { title: cancelledWords(opened) } : null}
-          problem={cancelling.problemOf(opened)}
+          notice={
+            opened.classState === "cancelled"
+              ? { title: cancelledWords(opened) }
+              : opened.state === "waiting"
+                ? waitingNotice(opened)
+                : null
+          }
+          problem={answering.problemOf(opened) ?? cancelling.problemOf(opened)}
           {...(opened.classState === "cancelled"
             ? NOTHING_TO_DO
-            : withLink(cancelling.footOf(opened), link))}
+            : withLink(answering.footOf(opened) ?? cancelling.footOf(opened), link))}
         />
       ) : (
         <ClassesView
@@ -184,6 +203,7 @@ export function BookingsScreen({
             setOpenId(b.id);
             setNotice(null);
             cancelling.clear();
+            answering.clear();
           })}
           problem={cancelling.problem}
           notice={notice ? { message: notice } : null}

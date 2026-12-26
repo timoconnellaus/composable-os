@@ -63,6 +63,9 @@ export function choicesOf(
 export const OPENS_DAYS = [0.5, 1, 2, 3, 5, 7, 14, 21, 28, 56] as const;
 export const BEFORE_MINUTES = [15, 30, 60, 120, 240, 720, 1440] as const;
 export const LATE_MINUTES = [60, 120, 240, 480, 720, 1440] as const;
+export const ANSWER_MINUTES = [15, 30, 60, 120, 240, 720, 1440] as const;
+export const DROP_FREE_MINUTES = [15, 30, 60, 120] as const;
+export const WAITLIST_MOST = [3, 5, 10, 15, 20] as const;
 export const REMINDER_MINUTES = [60, 120, 180, 720, 1440, 2880] as const;
 /** Each hour of the day, in minutes after midnight. */
 export const OPENS_AT = Array.from({ length: 24 }, (_, hour) => hour * 60);
@@ -76,11 +79,22 @@ export const CLASS_TYPE_RULES = [
   "opensMinute",
   "closesMinutes",
   "lateMinutes",
+  "waitlistWay",
+  "answerMinutes",
   "promotionMinutes",
+  "waitlistMost",
   "reminderMinutes",
   "dropInPrice",
 ] as const;
 export type ClassTypeRule = (typeof CLASS_TYPE_RULES)[number];
+
+/** What happens to a place that comes free (stage 165): the values of `waitlistWay`. */
+export const WAITLIST_WAYS = ["next", "ask", "all"] as const;
+export type WaitlistWay = (typeof WAITLIST_WAYS)[number];
+
+/** The way a setting or a class type holds; null when it holds none. */
+export const wayOf = (value: unknown): WaitlistWay | null =>
+  WAITLIST_WAYS.find((way) => way === value) ?? null;
 
 /** A plan or a pass type, and when it books, if it differs from everyone's. */
 export interface PlanWindow {

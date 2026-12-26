@@ -292,7 +292,10 @@ export function sheetProps(
       ? {
           role: "button",
           tabIndex: 0,
-          "aria-label": `${nameOf(b)}: move or cancel`,
+          "aria-label":
+            b.state === "waiting"
+              ? t("gym.waitlist.rowMenu", { name: nameOf(b) })
+              : `${nameOf(b)}: move or cancel`,
           className: "self-stretch cursor-pointer",
           onClick: (event: { clientX: number; clientY: number }) =>
             on.rowMenu?.(b, { x: event.clientX, y: event.clientY }),
@@ -308,20 +311,25 @@ export function sheetProps(
           },
         }
       : undefined;
-  const row = (b: Booking, i: number, fact1: string) => ({
+  const row = (b: Booking, i: number, fact1: string, fact2 = "") => ({
     id: b.id,
     title: nameOf(b),
     fact1,
-    // When they booked is not on the host's list yet (stage 96 step 7's Status).
-    fact2: "",
+    // When they booked is not on the host's list yet (stage 96 step 7's Status). For a waiter,
+    // whether they were asked about a place, and what they said (stage 165).
+    fact2,
     onHold: b.onHold === true,
     divider: i > 0,
-    ...(BOOKED.has(b.state ?? "") && press(b) ? { workRowPress: press(b) } : {}),
+    ...((BOOKED.has(b.state ?? "") || b.state === "waiting") && press(b)
+      ? { workRowPress: press(b) }
+      : {}),
   });
   const bookedRows = booked.map((b, i) =>
     row(b, i, b.state === "attended" ? "Came" : b.state === "no_show" ? "Did not come" : ""),
   );
-  const waitingRows = waiting.map((b, i) => row(b, i, ordinal(i + 1)));
+  const waitingRows = waiting.map((b, i) =>
+    row(b, i, ordinal(i + 1), waiterLine(b, klass.timeZone)),
+  );
   const when = klass.startsAt ? classTime({ ...klass, endsAt: null }) : "";
   const next = waiting[0] ? nameOf(waiting[0]) : null;
   const dialog = sheet.dialog;
@@ -329,8 +337,7 @@ export function sheetProps(
   const chosen = on.member?.options.find((p) => p.id === on.member?.value);
   const cancelBy = dialog === "cancelPlace" ? sheet.booking.cancelBy : null;
   const late = dialog === "cancelPlace" && (!cancelBy || Date.parse(cancelBy) <= now);
-  const gives = (whose: string) =>
-    next ? ` ${whose}'s place goes to ${next}, 1st on the waitlist.` : "";
+  const gives = (whose: string) => (next ? ` ${next} is next in line for ${whose}'s place.` : "");
   return {
     open: dialog === null,
     // Late once the host's in-time point (cancelBy) has passed; the host still decides on the cancel.
@@ -377,7 +384,7 @@ export function sheetProps(
           ? `${name} starts ${when}, so this is a late cancel: it still counts against ${firstName(who)}'s week.${gives(firstName(who))}`
           : `${firstName(who)} gets the class back.${gives(firstName(who))}`
         : dialog === "move"
-          ? `From ${name}, ${when}.${next ? ` The place there goes to ${next}, 1st on the waitlist.` : ""}`
+          ? `From ${name}, ${when}.${next ? ` ${next} is next in line for the place.` : ""}`
           : dialog === "book"
             ? `${when}. The class is full, so ${chosen?.name ?? "they"} join${chosen ? "s" : ""} the waitlist, ${ordinal(waiting.length + 1)}.`
             : `The ${booked.length} people booked and the ${waiting.length} waiting are cancelled with the class and told. Their places count against no one's week.`,
@@ -545,6 +552,8 @@ function WeekWithSheet({
   const move = bookings.useMove();
   const bookFor = bookings.useBookFor();
   const cancelClass = bookings.useCancelClass();
+  const offerPlace = bookings.useOfferPlace();
+  const moveUp = bookings.useMoveUp();
   const [sheet, setSheet] = useState<Sheet>({ dialog: null });
   const [menu, setMenu] = useState<{ booking: Booking; x: number; y: number } | null>(null);
   const [reason, setReason] = useState("");
@@ -627,6 +636,16 @@ function WeekWithSheet({
         again: (past) => moveIt(b, toClassId, past),
       },
     );
+  const offerTo = (b: Booking) =>
+    void done(
+      offerPlace.mutateAsync({ bookingId: b.id }),
+      t("gym.waitlist.offered", { name: nameOf(b) }),
+    );
+  const putFirst = (b: Booking) =>
+    void done(
+      moveUp.mutateAsync({ bookingId: b.id }),
+      t("gym.waitlist.isFirst", { name: nameOf(b) }),
+    );
   const addToWaitlist = (personId: string, anyway?: AnywayCall): void =>
     void done(
       bookFor.mutateAsync({ classId, personId, waitlist: true, ...(anyway ? { anyway } : {}) }),
@@ -704,15 +723,28 @@ function WeekWithSheet({
             <span aria-hidden="true" style={{ position: "fixed", left: menu.x, top: menu.y }} />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
-            <DropdownMenuItem onSelect={() => ask({ dialog: "move", booking: menu.booking })}>
-              Move to another class
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={() => ask({ dialog: "cancelPlace", booking: menu.booking })}
-            >
-              Cancel place
-            </DropdownMenuItem>
+            {menu.booking.state === "waiting" ? (
+              <>
+                <DropdownMenuItem onSelect={() => offerTo(menu.booking)}>
+                  {t("gym.waitlist.offer")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => putFirst(menu.booking)}>
+                  {t("gym.waitlist.putFirst")}
+                </DropdownMenuItem>
+              </>
+            ) : (
+              <>
+                <DropdownMenuItem onSelect={() => ask({ dialog: "move", booking: menu.booking })}>
+                  Move to another class
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => ask({ dialog: "cancelPlace", booking: menu.booking })}
+                >
+                  Cancel place
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}

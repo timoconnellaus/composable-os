@@ -44,8 +44,12 @@ export interface MyBookingsViewQuestion {
   line: string;
   keep: string;
   yes: string;
+  /** What `yes` gives up is in red; saying yes to a place is not. */
+  gives?: boolean;
   busy?: boolean;
   onKeep?: () => void;
+  /** Closing the question with no answer; `onKeep` when there is none. */
+  onClose?: () => void;
   onYes?: () => void;
 }
 
@@ -74,7 +78,7 @@ export function MyBookingsView({ summary, groups, question }: MyBookingsViewProp
         <Dialog
           open
           onOpenChange={(open) => {
-            if (!open) question.onKeep?.();
+            if (!open) (question.onClose ?? question.onKeep)?.();
           }}
         >
           <DialogContent showCloseButton>
@@ -93,7 +97,7 @@ export function MyBookingsView({ summary, groups, question }: MyBookingsViewProp
               </Button>
               <Button
                 className="max-md:h-11"
-                variant="destructive"
+                variant={question.gives ? "default" : "destructive"}
                 disabled={question.busy}
                 onClick={question.onYes}
               >
